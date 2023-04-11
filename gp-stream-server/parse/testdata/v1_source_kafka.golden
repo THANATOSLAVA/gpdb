@@ -23,6 +23,9 @@ sources:
     rdkafka_prop:
       api.version.request: "false"
       broker.version.fallback: 0.8.2.1
+    poll:
+      reader_poll_size: 200
+      time_out: 200
     task:
       batch_size:
         max_count: 1000

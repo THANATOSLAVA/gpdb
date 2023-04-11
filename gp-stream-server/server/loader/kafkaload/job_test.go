@@ -313,6 +313,9 @@ sources:
         delimiter: '|'
         quote: ''''
         escape: \
+    poll:
+      reader_poll_size: 200
+      time_out: 200
     task:
       batch_size:
         interval_ms: 5000
@@ -424,13 +427,13 @@ func TestDryrunDo(t *testing.T) {
 
 	// mock consumer
 	consumer := mock.NewMockkafkaConsumer(ctrl)
-	consumer.EXPECT().StartConsume(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	consumer.EXPECT().StartConsume(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	var events = []rdkafka.Message{
 		{Topic: &topic, Key: []byte("key0"), Value: []byte("value0")},
 		{Topic: &topic, Key: []byte("key1"), Value: []byte("value1")},
 		{Topic: &topic, Key: []byte("key2"), Value: []byte("value2")},
 	}
-	consumer.EXPECT().PollBatch(gomock.Any(), gomock.Any()).Return(events).AnyTimes()
+	consumer.EXPECT().PollBatch(gomock.Any(), gomock.Any(), gomock.Any()).Return(events).AnyTimes()
 	consumer.EXPECT().Close().Return(nil).AnyTimes()
 
 	// mock engine

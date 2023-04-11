@@ -38,6 +38,7 @@ var _ = Describe("kafkareader test", func() {
 		It("kafka.consumer.PollBatch() returns kafka.Error", func() {
 			statusChan := make(chan readWorkerStatus)
 			consumer := mock.NewMockkafkaConsumer(ctrl)
+			batchsize := 200
 			timeout := 2000
 			var workerid int32 = 5
 			errorMsg := fmt.Sprintf("kafka read worker %d got error", workerid)
@@ -46,11 +47,12 @@ var _ = Describe("kafkareader test", func() {
 				id:               workerid,
 				partitionID:      workerid,
 				nextInsertOffset: 0,
+				batchSize:        batchsize,
 				pollTimeout:      timeout,
 				kafkaReader:      reader,
 			}
 
-			consumer.EXPECT().PollBatch(workerid, timeout).Return(
+			consumer.EXPECT().PollBatch(workerid, timeout, batchsize).Return(
 				[]rdkafka.Message{
 					{
 						Err: -1,
@@ -72,6 +74,7 @@ var _ = Describe("kafkareader test", func() {
 		It("kafka.consumer.PollBatch() timeout 10 times and returns kafka.PartitionEOF", func() {
 			statusChan := make(chan readWorkerStatus)
 			consumer := mock.NewMockkafkaConsumer(ctrl)
+			batchsize := 200
 			timeout := 2000
 			timeoutCnt := 10
 			var workerid int32 = 5
@@ -81,12 +84,13 @@ var _ = Describe("kafkareader test", func() {
 				id:               workerid,
 				partitionID:      workerid,
 				nextInsertOffset: 0,
+				batchSize:        batchsize,
 				pollTimeout:      timeout,
 				kafkaReader:      reader,
 			}
 			worker.kafkaReader.quitAtEOF = trigger.NewTrigger(true)
-			consumer.EXPECT().PollBatch(workerid, timeout).Times(timeoutCnt).Return(nil)
-			consumer.EXPECT().PollBatch(workerid, timeout).Return(
+			consumer.EXPECT().PollBatch(workerid, timeout, batchsize).Times(timeoutCnt).Return(nil)
+			consumer.EXPECT().PollBatch(workerid, timeout, batchsize).Return(
 				[]rdkafka.Message{
 					{
 						Err: rdkafka.ErrPartitionEOF,
@@ -110,6 +114,7 @@ var _ = Describe("kafkareader test", func() {
 		It("kafka.consumer.PollBatch() returns kafka.PartitionEOF", func() {
 			statusChan := make(chan readWorkerStatus)
 			consumer := mock.NewMockkafkaConsumer(ctrl)
+			batchsize := 200
 			timeout := 2000
 			var workerid int32 = 5
 			worker := &ReadWorker{
@@ -118,11 +123,12 @@ var _ = Describe("kafkareader test", func() {
 				id:               workerid,
 				partitionID:      workerid,
 				nextInsertOffset: 0,
+				batchSize:        batchsize,
 				pollTimeout:      timeout,
 				kafkaReader:      reader,
 			}
 			worker.kafkaReader.quitAtEOF = trigger.NewTrigger(true)
-			consumer.EXPECT().PollBatch(workerid, timeout).Return(
+			consumer.EXPECT().PollBatch(workerid, timeout, batchsize).Return(
 				[]rdkafka.Message{
 					{
 						Err: rdkafka.ErrPartitionEOF,
@@ -144,6 +150,7 @@ var _ = Describe("kafkareader test", func() {
 		It("kafka.consumer.PollBatch() returns 500 messages and kafka.PartitionEOF", func() {
 			statusChan := make(chan readWorkerStatus)
 			consumer := mock.NewMockkafkaConsumer(ctrl)
+			batchsize := 200
 			timeout := 2000
 			var workerid int32 = 5
 			kafkaMsgCount := 500
@@ -154,6 +161,7 @@ var _ = Describe("kafkareader test", func() {
 				id:               workerid,
 				partitionID:      workerid,
 				nextInsertOffset: 0,
+				batchSize:        batchsize,
 				pollTimeout:      timeout,
 				kafkaReader:      reader,
 			}
@@ -166,7 +174,7 @@ var _ = Describe("kafkareader test", func() {
 			}
 
 			msgs[kafkaMsgCount].Err = rdkafka.ErrPartitionEOF
-			consumer.EXPECT().PollBatch(workerid, timeout).Return(msgs)
+			consumer.EXPECT().PollBatch(workerid, timeout, batchsize).Return(msgs)
 			consumer.EXPECT().StopConsume(workerid)
 
 			// batch size should be bigger than message count
@@ -248,7 +256,7 @@ var _ = Describe("kafkareader test", func() {
 			topic := "test"
 			mconsumer := mock.NewMockkafkaMetadataConsumer(ctrl)
 			kafkaMetadata := &kafka.Metadata{
-				Topics: map[string]kafka.TopicMetadata{topic: kafka.TopicMetadata{}},
+				Topics: map[string]kafka.TopicMetadata{topic: {}},
 			}
 			mconsumer.EXPECT().GetMetadata(&topic, false, queryKafkaTimeoutMilisecond).Return(kafkaMetadata, nil)
 			reader := &KafkaReader{
@@ -269,7 +277,7 @@ var _ = Describe("kafkareader test", func() {
 			nu := 3
 			mconsumer := mock.NewMockkafkaMetadataConsumer(ctrl)
 			kafkaMetadata := &kafka.Metadata{
-				Topics: map[string]kafka.TopicMetadata{topic: kafka.TopicMetadata{Partitions: make([]kafka.PartitionMetadata, nu)}},
+				Topics: map[string]kafka.TopicMetadata{topic: {Partitions: make([]kafka.PartitionMetadata, nu)}},
 			}
 			mconsumer.EXPECT().GetMetadata(&topic, false, queryKafkaTimeoutMilisecond).Return(kafkaMetadata, nil)
 			reader := &KafkaReader{

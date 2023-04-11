@@ -49,17 +49,17 @@ func (mr *MockkafkaConsumerMockRecorder) Close() *gomock.Call {
 }
 
 // StartConsume mocks base method
-func (m *MockkafkaConsumer) StartConsume(partition int32, offsets []int64) error {
+func (m *MockkafkaConsumer) StartConsume(partition int32, offsets []int64, batchsize int) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "StartConsume", partition, offsets)
+	ret := m.ctrl.Call(m, "StartConsume", partition, offsets, batchsize)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // StartConsume indicates an expected call of StartConsume
-func (mr *MockkafkaConsumerMockRecorder) StartConsume(partition, offsets interface{}) *gomock.Call {
+func (mr *MockkafkaConsumerMockRecorder) StartConsume(partition, offsets, batchsize interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StartConsume", reflect.TypeOf((*MockkafkaConsumer)(nil).StartConsume), partition, offsets)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StartConsume", reflect.TypeOf((*MockkafkaConsumer)(nil).StartConsume), partition, offsets, batchsize)
 }
 
 // StopConsume mocks base method
@@ -75,17 +75,17 @@ func (mr *MockkafkaConsumerMockRecorder) StopConsume(partition interface{}) *gom
 }
 
 // PollBatch mocks base method
-func (m *MockkafkaConsumer) PollBatch(partition int32, timeout int) []rdkafka.Message {
+func (m *MockkafkaConsumer) PollBatch(partition int32, timeout int, batchsize int) []rdkafka.Message {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "PollBatch", partition, timeout)
+	ret := m.ctrl.Call(m, "PollBatch", partition, timeout, batchsize)
 	ret0, _ := ret[0].([]rdkafka.Message)
 	return ret0
 }
 
 // PollBatch indicates an expected call of PollBatch
-func (mr *MockkafkaConsumerMockRecorder) PollBatch(partition, timeout interface{}) *gomock.Call {
+func (mr *MockkafkaConsumerMockRecorder) PollBatch(partition, timeout, batchsize interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PollBatch", reflect.TypeOf((*MockkafkaConsumer)(nil).PollBatch), partition, timeout)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PollBatch", reflect.TypeOf((*MockkafkaConsumer)(nil).PollBatch), partition, timeout, batchsize)
 }
 
 // OffsetCommit mocks base method

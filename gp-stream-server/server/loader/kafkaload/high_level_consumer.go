@@ -67,7 +67,7 @@ func handleEvent(ev kafka.Event) *rdkafka.Message {
 	return message
 }
 
-func (hc *highLevelConsumer) pollEvents(timeout int) []rdkafka.Message {
+func (hc *highLevelConsumer) pollEvents(timeout int, batchsize int) []rdkafka.Message {
 	messages := []rdkafka.Message{}
 	msgCount := 0
 	timer := time.NewTimer(time.Millisecond * time.Duration(timeout))
@@ -93,7 +93,7 @@ func (hc *highLevelConsumer) pollEvents(timeout int) []rdkafka.Message {
 						}
 					}
 				}
-				if msgCount >= defaultBatchSize {
+				if msgCount >= batchsize {
 					return messages
 				}
 			}
@@ -101,11 +101,11 @@ func (hc *highLevelConsumer) pollEvents(timeout int) []rdkafka.Message {
 	}
 }
 
-func (hc *highLevelConsumer) PollBatch(partition int32, timeout int) []rdkafka.Message {
-	return hc.pollEvents(timeout)
+func (hc *highLevelConsumer) PollBatch(partition int32, timeout int, batchsize int) []rdkafka.Message {
+	return hc.pollEvents(timeout, batchsize)
 }
 
-func (hc *highLevelConsumer) StartConsume(partition int32, offsets []int64) error {
+func (hc *highLevelConsumer) StartConsume(partition int32, offsets []int64, batchsize int) error {
 	hc.offs = offsets
 	topicPartition := kafka.TopicPartition{
 		Topic:     &hc.topic,

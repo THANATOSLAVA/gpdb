@@ -4,11 +4,12 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"github.com/greenplum-db/gp-stream-server-plugin/transformer"
-	"github.com/pivotal/gp-stream-server/plugin"
 	"net"
 	"sync"
 	"time"
+
+	"github.com/greenplum-db/gp-stream-server-plugin/transformer"
+	"github.com/pivotal/gp-stream-server/plugin"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	gpss "github.com/pivotal/gp-stream-server"
@@ -49,9 +50,9 @@ func init() {
 
 type kafkaConsumer interface {
 	Close() error
-	StartConsume(partition int32, offsets []int64) error
+	StartConsume(partition int32, offsets []int64, batchsize int) error
 	StopConsume(partition int32)
-	PollBatch(partition int32, timeout int) []rdkafka.Message
+	PollBatch(partition int32, timeout int, batchsize int) []rdkafka.Message
 	OffsetCommit(offsets []kafka.TopicPartition) error
 	GetCommittedOffsets(partitions []kafka.TopicPartition, timeoutMs int) (offsets []kafka.TopicPartition, err error)
 }
@@ -69,6 +70,7 @@ type ReadWorker struct {
 	// sortedOffsets stores sorted offsets of special partition if the offsets are not aligned
 	sortedOffsets []int64
 	consumer      kafkaConsumer
+	batchSize     int
 	pollTimeout   int
 
 	nextInsertOffset int64
@@ -134,7 +136,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 	quitAtEOF := worker.kafkaReader.quitAtEOF
 
 	for !(stop.Get() || (quitAtEOF.Get() && eof)) {
-		events := worker.consumer.PollBatch(worker.partitionID, worker.pollTimeout)
+		events := worker.consumer.PollBatch(worker.partitionID, worker.pollTimeout, worker.batchSize)
 		if len(events) == 0 {
 			continue
 		}
@@ -450,6 +452,10 @@ func (reader *KafkaReader) InitWorkers(partitionOffsets map[int32][]int64) (err 
 		}
 		//need initialize the offsets on starting or resuming
 		worker.SetOffsetInfo(offset, false)
+		worker.batchSize = reader.BatchSize
+		if worker.batchSize <= 0 {
+			return errors.New("initWorkers batchSize must > 0")
+		}
 		worker.pollTimeout = reader.PollTimeout
 		if worker.pollTimeout <= 0 {
 			return errors.New("initWorkers pollTimeout must > 0")
@@ -460,7 +466,7 @@ func (reader *KafkaReader) InitWorkers(partitionOffsets map[int32][]int64) (err 
 
 		// Choose the shared consumer according to index allocation in Init()
 		worker.consumer = reader.consumers[reader.consumerIndex[i]]
-		err = worker.consumer.StartConsume(part, worker.sortedOffsets)
+		err = worker.consumer.StartConsume(part, worker.sortedOffsets, worker.batchSize)
 		if err != nil {
 			err = util.ErrWrap(err, "StartConsume failed")
 			break
@@ -741,7 +747,7 @@ func (worker *ReadWorker) consumeOnce(formatter format.Container) (kdata *KafkaF
 }
 
 func (worker *ReadWorker) pollEvents() (events []rdkafka.Message) {
-	events = worker.consumer.PollBatch(worker.partitionID, worker.pollTimeout)
+	events = worker.consumer.PollBatch(worker.partitionID, worker.pollTimeout, worker.batchSize)
 	return
 }
 

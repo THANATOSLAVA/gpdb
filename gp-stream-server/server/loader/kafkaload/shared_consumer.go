@@ -5,10 +5,6 @@ import (
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
 )
 
-var (
-	defaultBatchSize = 200
-)
-
 // sharedConsumer is a kafka consumer wrapper that can be shared by multiple
 // workers for different partitions. To achieve best performance, only share
 // between partitions that has no common leader broker.
@@ -41,22 +37,22 @@ func (sc *sharedConsumer) Close() error {
 }
 
 // PollBatch polls messages of a partition from consumer. Special EOF message is included.
-func (sc *sharedConsumer) PollBatch(partition int32, timeout int) []rdkafka.Message {
+func (sc *sharedConsumer) PollBatch(partition int32, timeout int, batchsize int) []rdkafka.Message {
 	mc := sc.partitions[partition]
 	events := sc.consumer.PollBatch(partition, timeout, sc.partitions[partition])
 	mc.Putback()
-	batchSize := defaultBatchSize
+	batchSize := batchsize
 	le := len(events)
 	lo := len(sc.offs)
 	// if the event offset is less than the last offs in history
-	// set the batchsize as min(defaultBatchSize, remained_size_to_next_offs)
+	// set the batchsize as min(batchsize, remained_size_to_next_offs)
 	if le > 0 && lo > 0 && events[le-1].Offset < sc.offs[lo-1] {
 		lastEventOff := events[le-1].Offset
 		for _, off := range sc.offs {
 			if lastEventOff+1 < off {
 				batchSize = int(off - 1 - lastEventOff)
-				if batchSize > defaultBatchSize {
-					batchSize = defaultBatchSize
+				if batchSize > batchsize {
+					batchSize = batchsize
 				}
 				break
 			}
@@ -68,13 +64,13 @@ func (sc *sharedConsumer) PollBatch(partition int32, timeout int) []rdkafka.Mess
 
 // StartConsume starts consuming from a partition. Can be called for different
 // partitions.
-func (sc *sharedConsumer) StartConsume(partition int32, offsets []int64) error {
+func (sc *sharedConsumer) StartConsume(partition int32, offsets []int64, batchsize int) error {
 	sc.offs = offsets
-	mc := rdkafka.NewMessageContainer(defaultBatchSize)
+	mc := rdkafka.NewMessageContainer(batchsize)
 	if len(offsets) > 1 {
 		batchSize := int(offsets[1] - offsets[0])
-		if batchSize > defaultBatchSize {
-			batchSize = defaultBatchSize
+		if batchSize > batchsize {
+			batchSize = batchsize
 		}
 		err := mc.ResetContainerSize(batchSize)
 		if err != nil {

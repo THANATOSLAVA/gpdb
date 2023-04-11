@@ -26,25 +26,32 @@ sources:
     value_content:
       csv:
         columns:
-          - name: table_name
-            type: text
-          - name: operation
-            type: char(1)
-          - name: lsn_id
-            type: text
-          - name: col_name1
-            type: text
-          - name: col_type1
-            type: text
-          - name: c1
-            type: int
-          - name: col_name2
-            type: text
-          - name: col_type2
-            type: text
-          - name: c2
-            type: text          
-        delimiter: ","
+        - name: table_name
+          type: text
+        - name: operation
+          type: char(1)
+        - name: lsn_id
+          type: text
+        - name: col_name1
+          type: text
+        - name: col_type1
+          type: text
+        - name: c1
+          type: int
+        - name: col_name2
+          type: text
+        - name: col_type2
+          type: text
+        - name: c2
+          type: text
+        delimiter: ','
+    poll:
+      reader_poll_size: 1
+      time_out: 200
     task:
       batch_size:
         max_count: 1
+        interval_ms: 200
+option:
+  schedule: {}
+  alert: {}

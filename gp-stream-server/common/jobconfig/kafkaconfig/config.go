@@ -20,8 +20,8 @@ const (
 	CommonDelimiter              = "_"
 	DefaultLocalPort             = 8080
 	defaultIntervalMS            = 5000
-	defaultPollBatchSizeSeed     = 100
-	defaultPollTimeoutMsSeed     = 1000
+	defaultPollBatchSizeSeed     = 200
+	defaultPollTimeoutMsSeed     = 200
 )
 
 const (
@@ -52,13 +52,12 @@ type ConfigVersion struct {
 	Version *string `yaml:"VERSION" default:"1"`
 }
 
-// ConfigPoll TODO replace yaml parsing
+// ConfigPoll replace yaml parsing
 type ConfigPoll struct {
-	Timeout   int64 `yaml:"TIMEOUT" default:"1000"`
+	Timeout   int64 `yaml:"TIMEOUT" default:"200"`
 	BatchSize int   `yaml:"BATCHSIZE" default:"200"`
 }
 
-// the ConfigPoll is not used anymore.
 // It will be reset to default value even though configured in yaml file.
 // BatchSize =  maxRow == 0 ? 100:min(100, maxRow)
 // Timeout = interval == 0 ? 1000:min(1000, interval)
@@ -185,12 +184,11 @@ type Config struct {
 	Outputs      []*shared.ConfigOutput
 	Commit       ConfigKafkaCommit
 	Metadata     shared.ConfigMetadata
-	// TODO delete
-	Poll       ConfigPoll
-	Task       ConfigTask
-	Properties map[string]string
-	Schedule   shared.ConfigSchedule
-	Alert      shared.ConfigAlert
+	Poll         ConfigPoll
+	Task         ConfigTask
+	Properties   map[string]string
+	Schedule     shared.ConfigSchedule
+	Alert        shared.ConfigAlert
 }
 
 // GetInput gets ConfigInput, part of ConfigContainer
@@ -767,17 +765,27 @@ func (c *Config) GetWindowSize() int {
 	return int(c.Task.BatchInterval)
 }
 
-//GetWindowStatement returns Window statement
+// GetWindowStatement returns Window statement
 func (c *Config) GetWindowStatement() string {
 	return c.Task.BatchSQL
 }
 
-//GetPrepareStatement returns prepare SQL statement
+// GetPrepareStatement returns prepare SQL statement
 func (c *Config) GetPrepareStatement() string {
 	return c.Task.PrepareSQL
 }
 
-//GetTeardownStatement returns teardown SQL statement
+// GetTeardownStatement returns teardown SQL statement
 func (c *Config) GetTeardownStatement() string {
 	return c.Task.TeardownSQL
+}
+
+// GetReaderPollSize returns batchsize
+func (c *Config) GetReaderPollSize() int {
+	return c.Poll.BatchSize
+}
+
+// GetTimeout returns timeot
+func (c *Config) GetTimeout() int {
+	return int(c.Poll.Timeout)
 }

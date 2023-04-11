@@ -153,6 +153,12 @@ func kafka2Sources(kafka *kafkaconfig.Config) (sources []*OmniSource, err error)
 	windowStatement := kafka.GetWindowStatement()
 	prepareStatement := kafka.GetPrepareStatement()
 	teardownStatement := kafka.GetTeardownStatement()
+	reader_poll_size := kafka.GetReaderPollSize()
+	time_out := kafka.GetTimeout()
+	poll := &OmniKafkaPoll{
+		ReaderPollSize: reader_poll_size,
+		TimeOut:        time_out,
+	}
 	task := &OmniKafkaTask{
 		BatchSize: &OmniBatchSize{
 			MaxCount:       maxCount,
@@ -173,6 +179,7 @@ func kafka2Sources(kafka *kafkaconfig.Config) (sources []*OmniSource, err error)
 		RecoverFailingBatch: recoverFailingBatch,
 		Consistency:         consistency,
 		FallbackOffset:      fallbackOffset,
+		Poll:                poll,
 		Task:                task,
 		KeyContent:          key,
 		ValueContent:        value,

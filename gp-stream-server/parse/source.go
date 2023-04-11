@@ -1,8 +1,9 @@
 package parse
 
 import (
-	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
 	"strings"
+
+	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
@@ -271,6 +272,7 @@ type OmniKafkaSource struct {
 	Transformer         *OmniTransformer      `yaml:"transformer,omitempty" mapstructure:"transformer"`
 	Meta                *OmniSourceDataFormat `yaml:"meta,omitempty" mapstructure:"meta"`
 	RdkafkaProp         map[string]string     `yaml:"rdkafka_prop,omitempty" mapstructure:"rdkafka_prop"`
+	Poll                *OmniKafkaPoll        `yaml:"poll,omitempty" mapstructure:"poll"`
 	Task                *OmniKafkaTask        `yaml:"task,omitempty" mapstructure:"task"`
 	SaveFailingBatch    bool                  `yaml:"save_failing_batch,omitempty" mapstructure:"save_failing_batch"`
 	RecoverFailingBatch bool                  `yaml:"recover_failing_batch,omitempty" mapstructure:"recover_failing_batch"`
@@ -387,6 +389,12 @@ func (k *OmniKafkaSource) getTeardownStatement() (statement string) {
 		return ""
 	}
 	return w.TeardownStatement
+}
+
+// OmniKafkaPoll is corresponding to Poll in proto
+type OmniKafkaPoll struct {
+	ReaderPollSize int `yaml:"reader_poll_size,omitempty" mapstructure:"reader_poll_size"`
+	TimeOut        int `yaml:"time_out,omitempty" mapstructure:"time_out"`
 }
 
 // OmniKafkaTask is corresponding to Task in proto
