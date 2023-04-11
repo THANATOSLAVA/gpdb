@@ -1,5 +1,5 @@
 # greenplum_fdw extension
-comment = 'foreign-data wrapper for remote PostgreSQL servers'
+comment = 'foreign-data wrapper for remote greenplum servers'
 default_version = '1.0'
 module_pathname = '$libdir/greenplum_fdw'
 relocatable = true

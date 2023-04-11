@@ -4,6 +4,7 @@
 -- ===================================================================
 -- Create source tables and populate with data
 -- ===================================================================
+SET optimizer = 'off';
 CREATE TABLE table_dist_rand
 (
 	f1 int,
@@ -600,9 +601,9 @@ SELECT * FROM "S 1"."GP 1" ORDER BY f1;
 
 TRUNCATE TABLE "S 1"."GP 1";
 -- ===================================================================
--- validate writes on master (mpp_execute set to master)
+-- validate writes on coordinator (mpp_execute set to coordinator)
 -- ===================================================================
-ALTER FOREIGN TABLE gp_ft1 OPTIONS ( SET mpp_execute 'master' );
+ALTER FOREIGN TABLE gp_ft1 OPTIONS ( SET mpp_execute 'coordinator' );
 EXPLAIN (COSTS FALSE) INSERT INTO gp_ft1 SELECT * FROM table_dist_rand;
                    QUERY PLAN                   
 ------------------------------------------------
@@ -877,214 +878,232 @@ SELECT count(*) from "S 1"."GP 1";
 
 ALTER FOREIGN TABLE gp_ft1 OPTIONS (use_remote_estimate 'true');
 -- test explain without mpp execute, with use_remote_estimate
-EXPLAIN (VERBOSE) SELECT * from gp_ft1;
-                               QUERY PLAN                               
-------------------------------------------------------------------------
- Foreign Scan on public.gp_ft1  (cost=100.00..103.34 rows=100 width=18)
+EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1;
+                    QUERY PLAN                     
+---------------------------------------------------
+ Foreign Scan on public.gp_ft1
    Output: f1, f2, f3
    Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
  Optimizer: Postgres query optimizer
-(4 rows)
+ Settings: optimizer = 'off'
+(5 rows)
 
-EXPLAIN (VERBOSE) SELECT * from gp_ft1 LIMIT 10;
-                              QUERY PLAN                               
------------------------------------------------------------------------
- Foreign Scan on public.gp_ft1  (cost=100.00..100.32 rows=10 width=68)
+EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 LIMIT 10;
+                             QUERY PLAN                             
+--------------------------------------------------------------------
+ Foreign Scan on public.gp_ft1
    Output: f1, f2, f3
    Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1" LIMIT 10::bigint
  Optimizer: Postgres query optimizer
-(4 rows)
+ Settings: optimizer = 'off'
+(5 rows)
 
-EXPLAIN (VERBOSE) SELECT * from gp_ft1 join gp_ft1 gp_ft1_alias on true;
-                                           QUERY PLAN                                            
--------------------------------------------------------------------------------------------------
- Nested Loop  (cost=10000000200.00..10000000331.92 rows=10000 width=36)
+EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 join gp_ft1 gp_ft1_alias on true;
+                                          QUERY PLAN                                          
+----------------------------------------------------------------------------------------------
+ Nested Loop
    Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3, gp_ft1_alias.f1, gp_ft1_alias.f2, gp_ft1_alias.f3
-   ->  Foreign Scan on public.gp_ft1  (cost=100.00..103.34 rows=100 width=18)
+   ->  Foreign Scan on public.gp_ft1
          Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3
          Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
-   ->  Materialize  (cost=100.00..103.84 rows=100 width=18)
+   ->  Materialize
          Output: gp_ft1_alias.f1, gp_ft1_alias.f2, gp_ft1_alias.f3
-         ->  Foreign Scan on public.gp_ft1 gp_ft1_alias  (cost=100.00..103.34 rows=100 width=18)
+         ->  Foreign Scan on public.gp_ft1 gp_ft1_alias
                Output: gp_ft1_alias.f1, gp_ft1_alias.f2, gp_ft1_alias.f3
                Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
  Optimizer: Postgres query optimizer
-(11 rows)
+ Settings: optimizer = 'off'
+(12 rows)
 
-EXPLAIN (VERBOSE) SELECT * from gp_ft1 join "S 1"."GP 1" on true;
-                                     QUERY PLAN                                      
--------------------------------------------------------------------------------------
- Nested Loop  (cost=10000000100.00..10000000231.25 rows=10000 width=86)
+EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 join "S 1"."GP 1" on true;
+                                 QUERY PLAN                                 
+----------------------------------------------------------------------------
+ Nested Loop
    Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3, "GP 1".f1, "GP 1".f2, "GP 1".f3
-   ->  Gather Motion 3:1  (slice1; segments: 3)  (cost=0.00..2.67 rows=100 width=18)
+   ->  Gather Motion 3:1  (slice1; segments: 3)
          Output: "GP 1".f1, "GP 1".f2, "GP 1".f3
-         ->  Seq Scan on "S 1"."GP 1"  (cost=0.00..1.33 rows=33 width=18)
+         ->  Seq Scan on "S 1"."GP 1"
                Output: "GP 1".f1, "GP 1".f2, "GP 1".f3
-   ->  Materialize  (cost=100.00..103.84 rows=100 width=18)
+   ->  Materialize
          Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3
-         ->  Foreign Scan on public.gp_ft1  (cost=100.00..103.34 rows=100 width=18)
+         ->  Foreign Scan on public.gp_ft1
                Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3
                Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
  Optimizer: Postgres query optimizer
-(12 rows)
+ Settings: optimizer = 'off'
+(13 rows)
 
 -- GPDB_12_MERGE_FIXME : The answer file is wrong: est. rows of group agg is 1
 -- (should be 100). The below change in upstream stable release would fix this.
 -- "Clamp total-tuples estimates for foreign tables to ensure planner sanity"
 EXPLAIN (VERBOSE) SELECT count(*), f1 from gp_ft1 group by f1 order by f1;
                                  QUERY PLAN                                  
------------------------------------------------------------------------------
- GroupAggregate  (cost=102.18..104.77 rows=1 width=12)
-   Output: count(*), f1
-   Group Key: gp_ft1.f1
-   ->  Foreign Scan on public.gp_ft1  (cost=102.18..104.26 rows=100 width=4)
-         Output: f1, f2, f3
-         Remote SQL: SELECT f1 FROM "S 1"."GP 1" ORDER BY f1 ASC NULLS LAST
+-------------------------------------------------------------------------------------------
+ Foreign Scan  (cost=102.18..106.09 rows=100 width=12)
+   Output: (count(*)), f1
+   Relations: Aggregate on (public.gp_ft1)
+   Remote SQL: SELECT count(*), f1 FROM "S 1"."GP 1" GROUP BY 2 ORDER BY f1 ASC NULLS LAST
  Optimizer: Postgres query optimizer
-(7 rows)
+ Settings: optimizer = 'off'
+(6 rows)
 
 -- test explain with mpp execute, with use_remote_estimate
 ALTER FOREIGN TABLE gp_ft1 OPTIONS (SET mpp_execute 'all segments' );
-EXPLAIN (VERBOSE) SELECT * from gp_ft1;
-                                    QUERY PLAN                                     
------------------------------------------------------------------------------------
- Gather Motion 3:1  (slice1; segments: 3)  (cost=100.00..104.67 rows=100 width=18)
+EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1;
+                       QUERY PLAN                        
+---------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
    Output: f1, f2, f3
-   ->  Foreign Scan on public.gp_ft1  (cost=100.00..103.34 rows=33 width=18)
+   ->  Foreign Scan on public.gp_ft1
          Output: f1, f2, f3
          Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
  Optimizer: Postgres query optimizer
-(6 rows)
+ Settings: optimizer = 'off'
+(7 rows)
 
-EXPLAIN (VERBOSE) SELECT * from gp_ft1 LIMIT 10;
-                                    QUERY PLAN                                    
-----------------------------------------------------------------------------------
- Gather Motion 3:1  (slice1; segments: 3)  (cost=100.00..100.45 rows=10 width=68)
+EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 LIMIT 10;
+                                QUERY PLAN                                
+--------------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
    Output: f1, f2, f3
-   ->  Foreign Scan on public.gp_ft1  (cost=100.00..100.32 rows=3 width=68)
+   ->  Foreign Scan on public.gp_ft1
          Output: f1, f2, f3
          Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1" LIMIT 10::bigint
  Optimizer: Postgres query optimizer
-(6 rows)
-
-EXPLAIN (VERBOSE) SELECT * from gp_ft1 join gp_ft1 gp_ft1_alias on true;
-                                                           QUERY PLAN                                                            
----------------------------------------------------------------------------------------------------------------------------------
- Gather Motion 3:1  (slice1; segments: 3)  (cost=10000000100.00..10000000556.89 rows=10000 width=36)
-   Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3, gp_ft1_alias.f1, gp_ft1_alias.f2, gp_ft1_alias.f3
-   ->  Foreign Scan  (cost=10000000100.00..10000000423.56 rows=3333 width=36)
-         Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3, gp_ft1_alias.f1, gp_ft1_alias.f2, gp_ft1_alias.f3
-         Relations: (public.gp_ft1) INNER JOIN (public.gp_ft1 gp_ft1_alias)
-         Remote SQL: SELECT r1.f1, r1.f2, r1.f3, r2.f1, r2.f2, r2.f3 FROM ("S 1"."GP 1" r1 INNER JOIN "S 1"."GP 1" r2 ON (TRUE))
- Optimizer: Postgres query optimizer
+ Settings: optimizer = 'off'
 (7 rows)
 
-EXPLAIN (VERBOSE) SELECT * from gp_ft1 join "S 1"."GP 1" on true;
-                                             QUERY PLAN                                              
------------------------------------------------------------------------------------------------------
- Gather Motion 3:1  (slice1; segments: 3)  (cost=10000000100.00..10000000358.89 rows=10000 width=86)
-   Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3, "GP 1".f1, "GP 1".f2, "GP 1".f3
-   ->  Nested Loop  (cost=10000000100.00..10000000225.56 rows=3333 width=86)
-         Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3, "GP 1".f1, "GP 1".f2, "GP 1".f3
-         ->  Foreign Scan on public.gp_ft1  (cost=100.00..103.34 rows=33 width=18)
+EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 join gp_ft1 gp_ft1_alias on true;
+                                             QUERY PLAN                                             
+----------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3, gp_ft1_alias.f1, gp_ft1_alias.f2, gp_ft1_alias.f3
+   ->  Nested Loop
+         Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3, gp_ft1_alias.f1, gp_ft1_alias.f2, gp_ft1_alias.f3
+         ->  Foreign Scan on public.gp_ft1
                Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3
                Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
-         ->  Materialize  (cost=0.00..3.17 rows=100 width=18)
-               Output: "GP 1".f1, "GP 1".f2, "GP 1".f3
-               ->  Broadcast Motion 3:3  (slice2; segments: 3)  (cost=0.00..2.67 rows=100 width=18)
-                     Output: "GP 1".f1, "GP 1".f2, "GP 1".f3
-                     ->  Seq Scan on "S 1"."GP 1"  (cost=0.00..1.33 rows=33 width=18)
-                           Output: "GP 1".f1, "GP 1".f2, "GP 1".f3
+         ->  Materialize
+               Output: gp_ft1_alias.f1, gp_ft1_alias.f2, gp_ft1_alias.f3
+               ->  Broadcast Motion 3:3  (slice2; segments: 3)
+                     Output: gp_ft1_alias.f1, gp_ft1_alias.f2, gp_ft1_alias.f3
+                     ->  Foreign Scan on public.gp_ft1 gp_ft1_alias
+                           Output: gp_ft1_alias.f1, gp_ft1_alias.f2, gp_ft1_alias.f3
+                           Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
  Optimizer: Postgres query optimizer
-(14 rows)
-
-EXPLAIN (VERBOSE) SELECT count(*), f1 from gp_ft1 group by f1 order by f1;
-                                               QUERY PLAN                                                
----------------------------------------------------------------------------------------------------------
- Gather Motion 3:1  (slice1; segments: 3)  (cost=104.85..106.70 rows=96 width=12)
-   Output: (count(*)), f1
-   Merge Key: f1
-   ->  GroupAggregate  (cost=104.85..105.42 rows=32 width=12)
-         Output: count(*), f1
-         Group Key: gp_ft1.f1
-         ->  Sort  (cost=104.85..104.93 rows=33 width=4)
-               Output: f1
-               Sort Key: gp_ft1.f1
-               ->  Redistribute Motion 3:3  (slice2; segments: 3)  (cost=100.00..104.00 rows=33 width=4)
-                     Output: f1
-                     Hash Key: f1
-                     ->  Foreign Scan on public.gp_ft1  (cost=100.00..103.34 rows=33 width=4)
-                           Output: f1
-                           Remote SQL: SELECT f1 FROM "S 1"."GP 1"
- Optimizer: Postgres query optimizer
+ Settings: optimizer = 'off'
 (16 rows)
 
--- test explain with mpp execute, without use_remote_estimate
-ALTER FOREIGN TABLE gp_ft1 OPTIONS (SET use_remote_estimate 'false');
-ANALYZE gp_ft1;
-EXPLAIN (VERBOSE) SELECT * from gp_ft1;
-                                    QUERY PLAN                                     
------------------------------------------------------------------------------------
- Gather Motion 3:1  (slice1; segments: 3)  (cost=100.00..103.33 rows=100 width=18)
-   Output: f1, f2, f3
-   ->  Foreign Scan on public.gp_ft1  (cost=100.00..102.00 rows=33 width=18)
-         Output: f1, f2, f3
-         Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
- Optimizer: Postgres query optimizer
-(6 rows)
-
-EXPLAIN (VERBOSE) SELECT * from gp_ft1 LIMIT 10;
+EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 join "S 1"."GP 1" on true;
                                     QUERY PLAN                                    
 ----------------------------------------------------------------------------------
- Gather Motion 3:1  (slice1; segments: 3)  (cost=100.00..100.32 rows=10 width=18)
-   Output: f1, f2, f3
-   ->  Foreign Scan on public.gp_ft1  (cost=100.00..100.19 rows=3 width=18)
-         Output: f1, f2, f3
-         Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1" LIMIT 10::bigint
- Optimizer: Postgres query optimizer
-(6 rows)
-
-EXPLAIN (VERBOSE) SELECT * from gp_ft1 join gp_ft1 gp_ft1_alias on true;
-                                                           QUERY PLAN                                                            
----------------------------------------------------------------------------------------------------------------------------------
- Gather Motion 3:1  (slice1; segments: 3)  (cost=100.00..302.67 rows=10000 width=36)
-   Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3, gp_ft1_alias.f1, gp_ft1_alias.f2, gp_ft1_alias.f3
-   ->  Foreign Scan  (cost=100.00..169.33 rows=3333 width=36)
-         Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3, gp_ft1_alias.f1, gp_ft1_alias.f2, gp_ft1_alias.f3
-         Relations: (public.gp_ft1) INNER JOIN (public.gp_ft1 gp_ft1_alias)
-         Remote SQL: SELECT r1.f1, r1.f2, r1.f3, r2.f1, r2.f2, r2.f3 FROM ("S 1"."GP 1" r1 INNER JOIN "S 1"."GP 1" r2 ON (TRUE))
- Optimizer: Postgres query optimizer
-(7 rows)
-
-EXPLAIN (VERBOSE) SELECT * from gp_ft1 join "S 1"."GP 1" on true;
-                                             QUERY PLAN                                              
------------------------------------------------------------------------------------------------------
- Gather Motion 3:1  (slice1; segments: 3)  (cost=10000000100.00..10000000357.56 rows=10000 width=36)
+ Gather Motion 3:1  (slice1; segments: 3)
    Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3, "GP 1".f1, "GP 1".f2, "GP 1".f3
-   ->  Nested Loop  (cost=10000000100.00..10000000224.22 rows=3333 width=36)
+   ->  Nested Loop
          Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3, "GP 1".f1, "GP 1".f2, "GP 1".f3
-         ->  Foreign Scan on public.gp_ft1  (cost=100.00..102.00 rows=33 width=18)
-               Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3
-               Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
-         ->  Materialize  (cost=0.00..3.17 rows=100 width=18)
+         ->  Broadcast Motion 3:3  (slice2; segments: 3)
                Output: "GP 1".f1, "GP 1".f2, "GP 1".f3
-               ->  Broadcast Motion 3:3  (slice2; segments: 3)  (cost=0.00..2.67 rows=100 width=18)
+               ->  Seq Scan on "S 1"."GP 1"
                      Output: "GP 1".f1, "GP 1".f2, "GP 1".f3
-                     ->  Seq Scan on "S 1"."GP 1"  (cost=0.00..1.33 rows=33 width=18)
-                           Output: "GP 1".f1, "GP 1".f2, "GP 1".f3
+         ->  Materialize
+               Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3
+               ->  Foreign Scan on public.gp_ft1
+                     Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3
+                     Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
  Optimizer: Postgres query optimizer
-(14 rows)
+ Settings: optimizer = 'off'
+(15 rows)
 
-EXPLAIN (VERBOSE) SELECT count(*), f1 from gp_ft1 group by f1 order by f1;
+EXPLAIN (VERBOSE, COSTS OFF) SELECT count(*), f1 from gp_ft1 group by f1 order by f1;
                                            QUERY PLAN                                            
 -------------------------------------------------------------------------------------------------
- Gather Motion 3:1  (slice1; segments: 3)  (cost=100.53..104.97 rows=100 width=12)
+ Gather Motion 3:1  (slice1; segments: 3)
    Output: (count(*)), f1
    Merge Key: f1
-   ->  Foreign Scan  (cost=100.53..103.64 rows=33 width=12)
+   ->  Foreign Scan
          Output: (count(*)), f1
          Relations: Aggregate on (public.gp_ft1)
          Remote SQL: SELECT count(*), f1 FROM "S 1"."GP 1" GROUP BY 2 ORDER BY f1 ASC NULLS LAST
  Optimizer: Postgres query optimizer
+ Settings: optimizer = 'off'
+(9 rows)
+
+-- test explain with mpp execute, without use_remote_estimate
+ALTER FOREIGN TABLE gp_ft1 OPTIONS (SET use_remote_estimate 'false');
+ANALYZE gp_ft1;
+EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1;
+                       QUERY PLAN                        
+---------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   Output: f1, f2, f3
+   ->  Foreign Scan on public.gp_ft1
+         Output: f1, f2, f3
+         Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
+ Optimizer: Postgres query optimizer
+ Settings: optimizer = 'off'
+(7 rows)
+
+EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 LIMIT 10;
+                                QUERY PLAN                                
+--------------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   Output: f1, f2, f3
+   ->  Foreign Scan on public.gp_ft1
+         Output: f1, f2, f3
+         Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1" LIMIT 10::bigint
+ Optimizer: Postgres query optimizer
+ Settings: optimizer = 'off'
+(7 rows)
+
+EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 join gp_ft1 gp_ft1_alias on true;
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3, gp_ft1_alias.f1, gp_ft1_alias.f2, gp_ft1_alias.f3
+   ->  Foreign Scan
+         Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3, gp_ft1_alias.f1, gp_ft1_alias.f2, gp_ft1_alias.f3
+         Relations: (public.gp_ft1) INNER JOIN (public.gp_ft1 gp_ft1_alias)
+         Remote SQL: SELECT r1.f1, r1.f2, r1.f3, r2.f1, r2.f2, r2.f3 FROM ("S 1"."GP 1" r1 INNER JOIN "S 1"."GP 1" r2 ON (TRUE))
+ Optimizer: Postgres query optimizer
+ Settings: optimizer = 'off'
 (8 rows)
+
+EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 join "S 1"."GP 1" on true;
+                                    QUERY PLAN                                    
+----------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3, "GP 1".f1, "GP 1".f2, "GP 1".f3
+   ->  Nested Loop
+         Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3, "GP 1".f1, "GP 1".f2, "GP 1".f3
+         ->  Broadcast Motion 3:3  (slice2; segments: 3)
+               Output: "GP 1".f1, "GP 1".f2, "GP 1".f3
+               ->  Seq Scan on "S 1"."GP 1"
+                     Output: "GP 1".f1, "GP 1".f2, "GP 1".f3
+         ->  Materialize
+               Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3
+               ->  Foreign Scan on public.gp_ft1
+                     Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3
+                     Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
+ Optimizer: Postgres query optimizer
+ Settings: optimizer = 'off'
+(15 rows)
+
+EXPLAIN (VERBOSE, COSTS OFF) SELECT count(*), f1 from gp_ft1 group by f1 order by f1;
+                                       QUERY PLAN                                       
+----------------------------------------------------------------------------------------
+ Finalize GroupAggregate
+   Output: count(*), f1
+   Group Key: gp_ft1.f1
+   ->  Gather Motion 3:1  (slice1; segments: 3)
+         Output: f1, (PARTIAL count(*))
+         Merge Key: f1
+         ->  Partial GroupAggregate
+               Output: f1, PARTIAL count(*)
+               Group Key: gp_ft1.f1
+               ->  Foreign Scan on public.gp_ft1
+                     Output: f1, f2, f3
+                     Remote SQL: SELECT f1 FROM "S 1"."GP 1" ORDER BY f1 ASC NULLS LAST
+ Optimizer: Postgres query optimizer
+ Settings: optimizer = 'off'
+(14 rows)
 

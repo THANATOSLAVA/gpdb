@@ -266,9 +266,9 @@ add_dependencies(installcheck installcheck_gptype_gpss)
 if (NOT ${GP_MAJOR_VERSION} EQUAL 5)
     if (NOT FDW_REGRESS_DISABLE)
         list(APPEND greenplum_fdw_regress_TARGETS
-        #    postgres_fdw
-        #    gp_postgres_fdw
-        #    gp2gp
+            postgres_fdw
+            gp_postgres_fdw
+            gp2gp
         )
     endif()
     set(greenplum_fdw_DIR greenplum_fdw_${GP_MAJOR_VERSION})
