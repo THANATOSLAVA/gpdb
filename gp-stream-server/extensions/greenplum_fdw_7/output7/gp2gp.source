@@ -33,8 +33,6 @@ select current_database() as cur_db; \gset
 -- end_ignore
 SET optimizer=off;
 CREATE EXTENSION greenplum_fdw;
-CREATE SERVER testserver1 FOREIGN DATA WRAPPER greenplum_fdw
-	OPTIONS (mpp_execute 'all segments');
 DO $d$
     BEGIN
         EXECUTE $$CREATE SERVER loopback FOREIGN DATA WRAPPER greenplum_fdw
@@ -44,7 +42,6 @@ DO $d$
             )$$;
     END;
 $d$;
-CREATE USER MAPPING FOR CURRENT_USER SERVER testserver1;
 CREATE USER MAPPING FOR CURRENT_USER SERVER loopback;
 -- ===================================================================
 -- create objects used through FDW server
@@ -115,6 +112,51 @@ CREATE FOREIGN TABLE _ft2 (
 	c1 int NOT NULL,
 	c2 text
 ) SERVER loopback OPTIONS(schema_name 'public', table_name 't2');
+-- ===================================================================
+-- check num_segments option
+-- ===================================================================
+-- create server with option num_segments
+DO $d$
+    BEGIN
+        EXECUTE $$CREATE SERVER testserver1 FOREIGN DATA WRAPPER greenplum_fdw
+            OPTIONS (dbname '$$||current_database()||$$',
+                     port '$$||current_setting('port')||$$',
+                     mpp_execute 'all segments',
+                     num_segments '4'
+            )$$;
+    END;
+$d$;
+\des+ testserver1;
+                                                                              List of foreign servers
+    Name     |  Owner  | Foreign-data wrapper | Access privileges | Type | Version |                                   FDW options                                    | Description 
+-------------+---------+----------------------+-------------------+------+---------+----------------------------------------------------------------------------------+-------------
+ testserver1 | gpadmin | greenplum_fdw        |                   |      |         | (dbname 'regression', port '7000', mpp_execute 'all segments', num_segments '4') | 
+(1 row)
+
+CREATE USER MAPPING FOR CURRENT_USER SERVER testserver1;
+-- should error on creating table with num_segments
+CREATE FOREIGN TABLE opt_ft1 (
+        c1 int NOT NULL,
+        c2 text
+) SERVER testserver1 OPTIONS(schema_name 'public', table_name 't2', num_segments '4');
+ERROR:  invalid option "num_segments"  (seg0 127.0.0.1:7002 pid=18948)
+HINT:  Valid options in this context are: schema_name, table_name, use_remote_estimate, updatable, fetch_size
+-- ok
+CREATE FOREIGN TABLE opt_ft1 (
+        c1 int NOT NULL,
+        c2 text
+) SERVER testserver1 OPTIONS(schema_name 'public', table_name 't2');
+-- error, server option Option num_segments doesn't match remote segment count
+SELECT count(*) FROM opt_ft1;
+ERROR:  Option num_segments 4 doesn't match remote segment count 3
+ALTER SERVER testserver1 OPTIONS (set num_segments '3');
+-- ok
+SELECT count(*) FROM opt_ft1;
+ count 
+-------
+   100
+(1 row)
+
 -- ===================================================================
 -- directly dispatch
 -- ===================================================================

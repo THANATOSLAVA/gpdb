@@ -525,6 +525,7 @@ static void merge_fdw_options(PgFdwRelationInfo *fpinfo,
 							  const PgFdwRelationInfo *fpinfo_i);
 
 static bool is_remote_gp_cluster(ForeignServer* server, UserMapping *user);
+static int get_remote_segment_count(ForeignServer* server, UserMapping *user);
 static void get_endpoints_info(PGconn *conn, int cursor_number, int session_id, List **endpoints);
 static void create_parallel_retrieve_cursor(ForeignScanState *node);
 static void set_optimizer_off(ForeignServer* server, UserMapping *user);
@@ -1486,6 +1487,15 @@ postgresBeginForeignScan(ForeignScanState *node, int eflags)
 	fsstate->is_gp_parallel_retrieve_cursor =
 		(table->exec_location == FTEXECLOCATION_ALL_SEGMENTS &&
 		 Gp_role == GP_ROLE_DISPATCH);
+
+	if (fsstate->is_gp_parallel_retrieve_cursor)
+	{
+		int seg_count = get_remote_segment_count(server, user);
+		if (seg_count != server->num_segments)
+			ereport(ERROR, (errcode(ERRCODE_FDW_INCONSISTENT_DESCRIPTOR_INFORMATION),
+					errmsg("Option num_segments %d doesn't match remote "
+					"segment count %d", server->num_segments, seg_count)));
+	}
 
 	/*
 	 * Get connection to the foreign server.  Connection manager will
@@ -6857,6 +6867,32 @@ is_remote_gp_cluster(ForeignServer* server, UserMapping *user)
 	ReleaseConnection(conn);
 
 	return ret;
+}
+
+static int
+get_remote_segment_count(ForeignServer* server, UserMapping *user)
+{
+	PGconn	   *conn;
+	PGresult   *res;
+	int			size;
+
+	char *query =  "SELECT count(DISTINCT content) FROM pg_catalog.gp_segment_configuration WHERE content >= 0";
+
+	conn = GpGetConnection(server, user, false);
+
+	res = pgfdw_exec_query(conn, query);
+	if (PQresultStatus(res) != PGRES_TUPLES_OK)
+		pgfdw_report_error(ERROR, res, conn, true, query);
+
+	if (PQntuples(res) == 0)
+		pgfdw_report_error(ERROR, res, conn, true, query);
+
+	size = pg_atoi(PQgetvalue(res, 0, 0), sizeof(int), 0);
+
+	PQclear(res);
+	ReleaseConnection(conn);
+
+	return size;
 }
 
 static void
