@@ -1,15 +1,8 @@
-SET advanced_password_check.restrict_lower TO false;
-SET advanced_password_check.restrict_upper TO false;
-SET advanced_password_check.restrict_numbers TO false;
-SET advanced_password_check.minimum_length TO 1;
-SET advanced_password_check.maximum_length TO 100;
-SET advanced_password_check.restrict_special TO FALSE;
-SET advanced_password_check.enable_max_exp_days TO OFF;
+\i ./sql/common.sql
 
 SET advanced_password_check.enable_check_latest_password TO ON;
 SET advanced_password_check.enable_check_used_within_days TO ON;
 SET advanced_password_check.used_within_days TO 10;
-SET advanced_password_check.special_chars to "!@#$%^&*()_+{}|<>?= ,;";
 
 --- test for normal user
 --- current_user should be restored

@@ -1,15 +1,8 @@
 -- allow list for specific features are tested in other test files
 
-SET advanced_password_check.restrict_lower TO false;
-SET advanced_password_check.restrict_upper TO false;
-SET advanced_password_check.restrict_numbers TO false;
-SET advanced_password_check.minimum_length TO 1;
-SET advanced_password_check.maximum_length TO 100;
-SET advanced_password_check.restrict_special TO FALSE;
+\i ./sql/common.sql
 SET advanced_password_check.enable_max_exp_days TO OFF;
-
-SET advanced_password_check.enable_check_latest_password TO ON;\
-SET advanced_password_check.special_chars to "!@#$%^&*()_+{}|<>?= ,;";
+SET advanced_password_check.enable_check_latest_password TO ON;
 
 CREATE ROLE dev_user WITH login password 'aaa';
 

@@ -7,15 +7,7 @@
 \! gpstop -au
 --end_ignore
 
-SET advanced_password_check.restrict_lower TO false;
-SET advanced_password_check.restrict_upper TO false;
-SET advanced_password_check.restrict_numbers TO false;
-SET advanced_password_check.minimum_length TO 1;
-SET advanced_password_check.maximum_length TO 100;
-SET advanced_password_check.restrict_special TO FALSE;
-
-SET advanced_password_check.max_exp_days TO 10;
-SET advanced_password_check.enable_max_exp_days TO on;
+\i ./sql/common.sql
 
 CREATE OR replace FUNCTION create_valid_until(name TEXT, n INTEGER)
   RETURNS void

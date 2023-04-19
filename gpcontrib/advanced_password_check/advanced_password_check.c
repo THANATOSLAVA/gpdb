@@ -63,6 +63,10 @@ static bool	 enable_max_exp_days		   = false;
 static int	 used_within_days			   = 180;
 static bool	 enable_check_used_within_days = false;
 static bool	 enable_check_latest_password  = false;
+/* block users */
+static int	max_login_attempts					= 5;
+static bool enable_max_login_attempts			= false;
+static bool enable_max_login_attempts_role_only = false;
 
 /* JSON file names */
 static const char * const	 password_history_file = "pg_pass_history.json";
@@ -74,9 +78,14 @@ static LWLock				*password_expiration_lock;
 static const char * const	 password_allowlist_file = "pg_pass_allowlist.json";
 static LWLock				*password_allowlist_lock;
 
+static const char * const	 login_events_file = "pg_login_events.json";
+static const char * const	 block_list_file   = "pg_block_list.json";
+static LWLock				*login_block_lock;
+
 static const char * const	feature_key_valid_until	   = "valid_until";
 static const char * const	feature_key_history_latest = "history_latest";
 static const char * const	feature_key_history_within = "history_within_days";
+static const char * const	feature_key_block_role	   = "block_role";
 
 /* Cache fields for password_history and password_expiration when CREATE ROLE */
 typedef struct pcheck_saved
@@ -99,6 +108,12 @@ typedef struct password_check_err
 	uint32_t code;
 	const char *msg;
 } password_check_err;
+
+typedef enum
+{
+	BLOCK_BY_ROLE_IP = 1,				/* block user by roleid and IP */
+	BLOCK_BY_ROLE						/* block user only by roleid */
+} BlockUserType;
 
 static const char *file_err_msg = "advanced_password_check: There are some errors in file %s (%u): %s";
 
@@ -128,7 +143,7 @@ static void delete_roleid_json_file(Oid roleid, const char *file_path, password_
 /* password expiration */
 static void update_password_expiration_json(Oid roleid, TimestampTz validuntil_time, bool validuntil_null, password_check_err *err);
 static void check_valid_until(Oid roleid, Datum validuntil_time, bool validuntil_null);
-static void check_expiration_auth_hook(Port *port, int status);
+static void custom_client_auth_hook(Port *port, int status);
 
 /* password history */
 static void check_password_history(const char *username, Oid roleid, const char *shadow_pass, const char *plain_pass);
@@ -140,6 +155,8 @@ static void append_password_history_json(Oid roleid, const char *shadow_pass, Ti
 static void create_empty_json_file(const char *file_path, yyjson_write_err *err);
 static yyjson_doc* open_json_file(const char *file_path, password_check_err *err);
 static yyjson_doc* open_history_file(password_check_err *err);
+static yyjson_doc* open_block_list_file(password_check_err *err);
+static yyjson_doc* open_login_events_file(password_check_err *err);
 
 /* password allowlist functions */
 static void append_password_allowlist_json(Oid roleid, const char *key, password_check_err *err);
@@ -149,9 +166,22 @@ static void add_to_allowlist_user(Oid roleid, const char *key);
 static void remove_from_allowlist_user(Oid roleid, const char *key);
 static void remove_password_allowlist_json(Oid roleid, const char *key, password_check_err *err);
 
+/* lock user account */
+static void append_failed_login_events(Oid roleid, char *remote_host, password_check_err *err);
+static bool count_failed_login(Oid roleid, char *remote_host, password_check_err *err);
+static void append_block_list(Oid roleid, char *remote_host, password_check_err *err);
+static void unblock_user(Oid roleid, const char *remote_host, BlockUserType btype, password_check_err *err);
+static bool user_is_blocked(Oid roleid, char *remote_host, password_check_err *err);
+static void delete_failed_login_events(Oid roleid, char *remote_host, bool all, password_check_err *err);
+static void check_consecutive_failing_login(Port *port, int status);
+
 static void apc_shmem_startup(void);
 
 /* helper macros to make code shorter */
+
+/* length of signed 32-bit + leading sign + trailing NUL. */
+#define OID_LENGTH 12
+
 #define return_if_err(err) do {					\
 		if ((err)->code)						\
 			return;								\
@@ -175,6 +205,15 @@ static void apc_shmem_startup(void);
 		yyjson_doc_free(doc_im);								\
 	} while (false)
 
+#define allowlist_UDF(_func, _feature_key) do {				\
+		const char		*username = NULL;					\
+		Oid				 roleid;							\
+		username = text_to_cstring(PG_GETARG_TEXT_PP(0));	\
+		roleid = get_role_oid(username, false);				\
+		_func(roleid, _feature_key);						\
+		PG_RETURN_VOID();									\
+	} while (false)
+
 extern void _PG_init(void);
 
 PG_FUNCTION_INFO_V1(change_expiration_for_user);
@@ -183,10 +222,14 @@ PG_FUNCTION_INFO_V1(change_user_pass_history);
 PG_FUNCTION_INFO_V1(allow_user_password_expiration);
 PG_FUNCTION_INFO_V1(allow_user_latest_password);
 PG_FUNCTION_INFO_V1(allow_user_password_within_days);
+PG_FUNCTION_INFO_V1(allow_user_block_role);
 
 PG_FUNCTION_INFO_V1(deny_user_password_expiration);
 PG_FUNCTION_INFO_V1(deny_user_latest_password);
 PG_FUNCTION_INFO_V1(deny_user_password_within_days);
+PG_FUNCTION_INFO_V1(deny_user_block_role);
+
+PG_FUNCTION_INFO_V1(unblock_account);
 
 /*
  * check_password
@@ -348,6 +391,29 @@ passwordcheck_extra_load_params(void)
 							 false,
 							 PGC_SUSET,
 							 0, NULL, NULL, NULL);
+
+	/* block users */
+	DefineCustomBoolVariable("advanced_password_check.enable_max_login_attempts",
+							 "Toggle GUC for advanced_password_check.max_login_attempts",
+							 "Default value set to false.",
+							 &enable_max_login_attempts,
+							 false,
+							 PGC_SUSET,
+							 0, NULL, NULL, NULL);
+	DefineCustomIntVariable("advanced_password_check.max_login_attempts",
+							"Block user if user failed to login for consecutive times",
+							"Default value set to 5.",
+							&max_login_attempts,
+							5, 1, 10000,
+							PGC_SUSET,
+							0, NULL, NULL, NULL);
+	DefineCustomBoolVariable("advanced_password_check.enable_max_login_attempts_role_only",
+							 "Block user only by role_id",
+							 "Default value set to false.",
+							 &enable_max_login_attempts_role_only,
+							 false,
+							 PGC_SUSET,
+							 0, NULL, NULL, NULL);
 }
 
 /*
@@ -369,16 +435,16 @@ void _PG_init(void)
 	object_access_hook = object_access_hook_authid;
 
 #if GP_VERSION_NUM >= 70000
-	RequestNamedLWLockTranche("AdvancedPasswordCheckLocks", 3);
+	RequestNamedLWLockTranche("AdvancedPasswordCheckLocks", 4);
 #else
-	RequestAddinLWLocks(3);
+	RequestAddinLWLocks(4);
 #endif
 
 	original_shmem_startup_hook = shmem_startup_hook;
 	shmem_startup_hook = apc_shmem_startup;
 
 	original_client_auth_hook = ClientAuthentication_hook;
-	ClientAuthentication_hook = check_expiration_auth_hook;
+	ClientAuthentication_hook = custom_client_auth_hook;
 }
 
 /*
@@ -631,13 +697,52 @@ open_history_file(password_check_err *err)
  *	 "valid_until": [16761],
  *	 "history_within_days": [16761],
  *	 "history_latest": [16761],
- *	 "block": [16761]
+ *	 "block_role": [16761]
  * }
  */
 static yyjson_doc*
 open_allowlist_file(password_check_err *err)
 {
 	return open_json_file(password_allowlist_file, err);
+}
+
+/*
+ * login events JSON file format example
+ * {
+ *	 "16761": {
+ *	   "events": [
+ *		 {
+ *		   "ip": "127.0.0.1",
+ *		   "ts": 728722302264449
+ *		 }
+ *	   ]
+ *	 }
+ * }
+ */
+static yyjson_doc*
+open_login_events_file(password_check_err *err)
+{
+	return open_json_file(login_events_file, err);
+}
+
+/*
+ * block list JSON file format example
+ * {
+ *	 "16761": {
+ *	   "clients": [
+ *		 {
+ *		   "type": 1,
+ *		   "ip": "127.0.0.1",
+ *		   "ts": 728722302264449
+ *		 }
+ *	   ]
+ *	 }
+ * }
+ */
+static yyjson_doc*
+open_block_list_file(password_check_err *err)
+{
+	return open_json_file(block_list_file, err);
 }
 
 /*
@@ -661,7 +766,7 @@ delete_roleid_json_file(Oid roleid, const char *file_path, password_check_err *e
 	yyjson_mut_val *top_root = yyjson_mut_doc_get_root(doc);
 
 	/* remove the key-value pair for the user */
-	char roleid_str[10];
+	char roleid_str[OID_LENGTH];
 	pg_ltoa(roleid, roleid_str);
 	yyjson_mut_obj_remove_str(top_root, roleid_str);
 
@@ -690,7 +795,7 @@ update_password_expiration_json(Oid roleid, TimestampTz validuntil_time, bool va
 	yyjson_mut_doc *doc = yyjson_doc_mut_copy(doc_im, NULL);
 	yyjson_mut_val *top_root = yyjson_mut_doc_get_root(doc);
 
-	char roleid_str[10];
+	char roleid_str[OID_LENGTH];
 	pg_ltoa(roleid, roleid_str);
 	yyjson_mut_val *role_obj = yyjson_mut_obj_get(top_root, roleid_str);
 	if (!role_obj)
@@ -739,7 +844,7 @@ check_password_expiration_json(Oid roleid, password_check_err *err)
 
 	yyjson_val *top_root = yyjson_doc_get_root(doc);
 
-	char roleid_str[10];
+	char roleid_str[OID_LENGTH];
 	pg_ltoa(roleid, roleid_str);
 	yyjson_val *role_obj = yyjson_obj_get(top_root, roleid_str);
 
@@ -836,23 +941,37 @@ check_valid_until(Oid roleid, Datum validuntil_time, bool validuntil_null)
 }
 
 static void
-check_expiration_auth_hook(Port *port, int status)
+custom_client_auth_hook(Port *port, int status)
 {
-	Oid roleid;
+	Oid					roleid;
+	bool				in_expiration_allowlist	= false;
+	bool				in_block_role_allowlist	= false;
+	password_check_err	err						= {0, NULL};
 
 	if (original_client_auth_hook)
 		original_client_auth_hook(port, status);
 
-	if (!enable_max_exp_days) return;
-
 	roleid = get_role_oid(port->user_name, true);
 
-	password_check_err err = {0, NULL};
+	in_block_role_allowlist = roleid_in_allowlist(roleid, feature_key_block_role, &err);
 
-	/* check allow list */
-	bool in_allowlist = roleid_in_allowlist(roleid, feature_key_valid_until, &err);
+	if (err.code)
+		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
+						errmsg(file_err_msg, password_allowlist_file, err.code, err.msg)));
 
-	if (in_allowlist) return;
+	/*
+	 * NOTE: If user is in allowlist, do not check the number of failed logins.
+	 * If login succeed, the failed logins will not be cleared either.
+	 */
+	if (!in_block_role_allowlist && enable_max_login_attempts)
+		check_consecutive_failing_login(port, status);
+
+	if (!enable_max_exp_days) return;
+
+	/* check allow list for password expiration */
+	in_expiration_allowlist = roleid_in_allowlist(roleid, feature_key_valid_until, &err);
+
+	if (in_expiration_allowlist) return;
 
 	if (err.code)
 		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
@@ -926,15 +1045,7 @@ change_expiration_for_user(PG_FUNCTION_ARGS)
 Datum
 allow_user_password_expiration(PG_FUNCTION_ARGS)
 {
-	const char		*username = NULL;
-	Oid				 roleid;
-
-	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
-
-	roleid = get_role_oid(username, false);
-	add_to_allowlist_user(roleid, feature_key_valid_until);
-
-	PG_RETURN_VOID();
+	allowlist_UDF(add_to_allowlist_user, feature_key_valid_until);
 }
 
 /*
@@ -943,15 +1054,7 @@ allow_user_password_expiration(PG_FUNCTION_ARGS)
 Datum
 deny_user_password_expiration(PG_FUNCTION_ARGS)
 {
-	const char		*username = NULL;
-	Oid				 roleid;
-
-	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
-
-	roleid = get_role_oid(username, false);
-	remove_from_allowlist_user(roleid, feature_key_valid_until);
-
-	PG_RETURN_VOID();
+	allowlist_UDF(remove_from_allowlist_user, feature_key_valid_until);
 }
 
 /*
@@ -972,10 +1075,12 @@ apc_shmem_startup(void)
 	password_history_lock = &lock_base[0].lock;
 	password_expiration_lock = &lock_base[1].lock;
 	password_allowlist_lock = &lock_base[2].lock;
+	login_block_lock = &lock_base[3].lock;
 #else
 	password_history_lock = LWLockAssign();
 	password_expiration_lock = LWLockAssign();
 	password_allowlist_lock = LWLockAssign();
+	login_block_lock = LWLockAssign();
 #endif
 
 	LWLockRelease(AddinShmemInitLock);
@@ -1086,6 +1191,17 @@ object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, in
 		_err_release_lock(err, password_allowlist_file, false, password_allowlist_lock);
 
 		LWLockRelease(password_allowlist_lock);
+
+		/* delete failed login events and unblock user */
+		LWLockAcquire(login_block_lock, LW_EXCLUSIVE);
+
+		delete_failed_login_events(objectId, NULL, true, &err);
+		_err_release_lock(err, login_events_file, false, login_block_lock);
+
+		unblock_user(objectId, NULL, BLOCK_BY_ROLE, &err);
+		_err_release_lock(err, block_list_file, false, login_block_lock);
+
+		LWLockRelease(login_block_lock);
 	}
 }
 
@@ -1225,7 +1341,7 @@ check_latest_password_json(const char *username, Oid roleid, const char *client_
 
 	yyjson_val *top_root = yyjson_doc_get_root(doc);
 
-	char roleid_str[10];
+	char roleid_str[OID_LENGTH];
 	pg_ltoa(roleid, roleid_str);
 	yyjson_val *role_obj = yyjson_obj_get(top_root, roleid_str);
 
@@ -1272,7 +1388,7 @@ check_password_within_days_json(const char *username, Oid roleid, const char *cl
 	yyjson_val *top_root = yyjson_doc_get_root(doc);
 
 	/* we should check whether it exists in the JSON file */
-	char roleid_str[10];
+	char roleid_str[OID_LENGTH];
 	pg_ltoa(roleid, roleid_str);
 	yyjson_val *role_obj = yyjson_obj_get(top_root, roleid_str);
 	if (!role_obj)
@@ -1327,7 +1443,7 @@ append_password_history_json(Oid roleid, const char *shadow_pass, TimestampTz cr
 	yyjson_mut_val *top_root = yyjson_mut_doc_get_root(doc);
 
 	/* For ALTER role, we should check whether it exists in the json file  */
-	char roleid_str[10];
+	char roleid_str[OID_LENGTH];
 	pg_ltoa(roleid, roleid_str);
 	yyjson_mut_val *role_obj = yyjson_mut_obj_get(top_root, roleid_str);
 	if (!role_obj)
@@ -1374,7 +1490,7 @@ update_password_history_json(Oid roleid, TimestampTz created_at, password_check_
 	yyjson_mut_doc *doc = yyjson_doc_mut_copy(doc_im, NULL);
 	yyjson_mut_val *top_root = yyjson_mut_doc_get_root(doc);
 
-	char roleid_str[10];
+	char roleid_str[OID_LENGTH];
 	pg_ltoa(roleid, roleid_str);
 	yyjson_mut_val *role_obj = yyjson_mut_obj_get(top_root, roleid_str);
 	if (!role_obj)
@@ -1450,15 +1566,7 @@ change_user_pass_history(PG_FUNCTION_ARGS)
 Datum
 allow_user_latest_password(PG_FUNCTION_ARGS)
 {
-	const char		*username = NULL;
-	Oid				 roleid;
-
-	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
-
-	roleid = get_role_oid(username, false);
-	add_to_allowlist_user(roleid, feature_key_history_latest);
-
-	PG_RETURN_VOID();
+	allowlist_UDF(add_to_allowlist_user, feature_key_history_latest);
 }
 
 /*
@@ -1467,15 +1575,7 @@ allow_user_latest_password(PG_FUNCTION_ARGS)
 Datum
 deny_user_latest_password(PG_FUNCTION_ARGS)
 {
-	const char		*username = NULL;
-	Oid				 roleid;
-
-	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
-
-	roleid = get_role_oid(username, false);
-	remove_from_allowlist_user(roleid, feature_key_history_latest);
-
-	PG_RETURN_VOID();
+	allowlist_UDF(remove_from_allowlist_user, feature_key_history_latest);
 }
 
 /*
@@ -1484,15 +1584,7 @@ deny_user_latest_password(PG_FUNCTION_ARGS)
 Datum
 allow_user_password_within_days(PG_FUNCTION_ARGS)
 {
-	const char		*username = NULL;
-	Oid				 roleid;
-
-	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
-
-	roleid = get_role_oid(username, false);
-	add_to_allowlist_user(roleid, feature_key_history_within);
-
-	PG_RETURN_VOID();
+	allowlist_UDF(add_to_allowlist_user, feature_key_history_within);
 }
 
 /*
@@ -1501,15 +1593,7 @@ allow_user_password_within_days(PG_FUNCTION_ARGS)
 Datum
 deny_user_password_within_days(PG_FUNCTION_ARGS)
 {
-	const char		*username = NULL;
-	Oid				 roleid;
-
-	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
-
-	roleid = get_role_oid(username, false);
-	remove_from_allowlist_user(roleid, feature_key_history_within);
-
-	PG_RETURN_VOID();
+	allowlist_UDF(remove_from_allowlist_user, feature_key_history_within);
 }
 
 
@@ -1685,7 +1769,7 @@ roleid_in_allowlist(Oid roleid, const char *key, password_check_err *err)
 }
 
 /*
- * Helper function for add to allowlist function UDFs
+ * Helper function for adding to allowlist function UDFs
  */
 static void
 add_to_allowlist_user(Oid roleid, const char *key)
@@ -1705,7 +1789,7 @@ add_to_allowlist_user(Oid roleid, const char *key)
 }
 
 /*
- * Helper function for remove from allowlist function UDFs
+ * Helper function for removing from allowlist function UDFs
  */
 static void
 remove_from_allowlist_user(Oid roleid, const char *key)
@@ -1722,4 +1806,470 @@ remove_from_allowlist_user(Oid roleid, const char *key)
 	}
 
 	LWLockRelease(password_allowlist_lock);
+}
+
+/*
+ * ========================================
+ * Block user related functions
+ * ========================================
+ */
+
+/*
+ * Count consecutive failed login for a user
+ * Return true if the number of	 consecutive failed logins greater or
+ * equal to max_login_attempts
+ */
+static bool
+count_failed_login(Oid roleid, char *remote_host, password_check_err *err)
+{
+	yyjson_doc *doc = open_login_events_file(err);
+	return_bool_if_err(err, false);
+
+	yyjson_val *top_root = yyjson_doc_get_root(doc);
+
+	char roleid_str[OID_LENGTH];
+	pg_ltoa(roleid, roleid_str);
+	yyjson_val *role_obj = yyjson_obj_get(top_root, roleid_str);
+	if (!role_obj)
+	{
+		yyjson_doc_free(doc);
+		return false;
+	}
+
+	yyjson_val *events_arr = yyjson_obj_get(role_obj, "events");
+	if (!events_arr)
+	{
+		yyjson_doc_free(doc);
+		return false;
+	}
+
+	size_t len = yyjson_arr_size(events_arr);
+
+	if (enable_max_login_attempts_role_only)
+	{
+		yyjson_doc_free(doc);
+		return len >= max_login_attempts;
+	}
+
+	int match_count = 0;
+	size_t idx, idx_max;
+	yyjson_val *val;
+	yyjson_arr_foreach(events_arr, idx, idx_max, val)
+	{
+		if (yyjson_equals_str(yyjson_obj_get(val, "ip"), remote_host))
+		{
+			++match_count;
+			if (match_count >= max_login_attempts)
+				break;
+		}
+	}
+
+	yyjson_doc_free(doc);
+	return match_count >= max_login_attempts;
+}
+
+/*
+ * If user login failed, then append an object to events array
+ */
+static void
+append_failed_login_events(Oid roleid, char *remote_host, password_check_err *err)
+{
+	yyjson_doc *doc_im = open_login_events_file(err);
+	return_if_err(err);
+
+	yyjson_mut_doc *doc = yyjson_doc_mut_copy(doc_im, NULL);
+	yyjson_mut_val *top_root = yyjson_mut_doc_get_root(doc);
+
+	char roleid_str[OID_LENGTH];
+	pg_ltoa(roleid, roleid_str);
+	yyjson_mut_val *role_obj = yyjson_mut_obj_get(top_root, roleid_str);
+	if (!role_obj)
+	{
+		role_obj = yyjson_mut_obj(doc);
+		yyjson_mut_val *roleid_jstr = yyjson_mut_str(doc, roleid_str);
+		yyjson_mut_obj_add(top_root, roleid_jstr, role_obj);
+	}
+
+	/* events[i] object, ts and ip field */
+	TimestampTz current_ts = GetCurrentTimestamp();
+	yyjson_mut_val *event_obj = yyjson_mut_obj(doc);
+	yyjson_mut_obj_add_uint(doc, event_obj, "ts", current_ts);
+	yyjson_mut_obj_add_str(doc, event_obj, "ip", remote_host);
+
+	yyjson_mut_val *events_arr = yyjson_mut_obj_get(role_obj, "events");
+	if (!events_arr)
+	{
+		events_arr = yyjson_mut_arr(doc);
+
+		yyjson_mut_val *events_key = yyjson_mut_str(doc, "events");
+		yyjson_mut_obj_add(role_obj, events_key, events_arr);
+	}
+	yyjson_mut_arr_append(events_arr, event_obj);
+
+	free_doc_if_werr(login_events_file, err);
+}
+
+/*
+ * If the number of consecutive failed login >= max_login_attempts, append it
+ * to block_list to block the user
+ */
+static void
+append_block_list(Oid roleid, char *remote_host, password_check_err *err)
+{
+	yyjson_doc *doc_im = open_block_list_file(err);
+	return_if_err(err);
+
+	yyjson_mut_doc *doc = yyjson_doc_mut_copy(doc_im, NULL);
+	yyjson_mut_val *top_root = yyjson_mut_doc_get_root(doc);
+
+	char roleid_str[OID_LENGTH];
+	pg_ltoa(roleid, roleid_str);
+	yyjson_mut_val *role_obj = yyjson_mut_obj_get(top_root, roleid_str);
+	if (!role_obj)
+	{
+		role_obj = yyjson_mut_obj(doc);
+		yyjson_mut_val *roleid_jstr = yyjson_mut_str(doc, roleid_str);
+		yyjson_mut_obj_add(top_root, roleid_jstr, role_obj);
+	}
+
+	/* clients[i] object, fill field */
+	TimestampTz current_ts = GetCurrentTimestamp();
+	yyjson_mut_val *client_obj = yyjson_mut_obj(doc);
+	yyjson_mut_obj_add_uint(doc, client_obj, "ts", current_ts);
+	yyjson_mut_obj_add_str(doc, client_obj, "ip", remote_host);
+
+	if (enable_max_login_attempts_role_only)
+		yyjson_mut_obj_add_uint(doc, client_obj, "type", BLOCK_BY_ROLE);
+	else
+		yyjson_mut_obj_add_uint(doc, client_obj, "type", BLOCK_BY_ROLE_IP);
+
+	yyjson_mut_val *clients_arr = yyjson_mut_obj_get(role_obj, "clients");
+	if (!clients_arr)
+	{
+		clients_arr = yyjson_mut_arr(doc);
+
+		yyjson_mut_val *clients_key = yyjson_mut_str(doc, "clients");
+		yyjson_mut_obj_add(role_obj, clients_key, clients_arr);
+	}
+	yyjson_mut_arr_append(clients_arr, client_obj);
+
+	free_doc_if_werr(block_list_file, err);
+}
+
+/*
+ * If user login success, delete failed previous failed logins
+ * If all is true, remove the key-value for the user. This means remove all of
+ * the login events for the specified user.
+ */
+static void
+delete_failed_login_events(Oid roleid, char *remote_host, bool all, password_check_err *err)
+{
+	yyjson_doc *doc_im = open_login_events_file(err);
+	return_if_err(err);
+
+	yyjson_mut_doc *doc = yyjson_doc_mut_copy(doc_im, NULL);
+	yyjson_mut_val *top_root = yyjson_mut_doc_get_root(doc);
+
+	/* remove the key-value pair for the user */
+	char roleid_str[OID_LENGTH];
+	pg_ltoa(roleid, roleid_str);
+
+	if (enable_max_login_attempts_role_only || all)
+	{
+		yyjson_mut_obj_remove_str(top_root, roleid_str);
+	}
+	else
+	{
+		/*
+		 * Delete only the failed login events specified by role_id + remote_host
+		 * Because GUC enable_max_login_attempts_role_only is off, we only need to
+		 * remove those event objects in the array role_obj.events where
+		 * remote_host == event.ip
+		 */
+		yyjson_mut_val *role_obj = yyjson_mut_obj_get(top_root, roleid_str);
+		yyjson_mut_val *events_arr = NULL;
+		if (role_obj)
+			events_arr = yyjson_mut_obj_get(role_obj, "events");
+
+		if (role_obj && events_arr)
+		{
+			yyjson_mut_val *new_events_arr = yyjson_mut_arr(doc);
+
+			size_t idx, idx_max;
+			yyjson_mut_val *val;
+			yyjson_mut_arr_foreach(events_arr, idx, idx_max, val)
+			{
+				if (!yyjson_mut_equals_str(yyjson_mut_obj_get(val, "ip"), remote_host))
+				{
+					yyjson_mut_arr_append(new_events_arr, yyjson_mut_val_mut_copy(doc, val));
+				}
+			}
+
+			if (yyjson_mut_arr_size(new_events_arr) < yyjson_mut_arr_size(events_arr))
+			{
+				yyjson_mut_val *events_key = yyjson_mut_str(doc, "events");
+				yyjson_mut_obj_put(role_obj, events_key, new_events_arr);
+			}
+
+			events_arr = yyjson_mut_obj_get(role_obj, "events");
+			if (events_arr && yyjson_mut_arr_size(events_arr) == 0)
+			{
+				/* events is empty, remove the whole key-value */
+				yyjson_mut_obj_remove_str(top_root, roleid_str);
+			}
+		}
+	}
+
+	free_doc_if_werr(login_events_file, err);
+}
+
+static void
+check_consecutive_failing_login(Port *port, int status)
+{
+	Oid roleid;
+	password_check_err err = {0, NULL};
+
+#define _release_report_if_err(_rw_err, _filename) do {					\
+		if ((_rw_err).code)												\
+		{																\
+			LWLockRelease(login_block_lock);							\
+			ereport(ERROR,												\
+					(errcode(ERRCODE_INTERNAL_ERROR),					\
+					 errmsg(file_err_msg, _filename, _rw_err.code, _rw_err.msg))); \
+		}																\
+	} while (false)
+
+	roleid = get_role_oid(port->user_name, true);
+
+	LWLockAcquire(login_block_lock, LW_EXCLUSIVE);
+
+	if (user_is_blocked(roleid, port->remote_host, &err))
+	{
+		LWLockRelease(login_block_lock);
+
+		ereport(ERROR,
+				(errcode(ERRCODE_INVALID_PASSWORD),
+				 errmsg("user is blocked since consecutive failed logins for %s",
+						port->user_name)));
+	}
+	else
+	{
+		_release_report_if_err(err, block_list_file);
+
+		if (status != STATUS_OK)
+		{
+			/* current authentication failed */
+			append_failed_login_events(roleid, port->remote_host, &err);
+			_release_report_if_err(err, login_events_file);
+
+			if (count_failed_login(roleid, port->remote_host, &err))
+			{
+				append_block_list(roleid, port->remote_host, &err);
+				_release_report_if_err(err, block_list_file);
+			}
+			else
+				_release_report_if_err(err, login_events_file);
+		}
+		else
+		{
+			/* user login success, we need to delete the failed login events for it */
+			delete_failed_login_events(roleid, port->remote_host, false, &err);
+			_release_report_if_err(err, login_events_file);
+		}
+	}
+
+	LWLockRelease(login_block_lock);
+}
+
+Datum
+unblock_account(PG_FUNCTION_ARGS)
+{
+	const char *username = NULL;
+	const char *remote_host = NULL;
+	BlockUserType btype = 0;
+	Oid roleid;
+
+	if (!superuser())
+	{
+		ereport(ERROR, (errcode(ERRCODE_INSUFFICIENT_PRIVILEGE), errmsg("Must be superuser to unblock account")));
+	}
+
+	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
+	remote_host = text_to_cstring(PG_GETARG_TEXT_PP(1));
+	btype = (BlockUserType) PG_GETARG_INT16(2);
+
+	if (username == NULL || strlen(username) == 0)
+	{
+		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Account name must be specified to unblock account")));
+	}
+
+	if (btype == BLOCK_BY_ROLE_IP)
+	{
+		if (remote_host == NULL || strlen(remote_host) == 0)
+		{
+			ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("IP address must be specified to unblock account if block_type is BLOCK_BY_ROLE_IP(1)")));
+		}
+	}
+	else if (btype == BLOCK_BY_ROLE)
+	{
+		if (remote_host && strlen(remote_host) > 0)
+		{
+			ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("IP address should be empty to unblock account if block_type is BLOCK_BY_ROLE(2)")));
+		}
+	}
+	else
+	{
+		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Invalid value for block_type: %d. Valid options are 1 (BLOCK_BY_ROLE_IP) and 2 (BLOCK_BY_ROLE)", btype)));
+	}
+
+	roleid = get_role_oid(username, true);
+
+	password_check_err err = {0, NULL};
+
+	LWLockAcquire(login_block_lock, LW_EXCLUSIVE);
+
+	unblock_user(roleid, remote_host, btype, &err);
+	if (err.code)
+	{
+		LWLockRelease(login_block_lock);
+		ereport(ERROR,
+				(errcode(ERRCODE_INTERNAL_ERROR),
+				 errmsg(file_err_msg, block_list_file, err.code, err.msg)));
+	}
+
+	delete_failed_login_events(roleid, (char *) remote_host, false, &err);
+	if (err.code)
+	{
+		LWLockRelease(login_block_lock);
+		ereport(ERROR,
+				(errcode(ERRCODE_INTERNAL_ERROR),
+				 errmsg(file_err_msg, login_events_file, err.code, err.msg)));
+	}
+
+	LWLockRelease(login_block_lock);
+
+	PG_RETURN_VOID();
+}
+
+/*
+ * Unblock a user
+ */
+static void
+unblock_user(Oid roleid, const char *remote_host, BlockUserType btype, password_check_err *err)
+{
+	yyjson_doc *doc_im = open_block_list_file(err);
+	return_if_err(err);
+
+	yyjson_mut_doc *doc = yyjson_doc_mut_copy(doc_im, NULL);
+	yyjson_mut_val *top_root = yyjson_mut_doc_get_root(doc);
+
+	/* remove the key-value pair for the user */
+	char roleid_str[OID_LENGTH];
+	pg_ltoa(roleid, roleid_str);
+
+	/* unblock by role: remove the key-value */
+	if (btype == BLOCK_BY_ROLE)
+	{
+		yyjson_mut_obj_remove_str(top_root, roleid_str);
+	}
+	else
+	{
+		yyjson_mut_val *role_obj = yyjson_mut_obj_get(top_root, roleid_str);
+		yyjson_mut_val *clients_arr = NULL;
+		if (role_obj)
+			clients_arr = yyjson_mut_obj_get(role_obj, "clients");
+
+		if (role_obj && clients_arr && yyjson_mut_arr_size(clients_arr) > 0)
+		{
+			size_t idx, idx_max;
+			int del_idx = -1;
+			yyjson_mut_val *val;
+			yyjson_mut_arr_foreach(clients_arr, idx, idx_max, val)
+			{
+				if (yyjson_mut_equals_str(yyjson_mut_obj_get(val, "ip"), remote_host) &&
+					yyjson_mut_get_uint(yyjson_mut_obj_get(val, "type")) == btype)
+				{
+					del_idx = (int)idx;
+					break;
+				}
+			}
+
+			if (del_idx != -1)
+			{
+				yyjson_mut_arr_remove(clients_arr, del_idx);
+			}
+
+			if (yyjson_mut_arr_size(clients_arr) == 0)
+			{
+				/* events is empty, remove the whole key-value */
+				yyjson_mut_obj_remove_str(top_root, roleid_str);
+			}
+		}
+	}
+
+	free_doc_if_werr(block_list_file, err);
+}
+
+/*
+ * Check whether user is in block list
+ * return true if it is blocked
+ */
+static bool
+user_is_blocked(Oid roleid, char *remote_host, password_check_err *err)
+{
+#define free_return_bool(_doc, _bool_value) do {	\
+		yyjson_doc_free(_doc);						\
+		return (_bool_value);						\
+	} while (false)
+
+	yyjson_doc *doc = open_block_list_file(err);
+	return_bool_if_err(err, false);
+
+	yyjson_val *top_root = yyjson_doc_get_root(doc);
+
+	char roleid_str[OID_LENGTH];
+	pg_ltoa(roleid, roleid_str);
+	yyjson_val *role_obj = yyjson_obj_get(top_root, roleid_str);
+
+	if (!role_obj)
+		free_return_bool(doc, false);
+
+	yyjson_val *clients_arr = yyjson_obj_get(role_obj, "clients");
+	if (!clients_arr || yyjson_arr_size(clients_arr) == 0)
+		free_return_bool(doc, false);
+
+	/*
+	 * clients array is not empty, there are some client is blocked,
+	 * then the role is blocked
+	 */
+	if (enable_max_login_attempts_role_only)
+		free_return_bool(doc, true);
+
+	size_t idx, idx_max;
+	yyjson_val *val;
+	yyjson_arr_foreach(clients_arr, idx, idx_max, val)
+	{
+		if (yyjson_equals_str(yyjson_obj_get(val, "ip"), remote_host))
+			free_return_bool(doc, true);
+	}
+
+	free_return_bool(doc, false);
+}
+
+/*
+ * Add user to allow list for checking block by role
+ */
+Datum
+allow_user_block_role(PG_FUNCTION_ARGS)
+{
+	allowlist_UDF(add_to_allowlist_user, feature_key_block_role);
+}
+
+/*
+ * Remove user from allow list for checking block by role
+ */
+Datum
+deny_user_block_role(PG_FUNCTION_ARGS)
+{
+	allowlist_UDF(remove_from_allowlist_user, feature_key_block_role);
 }

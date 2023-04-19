@@ -6,5 +6,7 @@ test: history
 test: history_sha256
 test: history_scram_sha256
 test: role
+test: block_role
+test: block_role_ip
 test: allow_list
 test: cleanup

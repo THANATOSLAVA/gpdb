@@ -20,3 +20,12 @@ CREATE FUNCTION advanced_password_check.allow_user_password_within_days(text)
 
 CREATE FUNCTION advanced_password_check.deny_user_password_within_days(text)
   RETURNS void strict AS '$libdir/advanced_password_check.so' LANGUAGE C;
+
+CREATE FUNCTION advanced_password_check.allow_user_block_role(text)
+  RETURNS void strict AS '$libdir/advanced_password_check.so' LANGUAGE C;
+
+CREATE FUNCTION advanced_password_check.deny_user_block_role(text)
+  RETURNS void strict AS '$libdir/advanced_password_check.so' LANGUAGE C;
+
+CREATE FUNCTION advanced_password_check.unblock_account(text, text, int4)
+  RETURNS void STRICT AS '$libdir/advanced_password_check.so' LANGUAGE C;
