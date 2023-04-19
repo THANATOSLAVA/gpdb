@@ -1,9 +1,9 @@
 \i ./sql/common.sql
+SET advanced_password_check.max_exp_days TO 0;
 
 SET advanced_password_check.special_chars to "!@#$%^&*()_+{}|<>?= ,;";
 SET advanced_password_check.enable_check_latest_password TO ON;
-SET advanced_password_check.enable_check_used_within_days TO ON;
-SET advanced_password_check.used_within_days TO 10;
+SET advanced_password_check.password_reuse_days TO 10;
 
 ----------------------------------------------------------------------
 -- MD5
@@ -67,14 +67,14 @@ ALTER ROLE dev_user WITH password 'bbb';
 
 -- add user to allowlist
 SELECT advanced_password_check.allow_user_latest_password('dev_user');
-SET advanced_password_check.enable_check_used_within_days TO OFF;
+SET advanced_password_check.password_reuse_days TO 0;
 
 -- expect to succeed: user is in allowlist, so the check does not happen
 ALTER ROLE dev_user WITH password 'bbb';
 
 -- remove user from allowlist
 SELECT advanced_password_check.deny_user_latest_password('dev_user');
-SET advanced_password_check.enable_check_used_within_days TO ON;
+SET advanced_password_check.password_reuse_days TO 10;
 
 -- expect to fail: use the same password as the most recently used password
 ALTER ROLE dev_user WITH password 'bbb';
@@ -82,7 +82,7 @@ ALTER ROLE dev_user WITH password 'bbb';
 DROP ROLE if EXISTS dev_user;
 
 ----------------------------------------
--- test allowlist for feature_key_history_within
+-- test allowlist for feature_key_password_reuse_days
 CREATE ROLE dev_user WITH login password 'aaa';
 
 -- expect to succeed

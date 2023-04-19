@@ -1,16 +1,14 @@
 -- block user by role_name and IP
 
 \i ./sql/common.sql
-SET advanced_password_check.enable_max_exp_days TO OFF;
+SET advanced_password_check.max_exp_days TO 0;
 
 SET advanced_password_check.enable_check_latest_password TO OFF;
-SET advanced_password_check.enable_check_used_within_days TO OFF;
 
 -- allow user to login with password locally
 \! ./scripts/change_hba.sh advanced_password_check_test_block_user
 
 --start_ignore
-\! gpconfig -c advanced_password_check.enable_max_login_attempts -v ON
 \! gpconfig -c advanced_password_check.max_login_attempts -v 3
 \! gpconfig -c advanced_password_check.enable_max_login_attempts_role_only -v OFF
 
@@ -55,7 +53,6 @@ DROP ROLE if EXISTS advanced_password_check_test_block_user;
 \! ./scripts/change_hba.sh advanced_password_check_test_block_user remove
 
 --start_ignore
-\! gpconfig -r advanced_password_check.enable_max_login_attempts
 \! gpconfig -r advanced_password_check.max_login_attempts
 \! gpconfig -r advanced_password_check.enable_max_login_attempts_role_only
 

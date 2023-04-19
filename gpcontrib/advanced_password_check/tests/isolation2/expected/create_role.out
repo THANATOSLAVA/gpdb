@@ -10,13 +10,11 @@ SET
 SET
 1: SET advanced_password_check.restrict_special TO FALSE;
 SET
-1: SET advanced_password_check.enable_max_exp_days TO OFF;
+1: SET advanced_password_check.max_exp_days TO 0;
 SET
 1: SET advanced_password_check.enable_check_latest_password TO ON;
 SET
-1: SET advanced_password_check.enable_check_used_within_days TO ON;
-SET
-1: SET advanced_password_check.used_within_days TO 10;
+1: SET advanced_password_check.password_reuse_days TO 10;
 SET
 
 2: SET advanced_password_check.restrict_lower TO false;
@@ -31,13 +29,11 @@ SET
 SET
 2: SET advanced_password_check.restrict_special TO FALSE;
 SET
-2: SET advanced_password_check.enable_max_exp_days TO OFF;
+2: SET advanced_password_check.max_exp_days TO 0;
 SET
 2: SET advanced_password_check.enable_check_latest_password TO ON;
 SET
-2: SET advanced_password_check.enable_check_used_within_days TO ON;
-SET
-2: SET advanced_password_check.used_within_days TO 10;
+2: SET advanced_password_check.password_reuse_days TO 10;
 SET
 
 SELECT gp_inject_fault_infinite('object_access_hook_authid', 'suspend', dbid) FROM gp_segment_configuration WHERE role='p' AND content=-1;
@@ -100,13 +96,11 @@ SET advanced_password_check.maximum_length TO 100;
 SET
 SET advanced_password_check.restrict_special TO FALSE;
 SET
-SET advanced_password_check.enable_max_exp_days TO OFF;
+SET advanced_password_check.max_exp_days TO 0;
 SET
 SET advanced_password_check.enable_check_latest_password TO ON;
 SET
-SET advanced_password_check.enable_check_used_within_days TO ON;
-SET
-SET advanced_password_check.used_within_days TO 10;
+SET advanced_password_check.password_reuse_days TO 10;
 SET
 
 -- make sure rolpassword for apc_usr1 and apc_usr2 are the same as above

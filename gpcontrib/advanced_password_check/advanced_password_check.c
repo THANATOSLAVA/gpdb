@@ -49,24 +49,21 @@
 PG_MODULE_MAGIC;
 
 /* GUC variables */
-static int	 password_min_len			   = 8;
-static int	 password_max_len			   = 15;
-static bool	 password_lower_case		   = true;
-static bool	 password_upper_case		   = true;
-static bool	 password_special			   = true;
-static bool	 password_numbers			   = true;
-static char *password_special_chars		   = "!@#$%^&*()_+{}|<>?=";
+static int	 password_min_len					 = 8;
+static int	 password_max_len					 = 15;
+static bool	 password_lower_case				 = true;
+static bool	 password_upper_case				 = true;
+static bool	 password_special					 = true;
+static bool	 password_numbers					 = true;
+static char *password_special_chars				 = "!@#$%^&*()_+{}|<>?=";
 /* password expiration */
-static int	 max_exp_days				   = 90;
-static bool	 enable_max_exp_days		   = false;
+static int	 max_exp_days						 = 0;
 /* password history */
-static int	 used_within_days			   = 180;
-static bool	 enable_check_used_within_days = false;
-static bool	 enable_check_latest_password  = false;
+static int	 password_reuse_days				 = 0;
+static bool	 enable_check_latest_password		 = false;
 /* block users */
-static int	max_login_attempts					= 5;
-static bool enable_max_login_attempts			= false;
-static bool enable_max_login_attempts_role_only = false;
+static int	 max_login_attempts					 = 0;
+static bool	 enable_max_login_attempts_role_only = false;
 
 /* JSON file names */
 static const char * const	 password_history_file = "pg_pass_history.json";
@@ -82,10 +79,10 @@ static const char * const	 login_events_file = "pg_login_events.json";
 static const char * const	 block_list_file   = "pg_block_list.json";
 static LWLock				*login_block_lock;
 
-static const char * const	feature_key_valid_until	   = "valid_until";
-static const char * const	feature_key_history_latest = "history_latest";
-static const char * const	feature_key_history_within = "history_within_days";
-static const char * const	feature_key_block_role	   = "block_role";
+static const char * const	feature_key_valid_until			= "valid_until";
+static const char * const	feature_key_history_latest		= "history_latest";
+static const char * const	feature_key_password_reuse_days = "password_reuse_days";
+static const char * const	feature_key_block_role			= "block_role";
 
 /* Cache fields for password_history and password_expiration when CREATE ROLE */
 typedef struct pcheck_saved
@@ -355,35 +352,21 @@ passwordcheck_extra_load_params(void)
 
 	/* Maximum expiration days */
 	DefineCustomIntVariable("advanced_password_check.max_exp_days",
-							"Maximum number of days before the password expiration",
-							"Default value set to 90.",
+							"Maximum number of days before the password expiration. When set to 0, it disables this feature.",
+							"Default value set to 0.",
 							&max_exp_days,
-							90, 1, 10000,
+							0, 0, 10000,
 							PGC_SUSET,
 							0, NULL, NULL, NULL);
-	DefineCustomBoolVariable("advanced_password_check.enable_max_exp_days",
-							 "Enable the feature to limit the password expiration date",
-							 "Default value set to off.",
-							 &enable_max_exp_days,
-							 false,
-							 PGC_SUSET,
-							 0, NULL, NULL, NULL);
 
 	/* User can not reuse the password that was used within X days */
-	DefineCustomIntVariable("advanced_password_check.used_within_days",
-							"User can't reuse password that was used within N days",
-							"Default value set to 180.",
-							&used_within_days,
-							180, 1, 10000,
+	DefineCustomIntVariable("advanced_password_check.password_reuse_days",
+							"User can't reuse password that was used within N days. When set to 0, it disables this feature.",
+							"Default value set to 0.",
+							&password_reuse_days,
+							0, 0, 10000,
 							PGC_SUSET,
 							0, NULL, NULL, NULL);
-	DefineCustomBoolVariable("advanced_password_check.enable_check_used_within_days",
-							 "Toggle GUC for advanced_password_check.used_within_days",
-							 "Default value set to false.",
-							 &enable_check_used_within_days,
-							 false,
-							 PGC_SUSET,
-							 0, NULL, NULL, NULL);
 	DefineCustomBoolVariable("advanced_password_check.enable_check_latest_password",
 							 "Don't use the latest used password",
 							 "Default value set to false.",
@@ -393,18 +376,11 @@ passwordcheck_extra_load_params(void)
 							 0, NULL, NULL, NULL);
 
 	/* block users */
-	DefineCustomBoolVariable("advanced_password_check.enable_max_login_attempts",
-							 "Toggle GUC for advanced_password_check.max_login_attempts",
-							 "Default value set to false.",
-							 &enable_max_login_attempts,
-							 false,
-							 PGC_SUSET,
-							 0, NULL, NULL, NULL);
 	DefineCustomIntVariable("advanced_password_check.max_login_attempts",
-							"Block user if user failed to login for consecutive times",
-							"Default value set to 5.",
+							"Block user if user failed to login for consecutive times. When set to 0, it disables this feature.",
+							"Default value set to 0.",
 							&max_login_attempts,
-							5, 1, 10000,
+							0, 0, 10000,
 							PGC_SUSET,
 							0, NULL, NULL, NULL);
 	DefineCustomBoolVariable("advanced_password_check.enable_max_login_attempts_role_only",
@@ -695,7 +671,7 @@ open_history_file(password_check_err *err)
  * allowlist JSON file format example
  * {
  *	 "valid_until": [16761],
- *	 "history_within_days": [16761],
+ *	 "password_reuse_days": [16761],
  *	 "history_latest": [16761],
  *	 "block_role": [16761]
  * }
@@ -873,6 +849,7 @@ validate_valid_until(Datum validuntil_time,
 	TimestampTz expiration_ts;
 	long		secs;
 	int			microsecs;
+	bool		enable_max_exp_days = (max_exp_days > 0);
 
 	if (validuntil_null) return;
 
@@ -905,6 +882,7 @@ static void
 check_valid_until(Oid roleid, Datum validuntil_time, bool validuntil_null)
 {
 	TimestampTz validuntil_ts;
+	bool		enable_max_exp_days = (max_exp_days > 0);
 
 	validate_valid_until(validuntil_time, validuntil_null);
 
@@ -944,9 +922,11 @@ static void
 custom_client_auth_hook(Port *port, int status)
 {
 	Oid					roleid;
-	bool				in_expiration_allowlist	= false;
-	bool				in_block_role_allowlist	= false;
-	password_check_err	err						= {0, NULL};
+	bool				in_expiration_allowlist	  = false;
+	bool				in_block_role_allowlist	  = false;
+	password_check_err	err						  = {0, NULL};
+	bool				enable_max_exp_days		  = (max_exp_days > 0);
+	bool				enable_max_login_attempts = (max_login_attempts > 0);
 
 	if (original_client_auth_hook)
 		original_client_auth_hook(port, status);
@@ -1187,7 +1167,7 @@ object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, in
 		remove_password_allowlist_json(objectId, feature_key_history_latest, &err);
 		_err_release_lock(err, password_allowlist_file, false, password_allowlist_lock);
 
-		remove_password_allowlist_json(objectId, feature_key_history_within, &err);
+		remove_password_allowlist_json(objectId, feature_key_password_reuse_days, &err);
 		_err_release_lock(err, password_allowlist_file, false, password_allowlist_lock);
 
 		LWLockRelease(password_allowlist_lock);
@@ -1221,6 +1201,7 @@ static void
 check_password_history(const char *username, Oid roleid, const char *shadow_pass, const char *plain_pass)
 {
 	TimestampTz	 current_ts;
+	bool enable_password_reuse_days = (password_reuse_days > 0);
 
 	current_ts = GetCurrentTimestamp();
 
@@ -1274,9 +1255,9 @@ check_password_history(const char *username, Oid roleid, const char *shadow_pass
 		}
 	}
 
-	if (enable_check_used_within_days)
+	if (enable_password_reuse_days)
 	{
-		in_allowlist = roleid_in_allowlist(roleid, feature_key_history_within, &err);
+		in_allowlist = roleid_in_allowlist(roleid, feature_key_password_reuse_days, &err);
 
 		if (err.code)
 		{
@@ -1304,7 +1285,7 @@ check_password_history(const char *username, Oid roleid, const char *shadow_pass
 				/* check does not pass */
 				ereport(ERROR,
 						(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-						 errmsg("Cannot use the same password as the password used in the last %d days", used_within_days)));
+						 errmsg("Cannot use the same password as the password used in the last %d days", password_reuse_days)));
 			}
 		}
 	}
@@ -1380,7 +1361,7 @@ check_password_within_days_json(const char *username, Oid roleid, const char *cl
 	yyjson_doc *doc;
 
 	current_ts = GetCurrentTimestamp();
-	begin_ts = TimestampTzPlusMilliseconds(current_ts, - used_within_days * SECS_PER_DAY * 1000);
+	begin_ts = TimestampTzPlusMilliseconds(current_ts, - password_reuse_days * SECS_PER_DAY * 1000);
 
 	doc = open_history_file(err);
 	return_bool_if_err(err, false);
@@ -1584,7 +1565,7 @@ deny_user_latest_password(PG_FUNCTION_ARGS)
 Datum
 allow_user_password_within_days(PG_FUNCTION_ARGS)
 {
-	allowlist_UDF(add_to_allowlist_user, feature_key_history_within);
+	allowlist_UDF(add_to_allowlist_user, feature_key_password_reuse_days);
 }
 
 /*
@@ -1593,7 +1574,7 @@ allow_user_password_within_days(PG_FUNCTION_ARGS)
 Datum
 deny_user_password_within_days(PG_FUNCTION_ARGS)
 {
-	allowlist_UDF(remove_from_allowlist_user, feature_key_history_within);
+	allowlist_UDF(remove_from_allowlist_user, feature_key_password_reuse_days);
 }
 
 

@@ -4,10 +4,9 @@
 1: SET advanced_password_check.minimum_length TO 1;
 1: SET advanced_password_check.maximum_length TO 100;
 1: SET advanced_password_check.restrict_special TO FALSE;
-1: SET advanced_password_check.enable_max_exp_days TO OFF;
+1: SET advanced_password_check.max_exp_days TO 0;
 1: SET advanced_password_check.enable_check_latest_password TO ON;
-1: SET advanced_password_check.enable_check_used_within_days TO ON;
-1: SET advanced_password_check.used_within_days TO 10;
+1: SET advanced_password_check.password_reuse_days TO 10;
 
 2: SET advanced_password_check.restrict_lower TO false;
 2: SET advanced_password_check.restrict_upper TO false;
@@ -15,10 +14,9 @@
 2: SET advanced_password_check.minimum_length TO 1;
 2: SET advanced_password_check.maximum_length TO 100;
 2: SET advanced_password_check.restrict_special TO FALSE;
-2: SET advanced_password_check.enable_max_exp_days TO OFF;
+2: SET advanced_password_check.max_exp_days TO 0;
 2: SET advanced_password_check.enable_check_latest_password TO ON;
-2: SET advanced_password_check.enable_check_used_within_days TO ON;
-2: SET advanced_password_check.used_within_days TO 10;
+2: SET advanced_password_check.password_reuse_days TO 10;
 
 SELECT gp_inject_fault_infinite('object_access_hook_authid', 'suspend', dbid)
   FROM gp_segment_configuration WHERE role='p' AND content=-1;
@@ -57,10 +55,9 @@ SET advanced_password_check.restrict_numbers TO false;
 SET advanced_password_check.minimum_length TO 1;
 SET advanced_password_check.maximum_length TO 100;
 SET advanced_password_check.restrict_special TO FALSE;
-SET advanced_password_check.enable_max_exp_days TO OFF;
+SET advanced_password_check.max_exp_days TO 0;
 SET advanced_password_check.enable_check_latest_password TO ON;
-SET advanced_password_check.enable_check_used_within_days TO ON;
-SET advanced_password_check.used_within_days TO 10;
+SET advanced_password_check.password_reuse_days TO 10;
 
 -- make sure rolpassword for apc_usr1 and apc_usr2 are the same as above
 CREATE ROLE apc_usr1 WITH LOGIN PASSWORD 'aaa';

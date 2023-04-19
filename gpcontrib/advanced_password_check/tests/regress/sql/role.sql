@@ -1,8 +1,8 @@
 \i ./sql/common.sql
+SET advanced_password_check.max_exp_days TO 0;
 
 SET advanced_password_check.enable_check_latest_password TO ON;
-SET advanced_password_check.enable_check_used_within_days TO ON;
-SET advanced_password_check.used_within_days TO 10;
+SET advanced_password_check.password_reuse_days TO 10;
 
 --- test for normal user
 --- current_user should be restored

@@ -1,15 +1,13 @@
 -- block user only by rolename
 
 \i ./sql/common.sql
-SET advanced_password_check.enable_max_exp_days TO OFF;
+SET advanced_password_check.max_exp_days TO 0;
 SET advanced_password_check.enable_check_latest_password TO OFF;
-SET advanced_password_check.enable_check_used_within_days TO OFF;
 
 -- allow user to login with password locally
 \! ./scripts/change_hba.sh advanced_password_check_test_block_user
 
 --start_ignore
-\! gpconfig -c advanced_password_check.enable_max_login_attempts -v ON
 \! gpconfig -c advanced_password_check.max_login_attempts -v 3
 \! gpconfig -c advanced_password_check.enable_max_login_attempts_role_only -v ON
 
@@ -39,18 +37,18 @@ SELECT advanced_password_check.deny_user_block_role('advanced_password_check_tes
 -- expect to fail. error message: user is blocked
 \! PGPASSWORD=a psql -X -U advanced_password_check_test_block_user -d contrib_regression
 
--- turn off GUC enable_max_login_attempts
+-- turn off feature max_login_attempts
 --start_ignore
-\! gpconfig -c advanced_password_check.enable_max_login_attempts -v OFF
+\! gpconfig -c advanced_password_check.max_login_attempts -v 0
 \! gpstop -au
 --end_ignore
 
--- expect to succeed. Because GUC enable_max_login_attempts is off
+-- expect to succeed. Because feature max_login_attempts is off
 \! PGPASSWORD=a psql -X -U advanced_password_check_test_block_user -d contrib_regression -c '\q'
 
--- turn on GUC enable_max_login_attempts
+-- turn on feature max_login_attempts
 --start_ignore
-\! gpconfig -c advanced_password_check.enable_max_login_attempts -v ON
+\! gpconfig -c advanced_password_check.max_login_attempts -v 3
 \! gpstop -au
 --end_ignore
 
@@ -82,7 +80,6 @@ DROP ROLE if EXISTS advanced_password_check_test_block_user;
 \! ./scripts/change_hba.sh advanced_password_check_test_block_user remove
 
 --start_ignore
-\! gpconfig -r advanced_password_check.enable_max_login_attempts
 \! gpconfig -r advanced_password_check.max_login_attempts
 \! gpconfig -r advanced_password_check.enable_max_login_attempts_role_only
 
