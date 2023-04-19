@@ -36,6 +36,9 @@ SELECT advanced_password_check.deny_user_latest_password('dev_user');
 SELECT advanced_password_check.deny_user_latest_password('dev_user');
 
 -- expect empty
-\! cat $(psql -d postgres -X -t -c "show data_directory")/pg_pass_allowlist.json
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/pg_pass_allowlist.json)"
+
+-- expect feature_key not found error
+SELECT advanced_password_check.alter_allow_list('remove', 'dev_user', 'unknown');
 
 DROP ROLE if EXISTS dev_user;

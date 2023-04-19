@@ -22,7 +22,7 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 {
     "password_exp": [],
     "history_latest": [
-        45008
+        45713
     ],
     "password_reuse_days": [],
     "password_login_attempts": []
@@ -38,7 +38,7 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 {
     "password_exp": [],
     "history_latest": [
-        45008
+        45713
     ],
     "password_reuse_days": [],
     "password_login_attempts": []
@@ -67,7 +67,7 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 {
     "password_exp": [],
     "history_latest": [
-        45008
+        45713
     ],
     "password_reuse_days": [],
     "password_login_attempts": []
@@ -91,10 +91,14 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 (1 row)
 
 -- expect empty
-\! cat $(psql -d postgres -X -t -c "show data_directory")/pg_pass_allowlist.json
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/pg_pass_allowlist.json)"
 {
     "password_exp": [],
     "history_latest": [],
     "password_reuse_days": [],
     "password_login_attempts": []
-}DROP ROLE if EXISTS dev_user;
+}
+-- expect feature_key not found error
+SELECT advanced_password_check.alter_allow_list('remove', 'dev_user', 'unknown');
+ERROR:  The specified value for restriction_type: 'unknown' is not found
+DROP ROLE if EXISTS dev_user;

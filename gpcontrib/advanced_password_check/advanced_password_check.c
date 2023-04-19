@@ -179,7 +179,16 @@ static void apc_shmem_startup(void);
 /* length of signed 32-bit + leading sign + trailing NUL. */
 #define OID_LENGTH 12
 
-#define return_if_err(err) do {					\
+#define _apc_free_text1(_p1)	do {			\
+		pfree((char*)_p1);						\
+	} while (false)
+
+#define _apc_free_text2(_p1, _p2) do {			\
+		pfree((char*)_p1);						\
+		pfree((char*)_p2);						\
+	} while (false)
+
+#define return_if_err(err)	do {				\
 		if ((err)->code)						\
 			return;								\
 	} while (false)
@@ -190,25 +199,26 @@ static void apc_shmem_startup(void);
 	} while (false)
 
 #define free_doc_if_werr(_file, _err) do {						\
-		yyjson_write_err w_err;									\
-		bool suc = yyjson_mut_write_file(						\
+		yyjson_write_err	w_err;								\
+		bool suc		 = yyjson_mut_write_file(				\
 			(_file), doc, YYJSON_WRITE_PRETTY, NULL, &w_err);	\
 		if (!suc)												\
 		{														\
 			(_err)->code = (w_err).code;						\
-			(_err)->msg = (w_err).msg;							\
+			(_err)->msg	 = (w_err).msg;							\
 		}														\
 		yyjson_mut_doc_free(doc);								\
 		yyjson_doc_free(doc_im);								\
 	} while (false)
 
-#define allowlist_UDF(_func, _feature_key) do {				\
-		const char		*username = NULL;					\
-		Oid				 roleid;							\
-		username = text_to_cstring(PG_GETARG_TEXT_PP(0));	\
-		roleid = get_role_oid(username, false);				\
-		_func(roleid, _feature_key);						\
-		PG_RETURN_VOID();									\
+#define allowlist_UDF(_func, _feature_key) do {							\
+		const char	*username = NULL;									\
+		Oid			 roleid;											\
+		username			  = text_to_cstring(PG_GETARG_TEXT_PP(0));	\
+		roleid				  = get_role_oid(username, false);			\
+		_func(roleid, _feature_key);									\
+		_apc_free_text1(username);										\
+		PG_RETURN_VOID();												\
 	} while (false)
 
 extern void _PG_init(void);
@@ -258,6 +268,7 @@ check_password(const char *username,
 
 	check_password_strength(username, password, password_type);
 
+	/* When CREATE ROLE, roleid will be InvalidOid */
 	roleid = get_role_oid(username, true);
 	at_create_role = (pcheck_saved) {0};
 
@@ -927,7 +938,8 @@ custom_client_auth_hook(Port *port, int status)
 	if (original_client_auth_hook)
 		original_client_auth_hook(port, status);
 
-	roleid = get_role_oid(port->user_name, true);
+	/* roleid must be valid when ClientAuthentication */
+	roleid = get_role_oid(port->user_name, false);
 
 	in_block_role_allowlist = roleid_in_allowlist(roleid, feature_key_password_login_attempts, &err);
 
@@ -985,17 +997,19 @@ custom_client_auth_hook(Port *port, int status)
 Datum
 change_expiration_for_user(PG_FUNCTION_ARGS)
 {
-	const char		*username = NULL;
-	Oid				 roleid;
+	const char	*username = NULL;
+	Oid			 roleid;
 	TimestampTz	 ts;
-	int32			 days;
+	int32		 days;
 
 	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
 	days = PG_GETARG_INT32(1);
 
 	ts = GetCurrentTimestamp();
 	ts = TimestampTzPlusMilliseconds(ts, - days * SECS_PER_DAY * 1000);
-	roleid = get_role_oid(username, true);
+	roleid = get_role_oid(username, false);
+
+	_apc_free_text1(username);
 
 	LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
 
@@ -1489,17 +1503,17 @@ update_password_history_json(Oid roleid, TimestampTz created_at, password_check_
 Datum
 change_user_pass_history(PG_FUNCTION_ARGS)
 {
-	const char		*username = NULL;
-	Oid				 roleid;
+	const char	*username = NULL;
+	Oid			 roleid;
 	TimestampTz	 ts;
-	int32			 days;
+	int32		 days;
 
 	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
 	days = PG_GETARG_INT32(1);
 
 	ts = GetCurrentTimestamp();
 	ts = TimestampTzPlusMilliseconds(ts, - days * SECS_PER_DAY * 1000);
-	roleid = get_role_oid(username, true);
+	roleid = get_role_oid(username, false);
 
 	LWLockAcquire(password_history_lock, LW_EXCLUSIVE);
 
@@ -1509,12 +1523,14 @@ change_user_pass_history(PG_FUNCTION_ARGS)
 	if (err.code)
 	{
 		LWLockRelease(password_history_lock);
+		_apc_free_text1(username);
 
 		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
 						errmsg(file_err_msg, password_history_file, err.code, err.msg)));
 	}
 
 	LWLockRelease(password_history_lock);
+	_apc_free_text1(username);
 
 	PG_RETURN_VOID();
 }
@@ -1769,7 +1785,6 @@ alter_allow_list(PG_FUNCTION_ARGS)
 	bool		 found			  = false;
 	size_t		 len			  = 0;
 
-	op = text_to_cstring(PG_GETARG_TEXT_PP(0));;
 	username = text_to_cstring(PG_GETARG_TEXT_PP(1));
 	feature_key = text_to_cstring(PG_GETARG_TEXT_PP(2));
 
@@ -1787,10 +1802,17 @@ alter_allow_list(PG_FUNCTION_ARGS)
 
 	if (!found)
 	{
-		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("The specified value for restriction_type is not found")));
+		/* feature_key is not pfreed, because it is used in ereport errmsg. It will be freed in MemoryContext */
+		_apc_free_text1(username);
+		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+						errmsg("The specified value for restriction_type: '%s' is not found", feature_key)));
 	}
 
+	/* roleid must exist */
 	roleid = get_role_oid(username, false);
+	_apc_free_text1(username);
+
+	op = text_to_cstring(PG_GETARG_TEXT_PP(0));
 
 	if (strcmp(op, add_op) == 0)
 	{
@@ -1802,8 +1824,11 @@ alter_allow_list(PG_FUNCTION_ARGS)
 	}
 	else
 	{
+		_apc_free_text2(op, feature_key);
 		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Available values for action are add/remove")));
 	}
+
+	_apc_free_text2(op, feature_key);
 
 	PG_RETURN_VOID();
 }
@@ -2039,7 +2064,8 @@ check_consecutive_failing_login(Port *port, int status)
 		}																\
 	} while (false)
 
-	roleid = get_role_oid(port->user_name, true);
+	/* roleid must exist for login users */
+	roleid = get_role_oid(port->user_name, false);
 
 	LWLockAcquire(login_block_lock, LW_EXCLUSIVE);
 
@@ -2084,10 +2110,10 @@ check_consecutive_failing_login(Port *port, int status)
 Datum
 unblock_account(PG_FUNCTION_ARGS)
 {
-	const char *username = NULL;
-	const char *remote_host = NULL;
-	BlockUserType btype = 0;
-	Oid roleid;
+	const char		*username	 = NULL;
+	const char		*remote_host = NULL;
+	BlockUserType	 btype		 = 0;
+	Oid				 roleid;
 
 	if (!superuser())
 	{
@@ -2095,18 +2121,20 @@ unblock_account(PG_FUNCTION_ARGS)
 	}
 
 	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
-	remote_host = text_to_cstring(PG_GETARG_TEXT_PP(1));
-	btype = (BlockUserType) PG_GETARG_INT16(2);
 
 	if (username == NULL || strlen(username) == 0)
 	{
 		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Account name must be specified to unblock account")));
 	}
 
+	btype = (BlockUserType) PG_GETARG_INT16(2);
+	remote_host = text_to_cstring(PG_GETARG_TEXT_PP(1));
+
 	if (btype == BLOCK_BY_ROLE_IP)
 	{
 		if (remote_host == NULL || strlen(remote_host) == 0)
 		{
+			_apc_free_text1(username);
 			ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("IP address must be specified to unblock account if block_type is BLOCK_BY_ROLE_IP(1)")));
 		}
 	}
@@ -2114,11 +2142,13 @@ unblock_account(PG_FUNCTION_ARGS)
 	{
 		if (remote_host && strlen(remote_host) > 0)
 		{
+			_apc_free_text2(username, remote_host);
 			ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("IP address should be empty to unblock account if block_type is BLOCK_BY_ROLE(2)")));
 		}
 	}
 	else
 	{
+		_apc_free_text2(username, remote_host);
 		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Invalid value for block_type: %d. Valid options are 1 (BLOCK_BY_ROLE_IP) and 2 (BLOCK_BY_ROLE)", btype)));
 	}
 
@@ -2132,6 +2162,7 @@ unblock_account(PG_FUNCTION_ARGS)
 	if (err.code)
 	{
 		LWLockRelease(login_block_lock);
+		_apc_free_text2(username, remote_host);
 		ereport(ERROR,
 				(errcode(ERRCODE_INTERNAL_ERROR),
 				 errmsg(file_err_msg, block_list_file, err.code, err.msg)));
@@ -2141,12 +2172,14 @@ unblock_account(PG_FUNCTION_ARGS)
 	if (err.code)
 	{
 		LWLockRelease(login_block_lock);
+		_apc_free_text2(username, remote_host);
 		ereport(ERROR,
 				(errcode(ERRCODE_INTERNAL_ERROR),
 				 errmsg(file_err_msg, login_events_file, err.code, err.msg)));
 	}
 
 	LWLockRelease(login_block_lock);
+	_apc_free_text2(username, remote_host);
 
 	PG_RETURN_VOID();
 }
