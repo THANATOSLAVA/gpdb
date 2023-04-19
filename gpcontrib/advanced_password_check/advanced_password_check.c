@@ -79,10 +79,10 @@ static const char * const	 login_events_file = "pg_login_events.json";
 static const char * const	 block_list_file   = "pg_block_list.json";
 static LWLock				*login_block_lock;
 
-static const char * const	feature_key_valid_until			= "valid_until";
-static const char * const	feature_key_history_latest		= "history_latest";
-static const char * const	feature_key_password_reuse_days = "password_reuse_days";
-static const char * const	feature_key_block_role			= "block_role";
+static const char * const	feature_key_valid_until				= "password_exp";
+static const char * const	feature_key_history_latest			= "history_latest";
+static const char * const	feature_key_password_reuse_days		= "password_reuse_days";
+static const char * const	feature_key_password_login_attempts	= "password_login_attempts";
 
 /* Cache fields for password_history and password_expiration when CREATE ROLE */
 typedef struct pcheck_saved
@@ -216,15 +216,11 @@ extern void _PG_init(void);
 PG_FUNCTION_INFO_V1(change_expiration_for_user);
 PG_FUNCTION_INFO_V1(change_user_pass_history);
 
-PG_FUNCTION_INFO_V1(allow_user_password_expiration);
 PG_FUNCTION_INFO_V1(allow_user_latest_password);
-PG_FUNCTION_INFO_V1(allow_user_password_within_days);
-PG_FUNCTION_INFO_V1(allow_user_block_role);
 
-PG_FUNCTION_INFO_V1(deny_user_password_expiration);
 PG_FUNCTION_INFO_V1(deny_user_latest_password);
-PG_FUNCTION_INFO_V1(deny_user_password_within_days);
-PG_FUNCTION_INFO_V1(deny_user_block_role);
+
+PG_FUNCTION_INFO_V1(alter_allow_list);
 
 PG_FUNCTION_INFO_V1(unblock_account);
 
@@ -670,10 +666,10 @@ open_history_file(password_check_err *err)
 /*
  * allowlist JSON file format example
  * {
- *	 "valid_until": [16761],
+ *	 "password_exp": [16761],
  *	 "password_reuse_days": [16761],
  *	 "history_latest": [16761],
- *	 "block_role": [16761]
+ *	 "password_login_attempts": [16761]
  * }
  */
 static yyjson_doc*
@@ -933,7 +929,7 @@ custom_client_auth_hook(Port *port, int status)
 
 	roleid = get_role_oid(port->user_name, true);
 
-	in_block_role_allowlist = roleid_in_allowlist(roleid, feature_key_block_role, &err);
+	in_block_role_allowlist = roleid_in_allowlist(roleid, feature_key_password_login_attempts, &err);
 
 	if (err.code)
 		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
@@ -1017,24 +1013,6 @@ change_expiration_for_user(PG_FUNCTION_ARGS)
 	LWLockRelease(password_expiration_lock);
 
 	PG_RETURN_VOID();
-}
-
-/*
- * Add user to allow list for checking check_password_expiration_json
- */
-Datum
-allow_user_password_expiration(PG_FUNCTION_ARGS)
-{
-	allowlist_UDF(add_to_allowlist_user, feature_key_valid_until);
-}
-
-/*
- * Remove user from allow list for checking check_password_expiration_json
- */
-Datum
-deny_user_password_expiration(PG_FUNCTION_ARGS)
-{
-	allowlist_UDF(remove_from_allowlist_user, feature_key_valid_until);
 }
 
 /*
@@ -1560,25 +1538,6 @@ deny_user_latest_password(PG_FUNCTION_ARGS)
 }
 
 /*
- * Add user to allow list for checking check_password_within_days_json
- */
-Datum
-allow_user_password_within_days(PG_FUNCTION_ARGS)
-{
-	allowlist_UDF(add_to_allowlist_user, feature_key_password_reuse_days);
-}
-
-/*
- * Remove user from allow list for checking check_password_within_days_json
- */
-Datum
-deny_user_password_within_days(PG_FUNCTION_ARGS)
-{
-	allowlist_UDF(remove_from_allowlist_user, feature_key_password_reuse_days);
-}
-
-
-/*
  * ========================================
  * Password allowlist related functions
  * ========================================
@@ -1787,6 +1746,66 @@ remove_from_allowlist_user(Oid roleid, const char *key)
 	}
 
 	LWLockRelease(password_allowlist_lock);
+}
+
+/*
+ * Remove user from allow list for checking check_password_expiration_json
+ */
+Datum
+alter_allow_list(PG_FUNCTION_ARGS)
+{
+	const char	*username		  = NULL;
+	const char	*op				  = NULL;
+	const char	*feature_key	  = NULL;
+	Oid			 roleid;
+	const char	*add_op			  = "add";
+	const char	*remove_op		  = "remove";
+	const char * const features[] = {
+		feature_key_valid_until,
+		feature_key_history_latest,
+		feature_key_password_reuse_days,
+		feature_key_password_login_attempts
+	};
+	bool		 found			  = false;
+	size_t		 len			  = 0;
+
+	op = text_to_cstring(PG_GETARG_TEXT_PP(0));;
+	username = text_to_cstring(PG_GETARG_TEXT_PP(1));
+	feature_key = text_to_cstring(PG_GETARG_TEXT_PP(2));
+
+	/* validate feature_key */
+	len = sizeof(features) / sizeof(features[0]);
+
+	for (size_t i = 0; i < len; ++i)
+	{
+		if (strcmp(feature_key, features[i]) == 0)
+		{
+			found = true;
+			break;
+		}
+	}
+
+	if (!found)
+	{
+		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("The specified value for restriction_type is not found")));
+	}
+
+	roleid = get_role_oid(username, false);
+
+	if (strcmp(op, add_op) == 0)
+	{
+		add_to_allowlist_user(roleid, feature_key);
+	}
+	else if (strcmp(op, remove_op) == 0)
+	{
+		remove_from_allowlist_user(roleid, feature_key);
+	}
+	else
+	{
+		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Available values for action are add/remove")));
+	}
+
+	PG_RETURN_VOID();
 }
 
 /*
@@ -2103,7 +2122,7 @@ unblock_account(PG_FUNCTION_ARGS)
 		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Invalid value for block_type: %d. Valid options are 1 (BLOCK_BY_ROLE_IP) and 2 (BLOCK_BY_ROLE)", btype)));
 	}
 
-	roleid = get_role_oid(username, true);
+	roleid = get_role_oid(username, false);
 
 	password_check_err err = {0, NULL};
 
@@ -2235,22 +2254,4 @@ user_is_blocked(Oid roleid, char *remote_host, password_check_err *err)
 	}
 
 	free_return_bool(doc, false);
-}
-
-/*
- * Add user to allow list for checking block by role
- */
-Datum
-allow_user_block_role(PG_FUNCTION_ARGS)
-{
-	allowlist_UDF(add_to_allowlist_user, feature_key_block_role);
-}
-
-/*
- * Remove user from allow list for checking block by role
- */
-Datum
-deny_user_block_role(PG_FUNCTION_ARGS)
-{
-	allowlist_UDF(remove_from_allowlist_user, feature_key_block_role);
 }

@@ -19,12 +19,12 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 
 \! cat $(psql -d postgres -X -t -c "show data_directory")/pg_pass_allowlist.json
 {
-    "valid_until": [],
+    "password_exp": [],
     "history_latest": [
         34461
     ],
     "password_reuse_days": [],
-    "block_role": []
+    "password_login_attempts": []
 }-- expect to succeed, but there will not add duplicate user to allow list
 SELECT advanced_password_check.allow_user_latest_password('dev_user');
  allow_user_latest_password 
@@ -35,12 +35,12 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 -- expect to be the same as above
 \! cat $(psql -d postgres -X -t -c "show data_directory")/pg_pass_allowlist.json
 {
-    "valid_until": [],
+    "password_exp": [],
     "history_latest": [
         34461
     ],
     "password_reuse_days": [],
-    "block_role": []
+    "password_login_attempts": []
 }SELECT advanced_password_check.deny_user_latest_password('dev_user');
  deny_user_latest_password 
 ---------------------------
@@ -50,10 +50,10 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 -- expect empty
 \! cat $(psql -d postgres -X -t -c "show data_directory")/pg_pass_allowlist.json
 {
-    "valid_until": [],
+    "password_exp": [],
     "history_latest": [],
     "password_reuse_days": [],
-    "block_role": []
+    "password_login_attempts": []
 }-- Add a user to allow list, remove twice
 SELECT advanced_password_check.allow_user_latest_password('dev_user');
  allow_user_latest_password 
@@ -64,12 +64,12 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 -- expect 1 role_id in allow list
 \! cat $(psql -d postgres -X -t -c "show data_directory")/pg_pass_allowlist.json
 {
-    "valid_until": [],
+    "password_exp": [],
     "history_latest": [
         34461
     ],
     "password_reuse_days": [],
-    "block_role": []
+    "password_login_attempts": []
 }SELECT advanced_password_check.deny_user_latest_password('dev_user');
  deny_user_latest_password 
 ---------------------------
@@ -79,10 +79,10 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 -- expect empty
 \! cat $(psql -d postgres -X -t -c "show data_directory")/pg_pass_allowlist.json
 {
-    "valid_until": [],
+    "password_exp": [],
     "history_latest": [],
     "password_reuse_days": [],
-    "block_role": []
+    "password_login_attempts": []
 }SELECT advanced_password_check.deny_user_latest_password('dev_user');
  deny_user_latest_password 
 ---------------------------
@@ -92,8 +92,8 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 -- expect empty
 \! cat $(psql -d postgres -X -t -c "show data_directory")/pg_pass_allowlist.json
 {
-    "valid_until": [],
+    "password_exp": [],
     "history_latest": [],
     "password_reuse_days": [],
-    "block_role": []
+    "password_login_attempts": []
 }DROP ROLE if EXISTS dev_user;

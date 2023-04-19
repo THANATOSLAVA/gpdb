@@ -93,18 +93,18 @@ ALTER ROLE dev_user WITH password 'bbb';
 ALTER ROLE dev_user WITH password 'aaa';
 ERROR:  Cannot use the same password as the password used in the last 10 days
 -- add user to allowlist
-SELECT advanced_password_check.allow_user_password_within_days('dev_user');
- allow_user_password_within_days 
----------------------------------
+SELECT advanced_password_check.alter_allow_list('add', 'dev_user', 'password_reuse_days');
+ alter_allow_list 
+------------------
  
 (1 row)
 
 -- expect to succeed: user is in allowlist, so the check does not happen
 ALTER ROLE dev_user WITH password 'aaa';
 -- remove user from allowlist
-SELECT advanced_password_check.deny_user_password_within_days('dev_user');
- deny_user_password_within_days 
---------------------------------
+SELECT advanced_password_check.alter_allow_list('remove', 'dev_user', 'password_reuse_days');
+ alter_allow_list 
+------------------
  
 (1 row)
 
