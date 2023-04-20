@@ -207,7 +207,9 @@ func WriteGpssConfigFile(config *common.Config, file string) {
 }
 
 func GetCoverageProfile() string {
-	return fmt.Sprintf("/tmp/gpkafka_coverage/%v.cov", time.Now().UnixNano())
+	covPath := "/tmp/gpkafka_coverage"
+	_ = os.MkdirAll(covPath, os.ModePerm)
+	return fmt.Sprintf("%s/%v.cov", covPath, time.Now().UnixNano())
 }
 
 // WriteDataToFile writes messages to file

@@ -3,6 +3,7 @@ package utils
 import (
 	"fmt"
 	"net"
+	"os"
 	"os/exec"
 	"path"
 	"time"
@@ -23,6 +24,7 @@ var (
 	GpssHost    string
 	GpdbHost    string
 	KafkaHost   string
+	covPath     string
 )
 
 func init() {
@@ -31,7 +33,8 @@ func init() {
 	GpssHost = "localhost"
 	GpdbHost = "localhost"
 	KafkaHost = "localhost"
-
+	covPath = "/tmp/gpkafka_coverage"
+	_ = os.MkdirAll(covPath, os.ModePerm)
 }
 
 // SetupLogAndUserAndDBAndKillGpss is a temporary function to handle setup process.
@@ -105,7 +108,7 @@ func CreateGpssExtension(config *kafkaconfig.Config) {
 func SetUpWithGpss(covFile string) {
 	SetUp()
 	//start gpss server
-	err := exec.Command(path.Join(ProjectPath, GpssProgram), "-test.coverprofile", path.Join("/tmp/gpkafka_coverage", covFile),
+	err := exec.Command(path.Join(ProjectPath, GpssProgram), "-test.coverprofile", path.Join(covPath, covFile),
 		"-gpss-args", "--debug-port", "-gpss-args", "9999").Start()
 	if err != nil {
 		Fail(fmt.Sprintf("Could not start gpss: %v", err))
@@ -116,7 +119,7 @@ func SetUpWithGpss(covFile string) {
 func StartGpssWithoutDebugPortCliOption(covFile string, gpssConfig string) {
 	SetUp()
 	//start gpss server
-	err := exec.Command(path.Join(ProjectPath, GpssProgram), "-test.coverprofile", path.Join("/tmp/gpkafka_coverage", covFile),
+	err := exec.Command(path.Join(ProjectPath, GpssProgram), "-test.coverprofile", path.Join(covPath, covFile),
 		"-gpss-args", gpssConfig).Start()
 	if err != nil {
 		Fail(fmt.Sprintf("Could not start gpss: %v", err))
