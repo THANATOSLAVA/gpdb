@@ -1,9 +1,11 @@
 package exttable
 
 import (
+	"context"
 	"crypto/md5"
 	"encoding/hex"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/services"
 	"net/url"
 	"strings"
 
@@ -153,7 +155,7 @@ func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema 
 }
 
 // CreateExtTable creates the described external table if it doesn't exist.
-func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, reuse bool) (*GpfdistExtTable, error) {
+func CreateExtTable(ctx context.Context, extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, reuse bool) (*GpfdistExtTable, error) {
 	var err error
 	extTable := GpfdistExtTable{Desc: extTableDesc}
 	dstQuotedTable := db.GetQuotedSchemaTable(extTableDesc.DestSchema, extTableDesc.DestTable)
@@ -195,12 +197,12 @@ func CreateExtTable(extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, r
 			case db.ErrorLogPersistent:
 				extTable.PersistentLog = true
 			case db.ErrorLogDisable:
-				gpss.Glogger.Infof("Error log was not enabled for external table %s", dstQuotedTable)
+				services.ContextEffectiveLogger(ctx).Infof("Error log was not enabled for external table %s", dstQuotedTable)
 				fallthrough
 			default:
 				extTable.PersistentLog = false
 			}
-			gpss.Glogger.Infof("External table %s already exist, reuse.", dstQuotedTable)
+			services.ContextEffectiveLogger(ctx).Infof("External table %s already exist, reuse.", dstQuotedTable)
 			return &extTable, nil
 		}
 	} else {

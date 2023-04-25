@@ -55,22 +55,24 @@ func NewStreamJob(options *common.JobOptions) (job *common.BatchedJob, err error
 func (job *StreamJob) InitOffsetHistoryStore(conn db.GPDBConnection) (common.OffsetHistoryStore, error) {
 	consistency := job.jobConfig.Commit.Consistency
 	if consistency == shared.ConsistencyStrong {
-		gpss.Glogger.Infof("initialize database history store for consistency: %v", consistency)
+		job.Infof("initialize database history store for consistency: %v", consistency)
 		hs := NewRabbitMQHistoryStore(job.jobConfig, conn)
+		hs.SetLogger(job)
 		if err := hs.Initialize(); err != nil {
 			return nil, err
 		}
 		return hs, nil
 	} else {
-		gpss.Glogger.Infof("initialize dummy history store for consistency: %v", consistency)
+		job.Infof("initialize dummy history store for consistency: %v", consistency)
 		return common.NewDummyOffsetHistoryStore(), nil
 	}
 }
 
-func (job *StreamJob) InitSourceReader(initOptions gpss.JobInitOptions, offsetHistoryStore common.OffsetHistoryStore) (reader common.SourceReader, err error) {
+func (job *StreamJob) InitSourceReader(initOptions gpss.JobInitOptions, offsetHistoryStore common.OffsetHistoryStore) (common.SourceReader, error) {
+	var err error
 	var quitAtEofAfterTimestamp int64 = infiniteTime
 	if job.jobConfig.Schedule.QuitAtEOFAfter != "" {
-		quitAtEofAfterTimestamp, err = parseTimestampByQuitAtEOFAfter(job.jobConfig.Schedule.QuitAtEOFAfter)
+		quitAtEofAfterTimestamp, err = job.parseTimestampByQuitAtEOFAfter(job.jobConfig.Schedule.QuitAtEOFAfter)
 		if err != nil {
 			return nil, err
 		}
@@ -78,19 +80,19 @@ func (job *StreamJob) InitSourceReader(initOptions gpss.JobInitOptions, offsetHi
 
 	eofWhenIdle, err := job.getEofWhenIdle()
 	if err != nil {
-		return
+		return nil, err
 	}
 
-	brokers := parseUris(streamUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)
+	brokers := job.parseUris(streamUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)
 	options := stream.NewEnvironmentOptions().SetUris(brokers)
 	if err = job.applyProperties(options); err != nil {
-		return
+		return nil, err
 	}
 
 	// this established a connection to server, if server is unavailable or auth failed, an error is returned
 	environment, err := stream.NewEnvironment(options)
 	if err != nil {
-		return
+		return nil, err
 	}
 	defer func() {
 		if err != nil && environment != nil {
@@ -100,7 +102,7 @@ func (job *StreamJob) InitSourceReader(initOptions gpss.JobInitOptions, offsetHi
 
 	startOffset, err := job.initStartOffset(initOptions, offsetHistoryStore, environment)
 	if err != nil {
-		return
+		return nil, err
 	}
 
 	consumerName := job.getConsumerName(job.info.ID)
@@ -116,7 +118,7 @@ func (job *StreamJob) InitSourceReader(initOptions gpss.JobInitOptions, offsetHi
 		transformerProperties = job.jobConfig.Input.Transformer.Properties
 	}
 
-	reader = &StreamSourceReader{
+	reader := &StreamSourceReader{
 		RabbitMQBaseReader: RabbitMQBaseReader{
 			formatter:               job.formatContainer,
 			useMeta:                 job.jobConfig.Input.Meta != nil,
@@ -131,7 +133,8 @@ func (job *StreamJob) InitSourceReader(initOptions gpss.JobInitOptions, offsetHi
 		stream:          job.jobConfig.Source.Stream,
 		currentOffset:   -1,
 	}
-	return
+	reader.SetLogger(job)
+	return reader, nil
 }
 
 // applyProperties passes the custom properties to stream client transparently
@@ -140,26 +143,26 @@ func (job *StreamJob) applyProperties(options *stream.EnvironmentOptions) (err e
 	for k, v := range job.jobConfig.Properties {
 		_, ok := streamJobSupportedProperties[k]
 		if !ok {
-			gpss.Glogger.Warnf("property:%s is not supported, ignore it", k)
+			job.Warnf("property:%s is not supported, ignore it", k)
 			continue
 		}
 
 		switch k {
 		case tcpNoDelayPropertyName:
 			var tcpNoDelay bool
-			if tcpNoDelay, err = parseBoolProperty(k, v); err != nil {
+			if tcpNoDelay, err = job.parseBoolProperty(k, v); err != nil {
 				return err
 			}
 			options.SetNoDelay(tcpNoDelay)
 		case tcpReadBufferPropertyName:
 			var readBufferSize int
-			if readBufferSize, err = parseIntProperty(k, v); err != nil {
+			if readBufferSize, err = job.parseIntProperty(k, v); err != nil {
 				return err
 			}
 			options.SetReadBuffer(readBufferSize)
 		case tcpWriteBufferPropertyName:
 			var writeBufferSize int
-			if writeBufferSize, err = parseIntProperty(k, v); err != nil {
+			if writeBufferSize, err = job.parseIntProperty(k, v); err != nil {
 				return err
 			}
 			options.SetWriteBuffer(writeBufferSize)
@@ -177,10 +180,10 @@ func (job *StreamJob) initStartOffset(initOptions gpss.JobInitOptions, offsetHis
 	}
 
 	jobName, streamName := job.info.Name, job.jobConfig.Source.Stream
-	gpss.Glogger.Infof("no force offset options for job:%s, stream:%s, load from history store", jobName, streamName)
+	job.Infof("no force offset options for job:%s, stream:%s, load from history store", jobName, streamName)
 	offsets, err := offsetHistoryStore.QueryOffset()
 	if err != nil {
-		gpss.Glogger.Errorf("error load offset history from history store,err:%v", err)
+		job.Errorf("error load offset history from history store,err:%v", err)
 		return stream.OffsetSpecification{}, err
 	}
 
@@ -190,14 +193,14 @@ func (job *StreamJob) initStartOffset(initOptions gpss.JobInitOptions, offsetHis
 			offsetFromBroker, err := environment.QueryOffset(job.getConsumerName(job.info.ID), streamName)
 			if err != nil {
 				if errors.Is(err, stream.OffsetNotFoundError) {
-					gpss.Glogger.Infof("offset not found from broker, start from earliest")
+					job.Infof("offset not found from broker, start from earliest")
 					return stream.OffsetSpecification{}.First(), nil
 				} else {
-					gpss.Glogger.Errorf("error find offset from broker,error:%v", err)
+					job.Errorf("error find offset from broker,error:%v", err)
 					return stream.OffsetSpecification{}, err
 				}
 			}
-			gpss.Glogger.Infof("start rabbitmq stream reader from offset:%v", offsetFromBroker+1)
+			job.Infof("start rabbitmq stream reader from offset:%v", offsetFromBroker+1)
 			return stream.OffsetSpecification{}.Offset(offsetFromBroker + 1), nil
 		}
 		// offset not found anywhere, just start from the beginning
@@ -206,9 +209,9 @@ func (job *StreamJob) initStartOffset(initOptions gpss.JobInitOptions, offsetHis
 
 	offset := offsets[0].GetOffset(streamName)
 	earliest, latest, err := job.queryEarliestAndLatest(streamName)
-	gpss.Glogger.Infof("history store offset:%d, broker [earliest,latest):[%d,%d)", offset, earliest, latest)
+	job.Infof("history store offset:%d, broker [earliest,latest):[%d,%d)", offset, earliest, latest)
 	if err != nil {
-		gpss.Glogger.Errorf("error query earliest and latest offset for stream:%s,err:%v", streamName, err)
+		job.Errorf("error query earliest and latest offset for stream:%s,err:%v", streamName, err)
 		return stream.OffsetSpecification{}, err
 	}
 
@@ -221,10 +224,10 @@ func (job *StreamJob) initStartOffset(initOptions gpss.JobInitOptions, offsetHis
 	if earliest == -1 || !within {
 		switch job.jobConfig.Source.FallbackOffset {
 		case shared.FallbackEarliest:
-			gpss.Glogger.Infof("rabbitmq stream offset gap detected,fallback to earliest offset of stream %v", streamName)
+			job.Infof("rabbitmq stream offset gap detected,fallback to earliest offset of stream %v", streamName)
 			return stream.OffsetSpecification{}.First(), nil
 		case shared.FallbackLatest:
-			gpss.Glogger.Infof("rabbitmq stream offset gap detected,fallback to latest offset of stream %v", streamName)
+			job.Infof("rabbitmq stream offset gap detected,fallback to latest offset of stream %v", streamName)
 			return stream.OffsetSpecification{}.Next(), nil
 		default:
 			return stream.OffsetSpecification{}, util.ErrWrapf(ErrOffsetGapDetected, "history stream %v offset: %v  out of range [%v, %v]",
@@ -241,18 +244,18 @@ func (job *StreamJob) tryForceOffset(initOptions gpss.JobInitOptions) (offset st
 	jobName, streamName := job.info.Name, job.jobConfig.Source.Stream
 	switch initOptions.OffsetType {
 	case gc.JobOffsetTypeFromEarliest:
-		gpss.Glogger.Infof("force rabbitmq stream offset to earliest, job:%s, stream:%s", jobName, streamName)
+		job.Infof("force rabbitmq stream offset to earliest, job:%s, stream:%s", jobName, streamName)
 		return stream.OffsetSpecification{}.First(), true, nil
 	case gc.JobOffsetTypeFromLatest:
-		gpss.Glogger.Infof("force rabbitmq stream offset to latest, job:%s, stream:%s", jobName, streamName)
+		job.Infof("force rabbitmq stream offset to latest, job:%s, stream:%s", jobName, streamName)
 		return stream.OffsetSpecification{}.Next(), true, nil
 	case gc.JobOffsetTypeFromTimestamp:
 		timestampInMilliseconds, err := strconv.ParseInt(initOptions.OffsetValue, 10, 64)
 		if err != nil {
-			gpss.Glogger.Errorf("error parse timestamp offset value:%s,job:%s", initOptions.OffsetValue, jobName)
+			job.Errorf("error parse timestamp offset value:%s,job:%s", initOptions.OffsetValue, jobName)
 			return stream.OffsetSpecification{}, false, err
 		}
-		gpss.Glogger.Infof("force rabbitmq stream offset to timestamp, job:%s, stream:%s, offset:%d",
+		job.Infof("force rabbitmq stream offset to timestamp, job:%s, stream:%s, offset:%d",
 			jobName, streamName, timestampInMilliseconds)
 		return stream.OffsetSpecification{}.Timestamp(timestampInMilliseconds), true, nil
 	default:
@@ -262,7 +265,7 @@ func (job *StreamJob) tryForceOffset(initOptions gpss.JobInitOptions) (offset st
 
 // queryEarliestAndLatest returns the earliest and latest offset of current job's stream
 func (job *StreamJob) queryEarliestAndLatest(streamName string) (int64, int64, error) {
-	brokers := parseUris(streamUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)
+	brokers := job.parseUris(streamUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)
 	options := stream.NewEnvironmentOptions().SetUris(brokers)
 	if err := job.applyProperties(options); err != nil {
 		return -1, -1, err

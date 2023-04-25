@@ -1,7 +1,8 @@
 package db
 
 import (
-	gpss "github.com/pivotal/gp-stream-server"
+	"context"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
@@ -34,7 +35,7 @@ func (prepareTeardownTask *PrepareTeardownTask) NoTeardownTaskToDo() bool {
 	return prepareTeardownTask.TeardownSQL == ""
 }
 
-func (prepareTeardownTask *PrepareTeardownTask) ExecuteTask(taskType PrepareTeardownTaskType) (err error) {
+func (prepareTeardownTask *PrepareTeardownTask) ExecuteTask(ctx context.Context, taskType PrepareTeardownTaskType) (err error) {
 	switch taskType {
 	case PREPARE_TASK:
 		if prepareTeardownTask.NoPrepareTaskToDo() {
@@ -48,10 +49,12 @@ func (prepareTeardownTask *PrepareTeardownTask) ExecuteTask(taskType PrepareTear
 		return
 	}
 
+	logger := services.ContextEffectiveLogger(ctx)
+
 	if taskType == PREPARE_TASK {
-		gpss.Glogger.Debugf("Start to execute prepare task: %s", prepareTeardownTask.PrepareSQL)
+		logger.Debugf("Start to execute prepare task: %s", prepareTeardownTask.PrepareSQL)
 	} else {
-		gpss.Glogger.Debugf("Start to execute teardown task: %s", prepareTeardownTask.TeardownSQL)
+		logger.Debugf("Start to execute teardown task: %s", prepareTeardownTask.TeardownSQL)
 	}
 
 	err = prepareTeardownTask.dbconn.Begin()
@@ -63,19 +66,21 @@ func (prepareTeardownTask *PrepareTeardownTask) ExecuteTask(taskType PrepareTear
 		if err != nil {
 			// No way to handle rollback error
 			if e := prepareTeardownTask.dbconn.Rollback(); e != nil {
-				gpss.Glogger.Debugf("failed to rollback. %v+", e)
+				logger.Debugf("failed to rollback. %v+", e)
 			}
 		}
 	}()
 
 	if taskType == PREPARE_TASK {
 		_, err = prepareTeardownTask.dbconn.Exec(prepareTeardownTask.PrepareSQL)
+		logger.Errorf("Failed to execute teardown task: %s", prepareTeardownTask.PrepareSQL)
 		if err != nil {
 			err = util.ErrWrapf(err, "Failed to execute prepare task: %s", prepareTeardownTask.PrepareSQL)
 			return
 		}
 	} else {
 		_, err = prepareTeardownTask.dbconn.Exec(prepareTeardownTask.TeardownSQL)
+		logger.Errorf("Failed to execute teardown task: %s", prepareTeardownTask.TeardownSQL)
 		if err != nil {
 			err = util.ErrWrapf(err, "Failed to execute teardown task: %s", prepareTeardownTask.TeardownSQL)
 			return
@@ -88,6 +93,6 @@ func (prepareTeardownTask *PrepareTeardownTask) ExecuteTask(taskType PrepareTear
 		return
 	}
 
-	gpss.Glogger.Debugf("Finish prepare or teardown task")
+	logger.Debugf("Finish prepare or teardown task")
 	return
 }

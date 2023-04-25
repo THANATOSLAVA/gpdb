@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	gpss "github.com/pivotal/gp-stream-server"
@@ -45,7 +46,7 @@ func (s *defaultManager) NewSession(dbname, username, password, host string, por
 	}
 
 	gpss.Glogger.Infof("session:%s open db connection", id)
-	conn, err := db.OpenDBConnForDataAPI(dsn)
+	conn, err := db.OpenDBConnForDataAPI(context.Background(), dsn)
 	if err != nil {
 		gpss.Glogger.Errorf("session:%s open db connection error: %v", id, err)
 		return nil, err

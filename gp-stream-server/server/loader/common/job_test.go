@@ -50,6 +50,7 @@ var _ = Describe("job test", func() {
 		Expect(err).To(BeNil())
 		Expect(config).NotTo(BeNil())
 
+		delegatedJob.EXPECT().SetJobLogger(gomock.Any())
 		delegatedJob.EXPECT().GetDatabaseConnectionConfig().Return(config.RabbitMQ.DBConnection)
 		delegatedJob.EXPECT().GetPrepareTeardownTaskOptions().Return(config.RabbitMQ.Task)
 		delegatedJob.EXPECT().InitFormatContainer().Return(format.NewSingleFormatContainer(config.RabbitMQ.Input.Data, 0))
@@ -114,6 +115,7 @@ var _ = Describe("job test", func() {
 		Expect(err).To(BeNil())
 		Expect(config).NotTo(BeNil())
 
+		delegatedJob.EXPECT().SetJobLogger(gomock.Any())
 		delegatedJob.EXPECT().GetDatabaseConnectionConfig().Return(config.RabbitMQ.DBConnection)
 		delegatedJob.EXPECT().GetPrepareTeardownTaskOptions().Return(config.RabbitMQ.Task)
 		delegatedJob.EXPECT().InitFormatContainer().Return(format.NewSingleFormatContainer(config.RabbitMQ.Input.Data, 0))
@@ -202,6 +204,7 @@ var _ = Describe("job test", func() {
 		Expect(err).To(BeNil())
 		Expect(config).NotTo(BeNil())
 
+		delegatedJob.EXPECT().SetJobLogger(gomock.Any())
 		delegatedJob.EXPECT().GetDatabaseConnectionConfig().Return(config.RabbitMQ.DBConnection)
 		delegatedJob.EXPECT().GetPrepareTeardownTaskOptions().Times(2).Return(config.RabbitMQ.Task)
 		delegatedJob.EXPECT().InitFormatContainer().Return(format.NewSingleFormatContainer(config.RabbitMQ.Input.Data, 0))

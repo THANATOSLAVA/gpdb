@@ -1,6 +1,7 @@
 package kafkaconfig
 
 import (
+	"github.com/pivotal/gp-stream-server/services"
 	"io/ioutil"
 	"os"
 	"path"
@@ -9,7 +10,6 @@ import (
 	. "github.com/onsi/gomega"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
-	"github.com/sirupsen/logrus"
 )
 
 func readConfig(configFile string) []byte {
@@ -156,7 +156,7 @@ var _ = Describe("config test", func() {
 
 	It("Print warning message for config v1", func() {
 		data := readConfig("config_test_simple_correct.yml")
-		logger, ok := gpss.Glogger.(*logrus.Logger)
+		logger, ok := gpss.Glogger.(*services.RotatableLogger)
 		Expect(ok).To(BeTrue())
 		logOut := logger.Out
 		r, w, _ := os.Pipe()

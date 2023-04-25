@@ -43,7 +43,7 @@ var _ = Describe("database client <--ssl--> pgbouncer end to end tests", func() 
 		Expect(err).To(BeNil())
 
 		dsn := db.NewDataSourceName("testdb", "gpadmin", "password", "127.0.0.1", 15433)
-		_, err = db.OpenDBConn(dsn)
+		_, err = db.OpenDBConn(context.Background(), dsn)
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(Or(HavePrefix("remote error: tls"), ContainSubstring("rsa: verification error")))
 
@@ -51,7 +51,7 @@ var _ = Describe("database client <--ssl--> pgbouncer end to end tests", func() 
 		key := "/tmp/pgbouncer/certs/client.key"
 		ca := "/tmp/pgbouncer/certs/ca.pem"
 		dsn.CustomSSLCerts(cert, key, ca)
-		_, err = db.OpenDBConn(dsn)
+		_, err = db.OpenDBConn(context.Background(), dsn)
 		Expect(err).To(BeNil())
 	},
 		table.Entry("correct certs", "pgbouncer_require_client_tls.ini"),
@@ -87,7 +87,7 @@ var _ = Describe("database client <--ssl--> pgbouncer end to end tests", func() 
 		os.Setenv("PGSSLKEY", "/tmp/pgbouncer/certs/client.key")
 		os.Setenv("PGSSLROOTCERT", "/tmp/pgbouncer/certs/ca.pem")
 
-		_, err = db.OpenDBConn(dsn)
+		_, err = db.OpenDBConn(context.Background(), dsn)
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(Or(HavePrefix("remote error: tls"), ContainSubstring("rsa: verification error")))
 	},

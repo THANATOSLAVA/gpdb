@@ -5,10 +5,13 @@ import (
 	"context"
 	"encoding/csv"
 	"fmt"
+	"github.com/pkg/errors"
+	"github.com/stretchr/testify/assert"
 	"os"
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -30,16 +33,17 @@ func TestNewLogger(t *testing.T) {
 	}
 	for _, c := range cases {
 		dir := c.dir
-		file := services.GetFullPath(gpss.ProgramNameLogServiceTest, dir)
-		removeFile(t, file)
 		opts := services.DisableRotate(&services.LoggerOption{ProgramName: gpss.ProgramNameLogServiceTest, Dir: dir})
 		logger, _ := services.NewLogger(opts)
+		file := logger.(*services.RotatableLogger).Out.(*os.File).Name()
+
 		logger.Info("an info message")
 		logger.Warn("a warning message")
 		ctx, canl := context.WithTimeout(logCtx, 10*time.Second)
 		fileExistsWithContext(ctx, t, file)
 		removeFile(t, file)
 		canl()
+		logger.CloseLogger()
 	}
 }
 
@@ -59,10 +63,11 @@ func TestCSVFormat(t *testing.T) {
 		EnableFrontendCSVLog: true,
 	})
 	logger, err := services.NewLogger(option)
+	defer logger.CloseLogger()
 	if nil != err {
 		t.Error(err)
 	}
-	logger.SetOutput(buf)
+	logger.(*services.RotatableLogger).SetOutput(buf)
 	for _, c := range cases {
 		logger.Info(c.msg)
 	}
@@ -73,7 +78,7 @@ func TestCSVFormat(t *testing.T) {
 	if len(cases) != len(r) {
 		t.Errorf("msg do not match")
 	}
-	file := services.GetFullPath("", "")
+	file := services.GetFullPath("", "", gpss.DateFormat)
 	fmt.Printf("CSV file: %v\n", file)
 	removeFile(t, file)
 }
@@ -84,6 +89,7 @@ func BenchmarkCSVFormatData(b *testing.B) {
 	logger, _ := services.NewLogger(&services.LoggerOption{
 		EnableFrontendCSVLog: true,
 	})
+	defer logger.CloseLogger()
 	for i := 0; i < b.N; i++ {
 		logger.Info(testMsg[i%4])
 		if i%3000 == 0 {
@@ -96,6 +102,7 @@ func BenchmarkPrettyFormatData(b *testing.B) {
 	logger, _ := services.NewLogger(&services.LoggerOption{
 		EnableFrontendCSVLog: false,
 	})
+	defer logger.CloseLogger()
 	for i := 0; i < b.N; i++ {
 		logger.Info(testMsg[i%4])
 		if i%3000 == 0 {
@@ -112,8 +119,6 @@ func TestRotateServerLog(t *testing.T) {
 
 	// prepare
 	programName := "gpss_rotate_test"
-	file := services.GetFullPath(programName, logTestDir)
-	removeFile(t, file)
 
 	// test if the first log file exists
 	option := &services.LoggerOption{ProgramName: programName, Dir: logTestDir}
@@ -121,20 +126,26 @@ func TestRotateServerLog(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to new server logger: %v", err)
 	}
+	defer logger.CloseLogger()
+
+	file := logger.(*services.RotatableLogger).Out.(*os.File).Name()
 	logger.Info("an info message")
-	ctx, canl := context.WithTimeout(logCtx, 10*time.Second)
-	defer canl()
+	ctx, cancel := context.WithTimeout(logCtx, 10*time.Second)
+	defer cancel()
 	fileExistsWithContext(ctx, t, file)
 
 	// rotate file
 	newFile := moveFile(t, file)
 	defer removeFile(t, newFile)
 	rotateFile(t, "TestRotateServerLog")
+	// wait for 1 seconds to ensure rotate is finished...
+	time.Sleep(1 * time.Second)
 
 	// check and teardown
 	logger.Info("message in rotate file")
-	ctx, canl = context.WithTimeout(logCtx, time.Minute)
-	defer canl()
+	ctx, cancel = context.WithTimeout(logCtx, time.Minute)
+	defer cancel()
+	file = logger.(*services.RotatableLogger).Out.(*os.File).Name()
 	fileExistsWithContext(ctx, t, file) // test if new file exists
 	removeFile(t, file)                 // teardown
 
@@ -146,10 +157,11 @@ func TestRotateProgressLog(t *testing.T) {
 		return
 	}
 
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
 	// prepare
 	programName := "progress_rotate_test"
-	file := services.GetFullPath(programName, logTestDir)
-	removeFile(t, file)
 
 	// test if the first log file exists
 	option := &services.ProgressLoggerOption{ProgramName: programName, Dir: logTestDir}
@@ -157,6 +169,9 @@ func TestRotateProgressLog(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to new progress logger: %v", err)
 	}
+	defer logger.CloseLogger()
+
+	file := logger.(*services.RotatableLogger).Out.(*os.File).Name()
 	logger.Info("an info message")
 	ctx, canl := context.WithTimeout(logCtx, 10*time.Second)
 	defer canl()
@@ -166,13 +181,191 @@ func TestRotateProgressLog(t *testing.T) {
 	newFile := moveFile(t, file)
 	defer removeFile(t, newFile)
 	rotateFile(t, "TestRotateProgressLog")
+	time.Sleep(1 * time.Second)
 
 	// check and teardown
 	logger.Info("message in rotate file")
 	ctx, canl = context.WithTimeout(logCtx, time.Minute)
 	defer canl()
+	file = logger.(*services.RotatableLogger).Out.(*os.File).Name()
 	fileExistsWithContext(ctx, t, file) // test if new file exists
 	removeFile(t, file)                 // teardown
+
+	cancel()
+	// wait rotate goroutine quit to avoid data race in next test...
+	time.Sleep(time.Second)
+}
+
+func TestRotateByTimePolicy(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	const twoSecondsPolicy = "two-seconds"
+
+	now := parseTimeString("2020-10-01 13:01:02")
+	var mu sync.Mutex
+	services.TimeRotatePolicies[twoSecondsPolicy] = func() time.Duration {
+		return 2 * time.Second
+	}
+	services.Now = func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		return now
+	}
+
+	loggerOptions := &services.LoggerOption{}
+	loggerOptions.Dir = "/tmp"
+	loggerOptions.BackendLevel = "debug"
+	loggerOptions.FrontendLevel = "debug"
+	loggerOptions.ProgramName = "rotate-test"
+	// prevent the async rotate in services.NewLogger because we want to test services.RotateLogger() directly
+	logger, err := services.NewLogger(services.DisableRotate(loggerOptions))
+	if err != nil {
+		t.Errorf("error create logger,err:%v", err)
+		return
+	}
+
+	// simulate time moving forward
+	go func() {
+		ticker := time.NewTicker(time.Millisecond * 100)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				mu.Lock()
+				now = now.Add(time.Millisecond * 100)
+				mu.Unlock()
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+
+	go func() {
+		time.Sleep(5500 * time.Millisecond)
+		logger.CloseLogger()
+	}()
+	logger.(*services.RotatableLogger).Rotate(services.RotateOptions{RotateSignal: syscall.SIGUSR2, TimeRotatePolicy: twoSecondsPolicy})
+
+	expectedLogs := []string{
+		"/tmp/rotate-test_20-10-01_130102.000.log",
+		"/tmp/rotate-test_20-10-01_130103.000.log",
+		"/tmp/rotate-test_20-10-01_130104.000.log",
+		"/tmp/rotate-test_20-10-01_130105.000.log",
+		"/tmp/rotate-test_20-10-01_130106.000.log",
+	}
+	count := 0
+	for _, log := range expectedLogs {
+		if _, err := os.Stat(log); errors.Is(err, os.ErrNotExist) {
+			t.Logf("log file:%s does not exist!", log)
+		} else {
+			count++
+			os.Remove(log)
+		}
+	}
+	assert.True(t, count == 3)
+}
+
+func TestDailyRotatePolicy(t *testing.T) {
+	cases := []struct {
+		now                string
+		expectedRotateTime string
+	}{
+		{"2020-10-01 13:01:02", "2020-10-02 00:00:00"},
+		{"2020-10-31 00:00:00", "2020-11-01 00:00:00"},
+		{"2020-10-31 11:02:04", "2020-11-01 00:00:00"},
+		{"2020-12-31 11:02:04", "2021-01-01 00:00:00"},
+	}
+
+	for _, c := range cases {
+		services.Now = func() time.Time {
+			return parseTimeString(c.now)
+		}
+		calculated := services.TimeRotatePolicies["Daily"]()
+		expected := parseTimeString(c.expectedRotateTime).Sub(services.Now())
+		if calculated != expected {
+			t.Errorf("calculate daily rotate duration error, current:%v, expected:%v", calculated, expected)
+		}
+	}
+}
+
+func TestHourlyRotatePolicy(t *testing.T) {
+	cases := []struct {
+		now                string
+		expectedRotateTime string
+	}{
+		{"2020-10-01 13:01:02", "2020-10-01 14:00:00"},
+		{"2020-10-31 00:00:00", "2020-10-31 01:00:00"},
+		{"2020-10-31 23:02:04", "2020-11-01 00:00:00"},
+		{"2020-12-31 23:02:04", "2021-01-01 00:00:00"},
+	}
+
+	for _, c := range cases {
+		services.Now = func() time.Time {
+			return parseTimeString(c.now)
+		}
+		calculated := services.TimeRotatePolicies["Hourly"]()
+		expected := parseTimeString(c.expectedRotateTime).Sub(services.Now())
+		if calculated != expected {
+			t.Errorf("calculate hourly rotate duration error, current:%v, expected:%v", calculated, expected)
+			return
+		}
+	}
+}
+
+func TestJobLogger(t *testing.T) {
+	loggerOptions := &services.LoggerOption{}
+	loggerOptions.Dir = "/tmp"
+	loggerOptions.BackendLevel = "debug"
+	loggerOptions.FrontendLevel = "debug"
+	loggerOptions.ProgramName = "job-logger-test"
+	logger, err := services.NewJobLogger(loggerOptions)
+	if err != nil {
+		t.Errorf("error create logger,err:%v", err)
+		return
+	}
+	logger.(*services.JobLogger).SetLoggerJobId("test-job")
+	defer logger.CloseLogger()
+
+	copy := services.JobLogger{}
+	copy.SetLogger(logger)
+	assert.True(t, copy.GetLogger() == logger.(*services.JobLogger).GetLogger())
+	assert.True(t, copy.GetLoggerJobId() == logger.(*services.JobLogger).GetLoggerJobId())
+	defer copy.CloseLogger()
+
+	ctx := context.Background()
+	ctx = logger.(*services.JobLogger).NewContextWithLogger(ctx)
+	assert.True(t, services.ContextEffectiveLogger(ctx) == logger)
+
+	logger.Debugf("a")
+	logger.Infof("b")
+	logger.Printf("c")
+	logger.Warnf("d")
+	logger.Warningf("e")
+	logger.Errorf("f")
+	//logger.Fatalf("g")
+	//logger.Panicf("h")
+	logger.Debug("i")
+	logger.Info("j")
+	logger.Print("k")
+	logger.Warn("l")
+	logger.Warning("m")
+	logger.Error("n")
+	//logger.Fatal("o")
+	//logger.Panic("p")
+	logger.Debugln("q")
+	logger.Infoln("r")
+	logger.Println("s")
+	logger.Warnln("t")
+	logger.Warningln("u")
+	logger.Errorln("v")
+	//logger.Fatalln("w")
+	//logger.Panicln("x")
+}
+
+func parseTimeString(s string) time.Time {
+	datetime, _ := time.ParseInLocation("2006-01-02 15:04:05", s, time.Local)
+	return datetime
 }
 
 func removeFile(t *testing.T, file string) {

@@ -1,6 +1,7 @@
 package db_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"github.com/golang/mock/gomock"
@@ -48,7 +49,7 @@ func getKerberosConn(kerberosUser string, dbConn db.GPDBConnection, dbName strin
 	testhelper.AssertQueryRuns(dbConn, fmt.Sprintf("DROP ROLE IF EXISTS \"%s\"", kerberosUser))
 	testhelper.AssertQueryRuns(dbConn, fmt.Sprintf("CREATE ROLE \"%s\" SUPERUSER LOGIN", kerberosUser))
 	dsn := db.NewDataSourceName(dbName, kerberosUser, "", pghost, pgport)
-	keberoseConn, err := db.OpenDBConn(dsn)
+	keberoseConn, err := db.OpenDBConn(context.Background(), dsn)
 	return keberoseConn, err
 }
 
@@ -115,7 +116,7 @@ var _ = Describe("libpq test suite", func() {
 		Expect(ssl[0]).To(Equal("on"))
 	})
 	It("Connection with hostnossl set in pg_hba.conf", func() {
-		conn, err := db.OpenDBConnForDataAPI(db.NewDataSourceName("testdb", "testnossl", "password", "localhost", 15432))
+		conn, err := db.OpenDBConnForDataAPI(context.Background(), db.NewDataSourceName("testdb", "testnossl", "password", "localhost", 15432))
 		Expect(err).To(BeNil())
 		defer conn.Close()
 		var ssl []string
@@ -126,7 +127,7 @@ var _ = Describe("libpq test suite", func() {
 	})
 
 	It("Connect to gpdb with wrong host to test timeout", func() {
-		_, err := db.OpenDBConnForDataAPI(db.NewDataSourceName("testdb", "testnossl", "passowrd", "1.1.1.1", 15432))
+		_, err := db.OpenDBConnForDataAPI(context.Background(), db.NewDataSourceName("testdb", "testnossl", "passowrd", "1.1.1.1", 15432))
 		Expect(err.Error()).To(ContainSubstring("failed to connect to gpdb: timeout, host:1.1.1.1 port:15432"))
 	})
 

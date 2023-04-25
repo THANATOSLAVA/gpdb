@@ -1,6 +1,7 @@
 package ext_test
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	. "github.com/pivotal/gp-stream-server/server/engine/ext"
@@ -198,7 +199,7 @@ var _ = Describe("external table engine test", func() {
 
 			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			Expect(err).To(BeNil())
-			_, err = PrepareExternalTable(conn, "", format, output, jc)
+			_, err = PrepareExternalTable(context.Background(), conn, "", format, output, jc)
 			Expect(err).To(Equal(shared.ErrLimitInvalid))
 		})
 
@@ -226,7 +227,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().ExecSQLQuery(gomock.Any()).DoAndReturn(func(s db.SQLQuery) (sql.Result, error) {
 				return conn.Exec(s.Construct())
 			})
-			_, err = PrepareExternalTable(conn, schema, format, output, jc)
+			_, err = PrepareExternalTable(context.Background(), conn, schema, format, output, jc)
 			Expect(err).To(BeNil())
 		})
 
@@ -254,7 +255,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().ExecSQLQuery(gomock.Any()).Times(2).DoAndReturn(func(s db.SQLQuery) (sql.Result, error) {
 				return conn.Exec(s.Construct())
 			})
-			_, err = PrepareExternalTable(conn, "public", format, output, jc)
+			_, err = PrepareExternalTable(context.Background(), conn, "public", format, output, jc)
 			Expect(err).To(BeNil())
 		})
 
@@ -282,7 +283,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().ExecSQLQuery(gomock.Any()).Times(2).DoAndReturn(func(s db.SQLQuery) (sql.Result, error) {
 				return conn.Exec(s.Construct())
 			})
-			_, err = PrepareExternalTable(conn, "public", format, output, jc)
+			_, err = PrepareExternalTable(context.Background(), conn, "public", format, output, jc)
 			Expect(err).To(BeNil())
 		})
 
@@ -312,7 +313,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().ExecSQLQuery(gomock.Any()).Times(1).DoAndReturn(func(s db.SQLQuery) (sql.Result, error) {
 				return conn.Exec(s.Construct())
 			})
-			_, err = PrepareExternalTable(conn, schema, format, output, jc)
+			_, err = PrepareExternalTable(context.Background(), conn, schema, format, output, jc)
 			Expect(err).To(BeNil())
 		})
 	})

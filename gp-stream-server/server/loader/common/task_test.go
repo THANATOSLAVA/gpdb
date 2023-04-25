@@ -1,6 +1,7 @@
 package common_test
 
 import (
+	"context"
 	"github.com/pivotal/gp-stream-server/server/loader/common"
 	"time"
 
@@ -45,7 +46,7 @@ var _ = Describe("task test", func() {
 		conn.EXPECT().Commit().Return(nil).AnyTimes()
 		task := common.NewBatchTask(config.Task.BatchSQL, int64(config.Task.BatchInterval), conn)
 		Expect(task).NotTo(BeNil())
-		err := task.ExecuteTaskOnBatchInterval(0)
+		err := task.ExecuteTaskOnBatchInterval(context.Background(), 0)
 		Expect(err).To(BeNil())
 	})
 
@@ -58,7 +59,7 @@ var _ = Describe("task test", func() {
 		conn.EXPECT().Commit().Return(nil).AnyTimes()
 		task := common.NewBatchTask(config.Task.BatchSQL, int64(config.Task.BatchInterval), conn)
 		Expect(task).NotTo(BeNil())
-		err := task.ExecuteTask(0)
+		err := task.ExecuteTask(context.Background(), 0)
 		Expect(err).To(BeNil())
 	})
 })

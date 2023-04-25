@@ -2,9 +2,9 @@ package rabbitmqload
 
 import (
 	"fmt"
-	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
 	"github.com/pivotal/gp-stream-server/server/loader/common"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pivotal/gp-stream-server/version"
@@ -37,6 +37,8 @@ func init() {
 }
 
 type RabbitMQHistoryStore struct {
+	services.JobLogger
+
 	config *rabbitmqconfig.Config
 	conn   db.GPDBConnection
 	// target table -> history table map
@@ -64,7 +66,7 @@ func (hs *RabbitMQHistoryStore) QueryOffset() ([]common.TableOffsets, error) {
 						FROM %s
 					) AS temp
 					WHERE temp.rank = 1`, history)
-		gpss.Glogger.Debugf("select record history from table %s", history)
+		hs.Debugf("select record history from table %s", history)
 		if err := hs.conn.Select(&offsets, sql); err != nil {
 			return nil, util.ErrWrap(err, "select from gpdb error")
 		}
@@ -93,7 +95,7 @@ func (hs *RabbitMQHistoryStore) SaveOffset(beginOffsets, endOffsets map[string]i
 	}
 	for _, table := range hs.targetHistoryTables {
 		sql := fmt.Sprintf("INSERT INTO %s VALUES %s", table, strings.Join(values, ","))
-		gpss.Glogger.Debugf("insert record history: %s", sql)
+		hs.Debugf("insert record history: %s", sql)
 		if _, err = hs.conn.Exec(sql); err != nil {
 			err = util.ErrWrap(err, "Failed to insert history table")
 			return
@@ -126,7 +128,7 @@ func (hs *RabbitMQHistoryStore) Initialize() error {
 }
 
 func (hs *RabbitMQHistoryStore) migrateExistHistory() (err error) {
-	gpss.Glogger.Info("no exist offset history needs to be migrated")
+	hs.Info("no exist offset history needs to be migrated")
 	return
 }
 
@@ -137,7 +139,7 @@ func (hs *RabbitMQHistoryStore) createHistoryTable() (err error) {
 	tables := htp.GetHistoryTables()
 	// create all history tables and init target to history table map
 	for targetTable, historyTable := range tables {
-		gpss.Glogger.Infof("try to create history table:%s", historyTable)
+		hs.Infof("try to create history table:%s", historyTable)
 		historyQuotedTable := db.GetQuotedSchemaTable(historySchema, historyTable)
 		var isExist bool
 		isExist, err = hs.conn.CheckTableExist(historySchema, historyTable)
@@ -147,17 +149,17 @@ func (hs *RabbitMQHistoryStore) createHistoryTable() (err error) {
 		}
 		if !isExist {
 			//create table
-			gpss.Glogger.Infof("history table:%s not exist, create a new table", historyTable)
+			hs.Infof("history table:%s not exist, create a new table", historyTable)
 			_, err = hs.conn.CreateTable(historyQuotedTable, databaseHistoryTableColumnsV1[0:])
 			if err != nil {
 				err = util.ErrWrap(err, "Failed to create history table")
 				return
 			}
 		} else {
-			gpss.Glogger.Infof("history table:%s already exist, reuse it", historyTable)
+			hs.Infof("history table:%s already exist, reuse it", historyTable)
 		}
 		hs.targetHistoryTables[targetTable] = historyQuotedTable
-		gpss.Glogger.Infof("target table:%s -> history table:%s", targetTable, historyQuotedTable)
+		hs.Infof("target table:%s -> history table:%s", targetTable, historyQuotedTable)
 	}
 	return
 }
@@ -210,7 +212,7 @@ func (hs *RabbitMQHistoryStore) Unlock() (err error) {
 			return util.ErrWrapf(err, "unlock history sql failed")
 		}
 		if len(unlocked) == 0 || len(unlocked) > 0 && !unlocked[0] {
-			gpss.Glogger.Warnf("you don't own %x lock", id)
+			hs.Warnf("you don't own %x lock", id)
 		}
 	}
 	return nil

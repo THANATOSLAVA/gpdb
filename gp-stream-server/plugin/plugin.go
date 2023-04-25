@@ -1,10 +1,12 @@
 package plugin
 
 import (
+	"context"
 	common "github.com/greenplum-db/gp-stream-server-plugin"
 	"github.com/greenplum-db/gp-stream-server-plugin/transformer"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/sirupsen/logrus"
 	"plugin"
 	"sync"
@@ -45,18 +47,26 @@ func (t *DefaultTransformerImpl) GetTransformFunc() func(ctx transformer.Transfo
 
 type BaseContextImpl struct {
 	properties map[string]string
+	logger     logrus.FieldLogger
 }
 
 func (b *BaseContextImpl) GetLogger() logrus.FieldLogger {
-	return gpss.Glogger
+	if b.logger == nil {
+		return gpss.Glogger
+	}
+	return b.logger
+}
+
+func (b *BaseContextImpl) SetLogger(logger logrus.FieldLogger) {
+	b.logger = logger
 }
 
 func (b *BaseContextImpl) GetProperties() map[string]string {
 	return b.properties
 }
 
-func (d *BaseContextImpl) SetProperties(properties map[string]string) {
-	d.properties = properties
+func (b *BaseContextImpl) SetProperties(properties map[string]string) {
+	b.properties = properties
 }
 
 type DefaultTransformerContextImpl struct {
@@ -116,33 +126,34 @@ func QueryTransformer(path string) Transformer {
 }
 
 // AddTransformer adds a transformer to current transformer registry
-func AddTransformer(c *shared.ConfigTransformer) (Transformer, error) {
+func AddTransformer(ctx context.Context, c *shared.ConfigTransformer) (Transformer, error) {
 	pluginMutex.Lock()
 	defer pluginMutex.Unlock()
+	logger := services.ContextEffectiveLogger(ctx)
 	// transformer already exists
 	if t, ok := transformerPlugins[c.Path]; ok {
 		return t, nil
 	}
 
 	// start to load transformer from c.Path
-	gpss.Glogger.Infof("try to load transformer from %v", c.Path)
+	logger.Infof("try to load transformer from %v", c.Path)
 	plug, err := plugin.Open(c.Path)
 	if err != nil {
-		gpss.Glogger.Errorf("error load transformer from %v, err: %v", c.Path, err)
+		logger.Errorf("error load transformer from %v, err: %v", c.Path, err)
 		return nil, transformer.ErrorTransformerLoad
 	}
 
 	// look up transform function
-	gpss.Glogger.Infof("try to look up transform function: %v", c.Transform)
+	logger.Infof("try to look up transform function: %v", c.Transform)
 	transformFunc, err := plug.Lookup(c.Transform)
 	if err != nil {
-		gpss.Glogger.Errorf("error look up transform function %v, err: %v", c.Transform, err)
+		logger.Errorf("error look up transform function %v, err: %v", c.Transform, err)
 		return nil, transformer.ErrorTransformerLoad
 	}
 
-	gpss.Glogger.Infof("look up transform function: %v success", c.Transform)
+	logger.Infof("look up transform function: %v success", c.Transform)
 	if _, ok := transformFunc.(func(ctx transformer.TransformContext)); !ok {
-		gpss.Glogger.Errorf("error look up transform function %v, "+
+		logger.Errorf("error look up transform function %v, "+
 			"transform function should be declared as [ func(ctx transformer.TransformContext) ]", c.Transform)
 		return nil, transformer.ErrorTransformerLoad
 	}
@@ -156,19 +167,19 @@ func AddTransformer(c *shared.ConfigTransformer) (Transformer, error) {
 	if c.OnInit != "" {
 		initFunc, err := plug.Lookup(c.OnInit)
 		if err != nil {
-			gpss.Glogger.Errorf("error look up init function %v, err: %v", c.OnInit, err)
+			logger.Errorf("error look up init function %v, err: %v", c.OnInit, err)
 			return nil, transformer.ErrorTransformerLoad
 		}
 		if _, ok := initFunc.(func(ctx common.BaseContext) error); !ok {
-			gpss.Glogger.Errorf("error look up init function %v, "+
+			logger.Errorf("error look up init function %v, "+
 				"init function should be declared as [ func(ctx common.BaseContext) error ]", c.OnInit)
 			return nil, transformer.ErrorTransformerLoad
 		}
 		t.OnInit = initFunc.(func(ctx common.BaseContext) error)
-		gpss.Glogger.Infof("start to invoke init function for transformer")
+		logger.Infof("start to invoke init function for transformer")
 		err = t.OnInit(&BaseContextImpl{properties: c.Properties})
 		if err != nil {
-			gpss.Glogger.Errorf("error invoke init function for transformer, err: %v", err)
+			logger.Errorf("error invoke init function for transformer, err: %v", err)
 			return nil, transformer.ErrorTransformerInit
 		}
 	}

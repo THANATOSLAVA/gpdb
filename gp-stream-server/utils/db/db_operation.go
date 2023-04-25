@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/services"
 	"math"
 	"os"
 	"regexp"
@@ -52,6 +53,7 @@ var (
 var _ GPDBConnection = (*GPDBConnectionImpl)(nil)
 
 type GPDBConnectionImpl struct {
+	services.JobLogger
 	dbConnection *sqlx.DB
 	transaction  *sqlx.Tx
 	gpdbVersion  *semver.Version
@@ -85,8 +87,8 @@ func OpenDBConnFromEnv(dbname string) (GPDBConnection, error) {
 }
 
 // OpenDBConn opens a normal db connection pool
-func OpenDBConn(dsn *DataSourceName) (GPDBConnection, error) {
-	conn, err := OpenDBConnForDataAPI(dsn)
+func OpenDBConn(ctx context.Context, dsn *DataSourceName) (GPDBConnection, error) {
+	conn, err := OpenDBConnForDataAPI(ctx, dsn)
 	if err != nil {
 		return nil, err
 	}
@@ -126,12 +128,13 @@ func CheckConnection(conn GPDBConnection, host, port string, timeout int) error 
 }
 
 // OpenDBConnForDataAPI is a temporary function for gpss Data API
-func OpenDBConnForDataAPI(dsn *DataSourceName) (*GPDBConnectionImpl, error) {
+func OpenDBConnForDataAPI(ctx context.Context, dsn *DataSourceName) (*GPDBConnectionImpl, error) {
 	conn, err := dsn.Open()
 	if err != nil {
 		return nil, err
 	}
 	dbconn := &GPDBConnectionImpl{dbConnection: conn}
+	dbconn.SetLogger(services.ContextEffectiveLogger(ctx))
 	// Connection() uses sqlx.Open(), which will not connect until the first connection is needed
 	// we try to get a version here to check the connection.
 	timeout, err := getConnectionTimeout()
@@ -144,7 +147,7 @@ func OpenDBConnForDataAPI(dsn *DataSourceName) (*GPDBConnectionImpl, error) {
 	// There is one case we should cover, that is gpdb enable ssl, but user sets "hostnossl" in pg_hba.conf.
 	// In this case, gpss will try an SSL connection, if that fails, try a non-SSL connection.
 	if err != nil && strings.Contains(err.Error(), "no pg_hba.conf entry") && strings.Contains(err.Error(), "SSL on") {
-		gpss.Glogger.Warning("Try a non-SSL connection because of SSL connection failed: ", err.Error())
+		dbconn.Warning("Try a non-SSL connection because of SSL connection failed: ", err.Error())
 		dsn.DisableSSL()
 		conn, err = dsn.Open()
 		if err != nil {
@@ -209,7 +212,7 @@ func (conn *GPDBConnectionImpl) Begin() error {
 	defer func() {
 		if err != nil {
 			if e := tx.Rollback(); e != nil {
-				gpss.Glogger.Errorf("Failed to rollback transaction %v", e)
+				conn.Errorf("Failed to rollback transaction %v", e)
 			}
 		}
 	}()
@@ -628,7 +631,7 @@ func (conn *GPDBConnectionImpl) ExecSQLQuery(query SQLQuery) (sql.Result, error)
 
 func (conn *GPDBConnectionImpl) ExplainSQLQuery(query SQLQuery) (sql.Result, error) {
 	q := "EXPLAIN " + query.Construct()
-	gpss.Glogger.Debugln("SQL syntax check:", q)
+	conn.Debugln("SQL syntax check:", q)
 	return conn.Exec(q)
 }
 

@@ -25,6 +25,7 @@ const (
 	DefaultGpfdistBindAddress = "0.0.0.0"
 	DefaultGpfdistPort        = int32(8080)
 	DefaultReuseTable         = true
+	SplitLogOptionStartTime   = "StartTime"
 )
 
 var (
@@ -301,6 +302,22 @@ func (c *Config) GetLoggingDir() string {
 	return c.Logging.dir
 }
 
+// GetSplitLogByJob returns the level if we should split the log file for each job, and "" if we don't need to split the log
+func (c *Config) GetSplitLogByJob() string {
+	if c.Logging == nil {
+		return ""
+	}
+	return c.Logging.SplitByJob
+}
+
+// GetRotatePolicy returns rotate policy
+func (c *Config) GetRotatePolicy() string {
+	if c.Logging == nil {
+		return ""
+	}
+	return c.Logging.Rotate
+}
+
 // GetJobFileStoreConfig returns the job store config.
 func (c *Config) GetJobFileStoreConfig() *JobFileStoreConfig {
 	if c.JobStore != nil {
@@ -402,20 +419,34 @@ func (sk *ShadowKey) MarshalJSON() ([]byte, error) {
 type LoggingConfig struct {
 	BackendLevel  string `json:"backendlevel,omitempty"`
 	FrontendLevel string `json:"frontendlevel,omitempty"`
+	SplitByJob    string `json:"splitbyjob,omitempty"`
+	Rotate        string `json:"rotate,omitempty"`
 	dir           string // internal use
 }
 
 // verify log level
 func verifyLogging(lc *LoggingConfig) error {
-	var ok, ok1 bool = true, true
+	ok := true
 	if "" != lc.BackendLevel {
 		lc.BackendLevel, ok = gpss.CheckLogLevel(lc.BackendLevel)
+		if !ok {
+			return gpss.ErrInvalidLogLevel
+		}
 	}
 	if "" != lc.FrontendLevel {
-		lc.FrontendLevel, ok1 = gpss.CheckLogLevel(lc.FrontendLevel)
+		lc.FrontendLevel, ok = gpss.CheckLogLevel(lc.FrontendLevel)
+		if !ok {
+			return gpss.ErrInvalidLogLevel
+		}
 	}
-	if !ok || !ok1 {
-		return gpss.ErrInvalidLogLevel
+	if lc.SplitByJob != "" && lc.SplitByJob != SplitLogOptionStartTime {
+		return errors.New("only StartTime is supported for Logging.SplitByJob")
+	}
+	if lc.Rotate != "" && lc.Rotate != "Daily" && lc.Rotate != "Hourly" {
+		return errors.New("Logging.Rotate illegal, only [Daily] or [Hourly] are supported now")
+	}
+	if lc.SplitByJob != "" && lc.Rotate != "" {
+		return errors.New("Logging.SplitByJob and Logging.Rotate cannot be configured at the same time")
 	}
 	return nil
 }

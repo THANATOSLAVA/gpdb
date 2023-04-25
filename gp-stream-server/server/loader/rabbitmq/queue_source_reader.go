@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"github.com/greenplum-db/gp-stream-server-plugin/transformer"
-	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/plugin"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/loader/common"
@@ -35,13 +34,13 @@ func (reader *QueueSourceReader) Close() {
 	reader.mu.Lock()
 	defer reader.mu.Unlock()
 	if reader.closed {
-		gpss.Glogger.Infof("queue source reader of job has already closed")
+		reader.Infof("queue source reader of job has already closed")
 		return
 	}
 	reader.closed = true
 	err := reader.connection.Close()
 	if err != nil {
-		gpss.Glogger.Errorf("error close queue reader connection,error:%v", err)
+		reader.Errorf("error close queue reader connection,error:%v", err)
 	}
 	if reader.downstream != nil {
 		reader.downstream.Close()
@@ -80,7 +79,7 @@ func (reader *QueueSourceReader) run(ctx context.Context) {
 			// eof reached
 			if diff.Milliseconds() > eofWhenIdleInMillis {
 				if reader.quitAtEof || now.UnixMilli() > reader.quitAtEofAfterTimestamp {
-					gpss.Glogger.Infof("queue source reader stopped because eof,idle:%v ms", diff.Milliseconds())
+					reader.Infof("queue source reader stopped because eof,idle:%v ms", diff.Milliseconds())
 					return
 				} else {
 					// eof reached, but ignored
@@ -93,7 +92,7 @@ func (reader *QueueSourceReader) run(ctx context.Context) {
 			}
 		case <-ctx.Done():
 			// job finished
-			gpss.Glogger.Infof("queue source reader stopped by user")
+			reader.Infof("queue source reader stopped by user")
 			return
 		case d, ok := <-reader.consumer:
 			if !ok {
@@ -111,6 +110,7 @@ func (reader *QueueSourceReader) run(ctx context.Context) {
 
 			if reader.transformer != nil {
 				transformContext := &plugin.DefaultTransformerContextImpl{}
+				transformContext.SetLogger(reader)
 				transformContext.SetInput(data)
 				transformContext.SetProperties(reader.transformerProperties)
 				reader.transformer.GetTransformFunc()(transformContext)
@@ -120,18 +120,18 @@ func (reader *QueueSourceReader) run(ctx context.Context) {
 					data = transformContext.GetOutput()
 				} else if transformStatus == transformer.TransformStatusError {
 					err := transformContext.GetError()
-					gpss.Glogger.Infof("queue source reader stopped because transformer error:%v", err)
+					reader.Infof("queue source reader stopped because transformer error:%v", err)
 					return
 				} else {
 					// transformer.TransformStatusReject, just drop the message
-					gpss.Glogger.Debugf("rabbitmq transformer reject a message from queue:%s", reader.queue)
+					reader.Debugf("rabbitmq transformer reject a message from queue:%s", reader.queue)
 					continue
 				}
 			}
 
 			formatData, err := reader.formatter.FormatData(pool, nil, data, metadata, string(metadata))
 			if err != nil {
-				gpss.Glogger.Errorf("error format data for queue:%s,error:%v", reader.queue, err)
+				reader.Errorf("error format data for queue:%s,error:%v", reader.queue, err)
 				return
 			}
 			flowData := &common.QueueFlowData{Data: []*format.FData{formatData}, DeliveryTag: d.DeliveryTag}
@@ -145,7 +145,7 @@ func (reader *QueueSourceReader) run(ctx context.Context) {
 func (reader *QueueSourceReader) AfterSentToDownstream(flowData flow.FlowData) {
 	data, ok := flowData.(*common.QueueFlowData)
 	if !ok {
-		gpss.Glogger.Errorf("can't cast flowData to QueueFlowData")
+		reader.Errorf("can't cast flowData to QueueFlowData")
 	}
 	if data.DeliveryTag > reader.currentDeliveryTag {
 		reader.currentDeliveryTag = data.DeliveryTag

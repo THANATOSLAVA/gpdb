@@ -2,6 +2,7 @@ package services
 
 import (
 	"fmt"
+	"os"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -20,12 +21,13 @@ var _ = Describe("Test prettyFormatter", func() {
 			EnableColor:     true,
 		})
 		logger := log.WithFields(logrus.Fields{
-			"name":      "job1",
-			"component": "c1",
+			"jobId": "job1",
 		})
+
+		pid := os.Getpid()
 
 		logger.Debug("test1")
 		fmt.Println(string(buffer.Contents()))
-		Expect(string(buffer.Contents())).Should(ContainSubstring("\x1b[36m[component:c1][name:job1]\x1b[0m\x1b[32m[DEBUG]\x1b[0m: test1"))
+		Expect(string(buffer.Contents())).Should(ContainSubstring(fmt.Sprintf("\u001B[36mjob1 \u001B[0m%d \u001B[32m[DEBUG]\u001B[0m: test1", pid)))
 	})
 })

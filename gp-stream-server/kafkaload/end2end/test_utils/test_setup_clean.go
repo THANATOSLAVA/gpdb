@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"os"
@@ -58,7 +59,7 @@ func SetupDBconn(config *kafkaconfig.Config) {
 	dsn := db.NewDataSourceName("testdb",
 		config.DBConnection.User, config.DBConnection.Password,
 		config.DBConnection.Host, config.DBConnection.Port)
-	TestdbConn, err = db.OpenDBConn(dsn)
+	TestdbConn, err = db.OpenDBConn(context.Background(), dsn)
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 	}
@@ -96,7 +97,7 @@ func SetUp() {
 // CreateGpssExtension creates gpss extension.
 func CreateGpssExtension(config *kafkaconfig.Config) {
 	dsn := db.NewDataSourceName("testdb", config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
-	extdbConn, err := db.OpenDBConn(dsn)
+	extdbConn, err := db.OpenDBConn(context.Background(), dsn)
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v for extension", err))
 	}

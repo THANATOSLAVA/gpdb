@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/server/format"
 )
 
@@ -82,7 +81,7 @@ func (fr *FileReader) getDeliOptions() (quote byte, escape byte, eol []byte, fmt
 	if len(deliOptions.QuoteStr) == 1 {
 		quote = deliOptions.QuoteStr[0]
 	} else if deliOptions.QuoteStr == "" {
-		gpss.Glogger.Info("cannot find quote for delimited file, assume all columns are not quoted")
+		fr.Info("cannot find quote for delimited file, assume all columns are not quoted")
 	} else {
 		err = fmt.Errorf("quote must be single ASCII character, '%s' is not suppoted for delimited file", deliOptions.QuoteStr)
 		return
@@ -104,7 +103,7 @@ func (fr *FileReader) getDeliOptions() (quote byte, escape byte, eol []byte, fmt
 		return
 	}
 
-	gpss.Glogger.Debugf("delimited options: quote:%v, escape:%v, eol_prefix:%s", quote, escape, eol)
+	fr.Debugf("delimited options: quote:%v, escape:%v, eol_prefix:%s", quote, escape, eol)
 
 	return
 }

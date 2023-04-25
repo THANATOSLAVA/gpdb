@@ -65,7 +65,7 @@ include a gpfdist sever and a rpc server`,
 		} else {
 			frontendLogLevel = config.GetFrontendLogLevel()
 		}
-		initGpssLogger(config.GetBackendLogLevel(), frontendLogLevel)
+		initGpssLogger(config.GetBackendLogLevel(), frontendLogLevel, config.GetRotatePolicy())
 		if len(args) > 0 && gpssConfig == "" {
 			gpss.Glogger.Warning("this command line format would be deprecated soon. please use 'gpss -c gpss.json' instead")
 		}
@@ -190,7 +190,7 @@ func initGpssCmdFlags() {
 	gpssCmd.PersistentFlags().AddFlagSet(rootCmdFlags)
 }
 
-func initGpssLogger(backendLevel, frontendLevel string) {
+func initGpssLogger(backendLevel, frontendLevel, rotatePolicy string) {
 	if "" == backendLevel {
 		backendLevel = gpss.LogLevelDebug
 	}
@@ -204,6 +204,7 @@ func initGpssLogger(backendLevel, frontendLevel string) {
 		FrontendLevel:          frontendLevel,
 		EnableFrontendCSVLog:   csvLog,
 		EnableFrontendLogColor: enableLogColor,
+		RotatePolicy:           rotatePolicy,
 	}
 	gpssLogger, err := services.NewLogger(logOption)
 	checkErrAndLogExit(err, "initGpssLogger failed")

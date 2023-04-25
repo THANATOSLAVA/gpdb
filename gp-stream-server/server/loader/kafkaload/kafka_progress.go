@@ -3,6 +3,7 @@ package kafkaload
 import (
 	"context"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/services"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,17 +17,19 @@ const progressBufferSize = 50
 
 // KafkaProgress provides kafka progress operation
 type KafkaProgress struct {
-	hs     *KafkaHistoryStore
-	buf    *recordBuffer
-	logger gpss.Logger // maybe it will use another output
+	services.JobLogger
+
+	hs      *KafkaHistoryStore
+	buf     *recordBuffer
+	plogger gpss.Logger // maybe it will use another output
 }
 
 // NewKafkaProgress returns a new instance of KafkaProgress.
-func NewKafkaProgress(hs *KafkaHistoryStore, logger gpss.Logger) *KafkaProgress {
+func NewKafkaProgress(hs *KafkaHistoryStore, plogger gpss.Logger) *KafkaProgress {
 	p := &KafkaProgress{
-		hs:     hs,
-		buf:    newRecordBuffer(),
-		logger: logger,
+		hs:      hs,
+		buf:     newRecordBuffer(),
+		plogger: plogger,
 	}
 	p.buf.goRun() // init buffer streaming
 	return p
@@ -146,7 +149,7 @@ func (pm *progressMessage) compute() {
 func (progress *KafkaProgress) RecordProgressForBatch(pm *progressMessage) (err error) {
 	records := progress.getProgressRecords(pm.startTime, pm.endTime)
 	pm.records = records
-	progress.logger.Info(pm.string())
+	progress.plogger.Info(pm.string())
 	p := &BatchProgress{
 		Partitions:   records,
 		InsertedRows: pm.insertedRows,
@@ -162,15 +165,16 @@ func (progress *KafkaProgress) Subscribe(ctx context.Context) (<-chan *BatchProg
 
 func (progress *KafkaProgress) EndProgress() {
 	progress.buf.close()
+	progress.plogger.CloseLogger()
 }
 
 func (progress *KafkaProgress) Report() {
 	topic := progress.hs.config.Source.Topic
 	broker := progress.hs.config.Source.Brokers
-	gpss.Glogger.Infof("Broker: %v", broker)
-	gpss.Glogger.Infof("Topic: %v", topic)
+	progress.Infof("Broker: %v", broker)
+	progress.Infof("Topic: %v", topic)
 	for partition, offset := range progress.hs.nextInsertOffset {
-		gpss.Glogger.Infof("Partition %v at offset %v", partition, offset-1)
+		progress.Infof("Partition %v at offset %v", partition, offset-1)
 	}
 }
 
@@ -273,7 +277,7 @@ func (l *listener) update(record *BatchProgress) bool {
 // codes below are only for testing
 // should be removed here
 
-// the kafka progressRecord now still reuse all historyRecord fields plus with it's specific one
+// the kafka progressRecord now still reuse all historyRecord fields plus with its specific one
 // we need to solve the dependency problem when history record is no more adaptive
 func newKafkaHistoryRecordV1(record string) (*KafkaHistoryRecordV1, int64) {
 	parts := strings.Fields(record)

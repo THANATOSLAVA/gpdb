@@ -1,8 +1,10 @@
 package ext
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/services"
 	"strings"
 
 	"github.com/pivotal/gp-stream-server/server/engine"
@@ -11,7 +13,6 @@ import (
 	"github.com/pivotal/gp-stream-server/server/engine/executor"
 	"github.com/pivotal/gp-stream-server/version"
 
-	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
@@ -54,6 +55,8 @@ type recoveryExecutor struct {
 // ExternalTableEngine implements the LoadEngine interface using gpdb
 // external table mechanism.
 type ExternalTableEngine struct {
+	services.JobLogger
+
 	conn          db.GPDBConnection
 	config        *ExternalTableEngineConfig
 	externalTable *exttable.GpfdistExtTable
@@ -281,7 +284,7 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 	}
 
 	// prepare external table, if we need to stage external table, then stage it
-	if e.externalTable, err = PrepareExternalTable(conn, workSchema, format, output, e.config); err != nil {
+	if e.externalTable, err = PrepareExternalTable(e.NewContextWithLogger(context.Background()), conn, workSchema, format, output, e.config); err != nil {
 		return
 	}
 	externalTableName := e.externalTable.Desc.DestTable
@@ -416,11 +419,11 @@ func (e *ExternalTableEngine) Check() error {
 	if len(arr) == 0 {
 		return fmt.Errorf(ErrMsgGpfmtVersionError, fmtVersion)
 	}
-	gpss.Glogger.Debugf("fmt version: %v", arr)
+	e.Debugf("fmt version: %v", arr)
 	fmtVersion = arr[0]
 
 	gpssVersion := version.GetBuildTag()
-	gpss.Glogger.Debugf("gpssversion: %v, fmtVersion: %v", gpssVersion, fmtVersion)
+	e.Debugf("gpssversion: %v, fmtVersion: %v", gpssVersion, fmtVersion)
 
 	if fmtVersion != gpssVersion {
 		return fmt.Errorf(ErrMsgGpfmtVersionNotMatch, gpssVersion, fmtVersion)
@@ -475,7 +478,7 @@ func (e *ExternalTableEngine) Check() error {
 
 // PrepareExternalTable creates external table needed for the engine, performs recreate
 // and reuse if possible.
-func PrepareExternalTable(conn db.GPDBConnection, schema string,
+func PrepareExternalTable(ctx context.Context, conn db.GPDBConnection, schema string,
 	fc format.Container, output *shared.ConfigOutput,
 	config *ExternalTableEngineConfig) (*exttable.GpfdistExtTable, error) {
 
@@ -494,7 +497,7 @@ func PrepareExternalTable(conn db.GPDBConnection, schema string,
 	if err := extTableDesc.DecideDestSchemaAndTable(schema, !config.Reuse); err != nil {
 		return nil, err
 	}
-	return exttable.CreateExtTable(extTableDesc, conn, config.Reuse)
+	return exttable.CreateExtTable(ctx, extTableDesc, conn, config.Reuse)
 }
 
 // GetTableElementList constructs the element list in engine SQL query.
@@ -602,7 +605,7 @@ func (e *ExternalTableEngine) GetRejected(startTime string, endTime string) (row
 			sql += fmt.Sprintf(` AND cmdtime <= '%v'`, endTime)
 		}
 	}
-	gpss.Glogger.Debug(sql)
+	e.Debug(sql)
 	err = e.conn.Get(&rowsRejected, sql)
 	err = util.ErrWrap(err, "Fail to get rejected count")
 	return
@@ -661,7 +664,7 @@ func (e *ExternalTableEngine) Execute() (affected map[string]int64, err error) {
 		}
 		defer func() {
 			if _, err1 := e.truncateExec.Exec(e.conn); err1 != nil {
-				gpss.Glogger.Warn("Truncate failed: %v+", err1)
+				e.Warnf("Truncate failed: %v+", err1)
 			}
 		}()
 
@@ -675,7 +678,7 @@ func (e *ExternalTableEngine) Execute() (affected map[string]int64, err error) {
 			defer func() {
 				for table := range e.tableExecs {
 					if _, err1 := e.recoveryExecs[table].tempTruncateExec.Exec(e.conn); err1 != nil {
-						gpss.Glogger.Warn("Truncate failed: %v+", err1)
+						e.Warnf("Truncate failed: %v+", err1)
 					}
 				}
 			}()
@@ -727,7 +730,7 @@ func (e *ExternalTableEngine) Execute() (affected map[string]int64, err error) {
 					affected[table] = rowsAffected
 
 					if e.config.ExtTableConfig.JobInfo != nil {
-						gpss.Glogger.Infof("Trigger recovery, JobName=%s, TableName=%s, BatchSize=%d, RecoverNum=%d",
+						e.Infof("Trigger recovery, JobName=%s, TableName=%s, BatchSize=%d, RecoverNum=%d",
 							e.config.ExtTableConfig.JobInfo.GetInfo().Name, table, batchSize, rowsAffected)
 					}
 				}

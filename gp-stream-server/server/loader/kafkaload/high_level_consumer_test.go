@@ -50,6 +50,8 @@ func TestHandleEvent(t *testing.T) {
 	ctrl.TopicPartition.Error = errors.New("control msg")
 	rdctrl.Err = rdkafka.ErrControlMessage
 	eof, rdEof := newEofMsg()
+	builder := NewKafkaConsumerBuilder("localhost", map[string]string{}, "")
+	consumer, _ := newHighLevelConsumer("topic", builder)
 
 	cases := []struct {
 		event   kafka.Event
@@ -69,7 +71,7 @@ func TestHandleEvent(t *testing.T) {
 		},
 	}
 	for i, c := range cases {
-		got := handleEvent(c.event)
+		got := consumer.handleEvent(c.event)
 		if !checkMessage(got, c.message) {
 			t.Errorf("case %d: got msg: %+v != want msg: %+v\n", i, got, c.message)
 		}

@@ -13,6 +13,7 @@ import (
 	"github.com/pivotal/gp-stream-server/server/engine"
 	"github.com/pivotal/gp-stream-server/server/engine/ext"
 	"github.com/pivotal/gp-stream-server/server/format"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
 	"github.com/pivotal/gp-stream-server/utils/flow"
@@ -56,6 +57,9 @@ type Job interface {
 
 	// GetPrepareTeardownTaskOptions returns options to create prepare sql and teardown sql task
 	GetPrepareTeardownTaskOptions() rabbitmqconfig.ConfigTask
+
+	// SetJobLogger sets the job logger of the job
+	SetJobLogger(logger gpss.Logger)
 }
 
 // BatchedJob is a skeleton job which contains common logic of all different type jobs
@@ -63,6 +67,8 @@ type Job interface {
 // Some specific behaviors for different type jobs are delegated to BatchedJob.job for polymorphism
 // We expect it to be reused in the future, not only just for rabbitMQ queue and stream job
 type BatchedJob struct {
+	services.JobLogger
+
 	mu                  *sync.Mutex
 	info                *gpss.JobInfo
 	initOptions         *gpss.JobInitOptions
@@ -143,6 +149,13 @@ func (job *BatchedJob) Prepare(ctx context.Context, p interface{}) (err error) {
 		}
 	}()
 
+	if err = job.initLogger(); err != nil {
+		return
+	}
+	// bind logger to current context
+	ctx = job.NewContextWithLogger(ctx)
+	job.job.SetJobLogger(job)
+
 	// init options, such as: force-reset-offset, quit-at-eof
 	if p == nil {
 		job.initOptions = &gpss.JobInitOptions{}
@@ -185,6 +198,7 @@ func (job *BatchedJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	// pipeline with push/pull directions:
 	// 		source reader --(push)--> throttleFlow <--(pull)-- batchFlow <--(pull)-- gpfdist
 	throttleFlow := flow.NewThrottle(job.info.Name, 0)
+	throttleFlow.SetLogger(job)
 
 	// init batchFlow and link throttleFlow -> batchFlow
 	job.initBatchFlow(throttleFlow)
@@ -212,6 +226,7 @@ func (job *BatchedJob) Prepare(ctx context.Context, p interface{}) (err error) {
 }
 
 func (job *BatchedJob) Do(ctx context.Context) (err error) {
+	ctx = job.NewContextWithLogger(ctx)
 	var startTime, endTime string
 	var isCtxDone = new(uint32)
 	*isCtxDone = 0
@@ -226,10 +241,10 @@ func (job *BatchedJob) Do(ctx context.Context) (err error) {
 			// The end time is not accurate for now. Limit results by the start time only.
 			sql := job.loadEngine.GetErrorLogSQL(startTime, "")
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
-			gpss.Glogger.Errorf("Job %s failed: %s", job.info.Name, cliErrMsg)
+			job.Errorf("Job %s failed: %s", job.info.Name, cliErrMsg)
 		}
 
-		taskErr := job.prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK)
+		taskErr := job.prepareTeardownTask.ExecuteTask(ctx, db.TEARDOWN_TASK)
 		if taskErr != nil {
 			err = taskErr
 		}
@@ -252,7 +267,7 @@ func (job *BatchedJob) Do(ctx context.Context) (err error) {
 	if startTime, err = job.databaseConnection.GetDBTime(); err != nil {
 		return
 	}
-	if err = job.prepareTeardownTask.ExecuteTask(db.PREPARE_TASK); err != nil {
+	if err = job.prepareTeardownTask.ExecuteTask(ctx, db.PREPARE_TASK); err != nil {
 		return
 	}
 
@@ -275,18 +290,18 @@ func (job *BatchedJob) Do(ctx context.Context) (err error) {
 			}
 		}
 		//batch task should be done in batch.go
-		if err = batchTask.ExecuteTaskOnBatchInterval(batchNum); err != nil {
+		if err = batchTask.ExecuteTaskOnBatchInterval(ctx, batchNum); err != nil {
 			return
 		}
 		batchNum++
 		//If there are more data in the channel to process
 		if job.batchFlow.IsDrained() {
-			gpss.Glogger.Debugf("Data loading of job %s finished", job.info.Name)
+			job.Debugf("Data loading of job %s finished", job.info.Name)
 			break
 		}
 	}
 
-	if err = batchTask.ExecuteTask(batchNum - 1); err != nil {
+	if err = batchTask.ExecuteTask(ctx, batchNum-1); err != nil {
 		return
 	}
 
@@ -297,19 +312,19 @@ func (job *BatchedJob) Do(ctx context.Context) (err error) {
 	// TODO report progress
 	var rejected int64
 	if rejected, err = job.loadEngine.GetRejected(startTime, endTime); err != nil {
-		gpss.Glogger.Infof("total rejected:%d", rejected)
+		job.Infof("total rejected:%d", rejected)
 		return
 	}
-	gpss.Glogger.Infof("Job finished: %s", job.info.Name)
+	job.Infof("Job finished: %s", job.info.Name)
 	return
 }
 
 func (job *BatchedJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err error) {
-	gpss.Glogger.Debugf("Start batch %v", batchNum)
+	job.Debugf("Start batch %v", batchNum)
 	job.batchFlow.Start()
 	defer func() {
 		reason := job.batchFlow.Wait()
-		gpss.Glogger.Debugf("batch %v finished,reason:%v", batchNum, reason.String())
+		job.Debugf("batch %v finished,reason:%v", batchNum, reason.String())
 	}()
 
 	// reset engine executors by offset info
@@ -322,12 +337,12 @@ func (job *BatchedJob) doJobBatch(batchNum int64) (exeResult map[string]int64, e
 	}
 	defer func() {
 		if err != nil {
-			gpss.Glogger.Errorf("err exec job batch. %v+", err)
+			job.Errorf("err exec job batch. %v+", err)
 			// No way to handle error of Rollback.
 			if e := job.loadEngine.Rollback(); e != nil {
-				gpss.Glogger.Errorf("rollback failed. %v+", e)
+				job.Errorf("rollback failed. %v+", e)
 			}
-			gpss.Glogger.Debugf("rollback the batch %v due to %v", batchNum, err)
+			job.Debugf("rollback the batch %v due to %v", batchNum, err)
 		}
 	}()
 
@@ -346,7 +361,7 @@ func (job *BatchedJob) doJobBatch(batchNum int64) (exeResult map[string]int64, e
 			err = util.ErrWrap(err, "Failed to execute batch")
 			return
 		}
-		gpss.Glogger.Warningf("Expression error encountered job %s batch %v: %v", job.info.Name, batchNum, recovered)
+		job.Warningf("Expression error encountered job %s batch %v: %v", job.info.Name, batchNum, recovered)
 		// Expression error is successfully recovered, continue loading.
 	}
 	if endTime, err = job.loadEngine.GetConnection().GetDBTime(); err != nil {
@@ -409,7 +424,7 @@ func (job *BatchedJob) emitBatchFinishedEvent() error {
 		TotalRejectedRows: job.totalRejectedRows,
 	}
 	if err := event.EmitStatusEvent(e); nil != err {
-		gpss.Glogger.Warnf("emit event: %v failed: %v", e.Str(), err)
+		job.Warnf("emit event: %v failed: %v", e.Str(), err)
 		return err
 	}
 	return nil
@@ -437,21 +452,22 @@ func (job *BatchedJob) clean() {
 		if err == nil {
 			job.flowManager.Delete(job.job.GetExternalTablePrefix(), uid)
 		} else {
-			gpss.Glogger.Errorf("error get load engine unique id when clean,error:%v", err)
+			job.Errorf("error get load engine unique id when clean,error:%v", err)
 		}
 
 		if err = job.loadEngine.Clean(); err != nil {
-			gpss.Glogger.Errorf("job failed to clean engine, reason: %v", err)
+			job.Errorf("job failed to clean engine, reason: %v", err)
 		}
 	}
 	if job.databaseConnection != nil {
 		if err := job.offsetHistoryStore.Unlock(); err != nil {
-			gpss.Glogger.Errorf("job failed to unlock offset history store, reason: %v", err)
+			job.Errorf("job failed to unlock offset history store, reason: %v", err)
 		}
 		if err := job.databaseConnection.Close(); err != nil {
-			gpss.Glogger.Errorf("job failed to clean db connection, reason: %v", err)
+			job.Errorf("job failed to clean db connection, reason: %v", err)
 		}
 	}
+	job.CloseLogger()
 }
 
 func (job *BatchedJob) addTotalAffectedRows(rows int64) {
@@ -468,6 +484,30 @@ func (job *BatchedJob) addTotalRejectedRows(rows int64) {
 	} else {
 		job.totalRejectedRows += rows
 	}
+}
+
+func (job *BatchedJob) initLogger() (err error) {
+	splitLogByJob := job.serverConfig.GetSplitLogByJob()
+	job.SetLoggerJobId(job.info.ID)
+	if splitLogByJob == "" {
+		// use global logger
+		job.SetLogger(gpss.Glogger)
+		return nil
+	}
+	// use split logger
+	logName := fmt.Sprintf("gpss-%s", job.info.Name)
+	loggerOptions := &services.LoggerOption{
+		ProgramName:   logName,
+		Dir:           job.serverConfig.GetLoggingDir(),
+		BackendLevel:  job.serverConfig.GetBackendLogLevel(),
+		FrontendLevel: job.serverConfig.GetFrontendLogLevel(),
+	}
+	split, err := services.NewJobLogger(loggerOptions)
+	if err != nil {
+		return err
+	}
+	job.SetLogger(split)
+	return nil
 }
 
 // initDatabaseConnection
@@ -521,6 +561,7 @@ func (job *BatchedJob) initLoadEngine(formatContainer format.Container) (err err
 		Reuse: job.serverConfig.ReuseTables(),
 	}
 	loadEngine := ext.NewExternalTableEngine(job.databaseConnection, engineConfig)
+	loadEngine.SetLogger(job)
 	if err = loadEngine.InitEngineExecutor(job.job.GetConfigCommonContainer(), formatContainer); err != nil {
 		return
 	}

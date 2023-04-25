@@ -2,6 +2,7 @@ package testutil
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -75,7 +76,7 @@ func OpenTestDbConnection() db.GPDBConnection {
 	if err != nil {
 		panic(fmt.Sprintf("Could not create testdb: %v", err))
 	}
-	conn, err := db.OpenDBConn(db.NewDataSourceName("testdb", "gpadmin", "", "127.0.0.1", 15432))
+	conn, err := db.OpenDBConn(context.Background(), db.NewDataSourceName("testdb", "gpadmin", "", "127.0.0.1", 15432))
 	if err != nil {
 		panic(fmt.Sprintf("Could not connect to database testdb: %v", err))
 	}
@@ -391,4 +392,14 @@ func Utf8ToGbk(s []byte) (string, error) {
 		return "", e
 	}
 	return string(d), nil
+}
+
+func HasFileWithPrefix(dir string, filePrefix string) bool {
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), filePrefix) {
+			return true
+		}
+	}
+	return false
 }

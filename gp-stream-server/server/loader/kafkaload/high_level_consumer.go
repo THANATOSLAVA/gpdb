@@ -2,16 +2,17 @@ package kafkaload
 
 import (
 	"fmt"
+	"github.com/pivotal/gp-stream-server/services"
 	"os"
 	"time"
-
-	gpss "github.com/pivotal/gp-stream-server"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
 )
 
 type highLevelConsumer struct {
+	services.JobLogger
+
 	consumer   *kafka.Consumer
 	topic      string
 	partitions kafka.TopicPartitions
@@ -36,7 +37,7 @@ func (hc *highLevelConsumer) Close() error {
 	return hc.consumer.Close()
 }
 
-func handleEvent(ev kafka.Event) *rdkafka.Message {
+func (hc *highLevelConsumer) handleEvent(ev kafka.Event) *rdkafka.Message {
 	message := &rdkafka.Message{}
 	switch e := ev.(type) {
 	case *kafka.Message:
@@ -58,10 +59,10 @@ func handleEvent(ev kafka.Event) *rdkafka.Message {
 		message.Err = rdkafka.ErrPartitionEOF
 	case kafka.Error:
 		fmt.Fprintf(os.Stderr, "Error: %v\n", e)
-		gpss.Glogger.Debugf("error message: %v", e)
+		hc.Debugf("error message: %v", e)
 		return nil
 	default:
-		gpss.Glogger.Debugf("Ignored message: %v", e)
+		hc.Debugf("Ignored message: %v", e)
 		return nil
 	}
 	return message
@@ -79,7 +80,7 @@ func (hc *highLevelConsumer) pollEvents(timeout int, batchsize int) []rdkafka.Me
 			return messages
 
 		case ev := <-hc.consumer.Events():
-			message := handleEvent(ev)
+			message := hc.handleEvent(ev)
 			if message != nil {
 				messages = append(messages, *message)
 				msgCount++
@@ -123,7 +124,7 @@ func (hc *highLevelConsumer) StartConsume(partition int32, offsets []int64, batc
 func (hc *highLevelConsumer) StopConsume(partition int32) {
 	err := hc.consumer.Unassign()
 	if err != nil {
-		gpss.Glogger.Errorln("fail to stop consume")
+		hc.Errorln("fail to stop consume")
 	}
 }
 

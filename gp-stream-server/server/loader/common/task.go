@@ -1,7 +1,8 @@
 package common
 
 import (
-	gpss "github.com/pivotal/gp-stream-server"
+	"context"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
@@ -26,7 +27,7 @@ func (batchTask *BatchTask) NoTaskToDo() bool {
 	return batchTask.BatchSQL == "" || batchTask.BatchInterval == 0
 }
 
-func (batchTask *BatchTask) ExecuteTaskOnBatchInterval(batchNum int64) (err error) {
+func (batchTask *BatchTask) ExecuteTaskOnBatchInterval(ctx context.Context, batchNum int64) (err error) {
 	if batchTask.NoTaskToDo() {
 		return
 	}
@@ -38,11 +39,11 @@ func (batchTask *BatchTask) ExecuteTaskOnBatchInterval(batchNum int64) (err erro
 		return
 	}
 
-	err = batchTask.ExecuteTask(batchNum)
+	err = batchTask.ExecuteTask(ctx, batchNum)
 	return
 }
 
-func (batchTask *BatchTask) ExecuteTask(batchNum int64) (err error) {
+func (batchTask *BatchTask) ExecuteTask(ctx context.Context, batchNum int64) (err error) {
 	if batchTask.NoTaskToDo() {
 		return
 	}
@@ -60,7 +61,8 @@ func (batchTask *BatchTask) ExecuteTask(batchNum int64) (err error) {
 		return
 	}
 
-	gpss.Glogger.Debugf("Start to execute task: %s for batches from %d to %d, %v", batchTask.BatchSQL, startBatch, endBatch, now)
+	logger := services.ContextEffectiveLogger(ctx)
+	logger.Debugf("Start to execute task: %s for batches from %d to %d, %v", batchTask.BatchSQL, startBatch, endBatch, now)
 
 	err = batchTask.dbconn.Begin()
 	if err != nil {
@@ -71,7 +73,7 @@ func (batchTask *BatchTask) ExecuteTask(batchNum int64) (err error) {
 		if err != nil {
 			// No way to handle rollback error
 			if e := batchTask.dbconn.Rollback(); e != nil {
-				gpss.Glogger.Debugf("failed to rollback. %v+", e)
+				logger.Debugf("failed to rollback. %v+", e)
 			}
 		}
 	}()
@@ -93,7 +95,7 @@ func (batchTask *BatchTask) ExecuteTask(batchNum int64) (err error) {
 		return
 	}
 
-	gpss.Glogger.Debugf("Finish task for batches from %d to %d, %v", startBatch, endBatch, now)
+	logger.Debugf("Finish task for batches from %d to %d, %v", startBatch, endBatch, now)
 	//update the lastBatch in the batchTask
 	batchTask.lastBatch = batchNum
 	return

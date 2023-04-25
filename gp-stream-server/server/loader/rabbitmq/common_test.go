@@ -50,8 +50,9 @@ var _ = Describe("common test", func() {
 			}},
 		}
 
+		job := &RabbitMQBaseJob{}
 		for _, c := range cases {
-			v := parseUris(c.template, c.server, c.vhost)
+			v := job.parseUris(c.template, c.server, c.vhost)
 			Expect(len(v) == len(c.expected)).To(BeTrue())
 			for i := 0; i < len(v); i++ {
 				Expect(v[i]).To(Equal(c.expected[i]))
@@ -77,8 +78,9 @@ var _ = Describe("common test", func() {
 			{"testKey", "falxxse", false, strconv.ErrSyntax},
 		}
 
+		job := &RabbitMQBaseJob{}
 		for _, c := range cases {
-			v, err := parseBoolProperty(c.key, c.value)
+			v, err := job.parseBoolProperty(c.key, c.value)
 			if c.expectedErr != nil {
 				Expect(errors.Is(err, c.expectedErr)).To(BeTrue())
 			} else {
@@ -101,8 +103,9 @@ var _ = Describe("common test", func() {
 			{"testKey", "a", 0, strconv.ErrSyntax},
 		}
 
+		job := &RabbitMQBaseJob{}
 		for _, c := range cases {
-			v, err := parseIntProperty(c.key, c.value)
+			v, err := job.parseIntProperty(c.key, c.value)
 			if c.expectedErr != nil {
 				Expect(errors.Is(err, c.expectedErr)).To(BeTrue())
 			} else {
@@ -129,12 +132,13 @@ var _ = Describe("common test", func() {
 			{"00:00:0x", "2020-01-02 11:12:13", 0, true},
 			{"25:00:01", "2020-01-02 11:12:13", 0, true},
 		}
+		job := &RabbitMQBaseJob{}
 		for _, c := range cases {
 			timeNow = func() time.Time {
 				now, _ := time.ParseInLocation("2006-01-02 15:04:05", c.now, time.Local)
 				return now
 			}
-			v, err := parseTimestampByQuitAtEOFAfter(c.quitAtEofAfter)
+			v, err := job.parseTimestampByQuitAtEOFAfter(c.quitAtEofAfter)
 			if c.expectedErr {
 				// parse error
 				Expect(err).NotTo(BeNil())

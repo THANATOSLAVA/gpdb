@@ -39,10 +39,11 @@ const (
 
 // date format
 const (
-	DateFormat          = "20060102"
-	DateTimeFormat      = "20060102 15:04:05"
-	DateTimeStampFormat = "20060102 15:04:05.00000"
-	DBTimeFormat        = "2006-01-02 15:04:05.999-07"
+	DateFormat             = "20060102"
+	DateTimeFormat         = "20060102 15:04:05"
+	DateTimeStampFormat    = "20060102 15:04:05.00000"
+	DateTimeStampForLogger = "06-01-02_150405.000"
+	DBTimeFormat           = "2006-01-02 15:04:05.999-07"
 )
 
 // IntelligenceService encrypts and decrypts using key

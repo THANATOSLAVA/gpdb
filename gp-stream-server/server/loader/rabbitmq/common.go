@@ -1,6 +1,7 @@
 package rabbitmqload
 
 import (
+	"context"
 	"fmt"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
@@ -8,6 +9,7 @@ import (
 	"github.com/pivotal/gp-stream-server/plugin"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/loader/common"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"math"
@@ -34,6 +36,8 @@ var (
 )
 
 type RabbitMQBaseJob struct {
+	services.JobLogger
+
 	jobConfig       *rabbitmqconfig.Config
 	info            *gpss.JobInfo
 	formatContainer format.Container
@@ -68,19 +72,19 @@ func (job *RabbitMQBaseJob) InitFormatContainer() (jobFmt format.Container, err 
 }
 
 func (job *RabbitMQBaseJob) InitOffsetHistoryStore(conn db.GPDBConnection) (common.OffsetHistoryStore, error) {
-	gpss.Glogger.Infof("initialize dummy history store for consistency: %v", job.jobConfig.Commit.Consistency)
+	job.Infof("initialize dummy history store for consistency: %v", job.jobConfig.Commit.Consistency)
 	return common.NewDummyOffsetHistoryStore(), nil
 }
 
 func (job *RabbitMQBaseJob) InitTransformer() (err error) {
 	config := job.jobConfig.Input.Transformer
 	if config == nil {
-		gpss.Glogger.Infof("transformer for job:%v is nil, ignore it", job.info.Name)
+		job.Infof("transformer for job:%v is nil, ignore it", job.info.Name)
 		return
 	}
 	transformer := plugin.QueryTransformer(config.Path)
 	if transformer == nil {
-		transformer, err = plugin.AddTransformer(config)
+		transformer, err = plugin.AddTransformer(job.NewContextWithLogger(context.Background()), config)
 		if err != nil {
 			return err
 		}
@@ -105,7 +109,14 @@ func (job *RabbitMQBaseJob) GetPrepareTeardownTaskOptions() rabbitmqconfig.Confi
 	return job.jobConfig.Task
 }
 
+func (job *RabbitMQBaseJob) SetJobLogger(logger gpss.Logger) {
+	job.SetLogger(logger)
+	job.SetLoggerJobId(job.info.ID)
+}
+
 type RabbitMQBaseReader struct {
+	services.JobLogger
+
 	// nolint
 	mu sync.Mutex
 	// nolint
@@ -146,11 +157,11 @@ func (job *RabbitMQBaseJob) getEofWhenIdle() (int64, error) {
 	if !ok {
 		return defaultEofWhenIdle, nil
 	}
-	eofWhenIdle, err := parseIntProperty(eofWhenIdlePropertyName, v)
+	eofWhenIdle, err := job.parseIntProperty(eofWhenIdlePropertyName, v)
 	return int64(eofWhenIdle), err
 }
 
-func parseUris(template string, server string, vhost string) []string {
+func (job *RabbitMQBaseJob) parseUris(template string, server string, vhost string) []string {
 	if vhost == "/" {
 		vhost = ""
 	}
@@ -162,28 +173,28 @@ func parseUris(template string, server string, vhost string) []string {
 	return results
 }
 
-func parseBoolProperty(key, value string) (bool, error) {
+func (job *RabbitMQBaseJob) parseBoolProperty(key, value string) (bool, error) {
 	result, err := strconv.ParseBool(value)
 	if err != nil {
-		gpss.Glogger.Errorf("illegal property value, name:%s, value:%s, please use true or false", key, value)
+		job.Errorf("illegal property value, name:%s, value:%s, please use true or false", key, value)
 	}
 	return result, err
 }
 
-func parseIntProperty(key, value string) (int, error) {
+func (job *RabbitMQBaseJob) parseIntProperty(key, value string) (int, error) {
 	result, err := strconv.ParseInt(value, 10, 64)
 	if err != nil {
-		gpss.Glogger.Errorf("illegal property value, name:%s, value:%s, please use a valid integer number", key, value)
+		job.Errorf("illegal property value, name:%s, value:%s, please use a valid integer number", key, value)
 	}
 	return int(result), err
 }
 
-func parseTimestampByQuitAtEOFAfter(quitAtEOFAfter string) (int64, error) {
+func (job *RabbitMQBaseJob) parseTimestampByQuitAtEOFAfter(quitAtEOFAfter string) (int64, error) {
 	date := timeNow().Format("2006-01-02")
 	quitAtEOFAfter = strings.Join([]string{date, quitAtEOFAfter}, " ")
 	datetime, err := time.ParseInLocation("2006-01-02 15:04:05", quitAtEOFAfter, time.Local)
 	if err != nil {
-		gpss.Glogger.Info("ParseInLocation time error %v", err)
+		job.Infof("ParseInLocation time error %v", err)
 		return 0, err
 	}
 	return datetime.UnixMilli(), nil

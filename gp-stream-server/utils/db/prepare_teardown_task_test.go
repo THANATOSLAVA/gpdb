@@ -1,6 +1,7 @@
 package db_test
 
 import (
+	"context"
 	"testing"
 
 	gomock "github.com/golang/mock/gomock"
@@ -45,8 +46,8 @@ func TestExecuteTask(t *testing.T) {
 	conn.EXPECT().Begin().Return(nil).AnyTimes()
 	conn.EXPECT().Exec(gomock.Any()).Return(nil, nil).AnyTimes()
 	conn.EXPECT().Commit().Return(nil).AnyTimes()
-	err := task.ExecuteTask(db.PREPARE_TASK)
+	err := task.ExecuteTask(context.Background(), db.PREPARE_TASK)
 	assert.Nil(t, err)
-	err = task.ExecuteTask(db.TEARDOWN_TASK)
+	err = task.ExecuteTask(context.Background(), db.TEARDOWN_TASK)
 	assert.Nil(t, err)
 }

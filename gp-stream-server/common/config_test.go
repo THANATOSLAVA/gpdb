@@ -235,7 +235,38 @@ var _ = Describe("Gpss config test", func() {
 			Expect(kaep.MinTime).To(Equal(5 * time.Second))
 			Expect(kaep.PermitWithoutStream).To(BeTrue())
 		})
-
+		It("get log splitByJob parameters from config", func() {
+			file := path.Join(configPath, "with_logging_split_by_job.json")
+			config, err := GetConfig(file)
+			Expect(err).To(BeNil())
+			Expect(config.Logging.SplitByJob).To(Equal(SplitLogOptionStartTime))
+			Expect(config.GetSplitLogByJob()).To(Equal(SplitLogOptionStartTime))
+		})
+		It("get log splitByJob parameters from config, but illegal", func() {
+			file := path.Join(configPath, "with_logging_illegal_split_by_job.json")
+			_, err := GetConfig(file)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(Equal("only StartTime is supported for Logging.SplitByJob"))
+		})
+		It("get log rotate parameters from config", func() {
+			file := path.Join(configPath, "with_logging_rotate.json")
+			config, err := GetConfig(file)
+			Expect(err).To(BeNil())
+			Expect(config.Logging.Rotate).To(Equal("Daily"))
+			Expect(config.GetRotatePolicy()).To(Equal("Daily"))
+		})
+		It("get log rotate parameters from config, but illegal", func() {
+			file := path.Join(configPath, "with_logging_illegal_rotate.json")
+			_, err := GetConfig(file)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(Equal("Logging.Rotate illegal, only [Daily] or [Hourly] are supported now"))
+		})
+		It("get log splitByJob and rotate parameters, but illegal", func() {
+			file := path.Join(configPath, "with_logging_both_split_and_rotate.json")
+			_, err := GetConfig(file)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(Equal("Logging.SplitByJob and Logging.Rotate cannot be configured at the same time"))
+		})
 		table.DescribeTable("gpss config with loopaddress", func(ip string, want bool) {
 			r := IsLoopbackAddress(ip)
 			Expect(r).To(Equal(want))

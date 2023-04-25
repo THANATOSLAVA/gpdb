@@ -6,19 +6,21 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/services"
 	"io"
 	"io/ioutil"
 	"os"
 	"os/exec"
 	"sync"
 
-	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 )
 
 // FileReader reads data from local storage
 type FileReader struct {
+	services.JobLogger
+
 	id           string
 	formatter    format.Container
 	fpool        *format.FPool
@@ -74,7 +76,7 @@ func (fr *FileReader) Close() {
 		fr.abort()
 	}
 	fr.closed = true
-	gpss.Glogger.Debugf("Reader %v closed", fr.id)
+	fr.Debugf("Reader %v closed", fr.id)
 	fr.stream.Close()
 }
 
@@ -84,7 +86,7 @@ func (fr *FileReader) ioworkerDefault(ctx context.Context, rd io.Reader, filenam
 		return err
 	}
 
-	gpss.Glogger.Debugf("Reader %v read %v bytes from %s", fr.id, len(data), filename)
+	fr.Debugf("Reader %v read %v bytes from %s", fr.id, len(data), filename)
 	var metadata []byte
 
 	if fr.useMeta {
@@ -149,7 +151,7 @@ func (fr *FileReader) ioworkerChunk(ctx context.Context, rd io.Reader, filename 
 		newline = string(eol)
 	}
 
-	gpss.Glogger.Debugf("reading file: %s and send it it to GP in chunk size %d", filename, bs)
+	fr.Debugf("reading file: %s and send it it to GP in chunk size %d", filename, bs)
 
 	for {
 		n, err := r.Read(block[dataBegin:])
@@ -189,7 +191,7 @@ func (fr *FileReader) ioworkerChunk(ctx context.Context, rd io.Reader, filename 
 			metadata = buf.Bytes()
 		}
 		fdata, err := fr.formatter.FormatData(fr.fpool, nil, block[:dataEnd], metadata, string(metadata))
-		gpss.Glogger.Debugf("get data chunk length: %d", dataEnd)
+		fr.Debugf("get data chunk length: %d", dataEnd)
 		if err != nil {
 			return err
 		}
@@ -251,7 +253,7 @@ func (fr *FileReader) closeFreader(freader io.ReadCloser, stderr io.ReadCloser) 
 			if fr.stderrAsFail {
 				return errors.New(string(cmderr))
 			} else {
-				gpss.Glogger.Warnf("stderr from cmd '%s': %s", fr.cmd.String(), string(cmderr))
+				fr.Warnf("stderr from cmd '%s': %s", fr.cmd.String(), string(cmderr))
 			}
 		}
 
@@ -273,7 +275,7 @@ func (fr *FileReader) worker(ctx context.Context) {
 		freader, stderr, err := fr.startFreader(filename)
 		if err != nil {
 			fr.result = err
-			gpss.Glogger.Warnf("open or execute '%s' failed: %v", filename, fr.result)
+			fr.Warnf("open or execute '%s' failed: %v", filename, fr.result)
 			break
 		}
 
@@ -285,7 +287,7 @@ func (fr *FileReader) worker(ctx context.Context) {
 				if fr.result == nil {
 					fr.result = err
 				}
-				gpss.Glogger.Warnf("ioworkerChunk for file '%s' failed or aborted: %v", filename, fr.result)
+				fr.Warnf("ioworkerChunk for file '%s' failed or aborted: %v", filename, fr.result)
 			}
 		} else {
 			err = fr.ioworkerDefault(ctx, freader, filename)
@@ -293,13 +295,13 @@ func (fr *FileReader) worker(ctx context.Context) {
 				if fr.result == nil {
 					fr.result = err
 				}
-				gpss.Glogger.Warnf("ioworkerDefault for file '%s' failed or aborted: %v", filename, fr.result)
+				fr.Warnf("ioworkerDefault for file '%s' failed or aborted: %v", filename, fr.result)
 			}
 		}
 
 		if err = fr.closeFreader(freader, stderr); err != nil {
 			fr.result = err
-			gpss.Glogger.Warnf("close '%s' failed: %v", filename, fr.result)
+			fr.Warnf("close '%s' failed: %v", filename, fr.result)
 		}
 
 		if fr.result != nil {
@@ -308,5 +310,5 @@ func (fr *FileReader) worker(ctx context.Context) {
 		}
 	}
 
-	gpss.Glogger.Debugf("Reader %v finished", fr.id)
+	fr.Debugf("Reader %v finished", fr.id)
 }

@@ -62,9 +62,10 @@ var _ gpss.Job = (*KafkaJob)(nil)
 
 // KafkaJob implements the Job interface grabing data from kafka.
 type KafkaJob struct {
-	info *gpss.JobInfo
-	mu   *sync.Mutex
+	services.JobLogger
 
+	mu              *sync.Mutex
+	info            *gpss.JobInfo
 	DBConn          db.GPDBConnection
 	CurrentBatch    *Batch
 	Reader          *KafkaReader
@@ -185,7 +186,7 @@ func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 	// hint other paths
 	config := kj.config
 
-	internalDB, err := kj.setupDBConn()
+	internalDB, err := kj.setupDBConn(ctx)
 	if nil != err {
 		return err
 	}
@@ -216,6 +217,7 @@ func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 	}
 
 	Engine := ext.NewExternalTableEngine(kj.DBConn, engineConfig)
+	Engine.SetLogger(kj)
 	kj.Engine = Engine
 	err = Engine.InitEngineExecutor(config, kj.Format)
 	if err != nil {
@@ -226,7 +228,7 @@ func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 		return err
 	}
 
-	if err = kj.initTransformer(); err != nil {
+	if err = kj.initTransformer(ctx); err != nil {
 		return err
 	}
 
@@ -244,7 +246,7 @@ func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 		pdb.Append("tracking table name: %s", table)
 	}
 
-	progressLogFile := fmt.Sprintf("%s_%s.log", kj.getProgressLogNameByJob(), time.Now().Format(gpss.DateFormat))
+	progressLogFile := fmt.Sprintf("%s_%s.log", kj.getProgressLogNameByJob(), time.Now().Format(gpss.DateTimeStampForLogger))
 	pdb.Append("progress log file name: %s", progressLogFile)
 
 	extTable := Engine.GetExtTable()
@@ -285,10 +287,17 @@ func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	kj.mu.Lock()
 	defer kj.mu.Unlock()
+
+	if err = kj.initLogger(); err != nil {
+		return
+	}
+	// bind logger to current context
+	ctx = kj.NewContextWithLogger(ctx)
+
 	defer func() {
 		// no matter there is error or not, we should close metadataConsumer.
 		if kj.Reader != nil && kj.Reader.metadataConsumer != nil {
-			gpss.Glogger.Info("close metadata consumer")
+			kj.Info("close metadata consumer")
 			kj.Reader.metadataConsumer.Close()
 		}
 		if nil == err {
@@ -308,7 +317,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 		return
 	}
 	config := kj.config
-	kj.DBConn, err = kj.setupDBConn()
+	kj.DBConn, err = kj.setupDBConn(ctx)
 	if nil != err {
 		return
 	}
@@ -333,7 +342,9 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 		AutoRecover:  config.Commit.RecoverFailingBatch,
 		MultiOutputs: kj.multipleOutputs,
 	}
-	kj.Engine = ext.NewExternalTableEngine(kj.DBConn, engineConfig)
+	engine := ext.NewExternalTableEngine(kj.DBConn, engineConfig)
+	engine.SetLogger(kj)
+	kj.Engine = engine
 	err = kj.Engine.InitEngineExecutor(config, kj.Format)
 	if err != nil {
 		return
@@ -349,7 +360,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	}
 
 	// init transformer
-	if err = kj.initTransformer(); err != nil {
+	if err = kj.initTransformer(ctx); err != nil {
 		return
 	}
 
@@ -357,16 +368,19 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	if err != nil {
 		return
 	}
+	kj.historyStore.SetLogger(kj)
 
-	gpss.Glogger.Infof("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.getName(),
+	kj.Infof("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.getName(),
 		kj.config.Source.Brokers, kj.config.Source.Topic,
 		config.DBConnection.Host, config.DBConnection.Database, config.GetOutput().GetTargetTable())
 
 	throttleFlow := flow.NewThrottle(kj.getName(), 0)
+	throttleFlow.SetLogger(kj)
 
 	// new & init reader
 	builder := NewKafkaConsumerBuilder(config.Source.Brokers, config.Properties, config.Commit.Consistency)
 	kj.Reader = NewKafkaReader(config, kj.Format, kj.getName(), kj.useMeta, builder, kj.transformer)
+	kj.Reader.SetLogger(kj)
 	if err = kj.Reader.Init(opts.QuitAtEOF); err != nil {
 		return
 	}
@@ -384,7 +398,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 				return util.ErrWrap(err, "fail to lock history table")
 			}
 		}
-		targetOffsets, err = kj.historyStore.LoadHistory()
+		targetOffsets, err = kj.historyStore.LoadHistory(ctx)
 	} else {
 		var history map[int32]int64
 		history, err = kj.Reader.GetCommittedOffsets()
@@ -424,6 +438,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 		return
 	}
 	kj.progress = NewKafkaProgress(kj.historyStore, kj.plogger)
+	kj.progress.SetLogger(kj)
 	return
 }
 
@@ -449,9 +464,9 @@ func (kj *KafkaJob) historyToTargetOffsets(history map[int32]int64) []tableOffse
 func (kj *KafkaJob) setHistoryInDb() {
 	consistency := kj.config.Commit.Consistency
 	if !useHighLevelConsumer && consistency != shared.ConsistencyEmpty {
-		gpss.Glogger.Warnf("consistency will be ignored if group.id property is not set")
+		kj.Warnf("consistency will be ignored if group.id property is not set")
 	}
-	gpss.Glogger.Debugf("consistency: %v", consistency)
+	kj.Debugf("consistency: %v", consistency)
 	if !useHighLevelConsumer || consistency == shared.ConsistencyStrong || consistency == shared.ConsistencyEmpty {
 		kj.historyInDB = true
 	} else {
@@ -482,10 +497,10 @@ func triggerEOF(ctx context.Context, kj *KafkaJob) {
 	quitAtEOFAfter = strings.Join([]string{date, quitAtEOFAfter}, " ")
 	datetime, error := time.ParseInLocation("2006-01-02 15:04:05", quitAtEOFAfter, time.Local)
 	if error != nil {
-		gpss.Glogger.Info("ParseInLocation time error %v", error)
+		kj.Infof("ParseInLocation time error %v", error)
 		return
 	}
-	gpss.Glogger.Infof("Trigger QuitAtEOF at %s", datetime)
+	kj.Infof("Trigger QuitAtEOF at %s", datetime)
 	now := time.Now()
 	quitAtEofDuration := time.NewTimer(datetime.Sub(now))
 	select {
@@ -499,6 +514,9 @@ func triggerEOF(ctx context.Context, kj *KafkaJob) {
 
 // Do will do the real work until job is stopped or encounters an error.
 func (kj *KafkaJob) Do(ctx context.Context) (err error) {
+	// bind logger to current context
+	ctx = kj.NewContextWithLogger(ctx)
+
 	var startTime, endTime string
 	var isCtxDone = new(uint32)
 	*isCtxDone = 0
@@ -520,10 +538,10 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 			// The end time is not accurate for now. Limit results by the start time only.
 			sql := kj.Engine.GetErrorLogSQL(startTime, "")
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
-			gpss.Glogger.Errorf("Job %s failed: %s", kj.getName(), cliErrMsg)
+			kj.Errorf("Job %s failed: %s", kj.getName(), cliErrMsg)
 		}
 
-		taskErr := prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK)
+		taskErr := prepareTeardownTask.ExecuteTask(ctx, db.TEARDOWN_TASK)
 		if taskErr != nil {
 			err = taskErr
 		}
@@ -562,7 +580,7 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 		return
 	}
 
-	err = prepareTeardownTask.ExecuteTask(db.PREPARE_TASK)
+	err = prepareTeardownTask.ExecuteTask(ctx, db.PREPARE_TASK)
 	if err != nil {
 		return
 	}
@@ -601,19 +619,19 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 			}
 		}
 		//batch task should be done in batch.go
-		err = batchTask.ExecuteTaskOnBatchInterval(batchNum)
+		err = batchTask.ExecuteTaskOnBatchInterval(ctx, batchNum)
 		if err != nil {
 			return
 		}
 		batchNum++
 		//If there are more data in the channel to process
 		if kj.CurrentBatch.IsDrained() {
-			gpss.Glogger.Debugf("Data loading of job %s finished", kj.getName())
+			kj.Debugf("Data loading of job %s finished", kj.getName())
 			break
 		}
 	}
 
-	err = batchTask.ExecuteTask(batchNum - 1)
+	err = batchTask.ExecuteTask(ctx, batchNum-1)
 	if err != nil {
 		return
 	}
@@ -627,7 +645,7 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 	if err != nil {
 		return
 	}
-	gpss.Glogger.Infof("Job finished: %s", kj.getName())
+	kj.Infof("Job finished: %s", kj.getName())
 	for table, rowsInserted := range totalInserted {
 		kj.Report(table, rowsInserted, rowsRejected, kj.progress)
 	}
@@ -690,15 +708,14 @@ func newJobOffsetOptions(typ int, value string) (opt *jobOffsetOptions, err erro
 	return
 }
 
-// TODO should return struct, but not interface
-func (kj *KafkaJob) setupDBConn() (conn db.GPDBConnection, err error) {
+func (kj *KafkaJob) setupDBConn(ctx context.Context) (conn db.GPDBConnection, err error) {
 	defer func() { err = util.ErrWrap(err, "setupDBConn failed to connect to database") }()
 	dsn := db.NewDataSourceName(kj.config.DBConnection.Database, kj.config.DBConnection.User, kj.config.DBConnection.Password, kj.config.DBConnection.Host, kj.config.DBConnection.Port)
 	databaseClientCerts := kj.serverConfig.GetDatabaseClientSSLConfig()
 	if databaseClientCerts != nil {
 		dsn.CustomSSLCerts(databaseClientCerts.CertFile, databaseClientCerts.KeyFile, databaseClientCerts.CAFile)
 	}
-	conn, err = db.OpenDBConn(dsn)
+	conn, err = db.OpenDBConn(ctx, dsn)
 	return
 }
 
@@ -720,16 +737,16 @@ func (kj *KafkaJob) closeReaderAndDB() {
 	if kj.DBConn != nil {
 		if kj.Engine != nil {
 			if err := kj.Engine.Clean(); err != nil {
-				gpss.Glogger.Warnf("fail to clean engine: error %v", err)
+				kj.Warnf("fail to clean engine: error %v", err)
 			}
 		}
 		if kj.historyInDB && kj.historyStore != nil && kj.needLockHistory() {
 			if err := kj.historyStore.UnlockHistory(); err != nil {
-				gpss.Glogger.Warnf("fail to unlock history table: err %v", err)
+				kj.Warnf("fail to unlock history table: err %v", err)
 			}
 		}
 		if err := kj.DBConn.Close(); err != nil {
-			gpss.Glogger.Warnf("fail to close DB connection: error %v", err)
+			kj.Warnf("fail to close DB connection: error %v", err)
 		}
 	}
 }
@@ -750,8 +767,9 @@ func (kj *KafkaJob) clean() {
 		<-kj.Reader.done.Listen()
 		kj.Reader.closeConsumers()
 		if nil != err {
-			gpss.Glogger.Warnf("Job %s clean failed: %v", kj.getName(), err)
+			kj.Warnf("Job %s clean failed: %v", kj.getName(), err)
 		}
+		kj.CloseLogger()
 	}()
 	kj.closeReaderAndDB()
 }
@@ -761,12 +779,12 @@ func (kj *KafkaJob) resetEngine(infoCh chan KafkaDataInfo) (err error) {
 	if kj.multipleOutputs && !kj.Reader.aligned {
 		info, ok := <-infoCh
 		if !ok {
-			gpss.Glogger.Debugf("empty info chan")
+			kj.Debugf("empty info chan")
 			return
 		}
 		if ok && !info.Aligned {
 			tables = kj.historyStore.GetTargetByOffsets(info)
-			gpss.Glogger.Debugf("get data info %d[%d], target tables %v", info.PartitionID, info.Offset, tables)
+			kj.Debugf("get data info %d[%d], target tables %v", info.PartitionID, info.Offset, tables)
 		}
 	} else {
 		go func() { <-infoCh }()
@@ -775,7 +793,7 @@ func (kj *KafkaJob) resetEngine(infoCh chan KafkaDataInfo) (err error) {
 }
 
 func (kj *KafkaJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err error) {
-	gpss.Glogger.Debugf("Start batch %v", batchNum)
+	kj.Debugf("Start batch %v", batchNum)
 	kj.historyStore.Reset()
 	ready, infoCh := kj.CurrentBatch.Start()
 	if kj.config.Commit.IdleDuration == 0 {
@@ -805,9 +823,9 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err 
 		if err != nil {
 			// No way to handle error of Rollback.
 			if e := kj.Engine.Rollback(); e != nil {
-				gpss.Glogger.Errorf("rollback failed. %v+", e)
+				kj.Errorf("rollback failed. %v+", e)
 			}
-			gpss.Glogger.Debugf("rollback the batch %v due to %v", batchNum, err)
+			kj.Debugf("rollback the batch %v due to %v", batchNum, err)
 		}
 	}()
 
@@ -827,7 +845,7 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err 
 			err = util.ErrWrap(err, "Failed to execute batch")
 			return
 		}
-		gpss.Glogger.Warningf("Expression error encountered job %s batch %v: %v", kj.getName(), batchNum, recovered)
+		kj.Warningf("Expression error encountered job %s batch %v: %v", kj.getName(), batchNum, recovered)
 		// Expression error is successfully recovered, continue loading.
 	}
 	now, err = kj.Engine.GetConnection().GetDBTime()
@@ -872,7 +890,7 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err 
 
 	// record progress
 	for table, rowsInserted := range exeResult {
-		gpss.Glogger.Debugf("Batch result %v %v: transferred %v, inserted %v, rejected %v, table %v", kj.getName(),
+		kj.Debugf("Batch result %v %v: transferred %v, inserted %v, rejected %v, table %v", kj.getName(),
 			batchNum, transferred, rowsInserted, rowsRejected, table)
 		kj.addTotalAffectedRows(rowsInserted)
 		progressMessage := newProgressMessage(batchNum, startTime, endTime, transferred, rowsInserted, rowsRejected)
@@ -898,7 +916,7 @@ func (kj *KafkaJob) emitBatchFinishedEvent() {
 		TotalRejectedRows: kj.totalRejectedRows,
 	}
 	if err := event.EmitStatusEvent(e); nil != err {
-		gpss.Glogger.Warnf("KafkaJob.doJobBatch emit event: %v failed: %v", e.Str(), err)
+		kj.Warnf("KafkaJob.doJobBatch emit event: %v failed: %v", e.Str(), err)
 	}
 }
 
@@ -1006,10 +1024,10 @@ func (kj *KafkaJob) setOffsetWithoutForce(dbOffsets, earliest, latest map[int32]
 		if !within {
 			switch kj.config.Source.FallbackOffset {
 			case kafkaconfig.FallbackEarliest:
-				gpss.Glogger.Infof("kafka offset gap detected,fallback to earliest offset of partition %v", partitionID)
+				kj.Infof("kafka offset gap detected,fallback to earliest offset of partition %v", partitionID)
 				resultMap[partitionID] = earliest[partitionID]
 			case kafkaconfig.FallbackLatest:
-				gpss.Glogger.Infof("kafka offset gap detected,fallback to latest offset of partition %v", partitionID)
+				kj.Infof("kafka offset gap detected,fallback to latest offset of partition %v", partitionID)
 				resultMap[partitionID] = latest[partitionID]
 			default:
 				return nil, util.ErrWrapf(ErrOffsetGapDetected, "history partition %v offset: %v  out of range [%v, %v]",
@@ -1089,12 +1107,12 @@ func (kj *KafkaJob) initKafkaReaderOffsets(targetOffsets []tableOffsets) (err er
 	if err != nil {
 		return
 	}
-	gpss.Glogger.Debugf("earliest: %v", earliest)
-	gpss.Glogger.Debugf("latest: %v", latest)
+	kj.Debugf("earliest: %v", earliest)
+	kj.Debugf("latest: %v", latest)
 	toffs := make([]tableOffsets, 0)
 	var offsets map[int32]int64
 	for _, toff := range targetOffsets {
-		gpss.Glogger.Debugf("dbOffsets: %v", toff.offsets)
+		kj.Debugf("dbOffsets: %v", toff.offsets)
 		if nil != kj.offset {
 			offsets, err = kj.setOffsetByForce(earliest, latest)
 		} else {
@@ -1106,7 +1124,7 @@ func (kj *KafkaJob) initKafkaReaderOffsets(targetOffsets []tableOffsets) (err er
 		toff.offsets = offsets
 		toffs = append(toffs, toff)
 	}
-	gpss.Glogger.Debugf("new target offsets: %v", targetOffsets)
+	kj.Debugf("new target offsets: %v", targetOffsets)
 	err = kj.historyStore.SetPartitionOffsets(toffs)
 	if err != nil {
 		return
@@ -1115,7 +1133,7 @@ func (kj *KafkaJob) initKafkaReaderOffsets(targetOffsets []tableOffsets) (err er
 	for part, offs := range partOffs {
 		kj.Reader.Offsets[part] = offs[0]
 	}
-	gpss.Glogger.Debugf("reader offsets: %v", kj.Reader.Offsets)
+	kj.Debugf("reader offsets: %v", kj.Reader.Offsets)
 	// TODO when force reset, record reset history before batch
 	return
 }
@@ -1312,16 +1330,17 @@ func (kj *KafkaJob) setDryrunMock() {
 	}
 }
 
-func (kj *KafkaJob) initSimpleReader() (reader *KafkaReader, err error) {
+func (kj *KafkaJob) initSimpleReader(ctx context.Context) (reader *KafkaReader, err error) {
 	jcfg := kj.config
 	delete(jcfg.Properties, kafkaPropertyGroupID) // unset kafka group_id, do not auto commit offset to kafka server
 	builder := NewKafkaConsumerBuilder(jcfg.Source.Brokers, jcfg.Properties, jcfg.Commit.Consistency)
 	reader = NewKafkaReader(jcfg, kj.Format, kj.getName(), kj.useMeta, builder, kj.transformer)
+	reader.SetLogger(kj)
 	kj.Reader = reader
 	kj.setDryrunMock() // set dryrun mocks
 	defer func() {
 		if kj.Reader.metadataConsumer != nil {
-			gpss.Glogger.Debug("close metadata consumer for dryrun")
+			kj.Debug("close metadata consumer for dryrun")
 			kj.Reader.metadataConsumer.Close()
 		}
 	}()
@@ -1337,6 +1356,7 @@ func (kj *KafkaJob) initSimpleReader() (reader *KafkaReader, err error) {
 		targetOffsets:       make([]tableOffsets, 0),
 		targetHistoryTables: make(map[string]string),
 	}
+	store.SetLogger(kj)
 	kj.historyStore = store
 
 	kj.setHistoryInDb()
@@ -1350,7 +1370,7 @@ func (kj *KafkaJob) initSimpleReader() (reader *KafkaReader, err error) {
 			}
 		}
 		historyTables := KafkaGetTargetHistoryTables(jcfg)
-		targetOffsets, err = KafkaLoadHistory(kj.DBConn, historyTables)
+		targetOffsets, err = KafkaLoadHistory(ctx, kj.DBConn, historyTables)
 	} else {
 		var history map[int32]int64
 		history, err = kj.Reader.GetCommittedOffsets()
@@ -1383,7 +1403,7 @@ func (kj *KafkaJob) initSimpleReader() (reader *KafkaReader, err error) {
 func (kj *KafkaJob) dryrunDo(ctx context.Context) (err error) {
 	defer kj.DBConn.Close()
 	// init kafka reader
-	reader, err := kj.initSimpleReader()
+	reader, err := kj.initSimpleReader(ctx)
 	if nil != err {
 		return err
 	}
@@ -1399,7 +1419,7 @@ func (kj *KafkaJob) dryrunDo(ctx context.Context) (err error) {
 	valve := flow.NewValve()
 	if nil != kj.dryrunM {
 		valve = kj.dryrunM.flow
-		gpss.Glogger.Info("set dryrun mock valve")
+		kj.Info("set dryrun mock valve")
 	}
 	uid, err := kj.Engine.GetEngineUniqueID()
 	if nil != err {
@@ -1455,19 +1475,43 @@ func (kj *KafkaJob) addTotalRejectedRows(rows int64) {
 	}
 }
 
-func (kj *KafkaJob) initTransformer() (err error) {
+func (kj *KafkaJob) initTransformer(ctx context.Context) (err error) {
 	config := kj.config.Input.Transformer
 	if config == nil {
-		gpss.Glogger.Infof("transformer for job:%v is nil, ignore it", kj.getName())
+		kj.Infof("transformer for job:%v is nil, ignore it", kj.getName())
 		return
 	}
 	transformer := plugin.QueryTransformer(config.Path)
 	if transformer == nil {
-		transformer, err = plugin.AddTransformer(config)
+		transformer, err = plugin.AddTransformer(ctx, config)
 		if err != nil {
 			return err
 		}
 	}
 	kj.transformer = transformer
 	return
+}
+
+func (kj *KafkaJob) initLogger() (err error) {
+	splitLogByJob := kj.serverConfig.GetSplitLogByJob()
+	kj.SetLoggerJobId(kj.info.ID)
+	if splitLogByJob == "" {
+		// use global logger
+		kj.SetLogger(gpss.Glogger)
+		return nil
+	}
+	// use split logger
+	logName := fmt.Sprintf("gpss-%s", kj.info.Name)
+	loggerOptions := &services.LoggerOption{
+		ProgramName:   logName,
+		Dir:           kj.serverConfig.GetLoggingDir(),
+		BackendLevel:  kj.serverConfig.GetBackendLogLevel(),
+		FrontendLevel: kj.serverConfig.GetFrontendLogLevel(),
+	}
+	split, err := services.NewJobLogger(loggerOptions)
+	if err != nil {
+		return err
+	}
+	kj.SetLogger(split)
+	return nil
 }

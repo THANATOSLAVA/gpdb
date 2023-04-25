@@ -79,7 +79,6 @@ var _ = Describe("kafkareader test", func() {
 			timeoutCnt := 10
 			var workerid int32 = 5
 			worker := &ReadWorker{
-
 				consumer:         consumer,
 				id:               workerid,
 				partitionID:      workerid,

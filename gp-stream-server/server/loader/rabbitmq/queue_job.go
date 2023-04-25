@@ -43,12 +43,12 @@ func (job *QueueJob) InitSourceReader(initOptions gpss.JobInitOptions, _ common.
 	// when a consumer is finished with them, it is not possible to re-read messages that have been consumed,
 	// so force-reset-earliest|force-reset-latest|force-reset-timestamp flags will be ignored here
 	if initOptions.OffsetType != gc.JobOffsetTypeNothing {
-		gpss.Glogger.Warnf("flags --force-reset-earliest | --force-reset-latest | --force-reset-timestamp are not supported by rabbitmq queue job and will be ignored")
+		job.Warnf("flags --force-reset-earliest | --force-reset-latest | --force-reset-timestamp are not supported by rabbitmq queue job and will be ignored")
 	}
 
 	var quitAtEofAfterTimestamp int64 = infiniteTime
 	if job.jobConfig.Schedule.QuitAtEOFAfter != "" {
-		quitAtEofAfterTimestamp, err = parseTimestampByQuitAtEOFAfter(job.jobConfig.Schedule.QuitAtEOFAfter)
+		quitAtEofAfterTimestamp, err = job.parseTimestampByQuitAtEOFAfter(job.jobConfig.Schedule.QuitAtEOFAfter)
 		if err != nil {
 			return nil, err
 		}
@@ -61,7 +61,7 @@ func (job *QueueJob) InitSourceReader(initOptions gpss.JobInitOptions, _ common.
 
 	job.warnUnSupportedProperties()
 
-	server := parseUris(amqpUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)[0]
+	server := job.parseUris(amqpUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)[0]
 	conn, err := amqp.Dial(server)
 	if err != nil {
 		return
@@ -138,7 +138,7 @@ func (job *QueueJob) getPrefetchCount() (int, error) {
 	if !ok {
 		return 0, nil
 	}
-	return parseIntProperty(prefetchCountPropertyName, s)
+	return job.parseIntProperty(prefetchCountPropertyName, s)
 }
 
 func (job *QueueJob) getExclusive() (bool, error) {
@@ -146,7 +146,7 @@ func (job *QueueJob) getExclusive() (bool, error) {
 	if !ok {
 		return false, nil
 	}
-	return parseBoolProperty(consumerExclusivePropertyName, s)
+	return job.parseBoolProperty(consumerExclusivePropertyName, s)
 }
 
 func (job *QueueJob) warnUnSupportedProperties() bool {
@@ -155,7 +155,7 @@ func (job *QueueJob) warnUnSupportedProperties() bool {
 		_, ok := queueJobSupportedProperties[k]
 		if !ok {
 			warned = true
-			gpss.Glogger.Warnf("property:%s is not supported, ignore it", k)
+			job.Warnf("property:%s is not supported, ignore it", k)
 			continue
 		}
 	}

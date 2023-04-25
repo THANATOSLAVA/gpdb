@@ -181,3 +181,15 @@ func (mr *DelegatedJobMockRecorder) InitSourceReader(initOptions, offsetHistoryS
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InitSourceReader", reflect.TypeOf((*DelegatedJob)(nil).InitSourceReader), initOptions, offsetHistoryStore)
 }
+
+// SetJobLogger mocks base method.
+func (m *DelegatedJob) SetJobLogger(logger gpss.Logger) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "SetJobLogger", logger)
+}
+
+// SetJobLogger indicates an expected call of SetJobLogger.
+func (mr *DelegatedJobMockRecorder) SetJobLogger(logger interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetJobLogger", reflect.TypeOf((*DelegatedJob)(nil).SetJobLogger), logger)
+}

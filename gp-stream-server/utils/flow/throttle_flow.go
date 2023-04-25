@@ -2,9 +2,9 @@ package flow
 
 import (
 	"context"
+	"github.com/pivotal/gp-stream-server/services"
 	"sync"
 
-	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/utils/trigger"
 )
 
@@ -17,6 +17,8 @@ func NewThrottle(consumerID string, bufferSize int) *ThrottleImpl {
 }
 
 type ThrottleImpl struct {
+	services.JobLogger
+
 	mu          sync.RWMutex
 	closed      bool
 	consumer    string
@@ -28,12 +30,12 @@ func (t *ThrottleImpl) Close() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.closed {
-		gpss.Glogger.Warnf("throttle for job:%s already closed", t.consumer)
+		t.Warnf("throttle for job:%s already closed", t.consumer)
 		return
 	}
 	close(t.dataChannel)
 	t.closed = true
-	gpss.Glogger.Debugf("Channel %s is closed", t.consumer)
+	t.Debugf("Channel %s is closed", t.consumer)
 }
 
 func (t *ThrottleImpl) Put(ctx context.Context, data FlowData) int64 {

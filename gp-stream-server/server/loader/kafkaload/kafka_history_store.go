@@ -1,14 +1,15 @@
 package kafkaload
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/services"
 	"sort"
 	"strconv"
 	"strings"
 
 	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
-	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
@@ -41,6 +42,8 @@ type tableOffsets struct {
 }
 
 type KafkaHistoryStore struct {
+	services.JobLogger
+
 	config              *kafkaconfig.Config
 	conn                db.GPDBConnection
 	targetHistoryTables map[string]string //target to history map
@@ -99,7 +102,7 @@ func (hs *KafkaHistoryStore) migrateExistMeta() (err error) {
 		if err != nil {
 			err = util.ErrWrap(err, "meta table migration failed")
 			if e := hs.conn.Rollback(); e != nil {
-				gpss.Glogger.Debugf("failed to rollback with error %v+", e)
+				hs.Debugf("failed to rollback with error %v+", e)
 			}
 		} else {
 			err = hs.conn.Commit()
@@ -199,8 +202,8 @@ func (hs *KafkaHistoryStore) migrateExistMetaAtV132() (err error) {
 }
 
 func (hs *KafkaHistoryStore) renameHistoryTable(schema, oldTable, newTable string) (err error) {
-	gpss.Glogger.Info("Found old history table: " + oldTable)
-	gpss.Glogger.Info("Rename to: " + newTable)
+	hs.Info("Found old history table: " + oldTable)
+	hs.Info("Rename to: " + newTable)
 	// Normal history table doesn't exist, simply rename history table.
 	err = hs.conn.RenameTable(schema, oldTable, newTable)
 	return
@@ -210,7 +213,7 @@ func (hs *KafkaHistoryStore) mergeHistoryRecord(schema string, oldHistory, newHi
 	oldVersion := db.GetQuotedSchemaTable(schema, oldHistory.GetHistoryTable())
 	newVersion := db.GetQuotedSchemaTable(schema, newHistory.GetHistoryTable())
 
-	gpss.Glogger.Infof("Found history records in %s, will merge into %s", oldVersion, newVersion)
+	hs.Infof("Found history records in %s, will merge into %s", oldVersion, newVersion)
 
 	sql := fmt.Sprintf("INSERT INTO %s SELECT * FROM %s", newVersion, oldVersion)
 	_, err = hs.conn.Exec(sql)
@@ -300,15 +303,15 @@ func (hs *KafkaHistoryStore) UnlockHistory() (err error) {
 			return util.ErrWrapf(err, "unlock history sql failed")
 		}
 		if len(unlocked) == 0 || len(unlocked) > 0 && !unlocked[0] {
-			gpss.Glogger.Warnf("you don't own %x lock", id)
+			hs.Warnf("you don't own %x lock", id)
 		}
 	}
 	return nil
 }
 
 // LoadHistory gets partiton and offset from history table
-func (hs *KafkaHistoryStore) LoadHistory() (targetOffsets []tableOffsets, err error) {
-	targetOffsets, err = KafkaLoadHistory(hs.conn, hs.targetHistoryTables)
+func (hs *KafkaHistoryStore) LoadHistory(ctx context.Context) (targetOffsets []tableOffsets, err error) {
+	targetOffsets, err = KafkaLoadHistory(ctx, hs.conn, hs.targetHistoryTables)
 	hs.targetOffsets = targetOffsets
 	return
 }
@@ -330,14 +333,15 @@ func KafkaGetTargetHistoryTables(config *kafkaconfig.Config) (targetHistoryTable
 // SetPartitionOffsets sorts target offsets and transform it as partOffsets
 func (hs *KafkaHistoryStore) SetPartitionOffsets(targetOffsets []tableOffsets) (err error) {
 	hs.targetOffsets = sortTargetOffsets(targetOffsets)
-	gpss.Glogger.Debugf("sorted table offsets %v", hs.targetOffsets)
+	hs.Debugf("sorted table offsets %v", hs.targetOffsets)
 	//get the sorted offsets of each partition
 	hs.partOffsets, err = transformPartitionOffsets(hs.targetOffsets)
 	return
 }
 
 // KafkaLoadHistory returns kafka partition offset in db
-func KafkaLoadHistory(dbconn db.GPDBConnection, targetHistoryTables map[string]string) (targetOffsets []tableOffsets, err error) {
+func KafkaLoadHistory(ctx context.Context, dbconn db.GPDBConnection, targetHistoryTables map[string]string) (targetOffsets []tableOffsets, err error) {
+	logger := services.ContextEffectiveLogger(ctx)
 	targetOffsets = make([]tableOffsets, 0)
 	for target, history := range targetHistoryTables {
 		offsets := []kafka.TopicPartition{}
@@ -347,7 +351,7 @@ func KafkaLoadHistory(dbconn db.GPDBConnection, targetHistoryTables map[string]s
 	) AS temp
 	WHERE temp.rank = 1
 	`, history)
-		gpss.Glogger.Debugf("select record history from table %s", history)
+		logger.Debugf("select record history from table %s", history)
 		err := dbconn.Select(&offsets, sql)
 		if err != nil {
 			return nil, util.ErrWrap(err, "select from gpdb error")
@@ -482,7 +486,7 @@ func (hs *KafkaHistoryStore) SaveHistory(start, end string) (err error) {
 	if len(values) > 0 {
 		for _, table := range hs.targetHistoryTables {
 			sql := fmt.Sprintf("INSERT INTO %s VALUES %s", table, strings.Join(values, ","))
-			gpss.Glogger.Debugf("insert record history: %s", sql)
+			hs.Debugf("insert record history: %s", sql)
 			_, err = hs.conn.Exec(sql)
 			if err != nil {
 				err = util.ErrWrap(err, "Failed to insert history table")

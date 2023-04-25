@@ -106,7 +106,7 @@ func TestDo(t *testing.T) {
 		startTime := time.Now()
 		start := startTime.Format(gpss.DateTimeStampFormat)
 		db.EXPECT().GetDBTime().Return(start, nil)
-		db.EXPECT().SetContext(ctx).Return(nil).AnyTimes()
+		db.EXPECT().SetContext(gomock.Any()).Return(nil).AnyTimes()
 		result := make(map[string]int64)
 		result["table"] = 100
 		engine.EXPECT().Execute().Return(result, c.execErr)
@@ -368,6 +368,27 @@ func TestTotalAffectedAndRejectedRowsAfterDo(t *testing.T) {
 		assert.Equal(t, job.totalAffectedRows, c.expectedTotalAffected)
 		assert.Equal(t, job.totalRejectedRows, c.expectedTotalRejected)
 	}
+}
+
+func TestInitLogger(t *testing.T) {
+	name := "jobs3"
+	rc, ok := parse.OmniParseToS3([]byte(contentwithoutpasswd))
+	assert.True(t, ok)
+	jobOptions := &JobOptions{
+		Config:       rc,
+		ServerConfig: &common.Config{},
+		Name:         name,
+		Yaml:         []byte(contentwithoutpasswd),
+	}
+	job, _ := NewJob(jobOptions)
+	job.initLogger()
+	assert.Equal(t, job.GetLogger(), gpss.Glogger)
+
+	jobOptions.ServerConfig.Logging = &common.LoggingConfig{SplitByJob: common.SplitLogOptionStartTime}
+	job, _ = NewJob(jobOptions)
+	job.initLogger()
+	assert.NotEqual(t, job.GetLogger(), gpss.Glogger)
+	job.CloseLogger()
 }
 
 func init() {

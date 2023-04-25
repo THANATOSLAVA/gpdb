@@ -2,9 +2,8 @@ package gpss
 
 import (
 	"fmt"
-	"strings"
-
 	"github.com/sirupsen/logrus"
+	"strings"
 )
 
 // Log levels, upper case is also ok
@@ -18,16 +17,19 @@ const (
 	LogLevelDebug   = "debug"
 )
 
-// Errors
 var (
 	ErrInvalidLogLevel = fmt.Errorf("valid log level should be one of %s", logLevelSlice)
 )
 
 // Logger is gpss logger interface
-type Logger logrus.FieldLogger
+type Logger interface {
+	logrus.FieldLogger
+	// CloseLogger will close the logger and release the resources, such as file descriptor or rotate goroutine
+	CloseLogger()
+}
 
 // Glogger is a global logger for gpss program
-// must be initilized by InitGlobalLogger() before use
+// must be initialized by InitGlobalLogger() before use
 var Glogger Logger
 
 // InitGlobalLogger inits Glogger

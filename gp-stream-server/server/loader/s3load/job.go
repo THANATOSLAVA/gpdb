@@ -3,6 +3,7 @@ package s3load
 import (
 	"context"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/services"
 	"sync"
 
 	gpss "github.com/pivotal/gp-stream-server"
@@ -34,6 +35,8 @@ var (
 
 // S3Job loads data from S3 server.
 type S3Job struct {
+	services.JobLogger
+
 	info              *gpss.JobInfo
 	config            *s3config.Config
 	loadengine        engine.LoadEngine
@@ -128,6 +131,12 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 		fj.clean() // Init failed, clean resrouces.
 	}()
 
+	if err = fj.initLogger(); err != nil {
+		return
+	}
+	// bind logger to current context
+	ctx = fj.NewContextWithLogger(ctx)
+
 	config := fj.config
 	var jobFormat format.Container
 
@@ -141,7 +150,7 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 		return
 	}
 
-	conn, err := fj.openDBConn()
+	conn, err := fj.openDBConn(ctx)
 	if err != nil {
 		return
 	}
@@ -176,6 +185,7 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 		Reuse: fj.serverConfig.ReuseTables(),
 	}
 	loadengine := ext.NewExternalTableEngine(conn, engineConfig)
+	loadengine.SetLogger(fj)
 	err = loadengine.InitEngineExecutor(config, jobFormat)
 	if err != nil {
 		return
@@ -187,7 +197,7 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 	}
 	fj.loadengine = loadengine
 	name := fj.getName()
-	gpss.Glogger.Debugf("Job %s created to load from %v", name, config.Source.GetS3Path())
+	fj.Debugf("Job %s created to load from %v", name, config.Source.GetS3Path())
 
 	// Add "S3Parameters/uid path and content to gpfdist server "
 	uid, err := fj.loadengine.GetEngineUniqueID()
@@ -203,6 +213,9 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 // Do will do the real work until job is stopped or an error is encountered.
 // It's a blocking function, returning means the job is finished.
 func (fj *S3Job) Do(ctx context.Context) (err error) {
+	// bind logger to current context
+	ctx = fj.NewContextWithLogger(ctx)
+
 	var startTime, endTime string
 	var rejected int64
 	var isCtxDone bool
@@ -220,15 +233,15 @@ func (fj *S3Job) Do(ctx context.Context) (err error) {
 		if err != nil {
 			cliErrMsg := err.Error()
 			if e := fj.loadengine.Rollback(); e != nil {
-				gpss.Glogger.Debugf("LoadEngine Rollback failed. %v+", e)
+				fj.Debugf("LoadEngine Rollback failed. %v+", e)
 			}
 			// Following SQL is only valid if error is data error.
 			sql := fj.loadengine.GetErrorLogSQL(startTime, "")
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
-			gpss.Glogger.Errorf("Job: %v failed: %s", fj.getName(), cliErrMsg)
+			fj.Errorf("Job: %v failed: %s", fj.getName(), cliErrMsg)
 		}
 
-		taskErr := prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK)
+		taskErr := prepareTeardownTask.ExecuteTask(ctx, db.TEARDOWN_TASK)
 		if taskErr != nil {
 			err = taskErr
 		}
@@ -246,7 +259,7 @@ func (fj *S3Job) Do(ctx context.Context) (err error) {
 		return
 	}
 
-	err = prepareTeardownTask.ExecuteTask(db.PREPARE_TASK)
+	err = prepareTeardownTask.ExecuteTask(ctx, db.PREPARE_TASK)
 	if err != nil {
 		return
 	}
@@ -277,7 +290,7 @@ func (fj *S3Job) Do(ctx context.Context) (err error) {
 	}
 	fj.addTotalRejectedRows(rejected)
 	for _, inserted := range exeResult {
-		gpss.Glogger.Infof("Job %s finished, inserted %v, rejected %v", fj.getName(), inserted, rejected)
+		fj.Infof("Job %s finished, inserted %v, rejected %v", fj.getName(), inserted, rejected)
 		fj.addTotalAffectedRows(inserted)
 	}
 	return nil
@@ -313,7 +326,7 @@ func (fj *S3Job) getID() string {
 	return fj.info.ID
 }
 
-// clean resourses and log
+// clean resources and log
 func (fj *S3Job) clean() {
 	var err error
 	if fj.urlPrefix != "" {
@@ -323,19 +336,20 @@ func (fj *S3Job) clean() {
 	// Clean as mush as possible.
 	if nil != fj.loadengine {
 		err = fj.loadengine.Clean()
-		logIfError(err, "S3 job failed to clean engine")
+		fj.logIfError(err, "S3 job failed to clean engine")
 	}
 	if nil != fj.dbconn {
 		err = fj.dbconn.Close()
-		logIfError(err, "S3 job failed to clean db connection")
+		fj.logIfError(err, "S3 job failed to clean db connection")
 	}
+	fj.CloseLogger()
 }
 
-func logIfError(err error, msg string) {
+func (fj *S3Job) logIfError(err error, msg string) {
 	if nil == err {
 		return
 	}
-	gpss.Glogger.Debugf(msg+", reason: %v", err)
+	fj.Debugf(msg+", reason: %v", err)
 }
 
 // PBInfo returns proto JobInfo.
@@ -367,9 +381,8 @@ func (fj *S3Job) dryRunPrepare(ctx context.Context, opt interface{}) (err error)
 			return
 		}
 		err = util.ErrWrap(err, "S3 job failed to prepare")
-		fj.clean() // Init failed, clean resrouces.
+		fj.clean() // Init failed, clean resources.
 	}()
-
 	config := fj.config
 	conn := fj.dbconn
 
@@ -415,6 +428,7 @@ func (fj *S3Job) dryRunPrepare(ctx context.Context, opt interface{}) (err error)
 		Reuse: fj.serverConfig.ReuseTables(),
 	}
 	loadengine := ext.NewExternalTableEngine(conn, engineConfig)
+	loadengine.SetLogger(fj)
 	err = loadengine.InitEngineExecutor(config, jobFormat)
 	if err != nil {
 		return
@@ -484,7 +498,7 @@ func (fj *S3Job) DryRun(req interface{}, stream grpc.ServerStream) (err error) {
 	fj.dbconn = pdb
 	var ctx = stream.Context()
 
-	internalDB, err := fj.openDBConn()
+	internalDB, err := fj.openDBConn(ctx)
 	if err != nil {
 		return
 	}
@@ -537,6 +551,31 @@ func (fj *S3Job) DryRun(req interface{}, stream grpc.ServerStream) (err error) {
 	return
 }
 
+func (fj *S3Job) initLogger() (err error) {
+	splitLogByJob := fj.serverConfig.GetSplitLogByJob()
+	fj.SetLoggerJobId(fj.info.ID)
+
+	if splitLogByJob == "" {
+		// use global logger
+		fj.SetLogger(gpss.Glogger)
+		return nil
+	}
+	// use split logger
+	logName := fmt.Sprintf("gpss-%s", fj.info.Name)
+	loggerOptions := &services.LoggerOption{
+		ProgramName:   logName,
+		Dir:           fj.serverConfig.GetLoggingDir(),
+		BackendLevel:  fj.serverConfig.GetBackendLogLevel(),
+		FrontendLevel: fj.serverConfig.GetFrontendLogLevel(),
+	}
+	split, err := services.NewJobLogger(loggerOptions)
+	if err != nil {
+		return err
+	}
+	fj.SetLogger(split)
+	return nil
+}
+
 func (fj *S3Job) addTotalAffectedRows(rows int64) {
 	if fj.totalAffectedRows == gpss.UnknownRows {
 		fj.totalAffectedRows = rows
@@ -553,12 +592,12 @@ func (fj *S3Job) addTotalRejectedRows(rows int64) {
 	}
 }
 
-func (fj *S3Job) openDBConn() (db.GPDBConnection, error) {
+func (fj *S3Job) openDBConn(ctx context.Context) (db.GPDBConnection, error) {
 	config := fj.config
 	dsn := db.NewDataSourceName(config.DBConnection.Database, config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
 	databaseClientCerts := fj.serverConfig.GetDatabaseClientSSLConfig()
 	if databaseClientCerts != nil {
 		dsn.CustomSSLCerts(databaseClientCerts.CertFile, databaseClientCerts.KeyFile, databaseClientCerts.CAFile)
 	}
-	return db.OpenDBConn(dsn)
+	return db.OpenDBConn(ctx, dsn)
 }

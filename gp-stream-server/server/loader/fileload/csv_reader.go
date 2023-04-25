@@ -3,7 +3,6 @@ package fileload
 import (
 	"fmt"
 
-	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/server/format"
 )
 
@@ -63,7 +62,7 @@ func (fr *FileReader) getCsvOptions() (quote byte, escape byte, newline string, 
 	if len(quoteStr) == 1 {
 		quote = quoteStr[0]
 	} else if quoteStr == "" {
-		gpss.Glogger.Warnf("cannot find quote for csv file, using '\"' for default")
+		fr.Warnf("cannot find quote for csv file, using '\"' for default")
 	} else {
 		err = fmt.Errorf("quote must be single ASCII character, '%s' is not suppoted for csv file", quoteStr)
 		return
@@ -73,7 +72,7 @@ func (fr *FileReader) getCsvOptions() (quote byte, escape byte, newline string, 
 	if len(escapeStr) == 1 {
 		escape = escapeStr[0]
 	} else if escapeStr == "" {
-		gpss.Glogger.Warnf("cannot find escape for csv file, using '\\' for default")
+		fr.Warnf("cannot find escape for csv file, using '\\' for default")
 	} else {
 		err = fmt.Errorf("escape must be single ASCII character, '%s' is not suppoted for csv file", escapeStr)
 		return
@@ -89,7 +88,7 @@ func (fr *FileReader) getCsvOptions() (quote byte, escape byte, newline string, 
 	case "CRLF":
 		newline = "\r\n"
 	case "":
-		gpss.Glogger.Warnf("cannot find newline for csv file, using '\\n' for default")
+		fr.Warnf("cannot find newline for csv file, using '\\n' for default")
 	default:
 		err = fmt.Errorf("newline: '%s' is not suppoted for csv file, should be one of LF, CR, CRLF", newlineStr)
 		return
@@ -97,6 +96,6 @@ func (fr *FileReader) getCsvOptions() (quote byte, escape byte, newline string, 
 
 	header = csvOptions.Header
 
-	gpss.Glogger.Debugf("csv options: quote:%v, escape:%v, newline:%s, header:%v", quote, escape, newline, header)
+	fr.Debugf("csv options: quote:%v, escape:%v, newline:%s, header:%v", quote, escape, newline, header)
 	return
 }

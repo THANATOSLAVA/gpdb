@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	gpss "github.com/pivotal/gp-stream-server"
-	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -250,7 +249,7 @@ func checkAddResult(t *testing.T, c *addCase) {
 	assert.Equal(t, jobs.Entities[0], *entity)
 }
 
-func createLogger(t *testing.T) *logrus.Logger {
+func createLogger(t *testing.T) gpss.Logger {
 	var logOptions = &LoggerOption{ProgramName: gpss.ProgramNameJobStoreTest, Dir: "./"}
 	l, err := NewLogger(DisableRotate(logOptions))
 	assert.NoError(t, err)

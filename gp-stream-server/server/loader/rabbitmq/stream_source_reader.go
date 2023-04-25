@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"github.com/greenplum-db/gp-stream-server-plugin/transformer"
-	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/plugin"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/loader/common"
@@ -36,7 +35,7 @@ func (reader *StreamSourceReader) Commit() error {
 }
 
 func (reader *StreamSourceReader) Start(ctx context.Context) (err error) {
-	gpss.Glogger.Infof("rabbitmq stream reader start")
+	reader.Infof("rabbitmq stream reader start")
 	pool := format.NewFPool()
 	metaBuffer := &bytes.Buffer{}
 
@@ -76,6 +75,7 @@ func (reader *StreamSourceReader) handleMessage(ctx context.Context, lastReceive
 	data := d.GetData()
 	if reader.transformer != nil {
 		transformContext := &plugin.DefaultTransformerContextImpl{}
+		transformContext.SetLogger(reader)
 		transformContext.SetInput(data)
 		transformContext.SetProperties(reader.transformerProperties)
 		reader.transformer.GetTransformFunc()(transformContext)
@@ -85,12 +85,12 @@ func (reader *StreamSourceReader) handleMessage(ctx context.Context, lastReceive
 			data = transformContext.GetOutput()
 		} else if transformStatus == transformer.TransformStatusError {
 			err := transformContext.GetError()
-			gpss.Glogger.Infof("stream source reader stopped because transformer error:%v", err)
+			reader.Infof("stream source reader stopped because transformer error:%v", err)
 			reader.downstream.Close()
 			return
 		} else {
 			// transformer.TransformStatusReject, just drop the message
-			gpss.Glogger.Debugf("rabbitmq transformer reject a message from stream:%s", reader.stream)
+			reader.Debugf("rabbitmq transformer reject a message from stream:%s", reader.stream)
 			return
 		}
 	}
@@ -119,7 +119,7 @@ func (reader *StreamSourceReader) detectEOF(lastReceivedTimestamp *int64, consum
 			// eof reached
 			if diff > reader.eofWhenIdleInMillis {
 				if reader.quitAtEof || now > reader.quitAtEofAfterTimestamp {
-					gpss.Glogger.Infof("stream source reader stopped because eof,idle:%d ms", diff)
+					reader.Infof("stream source reader stopped because eof,idle:%d ms", diff)
 					reader.downstream.Close()
 					return true
 				} else {
@@ -141,7 +141,7 @@ func (reader *StreamSourceReader) Close() {
 	reader.mu.Lock()
 	defer reader.mu.Unlock()
 	if reader.closed {
-		gpss.Glogger.Infof("stream source reader of job has already closed")
+		reader.Infof("stream source reader of job has already closed")
 		return
 	}
 	reader.closed = true
@@ -149,7 +149,7 @@ func (reader *StreamSourceReader) Close() {
 		// when closing environment, consumers are also closed
 		err := reader.environment.Close()
 		if err != nil {
-			gpss.Glogger.Errorf("error close stream client environment,error:%v", err)
+			reader.Errorf("error close stream client environment,error:%v", err)
 		}
 	}
 	if reader.downstream != nil {
@@ -160,7 +160,7 @@ func (reader *StreamSourceReader) Close() {
 func (reader *StreamSourceReader) AfterSentToDownstream(flowData flow.FlowData) {
 	data, ok := flowData.(*common.StreamFlowData)
 	if !ok {
-		gpss.Glogger.Errorf("can't cast flowData to StreamFlowData")
+		reader.Errorf("can't cast flowData to StreamFlowData")
 	}
 	if data.Offset > reader.currentOffset {
 		reader.currentOffset = data.Offset

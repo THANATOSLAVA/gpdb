@@ -3,6 +3,7 @@ package fileload
 import (
 	"context"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/services"
 	"path/filepath"
 	"sync"
 
@@ -37,6 +38,8 @@ var (
 
 // FileJob loads data from local files.
 type FileJob struct {
+	services.JobLogger
+
 	info              *gpss.JobInfo
 	config            *fileconfig.Config
 	loadengine        engine.LoadEngine
@@ -61,7 +64,7 @@ type JobOptions struct {
 	Yaml []byte
 }
 
-// NewJob contructs a FileJob object.
+// NewJob constructs a FileJob object.
 func NewJob(options *JobOptions) (fj *FileJob, err error) {
 	if nil == options || nil == options.Config {
 		return nil, errEmptyConfig
@@ -101,8 +104,14 @@ func (fj *FileJob) Prepare(ctx context.Context, opt interface{}) (err error) {
 			return
 		}
 		err = util.ErrWrap(err, "File job failed to prepare")
-		fj.clean() // Init failed, clean resrouces.
+		fj.clean() // Init failed, clean resources.
 	}()
+
+	if err = fj.initLogger(); err != nil {
+		return
+	}
+	// bind logger to current context
+	ctx = fj.NewContextWithLogger(ctx)
 
 	config := fj.config
 	var jobFormat format.Container
@@ -120,7 +129,7 @@ func (fj *FileJob) Prepare(ctx context.Context, opt interface{}) (err error) {
 		return
 	}
 
-	conn, err := fj.openDBConn()
+	conn, err := fj.openDBConn(ctx)
 	if err != nil {
 		return
 	}
@@ -143,6 +152,7 @@ func (fj *FileJob) Prepare(ctx context.Context, opt interface{}) (err error) {
 		Reuse: fj.serverConfig.ReuseTables(),
 	}
 	loadengine := ext.NewExternalTableEngine(conn, engineConfig)
+	loadengine.SetLogger(fj)
 	err = loadengine.InitEngineExecutor(config, jobFormat)
 	if err != nil {
 		return
@@ -181,8 +191,9 @@ func (fj *FileJob) Prepare(ctx context.Context, opt interface{}) (err error) {
 		return errors.Errorf("File not found: " + filename)
 	}
 	name := fj.getName()
-	gpss.Glogger.Debugf("Job %s created to load %v files", name, numFiles)
+	fj.Debugf("Job %s created to load %v files", name, numFiles)
 	fj.reader = NewFileReader(name, matches, jobFormat, flow, useMeta, workdir, isFile)
+	fj.reader.SetLogger(fj)
 	fj.reader.stderrAsFail = config.Source.EXEC.StderrAsFail
 	return
 }
@@ -190,6 +201,9 @@ func (fj *FileJob) Prepare(ctx context.Context, opt interface{}) (err error) {
 // Do will do the real work until job is stopped or an error is encountered.
 // It's a blocking function, returning means the job is finished.
 func (fj *FileJob) Do(ctx context.Context) (err error) {
+	// bind logger to current context
+	ctx = fj.NewContextWithLogger(ctx)
+
 	var startTime, endTime string
 	var rejected int64
 	var isCtxDone bool
@@ -208,15 +222,15 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 		} else {
 			cliErrMsg := err.Error()
 			if e := fj.loadengine.Rollback(); e != nil {
-				gpss.Glogger.Debugf("LoadEngine Rollback failed. %v+", e)
+				fj.Debugf("LoadEngine Rollback failed. %v+", e)
 			}
 			// Following SQL is only valid if error is data error.
 			sql := fj.loadengine.GetErrorLogSQL(startTime, "")
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
-			gpss.Glogger.Errorf("Job: %v failed: %s", fj.getName(), cliErrMsg)
+			fj.Errorf("Job: %v failed: %s", fj.getName(), cliErrMsg)
 		}
 
-		taskErr := prepareTeardownTask.ExecuteTask(db.TEARDOWN_TASK)
+		taskErr := prepareTeardownTask.ExecuteTask(ctx, db.TEARDOWN_TASK)
 		if taskErr != nil {
 			err = taskErr
 		}
@@ -226,7 +240,7 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 		fj.clean()
 	}()
 
-	err = prepareTeardownTask.ExecuteTask(db.PREPARE_TASK)
+	err = prepareTeardownTask.ExecuteTask(ctx, db.PREPARE_TASK)
 	if err != nil {
 		return
 	}
@@ -247,14 +261,14 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 		fj.reader.Close()
 		isCtxDone = true
 	}()
-	gpss.Glogger.Debugf("engine execution start")
+	fj.Debugf("engine execution start")
 	var exeResult map[string]int64
 	exeResult, err = fj.loadengine.Execute()
 	if err != nil {
-		gpss.Glogger.Debugf("load engine execute failed")
+		fj.Debugf("load engine execute failed")
 		return
 	}
-	gpss.Glogger.Debugf("engine get time start")
+	fj.Debugf("engine get time start")
 	endTime, err = fj.dbconn.GetDBTime()
 	if err != nil {
 		return
@@ -267,13 +281,13 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 		return
 	}
 
-	gpss.Glogger.Debugf("engine commit start")
+	fj.Debugf("engine commit start")
 	err = fj.loadengine.Commit()
 	if err != nil {
 		return
 	}
 
-	gpss.Glogger.Debugf("engine get reject start")
+	fj.Debugf("engine get reject start")
 	rejected, err = fj.loadengine.GetRejected(startTime, endTime)
 	if err != nil {
 		return
@@ -281,7 +295,7 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 	fj.addTotalRejectedRows(rejected)
 
 	for _, inserted := range exeResult {
-		gpss.Glogger.Infof("Job %s finished, inserted %v, rejected %v", fj.getName(), inserted, rejected)
+		fj.Infof("Job %s finished, inserted %v, rejected %v", fj.getName(), inserted, rejected)
 		fj.addTotalAffectedRows(inserted)
 	}
 
@@ -335,20 +349,21 @@ func (fj *FileJob) clean() {
 	if nil != fj.loadengine {
 		err = fj.loadengine.Clean()
 		//fj.loadengine = nil
-		logIfError(err, "File job failed to clean engine")
+		fj.logIfError(err, "File job failed to clean engine")
 	}
 	if nil != fj.dbconn {
 		err = fj.dbconn.Close()
 		//fj.dbconn = nil
-		logIfError(err, "File job failed to clean db connection")
+		fj.logIfError(err, "File job failed to clean db connection")
 	}
+	fj.CloseLogger()
 }
 
-func logIfError(err error, msg string) {
+func (fj *FileJob) logIfError(err error, msg string) {
 	if nil == err {
 		return
 	}
-	gpss.Glogger.Debugf(msg+", reason: %v", err)
+	fj.Debugf(msg+", reason: %v", err)
 }
 
 // PBInfo returns proto JobInfo.
@@ -403,6 +418,7 @@ func (fj *FileJob) dryRunPrepare(ctx context.Context, opt interface{}) (err erro
 		Reuse: fj.serverConfig.ReuseTables(),
 	}
 	loadengine := ext.NewExternalTableEngine(fj.dbconn, engineConfig)
+	loadengine.SetLogger(fj)
 	err = loadengine.InitEngineExecutor(config, jobFormat)
 	if err != nil {
 		return
@@ -432,8 +448,9 @@ func (fj *FileJob) dryRunPrepare(ctx context.Context, opt interface{}) (err erro
 		return errors.Errorf("File not found: " + filename)
 	}
 	name := fj.getName()
-	gpss.Glogger.Infof("Job %s created to load %v files", name, numFiles)
+	fj.Infof("Job %s created to load %v files", name, numFiles)
 	fj.reader = NewFileReader(name, matches, jobFormat, fj.flow, useMeta, workdir, isFile)
+	fj.reader.SetLogger(fj)
 	return
 }
 
@@ -451,24 +468,24 @@ func (fj *FileJob) dryRunDo(ctx context.Context) (err error) {
 		defer fj.mu.Unlock()
 		fj.reader.Close()
 	}()
-	gpss.Glogger.Debugf("dryRunDo engine execution start")
+	fj.Debugf("dryRunDo engine execution start")
 	var exeResult map[string]int64
 	exeResult, err = fj.loadengine.Execute()
 	if err != nil {
 		return
 	}
-	gpss.Glogger.Debugf("dryRunDo engine get time start")
+	fj.Debugf("dryRunDo engine get time start")
 	endTime, err = fj.dbconn.GetDBTime()
 	if err != nil {
 		return
 	}
-	gpss.Glogger.Debugf("dryRunDo engine get reject start")
+	fj.Debugf("dryRunDo engine get reject start")
 	rejected, err = fj.loadengine.GetRejected(startTime, endTime)
 	if err != nil {
 		return
 	}
 	for _, inserted := range exeResult {
-		gpss.Glogger.Infof("Job %s finished, inserted %v, rejected %v", fj.getName(), inserted, rejected)
+		fj.Infof("Job %s finished, inserted %v, rejected %v", fj.getName(), inserted, rejected)
 	}
 	return nil
 }
@@ -483,7 +500,7 @@ func (fj *FileJob) DryRun(req interface{}, stream grpc.ServerStream) (err error)
 	pdb := db.NewPseudoConnection()
 	fj.dbconn = pdb
 	var ctx = stream.Context()
-	internalDB, err := fj.openDBConn()
+	internalDB, err := fj.openDBConn(context.Background())
 	if err != nil {
 		return
 	}
@@ -534,6 +551,30 @@ func (fj *FileJob) DryRun(req interface{}, stream grpc.ServerStream) (err error)
 	return ctx.Err()
 }
 
+func (fj *FileJob) initLogger() (err error) {
+	splitLogByJob := fj.serverConfig.GetSplitLogByJob()
+	fj.SetLoggerJobId(fj.info.ID)
+	if splitLogByJob == "" {
+		// use global logger
+		fj.SetLogger(gpss.Glogger)
+		return nil
+	}
+	// use split logger
+	logName := fmt.Sprintf("gpss-%s", fj.info.Name)
+	loggerOptions := &services.LoggerOption{
+		ProgramName:   logName,
+		Dir:           fj.serverConfig.GetLoggingDir(),
+		BackendLevel:  fj.serverConfig.GetBackendLogLevel(),
+		FrontendLevel: fj.serverConfig.GetFrontendLogLevel(),
+	}
+	split, err := services.NewJobLogger(loggerOptions)
+	if err != nil {
+		return err
+	}
+	fj.SetLogger(split)
+	return nil
+}
+
 func (fj *FileJob) addTotalAffectedRows(rows int64) {
 	if fj.totalAffectedRows == gpss.UnknownRows {
 		fj.totalAffectedRows = rows
@@ -550,12 +591,12 @@ func (fj *FileJob) addTotalRejectedRows(rows int64) {
 	}
 }
 
-func (fj *FileJob) openDBConn() (db.GPDBConnection, error) {
+func (fj *FileJob) openDBConn(ctx context.Context) (db.GPDBConnection, error) {
 	config := fj.config
 	dsn := db.NewDataSourceName(config.DBConnection.Database, config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
 	databaseClientCerts := fj.serverConfig.GetDatabaseClientSSLConfig()
 	if databaseClientCerts != nil {
 		dsn.CustomSSLCerts(databaseClientCerts.CertFile, databaseClientCerts.KeyFile, databaseClientCerts.CAFile)
 	}
-	return db.OpenDBConn(dsn)
+	return db.OpenDBConn(ctx, dsn)
 }

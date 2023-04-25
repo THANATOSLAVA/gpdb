@@ -1,6 +1,7 @@
 package common
 
 import (
+	"context"
 	"errors"
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
@@ -20,7 +21,7 @@ type ConnectionFactory interface {
 type DefaultConnectionFactory struct{}
 
 func (factory *DefaultConnectionFactory) NewConnection(dsn *db.DataSourceName) (db.GPDBConnection, error) {
-	return db.OpenDBConn(dsn)
+	return db.OpenDBConn(context.Background(), dsn)
 }
 
 // StaticConnectionFactory doesn't create a connection
