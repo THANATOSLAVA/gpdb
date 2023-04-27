@@ -2,11 +2,14 @@ package rabbitmq_test
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/stream"
 	"io/ioutil"
+	"os"
 	"os/exec"
 	"regexp"
 	"testing"
@@ -23,6 +26,8 @@ var (
 	suiteContext, suiteCancelFunc = context.WithTimeout(context.Background(), 30*time.Minute)
 	amqpConnection                *amqp.Connection
 	streamEnvironment             *stream.Environment
+	tlsConnection                 *amqp.Connection
+	streamTlsEnvironment          *stream.Environment
 	gpssCommand                   *exec.Cmd
 	testDB                        db.GPDBConnection
 )
@@ -38,6 +43,33 @@ var _ = BeforeSuite(func() {
 	Expect(err).ShouldNot(HaveOccurred())
 	amqpConnection = conn
 
+	ca, caerr := os.ReadFile("/tmp/testca/cacert.pem")
+	if caerr != nil {
+		Fail("cacert is not found")
+	}
+
+	cert, certerr := tls.LoadX509KeyPair(
+		"/tmp/client_localhost/cert.pem",
+		"/tmp/client_localhost/key.pem")
+
+	if certerr != nil {
+		Fail("cert or key is not found")
+	}
+
+	rootCAs := x509.NewCertPool()
+	rootCAs.AppendCertsFromPEM(ca)
+
+	tlsConf := &tls.Config{
+		RootCAs:            rootCAs,
+		Certificates:       []tls.Certificate{cert},
+		ServerName:         "localhost",
+		InsecureSkipVerify: true,
+	}
+
+	tslConn, tslErr := amqp.DialTLS("amqps://gpadmin:changeme@127.0.0.1:5671/vhost_gpss", tlsConf)
+	Expect(tslErr).ShouldNot(HaveOccurred())
+	tlsConnection = tslConn
+
 	fmt.Println("amqp connect success")
 
 	env, err := stream.NewEnvironment(
@@ -45,6 +77,14 @@ var _ = BeforeSuite(func() {
 	Expect(err).ShouldNot(HaveOccurred())
 	streamEnvironment = env
 
+	tlsEnv, tlsErr := stream.NewEnvironment(stream.NewEnvironmentOptions().
+		SetUri("rabbitmq-stream+tls://gpadmin:changeme@localhost:5551/vhost_gpss").
+		IsTLS(true).
+		SetTLSConfig(tlsConf))
+	Expect(tlsErr).ShouldNot(HaveOccurred())
+	streamTlsEnvironment = tlsEnv
+
+	fmt.Println("stream connect success")
 	testDB = testutil.OpenTestDbConnection()
 	var output <-chan string
 	gpssCommand, output, err = testutil.StartDefaultGpssServer(suiteContext, testutil.EmptyFlag())
@@ -61,9 +101,14 @@ var _ = AfterSuite(func() {
 	if amqpConnection != nil {
 		_ = amqpConnection.Close()
 	}
-
+	if tlsConnection != nil {
+		_ = tlsConnection.Close()
+	}
 	if streamEnvironment != nil {
 		_ = streamEnvironment.Close()
+	}
+	if streamTlsEnvironment != nil {
+		_ = streamTlsEnvironment.Close()
 	}
 	testutil.ShutdownGpssAndSaveCoverageProfile(gpssCommand)
 	testDB.Close()

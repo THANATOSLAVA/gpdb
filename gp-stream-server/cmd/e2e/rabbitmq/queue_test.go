@@ -3,7 +3,6 @@ package rabbitmq_test
 import (
 	"context"
 	"fmt"
-	gpss "github.com/pivotal/gp-stream-server"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"time"
 
@@ -18,8 +17,11 @@ var _ = Describe("QueueTest", func() {
 		ctx        context.Context
 		cancelFunc context.CancelFunc
 		table      = "tbl_rabbitmq_queue_test"
+		tableSSL   = "tbl_rabbitmq_queue_ssl_test"
 		queue      = "test-queue"
+		queueSSL   = "test-queue-ssl"
 	)
+
 	BeforeEach(func() {
 		var err error
 		ctx, cancelFunc = context.WithTimeout(context.Background(), 1*time.Minute)
@@ -27,16 +29,23 @@ var _ = Describe("QueueTest", func() {
 		fmt.Println("start to create test queue")
 		err = testutil.RabbitMQCreateQueue(amqpConnection, queue)
 		Expect(err).ShouldNot(HaveOccurred())
+		err = testutil.RabbitMQCreateQueue(tlsConnection, queueSSL)
+		Expect(err).ShouldNot(HaveOccurred())
 		fmt.Println("create test queue success")
 
 		testhelper.AssertQueryRuns(testDB, "DROP TABLE IF EXISTS tbl_rabbitmq_queue_test;")
 		testhelper.AssertQueryRuns(testDB, "CREATE TABLE tbl_rabbitmq_queue_test(id INT, name TEXT, mobile TEXT);")
+
+		testhelper.AssertQueryRuns(testDB, "DROP TABLE IF EXISTS tbl_rabbitmq_queue_ssl_test;")
+		testhelper.AssertQueryRuns(testDB, "CREATE TABLE tbl_rabbitmq_queue_ssl_test(id INT, name TEXT, mobile TEXT);")
 	})
 
 	AfterEach(func() {
 		fmt.Println("start to delete test queue")
 		err := testutil.RabbitMQDeleteQueue(amqpConnection, queue)
 		Expect(err).To(BeNil())
+		sslerr := testutil.RabbitMQDeleteQueue(tlsConnection, queueSSL)
+		Expect(sslerr).To(BeNil())
 		fmt.Println("delete test queue success")
 		cancelFunc()
 	})
@@ -48,12 +57,58 @@ var _ = Describe("QueueTest", func() {
 
 		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_queue_simple_correct_csv.yml")
 		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
-		fmt.Println(string(output))
-		Expect(err).NotTo(HaveOccurred())
+		Expect(err).To(BeNil(), string(output))
 
 		result := make([]int, 0)
 		_ = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", table))
 		Expect(result[0]).To(Equal(count))
+	})
+
+	It("simple rabbitmq queue test with SSL", func() {
+		count := 100
+		err := testutil.RabbitMQProduceCSVToQueue(tlsConnection, queueSSL, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_queue_simple_correct_csv_with_ssl.yml")
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		Expect(err).To(BeNil(), string(output))
+
+		result := make([]int, 0)
+		_ = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", tableSSL))
+		Expect(result[0]).To(Equal(count))
+	})
+
+	It("simple rabbitmq queue test with incomplete config", func() {
+		count := 100
+		err := testutil.RabbitMQProduceCSVToQueue(tlsConnection, queue, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_queue_simple_correct_csv_with_incomplete_config.yml")
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		Expect(err).NotTo(BeNil(), string(output))
+		Expect(string(output)).To(ContainSubstring("Certificate misconfiguration"))
+	})
+
+	It("simple rabbitmq queue test server name not exist", func() {
+		count := 100
+		err := testutil.RabbitMQProduceCSVToQueue(tlsConnection, queue, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_queue_server_name_not_exist.yml")
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		Expect(err).NotTo(BeNil(), string(output))
+		Expect(string(output)).To(ContainSubstring("ServerName does not exist"))
+	})
+
+	It("simple rabbitmq queue test key file and the certificate file are reversed", func() {
+		count := 100
+		err := testutil.RabbitMQProduceCSVToQueue(tlsConnection, queue, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_queue_simple_mistake_csv_with_ssl.yml")
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		Expect(err).NotTo(BeNil(), string(output))
+		Expect(string(output)).To(ContainSubstring("Loading certfile or keyfile failed"))
 	})
 
 	It("queue load value with metadata", func() {
@@ -82,10 +137,8 @@ var _ = Describe("QueueTest", func() {
 		configFile := testutil.GetTestDataPath("end2end_rabbitmq_queue_data_meta.yml")
 
 		_, output, err := testutil.GpsscliLoad(ctx, configFile)
-		gpss.Glogger.Println(string(output))
-		Expect(err).NotTo(HaveOccurred())
+		Expect(err).To(BeNil(), string(output))
 
-		Expect(err).To(BeNil())
 		result := []struct {
 			Item_name      string
 			Item_age       int64
@@ -110,8 +163,7 @@ var _ = Describe("QueueTest", func() {
 
 		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_queue_strong_consistency.yml")
 		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
-		fmt.Println(string(output))
-		Expect(err).To(HaveOccurred())
+		Expect(err).NotTo(BeNil(), string(output))
 		Expect(output).To(ContainSubstring("consistency:strong is not supported for rabbitmq queue job"))
 	})
 })

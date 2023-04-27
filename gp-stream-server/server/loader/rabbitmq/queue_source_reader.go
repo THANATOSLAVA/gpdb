@@ -4,13 +4,14 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"time"
+
 	"github.com/greenplum-db/gp-stream-server-plugin/transformer"
 	"github.com/pivotal/gp-stream-server/plugin"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/loader/common"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	amqp "github.com/rabbitmq/amqp091-go"
-	"time"
 )
 
 var _ common.SourceReader = (*QueueSourceReader)(nil)

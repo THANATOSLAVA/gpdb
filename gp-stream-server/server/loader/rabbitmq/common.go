@@ -2,7 +2,17 @@ package rabbitmqload
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
 	"fmt"
+	"math"
+	"os"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
@@ -12,22 +22,24 @@ import (
 	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/flow"
-	"math"
-	"strconv"
-	"strings"
-	"sync"
-	"time"
 )
 
 const (
-	dataLocation             = 0
-	streamUriTemplate        = "rabbitmq-stream://%s/%s"
-	amqpUriTemplate          = "amqp://%s/%s"
-	consumerNamePropertyName = "consumer.name"
-	eofWhenIdlePropertyName  = "eof.when.idle"
-	externalTablePrefix      = "gprabbitmqload"
-	defaultEofWhenIdle       = 5000 // 5000ms
-	infiniteTime             = math.MaxInt64
+	dataLocation                     = 0
+	streamUriTemplate                = "rabbitmq-stream://%s/%s"
+	streamTLSUriTemplate             = "rabbitmq-stream+tls://%s/%s"
+	amqpUriTemplate                  = "amqp://%s/%s"
+	amqpsUriTemplate                 = "amqps://%s/%s"
+	consumerNamePropertyName         = "consumer.name"
+	eofWhenIdlePropertyName          = "eof.when.idle"
+	useSSLPropertyName               = "use.ssl"
+	sslOptionsServerNamePropertyName = "ssl_options.servername"
+	sslOptionsCacertfilePropertyName = "ssl_options.cacertfile"
+	sslOptionsCertfilePropertyName   = "ssl_options.certfile"
+	sslOptionsKeyfilePropertyName    = "ssl_options.keyfile"
+	externalTablePrefix              = "gprabbitmqload"
+	defaultEofWhenIdle               = 5000 // 5000ms
+	infiniteTime                     = math.MaxInt64
 )
 
 var (
@@ -42,6 +54,13 @@ type RabbitMQBaseJob struct {
 	info            *gpss.JobInfo
 	formatContainer format.Container
 	transformer     plugin.Transformer
+}
+
+// Three components used to represent SSL
+type SSLCertificate struct {
+	KeyFile    string
+	CertFile   string
+	CACertFile string
 }
 
 func (job *RabbitMQBaseJob) GetConfigCommonContainer() shared.ConfigCommonContainer {
@@ -159,6 +178,65 @@ func (job *RabbitMQBaseJob) getEofWhenIdle() (int64, error) {
 	}
 	eofWhenIdle, err := job.parseIntProperty(eofWhenIdlePropertyName, v)
 	return int64(eofWhenIdle), err
+}
+
+func (job *RabbitMQBaseJob) getUseSSL() (bool, error) {
+	v, ok := job.jobConfig.Properties[useSSLPropertyName]
+	if !ok {
+		return false, nil
+	}
+	useSSL, err := job.parseBoolProperty(useSSLPropertyName, v)
+	return useSSL, err
+}
+
+func (job *RabbitMQBaseJob) getServerName() (string, error) {
+	v, ok := job.jobConfig.Properties[sslOptionsServerNamePropertyName]
+	if !ok {
+		return "", errors.New("ServerName does not exist")
+	}
+	return v, nil
+}
+
+func (job *RabbitMQBaseJob) getSSLCertificate() (SSLCertificate, error) {
+	var certificate SSLCertificate
+	cacertFile, cacertFileExist := job.jobConfig.Properties[sslOptionsCacertfilePropertyName]
+	certFile, certFileExist := job.jobConfig.Properties[sslOptionsCertfilePropertyName]
+	keyFile, keyFileExist := job.jobConfig.Properties[sslOptionsKeyfilePropertyName]
+
+	if !cacertFileExist || !certFileExist || !keyFileExist {
+		return certificate, errors.New("Certificate misconfiguration")
+	}
+
+	certificate.KeyFile = keyFile
+	certificate.CertFile = certFile
+	certificate.CACertFile = cacertFile
+	return certificate, nil
+}
+
+func (job *RabbitMQBaseJob) makeTLSConf(certificate SSLCertificate) (*tls.Config, error) {
+	ca, caerr := os.ReadFile(certificate.CACertFile)
+	if caerr != nil {
+		return nil, errors.New("cacertfile not found")
+	}
+
+	cert, certerr := tls.LoadX509KeyPair(certificate.CertFile, certificate.KeyFile)
+	if certerr != nil {
+		return nil, errors.New("Loading certfile or keyfile failed")
+	}
+
+	rootCAs := x509.NewCertPool()
+	rootCAs.AppendCertsFromPEM(ca)
+	serverName, err := job.getServerName()
+	if err != nil {
+		return nil, err
+	}
+
+	tlsConf := &tls.Config{
+		RootCAs:      rootCAs,
+		Certificates: []tls.Certificate{cert},
+		ServerName:   serverName,
+	}
+	return tlsConf, nil
 }
 
 func (job *RabbitMQBaseJob) parseUris(template string, server string, vhost string) []string {

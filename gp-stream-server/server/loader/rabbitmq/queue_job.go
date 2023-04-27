@@ -1,6 +1,8 @@
 package rabbitmqload
 
 import (
+	"errors"
+
 	gpss "github.com/pivotal/gp-stream-server"
 	gc "github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/server/loader/common"
@@ -13,10 +15,15 @@ const prefetchCountPropertyName = "qos.prefetch.count"
 const consumerExclusivePropertyName = "consumer.exclusive"
 
 var queueJobSupportedProperties = map[string]struct{}{
-	prefetchCountPropertyName:     {},
-	consumerExclusivePropertyName: {},
-	consumerNamePropertyName:      {},
-	eofWhenIdlePropertyName:       {},
+	prefetchCountPropertyName:        {},
+	consumerExclusivePropertyName:    {},
+	consumerNamePropertyName:         {},
+	eofWhenIdlePropertyName:          {},
+	useSSLPropertyName:               {},
+	sslOptionsServerNamePropertyName: {},
+	sslOptionsCacertfilePropertyName: {},
+	sslOptionsCertfilePropertyName:   {},
+	sslOptionsKeyfilePropertyName:    {},
 }
 
 type QueueJob struct {
@@ -61,8 +68,34 @@ func (job *QueueJob) InitSourceReader(initOptions gpss.JobInitOptions, _ common.
 
 	job.warnUnSupportedProperties()
 
-	server := job.parseUris(amqpUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)[0]
-	conn, err := amqp.Dial(server)
+	var conn *amqp.Connection
+	useSSL, useSSLErr := job.getUseSSL()
+	if useSSLErr != nil {
+		return nil, useSSLErr
+	}
+
+	if useSSL {
+		certificate, err := job.getSSLCertificate()
+		if err == nil {
+			tlsConf, err := job.makeTLSConf(certificate)
+			if err != nil {
+				return nil, err
+			}
+
+			server := job.parseUris(amqpsUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)[0]
+			conn, err = amqp.DialTLS(server, tlsConf)
+
+			if err != nil {
+				return nil, errors.New("Connection failed")
+			}
+		} else {
+			return nil, err
+		}
+	} else {
+		server := job.parseUris(amqpUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)[0]
+		conn, err = amqp.Dial(server)
+	}
+
 	if err != nil {
 		return
 	}

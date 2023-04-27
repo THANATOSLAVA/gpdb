@@ -2,6 +2,11 @@ package rabbitmqload
 
 import (
 	"errors"
+
+	"strconv"
+	"sync/atomic"
+	"time"
+
 	gpss "github.com/pivotal/gp-stream-server"
 	gc "github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
@@ -10,9 +15,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/amqp"
 	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/stream"
-	"strconv"
-	"sync/atomic"
-	"time"
 )
 
 var _ common.Job = (*StreamJob)(nil)
@@ -30,11 +32,16 @@ const (
 )
 
 var streamJobSupportedProperties = map[string]struct{}{
-	tcpNoDelayPropertyName:     {},
-	tcpReadBufferPropertyName:  {},
-	tcpWriteBufferPropertyName: {},
-	consumerNamePropertyName:   {},
-	eofWhenIdlePropertyName:    {},
+	tcpNoDelayPropertyName:           {},
+	tcpReadBufferPropertyName:        {},
+	tcpWriteBufferPropertyName:       {},
+	consumerNamePropertyName:         {},
+	eofWhenIdlePropertyName:          {},
+	useSSLPropertyName:               {},
+	sslOptionsServerNamePropertyName: {},
+	sslOptionsCacertfilePropertyName: {},
+	sslOptionsCertfilePropertyName:   {},
+	sslOptionsKeyfilePropertyName:    {},
 }
 
 func NewStreamJob(options *common.JobOptions) (job *common.BatchedJob, err error) {
@@ -83,8 +90,30 @@ func (job *StreamJob) InitSourceReader(initOptions gpss.JobInitOptions, offsetHi
 		return nil, err
 	}
 
-	brokers := job.parseUris(streamUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)
-	options := stream.NewEnvironmentOptions().SetUris(brokers)
+	var options *stream.EnvironmentOptions
+	useSSL, err := job.getUseSSL()
+	if err != nil {
+		return nil, err
+	}
+
+	if useSSL {
+		certificate, err := job.getSSLCertificate()
+		if err == nil {
+			tlsConf, err := job.makeTLSConf(certificate)
+			if err != nil {
+				return nil, err
+			}
+
+			brokers := job.parseUris(streamTLSUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)
+			options = stream.NewEnvironmentOptions().SetUris(brokers).IsTLS(true).SetTLSConfig(tlsConf)
+		} else {
+			return nil, err
+		}
+	} else {
+		brokers := job.parseUris(streamUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)
+		options = stream.NewEnvironmentOptions().SetUris(brokers)
+	}
+
 	if err = job.applyProperties(options); err != nil {
 		return nil, err
 	}

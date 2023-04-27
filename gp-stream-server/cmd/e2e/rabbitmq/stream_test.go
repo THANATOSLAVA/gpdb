@@ -20,7 +20,9 @@ var _ = Describe("StreamTest", func() {
 		ctx        context.Context
 		cancelFunc context.CancelFunc
 		table      = "tbl_rabbitmq_stream_test"
+		tableSSL   = "tbl_rabbitmq_stream_ssl_test"
 		stream     = "test-stream"
+		streamSSL  = "test-stream-ssl"
 	)
 	BeforeEach(func() {
 		var err error
@@ -29,21 +31,29 @@ var _ = Describe("StreamTest", func() {
 		fmt.Println("start to create test stream")
 		err = testutil.RabbitMQCreateStream(streamEnvironment, stream)
 		Expect(err).ShouldNot(HaveOccurred())
+		err = testutil.RabbitMQCreateStream(streamTlsEnvironment, streamSSL)
+		Expect(err).ShouldNot(HaveOccurred())
 		fmt.Println("create test stream success")
 
 		testhelper.AssertQueryRuns(testDB, "DROP TABLE IF EXISTS tbl_rabbitmq_stream_test;")
 		testhelper.AssertQueryRuns(testDB, "CREATE TABLE tbl_rabbitmq_stream_test(id INT, name TEXT, mobile TEXT);")
+		testhelper.AssertQueryRuns(testDB, "DROP TABLE IF EXISTS tbl_rabbitmq_stream_ssl_test;")
+		testhelper.AssertQueryRuns(testDB, "CREATE TABLE tbl_rabbitmq_stream_ssl_test(id INT, name TEXT, mobile TEXT);")
 	})
 
 	AfterEach(func() {
 		fmt.Println("start to delete test stream")
 		err := testutil.RabbitMQDeleteStream(streamEnvironment, stream)
 		Expect(err).NotTo(HaveOccurred())
+
+		sslerr := testutil.RabbitMQDeleteStream(streamTlsEnvironment, streamSSL)
+		Expect(sslerr).NotTo(HaveOccurred())
 		fmt.Println("delete test stream success")
 		stopAllJobs(ctx)
 		removeAllJobs(ctx)
 		cancelFunc()
 		streamEnvironment.Close()
+		streamTlsEnvironment.Close()
 	})
 
 	It("simple rabbitmq stream test", func() {
@@ -54,8 +64,7 @@ var _ = Describe("StreamTest", func() {
 		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_simple_correct_csv.yml")
 
 		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
-		gpss.Glogger.Println(string(output))
-		Expect(err).NotTo(HaveOccurred())
+		Expect(err).To(BeNil(), string(output))
 
 		result := make([]int, 0)
 		_ = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", table))
@@ -78,6 +87,57 @@ var _ = Describe("StreamTest", func() {
 		Expect(result[0]).To(Equal(count))
 	})
 
+	It("simple rabbitmq stream test with SSL", func() {
+		count := 100
+		err := testutil.RabbitMQProduceCSVToStream(streamTlsEnvironment, streamSSL, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_simple_correct_csv_with_ssl.yml")
+
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		Expect(err).To(BeNil(), string(output))
+
+		result := make([]int, 0)
+		_ = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", tableSSL))
+		Expect(result[0]).To(Equal(count))
+	})
+
+	It("simple rabbitmq stream test with incomplete config", func() {
+		count := 100
+		err := testutil.RabbitMQProduceCSVToStream(streamTlsEnvironment, streamSSL, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_simple_correct_csv_with_incomplete_config.yml")
+
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		Expect(err).NotTo(BeNil(), string(output))
+		Expect(string(output)).To(ContainSubstring("Certificate misconfiguration"))
+	})
+
+	It("simple rabbitmq stream test server name not exist", func() {
+		count := 100
+		err := testutil.RabbitMQProduceCSVToStream(streamTlsEnvironment, streamSSL, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_server_name_not_exist.yml")
+
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		Expect(err).NotTo(BeNil(), string(output))
+		Expect(string(output)).To(ContainSubstring("ServerName does not exist"))
+	})
+
+	It("simple rabbitmq stream test key file and the certificate file are reversed", func() {
+		count := 100
+		err := testutil.RabbitMQProduceCSVToStream(streamTlsEnvironment, streamSSL, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_simple_mistake_csv_with_ssl.yml")
+
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		Expect(err).NotTo(BeNil(), string(output))
+		Expect(string(output)).To(ContainSubstring("Loading certfile or keyfile failed"))
+	})
+
 	It("stream load value with metadata", func() {
 		count := 101
 		producer, err := streamEnvironment.NewProducer(stream, nil)
@@ -95,10 +155,8 @@ var _ = Describe("StreamTest", func() {
 		configFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_data_meta.yml")
 
 		_, output, err := testutil.GpsscliLoad(ctx, configFile)
-		gpss.Glogger.Println(string(output))
-		Expect(err).NotTo(HaveOccurred())
+		Expect(err).To(BeNil(), string(output))
 
-		Expect(err).NotTo(HaveOccurred())
 		result := []struct {
 			Item_name     string
 			Item_age      int64
@@ -138,8 +196,7 @@ var _ = Describe("StreamTest", func() {
 		configFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_offset.yml")
 
 		_, output, err := testutil.GpsscliLoad(ctx, configFile)
-		gpss.Glogger.Println(string(output))
-		Expect(err).NotTo(HaveOccurred())
+		Expect(err).To(BeNil(), string(output))
 
 		result := []struct {
 			Item_name     string
@@ -190,9 +247,7 @@ var _ = Describe("StreamTest", func() {
 		cmdarg = testutil.WithShow(cmdarg)
 		cmdarg = testutil.WithForceResetEarliest(cmdarg)
 		output, err := testutil.RunCliLoad(ctx, cmdarg)
-
-		gpss.Glogger.Println(string(output))
-		Expect(err).NotTo(HaveOccurred())
+		Expect(err).To(BeNil(), string(output))
 
 		result := []struct {
 			Item_name     string
@@ -287,8 +342,7 @@ var _ = Describe("StreamTest", func() {
 			cmdarg = testutil.EmptyFlag()
 			cmdarg = testutil.WithArgument(cmdarg, jobid)
 			output, err = testutil.RunCliStart(ctx, cmdarg)
-			fmt.Println(string(output))
-			Expect(err).NotTo(HaveOccurred())
+			Expect(err).To(BeNil(), string(output))
 		}()
 
 		time.Sleep(500 * time.Millisecond)
@@ -315,14 +369,12 @@ var _ = Describe("StreamTest", func() {
 		cmdarg = testutil.WithArgument(cmdarg, jobid)
 		cmdarg = testutil.WithQeof(cmdarg)
 		output, err = testutil.RunCliStart(ctx, cmdarg)
-		fmt.Println(string(output))
-		Expect(err).NotTo(HaveOccurred())
+		Expect(err).To(BeNil(), string(output))
 
 		cmdarg = testutil.EmptyFlag()
 		cmdarg = testutil.WithArgument(cmdarg, jobid)
 		output, err = testutil.RunCliWait(ctx, cmdarg)
-		fmt.Println(string(output))
-		Expect(err).NotTo(HaveOccurred())
+		Expect(err).To(BeNil(), string(output))
 
 		result := []struct {
 			Item_name     string
@@ -330,6 +382,7 @@ var _ = Describe("StreamTest", func() {
 			Stream        string
 			Stream_offset int64
 		}{}
+
 		err = testDB.Select(&result, "SELECT * from tbl_text_int_bigint order by item_age;")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(len(result)).To(Equal(100))
