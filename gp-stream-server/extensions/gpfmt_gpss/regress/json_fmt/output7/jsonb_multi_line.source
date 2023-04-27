@@ -20,3 +20,80 @@ SELECT * FROM tbl_ext_json;
  {"a": 2, "b": "abc", "c": {"d": 3}}
 (3 rows)
 
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_json_with_GBK;
+CREATE READABLE EXTERNAL TABLE tbl_ext_json_with_GBK (
+  value jsonb)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/json_multi_line_with_GBK.tbl'
+)
+FORMAT 'CUSTOM' (formatter='json_in')
+ENCODING='GBK';
+\d tbl_ext_json_with_GBK;
+         Foreign table "public.tbl_ext_json_with_gbk"
+ Column | Type  | Collation | Nullable | Default | FDW options 
+--------+-------+-----------+----------+---------+-------------
+ value  | jsonb |           |          |         | 
+FDW options: (formatter 'json_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/json_multi_line_with_GBK.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+
+SELECT * FROM tbl_ext_json_with_GBK;
+                value                
+-------------------------------------
+ {"a": 0, "b": "abc", "c": {"d": 1}}
+ {"a": 1, "b": "abc", "c": {"d": 2}}
+ {"a": 2, "b": "abc", "c": {"d": 3}}
+(3 rows)
+
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_json_with_compatible_encoding;
+CREATE READABLE EXTERNAL TABLE tbl_ext_json_with_compatible_encoding (
+  value jsonb)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/json_multi_line_with_GBK.tbl'
+)
+FORMAT 'CUSTOM' (formatter='json_in')
+ENCODING='UTF8';
+\d tbl_ext_json_with_compatible_encoding;
+ Foreign table "public.tbl_ext_json_with_compatible_encoding"
+ Column | Type  | Collation | Nullable | Default | FDW options 
+--------+-------+-----------+----------+---------+-------------
+ value  | jsonb |           |          |         | 
+FDW options: (formatter 'json_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/json_multi_line_with_GBK.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM tbl_ext_json_with_compatible_encoding;
+                value                
+-------------------------------------
+ {"a": 0, "b": "abc", "c": {"d": 1}}
+ {"a": 1, "b": "abc", "c": {"d": 2}}
+ {"a": 2, "b": "abc", "c": {"d": 3}}
+(3 rows)
+
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_json_with_GBK_non_ascii;
+CREATE READABLE EXTERNAL TABLE tbl_ext_json_with_GBK_non_ascii (
+  value jsonb)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/json_multi_line_with_GBK_non_ascii.tbl'
+)
+FORMAT 'CUSTOM' (formatter='json_in')
+ENCODING='GBK';
+\d tbl_ext_json_with_GBK_non_ascii;
+    Foreign table "public.tbl_ext_json_with_gbk_non_ascii"
+ Column | Type  | Collation | Nullable | Default | FDW options 
+--------+-------+-----------+----------+---------+-------------
+ value  | jsonb |           |          |         | 
+FDW options: (formatter 'json_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/json_multi_line_with_GBK_non_ascii.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+
+SELECT * FROM tbl_ext_json_with_GBK_non_ascii;
+       value        
+--------------------
+ {"一二": "一二三"}
+(1 row)
+
+DROP EXTERNAL TABLE IF EXISTS tbl_ext_json_with_wrong_encoding;
+NOTICE:  foreign table "tbl_ext_json_with_wrong_encoding" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE tbl_ext_json_with_wrong_encoding (
+  value jsonb)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/json_multi_line_with_GBK.tbl'
+)
+FORMAT 'CUSTOM' (formatter='json_in')
+ENCODING='GKB';
+ERROR:  GKB is not a valid encoding name

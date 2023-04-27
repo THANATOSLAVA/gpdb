@@ -68,28 +68,28 @@ resources:
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: server/published/gpdb6/server-rc-(.*)-ubuntu18.04_x86_64.tar.gz
 - name: container_registry_gitenv
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-gitenv
     username: _json_key
     tag: latest
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_centos7
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-centos7
     username: _json_key
     tag: latest
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_rhel8
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-rhel8
     username: _json_key
     tag: latest
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_rhel8_abi
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-rhel8-abi
     username: _json_key
@@ -103,56 +103,56 @@ resources:
     tag: latest
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_photon3
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-photon3
     username: _json_key
     tag: latest
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_centos6
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-centos6
     username: _json_key
     tag: latest
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_centos6_abi
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-centos6-abi
     username: _json_key
     tag: latest
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_centos7_abi
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-centos7-abi
     username: _json_key
     tag: latest
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_photon3_abi
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-photon3-abi
     username: _json_key
     tag: latest
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_oel7
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-oel7
     username: _json_key
     tag: latest
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_ubuntu18
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18
     username: _json_key
     tag: latest
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: container_registry_ubuntu18_abi
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18-abi
     username: _json_key
@@ -269,6 +269,8 @@ jobs:
         - name: gpss_src_output_gpdb5
           path: gpss_src
         params:
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
             GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
     - task: test_gpss_gpdb6
       image: image_output
@@ -278,6 +280,8 @@ jobs:
         - name: gpss_src_output_gpdb6
           path: gpss_src
         params:
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
     - task: test_gpkafka_gpdb5
       image: image_output
@@ -415,6 +419,8 @@ jobs:
         - name: gpss_src_output_gpdb7
           path: gpss_src
         params:
+          S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+          S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
     - task: test_gpkafka_gpdb7
       image: image_output

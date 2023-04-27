@@ -23,5 +23,5 @@ RUN cd /root/go/src/github.com/onsi/ginkgo && git checkout v1.16.3
 RUN cd /root/go/src/github.com/onsi/ginkgo/ginkgo &&  GO111MODULE=off GOBIN=/root/go/bin /usr/local/go/bin/go install
 RUN cp /root/go/bin/ginkgo /usr/local/go/bin
 # Download the golangci-lint
-ADD https://github.com/golangci/golangci-lint/releases/download/v1.27.0/golangci-lint-1.27.0-linux-amd64.tar.gz /
-RUN tar -C /usr/local/go/bin -xzf /golangci-lint-1.27.0-linux-amd64.tar.gz golangci-lint-1.27.0-linux-amd64/golangci-lint --strip-components 1
+ADD https://github.com/golangci/golangci-lint/releases/download/v1.52.2/golangci-lint-1.52.2-linux-amd64.tar.gz /
+RUN tar -C /usr/local/go/bin -xzf /golangci-lint-1.52.2-linux-amd64.tar.gz golangci-lint-1.52.2-linux-amd64/golangci-lint --strip-components 1

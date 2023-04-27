@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/ioutil"
 	"math/rand"
+	"regexp"
 
 	"github.com/elodina/go-avro"
 	. "github.com/onsi/ginkgo"
@@ -167,7 +168,9 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			WriteToTopicWithKey([]string{genRandomString()}, []string{"&aaa&|||&aaa@&&*\n&bbb&|||&bbb@*\n&"}, source.Brokers, source.Topic, 0, 0)
 			s, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(s).To(ContainSubstring("invalid input syntax for integer: \"aaa\""))
+			m, err := regexp.MatchString("invalid input syntax for .*integer: \"aaa\"", s)
+			Expect(m).To(BeTrue())
+			Expect(err).To(Succeed())
 		})
 
 		It("load multi line delimited using key and value, should be error", func() {
@@ -335,7 +338,9 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			WriteToTopic([]string{"&aaa&|||&aaa@&&*\n&bbb&|||&bbb@*\n&"}, source.Brokers, source.Topic, 0, 0)
 			s, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(s).To(ContainSubstring("invalid input syntax for integer: \"aaa\""))
+			m, err := regexp.MatchString("invalid input syntax for .*integer: \"aaa\"", s)
+			Expect(m).To(BeTrue())
+			Expect(err).To(Succeed())
 		})
 
 		It("load json using value", func() {

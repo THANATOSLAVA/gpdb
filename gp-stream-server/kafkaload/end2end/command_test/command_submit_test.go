@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"regexp"
 	"time"
 
 	"github.com/pivotal/gp-stream-server/cmd"
@@ -156,7 +157,10 @@ var _ = Describe("gpsscli submit job tests", func() {
 			stopJobWithMessage(expectedJobName)
 			flag := testutil.WithArgument(testutil.EmptyFlag(), expectedJobName)
 			msg, _ := testutil.RunCliWait(context.Background(), flag)
-			Expect(string(msg)).To(ContainSubstring(`pq: invalid input syntax for integer: "test string1"`))
+			expr := "invalid input syntax for .*integer: \"test string1\""
+			ok := regexp.MustCompile(expr).Match(msg)
+			Expect(ok).To(BeTrue())
+
 			//remove the job
 			removeJob(expectedJobName)
 		})
@@ -212,7 +216,9 @@ var _ = Describe("gpsscli submit job tests", func() {
 			flag := testutil.WithArgument(testutil.EmptyFlag(), expectedJobName)
 			stopMsg, err := testutil.RunCliWait(context.Background(), flag)
 			Expect(err).NotTo(BeNil())
-			Expect(string(stopMsg)).To(ContainSubstring(`pq: invalid input syntax for integer: "test string1"`))
+			expr := "invalid input syntax for .*integer: \"test string1\""
+			ok := regexp.MustCompile(expr).Match(stopMsg)
+			Expect(ok).To(BeTrue())
 
 			//remove the job
 			removeJob(expectedJobName)

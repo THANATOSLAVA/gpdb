@@ -706,7 +706,9 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 				err = testdb.Select(&msg, fmt.Sprintf("SELECT gpss_expression_error from %s;", backup))
 				Expect(err).To(BeNil())
 				Expect(len(msg)).To(Equal(bad))
-				Expect(msg[0]).To(Equal(`invalid input syntax for integer: "aaa"`))
+				m, err := regexp.MatchString("invalid input syntax for .*integer: \"aaa\"", msg[0])
+				Expect(m).To(BeTrue())
+				Expect(err).To(Succeed())
 			} else {
 				count = count[:0]
 				err = testdb.Select(&count, fmt.Sprintf("SELECT count(*) from %s;", backup))
@@ -764,7 +766,9 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 				err = testdb.Select(&msg, fmt.Sprintf("SELECT gpss_expression_error from %s;", backup))
 				Expect(err).To(BeNil())
 				Expect(len(msg)).To(Equal(bad))
-				Expect(msg[0]).To(Equal(`invalid input syntax for integer: "aaa"`))
+				m, err := regexp.MatchString("invalid input syntax for .*integer: \"aaa\"", msg[0])
+				Expect(m).To(BeTrue())
+				Expect(err).To(Succeed())
 			} else {
 				count = count[:0]
 				err = testdb.Select(&count, fmt.Sprintf("SELECT count(*) from %s;", backup))

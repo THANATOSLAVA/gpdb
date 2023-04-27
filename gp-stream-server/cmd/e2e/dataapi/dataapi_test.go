@@ -520,7 +520,15 @@ var _ = Describe("gpss data API end2end test", func() {
 			time.Sleep(3 * time.Second)
 			// check connection number
 			result := make([]int, 0)
-			err = testdb.Select(&result, "SELECT COUNT(*) FROM pg_stat_activity;")
+			var sql string
+			version, err := testdb.GetGPDBVersion()
+			Expect(err).To(BeNil())
+			if version.Major >= 6 {
+				sql = "SELECT COUNT(*) FROM pg_stat_activity WHERE state = 'active';"
+			} else {
+				sql = "SELECT COUNT(*) FROM pg_stat_activity;"
+			}
+			err = testdb.Select(&result, sql)
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(1))
 			result = result[:0]

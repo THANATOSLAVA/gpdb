@@ -3,6 +3,7 @@ package kafkaload_test
 import (
 	"context"
 	"fmt"
+	"regexp"
 
 	. "github.com/onsi/ginkgo"
 	"github.com/onsi/ginkgo/extensions/table"
@@ -308,7 +309,9 @@ var _ = Describe("kafka load with multiple outputs", func() {
 					err = testdb.Select(&msg, fmt.Sprintf("SELECT gpss_expression_error from %s;", backup))
 					Expect(err).To(BeNil())
 					Expect(len(msg)).To(Equal(bad))
-					Expect(msg[0]).To(Equal(`invalid input syntax for integer: "aaa"`))
+					expr := "invalid input syntax for .*integer: \"aaa\""
+					ok := regexp.MustCompile(expr).Match([]byte(msg[0]))
+					Expect(ok).To(BeTrue())
 				} else {
 					count = count[:0]
 					err = testdb.Select(&count, fmt.Sprintf("SELECT count(*) from %s;", backup))

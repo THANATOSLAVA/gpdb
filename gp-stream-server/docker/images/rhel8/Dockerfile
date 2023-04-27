@@ -13,6 +13,9 @@ RUN useradd -rm -d /home/gpadmin -s /bin/bash -g root -G wheel -p "" -u 1000 gpa
 COPY --from=gpss-build /opt/cmake-3.17.2 /opt/cmake-3.17.2
 ENV PATH="/opt/cmake-3.17.2/bin:${PATH}"
 
+# Add python3 link
+RUN ln -s /opt/python-3.9.13/bin/python3.9 /usr/bin/python3
+
 # Install go
 RUN rm -rf /usr/local/go
 COPY --from=gpss-build /usr/local/go /usr/local/go

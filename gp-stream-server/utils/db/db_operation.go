@@ -496,7 +496,30 @@ func (conn *GPDBConnectionImpl) ListTable(schemaName string) ([]TableInfo, error
 		schemaName = "public"
 	}
 
-	sql := `
+	sql := ""
+	gpdbVer, err := conn.GetGPDBVersion()
+	if err != nil {
+		return nil, err
+	}
+	if gpdbVer.Major >= 7 {
+		sql = `
+		SELECT c.relname as Name,
+		CASE c.relkind
+			WHEN 'r' THEN 'table'
+			WHEN 'v' THEN 'view'
+			WHEN 'i' THEN 'index'
+			WHEN 'S' THEN 'sequence'
+			WHEN 's' THEN 'special'
+		END as Type
+		FROM pg_catalog.pg_class c
+		LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+		WHERE c.relkind IN ('r','')
+			AND c.relam IN (2, 3434, 3435, null)
+			AND n.nspname = $1;
+	`
+
+	} else {
+		sql = `
 		SELECT c.relname as Name,
 		CASE c.relkind
 			WHEN 'r' THEN 'table'
@@ -511,9 +534,10 @@ func (conn *GPDBConnectionImpl) ListTable(schemaName string) ([]TableInfo, error
 			AND c.relstorage IN ('h', 'a', 'c', '')
 			AND n.nspname = $1;
 	`
+	}
 
 	tables := []TableInfo{}
-	err := conn.Select(&tables, sql, schemaName)
+	err = conn.Select(&tables, sql, schemaName)
 	return tables, err
 }
 

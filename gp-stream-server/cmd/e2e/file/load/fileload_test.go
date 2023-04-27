@@ -654,7 +654,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).To(BeNil())
 
 			output, _ := loader.Wait(ctx)
-			Expect(output).To(testutil.MatchPattern("integer division or modulo by zero"))
+			Expect(output).To(testutil.MatchPattern("division .*by zero"))
 
 			data := make([]struct {
 				C1 interface{}

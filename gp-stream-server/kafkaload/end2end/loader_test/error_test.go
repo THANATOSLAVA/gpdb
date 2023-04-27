@@ -2,6 +2,7 @@ package load
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	. "github.com/onsi/ginkgo"
@@ -174,7 +175,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 
 		It("gpkafkaload should error out if there's invalid data and the error limit is 0", func() {
 			message := "1, 'AAA'"
-			errorMesage := "invalid input syntax for integer"
+			errorMesage := "invalid input syntax for .*integer"
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_int_int(c1 INT, c2 INT);")
 
 			configFile := GetConfigPath("end2end_test_invalid_data_no_errorlimit.yml")
@@ -182,7 +183,9 @@ var _ = Describe("kafkloader end to end error test", func() {
 			KafkaWriteMessages([]string{message}, config)
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			Expect(output).To(ContainSubstring(errorMesage))
+			m, err := regexp.MatchString(errorMesage, output)
+			Expect(m).To(BeTrue())
+			Expect(err).To(Succeed())
 		})
 
 		It("gpkafkaload should proceed when the number of invalid data is less than error_limit", func() {
