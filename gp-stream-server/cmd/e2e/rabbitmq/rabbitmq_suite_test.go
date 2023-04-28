@@ -94,7 +94,6 @@ var _ = BeforeSuite(func() {
 		}
 	}()
 	Expect(err).NotTo(HaveOccurred())
-	// ignore the output, TODO should use another func StartGpssServerWithoutOutput
 })
 
 var _ = AfterSuite(func() {

@@ -2,7 +2,6 @@ package end2endcli
 
 import (
 	"fmt"
-	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"os"
 	"os/exec"
 	"strings"
@@ -126,9 +125,10 @@ var _ = Describe("cli command test", func() {
 			output, _ := command.CombinedOutput()
 			Expect(string(output)).To(ContainSubstring("open xx: no such file or directory"))
 
-			timestamp := operating.System.Now().Format(gpss.DateTimeStampForLogger[:8])
-			fileNamePrefix := "gpsscli_" + timestamp
-			Expect(testutil.HasFileWithPrefix(gpsscliLogDir, fileNamePrefix)).To(BeTrue())
+			timestamp := operating.System.Now().Format(gpss.DateFormat)
+			filename := fmt.Sprintf("%sgpsscli_%s.log", gpsscliLogDir, timestamp)
+			_, err = os.Stat(filename)
+			Expect(err).Should(BeNil())
 		})
 	})
 })

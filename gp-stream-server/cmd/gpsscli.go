@@ -103,6 +103,7 @@ func initGpsscliLogger(backendLevel, frontendLevel string) {
 		FrontendLevel:          frontendLevel,
 		EnableFrontendCSVLog:   csvLog,
 		EnableFrontendLogColor: enableLogColor,
+		DatetimeSuffixFormat:   gpss.DateFormat,
 	}
 	gpsscliLogger, err := services.NewLogger(logOption)
 	checkErrAndLogExit(err, "initGpsscliLogger failed")

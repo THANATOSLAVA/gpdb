@@ -227,13 +227,13 @@ func TestRotateByTimePolicy(t *testing.T) {
 
 	// simulate time moving forward
 	go func() {
-		ticker := time.NewTicker(time.Millisecond * 100)
+		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
 		for {
 			select {
 			case <-ticker.C:
 				mu.Lock()
-				now = now.Add(time.Millisecond * 100)
+				now = now.Add(time.Second)
 				mu.Unlock()
 			case <-ctx.Done():
 				return
@@ -260,7 +260,7 @@ func TestRotateByTimePolicy(t *testing.T) {
 			t.Logf("log file:%s does not exist!", log)
 		} else {
 			count++
-			os.Remove(log)
+			//os.Remove(log)
 		}
 	}
 	assert.True(t, count == 3)

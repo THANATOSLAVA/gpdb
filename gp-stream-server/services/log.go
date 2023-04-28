@@ -357,6 +357,7 @@ type LoggerOption struct {
 	EnableFrontendCSVLog   bool   // when false, frontend log use prettyFormatter formatter
 	EnableFrontendLogColor bool   // When use prettyFormatter, enable log color
 	RotatePolicy           string
+	DatetimeSuffixFormat   string
 
 	disableRotate bool // internal use for test, disable rotate when not needed
 }
@@ -377,7 +378,10 @@ func NewLogger(option *LoggerOption) (_ gpss.Logger, err error) {
 		return nil, err
 	}
 
-	datetimeSuffix := gpss.DateTimeStampForLogger
+	datetimeSuffix := option.DatetimeSuffixFormat
+	if datetimeSuffix == "" {
+		datetimeSuffix = gpss.DateTimeStampForLogger
+	}
 	fd, created := createLogFile(option.ProgramName, option.Dir, datetimeSuffix)
 	logger := &RotatableLogger{
 		Logger:           logrus.New(),
