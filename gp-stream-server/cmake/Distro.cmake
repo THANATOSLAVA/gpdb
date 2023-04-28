@@ -2,6 +2,9 @@
 # can be identified:
 # - centos6
 # - centos7
+# - centos8
+# - rocky8
+# - photon3
 # - unbuntu18
 include_guard()
 
@@ -16,14 +19,19 @@ if(NOT DISTRO_NAME)
         string(REGEX MATCH "Red Hat Enterprise Linux.*release 8.*" matched_rhel8 "${rh_release}")
         string(REGEX MATCH "Red Hat Enterprise Linux.*release 7.*" matched_rhel7 "${rh_release}")
         string(REGEX MATCH "CentOS Linux release 8.*" matched_centos8 "${rh_release}")
+        string(REGEX MATCH "Rocky Linux release 8.*" matched_rocky8 "${rh_release}")
         if (matched6)
             set(DISTRO_NAME centos6)
         elseif(matched7 OR matched_rhel7)
             set(DISTRO_NAME centos7)
         elseif(matched_rhel8 OR matched_centos8)
             set(DISTRO_NAME centos8)
+        elseif(matched_rocky8)
+            set(DISTRO_NAME rocky8)
         endif()
-    elseif(EXISTS "/etc/os-release")
+    endif()
+    
+    if(EXISTS "/etc/os-release")
         file(READ /etc/os-release os_release)
         string(REGEX MATCH "ID=ubuntu" isubuntu "${os_release}")
         string(REGEX MATCH "VERSION_ID=\"18.04\"" matched1804 "${os_release}")
@@ -35,6 +43,12 @@ if(NOT DISTRO_NAME)
         string(REGEX MATCH "VERSION_ID=3.0" matched30 "${os_release}")
         if (isphoton AND matched30)
             SET(DISTRO_NAME photon3)
+        endif()
+
+        string(REGEX MATCH "ID=\"ol\"" isol "${os_release}")
+        string(REGEX MATCH "VERSION_ID=\"8.7\"" matched87 "${os_release}")
+        if (isol AND matched87)
+            SET(DISTRO_NAME oel8)
         endif()
     endif()
 endif()

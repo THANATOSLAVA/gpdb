@@ -38,6 +38,10 @@ DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_lines_key_value_for_key_wi
 NOTICE:  table "custom_fixedwidth_multi_lines_key_value_for_key_with_GBK" does not exist, skipping
 DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_lines_key_value_for_value_with_GBK;
 NOTICE:  table "custom_fixedwidth_multi_lines_key_value_for_value_with_GBK" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_key_value_for_binary;
+NOTICE:  table "custom_key_value_for_binary" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_multi_lines_key_value_for_binary;
+NOTICE:  table "custom_multi_lines_key_value_for_binary" does not exist, skipping
 -- Test both key and value are parsed by the custom formatter
 CREATE EXTERNAL TABLE custom_formatter_key_value(c1 text, c2 text)
 LOCATION ('file://@hostname@@abs_srcdir@/data/simple.tbl')
@@ -566,5 +570,146 @@ SELECT * FROM custom_fixedwidth_multi_lines_key_value_for_value_with_GBK;
  123456654321 | 一二三四五六
  123456654321 | 一二三四五六
  123456654321 | 一二三四五六
+(10 rows)
+
+-- Test key and value pair for binary data
+CREATE EXTERNAL TABLE custom_key_value_for_binary(k bytea,v bytea)
+LOCATION ('file://@hostname@@abs_srcdir@/data/key_value_binary.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="1", key_func_name="binary_in",
+        value_columns="1", value_func_name="binary_in");
+\d custom_key_value_for_binary
+      Foreign table "public.custom_key_value_for_binary"
+ Column | Type  | Collation | Nullable | Default | FDW options 
+--------+-------+-----------+----------+---------+-------------
+ k      | bytea |           |          |         | 
+ v      | bytea |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'binary_in', value_columns '1', value_func_name 'binary_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/key_value_binary.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM custom_key_value_for_binary;
+   k    |   v    
+--------+--------
+ \x3101 | \x3101
+(1 row)
+
+-- Test multi lines key and value pair for binary data
+CREATE EXTERNAL TABLE custom_multi_lines_key_value_for_binary(k bytea,v bytea)
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_lines_key_value_binary.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="1", key_func_name="binary_in",
+        value_columns="1", value_func_name="binary_in");
+\d custom_multi_lines_key_value_for_binary
+Foreign table "public.custom_multi_lines_key_value_for_binary"
+ Column | Type  | Collation | Nullable | Default | FDW options 
+--------+-------+-----------+----------+---------+-------------
+ k      | bytea |           |          |         | 
+ v      | bytea |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'binary_in', value_columns '1', value_func_name 'binary_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_lines_key_value_binary.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM custom_multi_lines_key_value_for_binary;
+   k    |   v    
+--------+--------
+ \x3001 | \x3001
+ \x3101 | \x3101
+ \x3201 | \x3201
+ \x3301 | \x3301
+ \x3401 | \x3401
+ \x3501 | \x3501
+ \x3601 | \x3601
+ \x3701 | \x3701
+ \x3801 | \x3801
+ \x3901 | \x3901
+(10 rows)
+
+-- Test key value for delimiter
+CREATE READABLE EXTERNAL TABLE custom_key_value_for_delimiter (
+ k1 smallint, k2 float8, k3 text, v1 smallint, v2 float8, v3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/key_value_delimited.tbl'
+)
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="3",
+        key_delimiter=";", key_func_name="delimited_in",
+        value_columns="3", value_delimiter=";", value_func_name="delimited_in");
+\d custom_key_value_for_delimiter
+          Foreign table "public.custom_key_value_for_delimiter"
+ Column |       Type       | Collation | Nullable | Default | FDW options 
+--------+------------------+-----------+----------+---------+-------------
+ k1     | smallint         |           |          |         | 
+ k2     | double precision |           |          |         | 
+ k3     | text             |           |          |         | 
+ v1     | smallint         |           |          |         | 
+ v2     | double precision |           |          |         | 
+ v3     | text             |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '3', key_delimiter ';', key_func_name 'delimited_in', value_columns '3', value_delimiter ';', value_func_name 'delimited_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/key_value_delimited.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM custom_key_value_for_delimiter;
+ k1 |  k2  |   k3    | v1 |  v2  |  v3   
+----+------+---------+----+------+-------
+  1 | 3.14 | message |  0 | 2.71 | Hello
+(1 row)
+
+-- Test key value for delimiter with GBK
+CREATE READABLE EXTERNAL TABLE custom_key_value_for_delimiter_with_GBK (
+ k1 smallint, k2 float8, k3 text, v1 smallint, v2 float8, v3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/key_value_delimited_with_GBK.tbl'
+)
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="3",
+        key_delimiter=";", key_func_name="delimited_in",
+        value_columns="3", value_delimiter=";", value_func_name="delimited_in")
+ENCODING='GBK';
+\d custom_key_value_for_delimiter_with_GBK
+      Foreign table "public.custom_key_value_for_delimiter_with_gbk"
+ Column |       Type       | Collation | Nullable | Default | FDW options 
+--------+------------------+-----------+----------+---------+-------------
+ k1     | smallint         |           |          |         | 
+ k2     | double precision |           |          |         | 
+ k3     | text             |           |          |         | 
+ v1     | smallint         |           |          |         | 
+ v2     | double precision |           |          |         | 
+ v3     | text             |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '3', key_delimiter ';', key_func_name 'delimited_in', value_columns '3', value_delimiter ';', value_func_name 'delimited_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/key_value_delimited_with_GBK.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+
+SELECT * FROM custom_key_value_for_delimiter_with_GBK;
+ k1 |  k2  |  k3  | v1 |  v2  |  v3  
+----+------+------+----+------+------
+  1 | 3.14 | 你好 |  0 | 2.71 | 世界
+(1 row)
+
+-- Test multi lines key value for delimiter with GBK
+CREATE READABLE EXTERNAL TABLE custom_multi_lines_key_value_for_delimiter_with_GBK (
+ k1 smallint, k2 float8, k3 text, v1 smallint, v2 float8, v3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/multi_lines_key_value_delimited_with_GBK.tbl'
+)
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="3",
+        key_delimiter=";", key_func_name="delimited_in",
+        value_columns="3", value_delimiter=";", value_func_name="delimited_in")
+ENCODING='GBK';
+\d custom_multi_lines_key_value_for_delimiter_with_GBK
+Foreign table "public.custom_multi_lines_key_value_for_delimiter_with_gbk"
+ Column |       Type       | Collation | Nullable | Default | FDW options 
+--------+------------------+-----------+----------+---------+-------------
+ k1     | smallint         |           |          |         | 
+ k2     | double precision |           |          |         | 
+ k3     | text             |           |          |         | 
+ v1     | smallint         |           |          |         | 
+ v2     | double precision |           |          |         | 
+ v3     | text             |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '3', key_delimiter ';', key_func_name 'delimited_in', value_columns '3', value_delimiter ';', value_func_name 'delimited_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_lines_key_value_delimited_with_GBK.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+
+SELECT * FROM custom_multi_lines_key_value_for_delimiter_with_GBK;
+ k1 |  k2  |  k3  | v1 |  v2  |  v3  
+----+------+------+----+------+------
+  1 | 3.14 | 你好 |  0 | 2.71 | 世界
+  1 | 3.14 | 你好 |  0 | 2.71 | 世界
+  1 | 3.14 | 你好 |  0 | 2.71 | 世界
+  1 | 3.14 | 你好 |  0 | 2.71 | 世界
+  1 | 3.14 | 你好 |  0 | 2.71 | 世界
+  1 | 3.14 | 你好 |  0 | 2.71 | 世界
+  1 | 3.14 | 你好 |  0 | 2.71 | 世界
+  1 | 3.14 | 你好 |  0 | 2.71 | 世界
+  1 | 3.14 | 你好 |  0 | 2.71 | 世界
+  1 | 3.14 | 你好 |  0 | 2.71 | 世界
 (10 rows)
 

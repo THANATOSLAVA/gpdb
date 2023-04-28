@@ -64,7 +64,7 @@ create_avro_container_file(const char* file_name, const char* codec, int record_
         return 1;
     }
 
-    int16_t magic[2] = {'AV', 0};
+    int16_t magic[2] = {('A' << 8) | 'V', 0};
     fwrite(magic, 4, 1, f);
     int length = 0;
     fwrite(&length, 4, 1, f);
@@ -110,7 +110,7 @@ static int create_avro_standalone_schema(const char* file_name, int record_numbe
         return 1;
     }
 
-    int16_t magic[2] = {'AS', 0};
+    int16_t magic[2] = {('A' << 8) | 'S', 0};
     fwrite(magic, 4, 1, f);
     int length = 0;
     fwrite(&length, 4, 1, f);

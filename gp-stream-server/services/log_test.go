@@ -169,7 +169,11 @@ func TestRotateProgressLog(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to new progress logger: %v", err)
 	}
-	defer logger.CloseLogger()
+	defer func() {
+		logger.CloseLogger()
+		// wait rotate goroutine quit to avoid data race in next test...
+		time.Sleep(time.Second)
+	}()
 
 	file := logger.(*services.RotatableLogger).Out.(*os.File).Name()
 	logger.Info("an info message")
@@ -190,10 +194,6 @@ func TestRotateProgressLog(t *testing.T) {
 	file = logger.(*services.RotatableLogger).Out.(*os.File).Name()
 	fileExistsWithContext(ctx, t, file) // test if new file exists
 	removeFile(t, file)                 // teardown
-
-	cancel()
-	// wait rotate goroutine quit to avoid data race in next test...
-	time.Sleep(time.Second)
 }
 
 func TestRotateByTimePolicy(t *testing.T) {

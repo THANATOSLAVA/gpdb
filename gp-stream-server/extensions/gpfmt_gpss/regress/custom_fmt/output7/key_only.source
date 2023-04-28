@@ -37,6 +37,14 @@ DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_multi_lines_multi_segments_with_
 NOTICE:  table "custom_fixedwidth_multi_lines_multi_segments_with_GBK_key" does not exist, skipping
 DROP EXTERNAL TABLE IF EXISTS custom_fixedwidth_skip_message_key_with_GBK;
 NOTICE:  table "custom_fixedwidth_skip_message_key_with_GBK" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_key_for_binary;
+NOTICE:  table "custom_key_for_binary" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_multi_line_key_for_binary;
+NOTICE:  table "custom_multi_line_key_for_binary" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_key_for_delimiter;
+NOTICE:  table "custom_key_for_delimiter" does not exist, skipping
+DROP EXTERNAL TABLE IF EXISTS custom_key_for_delimiter_with_GBK;
+NOTICE:  table "custom_key_for_delimiter_with_GBK" does not exist, skipping
 -- Test both key only can be  parsed by the custom formatter
 CREATE EXTERNAL TABLE custom_formatter_key_only(c1 text)
 LOCATION ('file://@hostname@@abs_srcdir@/data/simple_key_only.tbl')
@@ -462,5 +470,109 @@ SELECT * FROM custom_fixedwidth_skip_message_key_with_GBK limit 1;
  s1 |  s2  |   s3   
 ----+------+--------
  一 | 二三 | 四五六
+(1 row)
+
+-- Test key for binary data
+CREATE EXTERNAL TABLE custom_key_for_binary(k bytea)
+LOCATION ('file://@hostname@@abs_srcdir@/data/key_binary.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="1", key_func_name="binary_in");
+\d custom_key_for_binary
+         Foreign table "public.custom_key_for_binary"
+ Column | Type  | Collation | Nullable | Default | FDW options 
+--------+-------+-----------+----------+---------+-------------
+ k      | bytea |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'binary_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/key_binary.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM custom_key_for_binary;
+   k    
+--------
+ \x3101
+(1 row)
+
+-- Test multi line keys for binary data
+CREATE EXTERNAL TABLE custom_multi_line_key_for_binary(k bytea)
+LOCATION ('file://@hostname@@abs_srcdir@/data/multi_line_key_binary.tbl')
+FORMAT 'CUSTOM' (formatter="multi_container_in",
+        key_columns="1", key_func_name="binary_in");
+\d custom_multi_line_key_for_binary
+    Foreign table "public.custom_multi_line_key_for_binary"
+ Column | Type  | Collation | Nullable | Default | FDW options 
+--------+-------+-----------+----------+---------+-------------
+ k      | bytea |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '1', key_func_name 'binary_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_key_binary.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT * FROM custom_multi_line_key_for_binary;
+   k    
+--------
+ \x3001
+ \x3101
+ \x3201
+ \x3301
+ \x3401
+ \x3501
+ \x3601
+ \x3701
+ \x3801
+ \x3901
+(10 rows)
+
+-- Test key for delimiter
+CREATE READABLE EXTERNAL TABLE custom_key_for_delimiter (
+ d1 smallint, d2 float8, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/key_delimited.tbl'
+)
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="3",
+        key_delimiter=";", key_func_name="delimited_in");
+\d custom_key_for_delimiter
+             Foreign table "public.custom_key_for_delimiter"
+ Column |       Type       | Collation | Nullable | Default | FDW options 
+--------+------------------+-----------+----------+---------+-------------
+ d1     | smallint         |           |          |         | 
+ d2     | double precision |           |          |         | 
+ d3     | text             |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '3', key_delimiter ';', key_func_name 'delimited_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/key_delimited.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+
+SELECT count(*) FROM custom_key_for_delimiter;
+ count 
+-------
+     1
+(1 row)
+
+SELECT * FROM custom_key_for_delimiter;
+ d1 |  d2  |   d3    
+----+------+---------
+  1 | 3.14 | message
+(1 row)
+
+-- Test key for delimiter with GBK
+CREATE READABLE EXTERNAL TABLE custom_key_for_delimiter_with_GBK (
+ d1 text, d2 text, d3 text)
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/key_delimited_with_GBK.tbl'
+)
+FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="3",
+        key_delimiter=";", key_func_name="delimited_in")
+ENCODING='GBK';
+\d custom_key_for_delimiter_with_GBK
+   Foreign table "public.custom_key_for_delimiter_with_gbk"
+ Column | Type | Collation | Nullable | Default | FDW options 
+--------+------+-----------+----------+---------+-------------
+ d1     | text |           |          |         | 
+ d2     | text |           |          |         | 
+ d3     | text |           |          |         | 
+FDW options: (formatter 'multi_container_in', key_columns '3', key_delimiter ';', key_func_name 'delimited_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/key_delimited_with_GBK.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+
+SELECT count(*) FROM custom_key_for_delimiter_with_GBK;
+ count 
+-------
+     1
+(1 row)
+
+SELECT * FROM custom_key_for_delimiter_with_GBK;
+   d1   |   d2   |   d3   
+--------+--------+--------
+ 一二三 | 四五六 | 七八九
 (1 row)
 
