@@ -1,8 +1,8 @@
 -- allow user to login with password locally
 \! ./scripts/change_hba.sh dev_user
 --start_ignore
-\! gpconfig -c advanced_password_check.max_exp_days -v 10
-20230419:14:00:20:031050 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-c advanced_password_check.max_exp_days -v 10'
+\! gpconfig -c advanced_password_check.password_max_age -v 10
+20230419:14:00:20:031050 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-c advanced_password_check.password_max_age -v 10'
 \! gpstop -au
 20230419:14:00:20:031117 gpstop:localhost:gpadmin-[INFO]:-Starting gpstop with args: -au
 20230419:14:00:20:031117 gpstop:localhost:gpadmin-[INFO]:-Gathering information and validating the environment...
@@ -53,7 +53,7 @@ DROP ROLE IF EXISTS dev_user;
 NOTICE:  role "dev_user" does not exist, skipping
 -- (1) 'valid until' is out of range. expect to fail
 SELECT create_valid_until('dev_user_fail', 12);
-ERROR:  password expiration date must be within 2023-04-28 23:00:20.72057-07 (CURRENT_TIMESTAMP + advanced_password_check.max_exp_days(10))
+ERROR:  password expiration date must be within 2023-04-28 23:00:20.72057-07 (CURRENT_TIMESTAMP + advanced_password_check.password_max_age(10))
 CONTEXT:  SQL statement "CREATE ROLE dev_user_fail WITH login password 'a' valid until 'Sun Apr 30 23:00:20.71811 2023'"
 PL/pgSQL function create_valid_until(text,integer) line 5 at EXECUTE
 -- (2) 'valid until' is within the required range. expect to succeed
@@ -105,7 +105,7 @@ psql: error: FATAL:  advanced_password_check: your password has expired
 \! ./scripts/change_hba.sh dev_user 1
 -- (1) 'valid until' is out of range. expect to fail
 SELECT alter_valid_until('dev_user', 12, 'a');
-ERROR:  password expiration date must be within 2023-04-28 23:00:20.756367-07 (CURRENT_TIMESTAMP + advanced_password_check.max_exp_days(10))
+ERROR:  password expiration date must be within 2023-04-28 23:00:20.756367-07 (CURRENT_TIMESTAMP + advanced_password_check.password_max_age(10))
 CONTEXT:  SQL statement "ALTER ROLE dev_user WITH PASSWORD 'a' VALID UNTIL 'Sun Apr 30 23:00:20.755267 2023'"
 PL/pgSQL function alter_valid_until(text,integer,text) line 11 at EXECUTE
 -- (2) 'valid until' is within the required range. expect to succeed
@@ -133,15 +133,15 @@ SELECT alter_valid_until('dev_user', 12, '');
 (1 row)
 
 DROP ROLE dev_user;
-SET advanced_password_check.max_exp_days TO 0;
--- (1) 'valid until' is out of range, max_exp_days feature is off. expect to succeed
+SET advanced_password_check.password_max_age TO 0;
+-- (1) 'valid until' is out of range, password_max_age feature is off. expect to succeed
 SELECT create_valid_until('dev_user_fail', 12);
  create_valid_until 
 --------------------
  
 (1 row)
 
--- (2) 'valid until' is within the required range, max_exp_days feature is off. expect to succeed
+-- (2) 'valid until' is within the required range, password_max_age feature is off. expect to succeed
 SELECT create_valid_until('dev_user', 9);
  create_valid_until 
 --------------------
@@ -149,23 +149,23 @@ SELECT create_valid_until('dev_user', 9);
 (1 row)
 
 DROP ROLE dev_user;
--- (3) without 'valid until', max_exp_days feature is off. expect to succeed
+-- (3) without 'valid until', password_max_age feature is off. expect to succeed
 CREATE ROLE dev_user WITH LOGIN PASSWORD 'a';
--- (1) 'valid until' is out of range, max_exp_days feature is off. expect to succeed
+-- (1) 'valid until' is out of range, password_max_age feature is off. expect to succeed
 SELECT alter_valid_until('dev_user', 12, 'a');
  alter_valid_until 
 -------------------
  
 (1 row)
 
--- (2) 'valid until' is within the required range, max_exp_days feature is off. expect to succeed
+-- (2) 'valid until' is within the required range, password_max_age feature is off. expect to succeed
 SELECT alter_valid_until('dev_user', 9, 'a');
  alter_valid_until 
 -------------------
  
 (1 row)
 
--- (3) without 'valid until', max_exp_days feature is off. expect to succeed
+-- (3) without 'valid until', password_max_age feature is off. expect to succeed
 -- If user changes his password, 'valid until' will not be changed automatically
 ALTER ROLE dev_user WITH PASSWORD 'bbb';
 -- (4) Only change 'valid until'. Hook will not be run. expect to succeed
@@ -185,6 +185,6 @@ SELECT alter_valid_until('dev_user', 12, '');
 DROP ROLE IF EXISTS dev_user;
 DROP ROLE IF EXISTS dev_user_fail;
 --start_ignore
-\! gpconfig -r advanced_password_check.max_exp_days
-20230419:14:00:21:031148 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-r advanced_password_check.max_exp_days'
+\! gpconfig -r advanced_password_check.password_max_age
+20230419:14:00:21:031148 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-r advanced_password_check.password_max_age'
 --end_ignore

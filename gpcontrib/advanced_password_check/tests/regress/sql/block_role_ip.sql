@@ -1,22 +1,22 @@
 -- block user by role_name and IP
 
 \i ./sql/common.sql
-SET advanced_password_check.max_exp_days TO 0;
+SET advanced_password_check.password_max_age TO 0;
 SET advanced_password_check.enable_check_latest_password TO OFF;
 
 -- allow user to login with password locally
 \! ./scripts/change_hba.sh advanced_password_check_test_block_user
 
 --start_ignore
-\! gpconfig -c advanced_password_check.max_login_attempts -v 3
-\! gpconfig -c advanced_password_check.enable_max_login_attempts_role_only -v OFF
+\! gpconfig -c advanced_password_check.password_login_attempts -v 3
+\! gpconfig -c advanced_password_check.enable_password_login_attempts_role_only -v OFF
 
 \! gpstop -au
 --end_ignore
 
 CREATE ROLE advanced_password_check_test_block_user WITH login password 'a';
 
-\! psql -X -c 'show advanced_password_check.max_login_attempts;' -d contrib_regression
+\! psql -X -c 'show advanced_password_check.password_login_attempts;' -d contrib_regression
 
 -- expect to fail
 \! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
@@ -43,9 +43,9 @@ SELECT advanced_password_check.unblock_account('advanced_password_check_test_blo
 -- expect to be empty file
 \! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/pg_login_events.json)"
 
--- test GUC password_lock_time_mins
+-- test GUC lockout_duration
 --start_ignore
-\! gpconfig -c advanced_password_check.password_lock_time_mins -v 1
+\! gpconfig -c advanced_password_check.lockout_duration -v 1
 \! gpstop -au
 --end_ignore
 
@@ -78,8 +78,8 @@ DROP ROLE if EXISTS advanced_password_check_test_block_user;
 \! ./scripts/change_hba.sh advanced_password_check_test_block_user remove
 
 --start_ignore
-\! gpconfig -r advanced_password_check.max_login_attempts
-\! gpconfig -r advanced_password_check.enable_max_login_attempts_role_only
+\! gpconfig -r advanced_password_check.password_login_attempts
+\! gpconfig -r advanced_password_check.enable_password_login_attempts_role_only
 
 \! gpstop -au
 --end_ignore

@@ -1,5 +1,5 @@
 \i ./sql/common.sql
-SET advanced_password_check.max_exp_days TO 0;
+SET advanced_password_check.password_max_age TO 0;
 
 SET advanced_password_check.enable_check_latest_password TO ON;
 SET advanced_password_check.password_reuse_days TO 10;

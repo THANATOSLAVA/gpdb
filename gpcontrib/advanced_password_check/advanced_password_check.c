@@ -49,37 +49,37 @@
 PG_MODULE_MAGIC;
 
 /* GUC variables */
-static int	 password_min_len					 = 8;
-static int	 password_max_len					 = 15;
-static bool	 password_lower_case				 = true;
-static bool	 password_upper_case				 = true;
-static bool	 password_special					 = true;
-static bool	 password_numbers					 = true;
-static char *password_special_chars				 = "!@#$%^&*()_+{}|<>?=";
+static int	 password_min_len						  = 8;
+static int	 password_max_len						  = 15;
+static bool	 password_lower_case					  = true;
+static bool	 password_upper_case					  = true;
+static bool	 password_special						  = true;
+static bool	 password_numbers						  = true;
+static char *password_special_chars					  = "!@#$%^&*()_+{}|<>?=";
 /* password expiration */
-static int	 max_exp_days						 = 0;
+static int	 password_max_age						  = 0;
 /* password history */
-static int	 password_reuse_days				 = 0;
-static bool	 enable_check_latest_password		 = false;
+static int	 password_reuse_days					  = 0;
+static bool	 enable_check_latest_password			  = false;
 /* block users */
-static int	 max_login_attempts					 = 0;
-static bool	 enable_max_login_attempts_role_only = false;
+static int	 password_login_attempts				  = 0;
+static bool	 enable_password_login_attempts_role_only = false;
 /* specify the number of minutes the account will be locked after
    consecutive login failures. 0 indicates lock forever. */
-static int	 password_lock_time_mins			 = 0;
+static int	 lockout_duration						  = 0;
 
 /* JSON file names */
-static const char * const	 password_history_file = "pg_pass_history.json";
+static const char * const	 password_history_file				= "pg_pass_history.json";
 static LWLock				*password_history_lock;
 
-static const char * const	 password_expiration_file = "pg_pass_expiration.json";
+static const char * const	 password_expiration_file			= "pg_pass_expiration.json";
 static LWLock				*password_expiration_lock;
 
-static const char * const	 password_allowlist_file = "pg_pass_allowlist.json";
+static const char * const	 password_allowlist_file			= "pg_pass_allowlist.json";
 static LWLock				*password_allowlist_lock;
 
-static const char * const	 login_events_file = "pg_login_events.json";
-static const char * const	 block_list_file   = "pg_block_list.json";
+static const char * const	 login_events_file					= "pg_login_events.json";
+static const char * const	 block_list_file					= "pg_block_list.json";
 static LWLock				*login_block_lock;
 
 static const char * const	feature_key_valid_until				= "password_exp";
@@ -362,10 +362,10 @@ passwordcheck_extra_load_params(void)
 							0, NULL, NULL, NULL);
 
 	/* Maximum expiration days */
-	DefineCustomIntVariable("advanced_password_check.max_exp_days",
+	DefineCustomIntVariable("advanced_password_check.password_max_age",
 							"Maximum number of days before the password expiration. When set to 0, it disables this feature.",
 							"Default value set to 0.",
-							&max_exp_days,
+							&password_max_age,
 							0, 0, 10000,
 							PGC_SUSET,
 							0, NULL, NULL, NULL);
@@ -387,24 +387,24 @@ passwordcheck_extra_load_params(void)
 							 0, NULL, NULL, NULL);
 
 	/* block users */
-	DefineCustomIntVariable("advanced_password_check.max_login_attempts",
+	DefineCustomIntVariable("advanced_password_check.password_login_attempts",
 							"Block user if user failed to login for consecutive times. When set to 0, it disables this feature.",
 							"Default value set to 0.",
-							&max_login_attempts,
+							&password_login_attempts,
 							0, 0, 10000,
 							PGC_SUSET,
 							0, NULL, NULL, NULL);
-	DefineCustomBoolVariable("advanced_password_check.enable_max_login_attempts_role_only",
+	DefineCustomBoolVariable("advanced_password_check.enable_password_login_attempts_role_only",
 							 "Block user only by role_id",
 							 "Default value set to false.",
-							 &enable_max_login_attempts_role_only,
+							 &enable_password_login_attempts_role_only,
 							 false,
 							 PGC_SUSET,
 							 0, NULL, NULL, NULL);
-	DefineCustomIntVariable("advanced_password_check.password_lock_time_mins",
+	DefineCustomIntVariable("advanced_password_check.lockout_duration",
 							"Specifies the number of minutes a user is locked after exceeding the maximum number of failed logins. When set to 0, it indicates lock the user forever.",
 							"Default value set to 0.",
-							&password_lock_time_mins,
+							&lockout_duration,
 							0, 0, 10000,
 							PGC_SUSET,
 							0, NULL, NULL, NULL);
@@ -801,7 +801,7 @@ update_password_expiration_json(Oid roleid, TimestampTz validuntil_time, bool va
 	}
 
 	current_ts = GetCurrentTimestamp();
-	expiration_ts = TimestampTzPlusMilliseconds(current_ts, max_exp_days * SECS_PER_DAY * 1000);
+	expiration_ts = TimestampTzPlusMilliseconds(current_ts, password_max_age * SECS_PER_DAY * 1000);
 
 	if (!validuntil_null)
 	{
@@ -868,23 +868,23 @@ validate_valid_until(Datum validuntil_time,
 	TimestampTz expiration_ts;
 	long		secs;
 	int			microsecs;
-	bool		enable_max_exp_days = (max_exp_days > 0);
+	bool		enable_password_max_age = (password_max_age > 0);
 
 	if (validuntil_null) return;
 
 	current_ts = GetCurrentTimestamp();
 
-	if (enable_max_exp_days)
+	if (enable_password_max_age)
 	{
 		validuntil_ts = DatumGetTimestampTz(validuntil_time);
 		TimestampDifference(current_ts, validuntil_ts, &secs, &microsecs);
 
-		if (secs > max_exp_days * SECS_PER_DAY)
+		if (secs > password_max_age * SECS_PER_DAY)
 		{
-			expiration_ts = TimestampTzPlusMilliseconds(current_ts, max_exp_days * SECS_PER_DAY * 1000);
+			expiration_ts = TimestampTzPlusMilliseconds(current_ts, password_max_age * SECS_PER_DAY * 1000);
 			ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-							errmsg("password expiration date must be within %s (CURRENT_TIMESTAMP + advanced_password_check.max_exp_days(%d))",
-								   timestamptz_to_str(expiration_ts), max_exp_days)));
+							errmsg("password expiration date must be within %s (CURRENT_TIMESTAMP + advanced_password_check.password_max_age(%d))",
+								   timestamptz_to_str(expiration_ts), password_max_age)));
 		}
 	}
 }
@@ -901,7 +901,7 @@ static void
 check_valid_until(Oid roleid, Datum validuntil_time, bool validuntil_null)
 {
 	TimestampTz validuntil_ts;
-	bool		enable_max_exp_days = (max_exp_days > 0);
+	bool		enable_password_max_age = (password_max_age > 0);
 
 	validate_valid_until(validuntil_time, validuntil_null);
 
@@ -916,7 +916,7 @@ check_valid_until(Oid roleid, Datum validuntil_time, bool validuntil_null)
 		return;
 	}
 
-	if (enable_max_exp_days)
+	if (enable_password_max_age)
 	{
 		password_check_err err = {0, NULL};
 
@@ -944,8 +944,8 @@ custom_client_auth_hook(Port *port, int status)
 	bool				in_expiration_allowlist	  = false;
 	bool				in_block_role_allowlist	  = false;
 	password_check_err	err						  = {0, NULL};
-	bool				enable_max_exp_days		  = (max_exp_days > 0);
-	bool				enable_max_login_attempts = (max_login_attempts > 0);
+	bool				enable_password_max_age	  = (password_max_age > 0);
+	bool				enable_password_login_attempts = (password_login_attempts > 0);
 
 	if (original_client_auth_hook)
 		original_client_auth_hook(port, status);
@@ -963,10 +963,10 @@ custom_client_auth_hook(Port *port, int status)
 	 * NOTE: If user is in allowlist, do not check the number of failed logins.
 	 * If login succeed, the failed logins will not be cleared either.
 	 */
-	if (!in_block_role_allowlist && enable_max_login_attempts)
+	if (!in_block_role_allowlist && enable_password_login_attempts)
 		check_consecutive_failing_login(port, status);
 
-	if (!enable_max_exp_days) return;
+	if (!enable_password_max_age) return;
 
 	/* check allow list for password expiration */
 	in_expiration_allowlist = roleid_in_allowlist(roleid, feature_key_valid_until, &err);
@@ -1854,7 +1854,7 @@ alter_allow_list(PG_FUNCTION_ARGS)
 /*
  * Count consecutive failed login for a user
  * Return true if the number of	 consecutive failed logins greater or
- * equal to max_login_attempts
+ * equal to password_login_attempts
  */
 static bool
 count_failed_login(Oid roleid, char *remote_host, password_check_err *err)
@@ -1882,10 +1882,10 @@ count_failed_login(Oid roleid, char *remote_host, password_check_err *err)
 
 	size_t len = yyjson_arr_size(events_arr);
 
-	if (enable_max_login_attempts_role_only)
+	if (enable_password_login_attempts_role_only)
 	{
 		yyjson_doc_free(doc);
-		return len >= max_login_attempts;
+		return len >= password_login_attempts;
 	}
 
 	int match_count = 0;
@@ -1896,13 +1896,13 @@ count_failed_login(Oid roleid, char *remote_host, password_check_err *err)
 		if (yyjson_equals_str(yyjson_obj_get(val, "ip"), remote_host))
 		{
 			++match_count;
-			if (match_count >= max_login_attempts)
+			if (match_count >= password_login_attempts)
 				break;
 		}
 	}
 
 	yyjson_doc_free(doc);
-	return match_count >= max_login_attempts;
+	return match_count >= password_login_attempts;
 }
 
 /*
@@ -1947,7 +1947,7 @@ append_failed_login_events(Oid roleid, char *remote_host, password_check_err *er
 }
 
 /*
- * If the number of consecutive failed login >= max_login_attempts, append it
+ * If the number of consecutive failed login >= password_login_attempts, append it
  * to block_list to block the user
  */
 static void
@@ -1975,17 +1975,17 @@ append_block_list(Oid roleid, char *remote_host, password_check_err *err)
 	yyjson_mut_obj_add_uint(doc, client_obj, "ts", current_ts);
 	yyjson_mut_obj_add_str(doc, client_obj, "ip", remote_host);
 
-	if (enable_max_login_attempts_role_only)
+	if (enable_password_login_attempts_role_only)
 		yyjson_mut_obj_add_uint(doc, client_obj, "type", BLOCK_BY_ROLE);
 	else
 		yyjson_mut_obj_add_uint(doc, client_obj, "type", BLOCK_BY_ROLE_IP);
 
 	TimestampTz block_until_ts = 0;
 
-	if (password_lock_time_mins > 0)
+	if (lockout_duration > 0)
 	{
 		TimestampTz current_ts = GetCurrentTimestamp();
-		block_until_ts = TimestampTzPlusMilliseconds(current_ts, password_lock_time_mins * SECS_PER_MINUTE * 1000);
+		block_until_ts = TimestampTzPlusMilliseconds(current_ts, lockout_duration * SECS_PER_MINUTE * 1000);
 		yyjson_mut_obj_add_uint(doc, client_obj, "until", block_until_ts);
 	}
 
@@ -2020,7 +2020,7 @@ delete_failed_login_events(Oid roleid, char *remote_host, bool all, password_che
 	char roleid_str[OID_LENGTH];
 	pg_ltoa(roleid, roleid_str);
 
-	if (enable_max_login_attempts_role_only || all)
+	if (enable_password_login_attempts_role_only || all)
 	{
 		yyjson_mut_obj_remove_str(top_root, roleid_str);
 	}
@@ -2028,7 +2028,7 @@ delete_failed_login_events(Oid roleid, char *remote_host, bool all, password_che
 	{
 		/*
 		 * Delete only the failed login events specified by role_id + remote_host
-		 * Because GUC enable_max_login_attempts_role_only is off, we only need to
+		 * Because GUC enable_password_login_attempts_role_only is off, we only need to
 		 * remove those event objects in the array role_obj.events where
 		 * remote_host == event.ip
 		 */
@@ -2126,7 +2126,7 @@ check_consecutive_failing_login(Port *port, int status)
 			/* user login succeed, remove the expired block object in the block list */
 			BlockUserType btype = BLOCK_BY_ROLE_IP;
 
-			if (enable_max_login_attempts_role_only)
+			if (enable_password_login_attempts_role_only)
 				btype = BLOCK_BY_ROLE;
 
 			unblock_user(roleid, port->remote_host, btype, &err);
@@ -2335,7 +2335,7 @@ user_is_blocked(Oid roleid, char *remote_host, password_check_err *err)
 		 * clients array is not empty, there are some client is blocked,
 		 * then the role is blocked
 		 */
-		if (enable_max_login_attempts_role_only && client_is_blocked)
+		if (enable_password_login_attempts_role_only && client_is_blocked)
 			free_return_bool(doc, true);
 
 		/* client match and blocking is valid */
