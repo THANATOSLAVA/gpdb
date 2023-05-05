@@ -13,16 +13,16 @@ SET advanced_password_check.enable_check_latest_password TO OFF;
 \! ./scripts/change_hba.sh advanced_password_check_test_block_user
 --start_ignore
 \! gpconfig -c advanced_password_check.max_login_attempts -v 3
-20230419:13:18:10:007487 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-c advanced_password_check.max_login_attempts -v 3'
+20230419:16:31:24:010685 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-c advanced_password_check.max_login_attempts -v 3'
 \! gpconfig -c advanced_password_check.enable_max_login_attempts_role_only -v OFF
-20230419:13:18:11:007560 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-c advanced_password_check.enable_max_login_attempts_role_only -v OFF'
+20230419:16:31:24:010756 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-c advanced_password_check.enable_max_login_attempts_role_only -v OFF'
 \! gpstop -au
-20230419:13:18:11:007631 gpstop:localhost:gpadmin-[INFO]:-Starting gpstop with args: -au
-20230419:13:18:11:007631 gpstop:localhost:gpadmin-[INFO]:-Gathering information and validating the environment...
-20230419:13:18:11:007631 gpstop:localhost:gpadmin-[INFO]:-Obtaining Greenplum Master catalog information
-20230419:13:18:11:007631 gpstop:localhost:gpadmin-[INFO]:-Obtaining Segment details from master...
-20230419:13:18:11:007631 gpstop:localhost:gpadmin-[INFO]:-Greenplum Version: 'postgres (Greenplum Database) 6.22.0+dev.364.g9f11825f6e build dev'
-20230419:13:18:11:007631 gpstop:localhost:gpadmin-[INFO]:-Signalling all postmaster processes to reload
+20230419:16:31:24:010828 gpstop:localhost:gpadmin-[INFO]:-Starting gpstop with args: -au
+20230419:16:31:24:010828 gpstop:localhost:gpadmin-[INFO]:-Gathering information and validating the environment...
+20230419:16:31:24:010828 gpstop:localhost:gpadmin-[INFO]:-Obtaining Greenplum Master catalog information
+20230419:16:31:24:010828 gpstop:localhost:gpadmin-[INFO]:-Obtaining Segment details from master...
+20230419:16:31:24:010828 gpstop:localhost:gpadmin-[INFO]:-Greenplum Version: 'postgres (Greenplum Database) 6.22.0+dev.364.g9f11825f6e build dev'
+20230419:16:31:24:010828 gpstop:localhost:gpadmin-[INFO]:-Signalling all postmaster processes to reload
 --end_ignore
 CREATE ROLE advanced_password_check_test_block_user WITH login password 'a';
 NOTICE:  resource queue required -- using default resource queue "pg_default"
@@ -58,42 +58,80 @@ psql: FATAL:  password authentication failed for user "advanced_password_check_t
 \! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
 psql: FATAL:  password authentication failed for user "advanced_password_check_test_block_user"
 -- expect to have 2 records in the events array
-\! cat $(psql -d postgres -X -t -c "show data_directory")/pg_login_events.json
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/pg_login_events.json)"
 {
-    "44962": {
+    "45933": {
         "events": [
             {
-                "ts": 735196691435137,
+                "ts": 735208284634800,
                 "ip": "[local]"
             },
             {
-                "ts": 735196691439814,
+                "ts": 735208284639000,
                 "ip": "[local]"
             }
         ]
     }
-}-- expect to succeed
+}
+-- expect to succeed
 \! PGPASSWORD=a psql -X -U advanced_password_check_test_block_user -d contrib_regression -c '\q'
 -- expect to be empty file
-\! cat $(psql -d postgres -X -t -c "show data_directory")/pg_login_events.json
-{}-- expect to fail
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/pg_login_events.json)"
+{}
+-- test GUC password_lock_time_mins
+--start_ignore
+\! gpconfig -c advanced_password_check.password_lock_time_mins -v 1
+20230419:16:31:25:010880 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-c advanced_password_check.password_lock_time_mins -v 1'
+\! gpstop -au
+20230419:16:31:25:010951 gpstop:localhost:gpadmin-[INFO]:-Starting gpstop with args: -au
+20230419:16:31:25:010951 gpstop:localhost:gpadmin-[INFO]:-Gathering information and validating the environment...
+20230419:16:31:25:010951 gpstop:localhost:gpadmin-[INFO]:-Obtaining Greenplum Master catalog information
+20230419:16:31:25:010951 gpstop:localhost:gpadmin-[INFO]:-Obtaining Segment details from master...
+20230419:16:31:25:010951 gpstop:localhost:gpadmin-[INFO]:-Greenplum Version: 'postgres (Greenplum Database) 6.22.0+dev.364.g9f11825f6e build dev'
+20230419:16:31:25:010951 gpstop:localhost:gpadmin-[INFO]:-Signalling all postmaster processes to reload
+--end_ignore
+-- expect to fail
 \! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
 psql: FATAL:  password authentication failed for user "advanced_password_check_test_block_user"
 \! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
 psql: FATAL:  password authentication failed for user "advanced_password_check_test_block_user"
+\! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
+psql: FATAL:  password authentication failed for user "advanced_password_check_test_block_user"
+-- expect to fail. error message: user is blocked
+\! PGPASSWORD=a psql -X -U advanced_password_check_test_block_user -d contrib_regression
+psql: FATAL:  user is blocked since consecutive failed logins for advanced_password_check_test_block_user
+-- set blocking for the user expired
+SELECT advanced_password_check.change_block_until_for_user('advanced_password_check_test_block_user', '[local]', 1, 1);
+ change_block_until_for_user 
+-----------------------------
+ 
+(1 row)
+
+-- blocking is expired, expect to succeed
+\! PGPASSWORD=a psql -X -U advanced_password_check_test_block_user -d contrib_regression -c '\q'
+-- expect to fail
+\! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
+psql: FATAL:  password authentication failed for user "advanced_password_check_test_block_user"
+\! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
+psql: FATAL:  password authentication failed for user "advanced_password_check_test_block_user"
+\! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
+psql: FATAL:  password authentication failed for user "advanced_password_check_test_block_user"
+-- expect to fail. error message: user is blocked
+\! PGPASSWORD=a psql -X -U advanced_password_check_test_block_user -d contrib_regression
+psql: FATAL:  user is blocked since consecutive failed logins for advanced_password_check_test_block_user
 DROP ROLE if EXISTS advanced_password_check_test_block_user;
 -- -- restore pb_hba.conf file
 \! ./scripts/change_hba.sh advanced_password_check_test_block_user remove
 --start_ignore
 \! gpconfig -r advanced_password_check.max_login_attempts
-20230419:13:18:11:007689 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-r advanced_password_check.max_login_attempts'
+20230419:16:31:25:010992 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-r advanced_password_check.max_login_attempts'
 \! gpconfig -r advanced_password_check.enable_max_login_attempts_role_only
-20230419:13:18:12:007760 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-r advanced_password_check.enable_max_login_attempts_role_only'
+20230419:16:31:26:011063 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-r advanced_password_check.enable_max_login_attempts_role_only'
 \! gpstop -au
-20230419:13:18:12:007833 gpstop:localhost:gpadmin-[INFO]:-Starting gpstop with args: -au
-20230419:13:18:12:007833 gpstop:localhost:gpadmin-[INFO]:-Gathering information and validating the environment...
-20230419:13:18:12:007833 gpstop:localhost:gpadmin-[INFO]:-Obtaining Greenplum Master catalog information
-20230419:13:18:12:007833 gpstop:localhost:gpadmin-[INFO]:-Obtaining Segment details from master...
-20230419:13:18:12:007833 gpstop:localhost:gpadmin-[INFO]:-Greenplum Version: 'postgres (Greenplum Database) 6.22.0+dev.364.g9f11825f6e build dev'
-20230419:13:18:12:007833 gpstop:localhost:gpadmin-[INFO]:-Signalling all postmaster processes to reload
+20230419:16:31:26:011134 gpstop:localhost:gpadmin-[INFO]:-Starting gpstop with args: -au
+20230419:16:31:26:011134 gpstop:localhost:gpadmin-[INFO]:-Gathering information and validating the environment...
+20230419:16:31:26:011134 gpstop:localhost:gpadmin-[INFO]:-Obtaining Greenplum Master catalog information
+20230419:16:31:26:011134 gpstop:localhost:gpadmin-[INFO]:-Obtaining Segment details from master...
+20230419:16:31:26:011134 gpstop:localhost:gpadmin-[INFO]:-Greenplum Version: 'postgres (Greenplum Database) 6.22.0+dev.364.g9f11825f6e build dev'
+20230419:16:31:26:011134 gpstop:localhost:gpadmin-[INFO]:-Signalling all postmaster processes to reload
 --end_ignore

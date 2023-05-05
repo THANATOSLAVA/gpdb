@@ -2,7 +2,6 @@
 
 \i ./sql/common.sql
 SET advanced_password_check.max_exp_days TO 0;
-
 SET advanced_password_check.enable_check_latest_password TO OFF;
 
 -- allow user to login with password locally
@@ -37,15 +36,41 @@ SELECT advanced_password_check.unblock_account('advanced_password_check_test_blo
 \! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
 \! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
 -- expect to have 2 records in the events array
-\! cat $(psql -d postgres -X -t -c "show data_directory")/pg_login_events.json
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/pg_login_events.json)"
 -- expect to succeed
 \! PGPASSWORD=a psql -X -U advanced_password_check_test_block_user -d contrib_regression -c '\q'
+
 -- expect to be empty file
-\! cat $(psql -d postgres -X -t -c "show data_directory")/pg_login_events.json
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/pg_login_events.json)"
+
+-- test GUC password_lock_time_mins
+--start_ignore
+\! gpconfig -c advanced_password_check.password_lock_time_mins -v 1
+\! gpstop -au
+--end_ignore
 
 -- expect to fail
 \! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
 \! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
+\! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
+
+-- expect to fail. error message: user is blocked
+\! PGPASSWORD=a psql -X -U advanced_password_check_test_block_user -d contrib_regression
+
+-- set blocking for the user expired
+SELECT advanced_password_check.change_block_until_for_user('advanced_password_check_test_block_user', '[local]', 1, 1);
+
+-- blocking is expired, expect to succeed
+\! PGPASSWORD=a psql -X -U advanced_password_check_test_block_user -d contrib_regression -c '\q'
+
+-- expect to fail
+\! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
+\! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
+\! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
+
+-- expect to fail. error message: user is blocked
+\! PGPASSWORD=a psql -X -U advanced_password_check_test_block_user -d contrib_regression
+
 
 DROP ROLE if EXISTS advanced_password_check_test_block_user;
 

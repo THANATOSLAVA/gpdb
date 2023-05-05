@@ -64,6 +64,9 @@ static bool	 enable_check_latest_password		 = false;
 /* block users */
 static int	 max_login_attempts					 = 0;
 static bool	 enable_max_login_attempts_role_only = false;
+/* specify the number of minutes the account will be locked after
+   consecutive login failures. 0 indicates lock forever. */
+static int	 password_lock_time_mins			 = 0;
 
 /* JSON file names */
 static const char * const	 password_history_file = "pg_pass_history.json";
@@ -225,6 +228,7 @@ extern void _PG_init(void);
 
 PG_FUNCTION_INFO_V1(change_expiration_for_user);
 PG_FUNCTION_INFO_V1(change_user_pass_history);
+PG_FUNCTION_INFO_V1(change_block_until_for_user);
 
 PG_FUNCTION_INFO_V1(allow_user_latest_password);
 
@@ -397,6 +401,13 @@ passwordcheck_extra_load_params(void)
 							 false,
 							 PGC_SUSET,
 							 0, NULL, NULL, NULL);
+	DefineCustomIntVariable("advanced_password_check.password_lock_time_mins",
+							"Specifies the number of minutes a user is locked after exceeding the maximum number of failed logins. When set to 0, it indicates lock the user forever.",
+							"Default value set to 0.",
+							&password_lock_time_mins,
+							0, 0, 10000,
+							PGC_SUSET,
+							0, NULL, NULL, NULL);
 }
 
 /*
@@ -716,7 +727,8 @@ open_login_events_file(password_check_err *err)
  *		 {
  *		   "type": 1,
  *		   "ip": "127.0.0.1",
- *		   "ts": 728722302264449
+ *		   "ts": 728722302264449,
+ *		   "until": 734513564073103
  *		 }
  *	   ]
  *	 }
@@ -1968,6 +1980,15 @@ append_block_list(Oid roleid, char *remote_host, password_check_err *err)
 	else
 		yyjson_mut_obj_add_uint(doc, client_obj, "type", BLOCK_BY_ROLE_IP);
 
+	TimestampTz block_until_ts = 0;
+
+	if (password_lock_time_mins > 0)
+	{
+		TimestampTz current_ts = GetCurrentTimestamp();
+		block_until_ts = TimestampTzPlusMilliseconds(current_ts, password_lock_time_mins * SECS_PER_MINUTE * 1000);
+		yyjson_mut_obj_add_uint(doc, client_obj, "until", block_until_ts);
+	}
+
 	yyjson_mut_val *clients_arr = yyjson_mut_obj_get(role_obj, "clients");
 	if (!clients_arr)
 	{
@@ -2098,9 +2119,18 @@ check_consecutive_failing_login(Port *port, int status)
 		}
 		else
 		{
-			/* user login success, we need to delete the failed login events for it */
+			/* user login succeed, we need to delete the failed login events for it */
 			delete_failed_login_events(roleid, port->remote_host, false, &err);
 			_release_report_if_err(err, login_events_file);
+
+			/* user login succeed, remove the expired block object in the block list */
+			BlockUserType btype = BLOCK_BY_ROLE_IP;
+
+			if (enable_max_login_attempts_role_only)
+				btype = BLOCK_BY_ROLE;
+
+			unblock_user(roleid, port->remote_host, btype, &err);
+			_release_report_if_err(err, block_list_file);
 		}
 	}
 
@@ -2234,7 +2264,7 @@ unblock_user(Oid roleid, const char *remote_host, BlockUserType btype, password_
 
 			if (yyjson_mut_arr_size(clients_arr) == 0)
 			{
-				/* events is empty, remove the whole key-value */
+				/* clients is empty, remove the whole key-value */
 				yyjson_mut_obj_remove_str(top_root, roleid_str);
 			}
 		}
@@ -2271,20 +2301,156 @@ user_is_blocked(Oid roleid, char *remote_host, password_check_err *err)
 	if (!clients_arr || yyjson_arr_size(clients_arr) == 0)
 		free_return_bool(doc, false);
 
-	/*
-	 * clients array is not empty, there are some client is blocked,
-	 * then the role is blocked
-	 */
-	if (enable_max_login_attempts_role_only)
-		free_return_bool(doc, true);
+	TimestampTz current_ts = GetCurrentTimestamp();
+	TimestampTz block_until_ts;
+
+	/* Whether there is a client is blocked */
+	bool client_is_blocked = false;
 
 	size_t idx, idx_max;
 	yyjson_val *val;
 	yyjson_arr_foreach(clients_arr, idx, idx_max, val)
 	{
-		if (yyjson_equals_str(yyjson_obj_get(val, "ip"), remote_host))
+		bool valid_block = false;
+		yyjson_val * _until = yyjson_obj_get(val, "until");
+
+		if (!_until)
+		{
+			/* This client is locked forever */
+			valid_block = true;
+			client_is_blocked = true;
+		}
+		else
+		{
+			block_until_ts = yyjson_get_uint(_until);
+
+			if (block_until_ts > current_ts)
+			{
+				valid_block = true;
+				client_is_blocked = true;
+			}
+		}
+
+		/*
+		 * clients array is not empty, there are some client is blocked,
+		 * then the role is blocked
+		 */
+		if (enable_max_login_attempts_role_only && client_is_blocked)
+			free_return_bool(doc, true);
+
+		/* client match and blocking is valid */
+		if (valid_block && yyjson_equals_str(yyjson_obj_get(val, "ip"), remote_host))
 			free_return_bool(doc, true);
 	}
 
 	free_return_bool(doc, false);
+}
+
+/*
+ * This function is used for test
+ * Change the 'until' field of the block object for roleid
+ */
+static void
+update_block_list_until(Oid roleid, const char *remote_host, BlockUserType btype, TimestampTz until_ts, password_check_err *err)
+{
+	yyjson_doc *doc_im = open_block_list_file(err);
+	return_if_err(err);
+
+	yyjson_mut_doc *doc = yyjson_doc_mut_copy(doc_im, NULL);
+	yyjson_mut_val *top_root = yyjson_mut_doc_get_root(doc);
+
+	char roleid_str[OID_LENGTH];
+	pg_ltoa(roleid, roleid_str);
+	yyjson_mut_val *role_obj = yyjson_mut_obj_get(top_root, roleid_str);
+	if (!role_obj) return;
+
+	yyjson_mut_val *clients_arr = yyjson_mut_obj_get(role_obj, "clients");
+	if (!clients_arr || yyjson_mut_arr_size(clients_arr) == 0) return;
+
+	size_t idx, idx_max;
+	yyjson_mut_val *val;
+	bool found = false;
+	size_t update_idx;
+
+	if (btype == BLOCK_BY_ROLE)
+	{
+		yyjson_mut_val *block_obj = yyjson_mut_arr_get(clients_arr, 0);
+
+		yyjson_mut_val *key = yyjson_mut_str(doc, "until");
+		yyjson_mut_val *val = yyjson_mut_uint(doc, until_ts);
+		yyjson_mut_obj_put(block_obj, key, val);
+
+		yyjson_mut_arr_replace(clients_arr, 0, block_obj);
+	}
+	else
+	{
+		yyjson_mut_arr_foreach(clients_arr, idx, idx_max, val)
+		{
+			yyjson_mut_val *_until = yyjson_mut_obj_get(val, "until");
+			if (!_until) continue;
+
+			if (yyjson_mut_equals_str(yyjson_mut_obj_get(val, "ip"), remote_host) &&
+				yyjson_mut_get_uint(yyjson_mut_obj_get(val, "type")) == btype)
+			{
+				update_idx = idx;
+				found = true;
+				break;
+			}
+		}
+
+		if (found)
+		{
+			yyjson_mut_val *block_obj = yyjson_mut_arr_get(clients_arr, update_idx);
+
+			yyjson_mut_val *key = yyjson_mut_str(doc, "until");
+			yyjson_mut_val *val = yyjson_mut_uint(doc, until_ts);
+			yyjson_mut_obj_put(block_obj, key, val);
+
+			yyjson_mut_arr_replace(clients_arr, update_idx, block_obj);
+		}
+	}
+
+	free_doc_if_werr(block_list_file, err);
+}
+
+/*
+ * This function is used for test
+ * Change the 'until' field of block object in pg_block_list.json
+ * to (CURRENT_TIMESTAMP - N minutes)
+ */
+Datum
+change_block_until_for_user(PG_FUNCTION_ARGS)
+{
+	const char		*username = NULL;
+	Oid				 roleid;
+	TimestampTz	 ts;
+	int32	minutes;
+	const char *remote_host = NULL;
+	BlockUserType btype = 0;
+
+	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
+	remote_host = text_to_cstring(PG_GETARG_TEXT_PP(1));
+	btype = (BlockUserType) PG_GETARG_INT16(2);
+	minutes = PG_GETARG_INT32(3);
+
+	ts = GetCurrentTimestamp();
+	ts = TimestampTzPlusMilliseconds(ts, - minutes * SECS_PER_MINUTE * 1000);
+	roleid = get_role_oid(username, false);
+
+	LWLockAcquire(login_block_lock, LW_EXCLUSIVE);
+
+	password_check_err err = {0, NULL};
+	update_block_list_until(roleid, remote_host, btype, ts, &err);
+
+	if (err.code)
+	{
+		LWLockRelease(login_block_lock);
+
+		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
+						errmsg(file_err_msg, block_list_file, err.code, err.msg)));
+	}
+
+	LWLockRelease(login_block_lock);
+
+	PG_RETURN_VOID();
 }
