@@ -302,5 +302,3 @@ fi
 
 # gpstop -u doesn't work well with gpdb5
 gpstop -a -r
-
-sudo yum install -y perl-Env
