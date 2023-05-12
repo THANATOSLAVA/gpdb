@@ -205,6 +205,8 @@ func initGpssLogger(backendLevel, frontendLevel, rotatePolicy string) {
 		EnableFrontendCSVLog:   csvLog,
 		EnableFrontendLogColor: enableLogColor,
 		RotatePolicy:           rotatePolicy,
+		IncludeFields:          true,
+		Header:                 services.LogHeaderWithJobId,
 	}
 	gpssLogger, err := services.NewLogger(logOption)
 	checkErrAndLogExit(err, "initGpssLogger failed")

@@ -1147,7 +1147,7 @@ func (kj *KafkaJob) initPlogger() (err error) {
 	}
 	logName := kj.getProgressLogNameByJob()
 	pdir := kj.serverConfig.GetLoggingDir()
-	plogger, err := services.NewProgressLogger(&services.ProgressLoggerOption{ProgramName: logName, Dir: pdir})
+	plogger, err := services.NewProgressLogger(&services.LoggerOption{ProgramName: logName, Dir: pdir})
 	if nil != err {
 		return
 	}

@@ -46,6 +46,8 @@ func initGpkafkaLogger(backendLevel, frontendLevel string) {
 		FrontendLevel:          frontendLevel,
 		EnableFrontendCSVLog:   csvLog,
 		EnableFrontendLogColor: enableLogColor,
+		IncludeFields:          true,
+		Header:                 services.LogHeaderWithJobId,
 	}
 	gpkafkaLogger, err := services.NewLogger(logOption)
 	checkErrAndLogExit(err, "initGpkafkaLogger failed")

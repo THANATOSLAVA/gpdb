@@ -19,6 +19,7 @@ var _ = Describe("Test prettyFormatter", func() {
 		log.SetFormatter(&prettyFormatter{
 			TimestampFormat: "2006-01-02",
 			EnableColor:     true,
+			IncludeFields:   true,
 		})
 		logger := log.WithFields(logrus.Fields{
 			"jobId": "job1",

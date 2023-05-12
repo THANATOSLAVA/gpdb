@@ -58,9 +58,10 @@ var (
 	_ gpss.Logger = (*RotatableLogger)(nil)
 	_ gpss.Logger = (*JobLogger)(nil)
 
-	logHeader         = []byte("timestamp,job_id,pid,level,message\n")
-	progressLogHeader = []byte("timestamp,pid,batch_id,start_time,end_time,total_byte,speed,total_read_count,inserted_rows,rejected_rows,total_rows\n")
-	pid               = strconv.Itoa(os.Getpid())
+	LogHeader          = []byte("timestamp,pid,level,message\n")
+	LogHeaderWithJobId = []byte("timestamp,job_id,pid,level,message\n")
+	ProgressLogHeader  = []byte("timestamp,pid,batch_id,start_time,end_time,total_byte,speed,total_read_count,inserted_rows,rejected_rows,total_rows\n")
+	pid                = strconv.Itoa(os.Getpid())
 
 	Now                = time.Now
 	TimeRotatePolicies = map[string]func() time.Duration{
@@ -88,6 +89,7 @@ type RotatableLogger struct {
 	dateSuffixFormat string
 	rotateOnce       sync.Once
 	stopRotate       func()
+	header           []byte
 }
 
 func (cl *RotatableLogger) CloseLogger() {
@@ -158,7 +160,7 @@ func (cl *RotatableLogger) Rotate(options RotateOptions) {
 				cl.mu.Unlock()
 				closeLoggerOutput(oldFd)
 				if created {
-					if _, err := fd.Write(logHeader); nil != err {
+					if _, err := fd.Write(cl.header); nil != err {
 						fmt.Printf("%s log file rotate, write header got error: %v\n", cl.name, err)
 					}
 				}
@@ -358,6 +360,8 @@ type LoggerOption struct {
 	EnableFrontendLogColor bool   // When use prettyFormatter, enable log color
 	RotatePolicy           string
 	DatetimeSuffixFormat   string
+	IncludeFields          bool   // if IncludeFields is true, log will output services.KnownLogFieldNames in log
+	Header                 []byte // header is the first line of log file, e.g. LogHeader / LogHeaderWithJobId / progressLogHeader
 
 	disableRotate bool // internal use for test, disable rotate when not needed
 }
@@ -382,21 +386,27 @@ func NewLogger(option *LoggerOption) (_ gpss.Logger, err error) {
 	if datetimeSuffix == "" {
 		datetimeSuffix = gpss.DateTimeStampForLogger
 	}
+	header := option.Header
+	if header == nil {
+		header = LogHeader
+	}
+
 	fd, created := createLogFile(option.ProgramName, option.Dir, datetimeSuffix)
 	logger := &RotatableLogger{
 		Logger:           logrus.New(),
 		dir:              option.Dir,
 		name:             option.ProgramName,
 		dateSuffixFormat: datetimeSuffix,
+		header:           header,
 	}
 	logger.SetOutput(fd)
 	logger.SetLevel(bLevel)
-	logger.SetFormatter(newCSVFormatter(false, true, true))
+	logger.SetFormatter(newCSVFormatter(false, true, option.IncludeFields))
 
 	frontHook := newFrontEndHook(fLevel)
 	if !option.EnableFrontendCSVLog {
 		frontHook.SetFormatter(&prettyFormatter{
-			EnableColor: option.EnableFrontendLogColor,
+			EnableColor: option.EnableFrontendLogColor, IncludeFields: option.IncludeFields,
 		})
 	}
 	logger.AddHook(frontHook)
@@ -406,25 +416,19 @@ func NewLogger(option *LoggerOption) (_ gpss.Logger, err error) {
 		go logger.Rotate(RotateOptions{RotateSignal: syscall.SIGUSR2, TimeRotatePolicy: option.RotatePolicy})
 	}
 	if created {
-		_, err = fd.Write(logHeader)
+		_, err = fd.Write(header)
 	}
 	return logger, err
 }
 
-// ProgressLoggerOption option for progress logger
-type ProgressLoggerOption struct {
-	ProgramName string // program name to generate log
-	Dir         string // directory log locates in
-}
-
 // NewProgressLogger returns a progress logger
-func NewProgressLogger(option *ProgressLoggerOption) (_ gpss.Logger, err error) {
+func NewProgressLogger(option *LoggerOption) (_ gpss.Logger, err error) {
 	defer func() { err = util.ErrWrap(err, "NewProgressLogger failed") }()
 
 	datetimeSuffix := gpss.DateTimeStampForLogger
 	fd, created := createLogFile(option.ProgramName, option.Dir, datetimeSuffix)
 	if created {
-		if _, err = fd.Write(progressLogHeader); err != nil {
+		if _, err = fd.Write(ProgressLogHeader); err != nil {
 			return nil, err
 		}
 	}
@@ -434,6 +438,7 @@ func NewProgressLogger(option *ProgressLoggerOption) (_ gpss.Logger, err error) 
 		dir:              option.Dir,
 		name:             option.ProgramName,
 		dateSuffixFormat: datetimeSuffix,
+		header:           ProgressLogHeader,
 	}
 	logger.SetOutput(fd)
 	logger.SetLevel(logrus.DebugLevel)
@@ -455,7 +460,7 @@ func NewJobLogger(option *LoggerOption) (_ gpss.Logger, err error) {
 	datetimeSuffix := gpss.DateTimeStampForLogger
 	fd, created := createLogFile(option.ProgramName, option.Dir, datetimeSuffix)
 	if created {
-		if _, err = fd.Write(logHeader); err != nil {
+		if _, err = fd.Write(LogHeaderWithJobId); err != nil {
 			return nil, err
 		}
 	}
@@ -465,6 +470,7 @@ func NewJobLogger(option *LoggerOption) (_ gpss.Logger, err error) {
 		dir:              option.Dir,
 		name:             option.ProgramName,
 		dateSuffixFormat: datetimeSuffix,
+		header:           LogHeaderWithJobId,
 	}
 	logger.SetOutput(fd)
 	logger.SetLevel(backendLevel)
@@ -473,7 +479,7 @@ func NewJobLogger(option *LoggerOption) (_ gpss.Logger, err error) {
 	frontHook := newFrontEndHook(frontendLevel)
 	if !option.EnableFrontendCSVLog {
 		frontHook.SetFormatter(&prettyFormatter{
-			EnableColor: option.EnableFrontendLogColor,
+			EnableColor: option.EnableFrontendLogColor, IncludeFields: true,
 		})
 	}
 	logger.AddHook(frontHook)
@@ -580,9 +586,10 @@ func newFrontEndHook(level logrus.Level) *frontEndHook {
 
 // frontEndHook is the hook to output to stdout
 type frontEndHook struct {
-	levels    []logrus.Level
-	out       io.Writer
-	formatter logrus.Formatter
+	levels        []logrus.Level
+	out           io.Writer
+	formatter     logrus.Formatter
+	includeFields bool
 }
 
 // Levels define log levels
@@ -608,13 +615,15 @@ func (f *frontEndHook) Fire(entry *logrus.Entry) error {
 		timestamp := entry.Time.Format(gpss.DateTimeStampFormat)
 		buf.WriteString(timestamp)
 		buf.WriteString(comma)
-		for _, logField := range knownLogFieldNames {
-			if v, ok := entry.Data[logField]; ok {
-				buf.WriteString(v.(string))
-			} else {
-				buf.WriteString(noneLogField)
+		if f.includeFields {
+			for _, logField := range KnownLogFieldNames {
+				if v, ok := entry.Data[logField]; ok {
+					buf.WriteString(v.(string))
+				} else {
+					buf.WriteString(noneLogField)
+				}
+				buf.WriteString(comma)
 			}
-			buf.WriteString(comma)
 		}
 		buf.WriteString(pid)
 		buf.WriteString(comma)

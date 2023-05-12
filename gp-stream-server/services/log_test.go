@@ -164,7 +164,7 @@ func TestRotateProgressLog(t *testing.T) {
 	programName := "progress_rotate_test"
 
 	// test if the first log file exists
-	option := &services.ProgressLoggerOption{ProgramName: programName, Dir: logTestDir}
+	option := &services.LoggerOption{ProgramName: programName, Dir: logTestDir}
 	logger, err := services.NewProgressLogger(option)
 	if err != nil {
 		t.Fatalf("failed to new progress logger: %v", err)
@@ -324,7 +324,7 @@ func TestJobLogger(t *testing.T) {
 		t.Errorf("error create logger,err:%v", err)
 		return
 	}
-	logger.(*services.JobLogger).SetLoggerJobId("test-job")
+	logger.(*services.JobLogger).SetLoggerJobId("test-job-12345678")
 	defer logger.CloseLogger()
 
 	copy := services.JobLogger{}
@@ -336,6 +336,10 @@ func TestJobLogger(t *testing.T) {
 	ctx := context.Background()
 	ctx = logger.(*services.JobLogger).NewContextWithLogger(ctx)
 	assert.True(t, services.ContextEffectiveLogger(ctx) == logger)
+
+	logger.WithField(services.LogFieldJobId, "abcd").Info("0")
+	logger.WithError(errors.New("err")).Errorf("1")
+	logger.WithFields(map[string]interface{}{services.LogFieldJobId: "abcd"}).Info("2")
 
 	logger.Debugf("a")
 	logger.Infof("b")
@@ -359,6 +363,7 @@ func TestJobLogger(t *testing.T) {
 	logger.Warnln("t")
 	logger.Warningln("u")
 	logger.Errorln("v")
+
 	//logger.Fatalln("w")
 	//logger.Panicln("x")
 }

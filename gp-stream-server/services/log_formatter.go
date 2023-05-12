@@ -13,13 +13,14 @@ import (
 
 const noneLogField = "-"
 
-var knownLogFieldNames = []string{LogFieldJobId}
+var KnownLogFieldNames = []string{LogFieldJobId}
 
 // prettyFormatter - logrus formatter, support setting log time format and enable level color
 type prettyFormatter struct {
 	// TimestampFormat -default: 2006-01-02 15:04:05
 	TimestampFormat string
 	EnableColor     bool
+	IncludeFields   bool
 }
 
 // Format an log entry
@@ -64,13 +65,15 @@ func (f *prettyFormatter) writeFields(b *bytes.Buffer, entry *logrus.Entry) {
 	if f.EnableColor {
 		_, _ = fmt.Fprintf(b, "\x1b[%dm", colorBlue)
 	}
-	for _, field := range knownLogFieldNames {
-		if v, ok := entry.Data[field]; ok {
-			b.WriteString(v.(string))
-		} else {
-			b.WriteString(noneLogField)
+	if f.IncludeFields {
+		for _, field := range KnownLogFieldNames {
+			if v, ok := entry.Data[field]; ok {
+				b.WriteString(v.(string))
+			} else {
+				b.WriteString(noneLogField)
+			}
+			b.WriteString(" ")
 		}
-		b.WriteString(" ")
 	}
 	if f.EnableColor {
 		b.WriteString("\x1b[0m")
@@ -101,22 +104,22 @@ func getColorByLevel(level logrus.Level) int {
 
 // csvFormatter for customer
 type csvFormatter struct {
-	csvw      *csv.Writer
-	buf       *bytes.Buffer
-	w         io.Writer
-	split     bool // split entry message by ","
-	withLevel bool
-	withField bool
+	csvw          *csv.Writer
+	buf           *bytes.Buffer
+	w             io.Writer
+	split         bool // split entry message by ","
+	withLevel     bool
+	includeFields bool
 }
 
-func newCSVFormatter(split bool, withLevel, withField bool) *csvFormatter {
+func newCSVFormatter(split bool, withLevel, includeFields bool) *csvFormatter {
 	csvw, buf := newBufAndCSVWriter()
 	return &csvFormatter{
-		csvw:      csvw,
-		buf:       buf,
-		split:     split,
-		withLevel: withLevel,
-		withField: withField,
+		csvw:          csvw,
+		buf:           buf,
+		split:         split,
+		withLevel:     withLevel,
+		includeFields: includeFields,
 	}
 }
 
@@ -139,8 +142,8 @@ func (c *csvFormatter) Format(entry *logrus.Entry) ([]byte, error) {
 
 	var line = []string{timestamp}
 
-	if c.withField {
-		for _, field := range knownLogFieldNames {
+	if c.includeFields {
+		for _, field := range KnownLogFieldNames {
 			if v, ok := entry.Data[field]; ok {
 				line = append(line, v.(string))
 			} else {
