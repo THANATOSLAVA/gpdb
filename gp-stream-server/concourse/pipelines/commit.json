@@ -54,5 +54,29 @@
         "arch": "x86_64",
         "installer": "greenplum-db-6.18.1-rhel8-x86_64.rpm",
         "images": ["rhel8"]
+    },
+    {
+        "gpdb": "gpdb7",
+        "distro": "rhel8",
+        "distro_name": "rhel8",
+        "arch": "x86_64",
+        "installer": "greenplum-db-7.0.0-rhel8-x86_64.rpm",
+        "images": ["rhel8"]
+    },
+    {
+        "gpdb": "gpdb7",
+        "distro": "rocky8",
+        "distro_name": "rocky8",
+        "arch": "x86_64",
+        "installer": "greenplum-db-7.0.0-rocky8-x86_64.rpm",
+        "images": ["rocky8"]
+    },
+    {
+        "gpdb": "gpdb7",
+        "distro": "oel8",
+        "distro_name": "oel8",
+        "arch": "x86_64",
+        "installer": "greenplum-db-7.0.0-oel8-x86_64.rpm",
+        "images": ["oel8"]
     }
 ]
