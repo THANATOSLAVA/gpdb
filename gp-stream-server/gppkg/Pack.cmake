@@ -159,6 +159,7 @@ set(CPACK_PACKAGE_VERSION ${GPPKG_GPSSVER})
 
 # Prepare config files
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/gppkg/gppkg_spec.yml.in gppkg_spec.yml @ONLY)
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/gppkg/gppkg_spec_v2.yml.in gppkg_spec_v2.yml @ONLY)
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/gppkg/gpss_path.sh.in gpss_path.sh @ONLY)
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/gppkg/postinst.in postinst @ONLY)
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/gppkg/postrm.in postrm @ONLY)
@@ -222,22 +223,42 @@ set(PACK_COMMAND_ETL_DEB
     -D "CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA=\"postinst\;postrm\"")
 
 # GPDB5 gppkg doesn't support '--filename'
-add_custom_target(gppkg_rpm
-    COMMAND
-    ${PACK_COMMAND_ALL_RPM} &&
-    ${CMAKE_COMMAND} -E rm -rf gppkg_rpm &&
-    ${CMAKE_COMMAND} -E make_directory gppkg_rpm &&
-    ${CMAKE_COMMAND} -E copy gppkg_spec.yml ${PACK_ALL_RPM_FILE_NAME}.rpm gppkg_rpm &&
-    ${PG_BIN_DIR}/gppkg --build gppkg_rpm &&
-    ${CMAKE_COMMAND} -E rename "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" "${PACK_ALL_GPPKG_FILE_NAME}.gppkg")
-add_custom_target(gppkg_deb
-    COMMAND
-    ${PACK_COMMAND_ALL_DEB} &&
-    ${CMAKE_COMMAND} -E rm -rf gppkg_deb &&
-    ${CMAKE_COMMAND} -E make_directory gppkg_deb &&
-    ${CMAKE_COMMAND} -E copy gppkg_spec.yml ${PACK_ALL_DEB_FILE_NAME}.deb gppkg_deb &&
-    ${PG_BIN_DIR}/gppkg --build gppkg_deb &&
-    ${CMAKE_COMMAND} -E rename "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" "${PACK_ALL_GPPKG_FILE_NAME}.gppkg")
+if (${GP_MAJOR_VERSION} EQUAL 7)
+    add_custom_target(gppkg_rpm
+        COMMAND
+        ${PACK_COMMAND_ALL_RPM} &&
+        ${CMAKE_COMMAND} -E rm -rf gppkg_rpm &&
+        ${CMAKE_COMMAND} -E make_directory gppkg_rpm &&
+        ${CMAKE_COMMAND} -E copy gppkg_spec.yml ${PACK_ALL_RPM_FILE_NAME}.rpm gppkg_rpm &&
+        ${PG_BIN_DIR}/gppkg build --input gppkg_rpm --config gppkg_spec_v2.yml --output "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" &&
+        ${CMAKE_COMMAND} -E rename "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" "${PACK_ALL_GPPKG_FILE_NAME}.gppkg")
+    add_custom_target(gppkg_deb
+        COMMAND
+        ${PACK_COMMAND_ALL_DEB} &&
+        ${CMAKE_COMMAND} -E rm -rf gppkg_deb &&
+        ${CMAKE_COMMAND} -E make_directory gppkg_deb &&
+        ${CMAKE_COMMAND} -E copy gppkg_spec.yml ${PACK_ALL_DEB_FILE_NAME}.deb gppkg_deb &&
+        ${PG_BIN_DIR}/gppkg build --input gppkg_deb --config gppkg_spec_v2.yml --output "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" &&
+        ${CMAKE_COMMAND} -E rename "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" "${PACK_ALL_GPPKG_FILE_NAME}.gppkg")
+else()
+    add_custom_target(gppkg_rpm
+        COMMAND
+        ${PACK_COMMAND_ALL_RPM} &&
+        ${CMAKE_COMMAND} -E rm -rf gppkg_rpm &&
+        ${CMAKE_COMMAND} -E make_directory gppkg_rpm &&
+        ${CMAKE_COMMAND} -E copy gppkg_spec.yml ${PACK_ALL_RPM_FILE_NAME}.rpm gppkg_rpm &&
+        ${PG_BIN_DIR}/gppkg --build gppkg_rpm &&
+        ${CMAKE_COMMAND} -E rename "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" "${PACK_ALL_GPPKG_FILE_NAME}.gppkg")
+    add_custom_target(gppkg_deb
+        COMMAND
+        ${PACK_COMMAND_ALL_DEB} &&
+        ${CMAKE_COMMAND} -E rm -rf gppkg_deb &&
+        ${CMAKE_COMMAND} -E make_directory gppkg_deb &&
+        ${CMAKE_COMMAND} -E copy gppkg_spec.yml ${PACK_ALL_DEB_FILE_NAME}.deb gppkg_deb &&
+        ${PG_BIN_DIR}/gppkg --build gppkg_deb &&
+        ${CMAKE_COMMAND} -E rename "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" "${PACK_ALL_GPPKG_FILE_NAME}.gppkg")
+endif()
+
 add_custom_target(tarpkg COMMAND ${PACK_COMMAND_ALL_TAR})
 add_custom_target(tarpkg_gpdb COMMAND ${PACK_COMMAND_ALL_TAR_GPDB})
 add_custom_target(etlpkg_rpm COMMAND ${PACK_COMMAND_ETL_RPM})

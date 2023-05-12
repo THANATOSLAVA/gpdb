@@ -71,6 +71,8 @@ var _ = Describe("gpss batch test", func() {
 			// xmin is a hidden column represent the transation id of the insert query.
 			// Data of each batch has different transation id.
 			// Since all data will be on the same segment, number of distinct transation id is equal to number batches.
+			// In order to avoid bugs, the optimizer needs to be turned off.
+			testhelper.AssertQueryRuns(TestdbConn, "set optimizer=off;")
 			sql := `select count(distinct(xmin::text)) from tbl_int_int group by gp_segment_id;`
 			batchSize := int(config.Commit.MaxRow)
 			batchCount := (numLines-1)/batchSize + 1

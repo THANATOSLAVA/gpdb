@@ -5157,7 +5157,7 @@ update grem1 set a = 22 where a = 2;
 ERROR:  foreign table "grem1" does not allow updates
 update grem1 set a = 22 where a = 2;
 ERROR:  foreign table "grem1" does not allow updates
-select * from gloc1;
+select * from gloc1 order by a desc;
  a | b 
 ---+---
  2 | 4
@@ -5174,7 +5174,7 @@ select * from grem1;
 delete from gloc1;
 -- test copy from
 copy grem1 from stdin;
-select * from gloc1;
+select * from gloc1 order by a asc;
  a | b 
 ---+---
  1 | 2

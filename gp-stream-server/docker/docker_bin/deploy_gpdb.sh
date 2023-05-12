@@ -176,6 +176,13 @@ sudo mkdir -p "${GPDB_PREFIX}"
 echo "Copying gpdb to '${GPDB_PREFIX}'..."
 sudo mv "${GPDB_BIN_TMP_DIR}"/* "${GPDB_PREFIX}"
 rm -rd "${GPDB_BIN_TMP_DIR}"
+
+GPDB_VERSION=$(grep GP_MAJOR /usr/local/greenplum-db-devel/include/pg_config.h | awk '{print $3;}' | tr -d \")
+
+if [ ${GPDB_VERSION} = "7" ]; then
+    sudo chmod +x ${HOME}/gppkg_v2_bin/gppkg
+    sudo cp ${HOME}/gppkg_v2_bin/gppkg "${GPDB_PREFIX}/bin"
+fi
 sudo chown -R gpadmin ${GPDB_PREFIX}
 
 # Source the greenplum_path.sh to get the $GPHOME
@@ -233,7 +240,6 @@ fsync=off
 EOF
 
 # Add GUCs for mirror-less GPDB6 and later release
-GPDB_VERSION=$(grep GP_MAJOR /usr/local/greenplum-db-devel/include/pg_config.h | awk '{print $3;}' | tr -d \")
 if [ ${GPDB_VERSION} -ge "6" ]; then
     echo "wal_level=minimal" >> ${CLUSTER_CONFIG_POSTGRES_ADDONS}
     echo "max_wal_senders=0" >> ${CLUSTER_CONFIG_POSTGRES_ADDONS}

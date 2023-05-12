@@ -22,6 +22,10 @@ if [ ${PWD} == "/tmp/build/"* ]; then
     if [ -d ${PWD}/gpdb_bin ]; then
         ln -s ${PWD}/gpdb_bin ${HOME}/gpdb_bin
     fi
+
+    if [ -d ${PWD}/gppkg_v2_bin ]; then
+        ln -s ${PWD}/gppkg_v2_bin ${HOME}/gppkg_v2_bin
+    fi
 else
     echo "Warning: Cannot detect if it is running from concourse."
 fi

@@ -127,14 +127,14 @@ DO $d$
     END;
 $d$;
 \des+ testserver1;
-                                                                              List of foreign servers
-    Name     |  Owner  | Foreign-data wrapper | Access privileges | Type | Version |                                   FDW options                                    | Description 
--------------+---------+----------------------+-------------------+------+---------+----------------------------------------------------------------------------------+-------------
- testserver1 | gpadmin | greenplum_fdw        |                   |      |         | (dbname 'regression', port '7000', mpp_execute 'all segments', num_segments '4') | 
+                                                                               List of foreign servers
+    Name     |  Owner  | Foreign-data wrapper | Access privileges | Type | Version |                                    FDW options                                    | Description 
+-------------+---------+----------------------+-------------------+------+---------+-----------------------------------------------------------------------------------+-------------
+ testserver1 | gpadmin | greenplum_fdw        |                   |      |         | (dbname 'regression', port '15432', mpp_execute 'all segments', num_segments '4') | 
 (1 row)
 
 CREATE USER MAPPING FOR CURRENT_USER SERVER testserver1;
--- should error on creating table with num_segments
+-- should error on creating table with option num_segments
 CREATE FOREIGN TABLE opt_ft1 (
         c1 int NOT NULL,
         c2 text
@@ -146,7 +146,7 @@ CREATE FOREIGN TABLE opt_ft1 (
         c1 int NOT NULL,
         c2 text
 ) SERVER testserver1 OPTIONS(schema_name 'public', table_name 't2');
--- error, server option Option num_segments doesn't match remote segment count
+-- error, server's option num_segments doesn't match remote segment count
 SELECT count(*) FROM opt_ft1;
 ERROR:  Option num_segments 4 doesn't match remote segment count 3
 ALTER SERVER testserver1 OPTIONS (set num_segments '3');
