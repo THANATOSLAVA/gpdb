@@ -85,7 +85,7 @@ setup_gpadmin_user() {
 }
 
 setup_sshd() {
-    if [ ! "$TEST_OS" = 'ubuntu' ] && [ ! "$TEST_OS" = 'photon' ] && [ ! "$TARGET_OS" = 'rhel8' ]; then
+    if [ "$TARGET_OS" = 'centos6' ] || [ "$TARGET_OS" = 'centos7' ] ; then
       test -e /etc/ssh/ssh_host_key || ssh-keygen -f /etc/ssh/ssh_host_key -N '' -t rsa1
     fi
     test -e /etc/ssh/ssh_host_rsa_key || ssh-keygen -f /etc/ssh/ssh_host_rsa_key -N '' -t rsa

@@ -36,7 +36,7 @@ install_gpdb() {
         centos*|photon*)
             yum -y install ${HOME_DIR}/gpdb_installer/*.rpm
             ;;
-        rhel*)
+        rhel*|oel*|rocky*)
             yum -y install passwd
             yum -y install ${HOME_DIR}/gpdb_installer/*.rpm
             ;;
@@ -80,7 +80,7 @@ uninstall_gpss() {
 
 install_gpss_etl() {
     case "$TARGET_OS" in
-        centos*|photon*|rhel*)
+        centos*|photon*|rhel*|oel*|rocky*)
             find $HOME_DIR/release_pkg -name "*.rpm" | xargs yum -y install
             ;;
         ubuntu*)
@@ -94,7 +94,7 @@ install_gpss_etl() {
 
 uninstall_gpss_etl() {
     case "$TARGET_OS" in
-        centos*|photon*|rhel*)
+        centos*|photon*|rhel*|oel*|rocky*)
             yum -y remove gpss
             ;;
         ubuntu*)
@@ -127,7 +127,7 @@ test_gpss_executables() {
 function init_environment() {
     export GPDB_PREFIX=/usr/local/greenplum-db
     case "$TARGET_OS" in
-        centos*|rhel*)
+        centos*|rhel*|oel*|rocky*)
             export TEST_OS=centos
             ;;
         photon*)
