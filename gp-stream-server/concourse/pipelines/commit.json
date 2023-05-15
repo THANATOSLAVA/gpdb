@@ -60,7 +60,7 @@
         "distro": "rhel8",
         "distro_name": "rhel8",
         "arch": "x86_64",
-        "installer": "greenplum-db-7.0.0-rhel8-x86_64.rpm",
+        "installer": "greenplum-db-7.0.0-el8-x86_64.rpm",
         "images": ["rhel8"]
     },
     {

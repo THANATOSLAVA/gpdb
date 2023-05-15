@@ -659,7 +659,7 @@ resources:
     bucket: ((dataflow/gpss-bucket-dev))
     region_name: ((dataflow/aws-region))
     secret_access_key: ((dataflow/bucket-secret-access-key))
-    versioned_file: installer/greenplum-db-7.0.0-rhel8-x86_64.rpm
+    versioned_file: installer/greenplum-db-7.0.0-el8-x86_64.rpm
 - name: gpdb_installer_gpdb7_rocky8
   type: s3
   source:

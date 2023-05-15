@@ -6,6 +6,7 @@ inputs:
   - name: gpdb_installer
   - name: release_pkg
   - name: test_utilities
+  - name: gppkg_v2_bin
 params:
   TARGET_OS:
   MIN_COVERAGE_PERCENT:
