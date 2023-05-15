@@ -59,13 +59,23 @@ install_gpdb() {
 
 install_gpss() {
     source /usr/local/greenplum-db/greenplum_path.sh
-    find $HOME_DIR/release_pkg -name "*.gppkg" | xargs gppkg -i
+    chown -R gpadmin:gpadmin /usr/local/greenplum-db*
+    gppkg_file=`find $HOME_DIR/release_pkg -name "*.gppkg"`
+    if [ ${GPDB_MAJOR_VERSION} = "gpdb7" ]; then
+        su gpadmin -c "$HOME_DIR/gppkg_v2_bin/gppkg install $gppkg_file -a -f"
+    else
+        gppkg -i $gppkg_file
+    fi
     tar -xzf ${HOME_DIR}/test_utilities/test_utilities_${GPDB_MAJOR_VERSION}_${TARGET_OS}.tar.gz -C $GPDB_PREFIX/bin
     mv $GPDB_PREFIX/bin/customfmt_example.so $GPDB_PREFIX/lib/postgresql/
 }
 
 uninstall_gpss() {
-    gppkg -r gpss
+    if [ ${GPDB_MAJOR_VERSION} = "gpdb7" ]; then
+        su gpadmin -c "$HOME_DIR/gppkg_v2_bin/gppkg remove gpss -a"
+    else
+        gppkg -r gpss
+    fi
 }
 
 install_gpss_etl() {

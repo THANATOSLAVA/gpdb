@@ -222,25 +222,17 @@ set(PACK_COMMAND_ETL_DEB
     -D CPACK_PACKAGING_INSTALL_PREFIX="/usr/local/gpss-${GPPKG_GPSSVER}"
     -D "CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA=\"postinst\;postrm\"")
 
-# GPDB5 gppkg doesn't support '--filename'
 if (${GP_MAJOR_VERSION} EQUAL 7)
-    add_custom_target(gppkg_rpm
+    add_custom_target(gppkg_v2
         COMMAND
-        ${PACK_COMMAND_ALL_RPM} &&
-        ${CMAKE_COMMAND} -E rm -rf gppkg_rpm &&
-        ${CMAKE_COMMAND} -E make_directory gppkg_rpm &&
-        ${CMAKE_COMMAND} -E copy gppkg_spec.yml ${PACK_ALL_RPM_FILE_NAME}.rpm gppkg_rpm &&
-        ${PG_BIN_DIR}/gppkg build --input gppkg_rpm --config gppkg_spec_v2.yml --output "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" &&
-        ${CMAKE_COMMAND} -E rename "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" "${PACK_ALL_GPPKG_FILE_NAME}.gppkg")
-    add_custom_target(gppkg_deb
-        COMMAND
-        ${PACK_COMMAND_ALL_DEB} &&
-        ${CMAKE_COMMAND} -E rm -rf gppkg_deb &&
-        ${CMAKE_COMMAND} -E make_directory gppkg_deb &&
-        ${CMAKE_COMMAND} -E copy gppkg_spec.yml ${PACK_ALL_DEB_FILE_NAME}.deb gppkg_deb &&
-        ${PG_BIN_DIR}/gppkg build --input gppkg_deb --config gppkg_spec_v2.yml --output "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" &&
-        ${CMAKE_COMMAND} -E rename "gpss-${GPPKG_GPSSVER}-${GPPKG_OS}-${GPPKG_ARCH}.gppkg" "${PACK_ALL_GPPKG_FILE_NAME}.gppkg")
+        ${CMAKE_COMMAND} -E rm -rf gppkg_v2 ${PACK_ALL_GPPKG_FILE_NAME}.gppkg &&
+        ${CMAKE_COMMAND} -E make_directory gppkg_v2 &&
+        ${CMAKE_COMMAND} -DCMAKE_INSTALL_PREFIX=${CMAKE_CURRENT_BINARY_DIR}/gppkg_v2 -DCMAKE_INSTALL_COMPONENT=gpsscomp -P cmake_install.cmake &&
+        ${CMAKE_COMMAND} -DCMAKE_INSTALL_PREFIX=${CMAKE_CURRENT_BINARY_DIR}/gppkg_v2 -DCMAKE_INSTALL_COMPONENT=extcomp -P cmake_install.cmake &&
+        ${CMAKE_COMMAND} -DCMAKE_INSTALL_PREFIX=${CMAKE_CURRENT_BINARY_DIR}/gppkg_v2 -DCMAKE_INSTALL_COMPONENT=license -P cmake_install.cmake &&
+        ${PG_BIN_DIR}/gppkg build --input gppkg_v2 --config gppkg_spec_v2.yml --output "${PACK_ALL_GPPKG_FILE_NAME}.gppkg")
 else()
+    # GPDB5 gppkg doesn't support '--filename'
     add_custom_target(gppkg_rpm
         COMMAND
         ${PACK_COMMAND_ALL_RPM} &&
@@ -266,10 +258,18 @@ add_custom_target(etlpkg_deb COMMAND ${PACK_COMMAND_ETL_DEB})
 
 # Build the specific package only for our supported platform
 if(${DISTRO_NAME} MATCHES "centos.*" OR ${DISTRO_NAME} MATCHES "photon.*" OR ${DISTRO_NAME} MATCHES "rocky.*" OR ${DISTRO_NAME} MATCHES "oel.*")
-    add_custom_target(gppkg DEPENDS gppkg_rpm)
+    if (${GP_MAJOR_VERSION} EQUAL 7)
+        add_custom_target(gppkg DEPENDS gppkg_v2)
+    else()
+        add_custom_target(gppkg DEPENDS gppkg_rpm)
+    endif()
     add_custom_target(etlpkg DEPENDS etlpkg_rpm)
 elseif(${DISTRO_NAME} MATCHES "ubuntu.*")
-    add_custom_target(gppkg DEPENDS gppkg_deb)
+    if (${GP_MAJOR_VERSION} EQUAL 7)
+        add_custom_target(gppkg DEPENDS gppkg_v2)
+    else()
+        add_custom_target(gppkg DEPENDS gppkg_deb)
+    endif()
     add_custom_target(etlpkg DEPENDS etlpkg_deb)
 else()
     add_custom_target(gppkg
