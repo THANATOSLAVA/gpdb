@@ -12,5 +12,5 @@ PostInstall:
     echo 'target database with: ';
     echo '    \"CREATE EXTENSION gpss;\"';
     echo '    \"CREATE EXTENSION dataflow;\"';
-    echo '==========================================================================';"
+    echo '==========================================================================';
 
