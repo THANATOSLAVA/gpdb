@@ -115,13 +115,36 @@ resources:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: server/published/gpdb6/server-rc-(.*)-photon3_x86_64.tar.gz
-
 - name: bin_gpdb6_rhel8
   type: gcs
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: server/published/gpdb6/server-rc-(.*)-rhel8_x86_64.tar.gz
+- name: bin_gpdb7_rhel8
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/release-candidates/gpdb7/greenplum-db-server-(.*)-el8.tar.gz
+- name: bin_gpdb7_rocky8
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/release-candidates/gpdb7/greenplum-db-server-(.*)-el8.tar.gz
+- name: bin_gpdb7_oel8
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/release-candidates/gpdb7/greenplum-db-server-(.*)-el8.tar.gz
+- name: gppkg_v2_bin
+  type: gcs
+  source:
+    bucket: pivotal-gpdb-concourse-resources-prod
+    json_key: ((concourse-gcs-resources-service-account-key))
+    regexp: gppkg/released/gpdb7/gppkg-(.*).tar.gz
 
 - name: component_gpss_gpdb6_centos6
   type: gcs
