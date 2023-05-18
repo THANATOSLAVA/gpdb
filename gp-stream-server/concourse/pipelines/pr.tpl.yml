@@ -37,14 +37,6 @@ resources:
     username: _json_key
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 
-- name: bin_gpdb5_centos7
-  type: s3
-  source:
-    access_key_id: ((dataflow/bucket-access-key-id))
-    bucket: ((dataflow/gpdb5-bucket-name))
-    region_name: ((dataflow/aws-region))
-    secret_access_key: ((dataflow/bucket-secret-access-key))
-    versioned_file: ((dataflow/bin_gpdb5_centos7_versioned_file))
 - name: bin_gpdb6_centos7
   type: gcs
   source:
@@ -57,6 +49,13 @@ resources:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: server/published/gpdb6/server-rc-(.*)-rhel8_x86_64.tar.gz
+- name: bin_gpdb7_rocky8
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/main/server-rc-(.*)-el8_x86_64.tar.gz
+
 anchors:
 - &pr_failure
   put: gpss_src

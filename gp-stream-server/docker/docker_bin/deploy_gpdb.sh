@@ -179,10 +179,6 @@ rm -rd "${GPDB_BIN_TMP_DIR}"
 
 GPDB_VERSION=$(grep GP_MAJOR /usr/local/greenplum-db-devel/include/pg_config.h | awk '{print $3;}' | tr -d \")
 
-if [ ${GPDB_VERSION} = "7" ]; then
-    sudo chmod +x ${HOME}/gppkg_v2_bin/gppkg
-    sudo cp ${HOME}/gppkg_v2_bin/gppkg "${GPDB_PREFIX}/bin"
-fi
 sudo chown -R gpadmin ${GPDB_PREFIX}
 
 # Source the greenplum_path.sh to get the $GPHOME

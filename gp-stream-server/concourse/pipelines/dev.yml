@@ -82,7 +82,7 @@ resources:
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/release-candidates/gpdb7/greenplum-db-server-(.*)-el8.tar.gz
+    regexp: server/published/main/server-rc-(.*)-el8_x86_64.tar.gz
 resource_types:
 - name: gcs
   type: docker-image

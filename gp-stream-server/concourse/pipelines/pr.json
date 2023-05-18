@@ -1,20 +1,20 @@
 [
     {
-        "gpdb": "gpdb5",
-        "distro": "centos7",
-        "distro_name": "rhel7",
-        "images": ["centos7", "oel7"]
-    },
-    {
         "gpdb": "gpdb6",
         "distro": "centos7",
         "distro_name": "rhel7",
-        "images": ["centos7", "oel7"]
+        "images": ["centos7"]
     },
     {
         "gpdb": "gpdb6",
         "distro": "rhel8",
         "distro_name": "rhel8",
         "images": ["rhel8"]
+    },
+    {
+        "gpdb": "gpdb7",
+        "distro": "rocky8",
+        "distro_name": "rocky8",
+        "images": ["rocky8"]
     }
 ]
