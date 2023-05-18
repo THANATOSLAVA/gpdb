@@ -1494,14 +1494,14 @@ func (kj *KafkaJob) initTransformer(ctx context.Context) (err error) {
 
 func (kj *KafkaJob) initLogger() (err error) {
 	splitLogByJob := kj.serverConfig.GetSplitLogByJob()
-	kj.SetLoggerJobId(kj.info.ID)
+	defer kj.SetLoggerJobId(kj.info.ID)
 	if splitLogByJob == "" {
 		// use global logger
 		kj.SetLogger(gpss.Glogger)
 		return nil
 	}
 	// use split logger
-	logName := fmt.Sprintf("gpss-%s", kj.info.Name)
+	logName := fmt.Sprintf("gpss_%s", kj.info.Name)
 	loggerOptions := &services.LoggerOption{
 		ProgramName:   logName,
 		Dir:           kj.serverConfig.GetLoggingDir(),

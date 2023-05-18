@@ -488,14 +488,14 @@ func (job *BatchedJob) addTotalRejectedRows(rows int64) {
 
 func (job *BatchedJob) initLogger() (err error) {
 	splitLogByJob := job.serverConfig.GetSplitLogByJob()
-	job.SetLoggerJobId(job.info.ID)
+	defer job.SetLoggerJobId(job.info.ID)
 	if splitLogByJob == "" {
 		// use global logger
 		job.SetLogger(gpss.Glogger)
 		return nil
 	}
 	// use split logger
-	logName := fmt.Sprintf("gpss-%s", job.info.Name)
+	logName := fmt.Sprintf("gpss_%s", job.info.Name)
 	loggerOptions := &services.LoggerOption{
 		ProgramName:   logName,
 		Dir:           job.serverConfig.GetLoggingDir(),

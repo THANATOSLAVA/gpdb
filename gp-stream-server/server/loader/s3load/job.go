@@ -553,7 +553,7 @@ func (fj *S3Job) DryRun(req interface{}, stream grpc.ServerStream) (err error) {
 
 func (fj *S3Job) initLogger() (err error) {
 	splitLogByJob := fj.serverConfig.GetSplitLogByJob()
-	fj.SetLoggerJobId(fj.info.ID)
+	defer fj.SetLoggerJobId(fj.info.ID)
 
 	if splitLogByJob == "" {
 		// use global logger
@@ -561,7 +561,7 @@ func (fj *S3Job) initLogger() (err error) {
 		return nil
 	}
 	// use split logger
-	logName := fmt.Sprintf("gpss-%s", fj.info.Name)
+	logName := fmt.Sprintf("gpss_%s", fj.info.Name)
 	loggerOptions := &services.LoggerOption{
 		ProgramName:   logName,
 		Dir:           fj.serverConfig.GetLoggingDir(),
