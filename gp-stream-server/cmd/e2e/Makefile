@@ -1,23 +1,23 @@
 test:
-	cd udf_transformer && ginkgo -v
-	cd plugin && ginkgo -v
-	cd dataapi_put && ginkgo -v
-	cd dataapi && ginkgo -v
-	cd ssl && ginkgo -v
-	cd noreuse && ginkgo -v
-	cd file/load && ginkgo -v -- -type=separate
-	cd file/load && ginkgo -v -- -type=load
-	cd s3 && ginkgo -v -- -type=separate
-	cd s3 && ginkgo -v -- -type=load
-	cd file/retry && ginkgo -v
-	cd kafka/load && ginkgo -v
-	cd kafka/load && ginkgo -v -- -consumer=highlevel
-	cd kafka/schedule && ginkgo -v
-	cd resume_jobs && ginkgo -v
-	cd cli && ginkgo -v
+	cd udf_transformer && ginkgo -v --failFast
+	cd plugin && ginkgo -v --failFast
+	cd dataapi_put && ginkgo -v --failFast
+	cd dataapi && ginkgo -v --failFast
+	cd ssl && ginkgo -v --failFast
+	cd noreuse && ginkgo -v --failFast
+	cd file/load && ginkgo -v --failFast -- -type=separate
+	cd file/load && ginkgo -v --failFast -- -type=load
+	cd s3 && ginkgo -v --failFast -- -type=separate
+	cd s3 && ginkgo -v --failFast -- -type=load
+	cd file/retry && ginkgo -v --failFast
+	cd kafka/load && ginkgo -v --failFast
+	cd kafka/load && ginkgo -v --failFast -- -consumer=highlevel
+	cd kafka/schedule && ginkgo -v --failFast
+	cd resume_jobs && ginkgo -v --failFast
+	cd cli && ginkgo -v --failFast
 ifneq ($(GPDB_MAJOR_VERSION), gpdb7)
-	cd dbclient_ssl && ginkgo -v
+	cd dbclient_ssl && ginkgo -v --failFast
 ifneq ($(findstring ubuntu,$(TARGET_OS)),ubuntu)
-	cd kafka/pgbouncer && ginkgo -v
+	cd kafka/pgbouncer && ginkgo -v --failFast
 endif
 endif

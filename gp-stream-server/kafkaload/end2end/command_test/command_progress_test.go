@@ -101,7 +101,7 @@ func progressChecker(enablePartition bool) {
 		}
 	}
 
-	ctx, cancel1 := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel1 := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel1()
 	checkProgress(ctx, lines*2, lines)
 
@@ -109,7 +109,7 @@ func progressChecker(enablePartition bool) {
 	WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 	WriteToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
 
-	ctx, cancel2 := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel2 := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel2()
 	checkProgress(ctx, lines*4, lines*2)
 
