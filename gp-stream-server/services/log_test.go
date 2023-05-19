@@ -172,7 +172,7 @@ func TestRotateProgressLog(t *testing.T) {
 	defer func() {
 		logger.CloseLogger()
 		// wait rotate goroutine quit to avoid data race in next test...
-		time.Sleep(time.Second)
+		time.Sleep(2 * time.Second)
 	}()
 
 	file := logger.(*services.RotatableLogger).Out.(*os.File).Name()
@@ -260,7 +260,7 @@ func TestRotateByTimePolicy(t *testing.T) {
 			t.Logf("log file:%s does not exist!", log)
 		} else {
 			count++
-			//os.Remove(log)
+			os.Remove(log)
 		}
 	}
 	assert.True(t, count == 3)

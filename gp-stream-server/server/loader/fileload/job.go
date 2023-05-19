@@ -104,6 +104,7 @@ func (fj *FileJob) Prepare(ctx context.Context, opt interface{}) (err error) {
 			return
 		}
 		err = util.ErrWrap(err, "File job failed to prepare")
+		fj.Errorf("err exec job prepare, %+v", err)
 		fj.clean() // Init failed, clean resources.
 	}()
 

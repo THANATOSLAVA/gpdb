@@ -145,6 +145,7 @@ func (job *BatchedJob) Prepare(ctx context.Context, p interface{}) (err error) {
 		job.mu.Unlock()
 		if err != nil {
 			err = util.ErrWrap(err, "job failed to prepare")
+			job.Errorf("err exec job prepare, %+v", err)
 			job.clean()
 		}
 	}()
@@ -460,8 +461,10 @@ func (job *BatchedJob) clean() {
 		}
 	}
 	if job.databaseConnection != nil {
-		if err := job.offsetHistoryStore.Unlock(); err != nil {
-			job.Errorf("job failed to unlock offset history store, reason: %v", err)
+		if job.offsetHistoryStore != nil {
+			if err := job.offsetHistoryStore.Unlock(); err != nil {
+				job.Errorf("job failed to unlock offset history store, reason: %v", err)
+			}
 		}
 		if err := job.databaseConnection.Close(); err != nil {
 			job.Errorf("job failed to clean db connection, reason: %v", err)

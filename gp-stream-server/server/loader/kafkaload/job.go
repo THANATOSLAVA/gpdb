@@ -304,6 +304,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 			return
 		}
 		err = util.ErrWrap(err, "Kafka job failed to prepare")
+		kj.Errorf("err exec job prepare, %+v", err)
 		kj.closeReaderAndDB()
 	}()
 	var opts *gpss.JobInitOptions
