@@ -18,7 +18,7 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
  
 (1 row)
 
-\! cat $(psql -d postgres -X -t -c "show data_directory")/pg_pass_allowlist.json
+\! cat $(psql -d postgres -X -t -c "show data_directory")/gp_pass_allowlist.json
 {
     "password_exp": [],
     "history_latest": [
@@ -34,7 +34,7 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 (1 row)
 
 -- expect to be the same as above
-\! cat $(psql -d postgres -X -t -c "show data_directory")/pg_pass_allowlist.json
+\! cat $(psql -d postgres -X -t -c "show data_directory")/gp_pass_allowlist.json
 {
     "password_exp": [],
     "history_latest": [
@@ -49,7 +49,7 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 (1 row)
 
 -- expect empty
-\! cat $(psql -d postgres -X -t -c "show data_directory")/pg_pass_allowlist.json
+\! cat $(psql -d postgres -X -t -c "show data_directory")/gp_pass_allowlist.json
 {
     "password_exp": [],
     "history_latest": [],
@@ -63,7 +63,7 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 (1 row)
 
 -- expect 1 role_id in allow list
-\! cat $(psql -d postgres -X -t -c "show data_directory")/pg_pass_allowlist.json
+\! cat $(psql -d postgres -X -t -c "show data_directory")/gp_pass_allowlist.json
 {
     "password_exp": [],
     "history_latest": [
@@ -78,7 +78,7 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 (1 row)
 
 -- expect empty
-\! cat $(psql -d postgres -X -t -c "show data_directory")/pg_pass_allowlist.json
+\! cat $(psql -d postgres -X -t -c "show data_directory")/gp_pass_allowlist.json
 {
     "password_exp": [],
     "history_latest": [],
@@ -91,7 +91,7 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 (1 row)
 
 -- expect empty
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/pg_pass_allowlist.json)"
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
 {
     "password_exp": [],
     "history_latest": [],

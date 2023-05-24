@@ -50,12 +50,12 @@ RESET ROLE;
 DROP ROLE "SELECT * FROM pg_authid;";
 
 -- remove password history json file
-\! echo $(basename $(psql -d postgres -X -t -c "show data_directory")/pg_pass_history.json)
-\! rm $(psql -d postgres -X -t -c "show data_directory")/pg_pass_history.json
+\! echo $(basename $(psql -d postgres -X -t -c "show data_directory")/gp_pass_history.json)
+\! rm $(psql -d postgres -X -t -c "show data_directory")/gp_pass_history.json
 
 CREATE ROLE dev_user WITH LOGIN PASSWORD 'aaa';
 -- password history file will be created automatically
-\! echo $(basename $(psql -d postgres -X -t -c "show data_directory")/pg_pass_history.json)
+\! echo $(basename $(psql -d postgres -X -t -c "show data_directory")/gp_pass_history.json)
 DROP ROLE if EXISTS dev_user;
 
 ----------------------------------------

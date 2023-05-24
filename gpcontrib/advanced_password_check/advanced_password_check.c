@@ -69,17 +69,17 @@ static bool	 enable_password_login_attempts_role_only = false;
 static int	 lockout_duration						  = 0;
 
 /* JSON file names */
-static const char * const	 password_history_file				= "pg_pass_history.json";
+static const char * const	 password_history_file				= "gp_pass_history.json";
 static LWLock				*password_history_lock;
 
-static const char * const	 password_expiration_file			= "pg_pass_expiration.json";
+static const char * const	 password_expiration_file			= "gp_pass_expiration.json";
 static LWLock				*password_expiration_lock;
 
-static const char * const	 password_allowlist_file			= "pg_pass_allowlist.json";
+static const char * const	 password_allowlist_file			= "gp_pass_allowlist.json";
 static LWLock				*password_allowlist_lock;
 
-static const char * const	 login_events_file					= "pg_login_events.json";
-static const char * const	 block_list_file					= "pg_block_list.json";
+static const char * const	 login_events_file					= "gp_failed_login_events.json";
+static const char * const	 block_list_file					= "gp_block_list.json";
 static LWLock				*login_block_lock;
 
 static const char * const	feature_key_valid_until				= "password_exp";
@@ -1018,7 +1018,7 @@ custom_client_auth_hook(Port *port, int status)
 
 /*
  * This function is used for test
- * Change the 'expired_at' field for user in pg_pass_expiration.json
+ * Change the 'expired_at' field for user in gp_pass_expiration.json
  * to (CURRENT_TIMESTAMP - days)
  */
 Datum
@@ -1528,7 +1528,7 @@ update_password_history_json(Oid roleid, TimestampTz created_at, password_check_
 
 /*
  * This function is used for test
- * Change the 'created_at' field for user in pg_pass_history.json
+ * Change the 'created_at' field for user in gp_pass_history.json
  * to (CURRENT_TIMESTAMP - days)
  */
 Datum
@@ -2434,7 +2434,7 @@ update_block_list_until(Oid roleid, const char *remote_host, BlockUserType btype
 
 /*
  * This function is used for test
- * Change the 'until' field of block object in pg_block_list.json
+ * Change the 'until' field of block object in gp_block_list.json
  * to (CURRENT_TIMESTAMP - N minutes)
  */
 Datum

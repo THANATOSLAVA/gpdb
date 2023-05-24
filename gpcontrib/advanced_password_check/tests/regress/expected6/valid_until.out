@@ -204,11 +204,11 @@ NOTICE:  role "dev_user" does not exist, skipping
 CREATE ROLE dev_user WITH login password 'a';
 NOTICE:  resource queue required -- using default resource queue "pg_default"
 -- expect empty
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/pg_pass_expiration.json)"
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_expiration.json)"
 {}
 -- When the feature is disabled,  ALTER ROLE will not update/insert the file
 ALTER ROLE dev_user WITH password 'b';
 -- expect empty
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/pg_pass_expiration.json)"
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_expiration.json)"
 {}
 DROP ROLE if EXISTS dev_user;

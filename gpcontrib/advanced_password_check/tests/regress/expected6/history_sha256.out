@@ -55,14 +55,14 @@ ALTER ROLE "SELECT * FROM pg_authid;" WITH password 'table pg_authid;';
 RESET ROLE;
 DROP ROLE "SELECT * FROM pg_authid;";
 -- remove password history json file
-\! echo $(basename $(psql -d postgres -X -t -c "show data_directory")/pg_pass_history.json)
-pg_pass_history.json
-\! rm $(psql -d postgres -X -t -c "show data_directory")/pg_pass_history.json
+\! echo $(basename $(psql -d postgres -X -t -c "show data_directory")/gp_pass_history.json)
+gp_pass_history.json
+\! rm $(psql -d postgres -X -t -c "show data_directory")/gp_pass_history.json
 CREATE ROLE dev_user WITH LOGIN PASSWORD 'aaa';
 psql:./sql/history.sql:56: NOTICE:  resource queue required -- using default resource queue "pg_default"
 -- password history file will be created automatically
-\! echo $(basename $(psql -d postgres -X -t -c "show data_directory")/pg_pass_history.json)
-pg_pass_history.json
+\! echo $(basename $(psql -d postgres -X -t -c "show data_directory")/gp_pass_history.json)
+gp_pass_history.json
 DROP ROLE if EXISTS dev_user;
 ----------------------------------------
 -- test allowlist for feature_key_history_latest
