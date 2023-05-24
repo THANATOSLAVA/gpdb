@@ -123,3 +123,16 @@ DROP ROLE IF EXISTS dev_user_fail;
 --start_ignore
 \! gpconfig -r advanced_password_check.password_max_age
 --end_ignore
+
+-- When the feature is disabled, CREATE ROLE will not insert to expiration JSON file
+DROP ROLE if EXISTS dev_user;
+CREATE ROLE dev_user WITH login password 'a';
+-- expect empty
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/pg_pass_expiration.json)"
+
+-- When the feature is disabled,  ALTER ROLE will not update/insert the file
+ALTER ROLE dev_user WITH password 'b';
+-- expect empty
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/pg_pass_expiration.json)"
+
+DROP ROLE if EXISTS dev_user;

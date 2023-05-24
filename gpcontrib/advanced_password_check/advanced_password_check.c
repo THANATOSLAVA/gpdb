@@ -805,7 +805,7 @@ update_password_expiration_json(Oid roleid, TimestampTz validuntil_time, bool va
 
 	if (!validuntil_null)
 	{
-		/* VALID UNTIL option is not empty, use the minimum timestamp */
+		/* VALID UNTIL option is not empty, use the earlier time */
 
 		if (validuntil_time < expiration_ts)
 			expiration_ts = validuntil_time;
@@ -901,40 +901,55 @@ static void
 check_valid_until(Oid roleid, Datum validuntil_time, bool validuntil_null)
 {
 	TimestampTz validuntil_ts;
+	TimestampTz current_ts;
 	bool		enable_password_max_age = (password_max_age > 0);
 
 	validate_valid_until(validuntil_time, validuntil_null);
 
-	validuntil_ts = DatumGetTimestampTz(validuntil_time);
+	if (!enable_password_max_age)
+	{
+		/* do not do anything if the feature is disabled */
+		return;
+	}
 
+	if (validuntil_null)
+	{
+		/* Default value for valid until */
+		current_ts = GetCurrentTimestamp();
+		validuntil_ts = TimestampTzPlusMilliseconds(current_ts, password_max_age * SECS_PER_DAY * 1000);
+	}
+	else
+	{
+		validuntil_ts = DatumGetTimestampTz(validuntil_time);
+	}
+
+	/* CREATE ROLE */
 	if (roleid == InvalidOid)
 	{
 		/* use these variables in object_access_hook */
 		at_create_role.validuntil = validuntil_ts;
-		at_create_role.validuntil_null = validuntil_null;
+		at_create_role.validuntil_null = false;
 
 		return;
 	}
 
-	if (enable_password_max_age)
+	/* ALTER ROLE */
+	password_check_err err = {0, NULL};
+
+	LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
+
+	update_password_expiration_json(roleid, validuntil_ts, false, &err);
+
+	if (err.code)
 	{
-		password_check_err err = {0, NULL};
-
-		LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
-
-		update_password_expiration_json(roleid, validuntil_ts, validuntil_null, &err);
-
-		if (err.code)
-		{
-			LWLockRelease(password_expiration_lock);
-
-			/* There are some file errors */
-			ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
-							errmsg(file_err_msg, password_expiration_file, err.code, err.msg)));
-		}
-
 		LWLockRelease(password_expiration_lock);
+
+		/* There are some file errors */
+		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
+						errmsg(file_err_msg, password_expiration_file, err.code, err.msg)));
 	}
+
+	LWLockRelease(password_expiration_lock);
 }
 
 static void
@@ -1101,7 +1116,8 @@ object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, in
 		}																\
 	} while (false)
 
-	password_check_err	 err = {0, NULL};
+	password_check_err	err						= {0, NULL};
+	bool				enable_password_max_age = (password_max_age > 0);
 
 	if (access == OAT_POST_CREATE && at_create_role.shadow_pass)
 	{
@@ -1131,14 +1147,17 @@ object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, in
 
 		LWLockRelease(password_history_lock);
 
-		/* Update password expiration */
-		LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
+		if (enable_password_max_age)
+		{
+			/* Update password expiration */
+			LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
 
-		update_password_expiration_json(objectId, at_create_role.validuntil,
-										at_create_role.validuntil_null, &err);
-		_err_release_lock(err, password_expiration_file, true, password_expiration_lock);
+			update_password_expiration_json(objectId, at_create_role.validuntil,
+											at_create_role.validuntil_null, &err);
+			_err_release_lock(err, password_expiration_file, true, password_expiration_lock);
 
-		LWLockRelease(password_expiration_lock);
+			LWLockRelease(password_expiration_lock);
+		}
 
 		at_create_role = (pcheck_saved) {0};
 	}

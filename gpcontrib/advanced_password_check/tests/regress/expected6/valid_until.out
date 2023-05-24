@@ -2,14 +2,14 @@
 \! ./scripts/change_hba.sh dev_user
 --start_ignore
 \! gpconfig -c advanced_password_check.password_max_age -v 10
-20230419:13:58:39:023911 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-c advanced_password_check.password_max_age -v 10'
+20230523:11:23:54:026520 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-c advanced_password_check.password_max_age -v 10'
 \! gpstop -au
-20230419:13:58:39:023982 gpstop:localhost:gpadmin-[INFO]:-Starting gpstop with args: -au
-20230419:13:58:39:023982 gpstop:localhost:gpadmin-[INFO]:-Gathering information and validating the environment...
-20230419:13:58:39:023982 gpstop:localhost:gpadmin-[INFO]:-Obtaining Greenplum Master catalog information
-20230419:13:58:39:023982 gpstop:localhost:gpadmin-[INFO]:-Obtaining Segment details from master...
-20230419:13:58:39:023982 gpstop:localhost:gpadmin-[INFO]:-Greenplum Version: 'postgres (Greenplum Database) 6.22.0+dev.364.g9f11825f6e build dev'
-20230419:13:58:39:023982 gpstop:localhost:gpadmin-[INFO]:-Signalling all postmaster processes to reload
+20230523:11:23:54:026592 gpstop:localhost:gpadmin-[INFO]:-Starting gpstop with args: -au
+20230523:11:23:54:026592 gpstop:localhost:gpadmin-[INFO]:-Gathering information and validating the environment...
+20230523:11:23:54:026592 gpstop:localhost:gpadmin-[INFO]:-Obtaining Greenplum Master catalog information
+20230523:11:23:54:026592 gpstop:localhost:gpadmin-[INFO]:-Obtaining Segment details from master...
+20230523:11:23:54:026592 gpstop:localhost:gpadmin-[INFO]:-Greenplum Version: 'postgres (Greenplum Database) 6.22.0+dev.366.g848d5e65a4 build dev'
+20230523:11:23:54:026592 gpstop:localhost:gpadmin-[INFO]:-Signalling all postmaster processes to reload
 --end_ignore
 \i ./sql/common.sql
 -- common GUC settings used for several test file
@@ -53,13 +53,13 @@ DROP ROLE IF EXISTS dev_user;
 NOTICE:  role "dev_user" does not exist, skipping
 -- (1) 'valid until' is out of range. expect to fail
 SELECT create_valid_until('dev_user_fail', 12);
-ERROR:  password expiration date must be within 2023-04-28 22:58:39.979687-07 (CURRENT_TIMESTAMP + advanced_password_check.password_max_age(10))
-CONTEXT:  SQL statement "CREATE ROLE dev_user_fail WITH login password 'a' valid until 'Sun Apr 30 22:58:39.977572 2023'"
+ERROR:  password expiration date must be within 2023-06-01 20:23:54.167513-07 (CURRENT_TIMESTAMP + advanced_password_check.password_max_age(10))
+CONTEXT:  SQL statement "CREATE ROLE dev_user_fail WITH login password 'a' valid until 'Sat Jun 03 20:23:54.165428 2023'"
 PL/pgSQL function create_valid_until(text,integer) line 5 at EXECUTE statement
 -- (2) 'valid until' is within the required range. expect to succeed
 SELECT create_valid_until('dev_user', 9);
 NOTICE:  resource queue required -- using default resource queue "pg_default"
-CONTEXT:  SQL statement "CREATE ROLE dev_user WITH login password 'a' valid until 'Thu Apr 27 22:58:39.979863 2023'"
+CONTEXT:  SQL statement "CREATE ROLE dev_user WITH login password 'a' valid until 'Wed May 31 20:23:54.167698 2023'"
 PL/pgSQL function create_valid_until(text,integer) line 5 at EXECUTE statement
  create_valid_until 
 --------------------
@@ -108,8 +108,8 @@ psql: FATAL:  advanced_password_check: your password has expired
 \! ./scripts/change_hba.sh dev_user 1
 -- (1) 'valid until' is out of range. expect to fail
 SELECT alter_valid_until('dev_user', 12, 'a');
-ERROR:  password expiration date must be within 2023-04-28 22:58:40.015009-07 (CURRENT_TIMESTAMP + advanced_password_check.password_max_age(10))
-CONTEXT:  SQL statement "ALTER ROLE dev_user WITH PASSWORD 'a' VALID UNTIL 'Sun Apr 30 22:58:40.013869 2023'"
+ERROR:  password expiration date must be within 2023-06-01 20:23:54.202284-07 (CURRENT_TIMESTAMP + advanced_password_check.password_max_age(10))
+CONTEXT:  SQL statement "ALTER ROLE dev_user WITH PASSWORD 'a' VALID UNTIL 'Sat Jun 03 20:23:54.201133 2023'"
 PL/pgSQL function alter_valid_until(text,integer,text) line 11 at EXECUTE statement
 -- (2) 'valid until' is within the required range. expect to succeed
 SELECT alter_valid_until('dev_user', 9, 'a');
@@ -140,7 +140,7 @@ SET advanced_password_check.password_max_age TO 0;
 -- (1) 'valid until' is out of range, password_max_age feature is off. expect to succeed
 SELECT create_valid_until('dev_user_fail', 12);
 NOTICE:  resource queue required -- using default resource queue "pg_default"
-CONTEXT:  SQL statement "CREATE ROLE dev_user_fail WITH login password 'a' valid until 'Sun Apr 30 22:58:40.023979 2023'"
+CONTEXT:  SQL statement "CREATE ROLE dev_user_fail WITH login password 'a' valid until 'Sat Jun 03 20:23:54.211015 2023'"
 PL/pgSQL function create_valid_until(text,integer) line 5 at EXECUTE statement
  create_valid_until 
 --------------------
@@ -150,7 +150,7 @@ PL/pgSQL function create_valid_until(text,integer) line 5 at EXECUTE statement
 -- (2) 'valid until' is within the required range, password_max_age feature is off. expect to succeed
 SELECT create_valid_until('dev_user', 9);
 NOTICE:  resource queue required -- using default resource queue "pg_default"
-CONTEXT:  SQL statement "CREATE ROLE dev_user WITH login password 'a' valid until 'Thu Apr 27 22:58:40.0256 2023'"
+CONTEXT:  SQL statement "CREATE ROLE dev_user WITH login password 'a' valid until 'Wed May 31 20:23:54.212589 2023'"
 PL/pgSQL function create_valid_until(text,integer) line 5 at EXECUTE statement
  create_valid_until 
 --------------------
@@ -196,5 +196,19 @@ DROP ROLE IF EXISTS dev_user;
 DROP ROLE IF EXISTS dev_user_fail;
 --start_ignore
 \! gpconfig -r advanced_password_check.password_max_age
-20230419:13:58:40:024018 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-r advanced_password_check.password_max_age'
+20230523:11:23:54:026626 gpconfig:localhost:gpadmin-[INFO]:-completed successfully with parameters '-r advanced_password_check.password_max_age'
 --end_ignore
+-- When the feature is disabled, CREATE ROLE will not insert to expiration JSON file
+DROP ROLE if EXISTS dev_user;
+NOTICE:  role "dev_user" does not exist, skipping
+CREATE ROLE dev_user WITH login password 'a';
+NOTICE:  resource queue required -- using default resource queue "pg_default"
+-- expect empty
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/pg_pass_expiration.json)"
+{}
+-- When the feature is disabled,  ALTER ROLE will not update/insert the file
+ALTER ROLE dev_user WITH password 'b';
+-- expect empty
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/pg_pass_expiration.json)"
+{}
+DROP ROLE if EXISTS dev_user;
