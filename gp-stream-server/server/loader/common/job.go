@@ -165,7 +165,7 @@ func (job *BatchedJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	}
 
 	// prepare and validate database connection, install extensions
-	if err = job.initDatabaseConnection(); err != nil {
+	if err = job.initDatabaseConnection(ctx); err != nil {
 		return
 	}
 	job.initPrepareTeardownTask()
@@ -517,14 +517,14 @@ func (job *BatchedJob) initLogger() (err error) {
 // 1.establish a database connection
 // 2.check if database is doing recover
 // 3.install extension to database
-func (job *BatchedJob) initDatabaseConnection() (err error) {
+func (job *BatchedJob) initDatabaseConnection(ctx context.Context) (err error) {
 	config := job.job.GetDatabaseConnectionConfig()
 	dsn := db.NewDataSourceName(config.Database, config.User, config.Password, config.Host, config.Port)
 	databaseClientCerts := job.serverConfig.GetDatabaseClientSSLConfig()
 	if databaseClientCerts != nil {
 		dsn.CustomSSLCerts(databaseClientCerts.CertFile, databaseClientCerts.KeyFile, databaseClientCerts.CAFile)
 	}
-	if job.databaseConnection, err = job.connectionFactory.NewConnection(dsn); err != nil {
+	if job.databaseConnection, err = job.connectionFactory.NewConnection(ctx, dsn); err != nil {
 		return
 	}
 

@@ -14,14 +14,14 @@ var _ ConnectionFactory = (*StaticConnectionFactory)(nil)
 // ConnectionFactory is a factory to create database connection
 // It's more convenient to mock compared to db.OpenDBConn
 type ConnectionFactory interface {
-	NewConnection(dsn *db.DataSourceName) (db.GPDBConnection, error)
+	NewConnection(ctx context.Context, dsn *db.DataSourceName) (db.GPDBConnection, error)
 }
 
 // DefaultConnectionFactory is a wrapper for method db.OpenDBConn
 type DefaultConnectionFactory struct{}
 
-func (factory *DefaultConnectionFactory) NewConnection(dsn *db.DataSourceName) (db.GPDBConnection, error) {
-	return db.OpenDBConn(context.Background(), dsn)
+func (factory *DefaultConnectionFactory) NewConnection(ctx context.Context, dsn *db.DataSourceName) (db.GPDBConnection, error) {
+	return db.OpenDBConn(ctx, dsn)
 }
 
 // StaticConnectionFactory doesn't create a connection
@@ -31,7 +31,7 @@ type StaticConnectionFactory struct {
 	connection db.GPDBConnection
 }
 
-func (factory *StaticConnectionFactory) NewConnection(dsn *db.DataSourceName) (db.GPDBConnection, error) {
+func (factory *StaticConnectionFactory) NewConnection(_ context.Context, _ *db.DataSourceName) (db.GPDBConnection, error) {
 	if factory.connection == nil {
 		return nil, errConnectionIsNil
 	}
