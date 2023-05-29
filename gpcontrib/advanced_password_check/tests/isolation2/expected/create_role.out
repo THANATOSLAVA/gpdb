@@ -12,7 +12,7 @@ SET
 SET
 1: SET advanced_password_check.password_max_age TO 0;
 SET
-1: SET advanced_password_check.enable_check_latest_password TO ON;
+1: SET advanced_password_check.password_reuse_history TO 1;
 SET
 1: SET advanced_password_check.password_reuse_days TO 10;
 SET
@@ -31,7 +31,7 @@ SET
 SET
 2: SET advanced_password_check.password_max_age TO 0;
 SET
-2: SET advanced_password_check.enable_check_latest_password TO ON;
+2: SET advanced_password_check.password_reuse_history TO 1;
 SET
 2: SET advanced_password_check.password_reuse_days TO 10;
 SET
@@ -98,7 +98,7 @@ SET advanced_password_check.restrict_special TO FALSE;
 SET
 SET advanced_password_check.password_max_age TO 0;
 SET
-SET advanced_password_check.enable_check_latest_password TO ON;
+SET advanced_password_check.password_reuse_history TO 1;
 SET
 SET advanced_password_check.password_reuse_days TO 10;
 SET

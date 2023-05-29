@@ -12,7 +12,7 @@ SET advanced_password_check.maximum_length TO 100;
 SET advanced_password_check.restrict_special TO FALSE;
 SET advanced_password_check.password_max_age TO 0;
 SET advanced_password_check.special_chars to "!@#$%^&*()_+{}|<>?= ,;";
-SET advanced_password_check.enable_check_latest_password TO ON;
+SET advanced_password_check.password_reuse_history TO 1;
 SET advanced_password_check.password_reuse_days TO 10;
 ----------------------------------------------------------------------
 -- MD5
@@ -27,12 +27,29 @@ CREATE ROLE dev_user1;
 DROP ROLE if EXISTS dev_user1;
 -- expect to fail: use the same password as the most recently used password
 ALTER ROLE dev_user WITH password 'bbb';
-psql:./sql/history.sql:25: ERROR:  Cannot use the same password as the most recently used password
+psql:./sql/history.sql:25: ERROR:  Cannot use the last 1 used passwords
 -- expect to succeed
 ALTER ROLE dev_user WITH password 'ccc';
--- expect to fail: cannot use the same password as the password used in the last 10 days
+-- test for reuse_history feature
+-- disable reuse_days
+SET advanced_password_check.password_reuse_days TO 0;
+SET advanced_password_check.password_reuse_history TO 3;
+-- expect to succeed
+ALTER ROLE dev_user WITH password 'ddd';
+-- expect to fail. Cannot use the last 3 used passwords
 ALTER ROLE dev_user WITH password 'bbb';
-psql:./sql/history.sql:31: ERROR:  Cannot use the same password as the password used in the last 10 days
+psql:./sql/history.sql:37: ERROR:  Cannot use the last 3 used passwords
+-- expect to fail. Cannot use the last 3 used passwords
+ALTER ROLE dev_user WITH password 'ccc';
+psql:./sql/history.sql:39: ERROR:  Cannot use the last 3 used passwords
+-- expect to succeed
+ALTER ROLE dev_user WITH password 'aaa';
+-- restore settings
+SET advanced_password_check.password_reuse_history TO 1;
+SET advanced_password_check.password_reuse_days TO 10;
+-- expect to fail: cannot use the same password as the password used in the last 10 days
+ALTER ROLE dev_user WITH password 'ddd';
+psql:./sql/history.sql:48: ERROR:  Cannot use the same password as the password used in the last 10 days
 SELECT advanced_password_check.change_user_pass_history('dev_user', 11);
  change_user_pass_history 
 --------------------------
@@ -40,7 +57,7 @@ SELECT advanced_password_check.change_user_pass_history('dev_user', 11);
 (1 row)
 
 -- expect to succeed
-ALTER ROLE dev_user WITH password 'bbb';
+ALTER ROLE dev_user WITH password 'ddd';
 -- DROP ROLE will remove the corresponding password_history
 DROP ROLE if EXISTS dev_user;
 -- Test Injection
@@ -61,11 +78,11 @@ CREATE ROLE dev_user WITH LOGIN PASSWORD 'aaa';
 gp_pass_history.json
 DROP ROLE if EXISTS dev_user;
 ----------------------------------------
--- test allowlist for feature_key_history_latest
+-- test allowlist for feature_key_history_n
 CREATE ROLE dev_user WITH login password 'bbb';
 -- expect to fail: use the same password as the most recently used password
 ALTER ROLE dev_user WITH password 'bbb';
-psql:./sql/history.sql:66: ERROR:  Cannot use the same password as the most recently used password
+psql:./sql/history.sql:83: ERROR:  Cannot use the last 1 used passwords
 -- add user to allowlist
 SELECT advanced_password_check.allow_user_latest_password('dev_user');
  allow_user_latest_password 
@@ -86,7 +103,7 @@ SELECT advanced_password_check.deny_user_latest_password('dev_user');
 SET advanced_password_check.password_reuse_days TO 10;
 -- expect to fail: use the same password as the most recently used password
 ALTER ROLE dev_user WITH password 'bbb';
-psql:./sql/history.sql:80: ERROR:  Cannot use the same password as the most recently used password
+psql:./sql/history.sql:97: ERROR:  Cannot use the last 1 used passwords
 DROP ROLE if EXISTS dev_user;
 ----------------------------------------
 -- test allowlist for feature_key_password_reuse_days
@@ -95,7 +112,7 @@ CREATE ROLE dev_user WITH login password 'aaa';
 ALTER ROLE dev_user WITH password 'bbb';
 -- expect to fail: cannot use the same password as the password used in the last 10 days
 ALTER ROLE dev_user WITH password 'aaa';
-psql:./sql/history.sql:92: ERROR:  Cannot use the same password as the password used in the last 10 days
+psql:./sql/history.sql:109: ERROR:  Cannot use the same password as the password used in the last 10 days
 -- add user to allowlist
 SELECT advanced_password_check.alter_allow_list('add', 'dev_user', 'password_reuse_days');
  alter_allow_list 
@@ -114,5 +131,5 @@ SELECT advanced_password_check.alter_allow_list('remove', 'dev_user', 'password_
 
 -- expect to fail: cannot use the same password as the password used in the last 10 days
 ALTER ROLE dev_user WITH password 'bbb';
-psql:./sql/history.sql:104: ERROR:  Cannot use the same password as the password used in the last 10 days
+psql:./sql/history.sql:121: ERROR:  Cannot use the same password as the password used in the last 10 days
 DROP ROLE if EXISTS dev_user;

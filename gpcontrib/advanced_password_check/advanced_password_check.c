@@ -60,7 +60,7 @@ static char *password_special_chars					  = "!@#$%^&*()_+{}|<>?=";
 static int	 password_max_age						  = 0;
 /* password history */
 static int	 password_reuse_days					  = 0;
-static bool	 enable_check_latest_password			  = false;
+static int	 password_reuse_history					  = 0;
 /* block users */
 static int	 password_login_attempts				  = 0;
 static bool	 enable_password_login_attempts_role_only = false;
@@ -83,7 +83,7 @@ static const char * const	 block_list_file					= "gp_block_list.json";
 static LWLock				*login_block_lock;
 
 static const char * const	feature_key_valid_until				= "password_exp";
-static const char * const	feature_key_history_latest			= "history_latest";
+static const char * const	feature_key_history_n				= "history_last_n";
 static const char * const	feature_key_password_reuse_days		= "password_reuse_days";
 static const char * const	feature_key_password_login_attempts	= "password_login_attempts";
 
@@ -147,7 +147,7 @@ static void custom_client_auth_hook(Port *port, int status);
 
 /* password history */
 static void check_password_history(const char *username, Oid roleid, const char *shadow_pass, const char *plain_pass);
-static bool check_latest_password_json(const char *username, Oid roleid, const char *client_pass, password_check_err *err);
+static bool check_last_n_password_json(const char *username, Oid roleid, const char *client_pass, password_check_err *err);
 static bool check_password_within_days_json(const char *username, Oid roleid, const char *client_pass, password_check_err *err);
 static void append_password_history_json(Oid roleid, const char *shadow_pass, TimestampTz created_at, password_check_err *err);
 
@@ -378,13 +378,14 @@ passwordcheck_extra_load_params(void)
 							0, 0, 10000,
 							PGC_SUSET,
 							0, NULL, NULL, NULL);
-	DefineCustomBoolVariable("advanced_password_check.enable_check_latest_password",
-							 "Don't use the latest used password",
-							 "Default value set to false.",
-							 &enable_check_latest_password,
-							 false,
-							 PGC_SUSET,
-							 0, NULL, NULL, NULL);
+	/* User can not use the last N used passwords */
+	DefineCustomIntVariable("advanced_password_check.password_reuse_history",
+							"User can not use the last N used passwords. When set to 0, it disables this feature.",
+							"Default value set to 0.",
+							&password_reuse_history,
+							0, 0, 24,
+							PGC_SUSET,
+							0, NULL, NULL, NULL);
 
 	/* block users */
 	DefineCustomIntVariable("advanced_password_check.password_login_attempts",
@@ -690,7 +691,7 @@ open_history_file(password_check_err *err)
  * {
  *	 "password_exp": [16761],
  *	 "password_reuse_days": [16761],
- *	 "history_latest": [16761],
+ *	 "history_last_n": [16761],
  *	 "password_login_attempts": [16761]
  * }
  */
@@ -1187,7 +1188,7 @@ object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, in
 		remove_password_allowlist_json(objectId, feature_key_valid_until, &err);
 		_err_release_lock(err, password_allowlist_file, false, password_allowlist_lock);
 
-		remove_password_allowlist_json(objectId, feature_key_history_latest, &err);
+		remove_password_allowlist_json(objectId, feature_key_history_n, &err);
 		_err_release_lock(err, password_allowlist_file, false, password_allowlist_lock);
 
 		remove_password_allowlist_json(objectId, feature_key_password_reuse_days, &err);
@@ -1225,6 +1226,7 @@ check_password_history(const char *username, Oid roleid, const char *shadow_pass
 {
 	TimestampTz	 current_ts;
 	bool enable_password_reuse_days = (password_reuse_days > 0);
+	bool enable_password_reuse_history = (password_reuse_history > 0);
 
 	current_ts = GetCurrentTimestamp();
 
@@ -1242,9 +1244,9 @@ check_password_history(const char *username, Oid roleid, const char *shadow_pass
 
 	bool in_allowlist = false;
 
-	if (enable_check_latest_password)
+	if (enable_password_reuse_history)
 	{
-		in_allowlist = roleid_in_allowlist(roleid, feature_key_history_latest, &err);
+		in_allowlist = roleid_in_allowlist(roleid, feature_key_history_n, &err);
 
 		if (err.code)
 		{
@@ -1257,9 +1259,9 @@ check_password_history(const char *username, Oid roleid, const char *shadow_pass
 		if (!in_allowlist)
 		{
 			/* perform further check */
-			bool check_latest = check_latest_password_json(username, roleid, plain_pass, &err);
+			bool check_last_n = check_last_n_password_json(username, roleid, plain_pass, &err);
 
-			if (!check_latest)
+			if (!check_last_n)
 			{
 				LWLockRelease(password_history_lock);
 
@@ -1273,7 +1275,7 @@ check_password_history(const char *username, Oid roleid, const char *shadow_pass
 				/* check does not pass */
 				ereport(ERROR,
 						(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-						 errmsg("Cannot use the same password as the most recently used password")));
+						 errmsg("Cannot use the last %d used passwords", password_reuse_history)));
 			}
 		}
 	}
@@ -1333,7 +1335,7 @@ check_password_history(const char *username, Oid roleid, const char *shadow_pass
  * Return true if check passed.
  */
 static bool
-check_latest_password_json(const char *username, Oid roleid, const char *client_pass, password_check_err *err)
+check_last_n_password_json(const char *username, Oid roleid, const char *client_pass, password_check_err *err)
 {
 	bool		 ret = true;
 	yyjson_doc	*doc;
@@ -1352,16 +1354,38 @@ check_latest_password_json(const char *username, Oid roleid, const char *client_
 	if (role_obj)
 	{
 		yyjson_val *passwords_arr = yyjson_obj_get(role_obj, "passwords");
-		yyjson_val *last_password_obj = yyjson_arr_get_last(passwords_arr);
-		if (last_password_obj)
+		if (!passwords_arr)
 		{
-			yyjson_val *password = yyjson_obj_get(last_password_obj, "password");
+			yyjson_doc_free(doc);
+			return ret;
+		}
+
+		size_t arr_size = yyjson_arr_size(passwords_arr);
+		size_t last_n = password_reuse_history;
+		size_t first_m = 0;
+
+		if (last_n < arr_size)
+		{
+			first_m = arr_size - last_n;
+		}
+
+		size_t idx, idx_max;
+		yyjson_val *val;
+		yyjson_arr_foreach(passwords_arr, idx, idx_max, val)
+		{
+			if (idx < first_m)
+			{
+				continue;
+			}
+
+			yyjson_val *password = yyjson_obj_get(val, "password");
 			const char *_password = yyjson_get_str(password);
 			char *logdetail;
 
 			if (plain_crypt_verify(username, _password, client_pass, &logdetail) == STATUS_OK)
 			{
 				ret = false;
+				break;
 			}
 		}
 	}
@@ -1567,21 +1591,21 @@ change_user_pass_history(PG_FUNCTION_ARGS)
 }
 
 /*
- * Add user to allow list for checking check_latest_password_json
+ * Add user to allow list for checking check_last_n_password_json
  */
 Datum
 allow_user_latest_password(PG_FUNCTION_ARGS)
 {
-	allowlist_UDF(add_to_allowlist_user, feature_key_history_latest);
+	allowlist_UDF(add_to_allowlist_user, feature_key_history_n);
 }
 
 /*
- * Remove user from allow list for checking check_latest_password_json
+ * Remove user from allow list for checking check_last_n_password_json
  */
 Datum
 deny_user_latest_password(PG_FUNCTION_ARGS)
 {
-	allowlist_UDF(remove_from_allowlist_user, feature_key_history_latest);
+	allowlist_UDF(remove_from_allowlist_user, feature_key_history_n);
 }
 
 /*
@@ -1809,7 +1833,7 @@ alter_allow_list(PG_FUNCTION_ARGS)
 	const char	*remove_op		  = "remove";
 	const char * const features[] = {
 		feature_key_valid_until,
-		feature_key_history_latest,
+		feature_key_history_n,
 		feature_key_password_reuse_days,
 		feature_key_password_login_attempts
 	};

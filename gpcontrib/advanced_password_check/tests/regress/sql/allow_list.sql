@@ -2,7 +2,7 @@
 
 \i ./sql/common.sql
 SET advanced_password_check.password_max_age TO 0;
-SET advanced_password_check.enable_check_latest_password TO ON;
+SET advanced_password_check.password_reuse_history TO 1;
 
 CREATE ROLE dev_user WITH login password 'aaa';
 

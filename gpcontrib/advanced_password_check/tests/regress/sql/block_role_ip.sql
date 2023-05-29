@@ -2,7 +2,7 @@
 
 \i ./sql/common.sql
 SET advanced_password_check.password_max_age TO 0;
-SET advanced_password_check.enable_check_latest_password TO OFF;
+SET advanced_password_check.password_reuse_history TO 0;
 
 -- allow user to login with password locally
 \! ./scripts/change_hba.sh advanced_password_check_test_block_user

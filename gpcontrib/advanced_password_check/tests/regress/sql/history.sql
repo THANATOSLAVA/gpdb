@@ -2,7 +2,7 @@
 SET advanced_password_check.password_max_age TO 0;
 
 SET advanced_password_check.special_chars to "!@#$%^&*()_+{}|<>?= ,;";
-SET advanced_password_check.enable_check_latest_password TO ON;
+SET advanced_password_check.password_reuse_history TO 1;
 SET advanced_password_check.password_reuse_days TO 10;
 
 ----------------------------------------------------------------------
@@ -27,12 +27,29 @@ ALTER ROLE dev_user WITH password 'bbb';
 -- expect to succeed
 ALTER ROLE dev_user WITH password 'ccc';
 
--- expect to fail: cannot use the same password as the password used in the last 10 days
+-- test for reuse_history feature
+-- disable reuse_days
+SET advanced_password_check.password_reuse_days TO 0;
+SET advanced_password_check.password_reuse_history TO 3;
+-- expect to succeed
+ALTER ROLE dev_user WITH password 'ddd';
+-- expect to fail. Cannot use the last 3 used passwords
 ALTER ROLE dev_user WITH password 'bbb';
+-- expect to fail. Cannot use the last 3 used passwords
+ALTER ROLE dev_user WITH password 'ccc';
+-- expect to succeed
+ALTER ROLE dev_user WITH password 'aaa';
+
+-- restore settings
+SET advanced_password_check.password_reuse_history TO 1;
+SET advanced_password_check.password_reuse_days TO 10;
+
+-- expect to fail: cannot use the same password as the password used in the last 10 days
+ALTER ROLE dev_user WITH password 'ddd';
 
 SELECT advanced_password_check.change_user_pass_history('dev_user', 11);
 -- expect to succeed
-ALTER ROLE dev_user WITH password 'bbb';
+ALTER ROLE dev_user WITH password 'ddd';
 
 -- DROP ROLE will remove the corresponding password_history
 DROP ROLE if EXISTS dev_user;
@@ -59,7 +76,7 @@ CREATE ROLE dev_user WITH LOGIN PASSWORD 'aaa';
 DROP ROLE if EXISTS dev_user;
 
 ----------------------------------------
--- test allowlist for feature_key_history_latest
+-- test allowlist for feature_key_history_n
 CREATE ROLE dev_user WITH login password 'bbb';
 
 -- expect to fail: use the same password as the most recently used password

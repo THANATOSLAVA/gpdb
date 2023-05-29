@@ -8,7 +8,7 @@ SET advanced_password_check.minimum_length TO 1;
 SET advanced_password_check.maximum_length TO 100;
 SET advanced_password_check.restrict_special TO FALSE;
 SET advanced_password_check.password_max_age TO 0;
-SET advanced_password_check.enable_check_latest_password TO ON;
+SET advanced_password_check.password_reuse_history TO 1;
 CREATE ROLE dev_user WITH login password 'aaa';
 NOTICE:  resource queue required -- using default resource queue "pg_default"
 -- Add 2 times to allow list for a user, remove once
@@ -21,7 +21,7 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 \! cat $(psql -d postgres -X -t -c "show data_directory")/gp_pass_allowlist.json
 {
     "password_exp": [],
-    "history_latest": [
+    "history_last_n": [
         45713
     ],
     "password_reuse_days": [],
@@ -37,7 +37,7 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 \! cat $(psql -d postgres -X -t -c "show data_directory")/gp_pass_allowlist.json
 {
     "password_exp": [],
-    "history_latest": [
+    "history_last_n": [
         45713
     ],
     "password_reuse_days": [],
@@ -52,7 +52,7 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 \! cat $(psql -d postgres -X -t -c "show data_directory")/gp_pass_allowlist.json
 {
     "password_exp": [],
-    "history_latest": [],
+    "history_last_n": [],
     "password_reuse_days": [],
     "password_login_attempts": []
 }-- Add a user to allow list, remove twice
@@ -66,7 +66,7 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 \! cat $(psql -d postgres -X -t -c "show data_directory")/gp_pass_allowlist.json
 {
     "password_exp": [],
-    "history_latest": [
+    "history_last_n": [
         45713
     ],
     "password_reuse_days": [],
@@ -81,7 +81,7 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 \! cat $(psql -d postgres -X -t -c "show data_directory")/gp_pass_allowlist.json
 {
     "password_exp": [],
-    "history_latest": [],
+    "history_last_n": [],
     "password_reuse_days": [],
     "password_login_attempts": []
 }SELECT advanced_password_check.deny_user_latest_password('dev_user');
@@ -94,7 +94,7 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 \! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
 {
     "password_exp": [],
-    "history_latest": [],
+    "history_last_n": [],
     "password_reuse_days": [],
     "password_login_attempts": []
 }
