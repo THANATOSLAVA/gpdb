@@ -83,14 +83,14 @@ CREATE ROLE dev_user WITH login password 'bbb';
 ALTER ROLE dev_user WITH password 'bbb';
 
 -- add user to allowlist
-SELECT advanced_password_check.allow_user_latest_password('dev_user');
+SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_history');
 SET advanced_password_check.password_reuse_days TO 0;
 
 -- expect to succeed: user is in allowlist, so the check does not happen
 ALTER ROLE dev_user WITH password 'bbb';
 
 -- remove user from allowlist
-SELECT advanced_password_check.deny_user_latest_password('dev_user');
+SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'password_reuse_history');
 SET advanced_password_check.password_reuse_days TO 10;
 
 -- expect to fail: use the same password as the most recently used password

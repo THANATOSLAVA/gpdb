@@ -3,9 +3,8 @@
 
 CREATE SCHEMA advanced_password_check;
 
--- manage_exception_list(action text, role_name text, restriction_type text)
 -- action: 'add', 'remove', 'show'
--- restriction_type: 'password_max_age', 'password_reuse', 'password_login_attempts'
+-- restriction_type: 'password_max_age', 'password_reuse_history', 'password_reuse_days', 'password_login_attempts'
 CREATE FUNCTION advanced_password_check.manage_exception_list(
     IN action TEXT,
     IN role_name TEXT,
@@ -14,12 +13,6 @@ CREATE FUNCTION advanced_password_check.manage_exception_list(
     OUT role_name TEXT,
     OUT exception_type TEXT)
   RETURNS SETOF record AS '$libdir/advanced_password_check.so' LANGUAGE C STRICT;
-
-CREATE FUNCTION advanced_password_check.allow_user_latest_password(text)
-  RETURNS void strict AS '$libdir/advanced_password_check.so' LANGUAGE C;
-
-CREATE FUNCTION advanced_password_check.deny_user_latest_password(text)
-  RETURNS void strict AS '$libdir/advanced_password_check.so' LANGUAGE C;
 
 CREATE FUNCTION advanced_password_check.unblock_account(text, text, int4)
   RETURNS void STRICT AS '$libdir/advanced_password_check.so' LANGUAGE C;

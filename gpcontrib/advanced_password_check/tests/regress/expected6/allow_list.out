@@ -12,43 +12,40 @@ SET advanced_password_check.password_reuse_history TO 1;
 CREATE ROLE dev_user WITH login password 'aaa';
 NOTICE:  resource queue required -- using default resource queue "pg_default"
 -- Add 2 times to allow list for a user, remove once
-SELECT advanced_password_check.allow_user_latest_password('dev_user');
- allow_user_latest_password 
-----------------------------
- 
-(1 row)
+SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_history');
+ manage_exception_list 
+-----------------------
+(0 rows)
 
 \! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
 {
     "password_max_age": [],
     "password_reuse_history": [
-        26733
+        27541
     ],
     "password_reuse_days": [],
     "password_login_attempts": []
 }
 -- expect to succeed, but there will not add duplicate user to allow list
-SELECT advanced_password_check.allow_user_latest_password('dev_user');
- allow_user_latest_password 
-----------------------------
- 
-(1 row)
+SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_history');
+ manage_exception_list 
+-----------------------
+(0 rows)
 
 -- expect to be the same as above
 \! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
 {
     "password_max_age": [],
     "password_reuse_history": [
-        26733
+        27541
     ],
     "password_reuse_days": [],
     "password_login_attempts": []
 }
-SELECT advanced_password_check.deny_user_latest_password('dev_user');
- deny_user_latest_password 
----------------------------
- 
-(1 row)
+SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'password_reuse_history');
+ manage_exception_list 
+-----------------------
+(0 rows)
 
 -- expect empty
 \! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
@@ -59,27 +56,25 @@ SELECT advanced_password_check.deny_user_latest_password('dev_user');
     "password_login_attempts": []
 }
 -- Add a user to allow list, remove twice
-SELECT advanced_password_check.allow_user_latest_password('dev_user');
- allow_user_latest_password 
-----------------------------
- 
-(1 row)
+SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_history');
+ manage_exception_list 
+-----------------------
+(0 rows)
 
 -- expect 1 role_id in allow list
 \! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
 {
     "password_max_age": [],
     "password_reuse_history": [
-        26733
+        27541
     ],
     "password_reuse_days": [],
     "password_login_attempts": []
 }
-SELECT advanced_password_check.deny_user_latest_password('dev_user');
- deny_user_latest_password 
----------------------------
- 
-(1 row)
+SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'password_reuse_history');
+ manage_exception_list 
+-----------------------
+(0 rows)
 
 -- expect empty
 \! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
@@ -89,11 +84,10 @@ SELECT advanced_password_check.deny_user_latest_password('dev_user');
     "password_reuse_days": [],
     "password_login_attempts": []
 }
-SELECT advanced_password_check.deny_user_latest_password('dev_user');
- deny_user_latest_password 
----------------------------
- 
-(1 row)
+SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'password_reuse_history');
+ manage_exception_list 
+-----------------------
+(0 rows)
 
 -- expect empty
 \! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
@@ -121,7 +115,7 @@ select advanced_password_check.manage_exception_list('add', 'dev_user', 'passwor
 select * from advanced_password_check.manage_exception_list('show', 'dev_user', 'password_reuse_history');
  role_id | role_name |     exception_type     
 ---------+-----------+------------------------
-   26733 | dev_user  | password_reuse_history
+   27541 | dev_user  | password_reuse_history
 (1 row)
 
 select advanced_password_check.manage_exception_list('remove', 'dev_user', 'password_reuse_history');
@@ -143,8 +137,8 @@ select advanced_password_check.manage_exception_list('add', 'dev_user', 'passwor
 select * from advanced_password_check.manage_exception_list('show', 'dev_user', 'all');
  role_id | role_name |     exception_type     
 ---------+-----------+------------------------
-   26733 | dev_user  | password_reuse_history
-   26733 | dev_user  | password_reuse_days
+   27541 | dev_user  | password_reuse_history
+   27541 | dev_user  | password_reuse_days
 (2 rows)
 
 DROP ROLE if EXISTS dev_user;

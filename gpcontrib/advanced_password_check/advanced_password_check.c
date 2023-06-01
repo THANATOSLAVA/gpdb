@@ -254,10 +254,6 @@ PG_FUNCTION_INFO_V1(change_expiration_for_user);
 PG_FUNCTION_INFO_V1(change_user_pass_history);
 PG_FUNCTION_INFO_V1(change_block_until_for_user);
 
-PG_FUNCTION_INFO_V1(allow_user_latest_password);
-
-PG_FUNCTION_INFO_V1(deny_user_latest_password);
-
 PG_FUNCTION_INFO_V1(manage_exception_list);
 
 PG_FUNCTION_INFO_V1(unblock_account);
@@ -1531,24 +1527,6 @@ change_user_pass_history(PG_FUNCTION_ARGS)
 	_apc_free_text1(username);
 
 	PG_RETURN_VOID();
-}
-
-/*
- * Add user to allow list for checking check_last_n_password_json
- */
-Datum
-allow_user_latest_password(PG_FUNCTION_ARGS)
-{
-	allowlist_UDF(add_to_allowlist_user, feature_key_history_n);
-}
-
-/*
- * Remove user from allow list for checking check_last_n_password_json
- */
-Datum
-deny_user_latest_password(PG_FUNCTION_ARGS)
-{
-	allowlist_UDF(remove_from_allowlist_user, feature_key_history_n);
 }
 
 /*
