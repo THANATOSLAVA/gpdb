@@ -28,12 +28,12 @@ CREATE ROLE advanced_password_check_test_block_user WITH login password 'a';
 \! PGPASSWORD=a psql -X -U advanced_password_check_test_block_user -d contrib_regression
 
 -- add user to allowlist
-SELECT advanced_password_check.alter_allow_list('add', 'advanced_password_check_test_block_user', 'password_login_attempts');
+SELECT advanced_password_check.manage_exception_list('add', 'advanced_password_check_test_block_user', 'password_login_attempts');
 -- expect to succeed. User is in allowlist
 \! PGPASSWORD=a psql -X -U advanced_password_check_test_block_user -d contrib_regression -c '\q'
 
 -- remove user from allowlist
-SELECT advanced_password_check.alter_allow_list('remove', 'advanced_password_check_test_block_user', 'password_login_attempts');
+SELECT advanced_password_check.manage_exception_list('remove', 'advanced_password_check_test_block_user', 'password_login_attempts');
 -- expect to fail. error message: user is blocked
 \! PGPASSWORD=a psql -X -U advanced_password_check_test_block_user -d contrib_regression
 

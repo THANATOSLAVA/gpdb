@@ -60,13 +60,13 @@ SELECT advanced_password_check.change_expiration_for_user('dev_user', 1);
 \! PGPASSWORD=a psql -X -d postgres -U dev_user -c '\q'
 
 -- Add to allowlist
-SELECT advanced_password_check.alter_allow_list('add', 'dev_user', 'password_exp');
+SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'password_max_age');
 
 -- expect login succeed
 \! PGPASSWORD=a psql -X -d postgres -U dev_user -c '\q'
 
 -- remove from allowlist
-SELECT advanced_password_check.alter_allow_list('remove', 'dev_user', 'password_exp');
+SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'password_max_age');
 
 -- expect login failed
 \! PGPASSWORD=a psql -X -d postgres -U dev_user -c '\q'

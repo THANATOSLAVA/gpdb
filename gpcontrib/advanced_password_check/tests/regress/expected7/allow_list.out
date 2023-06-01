@@ -17,15 +17,16 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
  
 (1 row)
 
-\! cat $(psql -d postgres -X -t -c "show data_directory")/gp_pass_allowlist.json
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
 {
-    "password_exp": [],
-    "history_last_n": [
-        16603
+    "password_max_age": [],
+    "password_reuse_history": [
+        16758
     ],
     "password_reuse_days": [],
     "password_login_attempts": []
-}-- expect to succeed, but there will not add duplicate user to allow list
+}
+-- expect to succeed, but there will not add duplicate user to allow list
 SELECT advanced_password_check.allow_user_latest_password('dev_user');
  allow_user_latest_password 
 ----------------------------
@@ -33,57 +34,16 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 (1 row)
 
 -- expect to be the same as above
-\! cat $(psql -d postgres -X -t -c "show data_directory")/gp_pass_allowlist.json
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
 {
-    "password_exp": [],
-    "history_last_n": [
-        16603
+    "password_max_age": [],
+    "password_reuse_history": [
+        16758
     ],
     "password_reuse_days": [],
     "password_login_attempts": []
-}SELECT advanced_password_check.deny_user_latest_password('dev_user');
- deny_user_latest_password 
----------------------------
- 
-(1 row)
-
--- expect empty
-\! cat $(psql -d postgres -X -t -c "show data_directory")/gp_pass_allowlist.json
-{
-    "password_exp": [],
-    "history_last_n": [],
-    "password_reuse_days": [],
-    "password_login_attempts": []
-}-- Add a user to allow list, remove twice
-SELECT advanced_password_check.allow_user_latest_password('dev_user');
- allow_user_latest_password 
-----------------------------
- 
-(1 row)
-
--- expect 1 role_id in allow list
-\! cat $(psql -d postgres -X -t -c "show data_directory")/gp_pass_allowlist.json
-{
-    "password_exp": [],
-    "history_last_n": [
-        16603
-    ],
-    "password_reuse_days": [],
-    "password_login_attempts": []
-}SELECT advanced_password_check.deny_user_latest_password('dev_user');
- deny_user_latest_password 
----------------------------
- 
-(1 row)
-
--- expect empty
-\! cat $(psql -d postgres -X -t -c "show data_directory")/gp_pass_allowlist.json
-{
-    "password_exp": [],
-    "history_last_n": [],
-    "password_reuse_days": [],
-    "password_login_attempts": []
-}SELECT advanced_password_check.deny_user_latest_password('dev_user');
+}
+SELECT advanced_password_check.deny_user_latest_password('dev_user');
  deny_user_latest_password 
 ---------------------------
  
@@ -92,12 +52,98 @@ SELECT advanced_password_check.allow_user_latest_password('dev_user');
 -- expect empty
 \! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
 {
-    "password_exp": [],
-    "history_last_n": [],
+    "password_max_age": [],
+    "password_reuse_history": [],
+    "password_reuse_days": [],
+    "password_login_attempts": []
+}
+-- Add a user to allow list, remove twice
+SELECT advanced_password_check.allow_user_latest_password('dev_user');
+ allow_user_latest_password 
+----------------------------
+ 
+(1 row)
+
+-- expect 1 role_id in allow list
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
+{
+    "password_max_age": [],
+    "password_reuse_history": [
+        16758
+    ],
+    "password_reuse_days": [],
+    "password_login_attempts": []
+}
+SELECT advanced_password_check.deny_user_latest_password('dev_user');
+ deny_user_latest_password 
+---------------------------
+ 
+(1 row)
+
+-- expect empty
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
+{
+    "password_max_age": [],
+    "password_reuse_history": [],
+    "password_reuse_days": [],
+    "password_login_attempts": []
+}
+SELECT advanced_password_check.deny_user_latest_password('dev_user');
+ deny_user_latest_password 
+---------------------------
+ 
+(1 row)
+
+-- expect empty
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
+{
+    "password_max_age": [],
+    "password_reuse_history": [],
     "password_reuse_days": [],
     "password_login_attempts": []
 }
 -- expect feature_key not found error
-SELECT advanced_password_check.alter_allow_list('remove', 'dev_user', 'unknown');
+SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'unknown');
 ERROR:  The specified value for restriction_type: 'unknown' is not found
+-- expect 0 row for dev_user
+select * from advanced_password_check.manage_exception_list('show', 'dev_user', 'password_reuse_history');
+ role_id | role_name | exception_type 
+---------+-----------+----------------
+(0 rows)
+
+select advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_history');
+ manage_exception_list 
+-----------------------
+(0 rows)
+
+-- expect 1 row for dev_user
+select * from advanced_password_check.manage_exception_list('show', 'dev_user', 'password_reuse_history');
+ role_id | role_name |     exception_type     
+---------+-----------+------------------------
+   16758 | dev_user  | password_reuse_history
+(1 row)
+
+select advanced_password_check.manage_exception_list('remove', 'dev_user', 'password_reuse_history');
+ manage_exception_list 
+-----------------------
+(0 rows)
+
+select advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_history');
+ manage_exception_list 
+-----------------------
+(0 rows)
+
+select advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_days');
+ manage_exception_list 
+-----------------------
+(0 rows)
+
+-- expect 2 rows for dev_user
+select * from advanced_password_check.manage_exception_list('show', 'dev_user', 'all');
+ role_id | role_name |     exception_type     
+---------+-----------+------------------------
+   16758 | dev_user  | password_reuse_history
+   16758 | dev_user  | password_reuse_days
+(2 rows)
+
 DROP ROLE if EXISTS dev_user;

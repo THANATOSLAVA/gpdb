@@ -109,13 +109,13 @@ ALTER ROLE dev_user WITH password 'bbb';
 ALTER ROLE dev_user WITH password 'aaa';
 
 -- add user to allowlist
-SELECT advanced_password_check.alter_allow_list('add', 'dev_user', 'password_reuse_days');
+SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_days');
 
 -- expect to succeed: user is in allowlist, so the check does not happen
 ALTER ROLE dev_user WITH password 'aaa';
 
 -- remove user from allowlist
-SELECT advanced_password_check.alter_allow_list('remove', 'dev_user', 'password_reuse_days');
+SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'password_reuse_days');
 
 -- expect to fail: cannot use the same password as the password used in the last 10 days
 ALTER ROLE dev_user WITH password 'bbb';

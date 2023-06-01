@@ -27,6 +27,7 @@
 #include "cdb/cdbvars.h"
 #include "executor/spi.h"
 #include "fmgr.h"
+#include "funcapi.h"
 
 #if GP_VERSION_NUM >= 70000
 #include "common/md5.h"
@@ -82,8 +83,8 @@ static const char * const	 login_events_file					= "gp_failed_login_events.json"
 static const char * const	 block_list_file					= "gp_block_list.json";
 static LWLock				*login_block_lock;
 
-static const char * const	feature_key_valid_until				= "password_exp";
-static const char * const	feature_key_history_n				= "history_last_n";
+static const char * const	feature_key_valid_until				= "password_max_age";
+static const char * const	feature_key_history_n				= "password_reuse_history";
 static const char * const	feature_key_password_reuse_days		= "password_reuse_days";
 static const char * const	feature_key_password_login_attempts	= "password_login_attempts";
 
@@ -165,6 +166,9 @@ static bool roleid_in_allowlist(Oid roleid, const char *key, password_check_err 
 static void add_to_allowlist_user(Oid roleid, const char *key);
 static void remove_from_allowlist_user(Oid roleid, const char *key);
 static void remove_password_allowlist_json(Oid roleid, const char *key, password_check_err *err);
+static void allow_list_tuplestore(Oid roleid, const char *feature_key, const char *username,
+								  Tuplestorestate *tupstore, TupleDesc *tupdesc,
+								  password_check_err *err);
 
 /* lock user account */
 static void append_failed_login_events(Oid roleid, char *remote_host, password_check_err *err);
@@ -189,6 +193,12 @@ static void apc_shmem_startup(void);
 #define _apc_free_text2(_p1, _p2) do {			\
 		pfree((char*)_p1);						\
 		pfree((char*)_p2);						\
+	} while (false)
+
+#define _apc_free_text3(_p1, _p2, _p3) do {		\
+		pfree((char*)_p1);						\
+		pfree((char*)_p2);						\
+		pfree((char*)_p3);						\
 	} while (false)
 
 #define return_if_err(err)	do {				\
@@ -234,7 +244,7 @@ PG_FUNCTION_INFO_V1(allow_user_latest_password);
 
 PG_FUNCTION_INFO_V1(deny_user_latest_password);
 
-PG_FUNCTION_INFO_V1(alter_allow_list);
+PG_FUNCTION_INFO_V1(manage_exception_list);
 
 PG_FUNCTION_INFO_V1(unblock_account);
 
@@ -689,9 +699,9 @@ open_history_file(password_check_err *err)
 /*
  * allowlist JSON file format example
  * {
- *	 "password_exp": [16761],
+ *	 "password_max_age": [16761],
  *	 "password_reuse_days": [16761],
- *	 "history_last_n": [16761],
+ *	 "password_reuse_history": [16761],
  *	 "password_login_attempts": [16761]
  * }
  */
@@ -1823,22 +1833,52 @@ remove_from_allowlist_user(Oid roleid, const char *key)
  * Remove user from allow list for checking check_password_expiration_json
  */
 Datum
-alter_allow_list(PG_FUNCTION_ARGS)
+manage_exception_list(PG_FUNCTION_ARGS)
 {
-	const char	*username		  = NULL;
-	const char	*op				  = NULL;
-	const char	*feature_key	  = NULL;
-	Oid			 roleid;
-	const char	*add_op			  = "add";
-	const char	*remove_op		  = "remove";
+	const char		*username	  = NULL;
+	const char		*op			  = NULL;
+	const char		*feature_key  = NULL;
+	Oid				 roleid;
+	const char		*add_op		  = "add";
+	const char		*remove_op	  = "remove";
+	const char		*show_op	  = "show";
 	const char * const features[] = {
 		feature_key_valid_until,
 		feature_key_history_n,
 		feature_key_password_reuse_days,
 		feature_key_password_login_attempts
 	};
-	bool		 found			  = false;
-	size_t		 len			  = 0;
+	bool			 found		  = false;
+	size_t			 len		  = 0;
+	ReturnSetInfo *rsinfo		  = (ReturnSetInfo *) fcinfo->resultinfo;
+	TupleDesc		 tupdesc;
+	Tuplestorestate *tupstore;
+	MemoryContext	 per_query_ctx;
+	MemoryContext	 oldcontext;
+
+	/* check to see if caller supports us returning a tuplestore */
+	if (rsinfo == NULL || !IsA(rsinfo, ReturnSetInfo))
+		ereport(ERROR,
+				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+				 errmsg("set-valued function called in context that cannot accept a set")));
+	if (!(rsinfo->allowedModes & SFRM_Materialize))
+		ereport(ERROR,
+				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+				 errmsg("materialize mode required, but it is not "
+						"allowed in this context")));
+
+	per_query_ctx = rsinfo->econtext->ecxt_per_query_memory;
+	oldcontext = MemoryContextSwitchTo(per_query_ctx);
+
+	/* Build tuple descriptor */
+	if (get_call_result_type(fcinfo, NULL, &tupdesc) != TYPEFUNC_COMPOSITE)
+		elog(ERROR, "return type must be a row type");
+
+	tupstore = tuplestore_begin_heap(true, false, work_mem);
+	rsinfo->returnMode = SFRM_Materialize;
+	rsinfo->setResult = tupstore;
+	rsinfo->setDesc = tupdesc;
+	MemoryContextSwitchTo(oldcontext);
 
 	username = text_to_cstring(PG_GETARG_TEXT_PP(1));
 	feature_key = text_to_cstring(PG_GETARG_TEXT_PP(2));
@@ -1855,7 +1895,9 @@ alter_allow_list(PG_FUNCTION_ARGS)
 		}
 	}
 
-	if (!found)
+	bool is_all = (strcmp(feature_key, "all") == 0);
+
+	if (!(found || is_all))
 	{
 		/* feature_key is not pfreed, because it is used in ereport errmsg. It will be freed in MemoryContext */
 		_apc_free_text1(username);
@@ -1865,27 +1907,103 @@ alter_allow_list(PG_FUNCTION_ARGS)
 
 	/* roleid must exist */
 	roleid = get_role_oid(username, false);
-	_apc_free_text1(username);
 
 	op = text_to_cstring(PG_GETARG_TEXT_PP(0));
 
 	if (strcmp(op, add_op) == 0)
 	{
-		add_to_allowlist_user(roleid, feature_key);
+		if (is_all)
+		{
+			for (size_t i = 0; i < len; ++i)
+			{
+				add_to_allowlist_user(roleid, features[i]);
+			}
+		}
+		else
+		{
+			add_to_allowlist_user(roleid, feature_key);
+		}
 	}
 	else if (strcmp(op, remove_op) == 0)
 	{
-		remove_from_allowlist_user(roleid, feature_key);
+		if (is_all)
+		{
+			for (size_t i = 0; i < len; ++i)
+			{
+				remove_from_allowlist_user(roleid, features[i]);
+			}
+		}
+		else
+		{
+			remove_from_allowlist_user(roleid, feature_key);
+		}
+	}
+	else if (strcmp(op, show_op) == 0)
+	{
+		if (is_all)
+		{
+			for (size_t i = 0; i < len; ++i)
+			{
+				password_check_err err = {0, NULL};
+				allow_list_tuplestore(roleid, features[i], username, tupstore, &tupdesc, &err);
+
+				if (err.code)
+				{
+					_apc_free_text3(op, feature_key, username);
+					ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
+									errmsg(file_err_msg, password_allowlist_file, err.code, err.msg)));
+				}
+			}
+		}
+		else
+		{
+			password_check_err err = {0, NULL};
+			allow_list_tuplestore(roleid, feature_key, username, tupstore, &tupdesc, &err);
+
+			if (err.code)
+			{
+				_apc_free_text3(op, feature_key, username);
+				ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
+								errmsg(file_err_msg, password_allowlist_file, err.code, err.msg)));
+			}
+		}
 	}
 	else
 	{
-		_apc_free_text2(op, feature_key);
+		_apc_free_text3(op, feature_key, username);
 		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Available values for action are add/remove")));
 	}
 
-	_apc_free_text2(op, feature_key);
+	_apc_free_text3(op, feature_key, username);
 
-	PG_RETURN_VOID();
+    PG_RETURN_VOID();
+}
+
+static void
+allow_list_tuplestore(Oid roleid, const char *feature_key, const char *username,
+					  Tuplestorestate *tupstore, TupleDesc *tupdesc,
+					  password_check_err *err)
+{
+	bool in_allow_list = roleid_in_allowlist(roleid, feature_key, err);
+
+	if (err->code)
+		return;
+
+	if (in_allow_list)
+	{
+		Datum	values[3];
+		bool	nulls[3];
+
+		/* Initialize values and NULL flags arrays */
+		MemSet(values, 0, sizeof(values));
+		MemSet(nulls, 0, sizeof(nulls));
+
+		values[0] = ObjectIdGetDatum(roleid);
+		values[1] = CStringGetTextDatum(username);
+		values[2] = CStringGetTextDatum(feature_key);
+
+		tuplestore_putvalues(tupstore, *tupdesc, values, nulls);
+	}
 }
 
 /*
