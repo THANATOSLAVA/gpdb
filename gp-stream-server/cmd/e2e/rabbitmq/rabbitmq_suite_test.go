@@ -49,8 +49,8 @@ var _ = BeforeSuite(func() {
 	}
 
 	cert, certerr := tls.LoadX509KeyPair(
-		"/tmp/client_localhost/cert.pem",
-		"/tmp/client_localhost/key.pem")
+		"/tmp/client_gpadmin/cert.pem",
+		"/tmp/client_gpadmin/key.pem")
 
 	if certerr != nil {
 		Fail("cert or key is not found")
@@ -66,7 +66,7 @@ var _ = BeforeSuite(func() {
 		InsecureSkipVerify: true,
 	}
 
-	tslConn, tslErr := amqp.DialTLS("amqps://gpadmin:changeme@127.0.0.1:5671/vhost_gpss", tlsConf)
+	tslConn, tslErr := amqp.DialTLS_ExternalAuth("amqps://127.0.0.1:5671/vhost_gpss", tlsConf)
 	Expect(tslErr).ShouldNot(HaveOccurred())
 	tlsConnection = tslConn
 

@@ -2,6 +2,7 @@ package rabbitmqload
 
 import (
 	"errors"
+	"regexp"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	gc "github.com/pivotal/gp-stream-server/common"
@@ -82,8 +83,13 @@ func (job *QueueJob) InitSourceReader(initOptions gpss.JobInitOptions, _ common.
 				return nil, err
 			}
 
+			re := regexp.MustCompile("^.*:.*@.*:.*$")
+			if re.MatchString(job.jobConfig.Source.Server) {
+				return nil, errors.New("Username and password do not need to be specified")
+			}
+
 			server := job.parseUris(amqpsUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)[0]
-			conn, err = amqp.DialTLS(server, tlsConf)
+			conn, err = amqp.DialTLS_ExternalAuth(server, tlsConf)
 
 			if err != nil {
 				return nil, errors.New("Connection failed")

@@ -30,6 +30,6 @@ RABBITMQ:
     eof.when.idle: 1500
     use.ssl: true
     ssl_options.cacertfile: /tmp/testca/cacert.pem
-    ssl_options.certfile: /tmp/client_localhost/cert.pem
-    ssl_options.keyfile: /tmp/client_localhost/key.pem
+    ssl_options.certfile: /tmp/client_gpadmin/cert.pem
+    ssl_options.keyfile: /tmp/client_gpadmin/key.pem
 
