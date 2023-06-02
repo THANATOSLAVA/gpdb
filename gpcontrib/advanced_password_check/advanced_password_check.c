@@ -63,8 +63,9 @@ static int password_max_age = 0;
 static int password_reuse_days    = 0;
 static int password_reuse_history = 0;
 /* block users */
-static int  password_login_attempts                  = 0;
-static bool enable_password_login_attempts_role_only = false;
+static int password_login_attempts = 0;
+/* Enable this variable by default. Remove this GUC now and maybe we will add this GUC back in future */
+static bool enable_password_login_attempts_role_only = true;
 /* specify the number of minutes the account will be locked after
    consecutive login failures. 0 indicates lock forever. */
 static int lockout_duration = 0;
@@ -365,9 +366,6 @@ passwordcheck_extra_load_params(void)
 	        "advanced_password_check.password_login_attempts",
 	        "Block user if user failed to login for consecutive times. When set to 0, it disables this feature.",
 	        "Default value set to 0.", &password_login_attempts, 0, 0, 10000, PGC_SUSET, 0, NULL, NULL, NULL);
-	DefineCustomBoolVariable("advanced_password_check.enable_password_login_attempts_role_only",
-	                         "Block user only by role_id", "Default value set to false.",
-	                         &enable_password_login_attempts_role_only, false, PGC_SUSET, 0, NULL, NULL, NULL);
 	DefineCustomIntVariable("advanced_password_check.lockout_duration",
 	                        "Specifies the number of minutes a user is locked after exceeding the maximum number of "
 	                        "failed logins. When set to 0, it indicates lock the user forever.",
@@ -2199,7 +2197,7 @@ unblock_account(PG_FUNCTION_ARGS)
 {
 	const char   *username    = NULL;
 	const char   *remote_host = NULL;
-	BlockUserType btype       = 0;
+	BlockUserType btype       = BLOCK_BY_ROLE;
 	Oid           roleid;
 
 	if (!superuser())
@@ -2214,9 +2212,6 @@ unblock_account(PG_FUNCTION_ARGS)
 		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 		                errmsg("Account name must be specified to unblock account")));
 	}
-
-	btype       = (BlockUserType)PG_GETARG_INT16(2);
-	remote_host = text_to_cstring(PG_GETARG_TEXT_PP(1));
 
 	if (btype == BLOCK_BY_ROLE_IP)
 	{
@@ -2256,7 +2251,7 @@ unblock_account(PG_FUNCTION_ARGS)
 	if (err.code)
 	{
 		LWLockRelease(login_block_lock);
-		_apc_free_text2(username, remote_host);
+		_apc_free_text1(username);
 		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR), errmsg(file_err_msg, block_list_file, err.code, err.msg)));
 	}
 
@@ -2264,12 +2259,12 @@ unblock_account(PG_FUNCTION_ARGS)
 	if (err.code)
 	{
 		LWLockRelease(login_block_lock);
-		_apc_free_text2(username, remote_host);
+		_apc_free_text1(username);
 		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR), errmsg(file_err_msg, login_events_file, err.code, err.msg)));
 	}
 
 	LWLockRelease(login_block_lock);
-	_apc_free_text2(username, remote_host);
+	_apc_free_text1(username);
 
 	PG_RETURN_VOID();
 }

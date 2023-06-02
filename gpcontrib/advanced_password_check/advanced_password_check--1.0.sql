@@ -14,5 +14,5 @@ CREATE FUNCTION advanced_password_check.manage_exception_list(
     OUT exception_type TEXT)
   RETURNS SETOF record AS '$libdir/advanced_password_check.so' LANGUAGE C STRICT;
 
-CREATE FUNCTION advanced_password_check.unblock_account(text, text, int4)
+CREATE FUNCTION advanced_password_check.unblock_account(text)
   RETURNS void STRICT AS '$libdir/advanced_password_check.so' LANGUAGE C;

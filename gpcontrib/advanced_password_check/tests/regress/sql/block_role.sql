@@ -9,7 +9,6 @@ SET advanced_password_check.password_reuse_history TO 0;
 
 --start_ignore
 \! gpconfig -c advanced_password_check.password_login_attempts -v 3
-\! gpconfig -c advanced_password_check.enable_password_login_attempts_role_only -v ON
 
 \! gpstop -au
 --end_ignore
@@ -56,7 +55,7 @@ SELECT advanced_password_check.manage_exception_list('remove', 'advanced_passwor
 \! PGPASSWORD=a psql -X -U advanced_password_check_test_block_user -d contrib_regression
 
 -- unblock user
-SELECT advanced_password_check.unblock_account('advanced_password_check_test_block_user', '', 2);
+SELECT advanced_password_check.unblock_account('advanced_password_check_test_block_user');
 -- expect to succeed
 \! PGPASSWORD=a psql -X -U advanced_password_check_test_block_user -d contrib_regression -c '\q'
 
@@ -105,7 +104,6 @@ DROP ROLE if EXISTS advanced_password_check_test_block_user;
 
 --start_ignore
 \! gpconfig -r advanced_password_check.password_login_attempts
-\! gpconfig -r advanced_password_check.enable_password_login_attempts_role_only
 \! gpconfig -r advanced_password_check.lockout_duration
 
 \! gpstop -au
