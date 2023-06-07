@@ -70,6 +70,37 @@ file_groups:
   - file: gpss_release/gpss-gpdb6-#gpssver#-rhel8-x86_64.tar.gz
     upload_as: GPSS tarball for GPDB6 RHEL 8
     file_type: Software
+  - file: gpss_release/gpss-gpdb7-#gpssver#-rhel8-x86_64.gppkg
+    upload_as: GPSS gppkg Installer for GPDB7 RHEL 8
+    file_type: Software
+  - file: gpss_release/gpss-gpdb7-#gpssver#-rhel8-x86_64.rpm
+    upload_as: GPSS ETL Installer for GPDB7 RHEL 8
+    file_type: Software
+  - file: gpss_release/gpss-gpdb7-#gpssver#-rhel8-x86_64.tar.gz
+    upload_as: GPSS tarball for GPDB7 RHEL 8
+    file_type: Software
+- name: ROCKY8
+  product_files:
+  - file: gpss_release/gpss-gpdb7-#gpssver#-rocky8-x86_64.gppkg
+    upload_as: GPSS gppkg Installer for GPDB7 ROCKY 8
+    file_type: Software
+  - file: gpss_release/gpss-gpdb7-#gpssver#-rocky8-x86_64.rpm
+    upload_as: GPSS ETL Installer for GPDB7 ROCKY 8
+    file_type: Software
+  - file: gpss_release/gpss-gpdb7-#gpssver#-rocky8-x86_64.tar.gz
+    upload_as: GPSS tarball for GPDB7 ROCKY 8
+    file_type: Software
+- name: OEL8
+  product_files:
+  - file: gpss_release/gpss-gpdb7-#gpssver#-oel8-x86_64.gppkg
+    upload_as: GPSS gppkg Installer for GPDB7 OEL 8
+    file_type: Software
+  - file: gpss_release/gpss-gpdb7-#gpssver#-oel8-x86_64.rpm
+    upload_as: GPSS ETL Installer for GPDB7 OEL 8
+    file_type: Software
+  - file: gpss_release/gpss-gpdb7-#gpssver#-oel8-x86_64.tar.gz
+    upload_as: GPSS tarball for GPDB7 OEL 8
+    file_type: Software
 - name: UBUNTU1804
   product_files:
   - file: gpss_release/gpss-gpdb6-#gpssver#-ubuntu18.04-x86_64.gppkg

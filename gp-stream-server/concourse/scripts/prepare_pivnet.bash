@@ -15,6 +15,9 @@ find release_pkg_gpdb6_centos7/RHEL7/ -maxdepth 1 -type f -exec cp "{}" ./gpss_r
 find release_pkg_gpdb6_rhel8/RHEL8/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
 find release_pkg_gpdb6_photon3/PHOTON3/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
 find release_pkg_gpdb6_ubuntu18/UBUNTU1804/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+find release_pkg_gpdb7_rhel8/RHEL8/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+find release_pkg_gpdb7_rocky8/ROCKY8/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+find release_pkg_gpdb7_oel8/OEL8/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
 cp gpss_src/gppkg/open_source_licenses.txt \
     gpss_release/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_${GPSS_VERSION}_GA.txt
 
