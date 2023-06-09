@@ -24,6 +24,8 @@ const logTestDir = "/tmp/gpss_log_service_test"
 
 var logCtx, _ = context.WithTimeout(context.Background(), 5*time.Minute)
 
+var servicesNowMutex sync.Mutex
+
 func TestNewLogger(t *testing.T) {
 	cases := []struct {
 		dir string
@@ -152,6 +154,8 @@ func TestRotateServerLog(t *testing.T) {
 }
 
 func TestRotateProgressLog(t *testing.T) {
+	servicesNowMutex.Lock()
+	defer servicesNowMutex.Unlock()
 	if os.Getenv("CALL_ROTATE") == "1" {
 		sendSignal(t, syscall.SIGUSR1)
 		return
@@ -197,6 +201,8 @@ func TestRotateProgressLog(t *testing.T) {
 }
 
 func TestRotateByTimePolicy(t *testing.T) {
+	servicesNowMutex.Lock()
+	defer servicesNowMutex.Unlock()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -267,6 +273,8 @@ func TestRotateByTimePolicy(t *testing.T) {
 }
 
 func TestDailyRotatePolicy(t *testing.T) {
+	servicesNowMutex.Lock()
+	defer servicesNowMutex.Unlock()
 	cases := []struct {
 		now                string
 		expectedRotateTime string
@@ -290,6 +298,8 @@ func TestDailyRotatePolicy(t *testing.T) {
 }
 
 func TestHourlyRotatePolicy(t *testing.T) {
+	servicesNowMutex.Lock()
+	defer servicesNowMutex.Unlock()
 	cases := []struct {
 		now                string
 		expectedRotateTime string
@@ -314,6 +324,8 @@ func TestHourlyRotatePolicy(t *testing.T) {
 }
 
 func TestJobLogger(t *testing.T) {
+	servicesNowMutex.Lock()
+	defer servicesNowMutex.Unlock()
 	loggerOptions := &services.LoggerOption{}
 	loggerOptions.Dir = "/tmp"
 	loggerOptions.BackendLevel = "debug"
