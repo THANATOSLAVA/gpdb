@@ -1,0 +1,43 @@
+SELECT * FROM advanced_password_check.status();
+    special_chars    | restrict_lower | restrict_upper | restrict_numbers | restrict_special | minimum_length | maximum_length | password_max_age | password_reuse_days | password_reuse_history | password_login_attempts | lockout_duration 
+---------------------+----------------+----------------+------------------+------------------+----------------+----------------+------------------+---------------------+------------------------+-------------------------+------------------
+ !@#$%^&*()_+{}|<>?= | t              | t              | t                | t                |              8 |             15 |                0 |                   0 |                      0 |                       0 |                0
+(1 row)
+
+SELECT special_chars,
+	restrict_lower,
+	restrict_upper,
+	restrict_numbers,
+	restrict_special,
+	minimum_length,
+	maximum_length
+FROM advanced_password_check.status();
+    special_chars    | restrict_lower | restrict_upper | restrict_numbers | restrict_special | minimum_length | maximum_length 
+---------------------+----------------+----------------+------------------+------------------+----------------+----------------
+ !@#$%^&*()_+{}|<>?= | t              | t              | t                | t                |              8 |             15
+(1 row)
+
+SELECT password_max_age,
+	password_reuse_days,
+	password_reuse_history,
+	password_login_attempts,
+	lockout_duration
+FROM advanced_password_check.status();
+ password_max_age | password_reuse_days | password_reuse_history | password_login_attempts | lockout_duration 
+------------------+---------------------+------------------------+-------------------------+------------------
+                0 |                   0 |                      0 |                       0 |                0
+(1 row)
+
+SET advanced_password_check.password_reuse_history TO 1;
+SET advanced_password_check.password_reuse_days TO 10;
+SELECT password_max_age,
+	password_reuse_days,
+	password_reuse_history,
+	password_login_attempts,
+	lockout_duration
+FROM advanced_password_check.status();
+ password_max_age | password_reuse_days | password_reuse_history | password_login_attempts | lockout_duration 
+------------------+---------------------+------------------------+-------------------------+------------------
+                0 |                  10 |                      1 |                       0 |                0
+(1 row)
+

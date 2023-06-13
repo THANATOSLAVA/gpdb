@@ -259,6 +259,8 @@ PG_FUNCTION_INFO_V1(manage_exception_list);
 
 PG_FUNCTION_INFO_V1(unblock_account);
 
+PG_FUNCTION_INFO_V1(status);
+
 /*
  * check_password
  *
@@ -1761,7 +1763,7 @@ manage_exception_list(PG_FUNCTION_ARGS)
 	/* check to see if caller supports us returning a tuplestore */
 	if (rsinfo == NULL || !IsA(rsinfo, ReturnSetInfo))
 		ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-		                errmsg("set-valued function called in context that cannot accept a set")));
+		                errmsg("manage_exception_list function called in context that cannot accept a set")));
 	if (!(rsinfo->allowedModes & SFRM_Materialize))
 		ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED), errmsg("materialize mode required, but it is not "
 		                                                               "allowed in this context")));
@@ -2504,5 +2506,68 @@ change_block_until_for_user(PG_FUNCTION_ARGS)
 
 	LWLockRelease(login_block_lock);
 
+	PG_RETURN_VOID();
+}
+
+/*
+ * ========================================
+ * Utility UDF
+ * ========================================
+ */
+
+#define ADVANCED_PASSWORD_CHECK_STATUS_COLS 12
+
+Datum
+status(PG_FUNCTION_ARGS)
+{
+	ReturnSetInfo   *rsinfo = (ReturnSetInfo *)fcinfo->resultinfo;
+	TupleDesc        tupdesc;
+	Tuplestorestate *tupstore;
+	MemoryContext    per_query_ctx;
+	MemoryContext    oldcontext;
+
+	/* check to see if caller supports us returning a tuplestore */
+	if (rsinfo == NULL || !IsA(rsinfo, ReturnSetInfo))
+		ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+		                errmsg("status valued function called in context that cannot accept a set")));
+	if (!(rsinfo->allowedModes & SFRM_Materialize))
+		ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED), errmsg("materialize mode required, but it is not "
+		                                                               "allowed in this context")));
+
+	per_query_ctx = rsinfo->econtext->ecxt_per_query_memory;
+	oldcontext    = MemoryContextSwitchTo(per_query_ctx);
+
+	/* Build tuple descriptor */
+	if (get_call_result_type(fcinfo, NULL, &tupdesc) != TYPEFUNC_COMPOSITE)
+		elog(ERROR, "return type must be a row type");
+
+	tupstore           = tuplestore_begin_heap(true, false, work_mem);
+	rsinfo->returnMode = SFRM_Materialize;
+	rsinfo->setResult  = tupstore;
+	rsinfo->setDesc    = tupdesc;
+	MemoryContextSwitchTo(oldcontext);
+
+	Datum values[ADVANCED_PASSWORD_CHECK_STATUS_COLS];
+	bool  nulls[ADVANCED_PASSWORD_CHECK_STATUS_COLS];
+
+	/* Initialize values and NULL flags arrays */
+	MemSet(values, 0, sizeof(values));
+	MemSet(nulls, 0, sizeof(nulls));
+
+	values[0] = CStringGetTextDatum(password_special_chars);
+	values[1] = BoolGetDatum(password_lower_case);
+	values[2] = BoolGetDatum(password_upper_case);
+	values[3] = BoolGetDatum(password_numbers);
+	values[4] = BoolGetDatum(password_special);
+	values[5] = Int32GetDatum(password_min_len);
+	values[6] = Int32GetDatum(password_max_len);
+
+	values[7]  = Int32GetDatum(password_max_age);
+	values[8]  = Int32GetDatum(password_reuse_days);
+	values[9]  = Int32GetDatum(password_reuse_history);
+	values[10] = Int32GetDatum(password_login_attempts);
+	values[11] = Int32GetDatum(lockout_duration);
+
+	tuplestore_putvalues(tupstore, tupdesc, values, nulls);
 	PG_RETURN_VOID();
 }
