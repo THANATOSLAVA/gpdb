@@ -45,6 +45,7 @@
 #include "utils/builtins.h"
 #include "utils/faultinjector.h"
 #include "utils/guc.h"
+#include "utils/syscache.h"
 #include "utils/timestamp.h"
 
 PG_MODULE_MAGIC;
@@ -128,6 +129,8 @@ static const char *file_err_msg = "advanced_password_check: There are some error
 #define PASSWORD_HAS_SPECIAL 0x0004 /* Special character */
 #define PASSWORD_HAS_NUMBER 0x0008  /* Number */
 
+#define EXCEPTION_SHOW_COLS 3
+
 /* Original Hook */
 static check_password_hook_type       original_check_password_hook = NULL;
 static object_access_hook_type        original_object_access_hook  = NULL;
@@ -141,6 +144,7 @@ static void check_password_strength(const char *username, const char *password, 
 
 /* Utility functions */
 static void delete_roleid_json_file(Oid roleid, const char *file_path, password_check_err *err);
+static char *GetUserNameFromIdMisingOk(Oid roleid);
 
 /* password expiration */
 static void update_password_expiration_json(Oid roleid, TimestampTz validuntil_time, bool validuntil_null,
@@ -171,8 +175,7 @@ static bool roleid_in_allowlist(Oid roleid, const char *key, password_check_err 
 static void add_to_allowlist_user(Oid roleid, const char *key);
 static void remove_from_allowlist_user(Oid roleid, const char *key);
 static void remove_password_allowlist_json(Oid roleid, const char *key, password_check_err *err);
-static void allow_list_tuplestore(Oid roleid, const char *feature_key, const char *username, Tuplestorestate *tupstore,
-                                  TupleDesc *tupdesc, password_check_err *err);
+static bool exception_all_show(const char *key);
 
 /* lock user account */
 static void append_failed_login_events(Oid roleid, char *remote_host, password_check_err *err);
@@ -1149,6 +1152,9 @@ object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, in
 		remove_password_allowlist_json(objectId, feature_key_password_reuse_days, &err);
 		_err_release_lock(err, password_allowlist_file, false, password_allowlist_lock);
 
+		remove_password_allowlist_json(objectId, feature_key_password_login_attempts, &err);
+		_err_release_lock(err, password_allowlist_file, false, password_allowlist_lock);
+
 		LWLockRelease(password_allowlist_lock);
 
 		/* delete failed login events and unblock user */
@@ -1766,6 +1772,82 @@ remove_from_allowlist_user(Oid roleid, const char *key)
 	LWLockRelease(password_allowlist_lock);
 }
 
+static void
+show_allowlist_tuplestore(Oid role_id, const char *feature_key, Tuplestorestate *tupstore, TupleDesc *tupdesc,
+                          password_check_err *err)
+{
+	yyjson_doc *doc_im;
+
+	doc_im = open_allowlist_file(err);
+	if (err->code) return;
+
+	bool is_all_features = exception_all_show(feature_key);
+	bool is_all_roles    = (role_id == InvalidOid);
+
+	yyjson_val *top_root = yyjson_doc_get_root(doc_im);
+
+	size_t      idx, idx_max;
+	yyjson_val *key, *val;
+
+	yyjson_obj_foreach(top_root, idx, idx_max, key, val)
+	{
+		const char *_feature_key = yyjson_get_str(key);
+
+		if (!is_all_features && strcmp(_feature_key, feature_key) != 0) continue;
+
+		yyjson_val *role_arr = val;
+		size_t      idx2, idx_max2;
+		yyjson_val *val2;
+		yyjson_arr_foreach(role_arr, idx2, idx_max2, val2)
+		{
+			Oid   roleid = yyjson_get_uint(val2);
+			Datum values[EXCEPTION_SHOW_COLS];
+			bool  nulls[EXCEPTION_SHOW_COLS] = {false};
+
+			if (!is_all_roles && roleid != role_id) continue;
+
+			MemSet(values, 0, sizeof(values));
+
+			values[0]            = ObjectIdGetDatum(roleid);
+			char *username       = GetUserNameFromIdMisingOk(roleid);
+			values[1]            = CStringGetTextDatum(username);
+			values[2] = CStringGetTextDatum(_feature_key);
+			pfree(username);
+
+			tuplestore_putvalues(tupstore, *tupdesc, values, nulls);
+		}
+	}
+
+	yyjson_doc_free(doc_im);
+}
+
+/*
+ * Get user name from user oid
+ *
+ * We do not want this function ereport, so I copy the function
+ * GetUserNameFromId from miscinit.c here
+ */
+static char *
+GetUserNameFromIdMisingOk(Oid roleid)
+{
+	HeapTuple tuple;
+	char     *result;
+
+	tuple = SearchSysCache1(AUTHOID, ObjectIdGetDatum(roleid));
+	if (!HeapTupleIsValid(tuple)) return "";
+
+	result = pstrdup(NameStr(((Form_pg_authid)GETSTRUCT(tuple))->rolname));
+
+	ReleaseSysCache(tuple);
+	return result;
+}
+
+static bool
+exception_all_show(const char *key)
+{
+	return strlen(key) == 0;
+}
+
 /*
  * Remove user from allow list for checking check_password_expiration_json
  */
@@ -1775,7 +1857,7 @@ manage_exception_list(PG_FUNCTION_ARGS)
 	const char       *username    = NULL;
 	const char       *op          = NULL;
 	const char       *feature_key = NULL;
-	Oid               roleid;
+	Oid               roleid      = InvalidOid;
 	const char       *add_op     = "add";
 	const char       *remove_op  = "remove";
 	const char       *show_op    = "show";
@@ -1830,9 +1912,10 @@ manage_exception_list(PG_FUNCTION_ARGS)
 		}
 	}
 
-	bool is_all = (strcmp(feature_key, "all") == 0);
+	bool is_all_features = exception_all_show(feature_key);
+	bool is_all_roles    = exception_all_show(username);
 
-	if (!(found || is_all))
+	if (!(found || is_all_features))
 	{
 		/* feature_key is not pfreed, because it is used in ereport errmsg. It will be freed in MemoryContext */
 		_apc_free_text1(username);
@@ -1840,14 +1923,26 @@ manage_exception_list(PG_FUNCTION_ARGS)
 		                errmsg("The specified value for restriction_type: '%s' is not found", feature_key)));
 	}
 
-	/* roleid must exist */
-	roleid = get_role_oid(username, false);
-
 	op = text_to_cstring(PG_GETARG_TEXT_PP(0));
+
+	if (is_all_roles)
+	{
+		if (strcmp(op, show_op) != 0)
+		{
+			_apc_free_text1(username);
+			ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			                errmsg("rolename='' is only supported for 'show' action")));
+		}
+	}
+	else
+	{
+		/* roleid must exist */
+		roleid = get_role_oid(username, false);
+	}
 
 	if (strcmp(op, add_op) == 0)
 	{
-		if (is_all)
+		if (is_all_features)
 		{
 			for (size_t i = 0; i < len; ++i)
 			{
@@ -1861,7 +1956,7 @@ manage_exception_list(PG_FUNCTION_ARGS)
 	}
 	else if (strcmp(op, remove_op) == 0)
 	{
-		if (is_all)
+		if (is_all_features)
 		{
 			for (size_t i = 0; i < len; ++i)
 			{
@@ -1875,69 +1970,31 @@ manage_exception_list(PG_FUNCTION_ARGS)
 	}
 	else if (strcmp(op, show_op) == 0)
 	{
-		if (is_all)
-		{
-			for (size_t i = 0; i < len; ++i)
-			{
-				password_check_err err = {0, NULL};
-				allow_list_tuplestore(roleid, features[i], username, tupstore, &tupdesc, &err);
+		LWLockAcquire(password_allowlist_lock, LW_EXCLUSIVE);
 
-				if (err.code)
-				{
-					_apc_free_text3(op, feature_key, username);
-					ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
-					                errmsg(file_err_msg, password_allowlist_file, err.code, err.msg)));
-				}
-			}
-		}
-		else
-		{
-			password_check_err err = {0, NULL};
-			allow_list_tuplestore(roleid, feature_key, username, tupstore, &tupdesc, &err);
+		password_check_err err = {0, NULL};
+		show_allowlist_tuplestore(roleid, feature_key, tupstore, &tupdesc, &err);
 
-			if (err.code)
-			{
-				_apc_free_text3(op, feature_key, username);
-				ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
-				                errmsg(file_err_msg, password_allowlist_file, err.code, err.msg)));
-			}
+		if (err.code)
+		{
+			LWLockRelease(password_allowlist_lock);
+			_apc_free_text3(op, feature_key, username);
+			ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
+			                errmsg(file_err_msg, password_allowlist_file, err.code, err.msg)));
 		}
+
+		LWLockRelease(password_allowlist_lock);
 	}
 	else
 	{
 		_apc_free_text3(op, feature_key, username);
 		ereport(ERROR,
-		        (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Available values for action are add/remove")));
+		        (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Available values for action are add/remove/show")));
 	}
 
 	_apc_free_text3(op, feature_key, username);
 
 	PG_RETURN_VOID();
-}
-
-static void
-allow_list_tuplestore(Oid roleid, const char *feature_key, const char *username, Tuplestorestate *tupstore,
-                      TupleDesc *tupdesc, password_check_err *err)
-{
-	bool in_allow_list = roleid_in_allowlist(roleid, feature_key, err);
-
-	if (err->code) return;
-
-	if (in_allow_list)
-	{
-		Datum values[3];
-		bool  nulls[3];
-
-		/* Initialize values and NULL flags arrays */
-		MemSet(values, 0, sizeof(values));
-		MemSet(nulls, 0, sizeof(nulls));
-
-		values[0] = ObjectIdGetDatum(roleid);
-		values[1] = CStringGetTextDatum(username);
-		values[2] = CStringGetTextDatum(feature_key);
-
-		tuplestore_putvalues(tupstore, *tupdesc, values, nulls);
-	}
 }
 
 /*

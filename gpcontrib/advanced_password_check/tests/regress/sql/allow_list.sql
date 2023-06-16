@@ -50,6 +50,29 @@ select advanced_password_check.manage_exception_list('remove', 'dev_user', 'pass
 select advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_history');
 select advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_days');
 -- expect 2 rows for dev_user
-select * from advanced_password_check.manage_exception_list('show', 'dev_user', 'all');
+select * from advanced_password_check.manage_exception_list('show', 'dev_user', '');
+
+-- create a new user
+CREATE ROLE dev_user2 WITH login password 'aaa';
+select advanced_password_check.manage_exception_list('add', 'dev_user2', 'password_max_age');
+select advanced_password_check.manage_exception_list('add', 'dev_user2', 'password_login_attempts');
+select advanced_password_check.manage_exception_list('add', 'dev_user2', 'password_reuse_days');
+
+-- expect 2 rows for dev_user, 3 rows for dev_user2
+select * from advanced_password_check.manage_exception_list('show', '', '');
+-- expect 2 rows for dev_user, 3 rows for dev_user2
+select * from advanced_password_check.manage_exception_list('show', '', '');
+
+-- expect 1 row for each user
+select * from advanced_password_check.manage_exception_list('show', '', 'password_reuse_days');
+
+-- expect error
+select * from advanced_password_check.manage_exception_list('add', '', 'password_reuse_days');
+-- expect error
+select * from advanced_password_check.manage_exception_list('remove', '', 'password_reuse_days');
 
 DROP ROLE if EXISTS dev_user;
+DROP ROLE if EXISTS dev_user2;
+
+-- expect empty
+select * from advanced_password_check.manage_exception_list('show', '', '');

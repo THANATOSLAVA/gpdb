@@ -20,7 +20,7 @@ SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'passwor
 {
     "password_max_age": [],
     "password_reuse_history": [
-        17173
+        17845
     ],
     "password_reuse_days": [],
     "password_login_attempts": []
@@ -36,7 +36,7 @@ SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'passwor
 {
     "password_max_age": [],
     "password_reuse_history": [
-        17173
+        17845
     ],
     "password_reuse_days": [],
     "password_login_attempts": []
@@ -65,7 +65,7 @@ SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'passwor
 {
     "password_max_age": [],
     "password_reuse_history": [
-        17173
+        17845
     ],
     "password_reuse_days": [],
     "password_login_attempts": []
@@ -114,7 +114,7 @@ select advanced_password_check.manage_exception_list('add', 'dev_user', 'passwor
 select * from advanced_password_check.manage_exception_list('show', 'dev_user', 'password_reuse_history');
  role_id | role_name |     exception_type     
 ---------+-----------+------------------------
-   17173 | dev_user  | password_reuse_history
+   17845 | dev_user  | password_reuse_history
 (1 row)
 
 select advanced_password_check.manage_exception_list('remove', 'dev_user', 'password_reuse_history');
@@ -133,11 +133,71 @@ select advanced_password_check.manage_exception_list('add', 'dev_user', 'passwor
 (0 rows)
 
 -- expect 2 rows for dev_user
-select * from advanced_password_check.manage_exception_list('show', 'dev_user', 'all');
+select * from advanced_password_check.manage_exception_list('show', 'dev_user', '');
  role_id | role_name |     exception_type     
 ---------+-----------+------------------------
-   17173 | dev_user  | password_reuse_history
-   17173 | dev_user  | password_reuse_days
+   17845 | dev_user  | password_reuse_history
+   17845 | dev_user  | password_reuse_days
 (2 rows)
 
+-- create a new user
+CREATE ROLE dev_user2 WITH login password 'aaa';
+select advanced_password_check.manage_exception_list('add', 'dev_user2', 'password_max_age');
+ manage_exception_list 
+-----------------------
+(0 rows)
+
+select advanced_password_check.manage_exception_list('add', 'dev_user2', 'password_login_attempts');
+ manage_exception_list 
+-----------------------
+(0 rows)
+
+select advanced_password_check.manage_exception_list('add', 'dev_user2', 'password_reuse_days');
+ manage_exception_list 
+-----------------------
+(0 rows)
+
+-- expect 2 rows for dev_user, 3 rows for dev_user2
+select * from advanced_password_check.manage_exception_list('show', '', '');
+ role_id | role_name |     exception_type      
+---------+-----------+-------------------------
+   17846 | dev_user2 | password_max_age
+   17845 | dev_user  | password_reuse_history
+   17845 | dev_user  | password_reuse_days
+   17846 | dev_user2 | password_reuse_days
+   17846 | dev_user2 | password_login_attempts
+(5 rows)
+
+-- expect 2 rows for dev_user, 3 rows for dev_user2
+select * from advanced_password_check.manage_exception_list('show', '', '');
+ role_id | role_name |     exception_type      
+---------+-----------+-------------------------
+   17846 | dev_user2 | password_max_age
+   17845 | dev_user  | password_reuse_history
+   17845 | dev_user  | password_reuse_days
+   17846 | dev_user2 | password_reuse_days
+   17846 | dev_user2 | password_login_attempts
+(5 rows)
+
+-- expect 1 row for each user
+select * from advanced_password_check.manage_exception_list('show', '', 'password_reuse_days');
+ role_id | role_name |   exception_type    
+---------+-----------+---------------------
+   17845 | dev_user  | password_reuse_days
+   17846 | dev_user2 | password_reuse_days
+(2 rows)
+
+-- expect error
+select * from advanced_password_check.manage_exception_list('add', '', 'password_reuse_days');
+ERROR:  rolename='' is only supported for 'show' action
+-- expect error
+select * from advanced_password_check.manage_exception_list('remove', '', 'password_reuse_days');
+ERROR:  rolename='' is only supported for 'show' action
 DROP ROLE if EXISTS dev_user;
+DROP ROLE if EXISTS dev_user2;
+-- expect empty
+select * from advanced_password_check.manage_exception_list('show', '', '');
+ role_id | role_name | exception_type 
+---------+-----------+----------------
+(0 rows)
+
