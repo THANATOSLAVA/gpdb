@@ -2,7 +2,7 @@ MODULE_big = advanced_password_check
 OBJS = advanced_password_check.o $(WIN32RES) yyjson.o
 PGFILEDESC = "advanced_password_check - strengthen user password checks"
 EXTENSION = advanced_password_check
-DATA = advanced_password_check--1.0.sql
+DATA = advanced_password_check--1.0.sql advanced_password_check--1.1.sql advanced_password_check--1.2.sql advanced_password_check--1.0--1.2.sql advanced_password_check--1.1--1.2.sql 
 
 # uncomment the following two lines to enable cracklib support
 # PG_CPPFLAGS = -DUSE_CRACKLIB '-DCRACKLIB_DICTPATH="/usr/lib/cracklib_dict"'
@@ -24,3 +24,4 @@ installcheck:
 	$(MAKE) -C tests create_expected
 	$(MAKE) -C tests installcheck-regress
 	$(MAKE) -C tests installcheck-isolation2
+	./tests/upgrade/upgrade_test.sh
