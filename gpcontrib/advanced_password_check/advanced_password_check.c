@@ -844,6 +844,8 @@ validate_valid_until(Datum validuntil_time, bool validuntil_null)
  *
  * validuntil_time: password expiration time, as a timestamptz Datum
  * validuntil_null: true if password expiration time is NULL
+ *
+ * Required locks: password_expiration_lock
  */
 static void
 check_valid_until(Oid roleid, Datum validuntil_time, bool validuntil_null)
@@ -900,6 +902,9 @@ check_valid_until(Oid roleid, Datum validuntil_time, bool validuntil_null)
 	LWLockRelease(password_expiration_lock);
 }
 
+/*
+ * Required locks: password_expiration_lock
+ */
 static void
 custom_client_auth_hook(Port *port, int status)
 {
@@ -965,6 +970,8 @@ custom_client_auth_hook(Port *port, int status)
  * This function is used for test
  * Change the 'expired_at' field for user in gp_pass_expiration.json
  * to (CURRENT_TIMESTAMP - days)
+ *
+ * Required locks: password_expiration_lock
  */
 Datum
 change_expiration_for_user(PG_FUNCTION_ARGS)
@@ -1044,6 +1051,8 @@ apc_shmem_startup(void)
  * This hook will be called when CREATE ROLE and DROP ROLE
  * For CREATE ROLE: we need to insert to password_history, update password_expiration
  * For DROP ROLE: we need to delete record for the role in password_history and password_expiration
+ *
+ * Required locks: password_history_lock, password_expiration_lock, password_allowlist_lock, login_block_lock
  */
 static void
 object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, int subId, void *arg)
@@ -1166,6 +1175,8 @@ object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, in
  *
  * User cannot use the same password as the most recently used password.
  * User cannot use the same password as the password used in the last N days.
+ *
+ * Required locks: password_history_lock
  */
 static void
 check_password_history(const char *username, Oid roleid, const char *shadow_pass, const char *plain_pass)
@@ -1498,6 +1509,8 @@ update_password_history_json(Oid roleid, TimestampTz created_at, password_check_
  * This function is used for test
  * Change the 'created_at' field for user in gp_pass_history.json
  * to (CURRENT_TIMESTAMP - days)
+ *
+ * Required locks: password_history_lock
  */
 Datum
 change_user_pass_history(PG_FUNCTION_ARGS)
@@ -1687,6 +1700,8 @@ check_password_allowlist_json(Oid roleid, const char *key, password_check_err *e
 
 /*
  * Check whether "roleid" is in allow list for feature "key"
+ *
+ * Required locks: password_allowlist_lock
  */
 static bool
 roleid_in_allowlist(Oid roleid, const char *key, password_check_err *err)
@@ -1709,6 +1724,8 @@ roleid_in_allowlist(Oid roleid, const char *key, password_check_err *err)
 
 /*
  * Helper function for adding to allowlist function UDFs
+ *
+ * Required locks: password_allowlist_lock
  */
 static void
 add_to_allowlist_user(Oid roleid, const char *key)
@@ -1729,6 +1746,8 @@ add_to_allowlist_user(Oid roleid, const char *key)
 
 /*
  * Helper function for removing from allowlist function UDFs
+ *
+ * Required locks: password_allowlist_lock
  */
 static void
 remove_from_allowlist_user(Oid roleid, const char *key)
@@ -2143,6 +2162,9 @@ delete_failed_login_events(Oid roleid, char *remote_host, bool all, password_che
 	free_doc_if_werr(login_events_file, err);
 }
 
+/*
+ * Required locks: login_block_lock
+ */
 static void
 check_consecutive_failing_login(Port *port, int status)
 {
@@ -2209,6 +2231,9 @@ check_consecutive_failing_login(Port *port, int status)
 	LWLockRelease(login_block_lock);
 }
 
+/*
+ * Required locks: login_block_lock
+ */
 Datum
 unblock_account(PG_FUNCTION_ARGS)
 {
@@ -2487,6 +2512,8 @@ update_block_list_until(Oid roleid, const char *remote_host, BlockUserType btype
  * This function is used for test
  * Change the 'until' field of block object in gp_block_list.json
  * to (CURRENT_TIMESTAMP - N minutes)
+ *
+ * Required locks: login_block_lock
  */
 Datum
 change_block_until_for_user(PG_FUNCTION_ARGS)
