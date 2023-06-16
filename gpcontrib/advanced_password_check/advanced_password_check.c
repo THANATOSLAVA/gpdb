@@ -974,6 +974,11 @@ change_expiration_for_user(PG_FUNCTION_ARGS)
 	TimestampTz ts;
 	int32       days;
 
+	if (!superuser())
+	{
+		ereport(ERROR, (errcode(ERRCODE_INSUFFICIENT_PRIVILEGE), errmsg("Must be superuser to run this function")));
+	}
+
 	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
 	days     = PG_GETARG_INT32(1);
 
@@ -1502,6 +1507,11 @@ change_user_pass_history(PG_FUNCTION_ARGS)
 	TimestampTz ts;
 	int32       days;
 
+	if (!superuser())
+	{
+		ereport(ERROR, (errcode(ERRCODE_INSUFFICIENT_PRIVILEGE), errmsg("Must be superuser to run this function")));
+	}
+
 	username = text_to_cstring(PG_GETARG_TEXT_PP(0));
 	days     = PG_GETARG_INT32(1);
 
@@ -1759,6 +1769,11 @@ manage_exception_list(PG_FUNCTION_ARGS)
 	Tuplestorestate  *tupstore;
 	MemoryContext     per_query_ctx;
 	MemoryContext     oldcontext;
+
+	if (!superuser())
+	{
+		ereport(ERROR, (errcode(ERRCODE_INSUFFICIENT_PRIVILEGE), errmsg("Must be superuser to manage exception list")));
+	}
 
 	/* check to see if caller supports us returning a tuplestore */
 	if (rsinfo == NULL || !IsA(rsinfo, ReturnSetInfo))
@@ -2483,6 +2498,11 @@ change_block_until_for_user(PG_FUNCTION_ARGS)
 	const char   *remote_host = NULL;
 	BlockUserType btype       = 0;
 
+	if (!superuser())
+	{
+		ereport(ERROR, (errcode(ERRCODE_INSUFFICIENT_PRIVILEGE), errmsg("Must be superuser to run this function")));
+	}
+
 	username    = text_to_cstring(PG_GETARG_TEXT_PP(0));
 	remote_host = text_to_cstring(PG_GETARG_TEXT_PP(1));
 	btype       = (BlockUserType)PG_GETARG_INT16(2);
@@ -2525,6 +2545,11 @@ status(PG_FUNCTION_ARGS)
 	Tuplestorestate *tupstore;
 	MemoryContext    per_query_ctx;
 	MemoryContext    oldcontext;
+
+	if (!superuser())
+	{
+		ereport(ERROR, (errcode(ERRCODE_INSUFFICIENT_PRIVILEGE), errmsg("Must be superuser to show status")));
+	}
 
 	/* check to see if caller supports us returning a tuplestore */
 	if (rsinfo == NULL || !IsA(rsinfo, ReturnSetInfo))
