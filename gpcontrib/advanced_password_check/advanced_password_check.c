@@ -129,8 +129,6 @@ static const char *file_err_msg = "advanced_password_check: There are some error
 #define PASSWORD_HAS_SPECIAL 0x0004 /* Special character */
 #define PASSWORD_HAS_NUMBER 0x0008  /* Number */
 
-#define EXCEPTION_SHOW_COLS 3
-
 /* Original Hook */
 static check_password_hook_type       original_check_password_hook = NULL;
 static object_access_hook_type        original_object_access_hook  = NULL;
@@ -192,6 +190,10 @@ static void apc_shmem_startup(void);
 
 /* length of signed 32-bit + leading sign + trailing NUL. */
 #define OID_LENGTH 12
+#define INT32_LENGTH 12
+
+#define ADVANCED_PASSWORD_CHECK_EXCEPTION_SHOW_COLS 3
+#define ADVANCED_PASSWORD_CHECK_STATUS_COLS 12
 
 #define _apc_free_text1(_p1) \
 	do                       \
@@ -1801,8 +1803,8 @@ show_allowlist_tuplestore(Oid role_id, const char *feature_key, Tuplestorestate 
 		yyjson_arr_foreach(role_arr, idx2, idx_max2, val2)
 		{
 			Oid   roleid = yyjson_get_uint(val2);
-			Datum values[EXCEPTION_SHOW_COLS];
-			bool  nulls[EXCEPTION_SHOW_COLS] = {false};
+			Datum values[ADVANCED_PASSWORD_CHECK_EXCEPTION_SHOW_COLS];
+			bool  nulls[ADVANCED_PASSWORD_CHECK_EXCEPTION_SHOW_COLS] = {false};
 
 			if (!is_all_roles && roleid != role_id) continue;
 
@@ -2619,7 +2621,35 @@ change_block_until_for_user(PG_FUNCTION_ARGS)
  * ========================================
  */
 
-#define ADVANCED_PASSWORD_CHECK_STATUS_COLS 12
+static Datum
+_int_to_text_datum(int val)
+{
+	char int32_str[INT32_LENGTH];
+	pg_ltoa(val, int32_str);
+	return CStringGetTextDatum(int32_str);
+}
+
+static Datum
+_bool_to_text_datum(bool val)
+{
+	return CStringGetTextDatum(val ? "t" : "f");
+}
+
+static void
+status_tuplestore(const char *name, Datum val, Tuplestorestate *tupstore, TupleDesc *tupdesc)
+{
+	Datum values[ADVANCED_PASSWORD_CHECK_STATUS_COLS];
+	bool  nulls[ADVANCED_PASSWORD_CHECK_STATUS_COLS];
+
+	/* Initialize values and NULL flags arrays */
+	MemSet(values, 0, sizeof(values));
+	MemSet(nulls, 0, sizeof(nulls));
+
+	values[0] = CStringGetTextDatum(name);
+	values[1] = val;
+
+	tuplestore_putvalues(tupstore, *tupdesc, values, nulls);
+}
 
 Datum
 status(PG_FUNCTION_ARGS)
@@ -2656,27 +2686,19 @@ status(PG_FUNCTION_ARGS)
 	rsinfo->setDesc    = tupdesc;
 	MemoryContextSwitchTo(oldcontext);
 
-	Datum values[ADVANCED_PASSWORD_CHECK_STATUS_COLS];
-	bool  nulls[ADVANCED_PASSWORD_CHECK_STATUS_COLS];
+	status_tuplestore("special_chars", CStringGetTextDatum(password_special_chars), tupstore, &tupdesc);
+	status_tuplestore("restrict_lower", _bool_to_text_datum(password_lower_case), tupstore, &tupdesc);
+	status_tuplestore("restrict_upper", _bool_to_text_datum(password_upper_case), tupstore, &tupdesc);
+	status_tuplestore("restrict_numbers", _bool_to_text_datum(password_numbers), tupstore, &tupdesc);
+	status_tuplestore("restrict_special", _bool_to_text_datum(password_special), tupstore, &tupdesc);
+	status_tuplestore("minimum_length", _int_to_text_datum(password_min_len), tupstore, &tupdesc);
+	status_tuplestore("maximum_length", _int_to_text_datum(password_max_len), tupstore, &tupdesc);
 
-	/* Initialize values and NULL flags arrays */
-	MemSet(values, 0, sizeof(values));
-	MemSet(nulls, 0, sizeof(nulls));
+	status_tuplestore("password_max_age", _int_to_text_datum(password_max_age), tupstore, &tupdesc);
+	status_tuplestore("password_reuse_days", _int_to_text_datum(password_reuse_days), tupstore, &tupdesc);
+	status_tuplestore("password_reuse_history", _int_to_text_datum(password_reuse_history), tupstore, &tupdesc);
+	status_tuplestore("password_login_attempts", _int_to_text_datum(password_login_attempts), tupstore, &tupdesc);
+	status_tuplestore("lockout_duration", _int_to_text_datum(lockout_duration), tupstore, &tupdesc);
 
-	values[0] = CStringGetTextDatum(password_special_chars);
-	values[1] = BoolGetDatum(password_lower_case);
-	values[2] = BoolGetDatum(password_upper_case);
-	values[3] = BoolGetDatum(password_numbers);
-	values[4] = BoolGetDatum(password_special);
-	values[5] = Int32GetDatum(password_min_len);
-	values[6] = Int32GetDatum(password_max_len);
-
-	values[7]  = Int32GetDatum(password_max_age);
-	values[8]  = Int32GetDatum(password_reuse_days);
-	values[9]  = Int32GetDatum(password_reuse_history);
-	values[10] = Int32GetDatum(password_login_attempts);
-	values[11] = Int32GetDatum(lockout_duration);
-
-	tuplestore_putvalues(tupstore, tupdesc, values, nulls);
 	PG_RETURN_VOID();
 }
