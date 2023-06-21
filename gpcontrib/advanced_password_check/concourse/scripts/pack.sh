@@ -43,4 +43,8 @@ tar -czvf "$file_name" \
     "lib/postgresql/advanced_password_check.so" \
     "share/postgresql/extension/advanced_password_check.control" \
     "share/postgresql/extension/advanced_password_check--1.0.sql" \
+    "share/postgresql/extension/advanced_password_check--1.1.sql" \
+    "share/postgresql/extension/advanced_password_check--1.2.sql" \
+    "share/postgresql/extension/advanced_password_check--1.0--1.2.sql" \
+    "share/postgresql/extension/advanced_password_check--1.1--1.2.sql" \
     "install_gpdb_component"

@@ -16,7 +16,6 @@ function _main() {
     export CXX="$(which g++)"
 
     pushd /home/gpadmin/advanced-password-check_src
-    time make install
     time make installcheck
     popd
 }
