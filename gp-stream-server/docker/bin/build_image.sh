@@ -45,8 +45,18 @@ function download_gpdb() {
     elif [ "${IMAGE_TO_BUILT}" == "rocky8" ]; then
         # gpdb7_rocky8
         gsutil cp -n \
-            gs://pivotal-gpdb-concourse-resources-prod/server/published/main/server-rc-7.0.0-beta.1+dev.140.gf50e12c9cf-rocky8_x86_64.debug.tar.gz \
+            gs://pivotal-gpdb-concourse-resources-prod/server/published/main/server-rc-7.0.0-beta.3+dev.223.g71ba71f71e-el8_x86_64.tar.gz \
             "${BUILD_TMP_DIR}/gpdb7-rocky8.tar.gz"
+    elif [ "${IMAGE_TO_BUILT}" == "oel8" ]; then
+        # gpdb7_oel8
+        gsutil cp -n \
+            gs://pivotal-gpdb-concourse-resources-prod/server/published/main/server-rc-7.0.0-beta.3+dev.223.g71ba71f71e-el8_x86_64.tar.gz \
+            "${BUILD_TMP_DIR}/gpdb7-oel8.tar.gz"
+    elif [ "${IMAGE_TO_BUILT}" == "rhel8" ]; then
+        # gpdb7_redhat8
+        gsutil cp -n \
+            gs://pivotal-gpdb-concourse-resources-prod/server/published/main/server-rc-7.0.0-beta.3+dev.223.g71ba71f71e-el8_x86_64.tar.gz \
+            "${BUILD_TMP_DIR}/gpdb7-rhel8.tar.gz"
     fi
 }
 
