@@ -2,7 +2,7 @@
 \! ./scripts/change_hba.sh dev_user
 
 --start_ignore
-\! gpconfig -c advanced_password_check.password_max_age -v 10
+\! gpconfig -c advanced_password_check.password_max_age -v 192
 \! gpstop -au
 --end_ignore
 
@@ -42,10 +42,10 @@ DROP ROLE IF EXISTS dev_user_fail;
 DROP ROLE IF EXISTS dev_user;
 
 -- (1) 'valid until' is out of range. expect to fail
-SELECT create_valid_until('dev_user_fail', 12);
+SELECT create_valid_until('dev_user_fail', 199);
 
 -- (2) 'valid until' is within the required range. expect to succeed
-SELECT create_valid_until('dev_user', 9);
+SELECT create_valid_until('dev_user', 190);
 -- user will expire tomorrow
 SELECT advanced_password_check.change_expiration_for_user('dev_user', -1);
 
@@ -74,10 +74,10 @@ SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'pass
 \! ./scripts/change_hba.sh dev_user 1
 
 -- (1) 'valid until' is out of range. expect to fail
-SELECT alter_valid_until('dev_user', 12, 'a');
+SELECT alter_valid_until('dev_user', 199, 'a');
 
 -- (2) 'valid until' is within the required range. expect to succeed
-SELECT alter_valid_until('dev_user', 9, 'a');
+SELECT alter_valid_until('dev_user', 190, 'a');
 
 -- (3) without 'valid until'. expect to succeed
 -- If user changes his password,  the 'valid until' will be changed automatically
@@ -85,28 +85,28 @@ ALTER ROLE dev_user WITH PASSWORD 'bbb';
 
 -- (4) Only change 'valid until'. Hook will not be run. expect to succeed
 -- NOTE: Normal user does not have permission to change his 'valid until'
-SELECT alter_valid_until('dev_user', 9, '');
-SELECT alter_valid_until('dev_user', 12, '');
+SELECT alter_valid_until('dev_user', 190, '');
+SELECT alter_valid_until('dev_user', 199, '');
 
 DROP ROLE dev_user;
 
 SET advanced_password_check.password_max_age TO 0;
 
 -- (1) 'valid until' is out of range, password_max_age feature is off. expect to succeed
-SELECT create_valid_until('dev_user_fail', 12);
+SELECT create_valid_until('dev_user_fail', 199);
 
 -- (2) 'valid until' is within the required range, password_max_age feature is off. expect to succeed
-SELECT create_valid_until('dev_user', 9);
+SELECT create_valid_until('dev_user', 190);
 DROP ROLE dev_user;
 
 -- (3) without 'valid until', password_max_age feature is off. expect to succeed
 CREATE ROLE dev_user WITH LOGIN PASSWORD 'a';
 
 -- (1) 'valid until' is out of range, password_max_age feature is off. expect to succeed
-SELECT alter_valid_until('dev_user', 12, 'a');
+SELECT alter_valid_until('dev_user', 199, 'a');
 
 -- (2) 'valid until' is within the required range, password_max_age feature is off. expect to succeed
-SELECT alter_valid_until('dev_user', 9, 'a');
+SELECT alter_valid_until('dev_user', 190, 'a');
 
 -- (3) without 'valid until', password_max_age feature is off. expect to succeed
 -- If user changes his password, 'valid until' will not be changed automatically
@@ -114,8 +114,8 @@ ALTER ROLE dev_user WITH PASSWORD 'bbb';
 
 -- (4) Only change 'valid until'. Hook will not be run. expect to succeed
 -- NOTE: Normal user does not have permission to change his 'valid until'
-SELECT alter_valid_until('dev_user', 9, '');
-SELECT alter_valid_until('dev_user', 12, '');
+SELECT alter_valid_until('dev_user', 190, '');
+SELECT alter_valid_until('dev_user', 199, '');
 
 DROP ROLE IF EXISTS dev_user;
 DROP ROLE IF EXISTS dev_user_fail;

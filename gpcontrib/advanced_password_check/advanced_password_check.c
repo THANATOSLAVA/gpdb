@@ -755,7 +755,7 @@ update_password_expiration_json(Oid roleid, TimestampTz validuntil_time, bool va
 	}
 
 	current_ts    = GetCurrentTimestamp();
-	expiration_ts = TimestampTzPlusMilliseconds(current_ts, password_max_age * SECS_PER_DAY * 1000);
+	expiration_ts = TimestampTzPlusMilliseconds(current_ts, (int64)password_max_age * SECS_PER_DAY * 1000);
 
 	if (!validuntil_null)
 	{
@@ -831,9 +831,9 @@ validate_valid_until(Datum validuntil_time, bool validuntil_null)
 		validuntil_ts = DatumGetTimestampTz(validuntil_time);
 		TimestampDifference(current_ts, validuntil_ts, &secs, &microsecs);
 
-		if (secs > password_max_age * SECS_PER_DAY)
+		if (secs > (int64)password_max_age * SECS_PER_DAY)
 		{
-			expiration_ts = TimestampTzPlusMilliseconds(current_ts, password_max_age * SECS_PER_DAY * 1000);
+			expiration_ts = TimestampTzPlusMilliseconds(current_ts, (int64)password_max_age * SECS_PER_DAY * 1000);
 			ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 			                errmsg("password expiration date must be within %s (CURRENT_TIMESTAMP + "
 			                       "advanced_password_check.password_max_age(%d))",
@@ -871,7 +871,7 @@ check_valid_until(Oid roleid, Datum validuntil_time, bool validuntil_null)
 	{
 		/* Default value for valid until */
 		current_ts    = GetCurrentTimestamp();
-		validuntil_ts = TimestampTzPlusMilliseconds(current_ts, password_max_age * SECS_PER_DAY * 1000);
+		validuntil_ts = TimestampTzPlusMilliseconds(current_ts, (int64)password_max_age * SECS_PER_DAY * 1000);
 	}
 	else
 	{
@@ -995,7 +995,7 @@ change_expiration_for_user(PG_FUNCTION_ARGS)
 	days     = PG_GETARG_INT32(1);
 
 	ts     = GetCurrentTimestamp();
-	ts     = TimestampTzPlusMilliseconds(ts, -days * SECS_PER_DAY * 1000);
+	ts     = TimestampTzPlusMilliseconds(ts, -(int64)days * SECS_PER_DAY * 1000);
 	roleid = get_role_oid(username, false);
 
 	_apc_free_text1(username);
@@ -1372,7 +1372,7 @@ check_password_within_days_json(const char *username, Oid roleid, const char *cl
 	yyjson_doc *doc;
 
 	current_ts = GetCurrentTimestamp();
-	begin_ts   = TimestampTzPlusMilliseconds(current_ts, -password_reuse_days * SECS_PER_DAY * 1000);
+	begin_ts   = TimestampTzPlusMilliseconds(current_ts, -(int64)password_reuse_days * SECS_PER_DAY * 1000);
 
 	doc = open_history_file(err);
 	return_bool_if_err(err, false);
@@ -1537,7 +1537,7 @@ change_user_pass_history(PG_FUNCTION_ARGS)
 	days     = PG_GETARG_INT32(1);
 
 	ts     = GetCurrentTimestamp();
-	ts     = TimestampTzPlusMilliseconds(ts, -days * SECS_PER_DAY * 1000);
+	ts     = TimestampTzPlusMilliseconds(ts, -(int64)days * SECS_PER_DAY * 1000);
 	roleid = get_role_oid(username, false);
 
 	LWLockAcquire(password_history_lock, LW_EXCLUSIVE);
@@ -2138,7 +2138,7 @@ append_block_list(Oid roleid, char *remote_host, password_check_err *err)
 	if (lockout_duration > 0)
 	{
 		TimestampTz current_ts = GetCurrentTimestamp();
-		block_until_ts         = TimestampTzPlusMilliseconds(current_ts, lockout_duration * SECS_PER_MINUTE * 1000);
+		block_until_ts = TimestampTzPlusMilliseconds(current_ts, (int64)lockout_duration * SECS_PER_MINUTE * 1000);
 		yyjson_mut_obj_add_uint(doc, client_obj, "until", block_until_ts);
 	}
 
@@ -2595,7 +2595,7 @@ change_block_until_for_user(PG_FUNCTION_ARGS)
 	minutes     = PG_GETARG_INT32(3);
 
 	ts     = GetCurrentTimestamp();
-	ts     = TimestampTzPlusMilliseconds(ts, -minutes * SECS_PER_MINUTE * 1000);
+	ts     = TimestampTzPlusMilliseconds(ts, -(int64)minutes * SECS_PER_MINUTE * 1000);
 	roleid = get_role_oid(username, false);
 
 	LWLockAcquire(login_block_lock, LW_EXCLUSIVE);
