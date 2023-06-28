@@ -48,7 +48,9 @@ func (reader *StreamSourceReader) Start(ctx context.Context) (err error) {
 
 	// just start one consumer, even if multi consumers are started, only one is active because of SAC mechanism
 	// see https://blog.rabbitmq.com/posts/2022/07/rabbitmq-3-11-feature-preview-single-active-consumer-for-streams/
-	reader.consumer, err = reader.environment.NewConsumer(reader.stream, messageHandler, reader.consumerOptions)
+	if reader.consumer, err = reader.environment.NewConsumer(reader.stream, messageHandler, reader.consumerOptions); err != nil {
+		return
+	}
 	if reader.quitAtEof || reader.quitAtEofAfterTimestamp != infiniteTime {
 		// this goroutine will exit if consumer is closed or eof is detected
 		go reader.detectEOF(&lastReceivedTimestamp, reader.consumer.NotifyClose())

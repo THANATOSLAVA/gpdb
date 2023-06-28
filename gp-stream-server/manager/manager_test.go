@@ -444,6 +444,23 @@ func TestListBatch(t *testing.T) {
 	assert.Len(t, got, 2) // 2 running jobs can not be deleted
 }
 
+func TestStartAll(t *testing.T) {
+	jm, err := NewManager()
+	assert.NoError(t, err)
+	addPesudoJob(t, jm, "name1", "id1")
+	addPesudoJob(t, jm, "name2", "id2")
+	jm.StartAll()
+	j1, err := jm.getDesc("id1")
+	assert.NoError(t, err)
+	j2, err := jm.getDesc("id2")
+	assert.NoError(t, err)
+	assert.Equal(t, j1.getStatus(), gpss.JobStatusRunning)
+	assert.Equal(t, j2.getStatus(), gpss.JobStatusRunning)
+	jm.StopAll()
+	assert.Equal(t, j1.getStatus(), gpss.JobStatusStopped)
+	assert.Equal(t, j2.getStatus(), gpss.JobStatusStopped)
+}
+
 func init() {
 	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameJob, Dir: "./"})
 	gpss.InitGlobalLogger(l)

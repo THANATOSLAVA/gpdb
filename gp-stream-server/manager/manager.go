@@ -57,6 +57,11 @@ func NewManager() (*Manager, error) {
 		jobs:     make(map[string]*jobDesc),
 		jobNames: make(map[string]string),
 	}
+	gpss.AddShutdownHook(func() {
+		gpss.Glogger.Infof("server is shutting down, try to stop all running jobs...")
+		m.StopAll()
+		gpss.Glogger.Infof("all running jobs stopped")
+	})
 	return m, nil
 }
 

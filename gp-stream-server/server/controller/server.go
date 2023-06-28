@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
+	"time"
 
 	"io/ioutil"
 	"net"
@@ -46,6 +47,7 @@ const (
 var (
 	pRegexp                      = regexp.MustCompile(passwordPattern)
 	errPeerFromGrpcContextFailed = errors.New("peer from grpc context failed")
+	errServerIsShuttingDown      = errors.New("server is shutting down and can't accept requests")
 	serverConf                   *common.Config
 	enableAuth                   = false
 	intelligencer                gpss.IntelligenceService
@@ -169,6 +171,9 @@ func grpcInterceptor(ctx context.Context,
 	req interface{},
 	info *grpc.UnaryServerInfo,
 	handler grpc.UnaryHandler) (resp interface{}, err error) {
+	if gpss.IsShuttingDown() {
+		return nil, errServerIsShuttingDown
+	}
 	p, ok := peer.FromContext(ctx)
 	if !ok {
 		return nil, errPeerFromGrpcContextFailed
@@ -303,6 +308,22 @@ func (sc *ServerController) Prepare() {
 
 // Serve the grpc request
 func (sc *ServerController) Serve() {
+	gpss.AddShutdownHook(func() {
+		gpss.Glogger.Infof("shutting down grpc server")
+		gracefulFinished := make(chan struct{})
+		go func() {
+			defer close(gracefulFinished)
+			sc.grpcServer.GracefulStop()
+		}()
+		// try to graceful stop grpc server, but only wait at most 10 seconds
+		select {
+		case <-gracefulFinished:
+			gpss.Glogger.Infof("grpc server graceful stopped")
+		case <-time.After(10 * time.Second):
+			sc.grpcServer.Stop()
+			gpss.Glogger.Infof("grpc server stopped")
+		}
+	})
 	if err := sc.grpcServer.Serve(sc.lis); err != nil {
 		gpss.Glogger.Fatalf("Failed to serve: %v", err)
 	}
