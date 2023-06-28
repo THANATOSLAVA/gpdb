@@ -1,0 +1,115 @@
+1: SET advanced_password_check.restrict_lower TO false;
+SET
+1: SET advanced_password_check.restrict_upper TO false;
+SET
+1: SET advanced_password_check.restrict_numbers TO false;
+SET
+1: SET advanced_password_check.minimum_length TO 1;
+SET
+1: SET advanced_password_check.maximum_length TO 100;
+SET
+1: SET advanced_password_check.restrict_special TO FALSE;
+SET
+1: SET advanced_password_check.password_max_age TO 0;
+SET
+1: SET advanced_password_check.password_reuse_history TO 1;
+SET
+1: SET advanced_password_check.password_reuse_days TO 10;
+SET
+
+2: SET advanced_password_check.restrict_lower TO false;
+SET
+2: SET advanced_password_check.restrict_upper TO false;
+SET
+2: SET advanced_password_check.restrict_numbers TO false;
+SET
+2: SET advanced_password_check.minimum_length TO 1;
+SET
+2: SET advanced_password_check.maximum_length TO 100;
+SET
+2: SET advanced_password_check.restrict_special TO FALSE;
+SET
+2: SET advanced_password_check.password_max_age TO 0;
+SET
+2: SET advanced_password_check.password_reuse_history TO 1;
+SET
+2: SET advanced_password_check.password_reuse_days TO 10;
+SET
+
+SELECT gp_inject_fault_infinite('object_access_hook_authid', 'suspend', dbid) FROM gp_segment_configuration WHERE role='p' AND content=-1;
+ gp_inject_fault_infinite 
+--------------------------
+ Success:                 
+(1 row)
+
+1: BEGIN;
+BEGIN
+1&: CREATE ROLE apc_usr1 WITH LOGIN PASSWORD 'aaa';  <waiting ...>
+
+SELECT gp_wait_until_triggered_fault('object_access_hook_authid', 1, dbid) FROM gp_segment_configuration WHERE role='p' AND content=-1;
+ gp_wait_until_triggered_fault 
+-------------------------------
+ Success:                      
+(1 row)
+
+2: BEGIN;
+BEGIN
+
+2&: CREATE ROLE apc_usr2 WITH LOGIN PASSWORD 'bbb';  <waiting ...>
+
+SELECT gp_inject_fault_infinite('object_access_hook_authid', 'reset', dbid) FROM gp_segment_configuration WHERE role='p' AND content=-1;
+ gp_inject_fault_infinite 
+--------------------------
+ Success:                 
+(1 row)
+
+1<:  <... completed>
+CREATE
+2<:  <... completed>
+CREATE
+
+-- there should be only 1 record for apc_usr1
+2: COMMIT;
+COMMIT
+1: COMMIT;
+COMMIT
+
+-- 2 records for apc_usr1 and apc_usr2
+
+DROP ROLE apc_usr1;
+DROP
+
+-- apc_usr2 left
+
+DROP ROLE apc_usr2;
+DROP
+
+SET advanced_password_check.restrict_lower TO false;
+SET
+SET advanced_password_check.restrict_upper TO false;
+SET
+SET advanced_password_check.restrict_numbers TO false;
+SET
+SET advanced_password_check.minimum_length TO 1;
+SET
+SET advanced_password_check.maximum_length TO 100;
+SET
+SET advanced_password_check.restrict_special TO FALSE;
+SET
+SET advanced_password_check.password_max_age TO 0;
+SET
+SET advanced_password_check.password_reuse_history TO 1;
+SET
+SET advanced_password_check.password_reuse_days TO 10;
+SET
+
+-- make sure rolpassword for apc_usr1 and apc_usr2 are the same as above
+CREATE ROLE apc_usr1 WITH LOGIN PASSWORD 'aaa';
+CREATE
+DROP ROLE apc_usr1;
+DROP
+
+CREATE ROLE apc_usr2 WITH LOGIN PASSWORD 'bbb';
+CREATE
+DROP ROLE apc_usr2;
+DROP

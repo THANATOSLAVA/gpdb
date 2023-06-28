@@ -64,9 +64,9 @@ SELECT gp_inject_fault_infinite('object_access_hook_authid', 'reset', dbid) FROM
 (1 row)
 
 1<:  <... completed>
-CREATE
+CREATE ROLE
 2<:  <... completed>
-CREATE
+CREATE ROLE
 
 -- there should be only 1 record for apc_usr1
 2: COMMIT;
@@ -77,12 +77,12 @@ COMMIT
 -- 2 records for apc_usr1 and apc_usr2
 
 DROP ROLE apc_usr1;
-DROP
+DROP ROLE
 
 -- apc_usr2 left
 
 DROP ROLE apc_usr2;
-DROP
+DROP ROLE
 
 SET advanced_password_check.restrict_lower TO false;
 SET
@@ -105,11 +105,11 @@ SET
 
 -- make sure rolpassword for apc_usr1 and apc_usr2 are the same as above
 CREATE ROLE apc_usr1 WITH LOGIN PASSWORD 'aaa';
-CREATE
+CREATE ROLE
 DROP ROLE apc_usr1;
-DROP
+DROP ROLE
 
 CREATE ROLE apc_usr2 WITH LOGIN PASSWORD 'bbb';
-CREATE
+CREATE ROLE
 DROP ROLE apc_usr2;
-DROP
+DROP ROLE
