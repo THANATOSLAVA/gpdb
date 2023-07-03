@@ -42,6 +42,7 @@
 #include "storage/fd.h"
 #include "storage/ipc.h"
 #include "storage/lwlock.h"
+#include <unistd.h>
 #include "utils/builtins.h"
 #include "utils/faultinjector.h"
 #include "utils/guc.h"
@@ -72,17 +73,18 @@ static bool enable_password_login_attempts_role_only = true;
 static int lockout_duration = 0;
 
 /* JSON file names */
-static const char *const password_history_file = "gp_pass_history.json";
+static char             *password_json_dir     = "gp_extensions/advanced_password_check";
+static const char       *password_history_file = "gp_password_history.json";
 static LWLock           *password_history_lock;
 
-static const char *const password_expiration_file = "gp_pass_expiration.json";
+static const char       *password_expiration_file = "gp_password_expiration.json";
 static LWLock           *password_expiration_lock;
 
-static const char *const password_allowlist_file = "gp_pass_allowlist.json";
+static const char       *password_allowlist_file = "gp_password_allowlist.json";
 static LWLock           *password_allowlist_lock;
 
-static const char *const login_events_file = "gp_failed_login_events.json";
-static const char *const block_list_file   = "gp_block_list.json";
+static const char       *login_events_file = "gp_failed_login_events.json";
+static const char       *block_list_file   = "gp_block_list.json";
 static LWLock           *login_block_lock;
 
 static const char *const feature_key_valid_until             = "password_max_age";
@@ -228,18 +230,22 @@ static void apc_shmem_startup(void);
 		if ((err)->code) return (_bool_value); \
 	} while (false)
 
-#define free_doc_if_werr(_file, _err)                                                                  \
-	do                                                                                                 \
-	{                                                                                                  \
-		yyjson_write_err w_err;                                                                        \
-		bool             suc = yyjson_mut_write_file((_file), doc, YYJSON_WRITE_PRETTY, NULL, &w_err); \
-		if (!suc)                                                                                      \
-		{                                                                                              \
-			(_err)->code = (w_err).code;                                                               \
-			(_err)->msg  = (w_err).msg;                                                                \
-		}                                                                                              \
-		yyjson_mut_doc_free(doc);                                                                      \
-		yyjson_doc_free(doc_im);                                                                       \
+#define free_doc_if_werr(_file, _err)                                                                      \
+	do                                                                                                     \
+	{                                                                                                      \
+		yyjson_write_err w_err;                                                                            \
+		char            *_ful_f = psprintf("%s/%s/%s", DataDir, password_json_dir, (_file));               \
+		bool             suc    = yyjson_mut_write_file((_ful_f), doc, YYJSON_WRITE_PRETTY, NULL, &w_err); \
+		if (!suc)                                                                                          \
+		{                                                                                                  \
+			(_err)->code = (w_err).code;                                                                   \
+			(_err)->msg  = (w_err).msg;                                                                    \
+		}                                                                                                  \
+		yyjson_mut_doc_free(doc);                                                                          \
+		yyjson_doc_free(doc_im);                                                                           \
+		doc    = NULL;                                                                                     \
+		doc_im = NULL;                                                                                     \
+		pfree(_ful_f);                                                                                     \
 	} while (false)
 
 #define allowlist_UDF(_func, _feature_key)                \
@@ -572,25 +578,37 @@ open_json_file(const char *file_path, password_check_err *err)
 		{                               \
 			err->code = (_rw_err).code; \
 			err->msg  = (_rw_err).msg;  \
+			pfree(full_json_dir);       \
+			pfree(full_file_path);      \
 			return NULL;                \
 		}                               \
 	} while (false)
 
-	ChangeToDataDir();
+	char *full_json_dir = psprintf("%s/%s", DataDir, password_json_dir);
 
-	doc = yyjson_read_file(file_path, 0, NULL, &r_err);
+	if (pg_mkdir_p(full_json_dir, S_IRWXU) != 0)
+	{
+		/* Create directory failed */
+		err->code = YYJSON_WRITE_ERROR_FILE_OPEN;
+		err->msg  = "Could not create data directory for advanced_password_check";
+		return NULL;
+	}
+
+	char *full_file_path = psprintf("%s/%s", password_json_dir, file_path);
+
+	doc = yyjson_read_file(full_file_path, 0, NULL, &r_err);
 	if (!doc)
 	{
 		/* Read JSON failed */
 		if (r_err.code == YYJSON_READ_ERROR_FILE_OPEN)
 		{
 			/* JSON file does not exist, create empty JSON file */
-			create_empty_json_file(file_path, &w_err);
+			create_empty_json_file(full_file_path, &w_err);
 
 			/* return if write file failed */
 			return_err_json(w_err);
 
-			doc = yyjson_read_file(file_path, 0, NULL, &r_err);
+			doc = yyjson_read_file(full_file_path, 0, NULL, &r_err);
 
 			/* return if reading empty JSON file failed */
 			return_err_json(r_err);
@@ -601,6 +619,9 @@ open_json_file(const char *file_path, password_check_err *err)
 			return_err_json(r_err);
 		}
 	}
+
+	pfree(full_json_dir);
+	pfree(full_file_path);
 
 	return doc;
 }
@@ -973,7 +994,7 @@ custom_client_auth_hook(Port *port, int status)
 
 /*
  * This function is used for test
- * Change the 'expired_at' field for user in gp_pass_expiration.json
+ * Change the 'expired_at' field for user in gp_password_expiration.json
  * to (CURRENT_TIMESTAMP - days)
  *
  * Required locks: password_expiration_lock
@@ -1515,7 +1536,7 @@ update_password_history_json(Oid roleid, TimestampTz created_at, password_check_
 
 /*
  * This function is used for test
- * Change the 'created_at' field for user in gp_pass_history.json
+ * Change the 'created_at' field for user in gp_password_history.json
  * to (CURRENT_TIMESTAMP - days)
  *
  * Required locks: password_history_lock
@@ -1604,13 +1625,7 @@ append_password_allowlist_json(Oid roleid, const char *key, password_check_err *
 	{
 		yyjson_mut_arr_append(role_arr, yyjson_mut_uint(doc, roleid));
 
-		yyjson_write_err w_err;
-		bool             suc = yyjson_mut_write_file(password_allowlist_file, doc, YYJSON_WRITE_PRETTY, NULL, &w_err);
-		if (!suc)
-		{
-			err->code = w_err.code;
-			err->msg  = w_err.msg;
-		}
+		free_doc_if_werr(password_allowlist_file, err);
 	}
 
 	yyjson_mut_doc_free(doc);
@@ -1656,13 +1671,7 @@ remove_password_allowlist_json(Oid roleid, const char *key, password_check_err *
 	{
 		yyjson_mut_arr_remove(role_arr, idx_remove);
 
-		yyjson_write_err w_err;
-		bool             suc = yyjson_mut_write_file(password_allowlist_file, doc, YYJSON_WRITE_PRETTY, NULL, &w_err);
-		if (!suc)
-		{
-			err->code = w_err.code;
-			err->msg  = w_err.msg;
-		}
+		free_doc_if_werr(password_allowlist_file, err);
 	}
 
 	yyjson_mut_doc_free(doc);

@@ -128,11 +128,11 @@ DROP ROLE IF EXISTS dev_user_fail;
 DROP ROLE if EXISTS dev_user;
 CREATE ROLE dev_user WITH login password 'a';
 -- expect empty
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_expiration.json)"
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_expiration.json)"
 
 -- When the feature is disabled,  ALTER ROLE will not update/insert the file
 ALTER ROLE dev_user WITH password 'b';
 -- expect empty
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_expiration.json)"
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_expiration.json)"
 
 DROP ROLE if EXISTS dev_user;

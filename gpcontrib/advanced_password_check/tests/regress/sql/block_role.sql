@@ -63,11 +63,11 @@ SELECT advanced_password_check.unblock_account('advanced_password_check_test_blo
 \! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
 \! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
 -- expect to have 2 records in the events array
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_failed_login_events.json)"
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_failed_login_events.json)"
 -- expect to succeed
 \! PGPASSWORD=a psql -X -U advanced_password_check_test_block_user -d contrib_regression -c '\q'
 -- expect to be empty file
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_failed_login_events.json)"
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_failed_login_events.json)"
 
 -- test GUC lockout_duration
 --start_ignore

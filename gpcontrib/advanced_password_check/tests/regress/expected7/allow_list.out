@@ -16,7 +16,7 @@ SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'passwor
 -----------------------
 (0 rows)
 
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
 {
     "password_max_age": [],
     "password_reuse_history": [
@@ -32,7 +32,7 @@ SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'passwor
 (0 rows)
 
 -- expect to be the same as above
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
 {
     "password_max_age": [],
     "password_reuse_history": [
@@ -47,7 +47,7 @@ SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'pass
 (0 rows)
 
 -- expect empty
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
 {
     "password_max_age": [],
     "password_reuse_history": [],
@@ -61,7 +61,7 @@ SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'passwor
 (0 rows)
 
 -- expect 1 role_id in allow list
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
 {
     "password_max_age": [],
     "password_reuse_history": [
@@ -76,7 +76,7 @@ SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'pass
 (0 rows)
 
 -- expect empty
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
 {
     "password_max_age": [],
     "password_reuse_history": [],
@@ -89,7 +89,7 @@ SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'pass
 (0 rows)
 
 -- expect empty
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_pass_allowlist.json)"
+\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
 {
     "password_max_age": [],
     "password_reuse_history": [],
