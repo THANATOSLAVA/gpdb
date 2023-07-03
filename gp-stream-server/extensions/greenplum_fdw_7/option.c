@@ -177,6 +177,9 @@ InitPgFdwOptions(void)
 		/* updatable is available on both server and table */
 		{"updatable", ForeignServerRelationId, false},
 		{"updatable", ForeignTableRelationId, false},
+		/* mpp_execute is available on both server and table */
+		{"mpp_execute", ForeignServerRelationId, false},
+		{"mpp_execute", ForeignTableRelationId, false},
 		/* num_segments is available on server only */
 		{"num_segments", ForeignServerRelationId, false},
 		/* fetch_size is available on both server and table */
