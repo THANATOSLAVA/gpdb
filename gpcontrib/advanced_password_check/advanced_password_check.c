@@ -2266,7 +2266,7 @@ check_consecutive_failing_login(Port *port, int status)
 	{
 		_release_report_if_err(err, block_list_file);
 
-		if (status != STATUS_OK)
+		if (status == STATUS_ERROR)
 		{
 			/* current authentication failed */
 			append_failed_login_events(roleid, port->remote_host, &err);
@@ -2280,7 +2280,7 @@ check_consecutive_failing_login(Port *port, int status)
 			else
 				_release_report_if_err(err, login_events_file);
 		}
-		else
+		else if (status == STATUS_OK)
 		{
 			/* user login succeed, we need to delete the failed login events for it */
 			delete_failed_login_events(roleid, port->remote_host, false, &err);
@@ -2293,6 +2293,15 @@ check_consecutive_failing_login(Port *port, int status)
 
 			unblock_user(roleid, port->remote_host, btype, &err);
 			_release_report_if_err(err, block_list_file);
+		}
+		else
+		{
+			if (status != STATUS_EOF)
+			{
+				// Log a warning message if there are other types of status
+				ereport(WARNING, (errmsg("Unexpected auth status %d in check_consecutive_failing_login", status)));
+			}
+			// There is no need to do anything if status == STATUS_EOF
 		}
 	}
 
