@@ -2051,20 +2051,24 @@ count_failed_login(Oid roleid, char *remote_host, password_check_err *err)
 		return false;
 	}
 
-	size_t len = yyjson_arr_size(events_arr);
-
-	if (enable_password_login_attempts_role_only)
-	{
-		yyjson_doc_free(doc);
-		return len >= password_login_attempts;
-	}
-
 	int         match_count = 0;
 	size_t      idx, idx_max;
 	yyjson_val *val;
 	yyjson_arr_foreach(events_arr, idx, idx_max, val)
 	{
-		if (yyjson_equals_str(yyjson_obj_get(val, "ip"), remote_host))
+		// If lockout_duration is enabled, we need to check the timestamp in events
+		// If current_ts - lockout_duration * SECS_PER_MINUTE * 1000 > ts, then we can skip this event
+		if (lockout_duration > 0)
+		{
+			TimestampTz ts         = yyjson_get_uint(yyjson_obj_get(val, "ts"));
+			TimestampTz current_ts = GetCurrentTimestamp();
+			if (TimestampDifferenceExceeds(ts, current_ts, lockout_duration * SECS_PER_MINUTE * 1000))
+			{
+				continue;
+			}
+		}
+
+		if (enable_password_login_attempts_role_only || yyjson_equals_str(yyjson_obj_get(val, "ip"), remote_host))
 		{
 			++match_count;
 			if (match_count >= password_login_attempts) break;
@@ -2233,6 +2237,43 @@ delete_failed_login_events(Oid roleid, char *remote_host, bool all, password_che
 				yyjson_mut_obj_remove_str(top_root, roleid_str);
 			}
 		}
+	}
+
+	free_doc_if_werr(login_events_file, err);
+}
+
+/*
+ * This function is used for test
+ * Change the 'ts' field of the login events for roleid
+ */
+static void
+update_login_events_ts(Oid roleid, const char *remote_host, BlockUserType btype, TimestampTz fail_ts,
+                       password_check_err *err)
+{
+	yyjson_doc *doc_im = open_login_events_file(err);
+	return_if_err(err);
+
+	yyjson_mut_doc *doc      = yyjson_doc_mut_copy(doc_im, NULL);
+	yyjson_mut_val *top_root = yyjson_mut_doc_get_root(doc);
+
+	char roleid_str[OID_LENGTH];
+	pg_ltoa(roleid, roleid_str);
+	yyjson_mut_val *role_obj = yyjson_mut_obj_get(top_root, roleid_str);
+	if (!role_obj) return;
+
+	yyjson_mut_val *events_arr = yyjson_mut_obj_get(role_obj, "events");
+	if (!events_arr || yyjson_mut_arr_size(events_arr) == 0) return;
+
+	size_t          idx, idx_max;
+	yyjson_mut_val *val;
+
+	yyjson_mut_arr_foreach(events_arr, idx, idx_max, val)
+	{
+		yyjson_mut_val *key         = yyjson_mut_str(doc, "ts");
+		yyjson_mut_val *fail_ts_val = yyjson_mut_uint(doc, fail_ts);
+		yyjson_mut_obj_put(val, key, fail_ts_val);
+
+		yyjson_mut_arr_replace(events_arr, idx, val);
 	}
 
 	free_doc_if_werr(login_events_file, err);
@@ -2634,6 +2675,14 @@ change_block_until_for_user(PG_FUNCTION_ARGS)
 		LWLockRelease(login_block_lock);
 
 		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR), errmsg(file_err_msg, block_list_file, err.code, err.msg)));
+	}
+
+	update_login_events_ts(roleid, remote_host, btype, ts, &err);
+	if (err.code)
+	{
+		LWLockRelease(login_block_lock);
+
+		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR), errmsg(file_err_msg, login_events_file, err.code, err.msg)));
 	}
 
 	LWLockRelease(login_block_lock);

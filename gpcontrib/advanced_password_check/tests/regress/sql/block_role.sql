@@ -86,6 +86,12 @@ SELECT advanced_password_check.unblock_account('advanced_password_check_test_blo
 -- set blocking for the user expired
 SELECT advanced_password_check.change_block_until_for_user('advanced_password_check_test_block_user', '', 2, 1);
 
+-- blocking is expired, the user should have another 3-1 attempts to try before succeed
+-- expect to fail
+\! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
+-- expect to fail
+\! PGPASSWORD=b psql -X -U advanced_password_check_test_block_user -d contrib_regression
+
 -- blocking is expired, expect to succeed
 \! PGPASSWORD=a psql -X -U advanced_password_check_test_block_user -d contrib_regression -c '\q'
 
