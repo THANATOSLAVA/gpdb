@@ -943,6 +943,14 @@ custom_client_auth_hook(Port *port, int status)
 
 	if (original_client_auth_hook) original_client_auth_hook(port, status);
 
+	UserAuth auth_method = port->hba->auth_method;
+
+	if (!(auth_method == uaMD5 || auth_method == uaSCRAM || auth_method == uaPassword))
+	{
+		// we'll only check the three types of auth methods above and ignore others
+		return;
+	}
+
 	/* roleid must be valid when ClientAuthentication */
 	roleid = get_role_oid(port->user_name, false);
 
