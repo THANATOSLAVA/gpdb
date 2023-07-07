@@ -2,7 +2,7 @@ FROM ubuntu:18.04
 
 # Install necessary packages for gpdb
 RUN apt-get update && \
-    apt-get install -y \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y \
         openssh-server \
         openssh-client \
         perl \
@@ -28,6 +28,8 @@ RUN apt-get update && \
         locales \
         fakeroot \
         socat \
+        slapd \
+        ldap-utils \
         curl && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*

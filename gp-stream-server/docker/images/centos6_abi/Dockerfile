@@ -31,7 +31,10 @@ RUN yum -y install \
         libyaml \
         xz-compat-libs \
         zip \
-        socat && \
+        socat \
+        openldap \
+        openldap-clients \
+        openldap-servers && \
         yum clean all
 
 RUN chmod u+s /bin/ping

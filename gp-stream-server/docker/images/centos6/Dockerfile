@@ -9,7 +9,7 @@ FROM gcr.io/data-gpdb-public-images/gpdb6-centos6-test:latest
 # the avro_datagen was linked with gcc6 libstdc++.so, but the system lib64 is at the first of
 # LD_LIBRARY_PATH.
 # libevent and libevent2 are both installed to support different pgbouncer versions.
-RUN yum -y update && yum -y install cyrus-sasl-gssapi xz-devel socat && \
+RUN yum -y update && yum -y install cyrus-sasl-gssapi xz-devel socat openldap openldap-clients openldap-servers && \
         yum -y remove gcc && \
         find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
         yum -y install sudo patch rpm-build && \

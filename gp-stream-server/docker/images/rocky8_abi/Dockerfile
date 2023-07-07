@@ -1,7 +1,7 @@
 FROM gcr.io/data-gpdb-public-images/gpdb7-rocky8-build:latest
 
 # necessary packages for running gpdb
-RUN yum -y install \
+RUN dnf --enablerepo=powertools -y install \
         openssh-server \
         openssh-clients \
         passwd \
@@ -29,8 +29,11 @@ RUN yum -y install \
         libsepol-devel \
         libyaml \
         zip \
-        socat && \
-        yum clean all
+        socat \
+        openldap \
+        openldap-clients \
+        openldap-servers && \
+        dnf clean all
 
 RUN chmod u+s /bin/ping
 

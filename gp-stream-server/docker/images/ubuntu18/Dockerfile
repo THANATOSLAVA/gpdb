@@ -41,6 +41,8 @@ RUN apt-get update && \
         python2.7-dev \
         libsasl2-dev \
         socat \
+        slapd \
+        ldap-utils \
         libsasl2-modules-gssapi-mit && \
         locale-gen en_US.utf8 && \
         apt-get clean && \

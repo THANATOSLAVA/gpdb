@@ -40,13 +40,13 @@ resources:
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/main/server-rc-(.*)-rocky8_x86_64.tar.gz
+    regexp: server/published/main/server-rc-(.*)-el8_x86_64.debug.tar.gz
 - name: bin_gpdb7_oel8
   type: gcs
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/main/server-rc-(.*)-oel8_x86_64.tar.gz
+    regexp: server/published/main/server-rc-(.*)-el8_x86_64.debug.tar.gz
 
 - name: bin_gpdb6_photon3
   type: gcs
@@ -67,13 +67,13 @@ resources:
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-rhel6_x86_64.tar.gz
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel6_x86_64.debug.tar.gz
 - name: bin_gpdb6_ubuntu18
   type: gcs
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-ubuntu18.04_x86_64.tar.gz
+    regexp: server/published/gpdb6/server-rc-(.*)-ubuntu18.04_x86_64.debug.tar.gz
 - name: container_registry_gitenv
   type: registry-image
   source:
@@ -353,7 +353,7 @@ jobs:
       UNPACK_ROOTFS: true
       CONTEXT: gpss_src/docker
       DOCKERFILE: gpss_src/docker/images/rhel8/Dockerfile
-      DOCKER_KEY: ((dataflow/container-registry-readonly-service-account-key))
+      DOCKER_KEY: ((releng/data-gpdb-private-images-write-key))
     config:
       platform: linux
       inputs:
@@ -449,6 +449,7 @@ jobs:
         - name: gpss_src_output_gpdb7
           path: gpss_src
         params:
+          GPDB_MAJOR_VERSION: gpdb7
           S3-ACCESS-ID: ((dataflow/s3-test-access-id))
           S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
@@ -640,6 +641,7 @@ jobs:
     params:
       image: image_output/image.tar
       additional_tags: gpss_src/docker/images/oel7/tag
+
 - name: oel8-image
   plan:
   - in_parallel:
@@ -647,44 +649,64 @@ jobs:
       - get: gpss_src
       - get: bin_gpdb7_oel8
       - get: oci_build_image
-  - config:
+
+  - task: build_image
+    privileged: true
+    image: oci_build_image
+    output_mapping: {image: image_output}
+    params:
+      UNPACK_ROOTFS: true
+      CONTEXT: gpss_src/docker
+      DOCKERFILE: gpss_src/docker/images/oel8/Dockerfile
+      DOCKER_KEY: ((dataflow/container-registry-readonly-service-account-key))
+    config:
+      platform: linux
       inputs:
       - name: gpss_src
       - name: bin_gpdb7_oel8
       outputs:
       - name: image
-      platform: linux
       run:
         path: ./gpss_src/docker/bin/build_image.sh
-    image: oci_build_image
-    output_mapping:
-      image: image_output
-    params:
-      CONTEXT: gpss_src/docker
-      DOCKER_KEY: ((dataflow/container-registry-readonly-service-account-key))
-      DOCKERFILE: gpss_src/docker/images/oel8/Dockerfile
-      UNPACK_ROOTFS: "true"
-    privileged: true
-    task: build_image
+
   - in_parallel:
-      steps:
-      - config:
-          inputs:
-          - name: gpss_src
-          outputs:
-          - name: gpss_src_output_gpdb7
-            path: gpss_src
-          params:
-            GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
-          platform: linux
-          run:
-            path: gpss_src/docker/docker_bin/task_build.sh
-        image: image_output
-        task: test_build_gpss_gpdb7
-  - params:
-      additional_tags: gpss_src/docker/images/oel8/tag
+    - task: test_build_gpss_gpdb7
+      image: image_output
+      config:
+        <<: *test_build_gpss_config
+        outputs:
+        - name: gpss_src_output_gpdb7
+          path: gpss_src
+        params:
+          GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+
+  - in_parallel:
+    - task: test_gpss_gpdb7
+      image: image_output
+      config:
+        <<: *test_gpss_config
+        inputs:
+        - name: gpss_src_output_gpdb7
+          path: gpss_src
+        params:
+          GPDB_MAJOR_VERSION: gpdb7
+          S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+          S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+          GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+    - task: test_gpkafka_gpdb7
+      image: image_output
+      config:
+        <<: *test_gpkafka_config
+        inputs:
+        - name: gpss_src_output_gpdb7
+          path: gpss_src
+        params:
+          GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+
+  - put: container_registry_oel8
+    params:
       image: image_output/image.tar
-    put: container_registry_oel8
+      additional_tags: gpss_src/docker/images/oel8/tag
 
 - name: ubuntu18-image
   plan:

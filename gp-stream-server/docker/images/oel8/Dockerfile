@@ -1,13 +1,16 @@
 FROM gcr.io/data-gpdb-public-images/gpdb7-oel8-build:latest
 
 RUN dnf --enablerepo=ol8_codeready_builder -y install cyrus-sasl-gssapi patch iputils sudo hostname rpm-build gcc gcc-c++ libstdc++-static socat \
-    openssh-clients openssh-server xz-devel net-tools iproute procps-ng glibc-langpack-en perl-Env && \
+    openssh-clients openssh-server xz-devel net-tools iproute procps-ng glibc-langpack-en perl-Env openldap openldap-clients openldap-servers && \
     find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
     dnf clean all && \
     rm -rf /var/cache/dnf
 
 # Add gpadmin
 RUN useradd -rm -d /home/gpadmin -s /bin/bash -g root -G wheel -p "" -u 1000 gpadmin
+
+# Add python command
+RUN sudo ln -s /usr/bin/python3 /usr/bin/python
 
 # Install cmake
 COPY --from=gpss-build /opt/cmake-3.17.2 /opt/cmake-3.17.2
