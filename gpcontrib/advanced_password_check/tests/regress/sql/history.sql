@@ -73,8 +73,16 @@ DROP ROLE "SELECT * FROM pg_authid;";
 CREATE ROLE dev_user WITH LOGIN PASSWORD 'aaa';
 -- password history file will be created automatically
 \! echo $(basename $(ls -1 $(psql -d postgres -X -t -c "show data_directory")/gp_extensions/advanced_password_check/gp_password_history.json))
-DROP ROLE if EXISTS dev_user;
 
+-- JSON file is corrupted. User can still login if authentication passed
+select pg_file_write('gp_extensions/advanced_password_check/gp_password_history.json', '{xxx', true);
+
+-- expect succeed. User can still change password even if JSON file is corrupted. But there will be warning
+ALTER ROLE dev_user WITH PASSWORD 'bbb';
+-- clean file
+\! rm $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_history.json 
+
+DROP ROLE if EXISTS dev_user;
 ----------------------------------------
 -- test allowlist for feature_key_history_n
 CREATE ROLE dev_user WITH login password 'bbb';
@@ -95,6 +103,13 @@ SET advanced_password_check.password_reuse_days TO 10;
 
 -- expect to fail: use the same password as the most recently used password
 ALTER ROLE dev_user WITH password 'bbb';
+
+-- allow list file is corrupted.
+select pg_file_write('gp_extensions/advanced_password_check/gp_password_allowlist.json', '{xxx', true);
+-- expect failed since JSON file is corrupted
+SELECT advanced_password_check.manage_exception_list('show', '', '');
+-- clean file
+\! rm $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json 
 
 DROP ROLE if EXISTS dev_user;
 

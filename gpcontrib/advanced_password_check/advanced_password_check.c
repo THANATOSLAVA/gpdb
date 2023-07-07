@@ -224,6 +224,18 @@ static void apc_shmem_startup(void);
 		if ((err)->code) return; \
 	} while (false)
 
+#define warn_if_file_err(_err, _file, _lock)                                      \
+	do                                                                            \
+	{                                                                             \
+		/* There are some file errors */                                          \
+		if (_err.code)                                                            \
+		{                                                                         \
+			if (_lock != NULL) LWLockRelease(_lock);                              \
+			ereport(WARNING, (errmsg(file_err_msg, _file, _err.code, _err.msg))); \
+			return;                                                               \
+		}                                                                         \
+	} while (false)
+
 #define return_bool_if_err(err, _bool_value)   \
 	do                                         \
 	{                                          \
@@ -916,14 +928,7 @@ check_valid_until(Oid roleid, Datum validuntil_time, bool validuntil_null)
 
 	update_password_expiration_json(roleid, validuntil_ts, false, &err);
 
-	if (err.code)
-	{
-		LWLockRelease(password_expiration_lock);
-
-		/* There are some file errors */
-		ereport(ERROR,
-		        (errcode(ERRCODE_INTERNAL_ERROR), errmsg(file_err_msg, password_expiration_file, err.code, err.msg)));
-	}
+	warn_if_file_err(err, password_expiration_file, password_expiration_lock);
 
 	LWLockRelease(password_expiration_lock);
 }
@@ -956,9 +961,7 @@ custom_client_auth_hook(Port *port, int status)
 
 	in_block_role_allowlist = roleid_in_allowlist(roleid, feature_key_password_login_attempts, &err);
 
-	if (err.code)
-		ereport(ERROR,
-		        (errcode(ERRCODE_INTERNAL_ERROR), errmsg(file_err_msg, password_allowlist_file, err.code, err.msg)));
+	warn_if_file_err(err, password_allowlist_file, NULL);
 
 	/*
 	 * NOTE: If user is in allowlist, do not check the number of failed logins.
@@ -973,22 +976,14 @@ custom_client_auth_hook(Port *port, int status)
 
 	if (in_expiration_allowlist) return;
 
-	if (err.code)
-		ereport(ERROR,
-		        (errcode(ERRCODE_INTERNAL_ERROR), errmsg(file_err_msg, password_allowlist_file, err.code, err.msg)));
+	warn_if_file_err(err, password_allowlist_file, NULL);
 
 	/* check whether the password is expired */
 	LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
 
 	bool expired = !check_password_expiration_json(roleid, &err);
 
-	if (err.code)
-	{
-		/* There are some file errors */
-		LWLockRelease(password_expiration_lock);
-		ereport(ERROR,
-		        (errcode(ERRCODE_INTERNAL_ERROR), errmsg(file_err_msg, password_expiration_file, err.code, err.msg)));
-	}
+	warn_if_file_err(err, password_expiration_file, password_expiration_lock);
 
 	if (expired)
 	{
@@ -1095,16 +1090,16 @@ object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, in
 
 	if (classId != AuthIdRelationId || Gp_role != GP_ROLE_DISPATCH) return;
 
-#define _err_release_lock(_rw_err, _filename, _reset, _lock)                                  \
-	do                                                                                        \
-	{                                                                                         \
-		if ((_rw_err).code)                                                                   \
-		{                                                                                     \
-			LWLockRelease(_lock);                                                             \
-			if (_reset) at_create_role = (pcheck_saved){0};                                   \
-			ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),                                  \
-			                errmsg(file_err_msg, _filename, (_rw_err).code, (_rw_err).msg))); \
-		}                                                                                     \
+#define _err_release_lock(_err, _filename, _reset, _lock)                                 \
+	do                                                                                    \
+	{                                                                                     \
+		if ((_err).code)                                                                  \
+		{                                                                                 \
+			LWLockRelease(_lock);                                                         \
+			if (_reset) at_create_role = (pcheck_saved){0};                               \
+			ereport(WARNING, (errmsg(file_err_msg, _filename, (_err).code, (_err).msg))); \
+			return;                                                                       \
+		}                                                                                 \
 	} while (false)
 
 	password_check_err err                     = {0, NULL};
@@ -1242,13 +1237,7 @@ check_password_history(const char *username, Oid roleid, const char *shadow_pass
 	{
 		in_allowlist = roleid_in_allowlist(roleid, feature_key_history_n, &err);
 
-		if (err.code)
-		{
-			LWLockRelease(password_history_lock);
-
-			ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
-			                errmsg(file_err_msg, password_allowlist_file, err.code, err.msg)));
-		}
+		warn_if_file_err(err, password_allowlist_file, password_history_lock);
 
 		if (!in_allowlist)
 		{
@@ -1259,12 +1248,7 @@ check_password_history(const char *username, Oid roleid, const char *shadow_pass
 			{
 				LWLockRelease(password_history_lock);
 
-				if (err.code)
-				{
-					/* There are some file errors */
-					ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
-					                errmsg(file_err_msg, password_history_file, err.code, err.msg)));
-				}
+				warn_if_file_err(err, password_history_file, NULL);
 
 				/* check does not pass */
 				ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
@@ -1277,13 +1261,7 @@ check_password_history(const char *username, Oid roleid, const char *shadow_pass
 	{
 		in_allowlist = roleid_in_allowlist(roleid, feature_key_password_reuse_days, &err);
 
-		if (err.code)
-		{
-			LWLockRelease(password_history_lock);
-
-			ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
-			                errmsg(file_err_msg, password_allowlist_file, err.code, err.msg)));
-		}
+		warn_if_file_err(err, password_allowlist_file, password_history_lock);
 
 		if (!in_allowlist)
 		{
@@ -1293,12 +1271,7 @@ check_password_history(const char *username, Oid roleid, const char *shadow_pass
 			{
 				LWLockRelease(password_history_lock);
 
-				if (err.code)
-				{
-					/* There are some file errors */
-					ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR),
-					                errmsg(file_err_msg, password_history_file, err.code, err.msg)));
-				}
+				warn_if_file_err(err, password_history_file, NULL);
 
 				/* check does not pass */
 				ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
@@ -1311,14 +1284,7 @@ check_password_history(const char *username, Oid roleid, const char *shadow_pass
 	/* Always insert password history */
 	append_password_history_json(roleid, shadow_pass, current_ts, &err);
 
-	if (err.code)
-	{
-		LWLockRelease(password_history_lock);
-
-		/* There are some file errors */
-		ereport(ERROR,
-		        (errcode(ERRCODE_INTERNAL_ERROR), errmsg(file_err_msg, password_history_file, err.code, err.msg)));
-	}
+	warn_if_file_err(err, password_history_file, password_history_lock);
 
 	LWLockRelease(password_history_lock);
 }
@@ -1760,11 +1726,7 @@ add_to_allowlist_user(Oid roleid, const char *key)
 	password_check_err err = {0, NULL};
 	append_password_allowlist_json(roleid, key, &err);
 
-	if (err.code)
-	{
-		LWLockRelease(password_allowlist_lock);
-		ereport(ERROR, (errmsg(file_err_msg, password_allowlist_file, err.code, err.msg)));
-	}
+	warn_if_file_err(err, password_allowlist_file, password_allowlist_lock);
 
 	LWLockRelease(password_allowlist_lock);
 }
@@ -1782,11 +1744,7 @@ remove_from_allowlist_user(Oid roleid, const char *key)
 	password_check_err err = {0, NULL};
 	remove_password_allowlist_json(roleid, key, &err);
 
-	if (err.code)
-	{
-		LWLockRelease(password_allowlist_lock);
-		ereport(ERROR, (errmsg(file_err_msg, password_allowlist_file, err.code, err.msg)));
-	}
+	warn_if_file_err(err, password_allowlist_file, password_allowlist_lock);
 
 	LWLockRelease(password_allowlist_lock);
 }
@@ -2288,17 +2246,6 @@ check_consecutive_failing_login(Port *port, int status)
 	Oid                roleid;
 	password_check_err err = {0, NULL};
 
-#define _release_report_if_err(_rw_err, _filename)                                                                  \
-	do                                                                                                              \
-	{                                                                                                               \
-		if ((_rw_err).code)                                                                                         \
-		{                                                                                                           \
-			LWLockRelease(login_block_lock);                                                                        \
-			ereport(ERROR,                                                                                          \
-			        (errcode(ERRCODE_INTERNAL_ERROR), errmsg(file_err_msg, _filename, _rw_err.code, _rw_err.msg))); \
-		}                                                                                                           \
-	} while (false)
-
 	/* roleid must exist for login users */
 	roleid = get_role_oid(port->user_name, false);
 
@@ -2313,27 +2260,27 @@ check_consecutive_failing_login(Port *port, int status)
 	}
 	else
 	{
-		_release_report_if_err(err, block_list_file);
+		warn_if_file_err(err, block_list_file, login_block_lock);
 
 		if (status == STATUS_ERROR)
 		{
 			/* current authentication failed */
 			append_failed_login_events(roleid, port->remote_host, &err);
-			_release_report_if_err(err, login_events_file);
+			warn_if_file_err(err, login_events_file, login_block_lock);
 
 			if (count_failed_login(roleid, port->remote_host, &err))
 			{
 				append_block_list(roleid, port->remote_host, &err);
-				_release_report_if_err(err, block_list_file);
+				warn_if_file_err(err, block_list_file, login_block_lock);
 			}
 			else
-				_release_report_if_err(err, login_events_file);
+				warn_if_file_err(err, login_events_file, login_block_lock);
 		}
 		else if (status == STATUS_OK)
 		{
 			/* user login succeed, we need to delete the failed login events for it */
 			delete_failed_login_events(roleid, port->remote_host, false, &err);
-			_release_report_if_err(err, login_events_file);
+			warn_if_file_err(err, login_events_file, login_block_lock);
 
 			/* user login succeed, remove the expired block object in the block list */
 			BlockUserType btype = BLOCK_BY_ROLE_IP;
@@ -2341,7 +2288,7 @@ check_consecutive_failing_login(Port *port, int status)
 			if (enable_password_login_attempts_role_only) btype = BLOCK_BY_ROLE;
 
 			unblock_user(roleid, port->remote_host, btype, &err);
-			_release_report_if_err(err, block_list_file);
+			warn_if_file_err(err, block_list_file, login_block_lock);
 		}
 		else
 		{

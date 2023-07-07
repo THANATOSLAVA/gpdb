@@ -80,14 +80,26 @@ psql:./sql/history.sql:73: NOTICE:  resource queue required -- using default res
 -- password history file will be created automatically
 \! echo $(basename $(ls -1 $(psql -d postgres -X -t -c "show data_directory")/gp_extensions/advanced_password_check/gp_password_history.json))
 gp_password_history.json
+-- JSON file is corrupted. User can still login if authentication passed
+select pg_file_write('gp_extensions/advanced_password_check/gp_password_history.json', '{xxx', true);
+ pg_file_write 
+---------------
+             4
+(1 row)
+
+-- expect succeed. User can still change password even if JSON file is corrupted. But there will be warning
+ALTER ROLE dev_user WITH PASSWORD 'bbb';
+psql:./sql/history.sql:81: WARNING:  advanced_password_check: There are some errors in file gp_password_history.json (4): unexpected content after document
+-- clean file
+\! rm $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_history.json 
 DROP ROLE if EXISTS dev_user;
 ----------------------------------------
 -- test allowlist for feature_key_history_n
 CREATE ROLE dev_user WITH login password 'bbb';
-psql:./sql/history.sql:80: NOTICE:  resource queue required -- using default resource queue "pg_default"
+psql:./sql/history.sql:88: NOTICE:  resource queue required -- using default resource queue "pg_default"
 -- expect to fail: use the same password as the most recently used password
 ALTER ROLE dev_user WITH password 'bbb';
-psql:./sql/history.sql:83: ERROR:  Cannot use the last 1 used passwords
+psql:./sql/history.sql:91: ERROR:  Cannot use the last 1 used passwords
 -- add user to allowlist
 SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_history');
  manage_exception_list 
@@ -106,17 +118,29 @@ SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'pass
 SET advanced_password_check.password_reuse_days TO 10;
 -- expect to fail: use the same password as the most recently used password
 ALTER ROLE dev_user WITH password 'bbb';
-psql:./sql/history.sql:97: ERROR:  Cannot use the last 1 used passwords
+psql:./sql/history.sql:105: ERROR:  Cannot use the last 1 used passwords
+-- allow list file is corrupted.
+select pg_file_write('gp_extensions/advanced_password_check/gp_password_allowlist.json', '{xxx', true);
+ pg_file_write 
+---------------
+             4
+(1 row)
+
+-- expect failed since JSON file is corrupted
+SELECT advanced_password_check.manage_exception_list('show', '', '');
+psql:./sql/history.sql:110: ERROR:  advanced_password_check: There are some errors in file gp_password_allowlist.json (4): unexpected content after document (advanced_password_check.c:1959)
+-- clean file
+\! rm $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json 
 DROP ROLE if EXISTS dev_user;
 ----------------------------------------
 -- test allowlist for feature_key_password_reuse_days
 CREATE ROLE dev_user WITH login password 'aaa';
-psql:./sql/history.sql:103: NOTICE:  resource queue required -- using default resource queue "pg_default"
+psql:./sql/history.sql:118: NOTICE:  resource queue required -- using default resource queue "pg_default"
 -- expect to succeed
 ALTER ROLE dev_user WITH password 'bbb';
 -- expect to fail: cannot use the same password as the password used in the last 10 days
 ALTER ROLE dev_user WITH password 'aaa';
-psql:./sql/history.sql:109: ERROR:  Cannot use the same password as the password used in the last 10 days
+psql:./sql/history.sql:124: ERROR:  Cannot use the same password as the password used in the last 10 days
 -- add user to allowlist
 SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_days');
  manage_exception_list 
@@ -133,5 +157,5 @@ SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'pass
 
 -- expect to fail: cannot use the same password as the password used in the last 10 days
 ALTER ROLE dev_user WITH password 'bbb';
-psql:./sql/history.sql:121: ERROR:  Cannot use the same password as the password used in the last 10 days
+psql:./sql/history.sql:136: ERROR:  Cannot use the same password as the password used in the last 10 days
 DROP ROLE if EXISTS dev_user;

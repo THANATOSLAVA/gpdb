@@ -71,6 +71,19 @@ SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'pass
 -- expect login failed
 \! PGPASSWORD=a psql -X -d postgres -U dev_user -c '\q'
 
+-- JSON file is corrupted. User can still login if authentication passed
+select pg_file_write('gp_extensions/advanced_password_check/gp_password_expiration.json', '{xxx', true);
+-- Another way to corrupt the file:
+-- \! echo '{xxx' > $(ls -1 $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_expiration.json)
+
+-- expect login succeed. User can still login if authentication passed even if JSON file is corrupted
+-- there will be warning in pg_log
+\! PGPASSWORD=a psql -X -d postgres -U dev_user -c '\q'
+-- expect login failed. User cannot login if authentication failed even if JSON file is corrupted
+\! PGPASSWORD=b psql -X -d postgres -U dev_user -c '\q'
+-- clean file
+\! rm $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_expiration.json 
+
 \! ./scripts/change_hba.sh dev_user 1
 
 -- (1) 'valid until' is out of range. expect to fail

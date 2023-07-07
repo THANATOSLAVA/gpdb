@@ -19,12 +19,11 @@ SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'passwor
 
 \! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
 {
-    "password_max_age": [],
-    "password_reuse_history": [
-        36967
-    ],
     "password_reuse_days": [],
-    "password_login_attempts": []
+    "password_login_attempts": [],
+    "password_reuse_history": [
+        30961
+    ]
 }
 -- expect to succeed, but there will not add duplicate user to allow list
 SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_history');
@@ -35,12 +34,11 @@ SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'passwor
 -- expect to be the same as above
 \! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
 {
-    "password_max_age": [],
-    "password_reuse_history": [
-        36967
-    ],
     "password_reuse_days": [],
-    "password_login_attempts": []
+    "password_login_attempts": [],
+    "password_reuse_history": [
+        30961
+    ]
 }
 SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'password_reuse_history');
  manage_exception_list 
@@ -50,10 +48,9 @@ SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'pass
 -- expect empty
 \! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
 {
-    "password_max_age": [],
-    "password_reuse_history": [],
     "password_reuse_days": [],
-    "password_login_attempts": []
+    "password_login_attempts": [],
+    "password_reuse_history": []
 }
 -- Add a user to allow list, remove twice
 SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_history');
@@ -64,12 +61,11 @@ SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'passwor
 -- expect 1 role_id in allow list
 \! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
 {
-    "password_max_age": [],
+    "password_reuse_days": [],
+    "password_login_attempts": [],
     "password_reuse_history": [
-        36967
-    ],
-    "password_reuse_days": [],
-    "password_login_attempts": []
+        30961
+    ]
 }
 SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'password_reuse_history');
  manage_exception_list 
@@ -79,10 +75,9 @@ SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'pass
 -- expect empty
 \! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
 {
-    "password_max_age": [],
-    "password_reuse_history": [],
     "password_reuse_days": [],
-    "password_login_attempts": []
+    "password_login_attempts": [],
+    "password_reuse_history": []
 }
 SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'password_reuse_history');
  manage_exception_list 
@@ -92,10 +87,9 @@ SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'pass
 -- expect empty
 \! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
 {
-    "password_max_age": [],
-    "password_reuse_history": [],
     "password_reuse_days": [],
-    "password_login_attempts": []
+    "password_login_attempts": [],
+    "password_reuse_history": []
 }
 -- expect feature_key not found error
 SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'unknown');
@@ -115,7 +109,7 @@ select advanced_password_check.manage_exception_list('add', 'dev_user', 'passwor
 select * from advanced_password_check.manage_exception_list('show', 'dev_user', 'password_reuse_history');
  role_id | role_name |     exception_type     
 ---------+-----------+------------------------
-   36967 | dev_user  | password_reuse_history
+   30961 | dev_user  | password_reuse_history
 (1 row)
 
 select advanced_password_check.manage_exception_list('remove', 'dev_user', 'password_reuse_history');
@@ -137,8 +131,8 @@ select advanced_password_check.manage_exception_list('add', 'dev_user', 'passwor
 select * from advanced_password_check.manage_exception_list('show', 'dev_user', '');
  role_id | role_name |     exception_type     
 ---------+-----------+------------------------
-   36967 | dev_user  | password_reuse_history
-   36967 | dev_user  | password_reuse_days
+   30961 | dev_user  | password_reuse_days
+   30961 | dev_user  | password_reuse_history
 (2 rows)
 
 -- create a new user
@@ -163,30 +157,30 @@ select advanced_password_check.manage_exception_list('add', 'dev_user2', 'passwo
 select * from advanced_password_check.manage_exception_list('show', '', '');
  role_id | role_name |     exception_type      
 ---------+-----------+-------------------------
-   36968 | dev_user2 | password_max_age
-   36967 | dev_user  | password_reuse_history
-   36967 | dev_user  | password_reuse_days
-   36968 | dev_user2 | password_reuse_days
-   36968 | dev_user2 | password_login_attempts
+   30961 | dev_user  | password_reuse_days
+   30962 | dev_user2 | password_reuse_days
+   30962 | dev_user2 | password_login_attempts
+   30961 | dev_user  | password_reuse_history
+   30962 | dev_user2 | password_max_age
 (5 rows)
 
 -- expect 2 rows for dev_user, 3 rows for dev_user2
 select * from advanced_password_check.manage_exception_list('show', '', '');
  role_id | role_name |     exception_type      
 ---------+-----------+-------------------------
-   36968 | dev_user2 | password_max_age
-   36967 | dev_user  | password_reuse_history
-   36967 | dev_user  | password_reuse_days
-   36968 | dev_user2 | password_reuse_days
-   36968 | dev_user2 | password_login_attempts
+   30961 | dev_user  | password_reuse_days
+   30962 | dev_user2 | password_reuse_days
+   30962 | dev_user2 | password_login_attempts
+   30961 | dev_user  | password_reuse_history
+   30962 | dev_user2 | password_max_age
 (5 rows)
 
 -- expect 1 row for each user
 select * from advanced_password_check.manage_exception_list('show', '', 'password_reuse_days');
  role_id | role_name |   exception_type    
 ---------+-----------+---------------------
-   36967 | dev_user  | password_reuse_days
-   36968 | dev_user2 | password_reuse_days
+   30961 | dev_user  | password_reuse_days
+   30962 | dev_user2 | password_reuse_days
 (2 rows)
 
 -- expect error
