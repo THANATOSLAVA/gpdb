@@ -1,0 +1,30 @@
+version: v3
+sources:
+  - gpdb:
+      host: localhost
+      port: 15432
+      user: gpadmin
+      database: testdb
+      work_schema: public
+      tables:
+        - table: tbl_file_unload
+          schema: public
+          filter: age<100
+          mapping:
+            - id: id
+            - name: name
+            - age: age
+targets:
+  - file:
+      url: /tmp/end2end_file_unload_single_table_to_single_json.json
+      content:
+        json:
+          columns:
+            - name: id
+              key: "ID"
+            - name: name
+              key: "NAME"
+            - name: age
+              key: "AGE"
+          is_jsonl: true
+          new_line: "\n"

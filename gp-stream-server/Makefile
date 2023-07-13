@@ -113,7 +113,8 @@ mockgen:
 	mockgen -package mock -destination mocks/manager_mock.go github.com/pivotal/gp-stream-server/manager ManageInterface
 	mockgen -package mock -destination mocks/jobservice_dryrunserver_mock.go github.com/pivotal/gp-stream-server/server/api/proto/go JobService_DryrunServer
 	mockgen -package mock -destination mocks/source_reader_mock.go github.com/pivotal/gp-stream-server/server/loader/common SourceReader
-	mockgen -package mock -destination mocks/delegated_job_mock.go -source server/loader/common/job.go -mock_names Job=DelegatedJob
+	mockgen -package mock -destination mocks/delegated_foreign_source_job_mock.go -source server/loader/common/foreign_source_job.go -mock_names Job=DelegatedForeignSourceJob
+	mockgen -package mock -destination mocks/delegated_foreign_target_job_mock.go -source server/loader/common/foreign_target_job.go -mock_names Job=DelegatedForeignTargetJob
 
 
 coverage: unittest

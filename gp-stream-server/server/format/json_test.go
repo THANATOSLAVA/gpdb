@@ -12,7 +12,7 @@ import (
 
 var _ = Describe("json formatter test", func() {
 	It("json formatter get format test", func() {
-		format, err := NewFormat(&shared.JSONFormat{})
+		format, err := NewFormat(&shared.JSONSourceDataFormat{})
 		Expect(err).To(BeNil())
 		Expect(format.GetFormat()).To(Equal("CUSTOM"))
 		Expect(format.GetFormatFunction()).To(Equal("json_in"))
@@ -20,7 +20,7 @@ var _ = Describe("json formatter test", func() {
 	})
 
 	It("Test json formatter FormatData", func() {
-		format, err := NewFormat(&shared.JSONFormat{})
+		format, err := NewFormat(&shared.JSONSourceDataFormat{})
 		Expect(err).To(BeNil())
 		key := []byte("12345")
 		fpool := NewFPool()
@@ -39,7 +39,7 @@ var _ = Describe("json formatter test", func() {
 	})
 
 	It("Test jsonl formatter FormatData", func() {
-		format, err := NewFormat(&shared.JSONFormat{IsJsonl: true, NewLine: "\r\n"})
+		format, err := NewFormat(&shared.JSONSourceDataFormat{IsJsonl: true, NewLine: "\r\n"})
 		Expect(err).To(BeNil())
 		key := []byte("12\r\n34\r\n56")
 		fpool := NewFPool()

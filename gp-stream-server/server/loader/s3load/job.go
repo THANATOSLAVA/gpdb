@@ -17,7 +17,6 @@ import (
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/exttable"
-	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
@@ -42,7 +41,7 @@ type S3Job struct {
 	loadengine        engine.LoadEngine
 	dbconn            db.GPDBConnection
 	serverConfig      *common.Config
-	flowManager       flow.FlowManager
+	gpfdistServer     gpfdist.Server
 	mu                *sync.Mutex
 	urlPrefix         string
 	totalAffectedRows int64
@@ -51,9 +50,9 @@ type S3Job struct {
 
 // JobOptions is the options of a S3Job
 type JobOptions struct {
-	Config       *s3config.Config
-	ServerConfig *common.Config
-	FlowManager  flow.FlowManager
+	Config        *s3config.Config
+	ServerConfig  *common.Config
+	GpfdistServer gpfdist.Server
 	// job info
 	Name string
 	Yaml []byte
@@ -69,7 +68,7 @@ func NewJob(options *JobOptions) (fj *S3Job, err error) {
 		info:              info,
 		config:            options.Config,
 		serverConfig:      options.ServerConfig,
-		flowManager:       options.FlowManager,
+		gpfdistServer:     options.GpfdistServer,
 		mu:                &sync.Mutex{},
 		totalAffectedRows: gpss.UnknownRows,
 		totalRejectedRows: gpss.UnknownRows,
@@ -141,7 +140,7 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 	config := fj.config
 	var jobFormat format.Container
 
-	if _, ok := config.Input.Content.(*shared.CustomFormat); ok {
+	if _, ok := config.Input.Content.(*shared.CustomSourceDataFormat); ok {
 		jobFormat, err = format.NewMultiFormatContainerFromSingleSource(nil, config.Input.Content)
 	} else {
 		jobFormat, err = format.NewSingleFormatContainer(config.Input.Content, 0)
@@ -187,7 +186,7 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 	}
 	loadengine := ext.NewExternalTableEngine(conn, engineConfig)
 	loadengine.SetLogger(fj)
-	err = loadengine.InitEngineExecutor(config, jobFormat)
+	err = loadengine.Init(config, jobFormat)
 	if err != nil {
 		return
 	}
@@ -207,7 +206,12 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 	}
 	fj.urlPrefix = fmt.Sprintf("/%s%s", gpfdist.S3_URL_Prefix, uid)
 	content := fj.config.Source.S3Param.Format2Ini()
-	fj.flowManager.AddContent(fj.urlPrefix, content)
+
+	// attach read session to serve segment gpfdist read requests
+	session := gpfdist.NewReadSession(fj.urlPrefix)
+	session.SetLogger(fj)
+	session.SetInput(content)
+	fj.gpfdistServer.SessionAttach(session)
 	return
 }
 
@@ -331,7 +335,7 @@ func (fj *S3Job) getID() string {
 func (fj *S3Job) clean() {
 	var err error
 	if fj.urlPrefix != "" {
-		fj.flowManager.DeleteContent(fj.urlPrefix)
+		fj.gpfdistServer.SessionDetach(fj.urlPrefix)
 	}
 	// If there is error during clean, log and continue.
 	// Clean as mush as possible.
@@ -360,8 +364,7 @@ func (fj *S3Job) PBInfo() (info *api.JobInfo, err error) {
 	if nil != err {
 		return nil, err
 	}
-	t := v3.GetFirstGPDBTarget()
-	t.Password = "" // remove the password
+	v3.ClearGreenplumPassword()
 	yaml, err := v3.Yaml()
 	if err != nil {
 		return nil, err
@@ -389,7 +392,7 @@ func (fj *S3Job) dryRunPrepare(ctx context.Context, opt interface{}) (err error)
 
 	var jobFormat format.Container
 
-	if _, ok := config.Input.Content.(*shared.CustomFormat); ok {
+	if _, ok := config.Input.Content.(*shared.CustomSourceDataFormat); ok {
 		jobFormat, err = format.NewMultiFormatContainerFromSingleSource(nil, config.Input.Content)
 	} else {
 		jobFormat, err = format.NewSingleFormatContainer(config.Input.Content, 0)
@@ -430,7 +433,7 @@ func (fj *S3Job) dryRunPrepare(ctx context.Context, opt interface{}) (err error)
 	}
 	loadengine := ext.NewExternalTableEngine(conn, engineConfig)
 	loadengine.SetLogger(fj)
-	err = loadengine.InitEngineExecutor(config, jobFormat)
+	err = loadengine.Init(config, jobFormat)
 	if err != nil {
 		return
 	}

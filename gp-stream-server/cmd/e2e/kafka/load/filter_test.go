@@ -24,7 +24,7 @@ var _ = Describe("kafka load with filtered outputs", func() {
 			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -49,7 +49,7 @@ var _ = Describe("kafka load with filtered outputs", func() {
 			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -74,7 +74,7 @@ var _ = Describe("kafka load with filtered outputs", func() {
 			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source

@@ -30,7 +30,7 @@ var _ = Describe("gpsscli stop job tests", func() {
 		// job1 loads partition 0 and 1 of topic test3
 		configFile := testutil.GetTestDataPath("end2end_kafka_partial_load_range_kv.yml")
 		config, _ := parse.OmniParseFileToJobConfig(configFile, nil)
-		source := &config.Kafka.Source
+		source := &config.ForeignSourceKafka.Source
 		// get partition offset
 		var test3Offset [3]int64
 		test3Offset[0] = tutil.GetPartitionOffset(source.Brokers, source.Topic, 0)
@@ -99,7 +99,7 @@ var _ = Describe("gpsscli stop job tests", func() {
 		// job1 loads partition 0 and 1 of topic test3
 		configFile := testutil.GetTestDataPath("end2end_kafka_partial_load_single_kvt.yml")
 		config, _ := parse.OmniParseFileToJobConfig(configFile, nil)
-		source := &config.Kafka.Source
+		source := &config.ForeignSourceKafka.Source
 		// get partition offset
 		test3Offset := tutil.GetPartitionOffset(source.Brokers, source.Topic, 2)
 
@@ -158,7 +158,7 @@ var _ = Describe("gpsscli stop job tests", func() {
 		// job1 loads partition 0 and 1 of topic test3
 		configFile := testutil.GetTestDataPath("end2end_kafka_partial_load_range_kv.yml")
 		config, _ := parse.OmniParseFileToJobConfig(configFile, nil)
-		source := &config.Kafka.Source
+		source := &config.ForeignSourceKafka.Source
 		// get partition offset
 		var test3Offset [3]int64
 		test3Offset[0] = tutil.GetPartitionOffset(source.Brokers, source.Topic, 0)
@@ -222,7 +222,7 @@ var _ = Describe("gpsscli stop job tests", func() {
 		// job1 loads partition 0 and 1 of topic test3
 		configFile := testutil.GetTestDataPath("end2end_kafka_partial_load_single_kvt.yml")
 		config, _ := parse.OmniParseFileToJobConfig(configFile, nil)
-		source := &config.Kafka.Source
+		source := &config.ForeignSourceKafka.Source
 		// get partition offset
 		test3Offset := tutil.GetPartitionOffset(source.Brokers, source.Topic, 2)
 

@@ -48,9 +48,9 @@ sources:
                   type: int
             name: udf_name
             options:
-               - udf_param1
-               - udf_param2
-               - udf_param3
+               - udf_param1="1"
+               - udf_param2="2"
+               - udf_param3="3"
    - kafka:
       topic: topic one
       brokers: broker1, broker2

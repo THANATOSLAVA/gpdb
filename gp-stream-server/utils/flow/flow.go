@@ -2,13 +2,16 @@ package flow
 
 import (
 	"context"
-
 	"github.com/pivotal/gp-stream-server/server/format"
 )
+
+var _ FlowData = (*DefaultFlowData)(nil)
 
 // FlowData is used in PutFlow and GetFlow
 type FlowData interface {
 	GetData() []*format.FData
+	RowCount() int
+	Free()
 }
 
 // DefaultFlowData contains only flow data
@@ -16,12 +19,23 @@ type DefaultFlowData struct {
 	Data []*format.FData
 }
 
+func (flowData *DefaultFlowData) RowCount() int {
+	return len(flowData.Data)
+}
+
 // GetData returns row data
 func (flowData *DefaultFlowData) GetData() []*format.FData {
 	return flowData.Data
 }
 
-// PutFlow acts as the write side of the flow
+func (flowData *DefaultFlowData) Free() {
+	rows := flowData.GetData()
+	for _, row := range rows {
+		row.Free()
+	}
+}
+
+// PutFlow acts as write side of the flow
 type PutFlow interface {
 	// Put sends the FlowData to the other side.
 	// Returns non-negative number for success.
@@ -43,15 +57,4 @@ type GetFlow interface {
 	// true: there's no more data
 	// false: there's more data
 	IsDrained() bool
-}
-
-// FlowManager maps string to a Flow.
-// Used by gpfdist to retrive the correct follow for load job.
-type FlowManager interface {
-	Add(prefix string, key string, flow GetFlow)
-	Get(fullkey string) GetFlow
-	Delete(prefix string, key string)
-	AddContent(key string, content string)
-	GetContent(key string) string
-	DeleteContent(key string)
 }

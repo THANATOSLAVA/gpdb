@@ -44,7 +44,7 @@ func DropTable(dbConn db.GPDBConnection, tableName string) {
 	testhelper.AssertQueryRuns(dbConn, GenDropTableSQL(tableName))
 }
 
-func TableAndHistoryTableTeardown(config *kafkaconfig.Config) {
+func TableAndHistoryTableTeardown(config *kafkaconfig.ForeignSourceJobConfig) {
 	table := config.GetKafkaOutputTable()
 	DropTable(TestdbConn, table)
 	DropHistoryTables(TestdbConn)

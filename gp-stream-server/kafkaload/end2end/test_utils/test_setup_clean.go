@@ -54,7 +54,7 @@ func SetupLogAndUserAndDBAndKillGpss() {
 }
 
 // SetupDBconn setup db connection.
-func SetupDBconn(config *kafkaconfig.Config) {
+func SetupDBconn(config *kafkaconfig.ForeignSourceJobConfig) {
 	var err error
 	dsn := db.NewDataSourceName("testdb",
 		config.DBConnection.User, config.DBConnection.Password,
@@ -66,7 +66,7 @@ func SetupDBconn(config *kafkaconfig.Config) {
 }
 
 // SetupCreateKafkaTopic creates kafka topic.
-func SetupCreateKafkaTopic(config *kafkaconfig.Config) {
+func SetupCreateKafkaTopic(config *kafkaconfig.ForeignSourceJobConfig) {
 	brokers := config.Source.Brokers
 	topicsAndPartitions := map[string]int{
 		"test1": 1,
@@ -95,7 +95,7 @@ func SetUp() {
 }
 
 // CreateGpssExtension creates gpss extension.
-func CreateGpssExtension(config *kafkaconfig.Config) {
+func CreateGpssExtension(config *kafkaconfig.ForeignSourceJobConfig) {
 	dsn := db.NewDataSourceName("testdb", config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
 	extdbConn, err := db.OpenDBConn(context.Background(), dsn)
 	if err != nil {

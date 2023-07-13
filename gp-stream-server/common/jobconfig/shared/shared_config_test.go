@@ -136,16 +136,6 @@ func TestNewConfigMetadata(t *testing.T) {
 	}
 }
 
-func TestNewBatchColumnMap(t *testing.T) {
-	maps := map[string]string{
-		"a": "1",
-		"b": "2",
-		"c": "3",
-	}
-	got := shared.NewBatchColumnMap(maps)
-	assert.Equal(t, len(got), len(maps))
-}
-
 func TestErrorLimit(t *testing.T) {
 	cases := []struct {
 		str     string
@@ -191,7 +181,7 @@ func TestOutputValidate(t *testing.T) {
 	}
 
 	for i, c := range cases {
-		output := shared.ConfigOutput{
+		output := shared.ConfigGreenplumOutput{
 			Mode:         c.mode,
 			MatchColumns: c.matchColumns,
 		}
@@ -204,7 +194,7 @@ func TestOutputValidate(t *testing.T) {
 
 func TestNewAvroFormat(t *testing.T) {
 	RegisterTestingT(t)
-	af, err := shared.NewAvroFormat(&shared.AvroFormatOpts{
+	af, err := shared.NewAvroSourceDataFormat(&shared.AvroSourceDataFormatOpts{
 		SourceColumnName: "c1",
 		BytesToBase64:    true})
 	Expect(err).To(Succeed())
@@ -215,7 +205,7 @@ func TestNewAvroFormat(t *testing.T) {
 	Expect(af.BytesToBase64).To(BeTrue())
 	Expect(af.IgnoreDeserializeError).To(BeFalse())
 
-	af, err = shared.NewAvroFormat(&shared.AvroFormatOpts{
+	af, err = shared.NewAvroSourceDataFormat(&shared.AvroSourceDataFormatOpts{
 		SourceColumnName: "c1",
 		SchemaURL:        "http://url",
 		BytesToBase64:    true})
@@ -224,7 +214,7 @@ func TestNewAvroFormat(t *testing.T) {
 	Expect(af.SchemaURL).To(Equal("http://url"))
 	Expect(af.SchemaPathOnGpdb).To(BeEmpty())
 
-	af, err = shared.NewAvroFormat(&shared.AvroFormatOpts{
+	af, err = shared.NewAvroSourceDataFormat(&shared.AvroSourceDataFormatOpts{
 		SourceColumnName: "c1",
 		SchemaPathOnGpdb: "/path/to/json",
 		BytesToBase64:    true})
@@ -233,7 +223,7 @@ func TestNewAvroFormat(t *testing.T) {
 	Expect(af.SchemaURL).To(BeEmpty())
 	Expect(af.SchemaPathOnGpdb).To(Equal("/path/to/json"))
 
-	af, err = shared.NewAvroFormat(&shared.AvroFormatOpts{
+	af, err = shared.NewAvroSourceDataFormat(&shared.AvroSourceDataFormatOpts{
 		SourceColumnName: "c1",
 		SchemaURL:        "http://url",
 		SchemaPathOnGpdb: "/path/to/json",
@@ -308,9 +298,9 @@ func TestParseCustomParamString(t *testing.T) {
 	}
 }
 
-func TestNewCSVFormat(t *testing.T) {
+func TestNewSourceCSVFormat(t *testing.T) {
 	RegisterTestingT(t)
-	_, err := shared.NewCSVFormat(nil, &shared.CSVFormatOpts{
+	_, err := shared.NewCSVSourceDataFormat(nil, &shared.CSVSourceDataFormatOpts{
 		NewLine: "XX",
 	})
 	Expect(err).To(HaveOccurred())
@@ -318,19 +308,100 @@ func TestNewCSVFormat(t *testing.T) {
 
 	cases := []string{"CR", "LF", "CRLF"}
 	for _, c := range cases {
-		_, err = shared.NewCSVFormat(nil, &shared.CSVFormatOpts{
+		_, err = shared.NewCSVSourceDataFormat(nil, &shared.CSVSourceDataFormatOpts{
 			NewLine: c,
 		})
 		Expect(err).NotTo(HaveOccurred())
 	}
-
 }
 
-func TestNewJSONLFormat(t *testing.T) {
+func TestNewSourceJSONLFormat(t *testing.T) {
 	RegisterTestingT(t)
-	jf, err := shared.NewJSONFormat("name", "", true, "\n")
+	jf, err := shared.NewJSONSourceDataFormat("name", "", true, "\n")
 	Expect(err).To(BeNil())
 	Expect(jf).NotTo(BeNil())
 	Expect(jf.IsJsonl).To(BeTrue())
 	Expect(jf.NewLine).To(Equal("\n"))
+	Expect(jf.GetColumns()).To(Equal([]shared.Column{{Name: "name", Type: "JSON"}}))
+}
+
+func TestNewDelimitedSourceDataFormat(t *testing.T) {
+	RegisterTestingT(t)
+	columns := []shared.Column{{Name: "a"}, {Name: "b"}}
+	f, err := shared.NewDelimitedSourceDataFormat(columns, "|", "eol", "'", `\`)
+	Expect(err).To(BeNil())
+	Expect(f).NotTo(BeNil())
+	Expect(f.GetColumns()).To(Equal(columns))
+	Expect(f.Delimiter).To(Equal("|"))
+	Expect(f.Quote).To(Equal("'"))
+	Expect(f.Escape).To(Equal("\\"))
+	Expect(f.EolPrefix).To(Equal("eol"))
+}
+
+func TestNewSourceProtobufFormat(t *testing.T) {
+	RegisterTestingT(t)
+	columns := []shared.Column{{Name: "a"}, {Name: "b"}}
+	f, err := shared.NewProtobufSourceDataFormat(columns)
+	Expect(err).To(BeNil())
+	Expect(f).NotTo(BeNil())
+	Expect(f.GetColumns()).To(Equal(columns))
+}
+
+func TestNewTargetCSVFormat(t *testing.T) {
+	RegisterTestingT(t)
+	_, err := shared.NewCSVTargetDataFormat(nil, &shared.CSVTargetDataFormatOpts{
+		NewLine: "XX",
+	})
+	Expect(err).To(HaveOccurred())
+	Expect(err.Error()).To(Equal("newline valid options: [CR, LF, CRLF]"))
+
+	cases := []string{"CR", "LF", "CRLF"}
+	for _, c := range cases {
+		_, err = shared.NewCSVTargetDataFormat(nil, &shared.CSVTargetDataFormatOpts{
+			NewLine: c,
+		})
+		Expect(err).NotTo(HaveOccurred())
+	}
+}
+
+func TestNewTargetJSONLFormat(t *testing.T) {
+	RegisterTestingT(t)
+	columns := []shared.Column{{Name: "a"}, {Name: "b"}}
+	jf, err := shared.NewJSONTargetDataFormat(columns, true, "\n")
+	Expect(err).To(BeNil())
+	Expect(jf).NotTo(BeNil())
+	Expect(jf.IsJsonLines).To(BeTrue())
+	Expect(jf.NewLine).To(Equal("\n"))
+}
+
+func TestIgnoredColumnCount(t *testing.T) {
+	RegisterTestingT(t)
+	cases := []struct {
+		columns []shared.Column
+		count   int
+	}{
+		{columns: []shared.Column{}, count: 0},
+		{columns: []shared.Column{{Name: "a"}}, count: 0},
+		{columns: []shared.Column{{Name: "a", Type: shared.KeywordIgnored}, {Name: "b"}}, count: 1},
+	}
+	for _, c := range cases {
+		Expect(shared.IgnoredColumnCount(c.columns)).To(Equal(c.count))
+	}
+}
+
+func TestFormatColumnsToString(t *testing.T) {
+	RegisterTestingT(t)
+	cases := []struct {
+		columns []shared.Column
+		result  string
+	}{
+		{columns: []shared.Column{}, result: ""},
+		{columns: []shared.Column{{Name: "a", Type: shared.KeywordIgnored}, {Name: "a", Type: shared.KeywordIgnored}}, result: ""},
+		{columns: []shared.Column{{Name: "a", Type: "int"}, {Name: "b", Type: "text"}}, result: "a int, b text"},
+		{columns: []shared.Column{{Name: "a", Type: "Int"}, {Name: "b", Type: "TEXT"}}, result: "a int, b text"},
+		{columns: []shared.Column{{Name: "a", Type: "Int"}, {Name: "b", Type: shared.KeywordIgnored}}, result: "a int, b __ignored__"},
+	}
+	for _, c := range cases {
+		Expect(shared.FormatColumnsToString(c.columns)).To(Equal(c.result))
+	}
 }

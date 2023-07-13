@@ -1,0 +1,131 @@
+package parse
+
+import (
+	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+)
+
+// OmniRabbitMQSource is corresponding to ForeignSourceRabbitMQ source.
+type OmniRabbitMQSource struct {
+	Server         string                       `yaml:"server,omitempty" mapstructure:"server"`
+	Vhost          string                       `yaml:"vhost,omitempty" mapstructure:"vhost"`
+	Stream         string                       `yaml:"stream,omitempty" mapstructure:"stream"`
+	Queue          string                       `yaml:"queue,omitempty" mapstructure:"queue"`
+	Properties     map[string]string            `yaml:"properties,omitempty" mapstructure:"properties"`
+	Meta           *OmniForeignSourceDataFormat `yaml:"meta,omitempty" mapstructure:"meta"`
+	DataContent    *OmniForeignSourceDataFormat `yaml:"data_content,omitempty" mapstructure:"data_content"`
+	Transformer    *OmniTransformer             `yaml:"transformer,omitempty" mapstructure:"transformer"`
+	Task           *OmniRabbitMQTask            `yaml:"task,omitempty" mapstructure:"task"`
+	Consistency    string                       `yaml:"consistency,omitempty" mapstructure:"consistency"`
+	FallbackOffset string                       `yaml:"fallback_offset,omitempty" mapstructure:"fallback_offset"`
+}
+
+// OmniRabbitMQTask is corresponding to Task in proto
+type OmniRabbitMQTask struct {
+	BatchSize         *OmniBatchSize `yaml:"batch_size,omitempty" mapstructure:"batch_size"`
+	WindowSize        int            `yaml:"window_size,omitempty" mapstructure:"window_size"`
+	WindowStatement   string         `yaml:"window_statement,omitempty" mapstructure:"window_statement"`
+	PrepareStatement  string         `yaml:"prepare_statement,omitempty" mapstructure:"prepare_statement"`
+	TeardownStatement string         `yaml:"teardown_statement,omitempty" mapstructure:"teardown_statement"`
+}
+
+func (r *OmniRabbitMQSource) check() (err error) {
+	if r.Meta != nil {
+		err = r.Meta.check()
+		if err != nil {
+			return
+		}
+	}
+	if r.DataContent != nil {
+		err = r.DataContent.check()
+		if err != nil {
+			return
+		}
+	}
+	return
+}
+
+func (r *OmniRabbitMQSource) toConfigRabbitMQSource() (rabbitmqconfig.ConfigRabbitmqSource, error) {
+	c := rabbitmqconfig.ConfigRabbitmqSource{
+		Server:         r.Server,
+		Stream:         r.Stream,
+		Queue:          r.Queue,
+		VirtualHost:    r.Vhost,
+		FallbackOffset: r.FallbackOffset,
+	}
+	return c, nil
+}
+
+func (r *OmniRabbitMQSource) data2Format() shared.SourceDataFormatter {
+	if nil == r.DataContent {
+		return nil
+	}
+	return r.DataContent.getReal()
+}
+
+func (r *OmniRabbitMQSource) meta2Format() shared.SourceDataFormatter {
+	if nil == r.Meta {
+		return nil
+	}
+	return r.Meta.getReal()
+}
+
+func (r *OmniRabbitMQSource) toConfigRabbitMQCommit() (shared.ConfigCommit, error) {
+	maxCount, intervalMs := r.getBatchSizeFields()
+	c := shared.ConfigCommit{
+		MaxRow:      int64(maxCount),
+		Interval:    int64(intervalMs),
+		Consistency: r.Consistency,
+	}
+	return c, nil
+}
+
+func (r *OmniRabbitMQSource) getBatchSize() *OmniBatchSize {
+	if nil != r.Task {
+		return r.Task.BatchSize
+	}
+	return nil
+}
+
+func (r *OmniRabbitMQSource) getBatchSizeFields() (maxCount, intervalMs int) {
+	if bs := r.getBatchSize(); bs == nil {
+		return 0, 0
+	} else {
+		return bs.MaxCount, bs.IntervalMs
+	}
+}
+
+func (r *OmniRabbitMQSource) toConfigTask() (shared.ConfigTask, error) {
+	size, statement := r.getWindowFields()
+	task := shared.ConfigTask{
+		BatchInterval: uint64(size),
+		BatchSQL:      statement,
+		PrepareSQL:    r.getPrepareStatement(),
+		TeardownSQL:   r.getTeardownStatement(),
+	}
+	return task, nil
+}
+
+func (r *OmniRabbitMQSource) getWindowFields() (size int, statement string) {
+	w := r.Task
+	if nil == w {
+		return 0, ""
+	}
+	return w.WindowSize, w.WindowStatement
+}
+
+func (r *OmniRabbitMQSource) getPrepareStatement() (statement string) {
+	w := r.Task
+	if nil == w {
+		return ""
+	}
+	return w.PrepareStatement
+}
+
+func (r *OmniRabbitMQSource) getTeardownStatement() (statement string) {
+	w := r.Task
+	if nil == w {
+		return ""
+	}
+	return w.TeardownStatement
+}

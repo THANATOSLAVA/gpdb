@@ -176,7 +176,7 @@ var _ = Describe("batch test", func() {
 				data[i] = pool.Get()
 			}
 			fd := &KafkaFlowData{
-				Data: data,
+				DefaultFlowData: flow.DefaultFlowData{Data: data},
 			}
 			history := int64(0)
 			b.processHistory = func(info KafkaDataInfo) {
@@ -206,8 +206,8 @@ var _ = Describe("batch test", func() {
 				data[i] = pool.Get()
 			}
 			fd := &KafkaFlowData{
-				Data:    data,
-				Aligned: true,
+				DefaultFlowData: flow.DefaultFlowData{Data: data},
+				Aligned:         true,
 			}
 
 			gf.EXPECT().Get(context.Background()).Return(fd)

@@ -21,11 +21,11 @@ const (
 var _ = Describe("task test", func() {
 	var ctrl *gomock.Controller
 	var conn *mock.MockGPDBConnection
-	var config *kafkaconfig.Config
+	var config *kafkaconfig.ForeignSourceJobConfig
 	BeforeEach(func() {
 		ctrl = gomock.NewController(T)
 		conn = mock.NewMockGPDBConnection(ctrl)
-		config = &kafkaconfig.Config{}
+		config = &kafkaconfig.ForeignSourceJobConfig{}
 		config.Task.BatchSQL = SQL_STATEMENT
 		config.Task.BatchInterval = INTERVAL
 	})

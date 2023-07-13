@@ -26,7 +26,7 @@ var _ = Describe("gpss load reuse external table", func() {
 		configFile := testutil.GetTestDataPath("simple_correct.yml")
 		conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 		Expect(err).To(BeNil())
-		config := conf.Kafka
+		config := conf.ForeignSourceKafka
 
 		testutil.KafkaWriteMessages([]string{"test"}, config)
 		_, o, err := testutil.GpsscliLoad(context.Background(), configFile)
@@ -54,7 +54,7 @@ var _ = Describe("gpss load reuse external table", func() {
 		configFile := testutil.GetTestDataPath("simple_correct.yml")
 		conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 		Expect(err).To(BeNil())
-		config := conf.Kafka
+		config := conf.ForeignSourceKafka
 
 		testutil.KafkaWriteMessages([]string{"test"}, config)
 		_, _, err = testutil.GpsscliLoad(context.Background(), configFile)

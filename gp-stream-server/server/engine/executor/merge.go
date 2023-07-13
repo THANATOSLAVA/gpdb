@@ -38,7 +38,7 @@ type MergeExecutor struct {
 func NewMergeExecutor(conn db.GPDBConnection, destTable, sourceTable *db.TableExpression, mapping Mapping, filter string, outputFilter string,
 	match []string, update []string, order []string, updateCondition, deleteCondition string) (*MergeExecutor, error) {
 	tempTable := db.NewTempTableExpression()
-	if _, err := conn.ExecSQLQuery(db.NewCreateTableQuery(tempTable, destTable, true)); err != nil {
+	if _, err := conn.ExecSQLQuery(db.NewCreateTableLikeQuery(tempTable, destTable, true)); err != nil {
 		return nil, fmt.Errorf("fail to create temp table %v", err)
 	}
 

@@ -16,11 +16,12 @@ import (
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	lc "github.com/pivotal/gp-stream-server/server/loader/common"
 	"github.com/pivotal/gp-stream-server/server/loader/fileload"
+	"github.com/pivotal/gp-stream-server/server/loader/fileunload"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
 	rabbitmqload "github.com/pivotal/gp-stream-server/server/loader/rabbitmq"
 	"github.com/pivotal/gp-stream-server/server/loader/s3load"
 	"github.com/pivotal/gp-stream-server/utils/db"
-	"github.com/pivotal/gp-stream-server/utils/flow"
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pivotal/gp-stream-server/version"
 	"github.com/pkg/errors"
@@ -37,7 +38,7 @@ var (
 type JobServer struct {
 	jm            manager.ManageInterface
 	jobStore      gpss.JobStoreService
-	flowManager   flow.FlowManager
+	gpfdistServer gpfdist.Server
 	conf          *common.Config
 	intelligencer gpss.IntelligenceService
 	notifier      *listener.Notifier
@@ -76,7 +77,7 @@ type JobServerOptions struct {
 // createJobFromYaml generate a gpss.Job from yaml content
 func (s *JobServer) createJobFromYaml(content string, name string) (gpss.Job, error) {
 	if rc, ok := parse.OmniParseToS3([]byte(content)); ok {
-		if j, err := s.newS3Job(name, rc, []byte(content)); nil == err {
+		if j, err := s.newForeignSourceS3Job(name, rc, []byte(content)); nil == err {
 			return j, err
 		}
 	}
@@ -180,7 +181,7 @@ func (s *JobServer) StartAllJobs(ctx context.Context, request *api.StartAllJobRe
 // ListJobs list jobs's information.
 // List jobs in JobIdentifiers slice,
 // if JobIdentifiers is empty, return all jobs.
-// TODO: design JobInfo for all jobs. RabbitMQ jobs are not suitable.
+// TODO: design JobInfo for all jobs. ForeignSourceRabbitMQ jobs are not suitable.
 func (s *JobServer) ListJobs(ctx context.Context, request *api.ListJobRequest) (resp *api.ListJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "ListJobs failed") }()
 	var infos []*api.JobInfo
@@ -250,11 +251,10 @@ func (s *JobServer) RemoveAllJobs(ctx context.Context, req *api.RemoveAllJobRequ
 
 func (s *JobServer) checkAndReset(jobConfig *jobconfig.JobConfig) (err error) {
 	defer func() { err = util.ErrWrapf(err, "checkAndReset failed") }()
-	dbconf, err := jobConfig.GetDBConf()
-	if err != nil {
-		return
+	connection := jobConfig.GetGreenplumConnection()
+	if connection != nil {
+		err = s.resetDBPasswordIfShadowed(connection)
 	}
-	err = s.resetDBPasswordIfShadowed(dbconf)
 	return
 }
 
@@ -350,12 +350,14 @@ func (s *JobServer) resume(ctx context.Context) {
 
 func (s *JobServer) newJobImplementationByConfig(name string, conf *jobconfig.JobConfig) (j gpss.Job, err error) {
 	switch {
-	case conf.Kafka != nil:
-		j, err = s.newKafkaJob(name, conf)
-	case conf.File != nil:
-		j, err = s.newFileJob(name, conf)
-	case conf.RabbitMQ != nil:
-		j, err = s.newRabbitMQJob(name, conf)
+	case conf.IsForeignSourceKafka():
+		j, err = s.newForeignSourceKafkaJob(name, conf)
+	case conf.IsForeignSourceFile():
+		j, err = s.newForeignSourceFileJob(name, conf)
+	case conf.IsForeignSourceRabbitMQ():
+		j, err = s.newForeignSourceRabbitMQJob(name, conf)
+	case conf.IsForeignTargetFile():
+		j, err = s.newForeignTargetFileJob(name, conf)
 	default:
 		err = errBuildJob
 	}
@@ -364,64 +366,76 @@ func (s *JobServer) newJobImplementationByConfig(name string, conf *jobconfig.Jo
 
 func (s *JobServer) newKafkaJobOptions(name string, conf *jobconfig.JobConfig, dbconn db.GPDBConnection) *kafkaload.JobOptions {
 	return &kafkaload.JobOptions{
-		Config:       conf.Kafka,
-		ServerConfig: s.conf,
-		Fm:           s.flowManager,
-		Name:         name,
-		Yaml:         conf.YamlContent,
-		DB:           dbconn,
+		Config:        conf.ForeignSourceKafka,
+		ServerConfig:  s.conf,
+		GpfdistServer: s.gpfdistServer,
+		Name:          name,
+		Yaml:          conf.GetYamlContent(),
+		DB:            dbconn,
 	}
 }
 
-// return a kafka job implementation.
-func (s *JobServer) newKafkaJob(name string, conf *jobconfig.JobConfig) (kjob *kafkaload.KafkaJob, err error) {
+// return a foreign source kafka job implementation.
+func (s *JobServer) newForeignSourceKafkaJob(name string, conf *jobconfig.JobConfig) (kjob *kafkaload.KafkaJob, err error) {
 	jobOptions := s.newKafkaJobOptions(name, conf, nil)
 	kjob, err = kafkaload.NewJob(jobOptions)
 	return
 }
 
-// return a file job implementation.
-func (s *JobServer) newFileJob(name string, conf *jobconfig.JobConfig) (fjob *fileload.FileJob, err error) {
+// return a foreign source file job implementation.
+func (s *JobServer) newForeignSourceFileJob(name string, conf *jobconfig.JobConfig) (fjob *fileload.FileJob, err error) {
 	jobOptions := &fileload.JobOptions{
-		Config:       conf.File,
-		ServerConfig: s.conf,
-		FlowManager:  s.flowManager,
-		Name:         name,
-		Yaml:         conf.YamlContent,
+		Config:        conf.ForeignSourceFile,
+		ServerConfig:  s.conf,
+		GpfdistServer: s.gpfdistServer,
+		Name:          name,
+		Yaml:          conf.GetYamlContent(),
 	}
 	fjob, err = fileload.NewJob(jobOptions)
 	return
 }
 
-// return a s3 job implementation.
-func (s *JobServer) newS3Job(name string, conf *s3config.Config, yaml []byte) (s3job *s3load.S3Job, err error) {
+// return a foreign source s3 job implementation.
+func (s *JobServer) newForeignSourceS3Job(name string, conf *s3config.Config, yaml []byte) (s3job *s3load.S3Job, err error) {
 	jobOptions := &s3load.JobOptions{
-		Config:       conf,
-		ServerConfig: s.conf,
-		FlowManager:  s.flowManager,
-		Name:         name,
-		Yaml:         yaml,
+		Config:        conf,
+		ServerConfig:  s.conf,
+		GpfdistServer: s.gpfdistServer,
+		Name:          name,
+		Yaml:          yaml,
 	}
 	s3job, err = s3load.NewJob(jobOptions)
 	return
 }
 
-func (s *JobServer) newRabbitMQJob(name string, conf *jobconfig.JobConfig) (j *lc.BatchedJob, err error) {
-	options := &lc.JobOptions{
-		Config:       conf.RabbitMQ,
-		ServerConfig: s.conf,
-		FlowManager:  s.flowManager,
-		Name:         name,
-		Yaml:         conf.YamlContent,
+// return a foreign source rabbitmq job implementation.
+func (s *JobServer) newForeignSourceRabbitMQJob(name string, conf *jobconfig.JobConfig) (j *lc.ForeignSourceGreenplumTargetJob, err error) {
+	config := conf.ForeignSourceRabbitMQ
+	options := &rabbitmqload.JobOptions{
+		Config: config,
+		Name:   name,
+		Yaml:   conf.GetYamlContent(),
 	}
-	if conf.RabbitMQ.Source.Queue != "" {
-		j, err = rabbitmqload.NewQueueJob(options)
+	if config.Source.Queue != "" {
+		j, err = rabbitmqload.NewQueueJob(options, s.conf, s.gpfdistServer)
 		return
 	}
-	if conf.RabbitMQ.Source.Stream != "" {
-		j, err = rabbitmqload.NewStreamJob(options)
+	if config.Source.Stream != "" {
+		j, err = rabbitmqload.NewStreamJob(options, s.conf, s.gpfdistServer)
 		return
 	}
+	return
+}
+
+// return a foreign target file job implementation.
+func (s *JobServer) newForeignTargetFileJob(name string, conf *jobconfig.JobConfig) (fjob *lc.GreenplumSourceForeignTargetJob, err error) {
+	config := conf.ForeignTargetFile
+	options := &fileunload.JobOptions{
+		Config: config,
+		Name:   name,
+		Yaml:   conf.GetYamlContent(),
+	}
+	fjob, err = fileunload.NewJob(options, s.conf, s.gpfdistServer)
 	return
 }
 

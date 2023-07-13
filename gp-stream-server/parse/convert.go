@@ -42,18 +42,18 @@ func ConfigConvert(content []byte) (replacement []byte, err error) {
 // JobConfigToV3 converts JobConfig struct to v3 struct
 func JobConfigToV3(config *jobconfig.JobConfig) (v3 *V3, err error) {
 	// rabbitmq job uses v3 config directly, no need to covert
-	if config.IsKafka() {
-		return kafkaToV3(config.Kafka)
-	} else if config.IsFile() {
-		return fileToV3(config.File)
-	} else if config.IsRabbitMQ() {
-		return rabbitmqToV3(config.RabbitMQ)
+	if config.IsForeignSourceKafka() {
+		return kafkaToV3(config.ForeignSourceKafka)
+	} else if config.IsForeignSourceFile() {
+		return fileToV3(config.ForeignSourceFile)
+	} else if config.IsForeignSourceRabbitMQ() {
+		return rabbitmqToV3(config.ForeignSourceRabbitMQ)
 	} else {
 		return nil, jobconfig.ErrNoSourcesFound
 	}
 }
 
-func kafkaToV3(kafka *kafkaconfig.Config) (v3 *V3, err error) {
+func kafkaToV3(kafka *kafkaconfig.ForeignSourceJobConfig) (v3 *V3, err error) {
 	t, err := kafka2Targets(kafka)
 	if nil != err {
 		return nil, err
@@ -70,7 +70,7 @@ func kafkaToV3(kafka *kafkaconfig.Config) (v3 *V3, err error) {
 	return
 }
 
-func kafka2Targets(kafka *kafkaconfig.Config) (targets []*OmniTarget, err error) {
+func kafka2Targets(kafka *kafkaconfig.ForeignSourceJobConfig) (targets []*OmniTarget, err error) {
 	// db info
 	db := kafka.DBConnection
 	target := sharedDB2Target(db)
@@ -96,20 +96,20 @@ func kafka2Targets(kafka *kafkaconfig.Config) (targets []*OmniTarget, err error)
 	if nil != err {
 		return nil, err
 	}
-	targets = []*OmniTarget{{target}}
+	targets = []*OmniTarget{{Gpdb: target}}
 	return
 }
 
-func kafka2TargetTables(kafka *kafkaconfig.Config) (tables []*GpdbTargetTable, err error) {
+func kafka2TargetTables(kafka *kafkaconfig.ForeignSourceJobConfig) (tables []*GpdbTargetTable, err error) {
 	if nil != kafka.Output {
-		tables, err = sharedOutput2Tables(kafka.GetOutput())
+		tables, err = sharedOutput2Tables(kafka.GetGreenplumOutput())
 	} else {
 		tables, err = sharedOutputs2Tables(kafka.Outputs)
 	}
 	return
 }
 
-func kafka2Sources(kafka *kafkaconfig.Config) (sources []*OmniSource, err error) {
+func kafka2Sources(kafka *kafkaconfig.ForeignSourceJobConfig) (sources []*OmniSource, err error) {
 	// format data
 	input := kafka.Input
 	key, err := formatConvert(input.Key)
@@ -195,7 +195,7 @@ func kafka2Sources(kafka *kafkaconfig.Config) (sources []*OmniSource, err error)
 	return sources, nil
 }
 
-func kafka2JobOption(kafka *kafkaconfig.Config) (option *OmniJobOption, err error) {
+func kafka2JobOption(kafka *kafkaconfig.ForeignSourceJobConfig) (option *OmniJobOption, err error) {
 	sche := kafka.Schedule
 	alert := kafka.Alert
 	option, err = newOmniJobOption(sche.MaxRetries, sche.RetryInterval,
@@ -205,7 +205,7 @@ func kafka2JobOption(kafka *kafkaconfig.Config) (option *OmniJobOption, err erro
 	return
 }
 
-func fileToV3(file *fileconfig.Config) (v3 *V3, err error) {
+func fileToV3(file *fileconfig.ForeignSourceJobConfig) (v3 *V3, err error) {
 	t, err := file2Targets(file)
 	if nil != err {
 		return nil, err
@@ -222,7 +222,7 @@ func fileToV3(file *fileconfig.Config) (v3 *V3, err error) {
 	return
 }
 
-func file2Targets(file *fileconfig.Config) (targets []*OmniTarget, err error) {
+func file2Targets(file *fileconfig.ForeignSourceJobConfig) (targets []*OmniTarget, err error) {
 	db := file.DBConnection
 	target := sharedDB2Target(db)
 	workSchema := file.GetMetaSchema()
@@ -236,7 +236,7 @@ func file2Targets(file *fileconfig.Config) (targets []*OmniTarget, err error) {
 	// error limit
 	errLimit := file.GetErrLimit()
 	target.setErrorLimit(errLimit)
-	tables, err := sharedOutput2Tables(file.GetOutput())
+	tables, err := sharedOutput2Tables(file.GetGreenplumOutput())
 	if nil != err {
 		return nil, err
 	}
@@ -245,11 +245,11 @@ func file2Targets(file *fileconfig.Config) (targets []*OmniTarget, err error) {
 	if nil != err {
 		return nil, err
 	}
-	targets = []*OmniTarget{{target}}
+	targets = []*OmniTarget{{Gpdb: target}}
 	return
 }
 
-func file2Sources(file *fileconfig.Config) (sources []*OmniSource, err error) {
+func file2Sources(file *fileconfig.ForeignSourceJobConfig) (sources []*OmniSource, err error) {
 	input := file.Input
 	url := file.Source.URL
 	exec := file.Source.EXEC
@@ -290,7 +290,7 @@ func file2Sources(file *fileconfig.Config) (sources []*OmniSource, err error) {
 	return sources, nil
 }
 
-func file2JobOption(file *fileconfig.Config) (option *OmniJobOption, err error) {
+func file2JobOption(file *fileconfig.ForeignSourceJobConfig) (option *OmniJobOption, err error) {
 	sche := file.Schedule
 	alert := file.Alert
 	option, err = newOmniJobOption(sche.MaxRetries, sche.RetryInterval,
@@ -300,7 +300,7 @@ func file2JobOption(file *fileconfig.Config) (option *OmniJobOption, err error) 
 	return
 }
 
-func rabbitmqToV3(rabbitmq *rabbitmqconfig.Config) (v3 *V3, err error) {
+func rabbitmqToV3(rabbitmq *rabbitmqconfig.ForeignSourceJobConfig) (v3 *V3, err error) {
 	t, err := rabbitmq2Targets(rabbitmq)
 	if nil != err {
 		return nil, err
@@ -317,7 +317,7 @@ func rabbitmqToV3(rabbitmq *rabbitmqconfig.Config) (v3 *V3, err error) {
 	return
 }
 
-func rabbitmq2Targets(rabbitmq *rabbitmqconfig.Config) (targets []*OmniTarget, err error) {
+func rabbitmq2Targets(rabbitmq *rabbitmqconfig.ForeignSourceJobConfig) (targets []*OmniTarget, err error) {
 	db := rabbitmq.DBConnection
 	target := sharedDB2Target(db)
 	workSchema := rabbitmq.GetMetaSchema()
@@ -331,7 +331,7 @@ func rabbitmq2Targets(rabbitmq *rabbitmqconfig.Config) (targets []*OmniTarget, e
 	// error limit
 	errLimit := rabbitmq.GetErrLimit()
 	target.setErrorLimit(errLimit)
-	tables, err := sharedOutput2Tables(rabbitmq.GetOutput())
+	tables, err := sharedOutput2Tables(rabbitmq.GetGreenplumOutput())
 	if nil != err {
 		return nil, err
 	}
@@ -340,11 +340,11 @@ func rabbitmq2Targets(rabbitmq *rabbitmqconfig.Config) (targets []*OmniTarget, e
 	if nil != err {
 		return nil, err
 	}
-	targets = []*OmniTarget{{target}}
+	targets = []*OmniTarget{{Gpdb: target}}
 	return
 }
 
-func rabbitmq2Sources(rabbitmq *rabbitmqconfig.Config) (sources []*OmniSource, err error) {
+func rabbitmq2Sources(rabbitmq *rabbitmqconfig.ForeignSourceJobConfig) (sources []*OmniSource, err error) {
 	// format data
 	input := rabbitmq.Input
 	data, err := formatConvert(input.Data)
@@ -388,7 +388,7 @@ func rabbitmq2Sources(rabbitmq *rabbitmqconfig.Config) (sources []*OmniSource, e
 	return sources, nil
 }
 
-func rabbitmq2JobOption(rabbitmq *rabbitmqconfig.Config) (option *OmniJobOption, err error) {
+func rabbitmq2JobOption(rabbitmq *rabbitmqconfig.ForeignSourceJobConfig) (option *OmniJobOption, err error) {
 	schedule := rabbitmq.Schedule
 	alert := rabbitmq.Alert
 	option, err = newOmniJobOption(schedule.MaxRetries, schedule.RetryInterval,
@@ -398,7 +398,7 @@ func rabbitmq2JobOption(rabbitmq *rabbitmqconfig.Config) (option *OmniJobOption,
 	return
 }
 
-func sharedOutput2Tables(output *shared.ConfigOutput) (tables []*GpdbTargetTable, err error) {
+func sharedOutput2Tables(output *shared.ConfigGreenplumOutput) (tables []*GpdbTargetTable, err error) {
 	table, err := sharedOutput2Table(output)
 	if nil != err {
 		return nil, err
@@ -407,7 +407,7 @@ func sharedOutput2Tables(output *shared.ConfigOutput) (tables []*GpdbTargetTable
 	return
 }
 
-func sharedOutputs2Tables(outputs []*shared.ConfigOutput) (tables []*GpdbTargetTable, err error) {
+func sharedOutputs2Tables(outputs []*shared.ConfigGreenplumOutput) (tables []*GpdbTargetTable, err error) {
 	l := len(outputs)
 	tables = make([]*GpdbTargetTable, l)
 	for i, output := range outputs {
@@ -419,7 +419,7 @@ func sharedOutputs2Tables(outputs []*shared.ConfigOutput) (tables []*GpdbTargetT
 	return tables, nil
 }
 
-func sharedOutput2Table(output *shared.ConfigOutput) (table *GpdbTargetTable, err error) {
+func sharedOutput2Table(output *shared.ConfigGreenplumOutput) (table *GpdbTargetTable, err error) {
 	mode, err := newModeBySharedOutput(output)
 	if nil != err {
 		return nil, err
@@ -431,7 +431,7 @@ func sharedOutput2Table(output *shared.ConfigOutput) (table *GpdbTargetTable, er
 		Filter: output.Filter,
 	}
 	if len(output.Mapping) != 0 {
-		table.Mapping = newMappingBySharedColumnMap(output.Mapping)
+		table.Mapping = output.Mapping
 	}
 	if output.Transformer != nil {
 		table.Transformer = newTransformerBySharedTransformer(output.Transformer)
@@ -439,9 +439,9 @@ func sharedOutput2Table(output *shared.ConfigOutput) (table *GpdbTargetTable, er
 	return table, nil
 }
 
-// shared.GreenplumConnection to GPDBTarget
-func sharedDB2Target(db shared.GreenplumConnection) (target *GPDBTarget) {
-	target = &GPDBTarget{
+// shared.GreenplumConnection to OmniGPDBTarget
+func sharedDB2Target(db shared.GreenplumConnection) (target *OmniGPDBTarget) {
+	target = &OmniGPDBTarget{
 		Database: db.Database,
 		User:     db.User,
 		Password: db.Password,
@@ -451,7 +451,7 @@ func sharedDB2Target(db shared.GreenplumConnection) (target *GPDBTarget) {
 	return
 }
 
-func newModeBySharedOutput(output *shared.ConfigOutput) (mode *OmniMode, err error) {
+func newModeBySharedOutput(output *shared.ConfigGreenplumOutput) (mode *OmniMode, err error) {
 	mode = &OmniMode{}
 	modeType := output.Mode
 	switch modeType {
@@ -478,39 +478,27 @@ func newModeBySharedOutput(output *shared.ConfigOutput) (mode *OmniMode, err err
 	return mode, nil
 }
 
-func newMappingBySharedColumnMap(columns []shared.ColumnMap) map[string]string {
-	length := len(columns)
-	if 0 == length {
-		return nil
-	}
-	mapping := make(map[string]string, length)
-	for _, column := range columns {
-		mapping[column.Name] = column.Expression
-	}
-	return mapping
+func newTransformerBySharedTransformer(source *shared.ConfigUDFTransformer) *UserDefinedFunctionTransformer {
+	return &UserDefinedFunctionTransformer{Transform: source.Transform, Properties: source.Properties, Columns: source.Columns}
 }
 
-func newTransformerBySharedTransformer(source *shared.ConfigUDFTransformer) *GpdbTransformer {
-	return &GpdbTransformer{Transform: source.Transform, Properties: source.Properties, Columns: source.Columns}
-}
-
-func formatConvert(ft shared.SourceDataFormatter) (got *OmniSourceDataFormat, err error) {
+func formatConvert(ft shared.SourceDataFormatter) (got *OmniForeignSourceDataFormat, err error) {
 	if nil == ft {
 		return
 	}
-	got = &OmniSourceDataFormat{}
+	got = &OmniForeignSourceDataFormat{}
 	switch f := ft.(type) {
-	case *shared.AvroFormat:
+	case *shared.AvroSourceDataFormat:
 		got.Avro, err = avroFormatConvert(f)
-	case *shared.BinaryFormat:
+	case *shared.BinarySourceDataFormat:
 		got.Binary, err = binaryFormatConvert(f)
-	case *shared.CSVFormat:
+	case *shared.CSVSourceDataFormat:
 		got.CSV, err = csvFormatConvert(f)
-	case *shared.DelimitedFormat:
+	case *shared.DelimitedSourceDataFormat:
 		got.Delimited, err = delimitedFormatConvert(f)
-	case *shared.JSONFormat:
+	case *shared.JSONSourceDataFormat:
 		got.JSON, err = jsonFormatConvert(f)
-	case *shared.CustomFormat:
+	case *shared.CustomSourceDataFormat:
 		got.Custom, err = customFormatConvert(f)
 	default:
 		err = shared.ErrorUnknownDataFormat
@@ -518,8 +506,8 @@ func formatConvert(ft shared.SourceDataFormatter) (got *OmniSourceDataFormat, er
 	return
 }
 
-func avroFormatConvert(input *shared.AvroFormat) (*OmniFormatAvro, error) {
-	return &OmniFormatAvro{
+func avroFormatConvert(input *shared.AvroSourceDataFormat) (*OmniForeignSourceFormatAvro, error) {
+	return &OmniForeignSourceFormatAvro{
 		SourceColumnName:       input.SourceColumnName,
 		SchemaURL:              input.SchemaURL,
 		BytesToBase64:          input.BytesToBase64,
@@ -532,12 +520,12 @@ func avroFormatConvert(input *shared.AvroFormat) (*OmniFormatAvro, error) {
 	}, nil
 }
 
-func binaryFormatConvert(input *shared.BinaryFormat) (*OmniFormatBinary, error) {
-	return &OmniFormatBinary{input.SourceColumnName}, nil
+func binaryFormatConvert(input *shared.BinarySourceDataFormat) (*OmniForeignSourceFormatBinary, error) {
+	return &OmniForeignSourceFormatBinary{input.SourceColumnName}, nil
 }
 
-func csvFormatConvert(in *shared.CSVFormat) (*OmniFormatCSV, error) {
-	return &OmniFormatCSV{
+func csvFormatConvert(in *shared.CSVSourceDataFormat) (*OmniForeignSourceFormatCSV, error) {
+	return &OmniForeignSourceFormatCSV{
 		Delimiter:         in.Delimiter,
 		Columns:           batchToOmniColumns(in.Columns),
 		Quote:             in.Quote,
@@ -550,8 +538,8 @@ func csvFormatConvert(in *shared.CSVFormat) (*OmniFormatCSV, error) {
 	}, nil
 }
 
-func delimitedFormatConvert(input *shared.DelimitedFormat) (*OmniFormatDelimited, error) {
-	return &OmniFormatDelimited{
+func delimitedFormatConvert(input *shared.DelimitedSourceDataFormat) (*OmniForeignSourceFormatDelimited, error) {
+	return &OmniForeignSourceFormatDelimited{
 		Delimiter: input.Delimiter,
 		EolPrefix: input.EolPrefix,
 		Quote:     input.Quote,
@@ -560,30 +548,30 @@ func delimitedFormatConvert(input *shared.DelimitedFormat) (*OmniFormatDelimited
 	}, nil
 }
 
-func jsonFormatConvert(input *shared.JSONFormat) (*OmniFormatJSON, error) {
-	return &OmniFormatJSON{
-		Column: &OmniIntermediateColumn{
+func jsonFormatConvert(input *shared.JSONSourceDataFormat) (*OmniForeignSourceFormatJSON, error) {
+	return &OmniForeignSourceFormatJSON{
+		Column: &OmniForeignSourceColumn{
 			Name: input.Column.Name,
 			Type: input.Column.Type,
 		},
-		IsJsonl: input.IsJsonl,
-		NewLine: input.NewLine,
+		IsJsonLines: input.IsJsonl,
+		NewLine:     input.NewLine,
 	}, nil
 }
 
-func customFormatConvert(input *shared.CustomFormat) (*OmniFormatCustom, error) {
-	return &OmniFormatCustom{
+func customFormatConvert(input *shared.CustomSourceDataFormat) (*OmniForeignSourceFormatCustom, error) {
+	return &OmniForeignSourceFormatCustom{
 		Columns: batchToOmniColumns(input.Columns),
 		Name:    input.Name,
 		Options: input.Options,
 	}, nil
 }
 
-func batchToOmniColumns(input []shared.Column) (got []*OmniIntermediateColumn) {
+func batchToOmniColumns(input []shared.Column) (got []*OmniForeignSourceColumn) {
 	l := len(input)
-	re := make([]*OmniIntermediateColumn, l)
+	re := make([]*OmniForeignSourceColumn, l)
 	for i, c := range input {
-		re[i] = &OmniIntermediateColumn{
+		re[i] = &OmniForeignSourceColumn{
 			Name: c.Name,
 			Type: c.Type,
 		}

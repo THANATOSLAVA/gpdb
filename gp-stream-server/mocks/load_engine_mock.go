@@ -10,7 +10,6 @@ import (
 	gomock "github.com/golang/mock/gomock"
 	shared "github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	format "github.com/pivotal/gp-stream-server/server/format"
-	db "github.com/pivotal/gp-stream-server/utils/db"
 )
 
 // MockLoadEngine is a mock of LoadEngine interface.
@@ -107,20 +106,6 @@ func (mr *MockLoadEngineMockRecorder) Execute() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Execute", reflect.TypeOf((*MockLoadEngine)(nil).Execute))
 }
 
-// GetConnection mocks base method.
-func (m *MockLoadEngine) GetConnection() db.GPDBConnection {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetConnection")
-	ret0, _ := ret[0].(db.GPDBConnection)
-	return ret0
-}
-
-// GetConnection indicates an expected call of GetConnection.
-func (mr *MockLoadEngineMockRecorder) GetConnection() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetConnection", reflect.TypeOf((*MockLoadEngine)(nil).GetConnection))
-}
-
 // GetEngineUniqueID mocks base method.
 func (m *MockLoadEngine) GetEngineUniqueID() (string, error) {
 	m.ctrl.T.Helper()
@@ -165,18 +150,18 @@ func (mr *MockLoadEngineMockRecorder) GetRejected(startTime, endTime interface{}
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetRejected", reflect.TypeOf((*MockLoadEngine)(nil).GetRejected), startTime, endTime)
 }
 
-// InitEngineExecutor mocks base method.
-func (m *MockLoadEngine) InitEngineExecutor(container shared.ConfigCommonContainer, format format.Container) error {
+// Init mocks base method.
+func (m *MockLoadEngine) Init(container shared.ConfigCommonContainer, format format.Container) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "InitEngineExecutor", container, format)
+	ret := m.ctrl.Call(m, "Init", container, format)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
-// InitEngineExecutor indicates an expected call of InitEngineExecutor.
-func (mr *MockLoadEngineMockRecorder) InitEngineExecutor(container, format interface{}) *gomock.Call {
+// Init indicates an expected call of Init.
+func (mr *MockLoadEngineMockRecorder) Init(container, format interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InitEngineExecutor", reflect.TypeOf((*MockLoadEngine)(nil).InitEngineExecutor), container, format)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Init", reflect.TypeOf((*MockLoadEngine)(nil).Init), container, format)
 }
 
 // ResetExecs mocks base method.

@@ -38,9 +38,9 @@ func init() {
 
 type RabbitMQHistoryStore struct {
 	services.JobLogger
+	config *rabbitmqconfig.ForeignSourceJobConfig
 
-	config *rabbitmqconfig.Config
-	conn   db.GPDBConnection
+	conn db.GPDBConnection
 	// target table -> history table map
 	targetHistoryTables map[string]string
 }
@@ -105,7 +105,7 @@ func (hs *RabbitMQHistoryStore) SaveOffset(beginOffsets, endOffsets map[string]i
 }
 
 // NewRabbitMQHistoryStore returns a RabbitMQHistoryStore instance
-func NewRabbitMQHistoryStore(config *rabbitmqconfig.Config, conn db.GPDBConnection) *RabbitMQHistoryStore {
+func NewRabbitMQHistoryStore(config *rabbitmqconfig.ForeignSourceJobConfig, conn db.GPDBConnection) *RabbitMQHistoryStore {
 	store := &RabbitMQHistoryStore{
 		config:              config,
 		conn:                conn,

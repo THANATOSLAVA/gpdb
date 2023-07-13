@@ -245,7 +245,7 @@ func (sc *ServerController) Prepare() {
 		gpss.Glogger.Fatalf("gpfdist start failed: %v", err)
 	}
 	gpssServer := NewGpssServer(s, conf)
-	jobServer.flowManager = s
+	jobServer.gpfdistServer = s
 	jobServer.resume(ctx)
 	grpcaddr := conf.GrpcAddress()
 	/* create socket */
@@ -335,14 +335,13 @@ func (sc *ServerController) Stop() {
 }
 
 // StartGpfdistServer starts a gpfdist server
-func (sc *ServerController) startGpfdistServer() (s *gpfdist.Server, err error) {
+func (sc *ServerController) startGpfdistServer() (s gpfdist.Server, err error) {
 	s = gpfdist.NewServer(sc.options.Conf.GpfdistBindAddress())
 	if sc.options.Conf.GpfdistUseSSL() {
 		sslConfig := sc.options.Conf.Gpfdist.Certificate
-		s.SetSSL(sslConfig.GetTLSConfig())
-		err = s.StartTLS()
+		err = s.Start(sslConfig.GetTLSConfig())
 	} else {
-		err = s.Start()
+		err = s.Start(nil)
 	}
 	return
 }
@@ -352,7 +351,7 @@ func (sc *ServerController) startGpfdistServer() (s *gpfdist.Server, err error) 
 func (sc *ServerController) GetGpkafkaServerWithGpfdistRunning() (*JobServer, error) {
 	jobServer := sc.js
 	s, err := sc.startGpfdistServer()
-	jobServer.flowManager = s
+	jobServer.gpfdistServer = s
 	return jobServer, err
 }
 

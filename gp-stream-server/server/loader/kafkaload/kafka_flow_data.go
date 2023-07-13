@@ -1,11 +1,13 @@
 package kafkaload
 
 import (
-	"github.com/pivotal/gp-stream-server/server/format"
+	"github.com/pivotal/gp-stream-server/utils/flow"
 )
 
+var _ flow.FlowData = (*KafkaFlowData)(nil)
+
 type KafkaFlowData struct {
-	Data        []*format.FData
+	flow.DefaultFlowData
 	Offset      int64
 	PartitionID int32
 	Topic       string
@@ -24,10 +26,6 @@ type KafkaDataInfo struct {
 	PartitionID int32
 	Topic       string
 	Aligned     bool
-}
-
-func (kfd *KafkaFlowData) GetData() []*format.FData {
-	return kfd.Data
 }
 
 func (kfd *KafkaFlowData) GetInfo() KafkaDataInfo {

@@ -23,7 +23,7 @@ var _ = Describe("format test", func() {
 		Expect(err.Error()).Should(Equal("unknown formatter type"))
 	})
 	It("GetFormatOptions csv test", func() {
-		source := &shared.CSVFormat{}
+		source := &shared.CSVSourceDataFormat{}
 		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
 		options := GetFormatOptions(format)
@@ -31,7 +31,7 @@ var _ = Describe("format test", func() {
 	})
 
 	It("GetFormatOptions delimited test", func() {
-		source := &shared.DelimitedFormat{
+		source := &shared.DelimitedSourceDataFormat{
 			Delimiter: "||",
 			Quote:     "|",
 			Escape:    ";",
@@ -44,7 +44,7 @@ var _ = Describe("format test", func() {
 	})
 
 	It("GetFormatOptions json test", func() {
-		source := &shared.JSONFormat{}
+		source := &shared.JSONSourceDataFormat{}
 		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
 		options := GetFormatOptions(format)
@@ -52,7 +52,7 @@ var _ = Describe("format test", func() {
 	})
 
 	It("GetFormatOptions avro test", func() {
-		source := &shared.AvroFormat{}
+		source := &shared.AvroSourceDataFormat{}
 		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
 		options := GetFormatOptions(format)
@@ -60,7 +60,7 @@ var _ = Describe("format test", func() {
 	})
 
 	It("GetFormatOptions avro test", func() {
-		source := &shared.AvroFormat{
+		source := &shared.AvroSourceDataFormat{
 			SchemaURL: "http://localhost:8081",
 		}
 		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
@@ -70,7 +70,7 @@ var _ = Describe("format test", func() {
 	})
 
 	It("BytesToBase64 set with SchemaURL", func() {
-		source := &shared.AvroFormat{
+		source := &shared.AvroSourceDataFormat{
 			SchemaURL:     "http://localhost:8081",
 			BytesToBase64: true,
 		}
@@ -82,7 +82,7 @@ var _ = Describe("format test", func() {
 	})
 
 	It("BytesToBase64 set without SchemaURL", func() {
-		source := &shared.AvroFormat{
+		source := &shared.AvroSourceDataFormat{
 			BytesToBase64: true,
 		}
 		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
@@ -92,7 +92,7 @@ var _ = Describe("format test", func() {
 	})
 
 	It("BytesToBase64 SchemaURL both are not set", func() {
-		source := &shared.AvroFormat{}
+		source := &shared.AvroSourceDataFormat{}
 		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(Succeed())
 		options := GetFormatOptions(format)
@@ -100,7 +100,7 @@ var _ = Describe("format test", func() {
 	})
 
 	It("SchemaPathOnGpdb set", func() {
-		source := &shared.AvroFormat{
+		source := &shared.AvroSourceDataFormat{
 			SchemaPathOnGpdb: `/path/to/json`,
 		}
 		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
@@ -110,7 +110,7 @@ var _ = Describe("format test", func() {
 	})
 
 	It("SchemaPathOnGpdb and BytesToBase64 both set", func() {
-		source := &shared.AvroFormat{
+		source := &shared.AvroSourceDataFormat{
 			SchemaPathOnGpdb: `/path/to/json`,
 			BytesToBase64:    true,
 		}

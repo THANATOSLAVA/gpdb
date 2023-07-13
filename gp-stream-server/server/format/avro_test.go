@@ -13,7 +13,7 @@ import (
 var _ = Describe("avro formatter test", func() {
 	Describe("avro formatter for avro file test", func() {
 		It("avro formatter test", func() {
-			format, err := NewFormat(&shared.AvroFormat{})
+			format, err := NewFormat(&shared.AvroSourceDataFormat{})
 			Expect(err).To(BeNil())
 			Expect(format.GetFormat()).To(Equal("CUSTOM"))
 			Expect(format.GetFormatFunction()).To(Equal("avro_in"))
@@ -23,7 +23,7 @@ var _ = Describe("avro formatter test", func() {
 
 		It("Test avro formatter FormatData", func() {
 			key := []byte("12345")
-			format, err := NewFormat(&shared.AvroFormat{})
+			format, err := NewFormat(&shared.AvroSourceDataFormat{})
 			Expect(err).To(BeNil())
 			fpool := NewFPool()
 			fdata, err := format.FormatData(fpool, key)

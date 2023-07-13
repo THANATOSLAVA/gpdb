@@ -13,7 +13,6 @@ type ServerHelperImpl struct {
 
 // AsyncExec starts load engine execute in go routine
 func (helper *ServerHelperImpl) AsyncExec(task *LoadTask) {
-
 	go func() {
 		var err error
 		engine := task.loadEngine
@@ -43,7 +42,7 @@ func (helper *ServerHelperImpl) AsyncExec(task *LoadTask) {
 			for _, rows := range result {
 				task.affectedRows += rows
 			}
-			err = execPrePostSQL(task.postSQL, engine.GetConnection())
+			err = execPrePostSQL(task.postSQL, task.conn)
 		}
 		if err != nil {
 			gpss.Glogger.Errorf("execInsert end err: %v", err)

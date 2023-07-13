@@ -9,5 +9,5 @@ func ExampleNewInsertQuery() {
 	s := NewSelectQueryFromTable(col, from, nil)
 	q := NewInsertQuery(into, col, s)
 	fmt.Println(q.Construct())
-	// Output: INSERT INTO "test"."into"("a","b") SELECT "a","b" FROM "test"."from"
+	// Output: INSERT INTO "test"."into"("a","b") (SELECT "a","b" FROM "test"."from")
 }

@@ -10,7 +10,7 @@ import (
 
 var _ = Describe("csv formatter test", func() {
 	It("csv formatter get format test", func() {
-		format, err := NewFormat(&shared.CSVFormat{
+		format, err := NewFormat(&shared.CSVSourceDataFormat{
 			Columns:           nil,
 			Delimiter:         ",",
 			Quote:             "'",
@@ -29,7 +29,7 @@ var _ = Describe("csv formatter test", func() {
 	})
 
 	It("csv formatter get format test with some option start with escape", func() {
-		format, err := NewFormat(&shared.CSVFormat{
+		format, err := NewFormat(&shared.CSVSourceDataFormat{
 			Columns:           nil,
 			Delimiter:         "\t",
 			Quote:             "\x12",
@@ -48,7 +48,7 @@ var _ = Describe("csv formatter test", func() {
 
 	It("Test csv formatter FormatData", func() {
 		key := []byte("abcde")
-		format, err := NewFormat(&shared.CSVFormat{})
+		format, err := NewFormat(&shared.CSVSourceDataFormat{})
 		Expect(err).To(BeNil())
 
 		fpool := NewFPool()
@@ -61,7 +61,7 @@ var _ = Describe("csv formatter test", func() {
 
 	It("Test csv formatter FormatData with newline in the end of file", func() {
 		key := []byte("abcde\n")
-		format, err := NewFormat(&shared.CSVFormat{})
+		format, err := NewFormat(&shared.CSVSourceDataFormat{})
 		Expect(err).To(BeNil())
 
 		fpool := NewFPool()
@@ -74,7 +74,7 @@ var _ = Describe("csv formatter test", func() {
 
 	It("Test csv formatter FormatData with NewLine is set", func() {
 		key := []byte("abcde")
-		format, err := NewFormat(&shared.CSVFormat{
+		format, err := NewFormat(&shared.CSVSourceDataFormat{
 			NewLine: "\r",
 		})
 		Expect(err).To(BeNil())

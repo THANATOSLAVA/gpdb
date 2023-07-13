@@ -2,6 +2,7 @@ package testutil_test
 
 import (
 	"fmt"
+	"github.com/stretchr/testify/assert"
 	"io/ioutil"
 	"os"
 	"path"
@@ -30,13 +31,13 @@ func TestGetTestDataPathForHighLevel(t *testing.T) {
 		if nil != err {
 			t.Errorf("case %v fail to parse converted file\n", i)
 		}
-		if nil == jc.Kafka {
+		if nil == jc.ForeignSourceKafka {
 			t.Errorf("case %v fail, the converted file is invalid kafka config\n", i)
 		}
-		if jc.Kafka.Properties == nil {
+		if jc.ForeignSourceKafka.Properties == nil {
 			t.Errorf("case %v fail, the converted file has no kafka properties\n", i)
 		}
-		prop := jc.Kafka.Properties
+		prop := jc.ForeignSourceKafka.Properties
 		if prop["group.id"] != "gpsse2e" {
 			t.Errorf("case %v fail, the converted file has no group.id property\n", i)
 		}
@@ -163,5 +164,38 @@ func TestWriteDataToFileWithNewLine(t *testing.T) {
 			t.Errorf("there is not a LF after the record")
 		}
 		pos++
+	}
+}
+
+func TestSameFileIgnoreLineOrder(t *testing.T) {
+	file1, file2 := "/tmp/test_same_file_ignore_line_order1", "/tmp/test_same_file_ignore_line_order2"
+	defer func() {
+		os.Remove(file1)
+		os.Remove(file2)
+	}()
+	cases := []struct {
+		linesOfFile1 []string
+		linesOfFile2 []string
+		same         bool
+		sameFunc     func(string, string) (bool, error)
+	}{
+		{[]string{"a", "b"}, []string{"a", "b", "c"}, false, testutil.CsvLineEqual},
+		{[]string{"a", "b", "c"}, []string{"a", "b", "c"}, true, testutil.CsvLineEqual},
+		{[]string{"a", "b", "c"}, []string{"b", "a", "c"}, true, testutil.CsvLineEqual},
+		{[]string{`{"a":1,"b":2}`, `{"c":3,"d":4}`, `{"e":5}`}, []string{`{"a":1,"b":2}`, `{"c":3,"d":4}`, `{"e":5}`}, true, testutil.JsonLineEqual},
+		{[]string{`{"a":1,"b":2}`, `{"c":3,"d":4}`, `{"e":5}`}, []string{`{"e":5}`, `{"a":1,"b":2}`, `{"c":3,"d":4}`}, true, testutil.JsonLineEqual},
+		{[]string{`{"a":1,"b":2}`, `{"d":4,"c":3}`, `{"e":5}`}, []string{`{"e":5}`, `{"a":1,"b":2}`, `{"c":3,"d":4}`}, true, testutil.JsonLineEqual},
+		{[]string{`{"a":1,"b":2}`, `{"c":3,"d":4}`, `{"e":5}`}, []string{`{"a":1,"b":2}`, `{"c":3,"x":4}`, `{"e":5}`}, false, testutil.JsonLineEqual},
+		{[]string{`{"a":1,"b":2}`, `{"c":3,"d":4}`, `{"e":5}`}, []string{`{"a":1,"b":2}`, `{"c":3,"d":4}`}, false, testutil.JsonLineEqual},
+	}
+	for _, c := range cases {
+		testutil.WriteDataToFile(file1, c.linesOfFile1)
+		testutil.WriteDataToFile(file2, c.linesOfFile2)
+		same, err := testutil.SameFileIgnoreLineOrder(file1, file2, c.sameFunc)
+		if err != nil {
+			t.Errorf("error SameFileIgnoreLineOrder, err:%v", err)
+			return
+		}
+		assert.True(t, same == c.same)
 	}
 }

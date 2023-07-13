@@ -13,7 +13,7 @@ import (
 var _ = Describe("confluent avro formatter test", func() {
 	Describe("confluent avro formatter test", func() {
 		It("confluent avro formatter test", func() {
-			format, err := NewFormat(&shared.AvroFormat{
+			format, err := NewFormat(&shared.AvroSourceDataFormat{
 				SchemaURL:              "http://localhost:8081",
 				BytesToBase64:          true,
 				IgnoreDeserializeError: true,
@@ -58,7 +58,7 @@ var _ = Describe("confluent avro formatter test", func() {
 		})
 
 		It("confluent avro formatter get option test", func() {
-			format, err := NewFormat(&shared.AvroFormat{
+			format, err := NewFormat(&shared.AvroSourceDataFormat{
 				SchemaURL: schemaURL,
 			})
 			Expect(err).To(BeNil())
@@ -67,7 +67,7 @@ var _ = Describe("confluent avro formatter test", func() {
 			Expect(formatOptions[0]).To(Equal(fmt.Sprintf("schema_url_0='%s'", schemaURL)))
 		})
 		It("confluent avro formatter get option test", func() {
-			format, err := NewFormat(&shared.AvroFormat{
+			format, err := NewFormat(&shared.AvroSourceDataFormat{
 				SchemaURL: fmt.Sprintf("%s%s", schemaURL, schemaURL),
 			})
 			Expect(err).To(BeNil())
@@ -77,7 +77,7 @@ var _ = Describe("confluent avro formatter test", func() {
 			Expect(formatOptions[1]).To(Equal(fmt.Sprintf("schema_url_1='%s'", schemaURL)))
 		})
 		It("confluent avro formatter get option test", func() {
-			format, err := NewFormat(&shared.AvroFormat{
+			format, err := NewFormat(&shared.AvroSourceDataFormat{
 				SchemaURL: fmt.Sprintf("%s%s%s", schemaURL, schemaURL, "010203"),
 			})
 			Expect(err).To(BeNil())

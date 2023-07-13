@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"strconv"
 	"strings"
 	"sync"
@@ -72,9 +73,9 @@ type KafkaJob struct {
 	Engine          engine.LoadEngine
 	Format          format.Container
 	offset          *jobOffsetOptions
-	config          *kafkaconfig.Config
+	config          *kafkaconfig.ForeignSourceJobConfig
 	useMeta         bool
-	flowManager     flow.FlowManager
+	gpfdistServer   gpfdist.Server
 	historyStore    *KafkaHistoryStore
 	historyInDB     bool
 	multipleOutputs bool
@@ -110,9 +111,9 @@ type dryrunMock struct {
 
 // JobOptions is option for kafka job
 type JobOptions struct {
-	Config       *kafkaconfig.Config
-	ServerConfig *common.Config
-	Fm           flow.FlowManager
+	Config        *kafkaconfig.ForeignSourceJobConfig
+	ServerConfig  *common.Config
+	GpfdistServer gpfdist.Server
 	// job info
 	Name                        string
 	Yaml                        []byte
@@ -125,7 +126,7 @@ func NewJob(options *JobOptions) (kj *KafkaJob, err error) {
 	jobInfo := newJobInfo(options)
 	config := options.Config
 	serverConfig := options.ServerConfig
-	fm := options.Fm
+	gpfdistServer := options.GpfdistServer
 	var jobFmt format.Container
 	key := config.Input.Key
 	value := config.Input.Value
@@ -134,14 +135,14 @@ func NewJob(options *JobOptions) (kj *KafkaJob, err error) {
 		jobFmt, err = format.NewMultiFormatContainer(key, value, meta)
 	} else {
 		if key != nil {
-			// CustomFormat can only be handled by multi container
-			if _, ok := key.(*shared.CustomFormat); ok {
+			// CustomSourceDataFormat can only be handled by multi container
+			if _, ok := key.(*shared.CustomSourceDataFormat); ok {
 				jobFmt, err = format.NewMultiFormatContainerFromSingleSource(key, nil)
 			} else {
 				jobFmt, err = format.NewSingleFormatContainer(key, kafkaconfig.DataLocationKey)
 			}
 		} else {
-			if _, ok := value.(*shared.CustomFormat); ok {
+			if _, ok := value.(*shared.CustomSourceDataFormat); ok {
 				jobFmt, err = format.NewMultiFormatContainerFromSingleSource(nil, value)
 			} else {
 				jobFmt, err = format.NewSingleFormatContainer(value, kafkaconfig.DataLocationValue)
@@ -156,7 +157,7 @@ func NewJob(options *JobOptions) (kj *KafkaJob, err error) {
 		Format:                      jobFmt,
 		config:                      config,
 		serverConfig:                serverConfig,
-		flowManager:                 fm,
+		gpfdistServer:               gpfdistServer,
 		useMeta:                     meta != nil,
 		mu:                          &sync.Mutex{},
 		includeErrorProcessInDryrun: options.IncludeErrorProcessInDryRun,
@@ -219,7 +220,7 @@ func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 	Engine := ext.NewExternalTableEngine(kj.DBConn, engineConfig)
 	Engine.SetLogger(kj)
 	kj.Engine = Engine
-	err = Engine.InitEngineExecutor(config, kj.Format)
+	err = Engine.Init(config, kj.Format)
 	if err != nil {
 		return err
 	}
@@ -303,7 +304,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 		if nil == err {
 			return
 		}
-		err = util.ErrWrap(err, "Kafka job failed to prepare")
+		err = util.ErrWrap(err, "ForeignSourceKafka job failed to prepare")
 		kj.Errorf("err exec job prepare, %+v", err)
 		kj.closeReaderAndDB()
 	}()
@@ -326,7 +327,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 		return
 	}
 
-	if len(config.GetOutputs()) > 1 {
+	if len(config.GetGreenplumOutputs()) > 1 {
 		kj.multipleOutputs = true
 	}
 	engineConfig := &ext.ExternalTableEngineConfig{
@@ -346,7 +347,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	engine := ext.NewExternalTableEngine(kj.DBConn, engineConfig)
 	engine.SetLogger(kj)
 	kj.Engine = engine
-	err = kj.Engine.InitEngineExecutor(config, kj.Format)
+	err = kj.Engine.Init(config, kj.Format)
 	if err != nil {
 		return
 	}
@@ -371,9 +372,10 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	}
 	kj.historyStore.SetLogger(kj)
 
-	kj.Infof("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s>", kj.getName(),
+	kj.Infof("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s.%s>", kj.getName(),
 		kj.config.Source.Brokers, kj.config.Source.Topic,
-		config.DBConnection.Host, config.DBConnection.Database, config.GetOutput().GetTargetTable())
+		config.DBConnection.Host, config.DBConnection.Database,
+		config.GetGreenplumOutput().Schema, config.GetGreenplumOutput().Table)
 
 	throttleFlow := flow.NewThrottle(kj.getName(), 0)
 	throttleFlow.SetLogger(kj)
@@ -434,7 +436,14 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	if err != nil {
 		return
 	}
-	kj.flowManager.Add(gpkafkaPrefix, uid, kj.CurrentBatch)
+
+	// attach read session to serve segment gpfdist read requests
+	sessionKey := fmt.Sprintf("/%s/%s", gpkafkaPrefix, uid)
+	session := gpfdist.NewReadSession(sessionKey)
+	session.SetLogger(kj)
+	session.SetInput(kj.CurrentBatch)
+	kj.gpfdistServer.SessionAttach(session)
+
 	if err = kj.initPlogger(); nil != err {
 		return
 	}
@@ -537,7 +546,7 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 			cliErrMsg := err.Error()
 			// Following SQL is only valid if error is data error.
 			// The end time is not accurate for now. Limit results by the start time only.
-			sql := kj.Engine.GetErrorLogSQL(startTime, "")
+			sql := kj.Engine.(*ext.ExternalTableEngine).GetErrorLogSQL(startTime, "")
 			cliErrMsg += fmt.Sprintf("\nUse following query to access the detailed error:\n%s\n", sql)
 			kj.Errorf("Job %s failed: %s", kj.getName(), cliErrMsg)
 		}
@@ -642,7 +651,7 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 		return
 	}
 
-	rowsRejected, err := kj.Engine.GetRejected(startTime, endTime)
+	rowsRejected, err := kj.Engine.(*ext.ExternalTableEngine).GetRejected(startTime, endTime)
 	if err != nil {
 		return
 	}
@@ -831,14 +840,14 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err 
 	}()
 
 	//record start time
-	now, err := kj.Engine.GetConnection().GetDBTime()
+	now, err := kj.DBConn.GetDBTime()
 	if err != nil {
 		err = util.ErrWrap(err, "Failed to get batch start time from DB")
 		return
 	}
 
 	startTime := now
-	exeResult, err = kj.Engine.Execute()
+	exeResult, err = kj.Engine.(*ext.ExternalTableEngine).Execute()
 	if err != nil {
 		recovered, ok := err.(*ext.LogicalErrorRedirected)
 		if !ok {
@@ -849,7 +858,7 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err 
 		kj.Warningf("Expression error encountered job %s batch %v: %v", kj.getName(), batchNum, recovered)
 		// Expression error is successfully recovered, continue loading.
 	}
-	now, err = kj.Engine.GetConnection().GetDBTime()
+	now, err = kj.DBConn.GetDBTime()
 	if err != nil {
 		err = util.ErrWrap(err, "Failed to get batch end time from DB")
 		return
@@ -867,7 +876,7 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err 
 		err = util.ErrWrap(err, "Failed to save history before commit")
 		return
 	}
-	rowsRejected, err = kj.Engine.GetRejected(startTime, endTime)
+	rowsRejected, err = kj.Engine.(*ext.ExternalTableEngine).GetRejected(startTime, endTime)
 	if err != nil {
 		err = util.ErrWrap(err, "failed to get reject rows number")
 		return
@@ -904,7 +913,7 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err 
 	return
 }
 
-// emitBatchEvent emit an event when a batch is finished
+// emitBatchFinishedEvent emits an event when a batch is finished
 func (kj *KafkaJob) emitBatchFinishedEvent() {
 	e := event.StatusEvent{
 		JobName:           kj.getName(),
@@ -923,7 +932,7 @@ func (kj *KafkaJob) emitBatchFinishedEvent() {
 
 // getJobKey generates job key based on config key and partitions
 // jobKey is used in external table hash only
-func getJobKey(c *kafkaconfig.Config) string {
+func getJobKey(c *kafkaconfig.ForeignSourceJobConfig) string {
 	jobKey := c.GetConfigKey()
 	if c.Source.Partitions != "" {
 		parts := c.Source.GetPartitions()
@@ -1230,7 +1239,7 @@ func (kj *KafkaJob) getID() string {
 func (kj *KafkaJob) PBInfo() (info *api.JobInfo, err error) {
 	defer func() { err = util.ErrWrap(err, "KafkaJob GetPBInfo failed") }()
 	config := kj.config
-	conf := jobconfig.NewJobConfig(config, nil, nil)
+	conf := jobconfig.NewJobConfig(config, nil, nil, nil)
 	v3, err := parse.JobConfigToV3(conf)
 	if err != nil {
 		return nil, err
@@ -1426,8 +1435,14 @@ func (kj *KafkaJob) dryrunDo(ctx context.Context) (err error) {
 	if nil != err {
 		return err
 	}
-	kj.flowManager.Add(gpkafkaPrefix, uid, valve)
-	defer kj.flowManager.Delete(gpkafkaPrefix, uid)
+
+	// attach read session to serve segment gpfdist read requests
+	sessionKey := fmt.Sprintf("/%s/%s", gpkafkaPrefix, uid)
+	session := gpfdist.NewReadSession(sessionKey)
+	session.SetLogger(kj)
+	session.SetInput(valve)
+	kj.gpfdistServer.SessionAttach(session)
+	defer kj.gpfdistServer.SessionDetach(sessionKey)
 
 	// send data to flow
 	// 1. poll batch, send all data to flow

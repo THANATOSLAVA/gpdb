@@ -73,7 +73,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			path := testutil.GetTestDataPath(configFile)
 			config, err := parse.OmniParseFileToJobConfig(path, nil)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			writeDataToFile(filepath, messages)
 
 			var cmdarg testutil.Flager = testutil.EmptyFlag()
@@ -116,7 +116,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			path := testutil.GetTestDataPath(configFile)
 			config, err := parse.OmniParseFileToJobConfig(path, nil)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			writeDataToFile(filepath, messages)
 
 			// ssl check

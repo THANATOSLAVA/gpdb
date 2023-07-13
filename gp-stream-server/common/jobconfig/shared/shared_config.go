@@ -1,18 +1,14 @@
 package shared
 
 import (
-	"bytes"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/utils/util"
 	"os"
 	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
-
-	"github.com/pivotal/gp-stream-server/utils/db"
-	"github.com/pivotal/gp-stream-server/utils/util"
 
 	"github.com/pkg/errors"
 )
@@ -87,20 +83,22 @@ var (
 	ErrConsistencyModeInvalid           = errors.New("invalid consistency mode")
 	ErrStrongConsistencyInvalidForQueue = errors.New("consistency:strong is not supported for rabbitmq queue job")
 	ErrFallbackOffsetInvalid            = errors.New("invalid fallback reset offset option")
+
+	ErrMissingTableOrQuery = errors.New("missing table or query in gpdb source")
 )
 
 var MissItemAcceptableList = map[string]struct{}{
-	"ErrorLimit":     struct{}{},
-	"Encoding":       struct{}{},
-	"Partitions":     struct{}{},
-	"Consistency":    struct{}{},
-	"FallbackOffset": struct{}{},
-	"Table":          struct{}{},
-	"Queue":          struct{}{},
-	"Stream":         struct{}{},
-	"Command":        struct{}{},
-	"Workdir":        struct{}{},
-	"OnInit":         struct{}{},
+	"ErrorLimit":     {},
+	"Encoding":       {},
+	"Partitions":     {},
+	"Consistency":    {},
+	"FallbackOffset": {},
+	"Table":          {},
+	"Queue":          {},
+	"Stream":         {},
+	"Command":        {},
+	"Workdir":        {},
+	"OnInit":         {},
 }
 
 // GreenplumConnection represents gpdb connection information
@@ -110,30 +108,6 @@ type GreenplumConnection struct {
 	Password string `yaml:"PASSWORD"`
 	Host     string `yaml:"HOST"`
 	Port     int    `yaml:"PORT"`
-}
-
-type AvroFormatOpts struct {
-	SchemaURL              string
-	SchemaCaOnGpdb         string
-	SchemaCertOnGpdb       string
-	SchemaKeyOnGpdb        string
-	SchemaMinTlsVersion    string
-	SourceColumnName       string
-	BytesToBase64          bool
-	IgnoreDeserializeError bool
-	SchemaPathOnGpdb       string
-}
-
-type CSVFormatOpts struct {
-	Delimiter         string
-	Quote             string
-	Null              string
-	Escape            string
-	ForceNotNull      string
-	NewLine           string
-	FillMissingFields bool
-	Header            bool
-	FormatJob         string
 }
 
 const (
@@ -161,123 +135,6 @@ func (gc *GreenplumConnection) SetPassword(newPwd string) {
 	gc.Password = newPwd
 }
 
-// NewAvroFormat returns an avro format
-func NewAvroFormat(opts *AvroFormatOpts) (af *AvroFormat, err error) {
-	if len(opts.SchemaURL) > 0 && len(opts.SchemaPathOnGpdb) > 0 {
-		err = ErrOneSchemaOnly
-		return
-	}
-	return &AvroFormat{
-		SourceColumnName:       opts.SourceColumnName,
-		SchemaURL:              opts.SchemaURL,
-		BytesToBase64:          opts.BytesToBase64,
-		IgnoreDeserializeError: opts.IgnoreDeserializeError,
-		SchemaPathOnGpdb:       opts.SchemaPathOnGpdb,
-		SchemaCaOnGpdb:         opts.SchemaCaOnGpdb,
-		SchemaCertOnGpdb:       opts.SchemaCertOnGpdb,
-		SchemaKeyOnGpdb:        opts.SchemaKeyOnGpdb,
-		SchemaMinTlsVersion:    opts.SchemaMinTlsVersion,
-		columns:                newSingleColumns(opts.SourceColumnName, "JSON"),
-	}, nil
-}
-
-// NewBinaryFormat returns a new binary format
-func NewBinaryFormat(sourceColumnName string) (bf *BinaryFormat, err error) {
-	return &BinaryFormat{
-		SourceColumnName: sourceColumnName,
-		columns:          newSingleColumns(sourceColumnName, "BYTEA"),
-	}, nil
-}
-
-// NewCSVFormat returns a new CSV format
-func NewCSVFormat(columns []Column, opts *CSVFormatOpts) (cf *CSVFormat, err error) {
-	if columns == nil {
-		columns = make([]Column, 0)
-	}
-	format := &CSVFormat{
-		Columns:           columns,
-		Delimiter:         opts.Delimiter,
-		Quote:             opts.Quote,
-		Null:              opts.Null,
-		Escape:            opts.Escape,
-		ForceNotNull:      opts.ForceNotNull,
-		NewLine:           opts.NewLine,
-		FillMissingFields: opts.FillMissingFields,
-		Header:            opts.Header,
-		FormatJob:         opts.FormatJob,
-	}
-	err = format.Validate()
-	if err != nil {
-		return nil, err
-	}
-	return format, nil
-}
-
-// NewProtobufFormat returns a new protobuf format
-// TODO: two NewxxxFormt and structure in format and share, rename them
-func NewProtobufFormat(columns []Column) (cf *ProtobufFormat, err error) {
-	return &ProtobufFormat{
-		Columns: columns,
-	}, nil
-}
-
-// NewDelimitedFormat returns a new delimited format
-func NewDelimitedFormat(columns []Column, delimiter string, eol string, quote string, escape string) (df *DelimitedFormat, err error) {
-	if delimiter == "" {
-		err = errors.Errorf("Delimited formatter need 'DELIMITER' config")
-	} else {
-		// when parse v2 config, if columns is empty, the columns we get here will be nil
-		// but when parsing v3 config, will get a slice which length is 0
-		// this will cause the test case fail when we try to compare v2 and v3 config, even they are same
-		if columns == nil {
-			columns = []Column{}
-		}
-		df = &DelimitedFormat{
-			Columns:   columns,
-			Delimiter: delimiter,
-			EolPrefix: eol,
-			Escape:    escape,
-			Quote:     quote,
-		}
-	}
-	return
-}
-
-// NewJSONFormat returns a new JSON format
-func NewJSONFormat(columnName, columnType string, isJsonl bool, newLine string) (jf *JSONFormat, err error) {
-	if columnType == "" {
-		columnType = TypeJSON
-	} else {
-		/*
-		 * Support JSON,JSONB,GP_JSONB, GP_JSON types.
-		 * JSON and JSONB are greenplum internal types.
-		 * GP_JSON and GP_JSONB are created by dataflow
-		 * extension. They will keep the ill-formed unicode
-		 * encoding sequences in the json object instead
-		 * of reporting error directly, this is good for
-		 * stream loading.
-		 */
-		columnType = strings.ToUpper(columnType)
-		switch columnType {
-		case TypeJSON:
-		case TypeJSONB:
-		case TypeGP_JSONB:
-		case TypeGP_JSON:
-		default:
-			return nil, ErrInvalidTypeForJSON
-		}
-	}
-	return &JSONFormat{
-		Column: Column{
-			Name: columnName,
-			Type: columnType,
-		},
-		columns: newSingleColumns(columnName, columnType),
-		IsJsonl: isJsonl,
-		NewLine: newLine,
-	}, nil
-}
-
 // PostgresNameDataLength is the maximum length of an identifier in postgres and gpdb.
 // This limits the option length of custom formatter.
 const PostgresNameDataLength = 64
@@ -289,231 +146,53 @@ const (
 	PhaseCommaOrEscapeQuote = 3
 )
 
-func ParseCustomParamString(param string) ([]string, error) {
-	param = strings.TrimSpace(param)
-	options := []string{}
-	if len(param) == 0 {
-		// Empty param string, returns empty array, not nil
-		return options, nil
-	}
-	phase := PhaseKey
-	buf := bytes.Buffer{}
-	quoteChar := 'c'
-	for i, r := range param {
-		switch phase {
-		case PhaseKey:
-			if !unicode.IsPrint(r) || r == ' ' {
-				continue
-			}
-			if r == '"' || r == ',' {
-				return nil, fmt.Errorf("unexpected %c at %v", r, i)
-			}
-			if r == '=' {
-				if buf.Len() == 0 {
-					return nil, fmt.Errorf("missing key at %v", i)
-				}
-				phase++
-			}
-			buf.WriteRune(r)
-		case PhaseEqualSign:
-			if r != '"' && r != '\'' {
-				return nil, fmt.Errorf("expect single/double quote at %v", i)
-			}
-			quoteChar = r
-			phase++
-			buf.WriteRune(r)
-		case PhaseInQuote:
-			if r == quoteChar {
-				phase++
-			}
-			buf.WriteRune(r)
-		case PhaseCommaOrEscapeQuote:
-			if r == quoteChar {
-				// Escape quote
-				phase = PhaseInQuote
-				// We need to have double quote twice for SQL
-				buf.WriteRune(r)
-				continue
-			}
-			if r != ',' {
-				return nil, fmt.Errorf("expect comma at %v", i)
-			}
-			options = append(options, buf.String())
-			buf.Reset()
-			phase = PhaseKey
-		}
-	}
-
-	// Last part should in PhaseCommaOrEscapeQuote
-	switch phase {
-	case PhaseKey:
-		if buf.Len() > 0 {
-			return nil, fmt.Errorf("missing equal sign before eof")
-		} else {
-			return nil, fmt.Errorf("missing key")
-		}
-	case PhaseEqualSign:
-		return nil, fmt.Errorf("missing value")
-	case PhaseInQuote:
-		return nil, fmt.Errorf("missing quote before eof")
-	case PhaseCommaOrEscapeQuote:
-		// success
-	}
-	options = append(options, buf.String())
-	return options, nil
-}
-
-func NewCustomFormat(columns []Column, name, param string) (cf *CustomFormat, err error) {
-	options, err := ParseCustomParamString(param)
-	if err != nil {
-		return nil, util.ErrWrap(err, "invalid parameter string for custom format")
-	}
-
-	for _, opt := range options {
-		if len(opt) >= PostgresNameDataLength {
-			return nil, ErrParamOptionTooLong
-		}
-	}
-
-	return &CustomFormat{
-		Columns: columns,
-		Name:    name,
-		Options: options,
-	}, nil
-}
-
-// AvroFormat is an avro format
-type AvroFormat struct {
-	columns                []Column
-	SourceColumnName       string
-	SchemaURL              string
-	SchemaCaOnGpdb         string
-	SchemaKeyOnGpdb        string
-	SchemaCertOnGpdb       string
-	SchemaMinTlsVersion    string
-	BytesToBase64          bool
-	IgnoreDeserializeError bool
-	SchemaPathOnGpdb       string
-}
-
-// GetColumns returns Columns list
-func (af *AvroFormat) GetColumns() []Column {
-	return af.columns
-}
-
-// BinaryFormat is a binary format
-type BinaryFormat struct {
-	SourceColumnName string
-	columns          []Column
-}
-
-// GetColumns returns Columns list
-func (bf *BinaryFormat) GetColumns() []Column {
-	return bf.columns
-}
-
-// CSVFormat is a CSV format
-type CSVFormat struct {
-	Columns           []Column
-	Delimiter         string
-	Quote             string
-	Null              string
-	Escape            string
-	ForceNotNull      string
-	NewLine           string
-	FillMissingFields bool
-	Header            bool
-	FormatJob         string
-}
-
-// GetColumns returns Columns list
-func (cf *CSVFormat) GetColumns() []Column {
-	return cf.Columns
-}
-
-func (cf *CSVFormat) Validate() error {
-	if cf.NewLine != "" {
-		switch cf.NewLine {
-		case "CR":
-			fallthrough
-		case "LF":
-			fallthrough
-		case "CRLF":
-			return nil
-		default:
-			return errors.New("newline valid options: [CR, LF, CRLF]")
-		}
-	}
-	return nil
-}
-
-// DelimitedFormat is a format with a delimiter
-type DelimitedFormat struct {
-	Columns   []Column
-	Delimiter string
-	EolPrefix string
-	Escape    string
-	Quote     string
-}
-
-// GetColumns returns Columns list
-func (df *DelimitedFormat) GetColumns() []Column {
-	return df.Columns
-}
-
-// JSONFormat is a JSON format
-type JSONFormat struct {
-	Column  Column
-	columns []Column
-	IsJsonl bool
-	NewLine string
-}
-
-// GetColumns returns Columns list
-func (jf *JSONFormat) GetColumns() []Column {
-	return jf.columns
-}
-
-// ProtobufFormat is a Protobuf format
-type ProtobufFormat struct {
-	Columns []Column
-}
-
-// GetColumns returns Columns list
-func (pbf *ProtobufFormat) GetColumns() []Column {
-	return pbf.Columns
-}
-
-type CustomFormat struct {
-	Columns []Column
-
-	Name    string
-	Options []string
-}
-
-// GetColumns returns Columns list
-func (cf *CustomFormat) GetColumns() []Column {
-	return cf.Columns
-}
-
-// SourceDataFormatter is one of the valid formats.
-// Each implementation of SourceDataFormatter will have its own sets of
-// extra options, used by corresponding Format in server/format package.
-type SourceDataFormatter interface {
-	GetColumns() []Column // Used by exec engine to create external table
-}
-
 // Column describes a db column
 type Column struct {
-	Name string `yaml:"NAME"`
-	Type string `yaml:"TYPE"`
+	Name  string `yaml:"NAME"`
+	Type  string `yaml:"TYPE"`
+	Alias string `yaml:"ALIAS"`
 }
 
-func newSingleColumns(name string, typ string) []Column {
-	if "" == name {
-		return nil
+func IgnoredColumnCount(columns []Column) int {
+	count := 0
+	for _, column := range columns {
+		if column.Type == KeywordIgnored {
+			count++
+		}
 	}
-	return []Column{{Name: name, Type: typ}}
+	return count
+}
+
+// FormatColumnsToString constructs the element list in engine SQL query.
+// For insert executor, INSERT INTO table (ELEMENT LIST).
+func FormatColumnsToString(inputColumns []Column) string {
+	count := len(inputColumns)
+	// input Columns for data API only have name, and it is used for
+	// getting target columns in ext engine
+	// Ext columns for data API always use 'like target table'
+	if count == 0 || IgnoredColumnCount(inputColumns) == count {
+		// no columns or all columns are ignored
+		return ""
+	}
+	ignored := 0
+	columns := make([]string, count)
+	for i, c := range inputColumns {
+		// serial will create additional tables,
+		// replace with int instead.
+		t := strings.ToLower(c.Type)
+		if t == "serial" {
+			t = "int"
+		} else if t == "bigserial" {
+			t = "bigint"
+		}
+		if c.Name == KeywordIgnored {
+			ignored++
+			columns[i] = fmt.Sprintf("%s%v %s", KeywordIgnored, ignored, t)
+		} else {
+			columns[i] = c.Name + " " + t
+		}
+	}
+	return strings.Join(columns, ", ")
 }
 
 // ConfigInputOption describes various options of input data
@@ -555,82 +234,6 @@ type ConfigInputOption struct {
 		Name     string `yaml:"NAME"`
 		ParamStr string `yaml:"PARAMSTR"`
 	} `yaml:"CUSTOM_OPTION" default:"EMPTY"`
-}
-
-// NewSourceDataFormatterFromConfigInputOption converts ConfigInputOption to one of SourceDataFormatter
-// ConfigInputOption is the same layout of yaml config. Options of every type of format exists at the
-// same level. By converting to a SourceDataFormatter we eliminate this complexity.
-func NewSourceDataFormatterFromConfigInputOption(option *ConfigInputOption) (format SourceDataFormatter, err error) {
-	if option == nil {
-		return
-	}
-	// If no column name in ConfigInputOption, provide a default for single column types.
-	// Currently AVRO, BINARY and JSON are single column types.
-	firstColumnName := ""
-	firstColumnType := ""
-	if len(option.Columns) > 0 {
-		// Use the first column if provided in ConfigInputOption
-		firstColumnName = option.Columns[0].Name
-		firstColumnType = option.Columns[0].Type
-	}
-	switch option.Format {
-	case "DELIMITED":
-		format, err = NewDelimitedFormat(option.Columns, option.DelimitedOption.Delimiter, option.DelimitedOption.EolPrefix, option.DelimitedOption.Quote, option.DelimitedOption.Escape)
-	case "CSV":
-		format, err = NewCSVFormat(option.Columns, &CSVFormatOpts{
-			Delimiter:         option.CSVOption.Delimiter,
-			Quote:             option.CSVOption.Quote,
-			Null:              option.CSVOption.Null,
-			Escape:            option.CSVOption.Escape,
-			ForceNotNull:      option.CSVOption.ForceNotNull,
-			NewLine:           option.CSVOption.NewLine,
-			FillMissingFields: option.CSVOption.FillMissingFields,
-			Header:            option.CSVOption.Header,
-			FormatJob:         option.CSVOption.FormatJob,
-		})
-	case "AVRO":
-		format, err = NewAvroFormat(&AvroFormatOpts{
-			SourceColumnName:       firstColumnName,
-			SchemaURL:              option.AvroOption.SchemaURL,
-			SchemaPathOnGpdb:       option.AvroOption.SchemaPathOnGpdb,
-			SchemaCaOnGpdb:         option.AvroOption.SchemaCaOnGpdb,
-			SchemaCertOnGpdb:       option.AvroOption.SchemaCertOnGpdb,
-			SchemaKeyOnGpdb:        option.AvroOption.SchemaKeyOnGpdb,
-			SchemaMinTlsVersion:    option.AvroOption.SchemaMinTlsVersion,
-			BytesToBase64:          option.AvroOption.BytesToBase64,
-			IgnoreDeserializeError: option.AvroOption.IgnoreDeserializeError})
-	case "JSON":
-		format, err = NewJSONFormat(firstColumnName, firstColumnType, false, "")
-	case "JSONL":
-		newLine := option.JSONLOption.NewLine
-		if newLine == "" {
-			newLine = "\n"
-		}
-		format, err = NewJSONFormat(firstColumnName, firstColumnType, true, newLine)
-	case "BINARY":
-		format, err = NewBinaryFormat(firstColumnName)
-	case "PROTOBUF":
-		format, err = NewProtobufFormat(option.Columns)
-	case "CUSTOM":
-		format, err = NewCustomFormat(option.Columns, option.CustomOption.Name, option.CustomOption.ParamStr)
-	default:
-		err = errors.Errorf("%s formatter is not supported!", option.Format)
-	}
-	if err == nil {
-		columns := format.GetColumns()
-		// Both column name and type are required, check if any missing
-		for _, col := range columns {
-			if col.Name == "" {
-				err = errors.Errorf("NAME is missing for Input.Columns")
-				break
-			}
-			if col.Type == "" {
-				err = errors.Errorf("TYPE is missing for Input.Columns %s", col.Name)
-				break
-			}
-		}
-	}
-	return
 }
 
 // NewErrorLimit create ErrorLimit from string
@@ -690,31 +293,49 @@ type ColumnMap struct {
 	Expression string `yaml:"EXPRESSION"`
 }
 
-// NewBatchColumnMap return ColumnMap by mapping
-func NewBatchColumnMap(maps map[string]string) (mapping []ColumnMap) {
-	length := len(maps)
-	if 0 == length {
-		return nil
+// ColumnMappings represents a slice of ColumnMap
+type ColumnMappings []ColumnMap
+
+// MarshalYAML is a method defined in yaml.Marshaler, we implement this interface to custom yaml encode for ColumnMappings
+// It is mainly used in parse.V3
+//
+//	func (b *V3) Yaml() ([]byte, error) {
+//		return yaml.Marshal(b)
+//	}
+//
+// We make sure ColumnMappings to be encoded as a map to compatible old test
+func (c ColumnMappings) MarshalYAML() (interface{}, error) {
+	m := map[string]string{}
+	for _, v := range c {
+		m[v.Name] = v.Expression
 	}
-	mapping = make([]ColumnMap, length)
-	var i int
-	for name, expression := range maps {
-		mapping[i].Name = name
-		mapping[i].Expression = expression
-		i++
-	}
-	return mapping
+	return m, nil
 }
 
-// ConfigInput describes input information of a job
-type ConfigInput struct {
+// ConfigForeignInput describes input information of a job
+type ConfigForeignInput struct {
 	Filter     string
 	Encoding   string
 	ErrorLimit ErrorLimit
 }
 
-// ConfigOutput describes output information of a job
-type ConfigOutput struct {
+// ConfigGreenplumInput describes input information of a foreign target job
+type ConfigGreenplumInput struct {
+	Table  string `yaml:"TABLE"`
+	Schema string `yaml:"SCHEMA" default:"public"`
+	// implement "order by" later, if needed...
+	//"order by" is not so easy
+	// if rows are ordered per segment, then we can perform a merge sort in memory; otherwise we must perform a merge sort on disk
+	// OrderColumns []string              `yaml:"ORDER_COLUMNS" default:"NULL"`
+	Mapping     ColumnMappings        `yaml:"MAPPING" default:"EMPTY"`
+	Transformer *ConfigUDFTransformer `yaml:"TRANSFORMER"`
+	Filter      string                `yaml:"FILTER" default:"NULL"`
+
+	Query string `yaml:"QUERY" default:"NULL"`
+}
+
+// ConfigGreenplumOutput describes output information of a foreign source job
+type ConfigGreenplumOutput struct {
 	Table           string                `yaml:"TABLE"`
 	Schema          string                `yaml:"SCHEMA" default:"public"`
 	Mode            string                `yaml:"MODE" default:"insert"`
@@ -723,7 +344,7 @@ type ConfigOutput struct {
 	OrderColumns    []string              `yaml:"ORDER_COLUMNS" default:"NULL"`
 	UpdateCondition string                `yaml:"UPDATE_CONDITION" default:"NULL"`
 	DeleteCondition string                `yaml:"DELETE_CONDITION" default:"NULL"`
-	Mapping         []ColumnMap           `yaml:"MAPPING" default:"EMPTY"`
+	Mapping         ColumnMappings        `yaml:"MAPPING" default:"EMPTY"`
 	Transformer     *ConfigUDFTransformer `yaml:"TRANSFORMER"`
 	Filter          string                `yaml:"FILTER" default:"NULL"`
 }
@@ -765,6 +386,22 @@ type ConfigAlert struct {
 	Workdir string `yaml:"WORKDIR" default:"NULL"`
 }
 
+type ConfigCommit struct {
+	IdleDuration        int    `yaml:"IDLE_DURATION"`
+	MaxRow              int64  `yaml:"MAX_ROW"`
+	Interval            int64  `yaml:"MINIMAL_INTERVAL"`
+	SaveFailingBatch    bool   `yaml:"SAVE_FAILING_BATCH"`
+	RecoverFailingBatch bool   `yaml:"RECOVER_FAILING_BATCH"`
+	Consistency         string `yaml:"CONSISTENCY"`
+}
+
+type ConfigTask struct {
+	BatchSQL      string `yaml:"POST_BATCH_SQL" default:"NULL"`
+	BatchInterval uint64 `yaml:"BATCH_INTERVAL"`
+	PrepareSQL    string `yaml:"PREPARE_SQL" default:"NULL"`
+	TeardownSQL   string `yaml:"TEARDOWN_SQL" default:"NULL"`
+}
+
 // ConfigTransformer describes transformer config
 type ConfigTransformer struct {
 	Path       string            `yaml:"PATH" default:""`
@@ -801,13 +438,20 @@ var (
 	ErrInvalidWorkdir = errors.Errorf("Invalid value for WORKDIR")
 )
 
-// GetTargetTable returns output schema.table name
-func (output *ConfigOutput) GetTargetTable() string {
-	return db.GetQuotedSchemaTable(output.Schema, output.Table)
+// Validate validates ConfigGreenplumOutput
+func (input *ConfigGreenplumInput) Validate() error {
+	if input.Table == "" && input.Query == "" {
+		return ErrMissingTableOrQuery
+	}
+	return nil
 }
 
-// Validate validates ConfigOutput
-func (output *ConfigOutput) Validate() (err error) {
+func (input *ConfigGreenplumInput) IsCustomQuery() bool {
+	return input.Query != ""
+}
+
+// Validate validates ConfigGreenplumOutput
+func (output *ConfigGreenplumOutput) Validate() (err error) {
 	switch output.Mode {
 	case ModeInsert:
 	case ModeUpdate:
@@ -1014,9 +658,10 @@ func ValidateNode(v reflect.Value, t reflect.StructField) error {
 
 // ConfigCommonContainer contains common configs of all job types
 type ConfigCommonContainer interface {
-	GetInput() *ConfigInput
-	GetOutput() *ConfigOutput
-	GetOutputs() []*ConfigOutput
+	GetForeignInput() *ConfigForeignInput
+	GetGreenplumOutput() *ConfigGreenplumOutput
+	GetGreenplumOutputs() []*ConfigGreenplumOutput
+	GetGreenplumInputs() []*ConfigGreenplumInput
 	GetMetadata() *ConfigMetadata
 	GetSchedule() *ConfigSchedule
 	GetAlert() *ConfigAlert

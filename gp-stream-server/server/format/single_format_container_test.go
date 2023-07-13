@@ -9,7 +9,7 @@ import (
 
 var _ = Describe("single format formatter test", func() {
 	It("SingleFormatContainer with invalid location", func() {
-		format, err := NewSingleFormatContainer(&shared.CSVFormat{},
+		format, err := NewSingleFormatContainer(&shared.CSVSourceDataFormat{},
 			kafkaconfig.DataLocationKeyValue)
 		Expect(format).To(BeNil())
 		Expect(err).To(Equal(errUnknownDataLocation))
@@ -18,7 +18,7 @@ var _ = Describe("single format formatter test", func() {
 	It("SingleFormatContainer selects key", func() {
 		key := []byte("abcde")
 		value := []byte("12345")
-		format, err := NewSingleFormatContainer(&shared.CSVFormat{},
+		format, err := NewSingleFormatContainer(&shared.CSVSourceDataFormat{},
 			kafkaconfig.DataLocationKey)
 		Expect(err).To(BeNil())
 
@@ -33,7 +33,7 @@ var _ = Describe("single format formatter test", func() {
 	It("SingleFormatContainer selects value", func() {
 		key := []byte("abcde")
 		value := []byte("12345")
-		format, err := NewSingleFormatContainer(&shared.CSVFormat{},
+		format, err := NewSingleFormatContainer(&shared.CSVSourceDataFormat{},
 			kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
 

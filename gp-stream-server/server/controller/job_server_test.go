@@ -72,14 +72,14 @@ var _ = Describe("Test list jobs", func() {
 		var err error
 		jm, _ := manager.NewManager()
 		jobServer, _ = NewJobServer(&JobServerOptions{JobManager: jm})
-		config1 := &kafkaconfig.Config{}
-		format := &shared.DelimitedFormat{
+		config1 := &kafkaconfig.ForeignSourceJobConfig{}
+		format := &shared.DelimitedSourceDataFormat{
 			Delimiter: "abc",
 		}
 		Expect(err).To(BeNil())
 		config1.Input.Value = format
 		config1.Source.Topic = "topic1"
-		config1.Output = &shared.ConfigOutput{
+		config1.Output = &shared.ConfigGreenplumOutput{
 			Table: "fake_table",
 		}
 		jobOption1 := &kafkaload.JobOptions{
@@ -92,10 +92,10 @@ var _ = Describe("Test list jobs", func() {
 		_, err = jobServer.jm.Upsert(j1)
 		Expect(err).To(BeNil())
 
-		config2 := &kafkaconfig.Config{}
+		config2 := &kafkaconfig.ForeignSourceJobConfig{}
 		config2.Input.Value = format
 		config2.Source.Topic = "topic2"
-		config2.Output = &shared.ConfigOutput{
+		config2.Output = &shared.ConfigGreenplumOutput{
 			Table: "fake_table2",
 		}
 		jobOption2 := &kafkaload.JobOptions{
@@ -301,7 +301,7 @@ var _ = Describe("Test new jobs", func() {
 			config, err := parse.OmniParseToJobConfig(content)
 			Expect(err).To(BeNil())
 			s := &JobServer{}
-			job, err := s.newRabbitMQJob(name, config)
+			job, err := s.newForeignSourceRabbitMQJob(name, config)
 			Expect(err).To(BeNil())
 
 			materializeToRabbitMQJob(job)
@@ -532,7 +532,7 @@ func TestNewS3AndListJob(t *testing.T) {
 	rc, ok := parse.OmniParseToS3(content)
 	assert.True(t, ok)
 	s := &JobServer{}
-	job, err := s.newS3Job(name, rc, content)
+	job, err := s.newForeignSourceS3Job(name, rc, content)
 	assert.NoError(t, err)
 	assert.Equal(t, name, job.GetInfo().Name)
 	//List Job
@@ -565,7 +565,7 @@ func TestNewRabbitMQJob(t *testing.T) {
 		config, err := parse.OmniParseToJobConfig(content)
 		assert.Nil(t, err)
 		s := &JobServer{}
-		job, err := s.newRabbitMQJob(name, config)
+		job, err := s.newForeignSourceRabbitMQJob(name, config)
 		assert.NoError(t, err)
 		assert.Equal(t, name, job.GetInfo().Name)
 		assert.Equal(t, gpss.JobTypeRabbitMQ, job.GetInfo().Type)

@@ -19,7 +19,7 @@ var _ = Describe("kafka load end to end test for kafka config", func() {
 			configFileNameV1     = configFileNamePrefix + "V1.yml"
 			configFileNameV2     = configFileNamePrefix + "V2.yml"
 			content              string
-			config               *Config
+			config               *ForeignSourceJobConfig
 		)
 		BeforeEach(func() {
 			AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_int;")

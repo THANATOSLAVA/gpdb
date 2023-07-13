@@ -58,14 +58,14 @@ var _ = Describe("gpsscli start job tests with --all option", func() {
 		job1Config, err := jobconfig.ParseConfig(job1ConfigFile)
 		Expect(err).To(BeNil())
 
-		job1Source := job1Config.Kafka.Source
+		job1Source := job1Config.ForeignSourceKafka.Source
 		testutil.WriteToTopic([]string{"1"}, job1Source.Brokers, job1Source.Topic, 0, 0, true)
 
 		job2ConfigFile := testutil.GetTestDataPath("simple_correct_2.yml")
 		job2Config, err := jobconfig.ParseConfig(job2ConfigFile)
 		Expect(err).To(BeNil())
 
-		job2Source := job2Config.Kafka.Source
+		job2Source := job2Config.ForeignSourceKafka.Source
 		testutil.WriteToTopic([]string{"2"}, job2Source.Brokers, job2Source.Topic, 0, 0, true)
 
 		job1Id := submitJob(ctx, job1ConfigFile, "")

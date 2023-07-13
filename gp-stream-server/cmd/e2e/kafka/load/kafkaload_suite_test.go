@@ -72,7 +72,7 @@ var _ = AfterEach(func() {
 })
 
 var _ = Describe("kafkaload end to end integration tests", func() {
-	Describe("Kafka transaction", func() {
+	Describe("ForeignSourceKafka transaction", func() {
 		BeforeEach(func() {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
@@ -92,8 +92,8 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			jc, err := parse.OmniParseToJobConfig(configData)
 			Expect(err).To(BeNil())
-			Expect(jc.Kafka).NotTo(BeNil())
-			historyTable := jc.Kafka.NewDefaultHistoryTableProvider().GetHistoryTable()
+			Expect(jc.ForeignSourceKafka).NotTo(BeNil())
+			historyTable := jc.ForeignSourceKafka.NewDefaultHistoryTableProvider().GetHistoryTable()
 			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(Succeed())
 			result := make([]int, 0)
@@ -279,8 +279,8 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			jc, err := parse.OmniParseToJobConfig(configData)
 			Expect(err).To(BeNil())
-			Expect(jc.Kafka).NotTo(BeNil())
-			historyTable := jc.Kafka.NewDefaultHistoryTableProvider().GetHistoryTable()
+			Expect(jc.ForeignSourceKafka).NotTo(BeNil())
+			historyTable := jc.ForeignSourceKafka.NewDefaultHistoryTableProvider().GetHistoryTable()
 			offsets := make([]int64, 0)
 			err = testdb.Select(&offsets, "SELECT endoffset - beginoffset from "+historyTable+" order by starttime")
 			Expect(err).To(BeNil())
@@ -306,7 +306,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_value_meta.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -361,7 +361,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath(file)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -425,7 +425,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_merge_meta_with_timestamp.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -479,7 +479,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_insert_meta_with_timestamp.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -529,12 +529,12 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		table.DescribeTable("exceed error limit, fail immediately, no error redirect", func(filename string) {
 			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
-			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+			backup := ext.GetBackupTableName(conf.ForeignSourceKafka.GetConfigKey())
 
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
 
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			source := &config.Source
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
@@ -561,12 +561,12 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		table.DescribeTable("good json data with expression error, redirect to backup table", func(filename string) {
 			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
-			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+			backup := ext.GetBackupTableName(conf.ForeignSourceKafka.GetConfigKey())
 
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
 
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -576,7 +576,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
-			bad := int(conf.Kafka.Commit.MaxRow)
+			bad := int(conf.ForeignSourceKafka.Commit.MaxRow)
 			good := numLines*numPartitions - bad
 			// The first batch will fail and be redirect to backup table.
 			// After the first batch data load as normal.
@@ -615,11 +615,11 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		table.DescribeTable("within error limit, has expression error, redirect valid json to backup table", func(filename string) {
 			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
-			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+			backup := ext.GetBackupTableName(conf.ForeignSourceKafka.GetConfigKey())
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
 
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numBadLines := 5
 			numLines := 1000
 			numPartitions := 3
@@ -630,7 +630,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
-			bad := int(conf.Kafka.Commit.MaxRow) - numBadLines
+			bad := int(conf.ForeignSourceKafka.Commit.MaxRow) - numBadLines
 			good := numLines*numPartitions - bad
 			// The first batch will fail and be redirect to backup table.
 			// After the first batch data load as normal.
@@ -668,12 +668,12 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		table.DescribeTable("within error limit, has expression error, redirect valid json to backup table, auto recovery", func(filename string) {
 			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
-			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+			backup := ext.GetBackupTableName(conf.ForeignSourceKafka.GetConfigKey())
 
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
 
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numBadLines := 5
 			numLines := 1000
 			numPartitions := 3
@@ -727,12 +727,12 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		It("within error limit, has expression error, redirect all batch first load, recover second load", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_merge_error_redirect.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
-			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+			backup := ext.GetBackupTableName(conf.ForeignSourceKafka.GetConfigKey())
 
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
 
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numBadLines := 5
 			numLines := 1000
 			numPartitions := 3
@@ -782,11 +782,11 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
 
-			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+			backup := ext.GetBackupTableName(conf.ForeignSourceKafka.GetConfigKey())
 
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
 
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			source := &config.Source
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
@@ -802,12 +802,12 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		table.DescribeTable("within error limit, has expression error, redirect valid json to backup table, auto recovery failed", func(filename string) {
 			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
-			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+			backup := ext.GetBackupTableName(conf.ForeignSourceKafka.GetConfigKey())
 
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
 
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numBadLines := 5
 			numLines := 1000
 			numPartitions := 3
@@ -856,7 +856,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath(file)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			parts := config.Source.GetPartitions()
 			numLines := 1000
 			numPartitions := 3
@@ -909,7 +909,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 
 			configFile := testutil.GetTestDataPath("end2end_kafka_partial_load_range.yml")
 			config, _ := parse.OmniParseFileToJobConfig(configFile, nil)
-			source := &config.Kafka.Source
+			source := &config.ForeignSourceKafka.Source
 			// truncate topic and get partition offset
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 			var test3Offset [3]int64
@@ -982,7 +982,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_value_meta_custom.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1035,7 +1035,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_value_meta_custom.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1108,7 +1108,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_custom.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1144,7 +1144,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_value_only_custom.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1205,7 +1205,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_value_meta_fixedwidth.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1235,7 +1235,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_value_meta_fixedwidth_GBK.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1273,7 +1273,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_fixedwidth.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1311,7 +1311,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_fixedwidth_GBK.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1350,7 +1350,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_fixedwidth.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1388,7 +1388,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_fixedwidth_GBK.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1427,7 +1427,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_fixedwidth.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1475,7 +1475,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_fixedwidth_GBK.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1526,7 +1526,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_fixedwidth.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1564,7 +1564,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_fixedwidth_GBK.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1603,7 +1603,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_value_only_fixedwidth.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1641,7 +1641,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_value_only_fixedwidth_GBK.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1683,7 +1683,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_value_only_fixedwidth.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1721,7 +1721,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_value_only_fixedwidth_GBK.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1760,7 +1760,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_value_only_fixedwidth.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1808,7 +1808,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_value_only_fixedwidth_GBK.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -1860,7 +1860,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		configFile := testutil.GetTestDataPath("end2end_kafka_value_only_fixedwidth.yml")
 		conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 		Expect(err).To(BeNil())
-		config := conf.Kafka
+		config := conf.ForeignSourceKafka
 		numLines := 1000
 		numPartitions := 3
 		source := &config.Source
@@ -1898,7 +1898,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		configFile := testutil.GetTestDataPath("end2end_kafka_value_only_fixedwidth_GBK.yml")
 		conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 		Expect(err).To(BeNil())
-		config := conf.Kafka
+		config := conf.ForeignSourceKafka
 		numLines := 1000
 		numPartitions := 3
 		source := &config.Source
@@ -1940,7 +1940,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		configFile := testutil.GetTestDataPath("end2end_kafka_value_only_fixedwidth_with_tasks.yml")
 		conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 		Expect(err).To(BeNil())
-		config := conf.Kafka
+		config := conf.ForeignSourceKafka
 		numLines := 1000
 		numPartitions := 3
 		source := &config.Source
@@ -2003,7 +2003,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_value_meta_test1.yml")
 			config, _ := parse.OmniParseFileToJobConfig(configFile, nil)
-			source := &config.Kafka.Source
+			source := &config.ForeignSourceKafka.Source
 			// truncate topic test1 and get partition offset
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			testOffset := tutil.GetPartitionOffset(source.Brokers, source.Topic, 0)
@@ -2069,7 +2069,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		It("idle batch stop", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_idle_batch.yml")
 			config, _ := parse.OmniParseFileToJobConfig(configFile, nil)
-			source := &config.Kafka.Source
+			source := &config.ForeignSourceKafka.Source
 			// truncate topic test1 and get partition offset
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			id := "testjob"
@@ -2090,7 +2090,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(string(got)).To(MatchRegexp(id + ".*JOB_SUCCESS"))
 
 			count := make([]int, 0)
-			historyTable := config.Kafka.NewDefaultHistoryTableProvider().GetHistoryTable()
+			historyTable := config.ForeignSourceKafka.NewDefaultHistoryTableProvider().GetHistoryTable()
 			err = testdb.Select(&count, "SELECT count(*) from "+historyTable)
 			Expect(err).To(BeNil())
 			// Job stops after idle duration expires, we should see no history records
@@ -2100,7 +2100,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		It("alter table during lazy init", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_idle_batch_infinite.yml")
 			config, _ := parse.OmniParseFileToJobConfig(configFile, nil)
-			source := &config.Kafka.Source
+			source := &config.ForeignSourceKafka.Source
 			// truncate topic test1 and get partition offset
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			id := "testjob"
@@ -2139,7 +2139,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(timeout).To(BeFalse(), "alter table timeout")
 
 			count := make([]int, 0)
-			historyTable := config.Kafka.NewDefaultHistoryTableProvider().GetHistoryTable()
+			historyTable := config.ForeignSourceKafka.NewDefaultHistoryTableProvider().GetHistoryTable()
 			err = testdb.Select(&count, "SELECT count(*) from "+historyTable)
 			Expect(err).To(BeNil())
 			// we should see no history records due to lazy load.
@@ -2157,7 +2157,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath(file)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			gapLines := 100
 			numLines := 1000
 			numPartitions := 3
@@ -2225,7 +2225,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
 
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			source := &config.Source
 			testutil.WriteToTopic(records, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, true)
 
@@ -2258,7 +2258,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
 
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			source := &config.Source
 			testutil.WriteToTopic(records, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, true)
 
@@ -2291,7 +2291,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
 
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			source := &config.Source
 			testutil.WriteToTopic(records, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, true)
 
@@ -2325,7 +2325,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
 
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			source := &config.Source
 			testutil.WriteToTopic(records, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, true)
 
@@ -2359,7 +2359,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
 
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			source := &config.Source
 			testutil.WriteToTopic(records, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, true)
 
@@ -2385,7 +2385,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_csv_with_encoding.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -2422,7 +2422,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_value_only_csv_with_encoding.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -2458,7 +2458,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_key_only_csv_with_mismatch_encoding.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -2487,7 +2487,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_value_only_csv_with_mismatch_encoding.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -2524,7 +2524,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
 			defer canl()
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			source := &config.Source
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			jobID1 := "WithSkipExplainJob"
@@ -2545,7 +2545,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
 			defer canl()
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			source := &config.Source
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			jobID2 := "WithoutSkipExplainJob"
@@ -2557,7 +2557,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			// start job2
 			flags = testutil.WithArgument(testutil.EmptyFlag(), jobID2)
 			got, _ := testutil.RunCliStart(cliCtx, flags)
-			Expect(string(got)).To(ContainSubstring(`start job: WithoutSkipExplainJob failed, reason: Kafka job failed to prepare: pq: type "ind" does not exist`))
+			Expect(string(got)).To(ContainSubstring(`start job: WithoutSkipExplainJob failed, reason: ForeignSourceKafka job failed to prepare: pq: type "ind" does not exist`))
 		})
 	})
 
@@ -2574,7 +2574,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
 			defer canl()
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			source := &config.Source
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			jobID := "PrepareTeardownTask1"
@@ -2693,7 +2693,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_save_and_recover_timestamp_test_true.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+			backup := ext.GetBackupTableName(conf.ForeignSourceKafka.GetConfigKey())
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
 
 			for i := 0; i < numLines; i++ {
@@ -2731,7 +2731,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_save_and_recover_timestamp_test_false.yml")
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			backup := ext.GetBackupTableName(conf.Kafka.GetConfigKey())
+			backup := ext.GetBackupTableName(conf.ForeignSourceKafka.GetConfigKey())
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
 
 			for i := 0; i < numLines; i++ {

@@ -46,7 +46,7 @@ func (t *ThrottleImpl) Put(ctx context.Context, data FlowData) int64 {
 	}
 	select {
 	case t.dataChannel <- data:
-		return int64(len(data.GetData()))
+		return int64(data.RowCount())
 	case <-ctx.Done():
 		return -1
 	}

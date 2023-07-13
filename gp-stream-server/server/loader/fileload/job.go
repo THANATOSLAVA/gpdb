@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/pivotal/gp-stream-server/services"
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"path/filepath"
 	"sync"
 
@@ -41,11 +42,11 @@ type FileJob struct {
 	services.JobLogger
 
 	info              *gpss.JobInfo
-	config            *fileconfig.Config
+	config            *fileconfig.ForeignSourceJobConfig
 	loadengine        engine.LoadEngine
 	dbconn            db.GPDBConnection
 	reader            *FileReader
-	flowManager       flow.FlowManager
+	gpfdistServer     gpfdist.Server
 	serverConfig      *common.Config
 	mu                *sync.Mutex
 	flow              *flow.ChannelFlow
@@ -55,9 +56,9 @@ type FileJob struct {
 
 // JobOptions is the options of a FileJob
 type JobOptions struct {
-	Config       *fileconfig.Config
-	ServerConfig *common.Config
-	FlowManager  flow.FlowManager
+	Config        *fileconfig.ForeignSourceJobConfig
+	ServerConfig  *common.Config
+	GpfdistServer gpfdist.Server
 
 	// job info
 	Name string
@@ -73,7 +74,7 @@ func NewJob(options *JobOptions) (fj *FileJob, err error) {
 	fj = &FileJob{
 		info:              info,
 		config:            options.Config,
-		flowManager:       options.FlowManager,
+		gpfdistServer:     options.GpfdistServer,
 		serverConfig:      options.ServerConfig,
 		mu:                &sync.Mutex{},
 		totalAffectedRows: gpss.UnknownRows,
@@ -120,7 +121,7 @@ func (fj *FileJob) Prepare(ctx context.Context, opt interface{}) (err error) {
 	if useMeta {
 		jobFormat, err = format.NewMultiFormatContainer(nil, config.Input.Content, config.Input.Meta)
 	} else {
-		if _, ok := config.Input.Content.(*shared.CustomFormat); ok {
+		if _, ok := config.Input.Content.(*shared.CustomSourceDataFormat); ok {
 			jobFormat, err = format.NewMultiFormatContainerFromSingleSource(nil, config.Input.Content)
 		} else {
 			jobFormat, err = format.NewSingleFormatContainer(config.Input.Content, 0)
@@ -154,7 +155,7 @@ func (fj *FileJob) Prepare(ctx context.Context, opt interface{}) (err error) {
 	}
 	loadengine := ext.NewExternalTableEngine(conn, engineConfig)
 	loadengine.SetLogger(fj)
-	err = loadengine.InitEngineExecutor(config, jobFormat)
+	err = loadengine.Init(config, jobFormat)
 	if err != nil {
 		return
 	}
@@ -171,7 +172,13 @@ func (fj *FileJob) Prepare(ctx context.Context, opt interface{}) (err error) {
 	if err != nil {
 		return
 	}
-	fj.flowManager.Add(gpfilePrefix, uid, flow)
+
+	// attach read session to serve segment gpfdist read requests
+	sessionKey := fmt.Sprintf("/%s/%s", gpfilePrefix, uid)
+	session := gpfdist.NewReadSession(sessionKey)
+	session.SetLogger(fj)
+	session.SetInput(flow)
+	fj.gpfdistServer.SessionAttach(session)
 
 	filename := config.Source.GetFilePath()
 	command, workdir := config.Source.GetCmd()
@@ -276,7 +283,7 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 	}
 
 	if fj.reader.result != nil {
-		// encount some error while reading or executeing file
+		// encounter some error while reading or executing file
 		// we should break and rollback
 		err = fj.reader.result
 		return
@@ -374,8 +381,7 @@ func (fj *FileJob) PBInfo() (info *api.JobInfo, err error) {
 	if nil != err {
 		return nil, err
 	}
-	t := v3.GetFirstGPDBTarget()
-	t.Password = "" // remove the password
+	v3.ClearGreenplumPassword()
 	yaml, err := v3.Yaml()
 	if err != nil {
 		return nil, err
@@ -398,7 +404,7 @@ func (fj *FileJob) dryRunPrepare(ctx context.Context, opt interface{}) (err erro
 	if useMeta {
 		jobFormat, err = format.NewMultiFormatContainer(nil, config.Input.Content, config.Input.Meta)
 	} else {
-		if _, ok := config.Input.Content.(*shared.CustomFormat); ok {
+		if _, ok := config.Input.Content.(*shared.CustomSourceDataFormat); ok {
 			jobFormat, err = format.NewMultiFormatContainerFromSingleSource(nil, config.Input.Content)
 		} else {
 			jobFormat, err = format.NewSingleFormatContainer(config.Input.Content, 0)
@@ -420,7 +426,7 @@ func (fj *FileJob) dryRunPrepare(ctx context.Context, opt interface{}) (err erro
 	}
 	loadengine := ext.NewExternalTableEngine(fj.dbconn, engineConfig)
 	loadengine.SetLogger(fj)
-	err = loadengine.InitEngineExecutor(config, jobFormat)
+	err = loadengine.Init(config, jobFormat)
 	if err != nil {
 		return
 	}
@@ -522,8 +528,15 @@ func (fj *FileJob) DryRun(req interface{}, stream grpc.ServerStream) (err error)
 	if err != nil {
 		return
 	}
-	fj.flowManager.Add(gpfilePrefix, uid, fj.flow)
-	defer fj.flowManager.Delete(gpfilePrefix, uid)
+
+	// attach read session to serve segment gpfdist read requests
+	sessionKey := fmt.Sprintf("/%s/%s", gpfilePrefix, uid)
+	session := gpfdist.NewReadSession(sessionKey)
+	session.SetLogger(fj)
+	session.SetInput(fj.flow)
+	fj.gpfdistServer.SessionAttach(session)
+	defer fj.gpfdistServer.SessionDetach(sessionKey)
+
 	err1 := fj.dryRunDo(ctx)
 	if err1 != nil {
 		return err1

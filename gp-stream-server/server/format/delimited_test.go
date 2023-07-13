@@ -12,7 +12,7 @@ import (
 
 var _ = Describe("delimited formatter test", func() {
 	It("delimited formatter get format test", func() {
-		format, err := NewFormat(&shared.DelimitedFormat{
+		format, err := NewFormat(&shared.DelimitedSourceDataFormat{
 			Delimiter: "abc",
 		})
 		Expect(err).To(BeNil())
@@ -26,7 +26,7 @@ var _ = Describe("delimited formatter test", func() {
 
 	It("Test delimited formatter FormatData", func() {
 		key := []byte("12345")
-		format, err := NewFormat(&shared.DelimitedFormat{
+		format, err := NewFormat(&shared.DelimitedSourceDataFormat{
 			Delimiter: "abc",
 		})
 		Expect(err).To(BeNil())

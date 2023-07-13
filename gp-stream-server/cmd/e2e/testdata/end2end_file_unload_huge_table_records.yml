@@ -1,0 +1,26 @@
+version: v3
+sources:
+  - gpdb:
+      host: localhost
+      port: 15432
+      user: gpadmin
+      database: testdb
+      work_schema: public
+      queries:
+        - select id,name,age from tbl_file_unload
+targets:
+  - file:
+      url: /tmp/end2end_file_unload_huge_table_records.csv
+      content:
+        csv:
+          columns:
+            - name: id
+              header: ID
+            - name: name
+              header: NAME
+            - name: age
+              header: AGE
+          delimiter: ","
+          quote: "'"
+          newline: LF
+          header: false

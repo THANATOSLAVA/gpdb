@@ -25,7 +25,7 @@ func TestIoworkerChunk(t *testing.T) {
 	assert.NoError(t, err)
 	flow := flow.NewChannel()
 	flow.Open()
-	mfc, err := format.NewSingleFormatContainer(&shared.CSVFormat{}, 0)
+	mfc, err := format.NewSingleFormatContainer(&shared.CSVSourceDataFormat{}, 0)
 	assert.NoError(t, err)
 
 	fr := NewFileReader("id", []string{filename}, mfc, flow, false, "", false)
@@ -63,7 +63,7 @@ func TestGetCsvOptions(t *testing.T) {
 			fmt.Errorf("quote must be single ASCII character, ';;' is not suppoted for csv file")},
 	}
 	for _, c := range cases {
-		mfc, err := format.NewSingleFormatContainer(&shared.CSVFormat{Quote: c.quote, Escape: c.esc, NewLine: c.newline, Header: c.header}, 0)
+		mfc, err := format.NewSingleFormatContainer(&shared.CSVSourceDataFormat{Quote: c.quote, Escape: c.esc, NewLine: c.newline, Header: c.header}, 0)
 		assert.NoError(t, err)
 		flow := flow.NewChannel()
 		fr := NewFileReader("id", []string{"/tmp/gen.csv"}, mfc, flow, false, "", false)
@@ -99,7 +99,7 @@ func TestGetDeliOptions(t *testing.T) {
 			fmt.Errorf("eol:12345678901234567890 is longer than 16 bytes, not supported now")},
 	}
 	for _, c := range cases {
-		mfc, err := format.NewSingleFormatContainer(&shared.DelimitedFormat{Quote: c.quote, Escape: c.esc, EolPrefix: c.eol}, 0)
+		mfc, err := format.NewSingleFormatContainer(&shared.DelimitedSourceDataFormat{Quote: c.quote, Escape: c.esc, EolPrefix: c.eol}, 0)
 		assert.NoError(t, err)
 		flow := flow.NewChannel()
 		fr := NewFileReader("id", []string{"/tmp/gen.csv"}, mfc, flow, false, "", false)

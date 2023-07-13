@@ -34,6 +34,7 @@ type GPDBConnection interface {
 	HasPersistentErrorLogSupport() (bool, error)
 	GetExtTableInfo(schemaName, tableName string) (*ExtTableInfo, error)
 	SetContext(ctx context.Context) error
+	CurrentTempSchema() (string, error)
 }
 
 type ColumnType interface {

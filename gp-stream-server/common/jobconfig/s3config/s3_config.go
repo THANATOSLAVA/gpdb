@@ -10,6 +10,8 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
 
+var _ shared.ConfigCommonContainer = (*Config)(nil)
+
 var (
 	errMissingURL        = errors.New("Missing S3 URL")
 	errMissingInputValue = errors.New("Missing Config.Input.Content")
@@ -186,24 +188,28 @@ func (cfs *ConfigS3Source) GetS3Path() string {
 	return cfs.URL
 }
 
-// GetInput gets ConfigInput, part of ConfigContainer
-func (c *Config) GetInput() *shared.ConfigInput {
-	return &shared.ConfigInput{
+// GetForeignInput gets ConfigInput, part of ConfigContainer
+func (c *Config) GetForeignInput() *shared.ConfigForeignInput {
+	return &shared.ConfigForeignInput{
 		Filter:     c.Input.Filter,
 		Encoding:   c.Input.Encoding,
 		ErrorLimit: c.Input.ErrorLimit,
 	}
 }
 
-// GetOutput gets ConfigOutput, part of ConfigContainer
-func (c *Config) GetOutput() *shared.ConfigOutput {
+// GetGreenplumOutput gets ConfigGreenplumOutput, part of ConfigContainer
+func (c *Config) GetGreenplumOutput() *shared.ConfigGreenplumOutput {
 	return &c.Output
 }
 
-// GetOutputs returns ConfigOutput for s3 config
-func (c *Config) GetOutputs() []*shared.ConfigOutput {
-	outputs := []*shared.ConfigOutput{&c.Output}
+// GetGreenplumOutputs returns ConfigGreenplumOutput for s3 config
+func (c *Config) GetGreenplumOutputs() []*shared.ConfigGreenplumOutput {
+	outputs := []*shared.ConfigGreenplumOutput{&c.Output}
 	return outputs
+}
+
+func (c *Config) GetGreenplumInputs() []*shared.ConfigGreenplumInput {
+	panic("unsupported by foreign source s3 job")
 }
 
 // GetMetadata gets ConfigMetadata, part of ConfigContainer
@@ -234,7 +240,7 @@ type Config struct {
 	DBConnection shared.GreenplumConnection
 	Source       ConfigS3Source
 	Input        ConfigInput
-	Output       shared.ConfigOutput
+	Output       shared.ConfigGreenplumOutput
 	Metadata     shared.ConfigMetadata
 	Schedule     shared.ConfigSchedule
 	Alert        shared.ConfigAlert
@@ -254,7 +260,7 @@ func (c *Config) GetConfigKey() string {
 
 // GetConfigKeyByID returns unique config key by output ID
 func (c *Config) GetConfigKeyByID(id int) string {
-	outputs := c.GetOutputs()
+	outputs := c.GetGreenplumOutputs()
 	if id < 0 || id >= len(outputs) {
 		return ""
 	}

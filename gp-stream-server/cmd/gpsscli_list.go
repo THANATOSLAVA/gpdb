@@ -48,8 +48,8 @@ var listCmd = &cobra.Command{
 			v3, err := parse.OmniParseToV3([]byte(yaml))
 			msg := fmt.Sprintf("parse job: %v yaml failed", jobInfo.Name)
 			checkErrAndLogExit(err, msg)
-			t := v3.GetFirstGPDBTarget()
-			topicOrURL := v3.GetFirstSource().GetTopicOrURL()
+			t := v3.GetEffectiveTarget().Gpdb
+			topicOrURL := v3.GetEffectiveSource().GetTopicOrURL()
 			// TODO: we should uniform a general column name
 			// "topic" is only for kafka, not the job
 			fmt.Printf("%-36s%-36s%-16s%-8d%-16s%-16s%-32s%-16s%-8s\n",

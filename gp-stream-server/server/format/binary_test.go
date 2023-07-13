@@ -13,7 +13,7 @@ import (
 var _ = Describe("binary formatter test", func() {
 	Describe("binary formatter test", func() {
 		It("binary formatter test", func() {
-			format, err := NewFormat(&shared.BinaryFormat{})
+			format, err := NewFormat(&shared.BinarySourceDataFormat{})
 			Expect(err).To(BeNil())
 			Expect(format.GetFormat()).To(Equal("CUSTOM"))
 			Expect(format.GetFormatFunction()).To(Equal("binary_in"))
@@ -23,7 +23,7 @@ var _ = Describe("binary formatter test", func() {
 
 		It("Test binary formatter FormatData", func() {
 			value := []byte("abcde")
-			format, err := NewFormat(&shared.BinaryFormat{})
+			format, err := NewFormat(&shared.BinarySourceDataFormat{})
 			Expect(err).To(BeNil())
 			fpool := NewFPool()
 			fdata, err := format.FormatData(fpool, value)

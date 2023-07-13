@@ -3,6 +3,7 @@ package controller
 import (
 	"bytes"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"strings"
 	"sync"
@@ -42,10 +43,10 @@ type peerInfo struct {
 
 // GpssServer serves the dataapi RPC call
 type GpssServer struct {
-	helper       CheckRequestHelper
-	serverHelper ServerHelper
-	manager      SessionManager
-	flowManager  flow.FlowManager
+	helper        CheckRequestHelper
+	serverHelper  ServerHelper
+	manager       SessionManager
+	gpfdistServer gpfdist.Server
 
 	GpssPrefix string
 
@@ -55,14 +56,14 @@ type GpssServer struct {
 }
 
 // NewGpssServer creates a GpssServer instance
-func NewGpssServer(flowManager flow.FlowManager, config *common.Config) *GpssServer {
+func NewGpssServer(gpfdistServer gpfdist.Server, config *common.Config) *GpssServer {
 	return &GpssServer{
-		helper:       NewCheckRequestHelper(),
-		serverHelper: NewServerHelper(),
-		manager:      NewSessionManager(),
-		GpssPrefix:   "gpss",
-		config:       config,
-		flowManager:  flowManager,
+		helper:        NewCheckRequestHelper(),
+		serverHelper:  NewServerHelper(),
+		manager:       NewSessionManager(),
+		GpssPrefix:    "gpss",
+		config:        config,
+		gpfdistServer: gpfdistServer,
 	}
 }
 
@@ -148,7 +149,7 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 	task := session.task
 
 	gpss.Glogger.Debugf("session:%s start to init engine executor", request.Session.ID)
-	err = task.loadEngine.InitEngineExecutor(config, dataFormat)
+	err = task.loadEngine.Init(config, dataFormat)
 	if err != nil {
 		gpss.Glogger.Errorf("session:%s init engine executor error:%v", request.Session.ID, err)
 		return nil, status.Error(codes.Internal, err.Error())
@@ -173,7 +174,11 @@ func (s *GpssServer) Open(ctx context.Context, request *api.OpenRequest) (*proto
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	s.flowManager.Add(s.GpssPrefix, uid, task.dataFlow)
+
+	gpfdistSessionKey := fmt.Sprintf("/%s/%s", s.GpssPrefix, uid)
+	gpfdistSession := gpfdist.NewReadSession(gpfdistSessionKey)
+	gpfdistSession.SetInput(task.dataFlow)
+	s.gpfdistServer.SessionAttach(gpfdistSession)
 
 	preSQL := request.GetPreSQL()
 	task.postSQL = request.GetPostSQL()
@@ -294,7 +299,9 @@ func (s *GpssServer) Close(ctx context.Context, request *api.CloseRequest) (*api
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	s.flowManager.Delete(s.GpssPrefix, extTable)
+
+	sessionKey := fmt.Sprintf("/%s/%s", s.GpssPrefix, extTable)
+	s.gpfdistServer.SessionDetach(sessionKey)
 
 	stats := &api.TransferStats{}
 

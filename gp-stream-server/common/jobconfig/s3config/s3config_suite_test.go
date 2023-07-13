@@ -57,17 +57,17 @@ var _ = Describe("config test", func() {
 		Expect(config.DBConnection.Host).To(Equal("localhost"))
 		Expect(config.DBConnection.Port).To(Equal(6000))
 		Expect(config.Source.URL).To(Equal("s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/regress/small17/data0000 config=/home/zhaorui/workspace/6_greenplum/gpdb/gpcloud.conf"))
-		_, suc := config.Input.Content.(*shared.CSVFormat)
+		_, suc := config.Input.Content.(*shared.CSVSourceDataFormat)
 		Expect(suc).To(BeTrue())
-		input := config.GetInput()
+		input := config.GetForeignInput()
 		Expect(config.Input.Content.GetColumns()).NotTo(BeNil())
 		Expect(input.ErrorLimit).To(Equal(shared.ErrorLimit("25")))
 		Expect(config.Output.Table).To(Equal("s3_target"))
 
 		//Use default value
-		Expect(config.GetOutput().Schema).To(Equal("public"))
-		Expect(len(config.GetOutput().Mapping)).To(Equal(0))
-		Expect(len(config.GetOutputs()[0].Mapping)).To(Equal(0))
+		Expect(config.GetGreenplumOutput().Schema).To(Equal("public"))
+		Expect(len(config.GetGreenplumOutput().Mapping)).To(Equal(0))
+		Expect(len(config.GetGreenplumOutputs()[0].Mapping)).To(Equal(0))
 		Expect(config.GetMetadata().Schema).To(Equal("public"))
 		Expect(config.GetPrepareStatement()).To(Equal(""))
 		Expect(config.GetTeardownStatement()).To(Equal(""))
@@ -98,7 +98,7 @@ var _ = Describe("config test", func() {
 		data := readTestConfig("config_test_simple_correct_with_delimiter_option.yml")
 		config, re := parse.OmniParseToS3(data)
 		Expect(re).To(BeTrue())
-		v, ok := config.Input.Content.(*shared.CSVFormat)
+		v, ok := config.Input.Content.(*shared.CSVSourceDataFormat)
 		Expect(ok).To(BeTrue())
 		Expect(v.Delimiter).To(Equal(` `))
 	})
@@ -116,7 +116,7 @@ var _ = Describe("config test", func() {
 		data := readTestConfig("config_test_simple_correct.yml")
 		config, ok := parse.OmniParseToS3(data)
 		Expect(ok).To(BeTrue())
-		got := config.GetInput().ErrorLimit
+		got := config.GetForeignInput().ErrorLimit
 		Expect(got).To(BeEquivalentTo("25"))
 		Expect(got).To(Equal(shared.ErrorLimit("25")))
 	})
@@ -125,7 +125,7 @@ var _ = Describe("config test", func() {
 		data := readTestConfig("config_test_simple_correct.yml")
 		config, ok := parse.OmniParseToS3(data)
 		Expect(ok).To(BeTrue())
-		got := config.GetInput().Filter
+		got := config.GetForeignInput().Filter
 		Expect(got).To(Equal("test_filter"))
 	})
 

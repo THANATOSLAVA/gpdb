@@ -717,4 +717,22 @@ var _ = Describe("GPDB operation test suite unit test", func() {
 		Expect(err.Error()).To(Equal("failed to connect to gpdb: timeout, host:127.0.0.1 port:6000"))
 		Expect(closed).To(BeTrue())
 	})
+
+	table.DescribeTable("test FormatColumnsToString", func(columns []db.ColumnType, resultWithoutType, resultWithType string) {
+		result := db.FormatColumnsToString(columns, false)
+		Expect(result).To(Equal(resultWithoutType))
+		result = db.FormatColumnsToString(columns, true)
+		Expect(result).To(Equal(resultWithType))
+	},
+		table.Entry("nil columns", nil, "", ""),
+		table.Entry("empty columns", []db.ColumnType{}, "", ""),
+		table.Entry("one column", []db.ColumnType{
+			db.ColumnAttribute{Type: "int", ColumnName: "a"}}, "a", "a int"),
+		table.Entry("multi columns",
+			[]db.ColumnType{
+				db.ColumnAttribute{Type: "int", ColumnName: "a"},
+				db.ColumnAttribute{Type: "string", ColumnName: "b"},
+			},
+			"a,b", "a int,b string"),
+	)
 })

@@ -157,6 +157,21 @@ func (mr *MockGPDBConnectionMockRecorder) CreateTable(tableName, colDesc interfa
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateTable", reflect.TypeOf((*MockGPDBConnection)(nil).CreateTable), tableName, colDesc)
 }
 
+// CurrentTempSchema mocks base method.
+func (m *MockGPDBConnection) CurrentTempSchema() (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CurrentTempSchema")
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CurrentTempSchema indicates an expected call of CurrentTempSchema.
+func (mr *MockGPDBConnectionMockRecorder) CurrentTempSchema() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CurrentTempSchema", reflect.TypeOf((*MockGPDBConnection)(nil).CurrentTempSchema))
+}
+
 // DescribeTable mocks base method.
 func (m *MockGPDBConnection) DescribeTable(schemaName, tableName string) ([]db.ColumnType, error) {
 	m.ctrl.T.Helper()

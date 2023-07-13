@@ -156,17 +156,17 @@ var _ = Describe("common test", func() {
 			User:     "gpss",
 			Password: "gpsspass",
 		}
-		task := rabbitmqconfig.ConfigTask{
+		task := shared.ConfigTask{
 			PrepareSQL:    "prepare",
 			TeardownSQL:   "teardown",
 			BatchSQL:      "batch",
 			BatchInterval: 1,
 		}
-		commit := rabbitmqconfig.ConfigRabbitmqCommit{
+		commit := shared.ConfigCommit{
 			MaxRow:   100,
 			Interval: 500,
 		}
-		jobConfig := &rabbitmqconfig.Config{
+		jobConfig := &rabbitmqconfig.ForeignSourceJobConfig{
 			DBConnection: connection,
 			Properties:   properties,
 			Task:         task,

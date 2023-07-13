@@ -13,15 +13,12 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
-	"github.com/pkg/errors"
 )
 
 const (
-	MAM_EXTERNAL_TABLE_NAME_LENGTH = 63
-)
-
-var (
-	errMissingSourceSchema = errors.New("Missing source schema in GpfdistExtTableDesc")
+	MaxExternalTableNameLength = 63
+	protocolGpfdist            = "gpfdist"
+	protocolGpfdists           = "gpfdists"
 )
 
 // ExternalTableConfig contains config information for external table.
@@ -39,34 +36,115 @@ type ExternalTableConfig struct {
 
 // GetLocation returns the position of the external table
 func (extTableConfig ExternalTableConfig) GetLocation(dstQuotedTable string) string {
-	var location string
-	s3url := extTableConfig.S3URL
-	if s3url != "" {
+	if s3url := extTableConfig.S3URL; s3url != "" {
 		if strings.Contains(s3url, "config_server=") {
-			location = fmt.Sprintf("%s%s", s3url, url.QueryEscape(dstQuotedTable))
+			return fmt.Sprintf("%s%s", s3url, url.QueryEscape(dstQuotedTable))
 		} else {
-			location = s3url
+			return s3url
 		}
 	} else {
-		gpfdistPrefix := "gpfdist"
+		var protocol string
 		if extTableConfig.GpfdistEncrypt {
-			gpfdistPrefix = "gpfdists"
+			protocol = protocolGpfdists
+		} else {
+			protocol = protocolGpfdist
 		}
-		location = fmt.Sprintf("%s://%s/%s/%s", gpfdistPrefix, extTableConfig.GpfdistAddress, extTableConfig.Prefix, url.QueryEscape(dstQuotedTable))
+		return fmt.Sprintf("%s://%s/%s/%s", protocol, extTableConfig.GpfdistAddress, extTableConfig.Prefix, url.QueryEscape(dstQuotedTable))
 	}
-	return location
 }
 
 // GpfdistExtTableDesc contains all the fields for creating an external table
 type GpfdistExtTableDesc struct {
-	SourceSchema     string
-	SourceTable      string
-	DestSchema       string
-	DestTable        string
-	TableElementList string
-	Format           string
-	Option           string
-	Config           ExternalTableConfig
+	writable     bool
+	SourceSchema string
+	SourceTable  string
+	DestSchema   string
+	DestTable    string
+	columns      []shared.Column
+	Format       string
+	Option       string
+	Config       ExternalTableConfig
+}
+
+func (desc *GpfdistExtTableDesc) GetWritable() bool {
+	return desc.writable
+}
+
+func (desc *GpfdistExtTableDesc) SetWritable(writable bool) *GpfdistExtTableDesc {
+	desc.writable = writable
+	return desc
+}
+
+func (desc *GpfdistExtTableDesc) GetSourceSchema() string {
+	return desc.SourceSchema
+}
+
+func (desc *GpfdistExtTableDesc) SetSourceSchema(sourceSchema string) *GpfdistExtTableDesc {
+	desc.SourceSchema = sourceSchema
+	return desc
+}
+
+func (desc *GpfdistExtTableDesc) GetSourceTable() string {
+	return desc.SourceTable
+}
+
+func (desc *GpfdistExtTableDesc) SetSourceTable(sourceTable string) *GpfdistExtTableDesc {
+	desc.SourceTable = sourceTable
+	return desc
+}
+
+func (desc *GpfdistExtTableDesc) GetDestSchema() string {
+	return desc.DestSchema
+}
+
+func (desc *GpfdistExtTableDesc) SetDestSchema(destSchema string) *GpfdistExtTableDesc {
+	desc.DestSchema = destSchema
+	return desc
+}
+
+func (desc *GpfdistExtTableDesc) GetDestTable() string {
+	return desc.DestTable
+}
+
+func (desc *GpfdistExtTableDesc) SetDestTable(destTable string) *GpfdistExtTableDesc {
+	desc.DestTable = destTable
+	return desc
+}
+
+func (desc *GpfdistExtTableDesc) GetColumns() []shared.Column {
+	return desc.columns
+}
+
+func (desc *GpfdistExtTableDesc) SetColumns(columns []shared.Column) *GpfdistExtTableDesc {
+	desc.columns = columns
+	return desc
+}
+
+func (desc *GpfdistExtTableDesc) GetFormat() string {
+	return desc.Format
+}
+
+func (desc *GpfdistExtTableDesc) SetFormat(format string) *GpfdistExtTableDesc {
+	desc.Format = format
+	return desc
+}
+
+func (desc *GpfdistExtTableDesc) GetOption() string {
+	return desc.Option
+}
+
+func (desc *GpfdistExtTableDesc) SetOption(option string) *GpfdistExtTableDesc {
+	desc.Option = option
+	return desc
+}
+
+func (desc *GpfdistExtTableDesc) GetConfig() ExternalTableConfig {
+	return desc.Config
+}
+
+func (desc *GpfdistExtTableDesc) SetConfig(config ExternalTableConfig) *GpfdistExtTableDesc {
+	desc.Config = config
+	return desc
 }
 
 type GpfdistExtTable struct {
@@ -85,28 +163,31 @@ type ExtTableErrLog struct {
 	ErrMsg    string
 }
 
-func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash() string {
+func (desc *GpfdistExtTableDesc) CalculateTableNameHash() string {
 	// Determine dest table name
 	hasher := md5.New()
-	extTableConfig := extTableDesc.Config
+	extTableConfig := desc.Config
 
 	// Never fails
+	if desc.writable {
+		_, _ = hasher.Write([]byte("writable"))
+	}
 	_, _ = hasher.Write([]byte(extTableConfig.GpfdistAddress))
-	_, _ = hasher.Write([]byte(extTableDesc.SourceSchema))
-	_, _ = hasher.Write([]byte(extTableDesc.SourceTable))
-	_, _ = hasher.Write([]byte(extTableDesc.DestSchema))
+	_, _ = hasher.Write([]byte(desc.SourceSchema))
+	_, _ = hasher.Write([]byte(desc.SourceTable))
+	_, _ = hasher.Write([]byte(desc.DestSchema))
 	if extTableConfig.GpfdistEncrypt {
 		_, _ = hasher.Write([]byte("encrypted"))
 	}
 
-	if extTableDesc.TableElementList != "" {
-		_, _ = hasher.Write([]byte(extTableDesc.TableElementList))
+	if l := shared.FormatColumnsToString(desc.columns); l != "" {
+		_, _ = hasher.Write([]byte(l))
 	}
 
-	_, _ = hasher.Write([]byte(extTableDesc.Format))
+	_, _ = hasher.Write([]byte(desc.Format))
 
-	if extTableDesc.Option != "" {
-		_, _ = hasher.Write([]byte(extTableDesc.Option))
+	if desc.Option != "" {
+		_, _ = hasher.Write([]byte(desc.Option))
 	}
 	if extTableConfig.JobKey != "" {
 		_, _ = hasher.Write([]byte(extTableConfig.JobKey))
@@ -127,83 +208,68 @@ func (extTableDesc *GpfdistExtTableDesc) CalculateTableNameHash() string {
 
 // DecideDestSchemaAndTable checks the members of GpfdistExtTableDesc and fills the schema
 // and table name of the external table. It will return an error when sourceSchema is missing.
-func (extTableDesc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema string, random bool) (err error) {
-	if extTableDesc.SourceSchema == "" {
-		return errMissingSourceSchema
-	}
-
+func (desc *GpfdistExtTableDesc) DecideDestSchemaAndTable(stagingSchema string, random bool) (err error) {
 	// Use staging schema as dest schema by default
 	if stagingSchema != "" {
-		extTableDesc.DestSchema = stagingSchema
-	} else if extTableDesc.DestSchema == "" {
-		extTableDesc.DestSchema = extTableDesc.SourceSchema
+		desc.DestSchema = stagingSchema
+	} else if desc.DestSchema == "" {
+		desc.DestSchema = desc.SourceSchema
 	}
 
-	hash := extTableDesc.CalculateTableNameHash()
-
-	if random && extTableDesc.Config.JobInfo != nil {
-		jobName := extTableDesc.Config.JobInfo.GetInfo().Name
-		extTableDesc.DestTable = extTableDesc.Config.Prefix + "ext_" + jobName
-		if len(extTableDesc.DestTable) > MAM_EXTERNAL_TABLE_NAME_LENGTH {
-			extTableDesc.DestTable = extTableDesc.DestTable[:MAM_EXTERNAL_TABLE_NAME_LENGTH]
+	if random && desc.Config.JobInfo != nil {
+		jobName := desc.Config.JobInfo.GetInfo().Name
+		desc.DestTable = desc.Config.Prefix + "ext_" + jobName
+		if len(desc.DestTable) > MaxExternalTableNameLength {
+			desc.DestTable = desc.DestTable[:MaxExternalTableNameLength]
 		}
 		return
 	}
 
-	extTableDesc.DestTable = extTableDesc.Config.Prefix + "ext_" + hash
+	hash := desc.CalculateTableNameHash()
+	desc.DestTable = desc.Config.Prefix + "ext_" + hash
 	return
 }
 
 // CreateExtTable creates the described external table if it doesn't exist.
-func CreateExtTable(ctx context.Context, extTableDesc *GpfdistExtTableDesc, conn db.GPDBConnection, reuse bool) (*GpfdistExtTable, error) {
+func CreateExtTable(ctx context.Context, desc *GpfdistExtTableDesc, conn db.GPDBConnection, reuse bool) (*GpfdistExtTable, error) {
 	var err error
-	extTable := GpfdistExtTable{Desc: extTableDesc}
-	dstQuotedTable := db.GetQuotedSchemaTable(extTableDesc.DestSchema, extTableDesc.DestTable)
-	dstTableExpression := db.NewTableExpression(extTableDesc.DestSchema, extTableDesc.DestTable)
-	extTable.QuotedTableName = dstQuotedTable
+	externalTable := GpfdistExtTable{Desc: desc}
+	dstQuotedTable := db.GetQuotedSchemaTable(desc.DestSchema, desc.DestTable)
+	dstTableExpression := db.NewTableExpression(desc.DestSchema, desc.DestTable)
+	externalTable.QuotedTableName = dstQuotedTable
 
 	// Try to enable the persistent log only if reuse is false.
 	// If reuse is true, keep the original behaviour for UX reasons.
 	if reuse {
-		extTable.PersistentLog = false
+		externalTable.PersistentLog = false
 	} else {
-		extTable.PersistentLog, err = conn.HasPersistentErrorLogSupport()
-		if err != nil {
+		if externalTable.PersistentLog, err = conn.HasPersistentErrorLogSupport(); err != nil {
 			return nil, err
 		}
 	}
 
-	extTableConfig := extTableDesc.Config
-	errorLimit, err := shared.NewErrorLimit(extTableConfig.ErrorLimit)
-	if err != nil {
-		return nil, err
-	}
-	errCount, errPercent, err := errorLimit.Get()
-	if err != nil {
-		return nil, err
-	}
+	extTableConfig := desc.Config
 	if reuse {
 		// Theoretically when the reuse is true, the volatile error log will always be used. This piece
 		// of checking code was added at the time we decided to use persistent for both cases. it looks
 		// good and I quite like it. So keep it here in case user changes the error log type manually.
 		var info *db.ExtTableInfo
-		info, err = conn.GetExtTableInfo(extTableDesc.DestSchema, extTableDesc.DestTable)
-		if err != nil {
+		if info, err = conn.GetExtTableInfo(desc.DestSchema, desc.DestTable); err != nil {
 			err = util.ErrWrapf(err, "failed to check existence of table: %s", dstQuotedTable)
 			return nil, err
 		}
 		if info != nil {
 			switch info.LogErrors {
 			case db.ErrorLogPersistent:
-				extTable.PersistentLog = true
+				externalTable.PersistentLog = true
 			case db.ErrorLogDisable:
 				services.ContextEffectiveLogger(ctx).Infof("Error log was not enabled for external table %s", dstQuotedTable)
 				fallthrough
 			default:
-				extTable.PersistentLog = false
+				externalTable.PersistentLog = false
 			}
 			services.ContextEffectiveLogger(ctx).Infof("External table %s already exist, reuse.", dstQuotedTable)
-			return &extTable, nil
+			return &externalTable, nil
 		}
 	} else {
 		//if Reuse is false, will drop the existing external table and create a new one
@@ -213,37 +279,40 @@ func CreateExtTable(ctx context.Context, extTableDesc *GpfdistExtTableDesc, conn
 		}
 	}
 
-	like := db.NewTableExpression(extTableDesc.SourceSchema, extTableDesc.SourceTable)
-	tableElementList := ""
-	if extTableDesc.TableElementList != "" {
-		tableElementList = extTableDesc.TableElementList
-		like = nil
+	q := db.NewCreateExternalTableQuery()
+	q.SetWritable(desc.GetWritable())
+	q.SetTable(dstTableExpression)
+	if columnCount := len(desc.columns); columnCount == 0 || shared.IgnoredColumnCount(desc.columns) == columnCount {
+		// there's no columns or all columns are ignored, so we use "like" here
+		q.SetLike(db.NewTableExpression(desc.SourceSchema, desc.SourceTable))
+	} else {
+		q.SetColumns(desc.columns)
 	}
-	q := db.NewCreateExternalTableQuery(dstTableExpression, like, tableElementList, extTableConfig.GetLocation(dstQuotedTable),
-		extTableDesc.Format, extTableDesc.Option, extTableConfig.Encoding, extTable.PersistentLog, errCount, errPercent)
+	q.SetLocation(extTableConfig.GetLocation(dstQuotedTable))
+	q.SetFormat(desc.Format)
+	q.SetOption(desc.Option)
+	q.SetEncoding(extTableConfig.Encoding)
+	q.SetPersistentLog(externalTable.PersistentLog)
+
+	// set error count and error limit
+	errorLimit, err := shared.NewErrorLimit(extTableConfig.ErrorLimit)
+	if err != nil {
+		return nil, err
+	}
+	if errCount, errPercent, err := errorLimit.Get(); err != nil {
+		return nil, err
+	} else {
+		q.SetErrCount(errCount)
+		q.SetErrPercent(errPercent)
+	}
+
 	if _, err = conn.ExecSQLQuery(q); err != nil {
 		err = util.ErrWrapf(err, "failed to create external table: %s, sql: %s", dstQuotedTable, q.Construct())
 		return nil, err
 	}
-	return &extTable, nil
+	return &externalTable, nil
 }
 
-// GetErrorLogSQL returns SQL string which can get error log between startTime and endTime
-// for quotedExtTable
-func GetErrorLogSQL(quotedExtTable, startTime, endTime string, persistentLog bool) string {
-	funcName := ""
-	if persistentLog {
-		funcName = "gp_read_persistent_error_log"
-	} else {
-		funcName = "gp_read_error_log"
-	}
-	sql := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata FROM %s('%s')`,
-		funcName, quotedExtTable)
-	if startTime != "" {
-		sql += fmt.Sprintf(` WHERE cmdtime >= '%v'`, startTime)
-		if endTime != "" {
-			sql += fmt.Sprintf(` AND cmdtime <= '%v'`, endTime)
-		}
-	}
-	return sql
+func NewGpfdistExtTableDesc() *GpfdistExtTableDesc {
+	return &GpfdistExtTableDesc{}
 }

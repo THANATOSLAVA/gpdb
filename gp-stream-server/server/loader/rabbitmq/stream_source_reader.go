@@ -102,7 +102,11 @@ func (reader *StreamSourceReader) handleMessage(ctx context.Context, lastReceive
 		reader.downstream.Close()
 		return
 	}
-	flowData := &common.StreamFlowData{Data: []*format.FData{formatData}, Offset: offset, Stream: reader.stream}
+	flowData := &common.StreamFlowData{
+		DefaultFlowData: flow.DefaultFlowData{Data: []*format.FData{formatData}},
+		Offset:          offset,
+		Stream:          reader.stream,
+	}
 	if r := reader.downstream.Put(ctx, flowData); r < 0 {
 		// if ctx is done, r<0 and then exits
 		reader.downstream.Close()

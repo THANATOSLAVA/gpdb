@@ -116,13 +116,13 @@ var _ = Describe("gpsscli load job tests", func() {
 		job1ConfigFile := testutil.GetTestDataPath("simple_correct_1.yml")
 		job1Config, err := jobconfig.ParseConfig(job1ConfigFile)
 		Expect(err).To(BeNil())
-		job1Source := job1Config.Kafka.Source
+		job1Source := job1Config.ForeignSourceKafka.Source
 		testutil.WriteToTopic([]string{"1", "2"}, job1Source.Brokers, job1Source.Topic, 0, 0, true)
 
 		job2ConfigFile := testutil.GetTestDataPath("simple_correct_2.yml")
 		job2Config, err := jobconfig.ParseConfig(job2ConfigFile)
 		Expect(err).To(BeNil())
-		job2Source := job2Config.Kafka.Source
+		job2Source := job2Config.ForeignSourceKafka.Source
 		testutil.WriteToTopic([]string{"3", "4", "5"}, job2Source.Brokers, job2Source.Topic, 0, 0, true)
 
 		output, err := loadJobs(nil, job1ConfigFile, job2ConfigFile)
@@ -213,13 +213,13 @@ var _ = Describe("gpsscli load job tests", func() {
 		job1ConfigFile := testutil.GetTestDataPath("simple_correct_1.yml")
 		job1Config, err := jobconfig.ParseConfig(job1ConfigFile)
 		Expect(err).To(BeNil())
-		job1Source := job1Config.Kafka.Source
+		job1Source := job1Config.ForeignSourceKafka.Source
 		testutil.WriteToTopic([]string{"1", "2"}, job1Source.Brokers, job1Source.Topic, 0, 0, true)
 
 		job2ConfigFile := testutil.GetTestDataPath("simple_correct_2.yml")
 		job2Config, err := jobconfig.ParseConfig(job2ConfigFile)
 		Expect(err).To(BeNil())
-		job2Source := job2Config.Kafka.Source
+		job2Source := job2Config.ForeignSourceKafka.Source
 		testutil.WriteToTopic([]string{"3", "4", "5"}, job2Source.Brokers, job2Source.Topic, 0, 0, true)
 
 		// make job2ConfigFile running

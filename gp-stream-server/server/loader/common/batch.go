@@ -3,7 +3,6 @@ package common
 import (
 	"context"
 	"errors"
-	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"time"
 )
@@ -12,6 +11,10 @@ import (
 // There are 2 conditions for batch to finish: batch size and interval.
 // Batch implements the GetFlow interface, when Get() returns nil,
 // it means one of the conditions is met.
+
+var _ flow.FlowData = (*QueueFlowData)(nil)
+var _ flow.FlowData = (*StreamFlowData)(nil)
+var _ flow.FlowData = (*TupleFlowData)(nil)
 
 const (
 	BatchQuitReasonIntervalExceeded = iota + 1
@@ -25,13 +28,9 @@ type BatchListener interface {
 }
 
 type StreamFlowData struct {
-	Data   []*format.FData
+	flow.DefaultFlowData
 	Stream string
 	Offset int64
-}
-
-func (data *StreamFlowData) GetData() []*format.FData {
-	return data.Data
 }
 
 func (data *StreamFlowData) GetStream() string {
@@ -43,12 +42,25 @@ func (data *StreamFlowData) GetOffset() int64 {
 }
 
 type QueueFlowData struct {
-	Data        []*format.FData
+	flow.DefaultFlowData
 	DeliveryTag uint64
 }
 
-func (data *QueueFlowData) GetData() []*format.FData {
-	return data.Data
+type TupleFlowData struct {
+	flow.DefaultFlowData
+	tuples []Tuple
+}
+
+func (data *TupleFlowData) RowCount() int {
+	return len(data.tuples)
+}
+
+func (data *TupleFlowData) GetTuples() []Tuple {
+	return data.tuples
+}
+
+func NewTupleFlowData(tuples []Tuple) *TupleFlowData {
+	return &TupleFlowData{tuples: tuples}
 }
 
 var quitReasonStrings = []string{"unknown", "interval exceeded", "batch size exceeded", "upstream closed"}
@@ -66,7 +78,7 @@ type Batch struct {
 	batchSize  int64
 	interval   time.Duration
 	listeners  []BatchListener
-	rows       int64
+	Rows       int64
 }
 
 // NewBatch returns a Batch
@@ -82,7 +94,7 @@ func NewBatch(batchSize int64, interval time.Duration) *Batch {
 // Start fires the batch worker which pulls data from upstream and redirect to downstream
 // A paired Wait() must be called to wait for the batch finished, then the quit reason is returned and wait channel is drained
 func (batch *Batch) Start() {
-	batch.rows = 0
+	batch.Rows = 0
 	batch.downstream = make(chan flow.FlowData)
 
 	go func() {
@@ -150,8 +162,8 @@ func (batch *Batch) execute() (quitReason BatchQuitReason) {
 		for _, listener := range batch.listeners {
 			listener.AfterSentToDownstream(flowData)
 		}
-		batch.rows += int64(len(flowData.GetData()))
-		if batch.batchSize != 0 && batch.rows >= batch.batchSize {
+		batch.Rows += int64(flowData.RowCount())
+		if batch.batchSize != 0 && batch.Rows >= batch.batchSize {
 			quitReason = BatchQuitReasonBatchSizeExceeded
 			return
 		}

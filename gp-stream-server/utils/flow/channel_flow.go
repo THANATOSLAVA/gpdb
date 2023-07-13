@@ -35,7 +35,7 @@ func (cf *ChannelFlow) Put(ctx context.Context, data FlowData) int64 {
 
 	select {
 	case cf.channel <- data:
-		return int64(len(data.GetData()))
+		return int64(data.RowCount())
 	case <-ctx.Done():
 		return 0
 	}

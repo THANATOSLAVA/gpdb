@@ -51,7 +51,7 @@ func produceAvroData(schemaName string, records int, source *kafkaconfig.ConfigK
 	WriteToTopic(msg, source.Brokers, source.Topic, 0, 0)
 }
 
-func produceInvalidAvroData(records int, config *kafkaconfig.Config) {
+func produceInvalidAvroData(records int, config *kafkaconfig.ForeignSourceJobConfig) {
 	var msg []string
 	b := new(bytes.Buffer)
 	b.WriteByte(0xff)

@@ -21,7 +21,7 @@ const (
 )
 */
 
-// Format represents a formater to format data from kafka
+// Format represents a formatter to format data from kafka
 type Format interface {
 	GetFormat() string
 	GetFormatFunction() string
@@ -59,9 +59,9 @@ func GetFormatOptions(f Container) string {
 // NewFormat creates Format for a single data source.
 func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 	switch s := source.(type) {
-	case *shared.DelimitedFormat:
+	case *shared.DelimitedSourceDataFormat:
 		format = NewDelimitedFormat(s.Delimiter, s.EolPrefix, s.Quote, s.Escape)
-	case *shared.CSVFormat:
+	case *shared.CSVSourceDataFormat:
 		format = NewCSVAndTextFormat("CSV", &CSVFormatOpts{
 			Delimiter:         s.Delimiter,
 			Quote:             s.Quote,
@@ -73,7 +73,7 @@ func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 			Header:            s.Header,
 			FormatJob:         s.FormatJob,
 		})
-	case *shared.AvroFormat:
+	case *shared.AvroSourceDataFormat:
 		if s.SchemaURL != "" {
 			format = NewConfluentAvroFormat(
 				&ConfluentAvroFormatOpts{
@@ -87,13 +87,13 @@ func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 		} else {
 			format = NewAvroFormat(s.BytesToBase64, s.SchemaPathOnGpdb, s.IgnoreDeserializeError)
 		}
-	case *shared.JSONFormat:
+	case *shared.JSONSourceDataFormat:
 		format = NewJSONFormat(s.IsJsonl, s.NewLine)
-	case *shared.BinaryFormat:
+	case *shared.BinarySourceDataFormat:
 		format = NewBinaryFormat()
-	case *shared.ProtobufFormat:
+	case *shared.ProtobufSourceDataFormat:
 		format = NewProtobufFormat()
-	case *shared.CustomFormat:
+	case *shared.CustomSourceDataFormat:
 		format = NewCustomFormat(s.Name, s.Options)
 	default:
 		err = errors.New("unknown formatter type")

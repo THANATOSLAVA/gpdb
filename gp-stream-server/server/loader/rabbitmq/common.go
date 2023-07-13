@@ -49,8 +49,7 @@ var (
 
 type RabbitMQBaseJob struct {
 	services.JobLogger
-
-	jobConfig       *rabbitmqconfig.Config
+	jobConfig       *rabbitmqconfig.ForeignSourceJobConfig
 	info            *gpss.JobInfo
 	formatContainer format.Container
 	transformer     plugin.Transformer
@@ -82,7 +81,7 @@ func (job *RabbitMQBaseJob) InitFormatContainer() (jobFmt format.Container, err 
 		job.formatContainer, err = format.NewMultiFormatContainer(nil, data, meta)
 		return job.formatContainer, err
 	}
-	if _, ok := data.(*shared.CustomFormat); ok {
+	if _, ok := data.(*shared.CustomSourceDataFormat); ok {
 		job.formatContainer, err = format.NewMultiFormatContainerFromSingleSource(nil, data)
 	} else {
 		job.formatContainer, err = format.NewSingleFormatContainer(data, dataLocation)
@@ -116,7 +115,7 @@ func (job *RabbitMQBaseJob) GetDatabaseConnectionConfig() shared.GreenplumConnec
 	return job.jobConfig.DBConnection
 }
 
-func (job *RabbitMQBaseJob) GetBatchCommitOptions() rabbitmqconfig.ConfigRabbitmqCommit {
+func (job *RabbitMQBaseJob) GetBatchCommitOptions() shared.ConfigCommit {
 	return job.jobConfig.Commit
 }
 
@@ -124,7 +123,7 @@ func (job *RabbitMQBaseJob) GetConsistency() string {
 	return job.jobConfig.Commit.Consistency
 }
 
-func (job *RabbitMQBaseJob) GetPrepareTeardownTaskOptions() rabbitmqconfig.ConfigTask {
+func (job *RabbitMQBaseJob) GetPrepareTeardownTaskOptions() shared.ConfigTask {
 	return job.jobConfig.Task
 }
 
@@ -276,4 +275,34 @@ func (job *RabbitMQBaseJob) parseTimestampByQuitAtEOFAfter(quitAtEOFAfter string
 		return 0, err
 	}
 	return datetime.UnixMilli(), nil
+}
+
+type JobOptions struct {
+	Config *rabbitmqconfig.ForeignSourceJobConfig
+	// job info
+	Name string
+	Yaml []byte
+}
+
+func NewJobInfo(options *JobOptions) (info *gpss.JobInfo) {
+	// set name and id
+	name := options.Name
+	id := options.Config.GetConfigKey()
+	if "" == name {
+		name = id
+	}
+	schedule := options.Config.Schedule
+	info = &gpss.JobInfo{
+		Type:                    gpss.JobTypeRabbitMQ,
+		Name:                    name,
+		ID:                      id,
+		Yaml:                    options.Yaml,
+		MaxRetries:              schedule.MaxRetries,
+		RetryInterval:           schedule.GetRetryInterval(),
+		RunningDuration:         schedule.GetRunningDuration(),
+		AutoStopRestartInterval: schedule.GetAutoStopRestartInterval(),
+		MaxRestartTimes:         schedule.GetMaxRestartTimes(),
+		QuitAtEOFAfter:          schedule.GetQuitAtEOFAfter(),
+	}
+	return
 }

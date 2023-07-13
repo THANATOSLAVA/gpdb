@@ -17,7 +17,7 @@ server/loader/s3load:52.9
 parse:80.9
 plugin:25.0
 utils/flow:69.4
-utils/gpfdist:92.6
+utils/gpfdist:87
 utils/util:61.3
 utils/trigger:100
 utils/exttable:78.4

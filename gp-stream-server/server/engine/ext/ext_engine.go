@@ -24,16 +24,15 @@ import (
 var _ engine.LoadEngine = (*ExternalTableEngine)(nil)
 
 const (
-	ErrMsgGpfmtTooOld                = "Formatter check failed: the version of gpss extension version is too old. Please run 'drop extension gpss;' to reload the extension."
-	ErrMsgGpfmtVersionError          = "Formatter check failed: formatter version error '%s'. Consider to run 'drop extension gpss;' to reload the extension."
-	ErrMsgGpfmtVersionNotMatch       = "Formatter check failed: gpss version '%s' doesn't match formatter version '%s'. Consider to run 'drop extension gpss;' to reload the extension."
-	ErrMsgGpdfTooOld                 = "Formatter check failed: the version of dataflow extension version is too old. Please run 'drop extension dataflow;' to reload the extension."
-	ErrMsgGpdfVersionError           = "Formatter check failed: formatter version error '%s'. Consider to run 'drop extension dataflow;' to reload the extension."
-	ErrMsgGpdfVersionNotMatch        = "Formatter check failed: gpss version '%s' doesn't match formatter version '%s'. Consider to run 'drop extension dataflow;' to reload the extension."
-	ErrRecoverDisabled               = "Recover failing batch is enabled before. Please either drop backup table or enable recover failing batch option."
-	ErrInvalidMode                   = "invalid output mode: %v"
-	ErrFunctionNotExists             = "function not exists: %s"
-	ErrMappingAndTransformerConflict = "config mapping and transformer conflict, you should just config one of them"
+	ErrMsgGpfmtTooOld          = "Formatter check failed: the version of gpss extension version is too old. Please run 'drop extension gpss;' to reload the extension."
+	ErrMsgGpfmtVersionError    = "Formatter check failed: formatter version error '%s'. Consider to run 'drop extension gpss;' to reload the extension."
+	ErrMsgGpfmtVersionNotMatch = "Formatter check failed: gpss version '%s' doesn't match formatter version '%s'. Consider to run 'drop extension gpss;' to reload the extension."
+	ErrMsgGpdfTooOld           = "Formatter check failed: the version of dataflow extension version is too old. Please run 'drop extension dataflow;' to reload the extension."
+	ErrMsgGpdfVersionError     = "Formatter check failed: formatter version error '%s'. Consider to run 'drop extension dataflow;' to reload the extension."
+	ErrMsgGpdfVersionNotMatch  = "Formatter check failed: gpss version '%s' doesn't match formatter version '%s'. Consider to run 'drop extension dataflow;' to reload the extension."
+	ErrRecoverDisabled         = "Recover failing batch is enabled before. Please either drop backup table or enable recover failing batch option."
+	ErrInvalidMode             = "invalid output mode: %v"
+	ErrFunctionNotExists       = "function not exists: %s"
 )
 
 const (
@@ -101,7 +100,7 @@ func NewExternalTableEngine(conn db.GPDBConnection,
 func (e *ExternalTableEngine) initStagingExecutor(extTable *db.TableExpression) (*db.TableExpression, error) {
 	// External table -> Staging table, without expression.
 	stagingTable := db.NewTempTableExpression()
-	stagingTableQuery := db.NewCreateTableQuery(stagingTable, extTable, true)
+	stagingTableQuery := db.NewCreateTableLikeQuery(stagingTable, extTable, true)
 	_, err := e.conn.ExecSQLQuery(stagingTableQuery)
 	return stagingTable, err
 }
@@ -118,7 +117,7 @@ func (e *ExternalTableEngine) prepareBackupTable(key string, stagingTable *db.Ta
 
 	backupTable = db.NewTableExpression(metaSchema, backupTableName)
 	if !exist {
-		backupTableQuery := db.NewCreateTableQuery(backupTable, stagingTable, false)
+		backupTableQuery := db.NewCreateTableLikeQuery(backupTable, stagingTable, false)
 		if _, err = e.conn.ExecSQLQuery(backupTableQuery); err != nil {
 			return
 		}
@@ -259,7 +258,7 @@ func (e *ExternalTableEngine) initRecoveryExecutor(key string, stagingTable *db.
 	return executor.NewRecoveryExecutor(stagingTable, backupTable, columnExprs, validCondition)
 }
 
-// InitEngineExecutor creates a ExternalTableEngine executor implementation of LoadEngine
+// Init creates a ExternalTableEngine executor implementation of LoadEngine
 // Here we initialize all necessary tables and structs to build and check SQL statements.
 //
 // For a normal load, we have
@@ -271,13 +270,13 @@ func (e *ExternalTableEngine) initRecoveryExecutor(key string, stagingTable *db.
 //
 // If auto recover is enabled,
 // 5. UDF associates with this job is created.
-func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonContainer, format format.Container) (err error) {
+func (e *ExternalTableEngine) Init(container shared.ConfigCommonContainer, format format.Container) (err error) {
 	conn := e.conn
-	input := container.GetInput()
+	input := container.GetForeignInput()
 	e.config.ExtTableConfig.Encoding = input.Encoding
 	e.config.ExtTableConfig.ErrorLimit = input.ErrorLimit.String()
 
-	output := container.GetOutput()
+	output := container.GetGreenplumOutput()
 	workSchema := container.GetMetadata().Schema
 	if workSchema == "" {
 		workSchema = output.Schema
@@ -295,7 +294,7 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 		}
 	}
 
-	outputs := container.GetOutputs()
+	outputs := container.GetGreenplumOutputs()
 	for i, output := range outputs {
 		// check if transformer udf exists
 		if output.Transformer != nil {
@@ -316,7 +315,7 @@ func (e *ExternalTableEngine) InitEngineExecutor(container shared.ConfigCommonCo
 }
 
 // initExecForOutput inits execs for single output
-func (e *ExternalTableEngine) initExecForOutput(tableSuffix string, mapping executor.Mapping, output *shared.ConfigOutput, sourceTable *db.TableExpression, filter string, outputFilter string) (err error) {
+func (e *ExternalTableEngine) initExecForOutput(tableSuffix string, mapping executor.Mapping, output *shared.ConfigGreenplumOutput, sourceTable *db.TableExpression, filter string, outputFilter string) (err error) {
 	targetTableName := db.GetQuotedSchemaTable(output.Schema, output.Table)
 	targetTable := db.NewTableExpression(output.Schema, output.Table)
 	if e.config.Staging {
@@ -479,95 +478,29 @@ func (e *ExternalTableEngine) Check() error {
 // PrepareExternalTable creates external table needed for the engine, performs recreate
 // and reuse if possible.
 func PrepareExternalTable(ctx context.Context, conn db.GPDBConnection, schema string,
-	fc format.Container, output *shared.ConfigOutput,
+	fc format.Container, output *shared.ConfigGreenplumOutput,
 	config *ExternalTableEngineConfig) (*exttable.GpfdistExtTable, error) {
 
-	tableElementList := GetTableElementList(fc.GetColumns())
-	// Create external table
-	extTableDesc := &exttable.GpfdistExtTableDesc{
-		SourceSchema:     output.Schema,
-		SourceTable:      output.Table,
-		DestSchema:       schema,
-		DestTable:        "",
-		TableElementList: tableElementList,
-		Option:           format.GetFormatOptions(fc),
-		Format:           fc.GetFormat(),
-		Config:           config.ExtTableConfig,
-	}
-	if err := extTableDesc.DecideDestSchemaAndTable(schema, !config.Reuse); err != nil {
+	desc := exttable.NewGpfdistExtTableDesc()
+	desc.SetWritable(false)
+	desc.SetSourceSchema(output.Schema).SetSourceTable(output.Table)
+	desc.SetDestSchema(schema)
+	desc.SetColumns(fc.GetColumns())
+	desc.SetFormat(fc.GetFormat()).SetOption(format.GetFormatOptions(fc))
+	desc.SetConfig(config.ExtTableConfig)
+
+	if err := desc.DecideDestSchemaAndTable(schema, !config.Reuse); err != nil {
 		return nil, err
 	}
-	return exttable.CreateExtTable(ctx, extTableDesc, conn, config.Reuse)
-}
-
-// GetTableElementList constructs the element list in engine SQL query.
-// For insert executor, INSERT INTO table (ELEMENT LIST).
-func GetTableElementList(inputColumns []shared.Column) string {
-	count := len(inputColumns)
-	// input Columns for data API only have name, and it is used for
-	// getting target columns in ext engine
-	// Ext columns for data API always use 'like target table'
-	for _, c := range inputColumns {
-		if c.Type == shared.KeywordIgnored {
-			count--
-		}
-	}
-	if count == 0 {
-		return ""
-	}
-	ignored := 0
-	columns := make([]string, count)
-	for i, c := range inputColumns {
-
-		// serial will create additional tables,
-		// replace with int instead.
-		t := strings.ToLower(c.Type)
-		if t == "serial" {
-			t = "int"
-		} else if t == "bigserial" {
-			t = "bigint"
-		}
-		if c.Name == shared.KeywordIgnored {
-			ignored++
-
-			columns[i] = fmt.Sprintf("%s%v %s", shared.KeywordIgnored, ignored, t)
-		} else {
-			columns[i] = c.Name + " " + t
-		}
-	}
-	return strings.Join(columns, ", ")
+	return exttable.CreateExtTable(ctx, desc, conn, config.Reuse)
 }
 
 // createMapping creates a mapping according to mapping/transformer config
-func (e *ExternalTableEngine) createMapping(schema string, inputColumns []shared.Column, output *shared.ConfigOutput) (executor.Mapping, error) {
-	if len(output.Mapping) > 0 && output.Transformer != nil {
-		return nil, errors.New(ErrMappingAndTransformerConflict)
-	}
-
-	if len(output.Mapping) > 0 {
-		mapping := executor.NewSimpleExpressionMapping()
-		for _, om := range output.Mapping {
-			mapping.AddMapping(om.Name, om.Expression)
-		}
-		mapping.Append(output.MatchColumns)
-		mapping.Append(output.UpdateColumns)
-		mapping.Append(output.OrderColumns)
+func (e *ExternalTableEngine) createMapping(schema string, inputColumns []shared.Column, output *shared.ConfigGreenplumOutput) (executor.Mapping, error) {
+	if mapping, err := executor.CreateMapping(e.conn, schema, output.Mapping, output.Transformer, output.MatchColumns, output.UpdateColumns, output.OrderColumns); err != nil {
+		return nil, err
+	} else if mapping != nil {
 		return mapping, nil
-	}
-
-	if output.Transformer != nil {
-		t := output.Transformer
-		version, err := e.conn.GetGPDBVersion()
-		if err != nil {
-			return nil, err
-		}
-		udf := executor.NewUserDefinedFunctionMapping(schema, t.Transform, t.Columns, t.Properties, *version)
-
-		simple := executor.NewSimpleExpressionMapping()
-		simple.Append(output.MatchColumns)
-		simple.Append(output.UpdateColumns)
-		simple.Append(output.OrderColumns)
-		return executor.NewComplexMapping(udf, simple), nil
 	}
 
 	// len(output.Mapping) == 0 && output.Transformer == nil
@@ -779,19 +712,27 @@ func (e *ExternalTableEngine) GetEngineUniqueID() (string, error) {
 	return e.externalTable.QuotedTableName, nil
 }
 
-// GetConnection returns database connection object
-func (e *ExternalTableEngine) GetConnection() db.GPDBConnection {
-	return e.conn
-}
-
 // GetErrorLogSQL returns sql statement to query the logged errors for this external
 // table.
 func (e *ExternalTableEngine) GetErrorLogSQL(startTime, endTime string) string {
-	return exttable.GetErrorLogSQL(e.externalTable.QuotedTableName, startTime, endTime,
-		e.externalTable.PersistentLog)
+	funcName := ""
+	if e.externalTable.PersistentLog {
+		funcName = "gp_read_persistent_error_log"
+	} else {
+		funcName = "gp_read_error_log"
+	}
+	sql := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata FROM %s('%s')`,
+		funcName, e.externalTable.QuotedTableName)
+	if startTime != "" {
+		sql += fmt.Sprintf(` WHERE cmdtime >= '%v'`, startTime)
+		if endTime != "" {
+			sql += fmt.Sprintf(` AND cmdtime <= '%v'`, endTime)
+		}
+	}
+	return sql
 }
 
-// GetExtTable retuns the external table
+// GetExtTable returns the external table
 func (e *ExternalTableEngine) GetExtTable() *exttable.GpfdistExtTable {
 	return e.externalTable
 }
@@ -822,4 +763,8 @@ func (e *ExternalTableEngine) addTimeStampColumn(backupColumns []string, backupT
 		}
 	}
 	return e.alterTimestampColumn(backupTable)
+}
+
+func (e *ExternalTableEngine) SetExternalTable(externalTable *exttable.GpfdistExtTable) {
+	e.externalTable = externalTable
 }

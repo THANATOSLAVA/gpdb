@@ -55,7 +55,7 @@ var _ = Describe("kafkloader end to end error test", func() {
 			Expect(result[0]).To(Equal(0))
 		})
 
-		It("Kafka topic does not exist", func() {
+		It("ForeignSourceKafka topic does not exist", func() {
 			testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 			configFile := GetConfigPath("end2end_test_not_exist_topic.yml")

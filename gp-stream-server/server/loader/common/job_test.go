@@ -26,7 +26,7 @@ var _ = Describe("job test", func() {
 	It("job prepare success", func() {
 		mockCtrl := gomock.NewController(T)
 		defer mockCtrl.Finish()
-		delegatedJob := mock.NewDelegatedJob(mockCtrl)
+		delegatedJob := mock.NewMockForeignSourceJob(mockCtrl)
 		databaseConnection := mock.NewMockGPDBConnection(mockCtrl)
 		sourceReader := mock.NewMockSourceReader(mockCtrl)
 
@@ -51,29 +51,25 @@ var _ = Describe("job test", func() {
 		Expect(config).NotTo(BeNil())
 
 		delegatedJob.EXPECT().SetJobLogger(gomock.Any())
-		delegatedJob.EXPECT().GetDatabaseConnectionConfig().Return(config.RabbitMQ.DBConnection)
-		delegatedJob.EXPECT().GetPrepareTeardownTaskOptions().Return(config.RabbitMQ.Task)
-		delegatedJob.EXPECT().InitFormatContainer().Return(format.NewSingleFormatContainer(config.RabbitMQ.Input.Data, 0))
+		delegatedJob.EXPECT().GetDatabaseConnectionConfig().Return(config.ForeignSourceRabbitMQ.DBConnection)
+		delegatedJob.EXPECT().GetPrepareTeardownTaskOptions().Return(config.ForeignSourceRabbitMQ.Task)
+		delegatedJob.EXPECT().InitFormatContainer().Return(format.NewSingleFormatContainer(config.ForeignSourceRabbitMQ.Input.Data, 0))
 		delegatedJob.EXPECT().GetExternalTablePrefix().Times(2).Return("gprabbitmq")
-		delegatedJob.EXPECT().GetConfigKey().Return(config.RabbitMQ.GetConfigKey())
-		delegatedJob.EXPECT().GetConfigCommonContainer().Return(config.RabbitMQ)
+		delegatedJob.EXPECT().GetConfigKey().Return(config.ForeignSourceRabbitMQ.GetConfigKey())
+		delegatedJob.EXPECT().GetConfigCommonContainer().Return(config.ForeignSourceRabbitMQ)
 		offsetHistoryStore := &common.DummyOffsetHistoryStore{}
 		delegatedJob.EXPECT().InitOffsetHistoryStore(gomock.Any()).Return(offsetHistoryStore, nil)
-		delegatedJob.EXPECT().GetBatchCommitOptions().Return(config.RabbitMQ.Commit)
+		delegatedJob.EXPECT().GetBatchCommitOptions().Return(config.ForeignSourceRabbitMQ.Commit)
 		delegatedJob.EXPECT().InitSourceReader(gomock.Any(), offsetHistoryStore).Return(sourceReader, nil)
 
 		serverConfig := common2.NewDefaultConfig()
 		server := gpfdist.NewServer("127.0.0.1")
-		options := &common.JobOptions{
-			Config:       config.RabbitMQ,
-			ServerConfig: serverConfig,
-			FlowManager:  server,
-			Name:         "test",
-			Yaml:         config.YamlContent,
-		}
 
-		info := common.NewJobInfo(options)
-		job := common.NewBatchedJob(info, options, delegatedJob)
+		info := &gpss.JobInfo{
+			Name: "test",
+			Yaml: config.GetYamlContent(),
+		}
+		job := common.NewGPTargetJob(info, serverConfig, server, delegatedJob)
 		job.SetConnectionFactory(connectionFactory)
 		Expect(job).NotTo(BeNil())
 		Expect(job.GetInfo()).NotTo(BeNil())
@@ -93,7 +89,7 @@ var _ = Describe("job test", func() {
 	It("job prepare failed", func() {
 		mockCtrl := gomock.NewController(T)
 		defer mockCtrl.Finish()
-		delegatedJob := mock.NewDelegatedJob(mockCtrl)
+		delegatedJob := mock.NewMockForeignSourceJob(mockCtrl)
 		databaseConnection := mock.NewMockGPDBConnection(mockCtrl)
 
 		databaseConnection.EXPECT().GetGPDBVersion().Return(&semver.Version{
@@ -116,31 +112,26 @@ var _ = Describe("job test", func() {
 		Expect(config).NotTo(BeNil())
 
 		delegatedJob.EXPECT().SetJobLogger(gomock.Any())
-		delegatedJob.EXPECT().GetDatabaseConnectionConfig().Return(config.RabbitMQ.DBConnection)
-		delegatedJob.EXPECT().GetPrepareTeardownTaskOptions().Return(config.RabbitMQ.Task)
-		delegatedJob.EXPECT().InitFormatContainer().Return(format.NewSingleFormatContainer(config.RabbitMQ.Input.Data, 0))
+		delegatedJob.EXPECT().GetDatabaseConnectionConfig().Return(config.ForeignSourceRabbitMQ.DBConnection)
+		delegatedJob.EXPECT().GetPrepareTeardownTaskOptions().Return(config.ForeignSourceRabbitMQ.Task)
+		delegatedJob.EXPECT().InitFormatContainer().Return(format.NewSingleFormatContainer(config.ForeignSourceRabbitMQ.Input.Data, 0))
 		delegatedJob.EXPECT().GetExternalTablePrefix().Times(2).Return("gprabbitmq")
-		delegatedJob.EXPECT().GetConfigKey().Return(config.RabbitMQ.GetConfigKey())
-		delegatedJob.EXPECT().GetConfigCommonContainer().Return(config.RabbitMQ)
+		delegatedJob.EXPECT().GetConfigKey().Return(config.ForeignSourceRabbitMQ.GetConfigKey())
+		delegatedJob.EXPECT().GetConfigCommonContainer().Return(config.ForeignSourceRabbitMQ)
 		offsetHistoryStore := &common.DummyOffsetHistoryStore{}
 		delegatedJob.EXPECT().InitOffsetHistoryStore(gomock.Any()).Return(offsetHistoryStore, nil)
-		delegatedJob.EXPECT().GetBatchCommitOptions().Return(config.RabbitMQ.Commit)
+		delegatedJob.EXPECT().GetBatchCommitOptions().Return(config.ForeignSourceRabbitMQ.Commit)
 
 		expectedErr := errors.New("init source reader error")
 		delegatedJob.EXPECT().InitSourceReader(gomock.Any(), offsetHistoryStore).Return(nil, expectedErr)
 
 		serverConfig := common2.NewDefaultConfig()
 		server := gpfdist.NewServer("127.0.0.1")
-		options := &common.JobOptions{
-			Config:       config.RabbitMQ,
-			ServerConfig: serverConfig,
-			FlowManager:  server,
-			Name:         "test",
-			Yaml:         config.YamlContent,
+		info := &gpss.JobInfo{
+			Name: "test",
+			Yaml: config.GetYamlContent(),
 		}
-
-		info := common.NewJobInfo(options)
-		job := common.NewBatchedJob(info, options, delegatedJob)
+		job := common.NewGPTargetJob(info, serverConfig, server, delegatedJob)
 		job.SetConnectionFactory(connectionFactory)
 		Expect(job).NotTo(BeNil())
 		Expect(job.GetInfo()).NotTo(BeNil())
@@ -163,7 +154,7 @@ var _ = Describe("job test", func() {
 
 		mockCtrl := gomock.NewController(T)
 		defer mockCtrl.Finish()
-		delegatedJob := mock.NewDelegatedJob(mockCtrl)
+		delegatedJob := mock.NewMockForeignSourceJob(mockCtrl)
 		databaseConnection := mock.NewMockGPDBConnection(mockCtrl)
 		sourceReader := mock.NewMockSourceReader(mockCtrl)
 
@@ -205,30 +196,26 @@ var _ = Describe("job test", func() {
 		Expect(config).NotTo(BeNil())
 
 		delegatedJob.EXPECT().SetJobLogger(gomock.Any())
-		delegatedJob.EXPECT().GetDatabaseConnectionConfig().Return(config.RabbitMQ.DBConnection)
-		delegatedJob.EXPECT().GetPrepareTeardownTaskOptions().Times(2).Return(config.RabbitMQ.Task)
-		delegatedJob.EXPECT().InitFormatContainer().Return(format.NewSingleFormatContainer(config.RabbitMQ.Input.Data, 0))
+		delegatedJob.EXPECT().GetDatabaseConnectionConfig().Return(config.ForeignSourceRabbitMQ.DBConnection)
+		delegatedJob.EXPECT().GetPrepareTeardownTaskOptions().Times(2).Return(config.ForeignSourceRabbitMQ.Task)
+		delegatedJob.EXPECT().InitFormatContainer().Return(format.NewSingleFormatContainer(config.ForeignSourceRabbitMQ.Input.Data, 0))
 		delegatedJob.EXPECT().GetExternalTablePrefix().Times(3).Return("gprabbitmq")
-		delegatedJob.EXPECT().GetConfigKey().Return(config.RabbitMQ.GetConfigKey())
-		delegatedJob.EXPECT().GetConfigCommonContainer().Return(config.RabbitMQ)
+		delegatedJob.EXPECT().GetConfigKey().Return(config.ForeignSourceRabbitMQ.GetConfigKey())
+		delegatedJob.EXPECT().GetConfigCommonContainer().Return(config.ForeignSourceRabbitMQ)
 		offsetHistoryStore := &common.DummyOffsetHistoryStore{}
 		delegatedJob.EXPECT().InitOffsetHistoryStore(gomock.Any()).Return(offsetHistoryStore, nil)
-		delegatedJob.EXPECT().GetBatchCommitOptions().Return(config.RabbitMQ.Commit)
+		delegatedJob.EXPECT().GetBatchCommitOptions().Return(config.ForeignSourceRabbitMQ.Commit)
 		delegatedJob.EXPECT().InitSourceReader(gomock.Any(), offsetHistoryStore).Return(sourceReader, nil)
 		delegatedJob.EXPECT().GetConsistency().Return(shared.ConsistencyAtLeast)
 
 		serverConfig := common2.NewDefaultConfig()
 		server := gpfdist.NewServer("127.0.0.1")
-		options := &common.JobOptions{
-			Config:       config.RabbitMQ,
-			ServerConfig: serverConfig,
-			FlowManager:  server,
-			Name:         "test",
-			Yaml:         config.YamlContent,
+		info := &gpss.JobInfo{
+			ID:   "test",
+			Name: "test",
+			Yaml: config.GetYamlContent(),
 		}
-
-		info := common.NewJobInfo(options)
-		job := common.NewBatchedJob(info, options, delegatedJob)
+		job := common.NewGPTargetJob(info, serverConfig, server, delegatedJob)
 		job.SetConnectionFactory(connectionFactory)
 		Expect(job).NotTo(BeNil())
 		Expect(job.GetInfo()).NotTo(BeNil())

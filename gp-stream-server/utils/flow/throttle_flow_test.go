@@ -44,7 +44,7 @@ var _ = Describe("throttle flow test", func() {
 			}
 			for i := 0; i < 5; i++ {
 				data := <-flow.dataChannel
-				Expect(len(data.GetData())).To(Equal(2))
+				Expect(data.RowCount()).To(Equal(2))
 			}
 			Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
 			flow.Close()
@@ -136,7 +136,7 @@ var _ = Describe("throttle flow test", func() {
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 5; i++ {
 				dataRead := flow.Get(context.Background())
-				Expect(len(dataRead.GetData())).To(Equal(2))
+				Expect(dataRead.RowCount()).To(Equal(2))
 			}
 			Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
 			flow.Close()

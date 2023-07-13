@@ -286,4 +286,17 @@ var _ = Describe("data config test", func() {
 			Expect(input.Content.GetColumns()).To(Equal([]shared.Column{{Name: "c1", Type: "int"}}))
 		})
 	})
+	Describe("Getter test", func() {
+		It("getter of Config ", func() {
+			metadata := &shared.ConfigMetadata{Schema: "p"}
+			greenplumOutput := &shared.ConfigGreenplumOutput{Table: "t"}
+			config := &Config{Metadata: *metadata, Output: *greenplumOutput}
+			Expect(config.GetAlert()).To(BeNil())
+			Expect(config.GetConfigKeyByID(0)).To(Equal(""))
+			Expect(config.GetSchedule()).To(BeNil())
+			Expect(config.GetMetadata()).To(Equal(metadata))
+			Expect(config.GetGreenplumOutput()).To(Equal(greenplumOutput))
+			Expect(func() { config.GetGreenplumInputs() }).Should(PanicWith("unsupported by foreign source job"))
+		})
+	})
 })

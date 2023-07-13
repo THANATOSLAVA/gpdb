@@ -652,7 +652,7 @@ func SetUp() {
 		Fail(fmt.Sprintf("Could not set protobuf: %v", output))
 	}
 
-	TestdbConn, err = db.OpenDBConn(db.NewDataSourceName(testdb, pguser, "", pghost, pgport))
+	TestdbConn, err = db.OpenDBConn(context.Background(), db.NewDataSourceName(testdb, pguser, "", pghost, pgport))
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 	}

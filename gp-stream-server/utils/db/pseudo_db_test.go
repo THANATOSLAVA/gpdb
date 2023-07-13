@@ -139,11 +139,11 @@ Check failed batch with expression error:
 		Expect(exist).To(BeFalse())
 
 		// create table3 like table1
-		q := db.NewCreateTableQuery(db.NewTableExpression("public", "table3"), db.NewTableExpression("public", "table1"), true)
+		q := db.NewCreateTableLikeQuery(db.NewTableExpression("public", "table3"), db.NewTableExpression("public", "table1"), true)
 		_, err = conn.ExecSQLQuery(q)
 		Expect(err).NotTo(HaveOccurred())
 
-		q = db.NewCreateTableQuery(db.NewTableExpression("", "table4"), db.NewTableExpression("", "table1"), true)
+		q = db.NewCreateTableLikeQuery(db.NewTableExpression("", "table4"), db.NewTableExpression("", "table1"), true)
 		_, err = conn.ExecSQLQuery(q)
 		Expect(err).NotTo(HaveOccurred())
 

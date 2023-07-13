@@ -77,7 +77,7 @@ func newFileReader(t *testing.T, pf flow.PutFlow, isFile bool) *FileReader {
 	err := ioutil.WriteFile(filename, []byte("test"), 0644)
 	assert.NoError(t, err)
 
-	cf, err := shared.NewCustomFormat(nil, "test", `a="1"`)
+	cf, err := shared.NewCustomSourceDataFormat(nil, "test", `a="1"`)
 	assert.NoError(t, err)
 	mfc, err := format.NewMultiFormatContainerFromSingleSource(nil, cf)
 	assert.NoError(t, err)

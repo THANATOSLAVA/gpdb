@@ -44,7 +44,7 @@ type tableOffsets struct {
 type KafkaHistoryStore struct {
 	services.JobLogger
 
-	config              *kafkaconfig.Config
+	config              *kafkaconfig.ForeignSourceJobConfig
 	conn                db.GPDBConnection
 	targetHistoryTables map[string]string //target to history map
 	targetOffsets       []tableOffsets
@@ -60,7 +60,7 @@ type KafkaHistoryStore struct {
 }
 
 // NewKafkaMetaStore returns a KafkaMetaStore instance
-func NewKafkaMetaStore(config *kafkaconfig.Config, conn db.GPDBConnection) (*KafkaHistoryStore, error) {
+func NewKafkaMetaStore(config *kafkaconfig.ForeignSourceJobConfig, conn db.GPDBConnection) (*KafkaHistoryStore, error) {
 	store := &KafkaHistoryStore{
 		config:              config,
 		conn:                conn,
@@ -112,7 +112,7 @@ func (hs *KafkaHistoryStore) migrateExistMeta() (err error) {
 	// if below condition is satisfied, v1.3.0's table name is equal to v1.3.2's.
 	// so if v1.3.1 table was not found, no need to rename table v1.3.0->v1.3.1->v1.3.2
 	// it also avoids renaming table v1.3.2->v1.3.1->v1.3.2. That is unexpected.
-	if hs.config.GetOutput().Schema == hs.config.Metadata.Schema {
+	if hs.config.GetGreenplumOutput().Schema == hs.config.Metadata.Schema {
 		var exist bool
 		exist, err = hs.checkV131TableExist()
 		if err != nil || !exist {
@@ -317,7 +317,7 @@ func (hs *KafkaHistoryStore) LoadHistory(ctx context.Context) (targetOffsets []t
 }
 
 // KafkaGetTargetHistoryTables returns target table to history table map
-func KafkaGetTargetHistoryTables(config *kafkaconfig.Config) (targetHistoryTables map[string]string) {
+func KafkaGetTargetHistoryTables(config *kafkaconfig.ForeignSourceJobConfig) (targetHistoryTables map[string]string) {
 	htp := config.NewDefaultHistoryTableProvider()
 	historySchema := config.Metadata.Schema
 	tables := htp.GetHistoryTables()

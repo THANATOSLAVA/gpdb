@@ -294,7 +294,7 @@ func CreateTopic(topic string, cntPartitions int, brokers ...string) {
 }
 
 // KafkaWriteMessages truncates topic and write message to the topic using default partitioner.
-func KafkaWriteMessages(message []string, config *kafkaconfig.Config) {
+func KafkaWriteMessages(message []string, config *kafkaconfig.ForeignSourceJobConfig) {
 	source := &config.Source
 	WriteToTopic(message, source.Brokers, source.Topic, -1, kafka.OffsetBeginning, true)
 }

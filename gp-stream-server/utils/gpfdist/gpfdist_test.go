@@ -1,8 +1,9 @@
-package gpfdist
+package gpfdist_test
 
 import (
 	"crypto/tls"
 	"crypto/x509"
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"io/ioutil"
 	"net/http"
 	"os"
@@ -30,8 +31,8 @@ var _ = Describe("Gpfdist", func() {
 	Describe("Gpfdist server", func() {
 		Context("Server", func() {
 			It("Start gpfdist server, send http request, and shut down", func() {
-				server := NewServer("127.0.0.1:8080")
-				Expect(server.Start()).To(BeNil())
+				server := gpfdist.NewServer("127.0.0.1:8080")
+				Expect(server.Start(nil)).To(BeNil())
 
 				// Wait for http server to start
 				time.Sleep(time.Second)
@@ -40,7 +41,10 @@ var _ = Describe("Gpfdist", func() {
 					Transport: &http.Transport{
 						DisableKeepAlives: true,
 					}}
-				resp, err := client.Get("http://127.0.0.1:8080/")
+				req, _ := http.NewRequest("GET", "http://127.0.0.1:8080", nil)
+				req.Header.Set(gpfdist.HeaderProtocol, gpfdist.ProtocolV1)
+				resp, err := client.Do(req)
+
 				Expect(err).To(BeNil())
 				Expect(resp.StatusCode).To(Equal(http.StatusNotFound))
 				err = server.Stop()
@@ -48,11 +52,11 @@ var _ = Describe("Gpfdist", func() {
 			})
 
 			It("Start two gpfdist server on same port, one will fail", func() {
-				server1 := NewServer("127.0.0.1:8080")
-				server2 := NewServer("127.0.0.1:8080")
-				Expect(server1.Start()).To(BeNil())
+				server1 := gpfdist.NewServer("127.0.0.1:8080")
+				server2 := gpfdist.NewServer("127.0.0.1:8080")
+				Expect(server1.Start(nil)).To(BeNil())
 				time.Sleep(time.Second)
-				Expect(server2.Start()).NotTo(BeNil())
+				Expect(server2.Start(nil)).NotTo(BeNil())
 				Expect(server1.Stop()).To(BeNil())
 				Expect(server2.Stop()).To(BeNil())
 			})
@@ -82,14 +86,13 @@ var _ = Describe("Gpfdist", func() {
 			})
 
 			It("Start gpfdist server, send http request, and shut down. Using correct keys and certs.", func() {
-				server := NewServer("127.0.0.1:8080")
+				server := gpfdist.NewServer("127.0.0.1:8080")
 				config := common.SSLConfig{
 					CertFile: certPath,
 					KeyFile:  keyPath,
 					CAFile:   certPath,
 				}
-				server.SetSSL(config.GetTLSConfig())
-				err := server.StartTLS()
+				err := server.Start(config.GetTLSConfig())
 				Expect(err).To(Succeed())
 
 				// Wait for http server to start
@@ -109,7 +112,10 @@ var _ = Describe("Gpfdist", func() {
 					},
 				}
 				client := http.Client{Transport: transport}
-				resp, err := client.Get("https://127.0.0.1:8080/")
+				req, _ := http.NewRequest("GET", "https://127.0.0.1:8080", nil)
+				req.Header.Set(gpfdist.HeaderProtocol, gpfdist.ProtocolV1)
+				resp, err := client.Do(req)
+
 				Expect(err).To(Succeed())
 				Expect(resp.StatusCode).To(Equal(http.StatusNotFound))
 				err = server.Stop()
@@ -117,15 +123,14 @@ var _ = Describe("Gpfdist", func() {
 			})
 
 			It("Start gpfdist server with TLS 1.3, test client with different TLS version", func() {
-				server := NewServer("127.0.0.1:8080")
+				server := gpfdist.NewServer("127.0.0.1:8080")
 				config := common.NewSSLConfig(
 					certPath,
 					keyPath,
 					caPath,
 					"1.3")
 
-				server.SetSSL(config.GetTLSConfig())
-				err := server.StartTLS()
+				err := server.Start(config.GetTLSConfig())
 				Expect(err).To(Succeed())
 				defer func() {
 					_ = server.Stop()
@@ -157,7 +162,9 @@ var _ = Describe("Gpfdist", func() {
 					DisableKeepAlives: true,
 					TLSClientConfig:   tlsconfig,
 				}}
-				resp, err := client.Get("https://127.0.0.1:8080/")
+				req, _ := http.NewRequest("GET", "https://127.0.0.1:8080", nil)
+				req.Header.Set(gpfdist.HeaderProtocol, gpfdist.ProtocolV1)
+				resp, err := client.Do(req)
 				Expect(err).To(BeNil())
 				Expect(resp.StatusCode).To(Equal(http.StatusNotFound))
 			})

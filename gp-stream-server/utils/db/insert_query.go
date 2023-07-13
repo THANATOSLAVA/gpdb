@@ -6,15 +6,14 @@ var _ SQLQuery = (*InsertQuery)(nil)
 
 // InsertQuery represents a INSERT INTO SQL query.
 type InsertQuery struct {
-	into      *TableExpression
-	columns   []Expression
-	from      *SelectQuery
-	condition *SimpleExpression
+	into    *TableExpression
+	columns []Expression
+	from    SQLQuery
 }
 
 // NewInsertQuery creates InsertQuery
 // INSERT INTO tbl(...) ...
-func NewInsertQuery(into *TableExpression, columns []Expression, from *SelectQuery) *InsertQuery {
+func NewInsertQuery(into *TableExpression, columns []Expression, from SQLQuery) *InsertQuery {
 	return &InsertQuery{
 		into:    into,
 		columns: columns,
@@ -26,13 +25,10 @@ func NewInsertQuery(into *TableExpression, columns []Expression, from *SelectQue
 func (ic *InsertQuery) Construct() string {
 	var q string
 	if len(ic.columns) == 0 {
-		q = fmt.Sprintf("INSERT INTO %s %s", ic.into, ic.from.Construct())
+		q = fmt.Sprintf("INSERT INTO %s (%s)", ic.into, ic.from.Construct())
 	} else {
 		col := JoinExpressions(ic.columns, ",")
-		q = fmt.Sprintf("INSERT INTO %s(%s) %s", ic.into, col, ic.from.Construct())
-	}
-	if ic.condition != nil {
-		q += fmt.Sprintf("WHERE (%s)", ic.condition)
+		q = fmt.Sprintf("INSERT INTO %s(%s) (%s)", ic.into, col, ic.from.Construct())
 	}
 	return q
 }

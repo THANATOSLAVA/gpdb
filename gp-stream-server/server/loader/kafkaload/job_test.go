@@ -3,7 +3,7 @@ package kafkaload
 import (
 	"context"
 	"fmt"
-	"reflect"
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"sync"
 	"testing"
 
@@ -108,7 +108,7 @@ func TestSetOffsetWithoutForce(t *testing.T) {
 	}
 
 	job := &KafkaJob{}
-	config := &kafkaconfig.Config{
+	config := &kafkaconfig.ForeignSourceJobConfig{
 		Source: kafkaconfig.ConfigKafkaSource{},
 	}
 	job.config = config
@@ -180,7 +180,7 @@ func TestInitPlogger(t *testing.T) {
 	job := &KafkaJob{
 		info:         &gpss.JobInfo{Name: "job0"},
 		serverConfig: common.NewDefaultConfig(),
-		config:       &kafkaconfig.Config{},
+		config:       &kafkaconfig.ForeignSourceJobConfig{},
 	}
 	err := job.initPlogger()
 	assert.NoError(t, err)
@@ -202,10 +202,10 @@ func TestNewJob(t *testing.T) {
 			Type: "int",
 		},
 	}
-	cf, err := shared.NewCustomFormat(columns, "test_in", `a="1"`)
+	cf, err := shared.NewCustomSourceDataFormat(columns, "test_in", `a="1"`)
 	assert.NoError(t, err)
 	options := JobOptions{
-		Config: &kafkaconfig.Config{
+		Config: &kafkaconfig.ForeignSourceJobConfig{
 			Input: kafkaconfig.ConfigInput{
 				Key:   cf,
 				Value: cf,
@@ -332,7 +332,7 @@ option:
 	assert.Equal(t, err, nil)
 	j := &KafkaJob{
 		info:   info,
-		config: config.Kafka,
+		config: config.ForeignSourceKafka,
 	}
 	assert.Equal(t, j.config.DBConnection.Password, "pass123")
 	got, err := j.PBInfo()
@@ -340,56 +340,6 @@ option:
 	assert.Equal(t, got.YamlContent, ymlWithoutPassword)
 	// the password in original config is not changed
 	assert.Equal(t, j.config.DBConnection.Password, "pass123")
-}
-
-type mockFlowManger struct {
-	l           *sync.Mutex
-	m           map[string]flow.GetFlow
-	contentflow map[string]string
-}
-
-func newMockFlowManger() *mockFlowManger {
-	return &mockFlowManger{
-		m:           make(map[string]flow.GetFlow),
-		contentflow: make(map[string]string),
-		l:           &sync.Mutex{},
-	}
-}
-
-func (fm *mockFlowManger) Add(prefix string, key string, flow flow.GetFlow) {
-	fm.l.Lock()
-	defer fm.l.Unlock()
-	fullkey := prefix + key
-	fm.m[fullkey] = flow
-}
-
-func (fm *mockFlowManger) Get(fullkey string) flow.GetFlow {
-	fm.l.Lock()
-	defer fm.l.Unlock()
-	return fm.m[fullkey]
-}
-
-func (fm *mockFlowManger) Delete(prefix string, key string) {
-	delete(fm.m, prefix+key)
-}
-func (fm *mockFlowManger) AddContent(key string, content string) {
-	fm.l.Lock()
-	defer fm.l.Unlock()
-	fm.contentflow[key] = content
-}
-func (fm *mockFlowManger) GetContent(key string) string {
-	fm.l.Lock()
-	defer fm.l.Unlock()
-	content, ok := fm.contentflow[key]
-	if !ok {
-		return ""
-	}
-	return content
-}
-func (fm *mockFlowManger) DeleteContent(key string) {
-	fm.l.Lock()
-	defer fm.l.Unlock()
-	delete(fm.contentflow, key)
 }
 
 func TestDryrunDo(t *testing.T) {
@@ -442,9 +392,7 @@ func TestDryrunDo(t *testing.T) {
 	mockEngine.EXPECT().GetEngineUniqueID().Return(uid, nil).AnyTimes()
 
 	// mock flow
-	mockFlowManger := newMockFlowManger()
-	fullkey := gpkafkaPrefix + uid
-
+	gpfdistServer := gpfdist.NewServer("")
 	valve := flow.NewValve()
 	segNum := 3
 	var dryrunMock = &dryrunMock{
@@ -457,7 +405,7 @@ func TestDryrunDo(t *testing.T) {
 
 	// newJob
 	options := &JobOptions{
-		Config: config.Kafka,
+		Config: config.ForeignSourceKafka,
 		Name:   "xmen",
 		DB:     mockdb,
 	}
@@ -465,7 +413,7 @@ func TestDryrunDo(t *testing.T) {
 	assert.NoError(t, err)
 	job.Engine = mockEngine
 	job.dryrunM = dryrunMock
-	job.flowManager = mockFlowManger
+	job.gpfdistServer = gpfdistServer
 
 	originFunc := brokerDial
 	brokerDial = func(string) error {
@@ -476,14 +424,12 @@ func TestDryrunDo(t *testing.T) {
 	}()
 
 	go func() {
-		var f flow.GetFlow
-		var ok bool
-		for !ok {
-			mockFlowManger.l.Lock()
-			f, ok = mockFlowManger.m[fullkey]
-			mockFlowManger.l.Unlock()
+		var session gpfdist.Session
+		attached := false
+		sessionKey := fmt.Sprintf("/%s/%s", gpkafkaPrefix, uid)
+		for ; !attached; session, attached = gpfdistServer.SessionAlreadyAttached(sessionKey) {
 		}
-		valve := reflect.ValueOf(f).Interface().(*flow.Valve)
+		valve := session.GetInput().(*flow.Valve)
 		valve.TurnOn()
 		for j := 0; j < segNum+1; j++ {
 			d := valve.Get(ctx)
@@ -519,10 +465,10 @@ func TestAddAndGetRows(t *testing.T) {
 			Type: "int",
 		},
 	}
-	cf, err := shared.NewCustomFormat(columns, "test_in", `a="1"`)
+	cf, err := shared.NewCustomSourceDataFormat(columns, "test_in", `a="1"`)
 	assert.NoError(t, err)
 	options := JobOptions{
-		Config: &kafkaconfig.Config{
+		Config: &kafkaconfig.ForeignSourceJobConfig{
 			Input: kafkaconfig.ConfigInput{
 				Key:   cf,
 				Value: cf,

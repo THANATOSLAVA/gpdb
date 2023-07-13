@@ -15,21 +15,21 @@ import (
 // Job implementations shouldn't care about the status.
 // Job's status is maintained by Manager through the interface functions.
 type Job interface {
-	// return the job info.
+	// GetInfo return the job info.
 	// It's convenient to get all job infos that are immutable
 	// after instance is created by combining them into just one struct.
 	// The status is maintained outside too, but it will be changed by
 	// the behavior of Job functions.See JobInfo comments below.
 	GetInfo() JobInfo
 
-	// Prepare gives Job an chance to prepare sth (ex: check the db connection) which
+	// Prepare gives Job a chance to prepare sth (ex: check the db connection) which
 	// helps to return early for the caller before doing the real work.
 	// Return nil means that job is ready to work.
 	// This is a no-blocking functions and should return as soon as possible.
 	// If you want the job to do the real work, use the Do below.
 	Prepare(ctx context.Context, initOptions interface{}) error
 
-	// Calling this function will make Job do the real work until finish.
+	// Do Calling this function will make Job do the real work until finish.
 	// In other words this is a blocking function, returning sth means job is not running.
 	// Return nil means that job is finished or stopped normally.
 	// Return error means that there is error during the process.

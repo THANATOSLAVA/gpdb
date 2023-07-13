@@ -27,7 +27,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -57,7 +57,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -89,7 +89,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			source := &config.Source
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
@@ -119,7 +119,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
 
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -162,7 +162,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			configFile := testutil.GetTestDataPath(sFileName)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			dropBackupTables(config)
 
 			numLines := 1000
@@ -208,7 +208,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			backupTables := dropBackupTables(config)
 
 			numLines := 1000
@@ -220,7 +220,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
 			Expect(err).To(BeNil())
 
-			bad := int(conf.Kafka.Commit.MaxRow)
+			bad := int(conf.ForeignSourceKafka.Commit.MaxRow)
 			good := numLines*numPartitions - bad
 			// The first batch will fail and be redirect to backup table.
 			// After the first batch data load as normal.
@@ -268,7 +268,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			backupTables := dropBackupTables(config)
 
 			numBadLines := 5
@@ -330,7 +330,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 			configFile := testutil.GetTestDataPath(file)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			config := conf.Kafka
+			config := conf.ForeignSourceKafka
 			numLines := 1000
 			numPartitions := 3
 			source := &config.Source
@@ -360,7 +360,7 @@ var _ = Describe("kafka load with multiple outputs", func() {
 })
 
 // dropBackupTables drop backup tables if exist and return the table name
-func dropBackupTables(config *kafkaconfig.Config) []string {
+func dropBackupTables(config *kafkaconfig.ForeignSourceJobConfig) []string {
 	backupTables := make([]string, 0)
 	keys := config.GetConfigKeys()
 	for _, key := range keys {

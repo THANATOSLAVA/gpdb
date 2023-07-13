@@ -123,7 +123,7 @@ func (v *Valve) Put(ctx context.Context, data FlowData) int64 {
 	case <-ctx.Done():
 		return -1
 	case request.ch <- data:
-		return int64(len(data.GetData()))
+		return int64(data.RowCount())
 	}
 }
 

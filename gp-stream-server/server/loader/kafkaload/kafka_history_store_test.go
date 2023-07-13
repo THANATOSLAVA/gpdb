@@ -26,14 +26,14 @@ var _ = Describe("kafka history store test", func() {
 	Describe("merge metadata test", func() {
 		var ctrl *gomock.Controller
 		var conn *mock.MockGPDBConnection
-		var config *kafkaconfig.Config
+		var config *kafkaconfig.ForeignSourceJobConfig
 		BeforeEach(func() {
 			ctrl = gomock.NewController(T)
 			conn = mock.NewMockGPDBConnection(ctrl)
-			config = &kafkaconfig.Config{}
+			config = &kafkaconfig.ForeignSourceJobConfig{}
 			config.DBConnection.Database = "testdb"
 			config.Source.Topic = "topic"
-			config.Output = &shared.ConfigOutput{}
+			config.Output = &shared.ConfigGreenplumOutput{}
 			config.Output.Table = "table"
 			config.Metadata.Schema = "meta"
 			config.Output.Schema = "output"
@@ -201,15 +201,15 @@ var _ = Describe("kafka history store test", func() {
 	Describe("lock/unlock table test", func() {
 		var ctrl *gomock.Controller
 		var conn *mock.MockGPDBConnection
-		var config *kafkaconfig.Config
+		var config *kafkaconfig.ForeignSourceJobConfig
 		sid := -6524130048249303016
 		BeforeEach(func() {
 			ctrl = gomock.NewController(T)
 			conn = mock.NewMockGPDBConnection(ctrl)
-			config = &kafkaconfig.Config{}
+			config = &kafkaconfig.ForeignSourceJobConfig{}
 			config.DBConnection.Database = "testdb"
 			config.Source.Topic = "topic"
-			config.Output = &shared.ConfigOutput{}
+			config.Output = &shared.ConfigGreenplumOutput{}
 			config.Output.Table = "table"
 			config.Metadata.Schema = "meta"
 			config.Output.Schema = "output"

@@ -11,7 +11,7 @@ import (
 
 var _ = Describe("key value formatter test", func() {
 	It("key value formatter empty key or value option", func() {
-		source := &shared.JSONFormat{}
+		source := &shared.JSONSourceDataFormat{}
 		format, err := NewMultiFormatContainer(nil, nil, nil)
 		Expect(format).To(BeNil())
 		Expect(err.Error()).Should(Equal(errInvalidKeyValueFmt.Error()))
@@ -30,15 +30,15 @@ var _ = Describe("key value formatter test", func() {
 	})
 
 	It("key value meta formatter get options", func() {
-		key, err := shared.NewJSONFormat("a", "json", false, "")
+		key, err := shared.NewJSONSourceDataFormat("a", "json", false, "")
 		Expect(err).To(BeNil())
-		value, err := shared.NewAvroFormat(
-			&shared.AvroFormatOpts{
+		value, err := shared.NewAvroSourceDataFormat(
+			&shared.AvroSourceDataFormatOpts{
 				SourceColumnName:       "b",
 				SchemaURL:              "http://localhost:8081",
 				IgnoreDeserializeError: true})
 		Expect(err).To(BeNil())
-		meta, err := shared.NewJSONFormat("m", "json", false, "")
+		meta, err := shared.NewJSONSourceDataFormat("m", "json", false, "")
 		Expect(err).To(BeNil())
 		format, err := NewMultiFormatContainer(key, value, meta)
 		Expect(err).To(BeNil())
@@ -53,13 +53,13 @@ var _ = Describe("key value formatter test", func() {
 	})
 
 	It("key value formatter FormatData", func() {
-		keySource := &shared.JSONFormat{
+		keySource := &shared.JSONSourceDataFormat{
 			Column: shared.Column{
 				Name: "c1",
 				Type: "json",
 			},
 		}
-		valueSource := &shared.JSONFormat{
+		valueSource := &shared.JSONSourceDataFormat{
 			Column: shared.Column{
 				Name: "c2",
 				Type: "json",
@@ -97,13 +97,13 @@ var _ = Describe("key value formatter test", func() {
 	})
 
 	It("value meta formatter FormatData", func() {
-		metaSource := &shared.JSONFormat{
+		metaSource := &shared.JSONSourceDataFormat{
 			Column: shared.Column{
 				Name: "c1",
 				Type: "json",
 			},
 		}
-		valueSource := &shared.JSONFormat{
+		valueSource := &shared.JSONSourceDataFormat{
 			Column: shared.Column{
 				Name: "c2",
 				Type: "json",
@@ -141,19 +141,19 @@ var _ = Describe("key value formatter test", func() {
 	})
 
 	It("key value meta formatter FormatData", func() {
-		keySource := &shared.JSONFormat{
+		keySource := &shared.JSONSourceDataFormat{
 			Column: shared.Column{
 				Name: "c1",
 				Type: "json",
 			},
 		}
-		valueSource := &shared.JSONFormat{
+		valueSource := &shared.JSONSourceDataFormat{
 			Column: shared.Column{
 				Name: "c2",
 				Type: "json",
 			},
 		}
-		metaSource := &shared.JSONFormat{
+		metaSource := &shared.JSONSourceDataFormat{
 			Column: shared.Column{
 				Name: "c3",
 				Type: "json",
@@ -199,7 +199,7 @@ var _ = Describe("key value formatter test", func() {
 	})
 
 	It("Custom format in both key and value", func() {
-		source := &shared.CustomFormat{
+		source := &shared.CustomSourceDataFormat{
 			Columns: []shared.Column{
 				{
 					Name: "c1",
@@ -216,7 +216,7 @@ var _ = Describe("key value formatter test", func() {
 	})
 
 	It("Custom format in key only", func() {
-		source := &shared.CustomFormat{
+		source := &shared.CustomSourceDataFormat{
 			Columns: []shared.Column{
 				{
 					Name: "c1",
@@ -232,7 +232,7 @@ var _ = Describe("key value formatter test", func() {
 		Expect(options).To(Equal(`formatter='multi_container_in', key_columns='1',key_func_name="test_in",key_a="1",key_b="2"`))
 	})
 	It("Custom format in value only", func() {
-		source := &shared.CustomFormat{
+		source := &shared.CustomSourceDataFormat{
 			Columns: []shared.Column{
 				{
 					Name: "c1",

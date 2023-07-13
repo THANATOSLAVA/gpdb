@@ -40,7 +40,7 @@ func TestNewJob(t *testing.T) {
 			Yaml: c.yaml,
 		}
 		if !c.isConfigNil {
-			options.Config = &fileconfig.Config{
+			options.Config = &fileconfig.ForeignSourceJobConfig{
 				Schedule: shared.ConfigSchedule{
 					MaxRetries: c.maxRetries,
 				},
@@ -75,7 +75,7 @@ func TestDo(t *testing.T) {
 		Name: "name",
 		ID:   "id",
 	}
-	cfg := &fileconfig.Config{
+	cfg := &fileconfig.ForeignSourceJobConfig{
 		Task: fileconfig.ConfigTask{
 			PrepareSQL:  "prepare sql",
 			TeardownSQL: "teardown sql",
@@ -129,6 +129,7 @@ func TestDo(t *testing.T) {
 		if got != c.expectedErr {
 			t.Errorf("case: %v, got: %v != want: %v\n", i, got, c.expectedErr)
 		}
+		job.GetJobExecSummary()
 	}
 }
 
@@ -314,7 +315,7 @@ func TestAddAndGetRows(t *testing.T) {
 		Name: "testName",
 		Yaml: []byte("yaml1"),
 	}
-	options.Config = &fileconfig.Config{
+	options.Config = &fileconfig.ForeignSourceJobConfig{
 		Schedule: shared.ConfigSchedule{
 			MaxRetries: 1,
 		},
@@ -348,7 +349,7 @@ func TestTotalAffectedAndRejectedRowsAfterDo(t *testing.T) {
 		Name: "name",
 		ID:   "id",
 	}
-	cfg := &fileconfig.Config{
+	cfg := &fileconfig.ForeignSourceJobConfig{
 		Task: fileconfig.ConfigTask{
 			PrepareSQL:  "prepare sql",
 			TeardownSQL: "teardown sql",

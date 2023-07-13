@@ -8,8 +8,10 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/mitchellh/mapstructure"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
 	"io/ioutil"
+	"reflect"
 	"regexp"
 	"strings"
 
@@ -46,7 +48,7 @@ var (
 // OmniParseToSubmitRequest parses file to pb submit raw request.
 // compatible with config V1/V2 and new rpc style config file
 // case-insensitive in yaml file.
-// Config is not parsed when create request. Instead, it will be parsed when server recieved the request.
+// ForeignSourceJobConfig is not parsed when create request. Instead, it will be parsed when server recieved the request.
 func OmniParseToSubmitRequest(filename string, properties map[string]string) (request *api.SubmitJobRequest, err error) {
 	defer func() { err = util.ErrWrapf(err, "OmniParseToSubmitRequest failed") }()
 	configContent, err := processPropertyAndGetContent(filename, properties)
@@ -239,6 +241,12 @@ func parseContentByConfigV1AndV2(fileContent []byte) (jc *jobconfig.JobConfig, e
 	return
 }
 
+var decodeHook = viper.DecodeHook(mapstructure.ComposeDecodeHookFunc(
+	mapstructure.StringToTimeDurationHookFunc(),
+	mapstructure.StringToSliceHookFunc(","),
+	decodeColumnMappings(),
+))
+
 func parseContentByV3(fileContent []byte) (v3 *V3, err error) {
 	defer func() { err = util.ErrWrapf(err, "parseByV3 failed") }()
 	v3 = &V3{}
@@ -249,8 +257,53 @@ func parseContentByV3(fileContent []byte) (v3 *V3, err error) {
 		return
 	}
 	v3.yamlContent = fileContent
-	err = v.Unmarshal(v3)
+	err = v.Unmarshal(v3, decodeHook)
 	return
+}
+
+// decodeColumnMappings is used to decode table column mapping expression into ColumnMap
+// It can process the two following cases:
+//
+//  1. if the config is like:
+//     id: id
+//     name: name
+//     It'll be treated as a map and hence the order is not guaranteed after parsed to shared.ColumnMappings
+//  2. if the config is like:
+//     - id: id
+//     - name: name
+//     It'll be treated as a slice and the order is kept same as the config file after parsed to shared.ColumnMappings
+func decodeColumnMappings() mapstructure.DecodeHookFunc {
+	return func(f reflect.Type, t reflect.Type, data interface{}) (interface{}, error) {
+		if t.Kind() != reflect.Slice || t != reflect.TypeOf((shared.ColumnMappings)(nil)) {
+			return data, nil
+		}
+		var mappings shared.ColumnMappings
+		switch d := data.(type) {
+		case map[string]interface{}:
+			for k, v := range d {
+				mappings = append(mappings, shared.ColumnMap{Name: k, Expression: toString(v)})
+			}
+		case []interface{}:
+			for _, m := range d {
+				for k, v := range m.(map[string]interface{}) {
+					mappings = append(mappings, shared.ColumnMap{Name: k, Expression: toString(v)})
+				}
+			}
+		}
+		return mappings, nil
+	}
+}
+
+// toString cast v to string
+func toString(v interface{}) string {
+	switch s := v.(type) {
+	// string is most common, return immediately to avoid invoking fmt.Sprintf()
+	case string:
+		return s
+	default:
+		// numbers etc...
+		return fmt.Sprintf("%v", v)
+	}
 }
 
 // V3 is used to parse yaml files of version 3
@@ -260,11 +313,6 @@ type V3 struct {
 	Sources     []*OmniSource  `yaml:"sources,omitempty" mapstructure:"sources"`
 	JobOption   *OmniJobOption `yaml:"option,omitempty" mapstructure:"option"`
 	yamlContent []byte
-
-	// internal use only
-	// use first one if there are multiple sources or targets
-	firstGPDBTarget *GPDBTarget
-	firstSource     *OmniSource
 }
 
 func newV3(t []*OmniTarget, s []*OmniSource, op *OmniJobOption) (v3 *V3, err error) {
@@ -298,15 +346,16 @@ func (b *V3) check() (err error) {
 	return
 }
 
-// only support one source currently.
-// use the first one if there are multiple sources.
 func (b *V3) checkSources() (err error) {
 	defer func() { err = util.ErrWrap(err, "check sources failed") }()
 	if 0 == len(b.Sources) {
 		return errNoMemberExists
 	}
-	b.firstSource = b.Sources[0]
-	err = b.firstSource.check()
+	for _, source := range b.Sources {
+		if err = source.check(); err != nil {
+			return
+		}
+	}
 	return
 }
 
@@ -317,42 +366,67 @@ func (b *V3) checkTargets() (err error) {
 	if 0 == len(b.Targets) {
 		return errNoMemberExists
 	}
-	firstTarget := b.Targets[0]
-	b.firstGPDBTarget = firstTarget.GetGPDB()
-	err = firstTarget.check()
+	for _, target := range b.Targets {
+		if err = target.check(); err != nil {
+			return
+		}
+	}
 	return
 }
 
 // converts to JobConfig
 func (b *V3) toJobConfig() (jc *jobconfig.JobConfig, err error) {
 	defer func() { err = util.ErrWrapf(err, "V3 to jobConfig failed") }()
-	kconf, err := b.toKafkaConfig()
-	if nil != err {
+	foreignSourceKafka, err := b.toForeignSourceKafkaConfig()
+	if err != nil {
 		return nil, err
 	}
-	fconf, err := b.toFileConfig()
-	if nil != err {
+	foreignSourceFile, err := b.toForeignSourceFileConfig()
+	if err != nil {
 		return nil, err
 	}
-	rconf, err := b.toRabbitMQConfig()
-	if nil != err {
+	foreignSourceRabbitMQ, err := b.toForeignSourceRabbitMQConfig()
+	if err != nil {
 		return nil, err
 	}
-	jc = jobconfig.NewJobConfig(kconf, fconf, rconf)
-	jc.YamlContent = b.yamlContent
+
+	foreignTargetFile, err := b.toForeignTargetFileConfig()
+	if err != nil {
+		return nil, err
+	}
+
+	jc = jobconfig.NewJobConfig(foreignSourceKafka, foreignSourceFile, foreignSourceRabbitMQ, foreignTargetFile)
+	jc.SetYamlContent(b.yamlContent)
 	return
 }
 
-func (b *V3) toKafkaConfig() (conf *kafkaconfig.Config, err error) {
-	s := b.firstSource
+func (b *V3) GetSources() []*OmniSource {
+	return b.Sources
+}
+
+// GetEffectiveSource returns the effective source
+// currently we only support one source, even if there are multi sources, only the first one is effective
+func (b *V3) GetEffectiveSource() *OmniSource {
+	return b.Sources[0]
+}
+
+func (b *V3) GetTargets() []*OmniTarget {
+	return b.Targets
+}
+
+// GetEffectiveTarget returns the effective target
+// currently we only support one target, even if there are multi targets, only the first one is effective
+func (b *V3) GetEffectiveTarget() *OmniTarget {
+	return b.Targets[0]
+}
+
+func (b *V3) toForeignSourceKafkaConfig() (conf *kafkaconfig.ForeignSourceJobConfig, err error) {
+	s := b.GetEffectiveSource()
 	if !s.isKafka() {
 		return nil, nil
 	}
-	dbConnection, err := b.toGreenplumConnection()
-	if nil != err {
-		return nil, err
-	}
-	source, err := b.toKafkaSource()
+
+	source, err := s.Kafka.toConfigKafkaSource()
 	if nil != err {
 		return nil, err
 	}
@@ -360,15 +434,15 @@ func (b *V3) toKafkaConfig() (conf *kafkaconfig.Config, err error) {
 	if nil != err {
 		return nil, err
 	}
-	output, err := b.toOutput()
+	output, err := b.toGreenplumOutput()
 	if nil != err {
 		return nil, err
 	}
-	outputs, err := b.toOutputs()
+	outputs, err := b.toGreenplumOutputs()
 	if nil != err {
 		return nil, err
 	}
-	commit, err := b.toKafkaCommit()
+	commit, err := s.Kafka.toConfigKafkaCommit()
 	if nil != err {
 		return nil, err
 	}
@@ -376,11 +450,7 @@ func (b *V3) toKafkaConfig() (conf *kafkaconfig.Config, err error) {
 	if nil != err {
 		return nil, err
 	}
-	task, err := b.toKafkaTask()
-	if nil != err {
-		return nil, err
-	}
-	properties, err := b.toKafkaProperties()
+	task, err := s.Kafka.toConfigTask()
 	if nil != err {
 		return nil, err
 	}
@@ -392,8 +462,8 @@ func (b *V3) toKafkaConfig() (conf *kafkaconfig.Config, err error) {
 	if nil != err {
 		return nil, err
 	}
-	conf = &kafkaconfig.Config{
-		DBConnection: dbConnection,
+	conf = &kafkaconfig.ForeignSourceJobConfig{
+		DBConnection: b.toGreenplumConnection(),
 		Source:       source,
 		Input:        input,
 		Output:       output,
@@ -402,7 +472,7 @@ func (b *V3) toKafkaConfig() (conf *kafkaconfig.Config, err error) {
 		Metadata:     metadata,
 		// no Poll here
 		Task:       task,
-		Properties: properties,
+		Properties: s.Kafka.RdkafkaProp,
 		Schedule:   schedule,
 		Alert:      alert,
 	}
@@ -413,16 +483,13 @@ func (b *V3) toKafkaConfig() (conf *kafkaconfig.Config, err error) {
 	return conf, err
 }
 
-func (b *V3) toFileConfig() (conf *fileconfig.Config, err error) {
-	s := b.firstSource
+func (b *V3) toForeignSourceFileConfig() (conf *fileconfig.ForeignSourceJobConfig, err error) {
+	s := b.GetEffectiveSource()
 	if !s.isFile() {
 		return nil, nil
 	}
-	dbConnection, err := b.toGreenplumConnection()
-	if nil != err {
-		return nil, err
-	}
-	source, err := b.toFileSource()
+
+	source, err := s.File.toConfigFileSource()
 	if nil != err {
 		return nil, err
 	}
@@ -430,7 +497,7 @@ func (b *V3) toFileConfig() (conf *fileconfig.Config, err error) {
 	if nil != err {
 		return nil, err
 	}
-	output, err := b.toOutputNoEmpty() // for file jobs, we must fill the output field
+	output, err := b.toGreenplumOutputNoEmpty() // for file jobs, we must fill the output field
 	if nil != err {
 		return nil, err
 	}
@@ -446,12 +513,12 @@ func (b *V3) toFileConfig() (conf *fileconfig.Config, err error) {
 	if nil != err {
 		return nil, err
 	}
-	task, err := b.toTask()
+	task, err := s.File.toConfigTask()
 	if nil != err {
 		return nil, err
 	}
-	conf = &fileconfig.Config{
-		DBConnection: dbConnection,
+	conf = &fileconfig.ForeignSourceJobConfig{
+		DBConnection: b.toGreenplumConnection(),
 		Source:       source,
 		Input:        input,
 		Output:       *output,
@@ -466,16 +533,12 @@ func (b *V3) toFileConfig() (conf *fileconfig.Config, err error) {
 	conf.Standardize()
 	return conf, err
 }
-func (b *V3) toS3Config() (conf *s3config.Config, err error) {
-	s := b.firstSource
+func (b *V3) toForeignSourceS3Config() (conf *s3config.Config, err error) {
+	s := b.GetEffectiveSource()
 	if !s.isS3() {
 		return nil, nil
 	}
-	dbConnection, err := b.toGreenplumConnection()
-	if nil != err {
-		return nil, err
-	}
-	source, err := b.toS3Source()
+	source, err := s.S3.toConfigS3Source()
 	if nil != err {
 		return nil, err
 	}
@@ -483,7 +546,7 @@ func (b *V3) toS3Config() (conf *s3config.Config, err error) {
 	if nil != err {
 		return nil, err
 	}
-	output, err := b.toOutputNoEmpty() // for file jobs, we must fill the output field
+	output, err := b.toGreenplumOutputNoEmpty() // for file jobs, we must fill the output field
 	if nil != err {
 		return nil, err
 	}
@@ -499,12 +562,12 @@ func (b *V3) toS3Config() (conf *s3config.Config, err error) {
 	if nil != err {
 		return nil, err
 	}
-	task, err := b.toS3Task()
+	task, err := s.S3.toConfigS3Task()
 	if nil != err {
 		return nil, err
 	}
 	conf = &s3config.Config{
-		DBConnection: dbConnection,
+		DBConnection: b.toGreenplumConnection(),
 		Source:       source,
 		Input:        input,
 		Output:       *output,
@@ -520,16 +583,12 @@ func (b *V3) toS3Config() (conf *s3config.Config, err error) {
 	return conf, err
 }
 
-func (b *V3) toRabbitMQConfig() (conf *rabbitmqconfig.Config, err error) {
-	s := b.firstSource
+func (b *V3) toForeignSourceRabbitMQConfig() (conf *rabbitmqconfig.ForeignSourceJobConfig, err error) {
+	s := b.GetEffectiveSource()
 	if !s.isRabbitMQ() {
 		return nil, nil
 	}
-	dbConnection, err := b.toGreenplumConnection()
-	if nil != err {
-		return nil, err
-	}
-	source, err := b.toRabbitMQSource()
+	source, err := s.RabbitMQ.toConfigRabbitMQSource()
 	if nil != err {
 		return nil, err
 	}
@@ -537,15 +596,15 @@ func (b *V3) toRabbitMQConfig() (conf *rabbitmqconfig.Config, err error) {
 	if nil != err {
 		return nil, err
 	}
-	output, err := b.toOutput()
+	output, err := b.toGreenplumOutput()
 	if nil != err {
 		return nil, err
 	}
-	outputs, err := b.toOutputs()
+	outputs, err := b.toGreenplumOutputs()
 	if nil != err {
 		return nil, err
 	}
-	commit, err := b.toRabbitMQCommit()
+	commit, err := s.RabbitMQ.toConfigRabbitMQCommit()
 	if nil != err {
 		return nil, err
 	}
@@ -553,11 +612,7 @@ func (b *V3) toRabbitMQConfig() (conf *rabbitmqconfig.Config, err error) {
 	if nil != err {
 		return nil, err
 	}
-	task, err := b.toRabbitMQTask()
-	if nil != err {
-		return nil, err
-	}
-	properties, err := b.toRabbitMQProperties()
+	task, err := s.RabbitMQ.toConfigTask()
 	if nil != err {
 		return nil, err
 	}
@@ -569,19 +624,18 @@ func (b *V3) toRabbitMQConfig() (conf *rabbitmqconfig.Config, err error) {
 	if nil != err {
 		return nil, err
 	}
-	conf = &rabbitmqconfig.Config{
-		DBConnection: dbConnection,
+	conf = &rabbitmqconfig.ForeignSourceJobConfig{
+		DBConnection: b.toGreenplumConnection(),
 		Source:       source,
 		Input:        input,
 		Output:       output,
 		Outputs:      outputs,
 		Commit:       commit,
 		Metadata:     metadata,
-		// no Poll here
-		Task:       task,
-		Properties: properties,
-		Schedule:   schedule,
-		Alert:      alert,
+		Task:         task,
+		Properties:   s.RabbitMQ.Properties,
+		Schedule:     schedule,
+		Alert:        alert,
 	}
 	if err = conf.Validate(); err != nil {
 		return nil, err
@@ -590,22 +644,105 @@ func (b *V3) toRabbitMQConfig() (conf *rabbitmqconfig.Config, err error) {
 	return conf, err
 }
 
-func (b *V3) toGreenplumConnection() (conn shared.GreenplumConnection, err error) {
-	gpdb := b.GetFirstGPDBTarget()
-	conn = shared.GreenplumConnection{
+func (b *V3) toForeignTargetFileConfig() (conf *fileconfig.ForeignTargetJobConfig, err error) {
+	for _, t := range b.GetTargets() {
+		if !t.IsFileTarget() {
+			return nil, nil
+		}
+	}
+
+	inputs, err := b.toGreenplumInputs()
+	if err != nil {
+		return nil, err
+	}
+
+	outputs, err := b.toFileOutputs()
+	if err != nil {
+		return nil, err
+	}
+
+	commit, err := b.GetEffectiveSource().Gpdb.toConfigCommit()
+	if err != nil {
+		return nil, err
+	}
+
+	metadata, err := b.toMetadata()
+	if nil != err {
+		return nil, err
+	}
+
+	schedule, err := b.toSchedule()
+	if nil != err {
+		return nil, err
+	}
+	alert, err := b.toAlert()
+	if nil != err {
+		return nil, err
+	}
+	conf = &fileconfig.ForeignTargetJobConfig{
+		DBConnection: b.toGreenplumConnection(),
+		Inputs:       inputs,
+		Outputs:      outputs,
+		Commit:       commit,
+		Metadata:     metadata,
+		Schedule:     schedule,
+		Alert:        alert,
+	}
+	if err = conf.Validate(); err != nil {
+		return nil, err
+	}
+	conf.Standardize()
+	return conf, err
+}
+
+func (b *V3) toGreenplumConnection() shared.GreenplumConnection {
+	target := b.GetEffectiveTarget()
+	if gpdb := target.Gpdb; gpdb != nil {
+		return shared.GreenplumConnection{
+			Database: gpdb.Database,
+			User:     gpdb.User,
+			Password: gpdb.Password,
+			Host:     gpdb.Host,
+			Port:     gpdb.Port,
+		}
+	}
+
+	source := b.GetEffectiveSource()
+	gpdb := source.Gpdb
+	return shared.GreenplumConnection{
 		Database: gpdb.Database,
 		User:     gpdb.User,
 		Password: gpdb.Password,
 		Host:     gpdb.Host,
 		Port:     gpdb.Port,
 	}
-	return conn, nil
+}
+
+func (b *V3) toGreenplumInputs() (inputs []*shared.ConfigGreenplumInput, err error) {
+	gpdb := b.GetEffectiveSource().Gpdb
+	tables := gpdb.GetTables()
+	queries := gpdb.GetQueries()
+	inputs = make([]*shared.ConfigGreenplumInput, len(tables)+len(queries))
+
+	inputIndex := 0
+	for _, table := range tables {
+		if inputs[inputIndex], err = table.toConfigInput(); err != nil {
+			return nil, err
+		}
+		inputIndex++
+	}
+
+	for _, query := range queries {
+		inputs[inputIndex] = &shared.ConfigGreenplumInput{Query: query}
+		inputIndex++
+	}
+	return
 }
 
 // return nil if there are multiple tables
-func (b *V3) toOutput() (output *shared.ConfigOutput, err error) {
-	gpdb := b.GetFirstGPDBTarget()
-	if gpdb.hasMultiple() {
+func (b *V3) toGreenplumOutput() (output *shared.ConfigGreenplumOutput, err error) {
+	gpdb := b.GetEffectiveTarget().Gpdb
+	if gpdb.hasMultipleTables() {
 		// should fill outputs
 		return nil, nil
 	}
@@ -613,21 +750,20 @@ func (b *V3) toOutput() (output *shared.ConfigOutput, err error) {
 	return
 }
 
-// the difference between toOutput and this function is that
-// this fucntion will return the first output if there are multiple tables
-func (b *V3) toOutputNoEmpty() (output *shared.ConfigOutput, err error) {
-	output, err = b.GetFirstGPDBTarget().getFirstTable().toConfigOutput()
-	return
+// the difference between toGreenplumOutput and this function is that
+// this function will return the first output if there are multiple tables
+func (b *V3) toGreenplumOutputNoEmpty() (*shared.ConfigGreenplumOutput, error) {
+	return b.GetEffectiveTarget().Gpdb.getFirstTable().toConfigOutput()
 }
 
-func (b *V3) toOutputs() (outputs []*shared.ConfigOutput, err error) {
-	gpdb := b.GetFirstGPDBTarget()
-	if !gpdb.hasMultiple() {
+func (b *V3) toGreenplumOutputs() (outputs []*shared.ConfigGreenplumOutput, err error) {
+	gpdb := b.GetEffectiveTarget().Gpdb
+	if !gpdb.hasMultipleTables() {
 		// should fill output
 		return nil, nil
 	}
 	tables := gpdb.getTables()
-	outputs = make([]*shared.ConfigOutput, len(tables))
+	outputs = make([]*shared.ConfigGreenplumOutput, len(tables))
 	for i, table := range tables {
 		if outputs[i], err = table.toConfigOutput(); err != nil {
 			return nil, err
@@ -642,8 +778,13 @@ func (b *V3) toOutputs() (outputs []*shared.ConfigOutput, err error) {
 // NewConfigMetadata uses default "public" if empty
 func (b *V3) toMetadata() (metadata shared.ConfigMetadata, err error) {
 	defer func() { err = util.ErrWrap(err, "V3 toMetadata failed") }()
-	sche := b.GetFirstGPDBTarget().getFinalWorkSchema()
-	metadata = shared.NewConfigMetadata(sche)
+	var schema string
+	if gpdb := b.GetEffectiveTarget().Gpdb; gpdb != nil {
+		schema = gpdb.getFinalWorkSchema()
+	} else {
+		schema = b.GetEffectiveSource().Gpdb.GetFinalWorkSchema()
+	}
+	metadata = shared.NewConfigMetadata(schema)
 	return
 }
 
@@ -676,73 +817,65 @@ func (b *V3) toAlert() (alert shared.ConfigAlert, err error) {
 	return
 }
 
-// file source related
-func (b *V3) toFileSource() (fileSource fileconfig.ConfigFileSource, err error) {
-	return b.firstSource.File.toConfigFileSource()
-}
-
-func (b *V3) toTask() (task fileconfig.ConfigTask, err error) {
-	return b.firstSource.File.toConfigTask()
-}
-
-// S3 source related
-func (b *V3) toS3Source() (s3Source s3config.ConfigS3Source, err error) {
-	return b.firstSource.S3.toConfigS3Source()
-}
-
-func (b *V3) toS3Task() (s3Task s3config.ConfigS3Task, err error) {
-	return b.firstSource.S3.toConfigS3Task()
-}
-
 func (b *V3) toS3Input() (s3config.ConfigInput, error) {
+	gpdb := b.GetEffectiveTarget().Gpdb
 	input := &s3config.ConfigInput{}
 	var err error
-	errLimit, err := b.GetFirstGPDBTarget().toErrorLimit()
+	errLimit, err := gpdb.toErrorLimit()
 	if nil != err {
 		return *input, err
 	}
-	s := b.firstSource.S3
+	s := b.GetEffectiveSource().S3
 	input.ErrorLimit = errLimit
-	input.Encoding = b.GetFirstGPDBTarget().Encoding
-	input.Filter = b.GetFirstGPDBTarget().getFilter()
+	input.Encoding = gpdb.Encoding
+	input.Filter = gpdb.getFilter()
 	input.Content = s.content2Format()
 	return *input, err
 }
 
 // file source related
 func (b *V3) toFileInput() (fileconfig.ConfigInput, error) {
+	gpdb := b.GetEffectiveTarget().Gpdb
 	input := &fileconfig.ConfigInput{}
 	var err error
-	errLimit, err := b.GetFirstGPDBTarget().toErrorLimit()
+	errLimit, err := gpdb.toErrorLimit()
 	if nil != err {
 		return *input, err
 	}
-	s := b.firstSource.File
+	s := b.GetEffectiveSource().File
 	input.ErrorLimit = errLimit
-	input.Encoding = b.GetFirstGPDBTarget().Encoding
-	input.Filter = b.GetFirstGPDBTarget().getFilter()
+	input.Encoding = gpdb.Encoding
+	input.Filter = gpdb.getFilter()
 	input.Content = s.content2Format()
 	input.Meta = s.meta2Format()
 	return *input, err
 }
 
-// kafka source related
-func (b *V3) toKafkaSource() (kafkaSource kafkaconfig.ConfigKafkaSource, err error) {
-	return b.firstSource.Kafka.toConfigKafkaSource()
+// file target related
+func (b *V3) toFileOutputs() ([]fileconfig.ConfigOutput, error) {
+	var outputs []fileconfig.ConfigOutput
+	for _, target := range b.GetTargets() {
+		output := fileconfig.ConfigOutput{}
+		output.Target = fileconfig.ConfigFileTarget{URL: target.File.Url}
+		output.Content = target.File.Content.getReal()
+		outputs = append(outputs, output)
+	}
+	return outputs, nil
 }
 
 // kafka source related
 func (b *V3) toKafkaInput() (kafkaconfig.ConfigInput, error) {
+	gpdb := b.GetEffectiveTarget().Gpdb
 	input := &kafkaconfig.ConfigInput{}
 	var err error
-	errLimit, err := b.GetFirstGPDBTarget().toErrorLimit()
+	errLimit, err := gpdb.toErrorLimit()
 	if nil != err {
 		return *input, err
 	}
-	s := b.firstSource.Kafka
+	s := b.GetEffectiveSource().Kafka
 	input.ErrorLimit = errLimit
-	input.Encoding = b.GetFirstGPDBTarget().Encoding
-	input.Filter = b.GetFirstGPDBTarget().getFilter()
+	input.Encoding = gpdb.Encoding
+	input.Filter = gpdb.getFilter()
 	input.Key = s.key2Format()
 	input.Value = s.value2Format()
 	input.Meta = s.meta2Format()
@@ -758,37 +891,18 @@ func (b *V3) toKafkaInput() (kafkaconfig.ConfigInput, error) {
 	return *input, err
 }
 
-// kafka source related
-func (b *V3) toKafkaCommit() (kafkaCommit kafkaconfig.ConfigKafkaCommit, err error) {
-	return b.firstSource.Kafka.toConfigKafkaCommit()
-}
-
-// kafka source related
-func (b *V3) toKafkaTask() (kafkaTask kafkaconfig.ConfigTask, err error) {
-	return b.firstSource.Kafka.toConfigTask()
-}
-
-// kafka source related
-func (b *V3) toKafkaProperties() (kafkaProperties map[string]string, err error) {
-	return b.firstSource.Kafka.RdkafkaProp, nil
-}
-
-// rabbitmq source related
-func (b *V3) toRabbitMQSource() (source rabbitmqconfig.ConfigRabbitmqSource, err error) {
-	return b.firstSource.RabbitMQ.toConfigRabbitMQSource()
-}
-
 func (b *V3) toRabbitMQInput() (rabbitmqconfig.ConfigInput, error) {
+	gpdb := b.GetEffectiveTarget().Gpdb
 	input := &rabbitmqconfig.ConfigInput{}
 	var err error
-	errLimit, err := b.GetFirstGPDBTarget().toErrorLimit()
+	errLimit, err := gpdb.toErrorLimit()
 	if nil != err {
 		return *input, err
 	}
-	s := b.firstSource.RabbitMQ
+	s := b.GetEffectiveSource().RabbitMQ
 	input.ErrorLimit = errLimit
-	input.Encoding = b.GetFirstGPDBTarget().Encoding
-	input.Filter = b.GetFirstGPDBTarget().getFilter()
+	input.Encoding = gpdb.Encoding
+	input.Filter = gpdb.getFilter()
 	input.Data = s.data2Format()
 	input.Meta = s.meta2Format()
 
@@ -801,21 +915,6 @@ func (b *V3) toRabbitMQInput() (rabbitmqconfig.ConfigInput, error) {
 		}
 	}
 	return *input, err
-}
-
-// rabbitmq source related
-func (b *V3) toRabbitMQCommit() (rabbitmqconfig.ConfigRabbitmqCommit, error) {
-	return b.firstSource.RabbitMQ.toConfigRabbitMQCommit()
-}
-
-// rabbitmq source related
-func (b *V3) toRabbitMQTask() (rabbitmqconfig.ConfigTask, error) {
-	return b.firstSource.RabbitMQ.toConfigTask()
-}
-
-// rabbitmq source related
-func (b *V3) toRabbitMQProperties() (map[string]string, error) {
-	return b.firstSource.RabbitMQ.Properties, nil
 }
 
 func (b *V3) getOptionSchedule() (schedule *OmniSchedule) {
@@ -837,14 +936,18 @@ func (b *V3) Yaml() ([]byte, error) {
 	return yaml.Marshal(b)
 }
 
-// GetFirstGPDBTarget shoule be called after check()
-func (b *V3) GetFirstGPDBTarget() *GPDBTarget {
-	return b.firstGPDBTarget
-}
-
-// GetFirstSource should be called after check()
-func (b *V3) GetFirstSource() *OmniSource {
-	return b.firstSource
+// ClearGreenplumPassword will clear all greenplum passwords in sources and targets to prevent privacy leak
+func (b *V3) ClearGreenplumPassword() {
+	for _, source := range b.GetSources() {
+		if source.Gpdb != nil {
+			source.Gpdb.Password = ""
+		}
+	}
+	for _, target := range b.GetTargets() {
+		if target.Gpdb != nil {
+			target.Gpdb.Password = ""
+		}
+	}
 }
 
 // OmniJobOption is corresponding to JobOption in proto
@@ -906,7 +1009,7 @@ func OmniParseToS3(content []byte) (conf *s3config.Config, ok bool) {
 	if !b.MatchStyle() || !b.Sources[0].isS3() {
 		return
 	}
-	conf, err = b.toS3Config()
+	conf, err = b.toForeignSourceS3Config()
 	if err != nil {
 		return
 	}
@@ -915,7 +1018,7 @@ func OmniParseToS3(content []byte) (conf *s3config.Config, ok bool) {
 }
 
 // OmniParseToFile parse yaml content to fileconfig
-func OmniParseToFile(content []byte) (conf *fileconfig.Config, err error) {
+func OmniParseToFile(content []byte) (conf *fileconfig.ForeignSourceJobConfig, err error) {
 	b, err := parseContentByV3(content)
 	if nil != err {
 		return
@@ -927,7 +1030,7 @@ func OmniParseToFile(content []byte) (conf *fileconfig.Config, err error) {
 	if !b.MatchStyle() || !b.Sources[0].isFile() {
 		return
 	}
-	conf, err = b.toFileConfig()
+	conf, err = b.toForeignSourceFileConfig()
 	if err != nil {
 		return
 	}

@@ -28,7 +28,7 @@ import (
 
 var ProjectPath = ""
 
-func ParseConfigForTest(configFile string) *kafkaconfig.Config {
+func ParseConfigForTest(configFile string) *kafkaconfig.ForeignSourceJobConfig {
 	data, err := ioutil.ReadFile(configFile)
 	if err != nil {
 		Fail(err.Error())
@@ -37,21 +37,21 @@ func ParseConfigForTest(configFile string) *kafkaconfig.Config {
 	if err != nil {
 		Fail(err.Error())
 	}
-	if jc.Kafka == nil {
+	if jc.ForeignSourceKafka == nil {
 		Fail("invalid kafka config file")
 	}
-	return jc.Kafka
+	return jc.ForeignSourceKafka
 }
 
-func ParseConfigForTestWithProperties(configFile string, properties map[string]string) *kafkaconfig.Config {
+func ParseConfigForTestWithProperties(configFile string, properties map[string]string) *kafkaconfig.ForeignSourceJobConfig {
 	jc, err := parse.OmniParseFileToJobConfig(configFile, properties)
 	if err != nil {
 		Fail(err.Error())
 	}
-	if jc.Kafka == nil {
+	if jc.ForeignSourceKafka == nil {
 		Fail("invalid kafka config file")
 	}
-	return jc.Kafka
+	return jc.ForeignSourceKafka
 }
 
 func GetKafkaLoaderLog(output string) string {

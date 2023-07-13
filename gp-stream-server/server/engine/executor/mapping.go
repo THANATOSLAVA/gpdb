@@ -2,6 +2,8 @@ package executor
 
 import (
 	"fmt"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pkg/errors"
 
 	"github.com/blang/semver"
 	"github.com/pivotal/gp-stream-server/utils/db"
@@ -12,9 +14,10 @@ var _ Mapping = (*UserDefinedFunctionMapping)(nil)
 var _ Mapping = (*ComplexMapping)(nil)
 
 const (
-	sourceTableAlias               = "s"
-	userDefinedFunctionInvokeAlias = "f"
-	comma                          = ","
+	sourceTableAlias                 = "s"
+	userDefinedFunctionInvokeAlias   = "f"
+	comma                            = ","
+	ErrMappingAndTransformerConflict = "config mapping and transformer conflict, you should just config one of them"
 )
 
 // Mapping represents mapping relationships from source columns to target columns
@@ -309,4 +312,38 @@ func NewUserDefinedFunctionMapping(schema, function string, columns []string, pr
 // NewComplexMapping creates a ComplexMapping
 func NewComplexMapping(udf *UserDefinedFunctionMapping, simple *SimpleExpressionMapping) *ComplexMapping {
 	return &ComplexMapping{userDefinedFunctionMapping: udf, simpleExpressionMapping: simple}
+}
+
+// CreateMapping creates a mapping according to mapping/transformer config
+func CreateMapping(conn db.GPDBConnection, schema string, mappings []shared.ColumnMap, udfTransformer *shared.ConfigUDFTransformer,
+	matchColumns []string, updateColumns []string, orderColumns []string) (Mapping, error) {
+	if len(mappings) > 0 && udfTransformer != nil {
+		return nil, errors.New(ErrMappingAndTransformerConflict)
+	}
+
+	if len(mappings) > 0 {
+		mapping := NewSimpleExpressionMapping()
+		for _, om := range mappings {
+			mapping.AddMapping(om.Name, om.Expression)
+		}
+		mapping.Append(matchColumns)
+		mapping.Append(updateColumns)
+		mapping.Append(orderColumns)
+		return mapping, nil
+	}
+
+	if udfTransformer != nil {
+		version, err := conn.GetGPDBVersion()
+		if err != nil {
+			return nil, err
+		}
+		udf := NewUserDefinedFunctionMapping(schema, udfTransformer.Transform, udfTransformer.Columns, udfTransformer.Properties, *version)
+
+		simple := NewSimpleExpressionMapping()
+		simple.Append(matchColumns)
+		simple.Append(updateColumns)
+		simple.Append(orderColumns)
+		return NewComplexMapping(udf, simple), nil
+	}
+	return nil, nil
 }

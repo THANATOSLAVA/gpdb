@@ -207,11 +207,11 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 		}
 		if messages > 0 || hasControlMessage {
 			data := KafkaFlowData{
-				Data:        rows[:messages],
-				Offset:      nextOffset,
-				PartitionID: worker.id,
-				Topic:       worker.kafkaReader.Topic,
-				Aligned:     worker.kafkaReader.aligned,
+				DefaultFlowData: flow.DefaultFlowData{Data: rows[:messages]},
+				Offset:          nextOffset,
+				PartitionID:     worker.id,
+				Topic:           worker.kafkaReader.Topic,
+				Aligned:         worker.kafkaReader.aligned,
 			}
 			dataPut := dataflow.Put(ctx, &data)
 			if dataPut >= 0 {
@@ -284,7 +284,7 @@ func (reader *KafkaReader) IsAligned() bool {
 	return true
 }
 
-func NewKafkaReader(config *kafkaconfig.Config, format format.Container, readerID string, useMeta bool,
+func NewKafkaReader(config *kafkaconfig.ForeignSourceJobConfig, format format.Container, readerID string, useMeta bool,
 	builder *KafkaConsumerBuilder, transformer plugin.Transformer) *KafkaReader {
 	var transformerProperties map[string]string
 	if config.Input.Transformer != nil {
@@ -791,8 +791,8 @@ func (worker *ReadWorker) handleEvents(events []rdkafka.Message, formatter forma
 		}
 	}
 	kdata = &KafkaFlowData{
-		Data:        rows[:messages],
-		PartitionID: worker.id,
+		DefaultFlowData: flow.DefaultFlowData{Data: rows[:messages]},
+		PartitionID:     worker.id,
 	}
 	return
 }

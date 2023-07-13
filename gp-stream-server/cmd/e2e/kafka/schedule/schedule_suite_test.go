@@ -99,7 +99,7 @@ var _ = Describe("kafka schedule end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath(filename)
 			config, err1 := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err1).To(BeNil())
-			source := &config.Kafka.Source
+			source := &config.ForeignSourceKafka.Source
 			// truncate topic test1 and get partition offset
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			id := "scheduletest"
@@ -134,7 +134,7 @@ var _ = Describe("kafka schedule end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath(filename)
 			config, err1 := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err1).To(BeNil())
-			source := &config.Kafka.Source
+			source := &config.ForeignSourceKafka.Source
 			// truncate topic test1 and get partition offset
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			id := "scheduletest"
@@ -180,7 +180,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> output.tx
 			configFile := testutil.GetTestDataPath(filename)
 			config, err1 := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err1).To(BeNil())
-			source := &config.Kafka.Source
+			source := &config.ForeignSourceKafka.Source
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			id := "scheduletest"
 
@@ -247,14 +247,14 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> output2.t
 			configFile := testutil.GetTestDataPath(filename)
 			config, err1 := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err1).To(BeNil())
-			source := &config.Kafka.Source
+			source := &config.ForeignSourceKafka.Source
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			id := "alert"
 
 			configFile2 := testutil.GetTestDataPath("end2end_kafka_alert2_v3.yml")
 			config2, err2 := parse.OmniParseFileToJobConfig(configFile2, nil)
 			Expect(err2).To(BeNil())
-			source2 := &config2.Kafka.Source
+			source2 := &config2.ForeignSourceKafka.Source
 			testutil.TruncateTopic(source2.Brokers, source2.Topic, []int32{0})
 			id2 := "alert2"
 
@@ -330,7 +330,7 @@ echo 'check hang up 2nd' >> output_hang.log`
 			configFile := testutil.GetTestDataPath(filename)
 			config, err1 := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err1).To(BeNil())
-			source := &config.Kafka.Source
+			source := &config.ForeignSourceKafka.Source
 			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
 			id := "scheduletest"
 

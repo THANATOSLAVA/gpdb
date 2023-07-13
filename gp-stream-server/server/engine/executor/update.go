@@ -44,7 +44,7 @@ func createTmpTable(conn db.GPDBConnection, targetTable *db.TableExpression) (*d
 		return nil, fmt.Errorf(ErrGenerateRandomNumbers, err)
 	}
 	tempTable := db.NewTableExpression("", "gpsstmp_"+hex.EncodeToString(r))
-	q := db.NewCreateTableQuery(tempTable, targetTable, true)
+	q := db.NewCreateTableLikeQuery(tempTable, targetTable, true)
 	if _, err := conn.ExecSQLQuery(q); err != nil {
 		return nil, fmt.Errorf(ErrCreateTmpTable, err)
 	}

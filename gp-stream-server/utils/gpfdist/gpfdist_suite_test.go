@@ -1,4 +1,4 @@
-package gpfdist
+package gpfdist_test
 
 import (
 	"testing"

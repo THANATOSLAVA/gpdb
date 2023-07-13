@@ -11,6 +11,8 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
+var _ shared.ConfigCommonContainer = (*Config)(nil)
+
 // ConfigInput is config input file
 type ConfigInput struct {
 	Content    shared.SourceDataFormatter
@@ -23,7 +25,7 @@ type ConfigInput struct {
 type Config struct {
 	DBConnection shared.GreenplumConnection
 	Input        ConfigInput
-	Output       shared.ConfigOutput
+	Output       shared.ConfigGreenplumOutput
 	Metadata     shared.ConfigMetadata
 }
 
@@ -31,8 +33,8 @@ var (
 	errInvalidMode = errors.New("Invalid operation mode")
 )
 
-func (c *Config) GetInput() *shared.ConfigInput {
-	return &shared.ConfigInput{
+func (c *Config) GetForeignInput() *shared.ConfigForeignInput {
+	return &shared.ConfigForeignInput{
 		//Columns: getColumns(c.Input),
 		Filter:     c.Input.Filter,
 		Encoding:   c.Input.Encoding,
@@ -40,14 +42,18 @@ func (c *Config) GetInput() *shared.ConfigInput {
 	}
 }
 
-// GetOutput gets ConfigOutput, part of ConfigContainer
-func (c *Config) GetOutput() *shared.ConfigOutput {
+// GetGreenplumOutput gets ConfigGreenplumOutput, part of ConfigContainer
+func (c *Config) GetGreenplumOutput() *shared.ConfigGreenplumOutput {
 	return &c.Output
 }
 
-// GetOutputs returns ConfigOutput for data config
-func (c *Config) GetOutputs() []*shared.ConfigOutput {
-	return []*shared.ConfigOutput{&c.Output}
+// GetGreenplumOutputs returns ConfigGreenplumOutput for data config
+func (c *Config) GetGreenplumOutputs() []*shared.ConfigGreenplumOutput {
+	return []*shared.ConfigGreenplumOutput{&c.Output}
+}
+
+func (c *Config) GetGreenplumInputs() []*shared.ConfigGreenplumInput {
+	panic("unsupported by foreign source job")
 }
 
 // GetMetadata gets ConfigMetadata, part of ConfigContainer
@@ -83,8 +89,8 @@ func GetDBConfigByConnectRequest(req *api.ConnectRequest) (gpConn shared.Greenpl
 	// TODO: handle UseSSL. It is not used in current implementation
 }
 
-func getDataConfigOutput(req *api.OpenRequest) (output shared.ConfigOutput, err error) {
-	output = shared.ConfigOutput{
+func getDataConfigOutput(req *api.OpenRequest) (output shared.ConfigGreenplumOutput, err error) {
+	output = shared.ConfigGreenplumOutput{
 		Table:  req.GetTableName(),
 		Schema: req.GetSchemaName(),
 	}
@@ -103,7 +109,7 @@ func getDataConfigOutput(req *api.OpenRequest) (output shared.ConfigOutput, err 
 		output.UpdateColumns = option.MergeOption.GetUpdateColumns()
 		output.UpdateCondition = option.MergeOption.Condition
 	default:
-		return shared.ConfigOutput{}, errInvalidMode
+		return shared.ConfigGreenplumOutput{}, errInvalidMode
 	}
 
 	return

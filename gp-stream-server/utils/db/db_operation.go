@@ -880,3 +880,40 @@ func (conn *GPDBConnectionImpl) SetContext(ctx context.Context) error {
 	conn.ctx = ctx
 	return nil
 }
+
+func (conn *GPDBConnectionImpl) CurrentTempSchema() (string, error) {
+	type result struct {
+		Schema *string
+	}
+	results := make([]result, 0)
+	sql := "select nspname as schema from pg_namespace where oid  =  pg_my_temp_schema()"
+	err := conn.Select(&results, sql)
+	if err != nil {
+		return "", err
+	}
+	if len(results) == 0 {
+		return "", errors.New("no temp schema found for current session")
+	}
+	return *(results[0].Schema), nil
+}
+
+func FormatColumnsToString(columns []ColumnType, withType bool) string {
+	if len(columns) == 0 {
+		return ""
+	}
+	var sb strings.Builder
+	sb.WriteString(strings.ToLower(columns[0].Name()))
+	if withType {
+		sb.WriteString(" ")
+		sb.WriteString(strings.ToLower(columns[0].DatabaseTypeName()))
+	}
+	for i := 1; i < len(columns); i++ {
+		sb.WriteString(",")
+		sb.WriteString(strings.ToLower(columns[i].Name()))
+		if withType {
+			sb.WriteString(" ")
+			sb.WriteString(strings.ToLower(columns[i].DatabaseTypeName()))
+		}
+	}
+	return sb.String()
+}

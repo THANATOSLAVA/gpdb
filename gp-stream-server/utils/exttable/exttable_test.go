@@ -64,7 +64,7 @@ var _ = Describe("External table unit test suite", func() {
 		var desc *GpfdistExtTableDesc
 		baseHash := "f628f55116140987adac30292944952e"
 		BeforeEach(func() {
-			option := &fileload.JobOptions{Name: "Yaml", Config: &fileconfig.Config{}}
+			option := &fileload.JobOptions{Name: "Yaml", Config: &fileconfig.ForeignSourceJobConfig{}}
 
 			job, _ := fileload.NewJob(option)
 			desc = &GpfdistExtTableDesc{
@@ -102,7 +102,9 @@ var _ = Describe("External table unit test suite", func() {
 			Expect(hash).To(Equal("84d32c2db0c1dfc5c44d700d32428d33"))
 		})
 		It("TableElementList change", func() {
-			desc.TableElementList = "a int"
+			var columns []shared.Column
+			columns = append(columns, shared.Column{Name: "a", Type: "int"})
+			desc.SetColumns(columns)
 			hash := desc.CalculateTableNameHash()
 			Expect(hash).NotTo(Equal(baseHash))
 			Expect(hash).To(Equal("f3ff0f650e6f1536bc5570e7647b10c7"))
@@ -160,11 +162,11 @@ var _ = Describe("External table unit test suite", func() {
 		var longjob *fileload.FileJob
 		BeforeEach(func() {
 
-			foption := &fileload.JobOptions{Name: "Yaml", Config: &fileconfig.Config{}}
-			koption := &kafkaload.JobOptions{Name: "Yaml", Config: &kafkaconfig.Config{Input: kafkaconfig.ConfigInput{Value: &shared.CSVFormat{}}}}
+			foption := &fileload.JobOptions{Name: "Yaml", Config: &fileconfig.ForeignSourceJobConfig{}}
+			koption := &kafkaload.JobOptions{Name: "Yaml", Config: &kafkaconfig.ForeignSourceJobConfig{Input: kafkaconfig.ConfigInput{Value: &shared.CSVSourceDataFormat{}}}}
 			s3option := &s3load.JobOptions{Name: "Yaml", Config: &s3config.Config{}}
 
-			foption_longName := &fileload.JobOptions{Name: "abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_", Config: &fileconfig.Config{}}
+			foption_longName := &fileload.JobOptions{Name: "abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_abc_", Config: &fileconfig.ForeignSourceJobConfig{}}
 
 			fjob, _ = fileload.NewJob(foption)
 			kjob, _ = kafkaload.NewJob(koption)
@@ -264,50 +266,8 @@ var _ = Describe("External table unit test suite", func() {
 
 			err := desc.DecideDestSchemaAndTable("meta", true)
 			Expect(err).To(Succeed())
-			Expect(len(desc.DestTable)).To(Equal(exttable.MAM_EXTERNAL_TABLE_NAME_LENGTH))
+			Expect(len(desc.DestTable)).To(Equal(exttable.MaxExternalTableNameLength))
 
-		})
-	})
-
-	Describe("Test GetErrorLogSQL", func() {
-		exttable := "ext_test"
-		standSQL := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata FROM gp_read_error_log('%s')`, exttable)
-		standSQLPersitent := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata FROM gp_read_persistent_error_log('%s')`, exttable)
-		It("Both startTime and endTime are empty", func() {
-			sql := GetErrorLogSQL(exttable, "", "", false)
-			result := standSQL
-			Expect(sql).To(Equal(result))
-
-			sql = GetErrorLogSQL(exttable, "", "", true)
-			result = standSQLPersitent
-			Expect(sql).To(Equal(result))
-		})
-		It("startTime is valid and endTime is empty", func() {
-			sql := GetErrorLogSQL(exttable, "2019-08-30 09:36:27.042858+00", "", false)
-			result := standSQL + " WHERE cmdtime >= '2019-08-30 09:36:27.042858+00'"
-			Expect(sql).To(Equal(result))
-
-			sql = GetErrorLogSQL(exttable, "2019-08-30 09:36:27.042858+00", "", true)
-			result = standSQLPersitent + " WHERE cmdtime >= '2019-08-30 09:36:27.042858+00'"
-			Expect(sql).To(Equal(result))
-		})
-		It("startTime is empty and endTime is valid", func() {
-			sql := GetErrorLogSQL(exttable, "", "2019-08-30 10:36:27.042858+00", false)
-			result := standSQL
-			Expect(sql).To(Equal(result))
-
-			sql = GetErrorLogSQL(exttable, "", "2019-08-30 10:36:27.042858+00", true)
-			result = standSQLPersitent
-			Expect(sql).To(Equal(result))
-		})
-		It("Both startTime and endTime are valid", func() {
-			sql := GetErrorLogSQL(exttable, "2019-08-30 09:36:27.042858+00", "2019-08-30 10:36:27.042858+00", false)
-			result := standSQL + " WHERE cmdtime >= '2019-08-30 09:36:27.042858+00' AND cmdtime <= '2019-08-30 10:36:27.042858+00'"
-			Expect(sql).To(Equal(result))
-
-			sql = GetErrorLogSQL(exttable, "2019-08-30 09:36:27.042858+00", "2019-08-30 10:36:27.042858+00", true)
-			result = standSQLPersitent + " WHERE cmdtime >= '2019-08-30 09:36:27.042858+00' AND cmdtime <= '2019-08-30 10:36:27.042858+00'"
-			Expect(sql).To(Equal(result))
 		})
 	})
 	Describe("Test ExternalTableConfig.GetLocation", func() {
@@ -344,6 +304,33 @@ var _ = Describe("External table unit test suite", func() {
 			Expect(location).To(Equal("s3://regionname/bucket/prefix config=/tmp/gpcloud.conf config_server=http://127.0.0.1:8080/123"))
 		})
 	})
+	Describe("Getter/Setter test", func() {
+		// for test coverage...
+		It("desc Getter/Setter test", func() {
+			desc := &GpfdistExtTableDesc{}
+			desc.SetWritable(true)
+			Expect(desc.GetWritable()).To(Equal(true))
+			desc.SetSourceSchema("p")
+			Expect(desc.GetSourceSchema()).To(Equal("p"))
+			desc.SetSourceTable("t")
+			Expect(desc.GetSourceTable()).To(Equal("t"))
+			desc.SetDestSchema("d")
+			Expect(desc.GetDestSchema()).To(Equal("d"))
+			desc.SetDestTable("dt")
+			Expect(desc.GetDestTable()).To(Equal("dt"))
+			columns := []shared.Column{{Name: "c"}}
+			desc.SetColumns(columns)
+			Expect(columns).To(Equal(desc.GetColumns()))
+			desc.SetFormat("f")
+			Expect(desc.GetFormat()).To(Equal("f"))
+			desc.SetOption("o")
+			Expect(desc.GetOption()).To(Equal("o"))
+
+			c := &ExternalTableConfig{GpfdistAddress: "g"}
+			desc.SetConfig(*c)
+			Expect(desc.GetConfig()).To(Equal(*c))
+		})
+	})
 })
 var _ = Describe("External table test suite", func() {
 	var (
@@ -372,22 +359,22 @@ var _ = Describe("External table test suite", func() {
 	Describe("Test createExtTable", func() {
 
 		BeforeEach(func() {
-			err := exec.Command("psql", "testdb", "-c", "CREATE TABLE test_tbl_exttbl(a int)").Run()
+			_, err := testconn.Exec("CREATE TABLE test_tbl_exttbl(a int)")
 			if err != nil {
 				Fail(fmt.Sprintf("Could not create table \"test_tbl_exttbl\": %v", err))
 			}
-			err = exec.Command("psql", "testdb", "-c", "CREATE SCHEMA staging").Run()
+			_, err = testconn.Exec("CREATE SCHEMA staging")
 			if err != nil {
 				Fail(fmt.Sprintf("Could not create schema \"staging\": %v\n", err))
 			}
 
 		})
 		AfterEach(func() {
-			err := exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_tbl_exttbl").Run()
+			_, err := testconn.Exec("DROP TABLE IF EXISTS test_tbl_exttbl")
 			if err != nil {
 				Fail(fmt.Sprintf("Could not drop table \"test_tbl_exttbl\": %v\n", err))
 			}
-			err = exec.Command("psql", "testdb", "-c", "DROP SCHEMA IF EXISTS staging CASCADE").Run()
+			_, err = testconn.Exec("DROP SCHEMA IF EXISTS staging CASCADE")
 			if err != nil {
 				Fail(fmt.Sprintf("Could not drop schema \"staging\": %v\n", err))
 			}
@@ -395,20 +382,28 @@ var _ = Describe("External table test suite", func() {
 		})
 
 		It("CreateExtTable should create table with exact columns if TableElementList is provided", func() {
+
 			extTableDesc := &GpfdistExtTableDesc{
-				SourceSchema:     "public",
-				SourceTable:      "test_tbl_exttbl",
-				DestSchema:       "",
-				DestTable:        "",
-				TableElementList: "a int, b text, c varchar(10), d numeric(5,3)",
-				Option:           "formatter=protobuf_in",
-				Format:           "CUSTOM",
+				SourceSchema: "public",
+				SourceTable:  "test_tbl_exttbl",
+				DestSchema:   "",
+				DestTable:    "",
+				Option:       "formatter=protobuf_in",
+				Format:       "CUSTOM",
 				Config: ExternalTableConfig{
 					GpfdistAddress: "127.0.0.1:8080",
 					GpfdistEncrypt: false,
 					Prefix:         "gpkafkaload",
 					ErrorLimit:     "10",
 				},
+			}
+			{
+				var columns []shared.Column
+				columns = append(columns, shared.Column{Name: "a", Type: "int"})
+				columns = append(columns, shared.Column{Name: "b", Type: "text"})
+				columns = append(columns, shared.Column{Name: "c", Type: "varchar(10)"})
+				columns = append(columns, shared.Column{Name: "d", Type: "numeric(5,3)"})
+				extTableDesc.SetColumns(columns)
 			}
 
 			Expect(extTableDesc.DecideDestSchemaAndTable("staging", false)).To(BeNil())
@@ -582,7 +577,7 @@ CREATE EXTERNAL TABLE %s.%s
 LOCATION ( 'gpfdist://filehost:8081/*.csv' )
 FORMAT 'CSV' ( DELIMITER ',' )`,
 				extTableDesc.DestSchema, extTableDesc.DestTable)
-			err := exec.Command("psql", "testdb", "-c", createTableSql).Run()
+			_, err := testconn.Exec(createTableSql)
 			if err != nil {
 				Fail(fmt.Sprintf("Could not create table \"%s.%s\": %v",
 					extTableDesc.DestSchema, extTableDesc.DestTable, err))

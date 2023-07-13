@@ -58,7 +58,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("simple_correct_file_without_file.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			os.Remove(filepath)
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -91,7 +91,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("simple_correct_file.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			testutil.WriteDataToFile(filepath, messages)
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -117,7 +117,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("simple_correct_file_GBK.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			testutil.WriteDataToFile(filepath, messages)
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -142,7 +142,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("simple_correct_output_filter_v2.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			testutil.WriteDataToFile(filepath, messages)
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -167,7 +167,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("simple_correct_output_filter_v3.yml")
 			config, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			testutil.WriteDataToFile(filepath, messages)
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -194,7 +194,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
 
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			testutil.WriteDataToFile(filepath, messages)
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -221,7 +221,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config, err := parse.OmniParseFileToJobConfig(configFile, nil)
 			Expect(err).To(BeNil())
 
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			testutil.WriteDataToFile(filepath, messages)
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -243,7 +243,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("simple_correct_file.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			testutil.WriteDataToFile(filepath, messages)
 
 			// load job
@@ -477,7 +477,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("use_shadow_password.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			testutil.WriteDataToFile(filepath, messages)
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -498,7 +498,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("simple_correct_file.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 
 			_ = os.Remove(filepath)
 			_ = syscall.Mkfifo(filepath, 0644)
@@ -541,7 +541,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				"2;value2",
 			}
 
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			testutil.WriteDataToFile(filepath, rows)
 
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
@@ -584,7 +584,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				"3\x12value2\x12\x13data\x14\x13data\x13",
 			}
 
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			testutil.WriteDataToFile(filepath, rows)
 
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
@@ -713,7 +713,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				"&333||||&;&333||||&*",
 			}
 
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			testutil.WriteDataToFileWithNewLine(filepath, rows)
 
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
@@ -753,7 +753,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				"&三三三||||&;&三三三||||&*",
 			}
 
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			testutil.WriteDataToFileWithNewLineWithGBK(filepath, rows)
 
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
@@ -793,7 +793,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				"333||||;333||||*",
 			}
 
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			testutil.WriteDataToFileWithNewLine(filepath, rows)
 
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
@@ -833,7 +833,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				"三三三||||;三三三||||*",
 			}
 
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			testutil.WriteDataToFileWithNewLineWithGBK(filepath, rows)
 
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
@@ -871,7 +871,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_fixed_width_file.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			err = exec.Command("rm", "-f", filepath).Run()
 			Expect(err).To(BeNil())
 
@@ -942,7 +942,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_fixed_width_multi_type.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			err = exec.Command("rm", "-f", filepath).Run()
 			Expect(err).To(BeNil())
 
@@ -975,7 +975,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_fixed_width_file.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			err = exec.Command("rm", "-f", filepath).Run()
 			Expect(err).To(BeNil())
 
@@ -1011,7 +1011,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_fixed_width_file.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			err = exec.Command("rm", "-f", filepath).Run()
 			Expect(err).To(BeNil())
 
@@ -1046,7 +1046,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_fixed_width_file_partial_success.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			err = exec.Command("rm", "-f", filepath).Run()
 			Expect(err).To(BeNil())
 
@@ -1082,7 +1082,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_fixed_width_failed_with_tasks.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			err = exec.Command("rm", "-f", filepath).Run()
 			Expect(err).To(BeNil())
 
@@ -1115,7 +1115,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_file_binary_udf.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			err = ioutil.WriteFile(filepath, data, 0644)
 			Expect(err).To(BeNil())
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
@@ -1162,7 +1162,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			data, err := ioutil.ReadFile(datapath)
 			Expect(err).To(BeNil())
-			err = ioutil.WriteFile(config.File.Source.GetFilePath(), data, 0666)
+			err = ioutil.WriteFile(config.ForeignSourceFile.Source.GetFilePath(), data, 0666)
 			Expect(err).To(BeNil())
 
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
@@ -1582,7 +1582,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_file_meta_column.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-			filepath := config.File.Source.GetFilePath()
+			filepath := config.ForeignSourceFile.Source.GetFilePath()
 			err = ioutil.WriteFile(filepath, data, 0644)
 			Expect(err).To(BeNil())
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
@@ -1824,7 +1824,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
 
-			filename := config.File.Source.GetFilePath()
+			filename := config.ForeignSourceFile.Source.GetFilePath()
 			err = exec.Command("rm", "-f", filename).Run()
 			Expect(err).To(BeNil())
 

@@ -82,7 +82,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := GetConfigPath("simple_correct_mapping_convert.yml")
 			jobconfig, err := jobconfig.ParseConfig(configFile)
 			Expect(err).NotTo(HaveOccurred())
-			config := jobconfig.Kafka
+			config := jobconfig.ForeignSourceKafka
 			KafkaWriteMessages([]string{message}, config)
 			_, err = Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).To(Succeed())

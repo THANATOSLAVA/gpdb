@@ -31,7 +31,7 @@ var _ = Describe("external table engine test", func() {
 				{Name: "a", Type: "int"},
 				{Name: "b", Type: "int"},
 			}
-			Expect(GetTableElementList(columns)).To(Equal("a int, b int"))
+			Expect(shared.FormatColumnsToString(columns)).To(Equal("a int, b int"))
 		})
 
 		It("GetTableElementList returns column clause with ignored for create external table", func() {
@@ -41,7 +41,7 @@ var _ = Describe("external table engine test", func() {
 				{Name: "b", Type: "int"},
 				{Name: "__IGNORED__", Type: "int"},
 			}
-			Expect(GetTableElementList(columns)).To(Equal("a int, __IGNORED__1 int, b int, __IGNORED__2 int"))
+			Expect(shared.FormatColumnsToString(columns)).To(Equal("a int, __IGNORED__1 int, b int, __IGNORED__2 int"))
 		})
 
 		It("getColumnList returns columns if mapping is empty and input is not empty", func() {
@@ -49,7 +49,7 @@ var _ = Describe("external table engine test", func() {
 				{Name: "a", Type: "int"},
 				{Name: "b", Type: "int"},
 			}
-			output := &shared.ConfigOutput{}
+			output := &shared.ConfigGreenplumOutput{}
 			e := NewExternalTableEngineForTest(nil,
 				&ExternalTableEngineConfig{},
 				nil, nil, nil, nil, nil)
@@ -70,7 +70,7 @@ var _ = Describe("external table engine test", func() {
 				{Name: "b", Type: "int"},
 				{Name: "__IGNORED__", Type: "int"},
 			}
-			output := &shared.ConfigOutput{}
+			output := &shared.ConfigGreenplumOutput{}
 			e := NewExternalTableEngineForTest(nil,
 				&ExternalTableEngineConfig{},
 				nil, nil, nil, nil, nil)
@@ -86,7 +86,7 @@ var _ = Describe("external table engine test", func() {
 		})
 
 		It("getColumnList returns comma separted expression if input is empty and mapping is not empty", func() {
-			output := &shared.ConfigOutput{
+			output := &shared.ConfigGreenplumOutput{
 				Mapping: []shared.ColumnMap{
 					{Name: "a", Expression: "a+1"},
 					{Name: "b", Expression: "b*2"},
@@ -111,7 +111,7 @@ var _ = Describe("external table engine test", func() {
 				{Name: "b", Type: "int"},
 				{Name: "__IGNORED__", Type: "int"},
 			}
-			output := &shared.ConfigOutput{
+			output := &shared.ConfigGreenplumOutput{
 				Mapping: []shared.ColumnMap{
 					{Name: "a", Expression: "a+1"},
 					{Name: "b", Expression: "b*2"},
@@ -136,7 +136,7 @@ var _ = Describe("external table engine test", func() {
 				{Name: "b", Type: "int"},
 				{Name: "__IGNORED__", Type: "int"},
 			}
-			output := &shared.ConfigOutput{
+			output := &shared.ConfigGreenplumOutput{
 				Mapping: []shared.ColumnMap{
 					{Name: "a", Expression: "a+1"},
 					{Name: "b", Expression: "b*2"},
@@ -148,10 +148,10 @@ var _ = Describe("external table engine test", func() {
 				nil, nil, nil, nil, nil)
 			_, err := TestFuncCreateMapping(e, "", columns, output)
 			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(Equal(ErrMappingAndTransformerConflict))
+			Expect(err.Error()).To(Equal("config mapping and transformer conflict, you should just config one of them"))
 		})
 		It("create mapping if output.transformer!=nil", func() {
-			output := &shared.ConfigOutput{
+			output := &shared.ConfigGreenplumOutput{
 				Transformer: &shared.ConfigUDFTransformer{
 					Transform:  "add",
 					Properties: map[string]string{"k": "v"},
@@ -186,8 +186,8 @@ var _ = Describe("external table engine test", func() {
 			ctrl.Finish()
 		})
 		It("Invalid ERROR_LIMIT", func() {
-			source := &shared.CSVFormat{}
-			output := &shared.ConfigOutput{
+			source := &shared.CSVSourceDataFormat{}
+			output := &shared.ConfigGreenplumOutput{
 				Schema: "public",
 			}
 			jc := &ExternalTableEngineConfig{
@@ -199,13 +199,15 @@ var _ = Describe("external table engine test", func() {
 
 			format, err := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			Expect(err).To(BeNil())
+
+			conn.EXPECT().GetExtTableInfo(gomock.Any(), gomock.Any()).Return(nil, nil)
 			_, err = PrepareExternalTable(context.Background(), conn, "", format, output, jc)
 			Expect(err).To(Equal(shared.ErrLimitInvalid))
 		})
 
 		It("prepare tables for insert", func() {
-			source := &shared.CSVFormat{}
-			output := &shared.ConfigOutput{
+			source := &shared.CSVSourceDataFormat{}
+			output := &shared.ConfigGreenplumOutput{
 				Table:  "tbl_1_column_text",
 				Schema: "public",
 			}
@@ -222,7 +224,7 @@ var _ = Describe("external table engine test", func() {
 			}
 			schema := "test"
 			conn.EXPECT().GetExtTableInfo(schema, gomock.Any()).Return(nil, nil)
-			m := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
+			m := &testhelper.RegexMatcher{Re: "CREATE READABLE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
 			conn.EXPECT().ExecSQLQuery(gomock.Any()).DoAndReturn(func(s db.SQLQuery) (sql.Result, error) {
 				return conn.Exec(s.Construct())
@@ -232,8 +234,8 @@ var _ = Describe("external table engine test", func() {
 		})
 
 		It("prepare tables for insert, NoReuse, with persistent error log support", func() {
-			source := &shared.CSVFormat{}
-			output := &shared.ConfigOutput{
+			source := &shared.CSVSourceDataFormat{}
+			output := &shared.ConfigGreenplumOutput{
 				Table:  "tbl_1_column_text",
 				Schema: "public",
 			}
@@ -250,7 +252,7 @@ var _ = Describe("external table engine test", func() {
 			m := &testhelper.SubstringMatcher{SubString: "DROP EXTERNAL TABLE IF EXISTS"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
 			conn.EXPECT().HasPersistentErrorLogSupport().Return(true, nil)
-			rm := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS PERSISTENTLY SEGMENT REJECT LIMIT"}
+			rm := &testhelper.RegexMatcher{Re: "CREATE READABLE EXTERNAL TABLE .* LOG ERRORS PERSISTENTLY SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(rm).Return(nil, nil)
 			conn.EXPECT().ExecSQLQuery(gomock.Any()).Times(2).DoAndReturn(func(s db.SQLQuery) (sql.Result, error) {
 				return conn.Exec(s.Construct())
@@ -260,8 +262,8 @@ var _ = Describe("external table engine test", func() {
 		})
 
 		It("prepare tables for insert, NoReuse, without persistent error log support", func() {
-			source := &shared.CSVFormat{}
-			output := &shared.ConfigOutput{
+			source := &shared.CSVSourceDataFormat{}
+			output := &shared.ConfigGreenplumOutput{
 				Table:  "tbl_1_column_text",
 				Schema: "public",
 			}
@@ -278,7 +280,7 @@ var _ = Describe("external table engine test", func() {
 			m := &testhelper.SubstringMatcher{SubString: "DROP EXTERNAL TABLE IF EXISTS"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
 			conn.EXPECT().HasPersistentErrorLogSupport().Return(false, nil)
-			rm := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
+			rm := &testhelper.RegexMatcher{Re: "CREATE READABLE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(rm).Return(nil, nil)
 			conn.EXPECT().ExecSQLQuery(gomock.Any()).Times(2).DoAndReturn(func(s db.SQLQuery) (sql.Result, error) {
 				return conn.Exec(s.Construct())
@@ -288,8 +290,8 @@ var _ = Describe("external table engine test", func() {
 		})
 
 		It("prepare tables for merge", func() {
-			source := &shared.CSVFormat{}
-			output := &shared.ConfigOutput{
+			source := &shared.CSVSourceDataFormat{}
+			output := &shared.ConfigGreenplumOutput{
 				Table:         "tbl_1_column_text",
 				Schema:        "public",
 				Mode:          "merge",
@@ -308,7 +310,7 @@ var _ = Describe("external table engine test", func() {
 			}
 			schema := "test"
 			conn.EXPECT().GetExtTableInfo(schema, gomock.Any()).Return(nil, nil)
-			m := &testhelper.RegexMatcher{Re: "CREATE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
+			m := &testhelper.RegexMatcher{Re: "CREATE READABLE EXTERNAL TABLE .* LOG ERRORS SEGMENT REJECT LIMIT"}
 			conn.EXPECT().Exec(m).Return(nil, nil)
 			conn.EXPECT().ExecSQLQuery(gomock.Any()).Times(1).DoAndReturn(func(s db.SQLQuery) (sql.Result, error) {
 				return conn.Exec(s.Construct())
@@ -348,21 +350,20 @@ var _ = Describe("external table engine test", func() {
 				Reuse: true,
 			}
 			e := NewExternalTableEngine(conn, config)
-			cfg := kafkaconfig.Config{
-				Output: &shared.ConfigOutput{
+			cfg := kafkaconfig.ForeignSourceJobConfig{
+				Output: &shared.ConfigGreenplumOutput{
 					Mode:   "insert",
 					Schema: "schema",
 					Table:  "test",
 				},
 			}
-			source := &shared.CSVFormat{}
+			source := &shared.CSVSourceDataFormat{}
 			columnType := mock.NewMockColumnType(ctrl)
 			columnType.EXPECT().Name().Return("a")
 			format, _ := format.NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 			conn.EXPECT().DescribeTable("schema", "test").Return([]db.ColumnType{columnType}, nil).AnyTimes()
-			err := e.InitEngineExecutor(&cfg, format)
+			err := e.Init(&cfg, format)
 			Expect(err).To(BeNil())
-			Expect(e.GetConnection()).To(Equal(conn))
 		})
 
 		It("with mapping, staging, auto recover", func() {
@@ -387,15 +388,15 @@ var _ = Describe("external table engine test", func() {
 				AutoRecover: true,
 			}
 			e := NewExternalTableEngine(conn, config)
-			cfg := kafkaconfig.Config{
-				Output: &shared.ConfigOutput{
+			cfg := kafkaconfig.ForeignSourceJobConfig{
+				Output: &shared.ConfigGreenplumOutput{
 					Mode:    "insert",
 					Schema:  "schema",
 					Table:   "test",
 					Mapping: outputMapping,
 				},
 			}
-			source := &shared.CSVFormat{
+			source := &shared.CSVSourceDataFormat{
 				Columns: inputColumns,
 			}
 			columnType := mock.NewMockColumnType(ctrl)
@@ -415,7 +416,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colDest}, nil).AnyTimes()
 			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colExt}, nil).AnyTimes()
 			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colExt}, nil).AnyTimes()
-			err := e.InitEngineExecutor(&cfg, format)
+			err := e.Init(&cfg, format)
 			Expect(err).To(BeNil())
 			Expect(e.GetStageTable()).To(HavePrefix(`"gpsstmp_`))
 			Expect(e.GetExtTable()).NotTo(BeNil())
@@ -446,15 +447,15 @@ var _ = Describe("external table engine test", func() {
 				},
 			}
 			e := NewExternalTableEngine(conn, config)
-			cfg := kafkaconfig.Config{
-				Output: &shared.ConfigOutput{
+			cfg := kafkaconfig.ForeignSourceJobConfig{
+				Output: &shared.ConfigGreenplumOutput{
 					Mode:    "insert",
 					Schema:  "schema",
 					Table:   "test",
 					Mapping: outputMapping,
 				},
 			}
-			source := &shared.CSVFormat{
+			source := &shared.CSVSourceDataFormat{
 				Columns: inputColumns,
 			}
 			columnType := mock.NewMockColumnType(ctrl)
@@ -472,7 +473,7 @@ var _ = Describe("external table engine test", func() {
 
 			conn.EXPECT().DescribeTable("schema", "gpssbackup_86db1b565a5a281f31e400dd129f2867").Return([]db.ColumnType{colDest}, nil).AnyTimes()
 			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colExt}, nil).AnyTimes()
-			err := e.InitEngineExecutor(&cfg, format)
+			err := e.Init(&cfg, format)
 			Expect(err).To(BeNil())
 		})
 
@@ -500,15 +501,15 @@ var _ = Describe("external table engine test", func() {
 				},
 			}
 			e := NewExternalTableEngine(conn, config)
-			cfg := kafkaconfig.Config{
-				Output: &shared.ConfigOutput{
+			cfg := kafkaconfig.ForeignSourceJobConfig{
+				Output: &shared.ConfigGreenplumOutput{
 					Mode:    "insert",
 					Schema:  "schema",
 					Table:   "test",
 					Mapping: outputMapping,
 				},
 			}
-			source := &shared.CSVFormat{
+			source := &shared.CSVSourceDataFormat{
 				Columns: inputColumns,
 			}
 			columnType := mock.NewMockColumnType(ctrl)
@@ -524,7 +525,7 @@ var _ = Describe("external table engine test", func() {
 			colDest.EXPECT().Name().AnyTimes().Return("gpss_expression_error")
 
 			conn.EXPECT().DescribeTable("schema", "gpssbackup_86db1b565a5a281f31e400dd129f2867").Return([]db.ColumnType{colDest}, nil).AnyTimes()
-			err := e.InitEngineExecutor(&cfg, format)
+			err := e.Init(&cfg, format)
 			Expect(err.Error()).To(Equal(ErrRecoverDisabled))
 		})
 	})
@@ -1045,6 +1046,61 @@ var _ = Describe("external table engine test", func() {
 			e.SetExternalTableForTest(ext)
 			_, err := e.GetRejected("", "")
 			Expect(err).NotTo(HaveOccurred())
+		})
+	})
+
+	Describe("Test GetErrorLogSQL", func() {
+		engine := &ExternalTableEngine{}
+		externalTable := &exttable.GpfdistExtTable{}
+		externalTableName := "ext_test"
+		externalTable.QuotedTableName = externalTableName
+		engine.SetExternalTable(externalTable)
+
+		standSQL := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata FROM gp_read_error_log('%s')`, externalTableName)
+		standSQLPersitent := fmt.Sprintf(`SELECT cmdtime, errmsg, COALESCE(rawdata, encode(rawbytes, 'escape')) AS rawdata FROM gp_read_persistent_error_log('%s')`, externalTableName)
+		It("Both startTime and endTime are empty", func() {
+			externalTable.PersistentLog = false
+			sql := engine.GetErrorLogSQL("", "")
+			result := standSQL
+			Expect(sql).To(Equal(result))
+
+			externalTable.PersistentLog = true
+			sql = engine.GetErrorLogSQL("", "")
+			result = standSQLPersitent
+			Expect(sql).To(Equal(result))
+		})
+		It("startTime is valid and endTime is empty", func() {
+			externalTable.PersistentLog = false
+			sql := engine.GetErrorLogSQL("2019-08-30 09:36:27.042858+00", "")
+			result := standSQL + " WHERE cmdtime >= '2019-08-30 09:36:27.042858+00'"
+			Expect(sql).To(Equal(result))
+
+			externalTable.PersistentLog = true
+			sql = engine.GetErrorLogSQL("2019-08-30 09:36:27.042858+00", "")
+			result = standSQLPersitent + " WHERE cmdtime >= '2019-08-30 09:36:27.042858+00'"
+			Expect(sql).To(Equal(result))
+		})
+		It("startTime is empty and endTime is valid", func() {
+			externalTable.PersistentLog = false
+			sql := engine.GetErrorLogSQL("", "2019-08-30 10:36:27.042858+00")
+			result := standSQL
+			Expect(sql).To(Equal(result))
+
+			externalTable.PersistentLog = true
+			sql = engine.GetErrorLogSQL("", "2019-08-30 10:36:27.042858+00")
+			result = standSQLPersitent
+			Expect(sql).To(Equal(result))
+		})
+		It("Both startTime and endTime are valid", func() {
+			externalTable.PersistentLog = false
+			sql := engine.GetErrorLogSQL("2019-08-30 09:36:27.042858+00", "2019-08-30 10:36:27.042858+00")
+			result := standSQL + " WHERE cmdtime >= '2019-08-30 09:36:27.042858+00' AND cmdtime <= '2019-08-30 10:36:27.042858+00'"
+			Expect(sql).To(Equal(result))
+
+			externalTable.PersistentLog = true
+			sql = engine.GetErrorLogSQL("2019-08-30 09:36:27.042858+00", "2019-08-30 10:36:27.042858+00")
+			result = standSQLPersitent + " WHERE cmdtime >= '2019-08-30 09:36:27.042858+00' AND cmdtime <= '2019-08-30 10:36:27.042858+00'"
+			Expect(sql).To(Equal(result))
 		})
 	})
 })

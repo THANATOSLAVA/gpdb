@@ -1,6 +1,7 @@
 package testutil
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -11,7 +12,9 @@ import (
 	"os"
 	"os/exec"
 	"path"
+	"reflect"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -46,16 +49,16 @@ func convertConfigForHighLevel(configFile string) (tmpConfigFile string, err err
 	if nil != err {
 		return
 	}
-	if nil == jc.Kafka {
+	if nil == jc.ForeignSourceKafka {
 		return "", errors.New("invalid kafka config file")
 	}
 	tmpConfigFile = path.Join("/tmp", path.Base(configFile))
 
-	if jc.Kafka.Properties == nil {
-		jc.Kafka.Properties = make(map[string]string)
+	if jc.ForeignSourceKafka.Properties == nil {
+		jc.ForeignSourceKafka.Properties = make(map[string]string)
 	}
-	jc.Kafka.Properties["group.id"] = "gpsse2e"
-	jc.Kafka.Properties["auto.commit.interval.ms"] = "1"
+	jc.ForeignSourceKafka.Properties["group.id"] = "gpsse2e"
+	jc.ForeignSourceKafka.Properties["auto.commit.interval.ms"] = "1"
 
 	v3, err := parse.JobConfigToV3(jc)
 	if nil != err {
@@ -402,4 +405,90 @@ func HasFileWithPrefix(dir string, filePrefix string) bool {
 		}
 	}
 	return false
+}
+
+// SameFileIgnoreLineOrder return true if file1 and file2 contain same lines ignore line orders
+// e.g.
+// fileX:
+//
+//	a
+//	b
+//
+// fileY:
+//
+//	b
+//	a
+//
+// fileX and fileY are same because they contain same lines, although with different orders
+func SameFileIgnoreLineOrder(file1, file2 string, sameLine func(string, string) (bool, error)) (bool, error) {
+	linesOfFile1, err := readFileToLines(file1)
+	if err != nil {
+		return false, err
+	}
+	linesOfFile2, err := readFileToLines(file2)
+	if err != nil {
+		return false, err
+	}
+	if len(linesOfFile1) != len(linesOfFile2) {
+		return false, nil
+	}
+	sort.Sort(sort.StringSlice(linesOfFile1))
+	sort.Sort(sort.StringSlice(linesOfFile2))
+
+	for i := 0; i < len(linesOfFile1); i++ {
+		same, err := sameLine(linesOfFile1[i], linesOfFile2[i])
+		if err != nil {
+			return false, err
+		}
+		if !same {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+func readFileToLines(path string) ([]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var lines []string
+	r := bufio.NewReader(f)
+	for {
+		s, e := readLine(r)
+		if e != nil {
+			return lines, nil
+		}
+		lines = append(lines, s)
+	}
+}
+
+func readLine(r *bufio.Reader) (string, error) {
+	var (
+		isPrefix       = true
+		err      error = nil
+		line, ln []byte
+	)
+	for isPrefix && err == nil {
+		line, isPrefix, err = r.ReadLine()
+		ln = append(ln, line...)
+	}
+	return string(ln), err
+}
+
+func CsvLineEqual(s1, s2 string) (bool, error) {
+	return s1 == s2, nil
+}
+
+func JsonLineEqual(s1, s2 string) (bool, error) {
+	m1 := map[string]interface{}{}
+	m2 := map[string]interface{}{}
+	if err := json.Unmarshal([]byte(s1), &m1); err != nil {
+		return false, err
+	}
+	if err := json.Unmarshal([]byte(s2), &m2); err != nil {
+		return false, err
+	}
+	return reflect.DeepEqual(m1, m2), nil
 }

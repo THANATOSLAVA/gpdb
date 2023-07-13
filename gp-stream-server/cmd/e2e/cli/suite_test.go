@@ -39,7 +39,7 @@ var _ = BeforeSuite(func() {
 		configFile := testutil.GetTestDataPath(configFilePath)
 		config, err := jobconfig.ParseConfig(configFile)
 		Expect(err).NotTo(HaveOccurred())
-		testutil.CreateTopic(config.Kafka.Source.Topic, 1, config.Kafka.Source.Brokers)
+		testutil.CreateTopic(config.ForeignSourceKafka.Source.Topic, 1, config.ForeignSourceKafka.Source.Brokers)
 	}
 
 	testDB = testutil.OpenTestDbConnection()

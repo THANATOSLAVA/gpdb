@@ -6,36 +6,49 @@ package mock
 
 import (
 	context "context"
+	"github.com/pivotal/gp-stream-server/utils/flow"
+	reflect "reflect"
+
 	gomock "github.com/golang/mock/gomock"
 	format "github.com/pivotal/gp-stream-server/server/format"
-	flow "github.com/pivotal/gp-stream-server/utils/flow"
-	reflect "reflect"
 )
 
-// MockFlowData is a mock of FlowData interface
+// MockFlowData is a mock of FlowData interface.
 type MockFlowData struct {
 	ctrl     *gomock.Controller
 	recorder *MockFlowDataMockRecorder
 }
 
-// MockFlowDataMockRecorder is the mock recorder for MockFlowData
+// MockFlowDataMockRecorder is the mock recorder for MockFlowData.
 type MockFlowDataMockRecorder struct {
 	mock *MockFlowData
 }
 
-// NewMockFlowData creates a new mock instance
+// NewMockFlowData creates a new mock instance.
 func NewMockFlowData(ctrl *gomock.Controller) *MockFlowData {
 	mock := &MockFlowData{ctrl: ctrl}
 	mock.recorder = &MockFlowDataMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use
+// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockFlowData) EXPECT() *MockFlowDataMockRecorder {
 	return m.recorder
 }
 
-// GetData mocks base method
+// Free mocks base method.
+func (m *MockFlowData) Free() {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "Free")
+}
+
+// Free indicates an expected call of Free.
+func (mr *MockFlowDataMockRecorder) Free() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Free", reflect.TypeOf((*MockFlowData)(nil).Free))
+}
+
+// GetData mocks base method.
 func (m *MockFlowData) GetData() []*format.FData {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetData")
@@ -43,36 +56,48 @@ func (m *MockFlowData) GetData() []*format.FData {
 	return ret0
 }
 
-// GetData indicates an expected call of GetData
+// GetData indicates an expected call of GetData.
 func (mr *MockFlowDataMockRecorder) GetData() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetData", reflect.TypeOf((*MockFlowData)(nil).GetData))
 }
 
-// MockPutFlow is a mock of PutFlow interface
+// MockPutFlow is a mock of PutFlow interface.
 type MockPutFlow struct {
 	ctrl     *gomock.Controller
 	recorder *MockPutFlowMockRecorder
 }
 
-// MockPutFlowMockRecorder is the mock recorder for MockPutFlow
+// MockPutFlowMockRecorder is the mock recorder for MockPutFlow.
 type MockPutFlowMockRecorder struct {
 	mock *MockPutFlow
 }
 
-// NewMockPutFlow creates a new mock instance
+// NewMockPutFlow creates a new mock instance.
 func NewMockPutFlow(ctrl *gomock.Controller) *MockPutFlow {
 	mock := &MockPutFlow{ctrl: ctrl}
 	mock.recorder = &MockPutFlowMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use
+// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockPutFlow) EXPECT() *MockPutFlowMockRecorder {
 	return m.recorder
 }
 
-// Put mocks base method
+// Close mocks base method.
+func (m *MockPutFlow) Close() {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "Close")
+}
+
+// Close indicates an expected call of Close.
+func (mr *MockPutFlowMockRecorder) Close() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Close", reflect.TypeOf((*MockPutFlow)(nil).Close))
+}
+
+// Put mocks base method.
 func (m *MockPutFlow) Put(arg0 context.Context, arg1 flow.FlowData) int64 {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Put", arg0, arg1)
@@ -80,48 +105,36 @@ func (m *MockPutFlow) Put(arg0 context.Context, arg1 flow.FlowData) int64 {
 	return ret0
 }
 
-// Put indicates an expected call of Put
+// Put indicates an expected call of Put.
 func (mr *MockPutFlowMockRecorder) Put(arg0, arg1 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Put", reflect.TypeOf((*MockPutFlow)(nil).Put), arg0, arg1)
 }
 
-// Close mocks base method
-func (m *MockPutFlow) Close() {
-	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "Close")
-}
-
-// Close indicates an expected call of Close
-func (mr *MockPutFlowMockRecorder) Close() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Close", reflect.TypeOf((*MockPutFlow)(nil).Close))
-}
-
-// MockGetFlow is a mock of GetFlow interface
+// MockGetFlow is a mock of GetFlow interface.
 type MockGetFlow struct {
 	ctrl     *gomock.Controller
 	recorder *MockGetFlowMockRecorder
 }
 
-// MockGetFlowMockRecorder is the mock recorder for MockGetFlow
+// MockGetFlowMockRecorder is the mock recorder for MockGetFlow.
 type MockGetFlowMockRecorder struct {
 	mock *MockGetFlow
 }
 
-// NewMockGetFlow creates a new mock instance
+// NewMockGetFlow creates a new mock instance.
 func NewMockGetFlow(ctrl *gomock.Controller) *MockGetFlow {
 	mock := &MockGetFlow{ctrl: ctrl}
 	mock.recorder = &MockGetFlowMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use
+// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockGetFlow) EXPECT() *MockGetFlowMockRecorder {
 	return m.recorder
 }
 
-// Get mocks base method
+// Get mocks base method.
 func (m *MockGetFlow) Get(arg0 context.Context) flow.FlowData {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Get", arg0)
@@ -129,13 +142,13 @@ func (m *MockGetFlow) Get(arg0 context.Context) flow.FlowData {
 	return ret0
 }
 
-// Get indicates an expected call of Get
+// Get indicates an expected call of Get.
 func (mr *MockGetFlowMockRecorder) Get(arg0 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockGetFlow)(nil).Get), arg0)
 }
 
-// IsDrained mocks base method
+// IsDrained mocks base method.
 func (m *MockGetFlow) IsDrained() bool {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "IsDrained")
@@ -143,107 +156,8 @@ func (m *MockGetFlow) IsDrained() bool {
 	return ret0
 }
 
-// IsDrained indicates an expected call of IsDrained
+// IsDrained indicates an expected call of IsDrained.
 func (mr *MockGetFlowMockRecorder) IsDrained() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsDrained", reflect.TypeOf((*MockGetFlow)(nil).IsDrained))
-}
-
-// MockFlowManager is a mock of FlowManager interface
-type MockFlowManager struct {
-	ctrl     *gomock.Controller
-	recorder *MockFlowManagerMockRecorder
-}
-
-// MockFlowManagerMockRecorder is the mock recorder for MockFlowManager
-type MockFlowManagerMockRecorder struct {
-	mock *MockFlowManager
-}
-
-// NewMockFlowManager creates a new mock instance
-func NewMockFlowManager(ctrl *gomock.Controller) *MockFlowManager {
-	mock := &MockFlowManager{ctrl: ctrl}
-	mock.recorder = &MockFlowManagerMockRecorder{mock}
-	return mock
-}
-
-// EXPECT returns an object that allows the caller to indicate expected use
-func (m *MockFlowManager) EXPECT() *MockFlowManagerMockRecorder {
-	return m.recorder
-}
-
-// Add mocks base method
-func (m *MockFlowManager) Add(prefix, key string, flow flow.GetFlow) {
-	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "Add", prefix, key, flow)
-}
-
-// Add indicates an expected call of Add
-func (mr *MockFlowManagerMockRecorder) Add(prefix, key, flow interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Add", reflect.TypeOf((*MockFlowManager)(nil).Add), prefix, key, flow)
-}
-
-// Get mocks base method
-func (m *MockFlowManager) Get(fullkey string) flow.GetFlow {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Get", fullkey)
-	ret0, _ := ret[0].(flow.GetFlow)
-	return ret0
-}
-
-// Get indicates an expected call of Get
-func (mr *MockFlowManagerMockRecorder) Get(fullkey interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockFlowManager)(nil).Get), fullkey)
-}
-
-// Delete mocks base method
-func (m *MockFlowManager) Delete(prefix, key string) {
-	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "Delete", prefix, key)
-}
-
-// Delete indicates an expected call of Delete
-func (mr *MockFlowManagerMockRecorder) Delete(prefix, key interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockFlowManager)(nil).Delete), prefix, key)
-}
-
-// AddContent mocks base method
-func (m *MockFlowManager) AddContent(key, content string) {
-	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "AddContent", key, content)
-}
-
-// AddContent indicates an expected call of AddContent
-func (mr *MockFlowManagerMockRecorder) AddContent(key, content interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddContent", reflect.TypeOf((*MockFlowManager)(nil).AddContent), key, content)
-}
-
-// GetContent mocks base method
-func (m *MockFlowManager) GetContent(key string) string {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetContent", key)
-	ret0, _ := ret[0].(string)
-	return ret0
-}
-
-// GetContent indicates an expected call of GetContent
-func (mr *MockFlowManagerMockRecorder) GetContent(key interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetContent", reflect.TypeOf((*MockFlowManager)(nil).GetContent), key)
-}
-
-// DeleteContent mocks base method
-func (m *MockFlowManager) DeleteContent(key string) {
-	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "DeleteContent", key)
-}
-
-// DeleteContent indicates an expected call of DeleteContent
-func (mr *MockFlowManagerMockRecorder) DeleteContent(key interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteContent", reflect.TypeOf((*MockFlowManager)(nil).DeleteContent), key)
 }

@@ -46,15 +46,15 @@ var _ = Describe("config test", func() {
 			configfile := path.Join("kafkaconfig", "config", "config_test_simple_correct.yml")
 			config, err := ParseConfig(configfile)
 			Expect(err).To(BeNil())
-			Expect(config.IsKafka()).To(BeTrue())
+			Expect(config.IsForeignSourceKafka()).To(BeTrue())
 			container, err := config.GetContainer()
 			Expect(container).NotTo(BeNil())
 			Expect(err).To(BeNil())
 			err = config.Validate()
 			Expect(err).To(BeNil())
-			err = config.validateSourceCount()
+			err = config.Validate()
 			Expect(err).To(BeNil())
-			dbConf, err := config.GetDBConf()
+			dbConf := config.GetGreenplumConnection()
 			Expect(err).To(BeNil())
 			Expect(dbConf).NotTo(BeNil())
 		})
@@ -62,15 +62,15 @@ var _ = Describe("config test", func() {
 			configfile := path.Join("fileconfig", "testdata", "config_test_simple_correct.yml")
 			config, err := ParseConfig(configfile)
 			Expect(err).To(BeNil())
-			Expect(config.File).NotTo(BeNil())
+			Expect(config.ForeignSourceFile).NotTo(BeNil())
 			container, err := config.GetContainer()
 			Expect(container).NotTo(BeNil())
 			Expect(err).To(BeNil())
 			err = config.Validate()
 			Expect(err).To(BeNil())
-			err = config.validateSourceCount()
+			err = config.Validate()
 			Expect(err).To(BeNil())
-			dbConf, err := config.GetDBConf()
+			dbConf := config.GetGreenplumConnection()
 			Expect(err).To(BeNil())
 			Expect(dbConf).NotTo(BeNil())
 		})
@@ -78,15 +78,15 @@ var _ = Describe("config test", func() {
 			configfile := path.Join("rabbitmqconfig", "config", "config_test_simple_correct.yml")
 			config, err := ParseConfig(configfile)
 			Expect(err).To(BeNil())
-			Expect(config.RabbitMQ).NotTo(BeNil())
+			Expect(config.ForeignSourceRabbitMQ).NotTo(BeNil())
 			container, err := config.GetContainer()
 			Expect(container).NotTo(BeNil())
 			Expect(err).To(BeNil())
 			err = config.Validate()
 			Expect(err).To(BeNil())
-			err = config.validateSourceCount()
+			err = config.Validate()
 			Expect(err).To(BeNil())
-			dbConf, err := config.GetDBConf()
+			dbConf := config.GetGreenplumConnection()
 			Expect(err).To(BeNil())
 			Expect(dbConf).NotTo(BeNil())
 		})
@@ -105,30 +105,30 @@ var _ = Describe("config test", func() {
 	})
 	Context("config detector validate", func() {
 		It("no error", func() {
-			detector := ConfigDetector{}
+			detector := ConfigDetectorForV1AndV2{}
 			detector.Kafka = &struct{}{}
 			err := detector.validate()
 			Expect(err).To(BeNil())
 
-			detector = ConfigDetector{}
+			detector = ConfigDetectorForV1AndV2{}
 			detector.File = &struct{}{}
 			err = detector.validate()
 			Expect(err).To(BeNil())
 
-			detector = ConfigDetector{}
+			detector = ConfigDetectorForV1AndV2{}
 			detector.RabbitMQ = &struct{}{}
 			err = detector.validate()
 			Expect(err).To(BeNil())
 		})
 
 		It("no sources found error", func() {
-			detector := ConfigDetector{}
+			detector := ConfigDetectorForV1AndV2{}
 			err := detector.validate()
 			Expect(errors.Is(err, ErrNoSourcesFound)).To(BeTrue())
 		})
 
 		It("too many sources error", func() {
-			detector := ConfigDetector{}
+			detector := ConfigDetectorForV1AndV2{}
 			detector.Kafka = &struct{}{}
 			detector.File = &struct{}{}
 			err := detector.validate()

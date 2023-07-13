@@ -68,7 +68,7 @@ func TestDo(t *testing.T) {
 	defer ctrl.Finish()
 	db := mock.NewMockGPDBConnection(ctrl)
 	engine := mock.NewMockLoadEngine(ctrl)
-	flowManager := gpfdist.NewServer("")
+	gpfdistServer := gpfdist.NewServer("")
 
 	info := &gpss.JobInfo{
 		Type: gpss.JobTypeS3,
@@ -83,12 +83,12 @@ func TestDo(t *testing.T) {
 	}
 	ctx := context.Background()
 	fj := &S3Job{
-		info:        info,
-		mu:          &sync.Mutex{},
-		loadengine:  engine,
-		dbconn:      db,
-		flowManager: flowManager,
-		config:      cfg,
+		info:          info,
+		mu:            &sync.Mutex{},
+		loadengine:    engine,
+		dbconn:        db,
+		gpfdistServer: gpfdistServer,
+		config:        cfg,
 	}
 
 	var execErr = errors.New("fail to execute engine")
@@ -161,7 +161,7 @@ func TestS3Job_DryRunPrepare(t *testing.T) {
 	defer ctrl.Finish()
 	db := mock.NewMockGPDBConnection(ctrl)
 	engine := mock.NewMockLoadEngine(ctrl)
-	flowManager := gpfdist.NewServer("")
+	gpfdistServer := gpfdist.NewServer("")
 	rc, ok := parse.OmniParseToS3([]byte(contentwithoutpasswd))
 	assert.True(t, ok)
 	serverConfig, _ := common.GetConfig("")
@@ -174,13 +174,13 @@ func TestS3Job_DryRunPrepare(t *testing.T) {
 
 	ctx := context.Background()
 	fj := &S3Job{
-		config:       rc,
-		info:         info,
-		mu:           &sync.Mutex{},
-		loadengine:   engine,
-		dbconn:       db,
-		flowManager:  flowManager,
-		serverConfig: serverConfig,
+		config:        rc,
+		info:          info,
+		mu:            &sync.Mutex{},
+		loadengine:    engine,
+		dbconn:        db,
+		gpfdistServer: gpfdistServer,
+		serverConfig:  serverConfig,
 	}
 
 	db.EXPECT().Exec(gomock.Any()).Return(nil, nil).AnyTimes()
@@ -210,7 +210,7 @@ func TestS3Job_DryRunDo(t *testing.T) {
 	defer ctrl.Finish()
 	db := mock.NewMockGPDBConnection(ctrl)
 	engine := mock.NewMockLoadEngine(ctrl)
-	flowManager := gpfdist.NewServer("")
+	gpfdistServer := gpfdist.NewServer("")
 	rc, ok := parse.OmniParseToS3([]byte(contentwithoutpasswd))
 	assert.True(t, ok)
 	serverConfig, _ := common.GetConfig("")
@@ -223,13 +223,13 @@ func TestS3Job_DryRunDo(t *testing.T) {
 
 	ctx := context.Background()
 	fj := &S3Job{
-		config:       rc,
-		info:         info,
-		mu:           &sync.Mutex{},
-		loadengine:   engine,
-		dbconn:       db,
-		flowManager:  flowManager,
-		serverConfig: serverConfig,
+		config:        rc,
+		info:          info,
+		mu:            &sync.Mutex{},
+		loadengine:    engine,
+		dbconn:        db,
+		gpfdistServer: gpfdistServer,
+		serverConfig:  serverConfig,
 	}
 
 	db.EXPECT().Exec(gomock.Any()).Return(nil, nil).AnyTimes()
@@ -300,7 +300,7 @@ func TestAddAndGetRows(t *testing.T) {
 func TestTotalAffectedAndRejectedRowsAfterDo(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	pf := mock.NewMockPutFlow(ctrl)
-	flowManager := gpfdist.NewServer("")
+	gpfdistServer := gpfdist.NewServer("")
 
 	db := mock.NewMockGPDBConnection(ctrl)
 	engine := mock.NewMockLoadEngine(ctrl)
@@ -317,12 +317,12 @@ func TestTotalAffectedAndRejectedRowsAfterDo(t *testing.T) {
 	}
 	ctx := context.Background()
 	job := &S3Job{
-		info:        info,
-		config:      cfg,
-		loadengine:  engine,
-		dbconn:      db,
-		mu:          &sync.Mutex{},
-		flowManager: flowManager,
+		info:          info,
+		config:        cfg,
+		loadengine:    engine,
+		dbconn:        db,
+		mu:            &sync.Mutex{},
+		gpfdistServer: gpfdistServer,
 	}
 
 	cases := []struct {

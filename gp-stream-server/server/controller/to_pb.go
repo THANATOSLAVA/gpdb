@@ -149,8 +149,8 @@ func materializeToS3Job(job gpss.Job) *s3load.S3Job {
 	return job.(*s3load.S3Job)
 }
 
-func materializeToRabbitMQJob(job gpss.Job) *common2.BatchedJob {
-	return job.(*common2.BatchedJob)
+func materializeToRabbitMQJob(job gpss.Job) *common2.ForeignSourceGreenplumTargetJob {
+	return job.(*common2.ForeignSourceGreenplumTargetJob)
 }
 
 func kafkaToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {

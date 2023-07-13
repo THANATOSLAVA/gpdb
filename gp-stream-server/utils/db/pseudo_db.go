@@ -280,6 +280,10 @@ func (pc *PseudoConnection) SetContext(ctx context.Context) error {
 	return pc.connection.SetContext(ctx)
 }
 
+func (pc *PseudoConnection) CurrentTempSchema() (string, error) {
+	return pc.connection.CurrentTempSchema()
+}
+
 func (pc *PseudoConnection) ToString() string {
 	extensionQueries := make([]string, 0)
 	manualInputQueries := make([]string, 0)
@@ -549,9 +553,8 @@ func (pc *PseudoConnection) describeExternalTable(q *CreateExternalTableQuery) (
 		}
 	} else {
 		// we should get column list from tableElementList, e.g. key bytea, value json, meta json
-		columns := strings.Split(q.GetTableElementList(), ",")
-		for _, c := range columns {
-			names = append(names, strings.Split(strings.TrimSpace(c), " ")[0])
+		for _, c := range q.columns {
+			names = append(names, c.Name)
 		}
 	}
 	return names, nil

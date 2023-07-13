@@ -1,6 +1,7 @@
 package parse
 
 import (
+	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"io/ioutil"
 	"path/filepath"
@@ -78,7 +79,7 @@ func TestParseS3(t *testing.T) {
 	t.Logf("S3 config: Database: %+v, Host: %+v, Port: %+v \n", rc.DBConnection.Database,
 		rc.DBConnection.Host, rc.DBConnection.Port)
 
-	_, suc := rc.Input.Content.(*shared.CSVFormat)
+	_, suc := rc.Input.Content.(*shared.CSVSourceDataFormat)
 	assert.True(t, suc)
 
 	sql := rc.GetPrepareStatement()
@@ -86,10 +87,10 @@ func TestParseS3(t *testing.T) {
 	sql = rc.GetTeardownStatement()
 	assert.Equal(t, sql, "TEARDOWN_STATEMENT")
 
-	input := rc.GetInput()
+	input := rc.GetForeignInput()
 	assert.NotEqual(t, input, nil)
 	assert.Equal(t, shared.ErrorLimit("25"), input.ErrorLimit)
-	output := rc.GetOutput()
+	output := rc.GetGreenplumOutput()
 	assert.Equal(t, "s3_target", output.Table)
 	assert.Equal(t, "public", output.Schema)
 	//Use default value
@@ -102,8 +103,8 @@ func TestParseS3(t *testing.T) {
 
 	config, err := OmniParseFileToJobConfig(filename, nil)
 	assert.Nil(t, err)
-	assert.Nil(t, config.File)
-	assert.Nil(t, config.Kafka)
+	assert.Nil(t, config.ForeignSourceFile)
+	assert.Nil(t, config.ForeignSourceKafka)
 }
 func TestS3SourceGetSection(t *testing.T) {
 	cases := []struct {
@@ -148,9 +149,9 @@ func testParse(t *testing.T, yml, golden string, properties map[string]string) {
 	err = stabilizeConfigSlice(conf3)
 	assert.NoError(t, err, yml)
 	// conf is equal except the YamlContent
-	assert.Equal(t, conf1.Kafka, conf2.Kafka, yml)
-	assert.Equal(t, conf1.File, conf2.File, yml)
-	assert.Equal(t, conf1.RabbitMQ, conf2.RabbitMQ, yml)
+	assert.Equal(t, conf1.ForeignSourceKafka, conf2.ForeignSourceKafka, yml)
+	assert.Equal(t, conf1.ForeignSourceFile, conf2.ForeignSourceFile, yml)
+	assert.Equal(t, conf1.ForeignSourceRabbitMQ, conf2.ForeignSourceRabbitMQ, yml)
 }
 
 // Due to the nature of yaml lists, the list is not ordered. To make the config comparison succeed, sort the slice
@@ -161,7 +162,7 @@ func stabilizeConfigSlice(cnf *jobconfig.JobConfig) error {
 	if nil != err {
 		return err
 	}
-	m := c.GetOutput().Mapping
+	m := c.GetGreenplumOutput().Mapping
 	sort.Slice(m, func(i, j int) bool {
 		return m[i].Name < m[j].Name
 	})
@@ -184,8 +185,96 @@ func TestOmniParseToV3(t *testing.T) {
 		assert.NoError(t, err)
 		v3, err := OmniParseToV3(content)
 		assert.NoError(t, err)
-		got := v3.GetFirstSource().GetTopicOrURL()
+		got := v3.GetEffectiveSource().GetTopicOrURL()
 		assert.Equal(t, c.expected, got)
 
 	}
+}
+
+func TestCleanPassword(t *testing.T) {
+	s1 := &OmniGPDBSource{Password: "x"}
+	s2 := &OmniGPDBSource{Password: "y"}
+	t1 := &OmniGPDBTarget{Password: "x"}
+	t2 := &OmniGPDBTarget{Password: "y"}
+	v := &V3{
+		Sources: []*OmniSource{{Gpdb: s1}, {Gpdb: s2}},
+		Targets: []*OmniTarget{{Gpdb: t1}, {Gpdb: t2}},
+	}
+	v.ClearGreenplumPassword()
+	assert.True(t, s1.Password == "")
+	assert.True(t, s2.Password == "")
+	assert.True(t, t1.Password == "")
+	assert.True(t, t2.Password == "")
+}
+
+func TestFileUnloadingConfig(t *testing.T) {
+	filename := "testdata/" + "fileunload_simple.yaml"
+	content, err := ioutil.ReadFile(filename)
+	assert.NoError(t, err)
+	assert.NoError(t, err)
+	v3, err := OmniParseToV3(content)
+	assert.NoError(t, err)
+	assert.True(t, v3.GetSources() != nil)
+
+	target, err := v3.toForeignTargetFileConfig()
+	assert.NoError(t, err)
+	assert.True(t, target != nil)
+
+	expected := fileconfig.ForeignTargetJobConfig{
+		DBConnection: shared.GreenplumConnection{
+			Database: "testdb",
+			User:     "gpadmin",
+			Host:     "localhost",
+			Port:     15432,
+		},
+		Inputs: []*shared.ConfigGreenplumInput{
+			{
+				Table:  "tbl_file_unload",
+				Schema: "public",
+				Mapping: shared.ColumnMappings([]shared.ColumnMap{
+					{Name: "id", Expression: "id"},
+					{Name: "name", Expression: "name"},
+					{Name: "age", Expression: "age"},
+				}),
+				Filter: "id<5",
+			},
+			{
+				Query: "select id,name,age from tbl_1",
+			},
+			{
+				Query: "select id,name,age from tbl_2",
+			},
+		},
+		Outputs: []fileconfig.ConfigOutput{
+			{
+				Target: fileconfig.ConfigFileTarget{URL: "/tmp/end2end_file_unload_single_table_to_single_csv.csv"},
+				Content: &shared.CSVTargetDataFormat{
+					Columns: []shared.Column{
+						{Name: "id", Alias: "ID"},
+						{Name: "name", Alias: "NAME"},
+						{Name: "age", Alias: "AGE"},
+					},
+					Delimiter:  ",",
+					Quote:      "'",
+					NewLine:    "LF",
+					Header:     true,
+					ForceQuote: false,
+				},
+			},
+			{
+				Target: fileconfig.ConfigFileTarget{URL: "/tmp/end2end_file_unload_single_table_to_single_csv.json"},
+				Content: &shared.JSONTargetDataFormat{
+					Columns: []shared.Column{
+						{Name: "id", Alias: "ID"},
+						{Name: "name", Alias: "NAME"},
+						{Name: "age", Alias: "AGE"},
+					},
+					IsJsonLines: true,
+					NewLine:     "\n",
+				},
+			},
+		},
+		Metadata: shared.ConfigMetadata{Schema: "public"},
+	}
+	assert.Equal(t, *target, expected)
 }
