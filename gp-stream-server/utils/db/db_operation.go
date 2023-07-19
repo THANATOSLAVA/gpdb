@@ -4,13 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/services"
 	"math"
 	"os"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/services"
 
 	"github.com/blang/semver"
 	gpss "github.com/pivotal/gp-stream-server"
@@ -360,20 +361,21 @@ func (conn *GPDBConnectionImpl) CheckTableExist(schemaName, tableName string) (b
 		return false, errors.New(tableNameRequired)
 	}
 
-	sql := `SELECT c.oid
-	FROM pg_catalog.pg_class c
-	LEFT JOIN pg_catalog.pg_namespace n 
-	ON n.oid = c.relnamespace
-	WHERE c.relname = $1
-	AND n.nspname = $2
+	sql := `SELECT EXISTS (
+		SELECT c.oid
+		FROM pg_catalog.pg_class c
+		LEFT JOIN pg_catalog.pg_namespace n
+		ON n.oid = c.relnamespace
+		WHERE c.relname = $1
+		AND n.nspname = $2
+	)
 	`
-
-	oid := make([]int32, 0)
-	err := conn.Select(&oid, sql, tableName, schemaName)
+	exist := make([]bool, 0)
+	err := conn.Select(&exist, sql, tableName, schemaName)
 	if err != nil {
 		return false, err
 	}
-	return len(oid) > 0, nil
+	return exist[0], nil
 }
 
 func (conn *GPDBConnectionImpl) RenameTable(schema, oldTableName, newTableName string) error {

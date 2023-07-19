@@ -2128,7 +2128,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			select {
 			case err = <-c:
 				Expect(err).To(BeNil())
-			case <-time.After(time.Second):
+			case <-time.After(time.Second * 5):
 				timeout = true
 			}
 
