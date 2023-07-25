@@ -11,7 +11,7 @@ echo $(psql -d contrib_regression -c "\dx");
 
 make clean
 make -C tests create_expected
-make -C tests installcheck-regress
+UPGRADE_TEST="1" make -C tests installcheck-regress
 make -C tests installcheck-isolation2
 
 # upgrade 1.1 to 1.2
