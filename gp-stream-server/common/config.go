@@ -336,6 +336,11 @@ func (c *Config) GetDebugPort() int32 {
 	return c.ListenAddress.DebugPort
 }
 
+// GetListenHost returns listen host
+func (c *Config) GetListenHost() string {
+	return c.ListenAddress.Host
+}
+
 // NewDefaultConfig return a default Config
 // this func initializes the options such as ReuseTables(bool) that
 // can't be recognized if it is set by user or not(maybe empty),
