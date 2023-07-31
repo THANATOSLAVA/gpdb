@@ -2084,6 +2084,8 @@ select r, r, null
 
 insert into ipranges values ('-',null,null);
 
+analyze ipranges;
+
 create table ipaddrs (a ipaddress, a4 ip4, a6 ip6) distributed by (a);
 
 insert into ipaddrs
@@ -2095,6 +2097,8 @@ insert into ipaddrs
 select a, a, null
   from (select ip4 '0.0.0.0' + ((regexp_replace(md5(i || ' address 1'), E'(....(?!$))', E'\\1:', 'g')::ip6 & '::ffff:ffff') - '::') as a
           from generate_series(1,16) i) s1;
+
+analyze ipaddrs;
 
 select * from ipranges where r >>= '5555::' order by r;
 select * from ipranges where r <<= '5555::/16' order by r;
@@ -2168,7 +2172,6 @@ select * from ipaddrs a join ipranges r on (r.r6 >>= a.a6) order by a6,r6;
 -- index-only, on versions that support it:
 
 vacuum ipranges;
-analyze ipranges;
 
 select r from ipranges where r >>= '5555::' order by r;
 select r6 from ipranges where r6 >>= '5555::' order by r6;
