@@ -94,6 +94,10 @@ function build_image_ci() {
     if [ ${target} == "oel7" ]; then
         target="centos7"
     fi
+    # remove gpdb version info for rhel8.
+    if [ ${target} == "gpdb7_rhel8" ]; then
+        target="rhel8"
+    fi
 
     # Copy the bin_gpdb tarball
     mkdir -p ${BUILD_TMP_DIR}
@@ -119,7 +123,7 @@ function build_image_ci() {
         AUTH="$(echo -n "_json_key:${DOCKER_KEY}" | base64 | tr -d "\n")"
         url=https://gcr.io
         echo "${AUTH}"
-        mkdir docker_creds
+        mkdir -p docker_creds
         cat>docker_creds/config.json<<EOF
 { "auths": { "$url": { "auth": "$AUTH" }}}
 EOF

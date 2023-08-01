@@ -1,4 +1,4 @@
-FROM gcr.io/data-gpdb-public-images/gpdb7-oel8-build:latest
+FROM gcr.io/data-gpdb-public-images/gpdb7-oel8-test:latest
 
 RUN dnf --enablerepo=ol8_codeready_builder -y install cyrus-sasl-gssapi patch iputils sudo hostname rpm-build gcc gcc-c++ libstdc++-static socat \
     openssh-clients openssh-server xz-devel net-tools iproute procps-ng glibc-langpack-en perl-Env openldap openldap-clients openldap-servers && \

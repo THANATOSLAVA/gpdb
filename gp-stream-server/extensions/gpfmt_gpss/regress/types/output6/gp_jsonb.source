@@ -1851,6 +1851,7 @@ SELECT count(*) FROM testjsonb WHERE j ?& ARRAY['public','disabled'];
 
 CREATE INDEX jidx ON testjsonb USING gin (j);
 SET enable_seqscan = off;
+ANALYZE testjsonb;
 SELECT count(*) FROM testjsonb WHERE j @> '{"wait":null}';
  count 
 -------
