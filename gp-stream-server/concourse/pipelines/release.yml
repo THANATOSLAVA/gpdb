@@ -36,14 +36,14 @@ groups:
   - rhel8
   - rocky8
   - oel8
-  - gpss-ubuntu18
-  - gpss-photon3
-  - gpss-rhel8
-  - gpss-rocky8
   - gpss-oel8
   - gpss-centos6
   - gpss-centos7
   - gpss-oel7
+  - gpss-ubuntu18
+  - gpss-photon3
+  - gpss-rhel8
+  - gpss-rocky8
   - bin_gpdb5_centos6
   - bin_gpdb5_centos7
   - bin_gpdb6_centos6
@@ -228,44 +228,15 @@ resources:
 - name: rocky8
   type: docker-image
   source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-rocky8-abi
     tag: latest
     username: _json_key
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: oel8
   type: docker-image
   source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-oel8-abi
-    tag: latest
-    username: _json_key
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-
-- name: gpss-ubuntu18
-  type: docker-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18
-    tag: latest
-    username: _json_key
-- name: gpss-photon3
-  type: docker-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-photon3
-    tag: latest
-    username: _json_key
-- name: gpss-rhel8
-  type: docker-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-rhel8
-    tag: latest
-    username: _json_key
-- name: gpss-rocky8
-  type: docker-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-rocky8
     tag: latest
     username: _json_key
 - name: gpss-oel8
@@ -296,6 +267,34 @@ resources:
     repository: gcr.io/data-gpdb-dev2/gpss-oel7
     tag: latest
     username: _json_key
+- name: gpss-ubuntu18
+  type: docker-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18
+    tag: latest
+    username: _json_key
+- name: gpss-photon3
+  type: docker-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-photon3
+    tag: latest
+    username: _json_key
+- name: gpss-rhel8
+  type: docker-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-rhel8
+    tag: latest
+    username: _json_key
+- name: gpss-rocky8
+  type: docker-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-rocky8
+    tag: latest
+    username: _json_key
 - name: bin_gpdb5_centos6
   type: s3
   source:
@@ -317,7 +316,7 @@ resources:
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-rhel6_x86_64.tar.gz
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel6_x86_64.debug.tar.gz
 - name: bin_gpdb6_centos7
   type: gcs
   source:
@@ -329,7 +328,7 @@ resources:
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-ubuntu18.04_x86_64.tar.gz
+    regexp: server/published/gpdb6/server-rc-(.*)-ubuntu18.04_x86_64.debug.tar.gz
 - name: bin_gpdb6_photon3
   type: gcs
   source:
@@ -635,7 +634,7 @@ resource_types:
   type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/pivnet-resource
+    repository: gcr.io/data-gpdb-dev2/gpss-pivnet
     username: _json_key
 jobs:
 - name: unit_test_coverage
@@ -690,6 +689,9 @@ jobs:
         trigger: true
       - get: gpdb_bin
         resource: bin_gpdb5_centos6
+      - get: gppkg_v2_bin
+        params:
+          unpack: true
   - task: build
     config:
       platform: linux
@@ -698,6 +700,7 @@ jobs:
       inputs:
       - name: gpss_src
       - name: gpdb_bin
+      - name: gppkg_v2_bin
       outputs:
       - name: gpss_src_output
         path: gpss_src
@@ -718,6 +721,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-centos6
         timeout: 60m
       - task: test_gpkafka_centos6
@@ -729,6 +733,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-centos6
         timeout: 60m
   - task: pack
@@ -740,6 +745,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
       - name: gpdb_bin
+      - name: gppkg_v2_bin
       outputs:
       - name: gpss_src_packed
         path: gpss_src
@@ -765,6 +771,9 @@ jobs:
         trigger: true
       - get: gpdb_bin
         resource: bin_gpdb5_centos7
+      - get: gppkg_v2_bin
+        params:
+          unpack: true
   - task: build
     config:
       platform: linux
@@ -773,6 +782,7 @@ jobs:
       inputs:
       - name: gpss_src
       - name: gpdb_bin
+      - name: gppkg_v2_bin
       outputs:
       - name: gpss_src_output
         path: gpss_src
@@ -793,6 +803,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-centos7
         timeout: 60m
       - task: test_oel7
@@ -808,6 +819,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-oel7
         timeout: 60m
       - task: test_gpkafka_centos7
@@ -819,6 +831,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-centos7
         timeout: 60m
       - task: test_gpkafka_oel7
@@ -830,6 +843,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-oel7
         timeout: 60m
   - task: pack
@@ -841,6 +855,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
       - name: gpdb_bin
+      - name: gppkg_v2_bin
       outputs:
       - name: gpss_src_packed
         path: gpss_src
@@ -865,6 +880,9 @@ jobs:
         trigger: true
       - get: gpdb_bin
         resource: bin_gpdb6_centos6
+      - get: gppkg_v2_bin
+        params:
+          unpack: true
   - task: build
     config:
       platform: linux
@@ -873,6 +891,7 @@ jobs:
       inputs:
       - name: gpss_src
       - name: gpdb_bin
+      - name: gppkg_v2_bin
       outputs:
       - name: gpss_src_output
         path: gpss_src
@@ -893,6 +912,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-centos6
         timeout: 60m
       - task: test_gpkafka_centos6
@@ -904,6 +924,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-centos6
         timeout: 60m
   - task: pack
@@ -915,6 +936,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
       - name: gpdb_bin
+      - name: gppkg_v2_bin
       outputs:
       - name: gpss_src_packed
         path: gpss_src
@@ -940,6 +962,9 @@ jobs:
         trigger: true
       - get: gpdb_bin
         resource: bin_gpdb6_centos7
+      - get: gppkg_v2_bin
+        params:
+          unpack: true
   - task: build
     config:
       platform: linux
@@ -948,6 +973,7 @@ jobs:
       inputs:
       - name: gpss_src
       - name: gpdb_bin
+      - name: gppkg_v2_bin
       outputs:
       - name: gpss_src_output
         path: gpss_src
@@ -968,6 +994,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-centos7
         timeout: 60m
       - task: test_oel7
@@ -983,6 +1010,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-oel7
         timeout: 60m
       - task: test_gpkafka_centos7
@@ -994,6 +1022,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-centos7
         timeout: 60m
       - task: test_gpkafka_oel7
@@ -1005,6 +1034,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-oel7
         timeout: 60m
   - task: pack
@@ -1016,6 +1046,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
       - name: gpdb_bin
+      - name: gppkg_v2_bin
       outputs:
       - name: gpss_src_packed
         path: gpss_src
@@ -1040,6 +1071,9 @@ jobs:
         trigger: true
       - get: gpdb_bin
         resource: bin_gpdb6_ubuntu18
+      - get: gppkg_v2_bin
+        params:
+          unpack: true
   - task: build
     config:
       platform: linux
@@ -1048,6 +1082,7 @@ jobs:
       inputs:
       - name: gpss_src
       - name: gpdb_bin
+      - name: gppkg_v2_bin
       outputs:
       - name: gpss_src_output
         path: gpss_src
@@ -1068,6 +1103,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-ubuntu18
         timeout: 60m
       - task: test_gpkafka_ubuntu18
@@ -1079,6 +1115,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-ubuntu18
         timeout: 60m
   - task: pack
@@ -1090,6 +1127,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
       - name: gpdb_bin
+      - name: gppkg_v2_bin
       outputs:
       - name: gpss_src_packed
         path: gpss_src
@@ -1114,6 +1152,9 @@ jobs:
         trigger: true
       - get: gpdb_bin
         resource: bin_gpdb6_photon3
+      - get: gppkg_v2_bin
+        params:
+          unpack: true
   - task: build
     config:
       platform: linux
@@ -1122,6 +1163,7 @@ jobs:
       inputs:
       - name: gpss_src
       - name: gpdb_bin
+      - name: gppkg_v2_bin
       outputs:
       - name: gpss_src_output
         path: gpss_src
@@ -1142,6 +1184,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-photon3
         timeout: 60m
       - task: test_gpkafka_photon3
@@ -1153,6 +1196,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-photon3
         timeout: 60m
   - task: pack
@@ -1164,6 +1208,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
       - name: gpdb_bin
+      - name: gppkg_v2_bin
       outputs:
       - name: gpss_src_packed
         path: gpss_src
@@ -1188,6 +1233,9 @@ jobs:
         trigger: true
       - get: gpdb_bin
         resource: bin_gpdb6_rhel8
+      - get: gppkg_v2_bin
+        params:
+          unpack: true
   - task: build
     config:
       platform: linux
@@ -1196,6 +1244,7 @@ jobs:
       inputs:
       - name: gpss_src
       - name: gpdb_bin
+      - name: gppkg_v2_bin
       outputs:
       - name: gpss_src_output
         path: gpss_src
@@ -1216,6 +1265,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-rhel8
         timeout: 60m
       - task: test_gpkafka_rhel8
@@ -1227,6 +1277,7 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+          - name: gppkg_v2_bin
         image: gpss-rhel8
         timeout: 60m
   - task: pack
@@ -1238,6 +1289,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
       - name: gpdb_bin
+      - name: gppkg_v2_bin
       outputs:
       - name: gpss_src_packed
         path: gpss_src
@@ -1514,6 +1566,9 @@ jobs:
         - build_test_pack_gpdb5_centos6
         resource: test_utilities_gpdb5_centos6
       - get: centos6
+      - get: gppkg_v2_bin
+        params:
+          unpack: true
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
@@ -1542,6 +1597,9 @@ jobs:
         - build_test_pack_gpdb5_centos7
         resource: test_utilities_gpdb5_centos7
       - get: centos7
+      - get: gppkg_v2_bin
+        params:
+          unpack: true
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
@@ -1570,6 +1628,9 @@ jobs:
         - build_test_pack_gpdb6_centos6
         resource: test_utilities_gpdb6_centos6
       - get: centos6
+      - get: gppkg_v2_bin
+        params:
+          unpack: true
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
@@ -1598,6 +1659,9 @@ jobs:
         - build_test_pack_gpdb6_centos7
         resource: test_utilities_gpdb6_centos7
       - get: centos7
+      - get: gppkg_v2_bin
+        params:
+          unpack: true
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
@@ -1626,6 +1690,9 @@ jobs:
         - build_test_pack_gpdb6_ubuntu18
         resource: test_utilities_gpdb6_ubuntu18
       - get: ubuntu18
+      - get: gppkg_v2_bin
+        params:
+          unpack: true
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
@@ -1654,6 +1721,9 @@ jobs:
         - build_test_pack_gpdb6_photon3
         resource: test_utilities_gpdb6_photon3
       - get: photon3
+      - get: gppkg_v2_bin
+        params:
+          unpack: true
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
@@ -1682,6 +1752,9 @@ jobs:
         - build_test_pack_gpdb6_rhel8
         resource: test_utilities_gpdb6_rhel8
       - get: rhel8
+      - get: gppkg_v2_bin
+        params:
+          unpack: true
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
@@ -1710,6 +1783,9 @@ jobs:
         - build_test_pack_gpdb7_rhel8
         resource: test_utilities_gpdb7_rhel8
       - get: rhel8
+      - get: gppkg_v2_bin
+        params:
+          unpack: true
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
@@ -1738,6 +1814,9 @@ jobs:
         - build_test_pack_gpdb7_rocky8
         resource: test_utilities_gpdb7_rocky8
       - get: rocky8
+      - get: gppkg_v2_bin
+        params:
+          unpack: true
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
@@ -1766,6 +1845,9 @@ jobs:
         - build_test_pack_gpdb7_oel8
         resource: test_utilities_gpdb7_oel8
       - get: oel8
+      - get: gppkg_v2_bin
+        params:
+          unpack: true
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:

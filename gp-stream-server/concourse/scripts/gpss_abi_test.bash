@@ -59,7 +59,7 @@ install_gpdb() {
 
 install_gpss() {
     source /usr/local/greenplum-db/greenplum_path.sh
-    chown -R gpadmin:gpadmin /usr/local/greenplum-db*
+    chown -R gpadmin:supergroup /usr/local/greenplum-db*
     gppkg_file=`find $HOME_DIR/release_pkg -name "*.gppkg"`
     if [ ${GPDB_MAJOR_VERSION} = "gpdb7" ]; then
         su gpadmin -c "$HOME_DIR/gppkg_v2_bin/gppkg install $gppkg_file -a -f"

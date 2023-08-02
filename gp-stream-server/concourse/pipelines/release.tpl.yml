@@ -11,7 +11,7 @@ resource_types:
     type: docker-image
     source:
       password: ((dataflow/dataflow-gcs-account-key-dev2))
-      repository: gcr.io/data-gpdb-dev2/pivnet-resource
+      repository: gcr.io/data-gpdb-dev2/gpss-pivnet
       username: _json_key
 
 resources:
@@ -110,7 +110,7 @@ resources:
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-rhel6_x86_64.tar.gz
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel6_x86_64.debug.tar.gz
 - name: bin_gpdb6_centos7
   type: gcs
   source:
@@ -122,7 +122,7 @@ resources:
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-ubuntu18.04_x86_64.tar.gz
+    regexp: server/published/gpdb6/server-rc-(.*)-ubuntu18.04_x86_64.debug.tar.gz
 - name: bin_gpdb6_photon3
   type: gcs
   source:
@@ -296,6 +296,9 @@ jobs:
       trigger: true
     - get: gpdb_bin
       resource: bin_~~gpdb~~_~~distro~~
+    - get: gppkg_v2_bin
+      params:
+        unpack: true
   - task: build
     image: gpss-~~distro~~
     timeout: 60m
@@ -345,6 +348,7 @@ jobs:
         - name: gpss_src_output
           path: gpss_src
         - name: gpdb_bin
+        - name: gppkg_v2_bin
       outputs:
         - name: gpss_src_packed
           path: gpss_src
@@ -375,6 +379,9 @@ jobs:
       passed: [build_test_pack_~~gpdb~~_~~distro~~]
       resource: test_utilities_~~gpdb~~_~~distro~~
     - get: ~~distro~~
+    - get: gppkg_v2_bin
+      params:
+        unpack: true
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
