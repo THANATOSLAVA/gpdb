@@ -37,20 +37,19 @@ var _ = BeforeSuite(func() {
 	var ctx context.Context
 	flag := testutil.EmptyFlag()
 
-	mdd, ok := os.LookupEnv("MASTER_DATA_DIRECTORY")
+	cdd, ok := os.LookupEnv("MASTER_DATA_DIRECTORY")
 	if !ok {
 		ginkgo.Fail("MASTER_DATA_DIRECTORY is not set")
 	}
-
 	_ = exec.Command("dropdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
 	err := exec.Command("createdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
 	if err != nil {
 		Fail(fmt.Sprintf("Could not create testdb: %v", err))
 	}
 
-	cert := path.Join(mdd, "gpfdists/server.crt")
-	key := path.Join(mdd, "gpfdists/server.key")
-	ca := path.Join(mdd, "gpfdists/root.crt")
+	cert := path.Join(cdd, "gpfdists/server.crt")
+	key := path.Join(cdd, "gpfdists/server.key")
+	ca := path.Join(cdd, "gpfdists/root.crt")
 
 	config := testutil.NewGpssConfig(true)
 	config.ListenAddress.Host, _ = os.Hostname()

@@ -18,14 +18,14 @@ install_gpdb() {
     echo "export PGUSER=gpadmin" >> /home/gpadmin/.bashrc
     echo "export PGHOST=127.0.0.1" >> /home/gpadmin/.bashrc
     echo "export PGPORT=15432" >> /home/gpadmin/.bashrc
-    export MASTER_DATA_DIRECTORY=/home/gpadmin/data/master/gpseg-1/
+    export COORDINATOR_DATA_DIRECTORY=/home/gpadmin/data/master/gpseg-1/
     export PGUSER=gpadmin
     export PGHOST=127.0.0.1
     export PGPORT=15432
 
     su gpadmin -c ${HOME_DIR}/gpss_src/concourse/scripts/setup_gpdb_cluster.bash
 
-    echo "host all gpadmin 172.16.0.0/24 trust" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
+    echo "host all gpadmin 172.16.0.0/24 trust" >> ${COORDINATOR_DATA_DIRECTORY}/pg_hba.conf
     su gpadmin -c "source ~/.bashrc; gpstop -u"
     #generate install_formatter.sh for gpdb host
     cat > install_formatter.sh <<EOF

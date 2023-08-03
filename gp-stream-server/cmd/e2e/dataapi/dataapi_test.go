@@ -649,13 +649,13 @@ var _ = Describe("gpss data API end2end test", func() {
 			key := path.Join(gpssSrc, "cert/multiCA/server.key")
 			ca := path.Join(gpssSrc, "cert/multiCA/croot.crt")
 			sconfig.ListenAddress.Certificate = common.NewSSLConfig(cert, key, ca, "")
-			mdd, ok := os.LookupEnv("MASTER_DATA_DIRECTORY")
+			cdd, ok := os.LookupEnv("MASTER_DATA_DIRECTORY")
 			if !ok {
 				Fail("MASTER_DATA_DIRECTORY is not set")
 			}
-			cert = path.Join(mdd, "gpfdists/server.crt")
-			key = path.Join(mdd, "gpfdists/server.key")
-			ca = path.Join(mdd, "gpfdists/root.crt")
+			cert = path.Join(cdd, "gpfdists/server.crt")
+			key = path.Join(cdd, "gpfdists/server.key")
+			ca = path.Join(cdd, "gpfdists/root.crt")
 			sconfig.Gpfdist.Certificate = common.NewSSLConfig(cert, key, ca, "")
 			sconfig.Gpfdist.Host = "127.0.0.1"
 			gpsscmd, err := testutil.StartGpssServerWithConfigNoOutput(ctx, sconfig)

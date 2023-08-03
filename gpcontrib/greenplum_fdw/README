@@ -4,7 +4,7 @@ There are 3 tests in this dir:
 
 1) postgres_fdw, this is the upstream test.
 A Greenplum database uses greenplum_fdw to connect to
-itselves master segment.  We just keep it the same as
+itselves coordinator segment.  We just keep it the same as
 the upstream.
 
 2) gp_postgres_fdw, this is the Greenplum

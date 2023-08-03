@@ -10,6 +10,7 @@ set -ex
 
 GPDB_BIN_TMP_DIR=/home/gpadmin/gpdb_bin_tmp
 GPDB_BIN_DIR=/home/gpadmin/gpdb_bin
+COORDINATOR_DATA_DIRECTORY=${MASTER_DATA_DIRECTORY}
 
 SEGMENT_BASE_DIRS=" "
 SEGMENT_PER_HOST=3
@@ -60,17 +61,17 @@ EOF
 
     chmod og-rwx ${key}
 
-    mkdir -p ${MASTER_DATA_DIRECTORY}/gpfdists
+    mkdir -p ${COORDINATOR_DATA_DIRECTORY}/gpfdists
 
-    # The certificates need to be existing on master and all segments
-    cp server.key ${MASTER_DATA_DIRECTORY}/gpfdists/server.key
-    cp server.crt ${MASTER_DATA_DIRECTORY}/gpfdists/server.crt
-    cp server.key ${MASTER_DATA_DIRECTORY}/gpfdists/client.key
-    cp server.crt ${MASTER_DATA_DIRECTORY}/gpfdists/client.crt
-    cp server.crt ${MASTER_DATA_DIRECTORY}/gpfdists/root.crt
+    # The certificates need to be existing on coordinator and all segments
+    cp server.key ${COORDINATOR_DATA_DIRECTORY}/gpfdists/server.key
+    cp server.crt ${COORDINATOR_DATA_DIRECTORY}/gpfdists/server.crt
+    cp server.key ${COORDINATOR_DATA_DIRECTORY}/gpfdists/client.key
+    cp server.crt ${COORDINATOR_DATA_DIRECTORY}/gpfdists/client.crt
+    cp server.crt ${COORDINATOR_DATA_DIRECTORY}/gpfdists/root.crt
     for dir in $(find ${SEGMENT_BASE_DIR} -name pg_hba.conf)
     do
-        cp -r ${MASTER_DATA_DIRECTORY}/gpfdists $(dirname $dir)
+        cp -r ${COORDINATOR_DATA_DIRECTORY}/gpfdists $(dirname $dir)
     done
 
     rm -f server.* privkey.pem
@@ -100,13 +101,13 @@ EOF
 }
 
 function update_gpdb_certs() {
-    for dir in $(find ${MASTER_DATA_DIRECTORY}/../.. -name pg_hba.conf)
+    for dir in $(find ${COORDINATOR_DATA_DIRECTORY}/../.. -name pg_hba.conf)
         do
-            if [[ ${MASTER_DATA_DIRECTORY} -ef $(dirname $dir) ]]; then
+            if [[ ${COORDINATOR_DATA_DIRECTORY} -ef $(dirname $dir) ]]; then
                 echo "$(dirname $dir) already has certs"
             else
-                cp -rf ${MASTER_DATA_DIRECTORY}/server.* $(dirname $dir)/
-                cp -rf ${MASTER_DATA_DIRECTORY}/root.crt $(dirname $dir)/
+                cp -rf ${COORDINATOR_DATA_DIRECTORY}/server.* $(dirname $dir)/
+                cp -rf ${COORDINATOR_DATA_DIRECTORY}/root.crt $(dirname $dir)/
             fi
         done
 }
@@ -127,15 +128,15 @@ _setup_gpdb_ssl() {
     _generate_signed_cert localhost
     _generate_signed_cert ssltestuser
 
-    mv localhost.crt ${MASTER_DATA_DIRECTORY}/server.crt
-    mv localhost.key ${MASTER_DATA_DIRECTORY}/server.key
+    mv localhost.crt ${COORDINATOR_DATA_DIRECTORY}/server.crt
+    mv localhost.key ${COORDINATOR_DATA_DIRECTORY}/server.key
     mv ssltestuser.crt postgresql.crt
     mv ssltestuser.key postgresql.key
     cp ca.crt root.crt
-    mv ca.crt ${MASTER_DATA_DIRECTORY}/root.crt
+    mv ca.crt ${COORDINATOR_DATA_DIRECTORY}/root.crt
 
     update_gpdb_certs
-    for dir in $(find $MASTER_DATA_DIRECTORY/../../.. -name pg_hba.conf)
+    for dir in $(find $COORDINATOR_DATA_DIRECTORY/../../.. -name pg_hba.conf)
         do
             _set_ssl_on $(dirname $dir)/
     done
@@ -259,7 +260,7 @@ echo "gpdb cluster setup finished."
 echo "create a gpdb user 'testpass' with password 'test123'..."
 psql -c "DROP ROLE IF EXISTS testpass" postgres
 psql -c "CREATE ROLE testpass PASSWORD 'test123' SUPERUSER LOGIN" postgres
-echo "host all testpass 127.0.0.1/32 password" >> $MASTER_DATA_DIRECTORY/pg_hba.conf
+echo "host all testpass 127.0.0.1/32 password" >> $COORDINATOR_DATA_DIRECTORY/pg_hba.conf
 
 # Generate gpfdist certificates
 _generate_gpfdist_certs
@@ -293,10 +294,10 @@ echo '"gpadmin" "password"' > /tmp/userlist.txt
 _setup_gpdb_ssl ${GPDB_VERSION}
 
 # To let docker's host can access the gpdb through the exposed port
-echo "host all gpadmin 0.0.0.0/0 trust" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
+echo "host all gpadmin 0.0.0.0/0 trust" >> ${COORDINATOR_DATA_DIRECTORY}/pg_hba.conf
 # Retart with kerberos if the kerberos has been started
 if [ -f /var/kerberos/krb5kdc/gpdb.keytab ]; then
-    echo "host all gpss/localhost@GPDF.CI 0.0.0.0/0 gss include_realm=1 krb_realm=GPDF.CI" >> ${MASTER_DATA_DIRECTORY}/pg_hba.conf
+    echo "host all gpss/localhost@GPDF.CI 0.0.0.0/0 gss include_realm=1 krb_realm=GPDF.CI" >> ${COORDINATOR_DATA_DIRECTORY}/pg_hba.conf
     USER=gpadmin gpconfig -c krb_server_keyfile -v '/var/kerberos/krb5kdc/gpdb.keytab'
 else
     echo "WARNING: kerbose has not been configured thus gpdb started without kerbose support."

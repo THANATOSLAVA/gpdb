@@ -1,4 +1,5 @@
 #!/bin/bash
+export COORDINATOR_DATA_DIRECTORY=$MASTER_DATA_DIRECTORY
 
 if [ "$#" -ne 1 ]; then
     echo "Usage: gen_multiCA_certs.bash CERTS_PATH"
@@ -47,7 +48,7 @@ function generate_gpfdist_certs() {
 }
 
 function update_gpdb_certs() {
-    for dir in $(find $MASTER_DATA_DIRECTORY/../../.. -name pg_hba.conf)
+    for dir in $(find $COORDINATOR_DATA_DIRECTORY/../../.. -name pg_hba.conf)
         do
     	if [ -d $(dirname $dir)/gpfdists ]; then
     	    rm -rf $(dirname $dir)/gpfdists/*

@@ -193,7 +193,8 @@ SELECT * FROM "S 1"."GP 1" ORDER BY f1;
 TRUNCATE TABLE "S 1"."GP 1";
 
 -- ===================================================================
--- validate writes on master (mpp_execute set to master)
+-- validate writes on coordinator (mpp_execute set to coordinator) 
+-- #inclusive terminology# GPDB6 FOREIGN TABLE OPTIONS can not support ( SET mpp_execute 'coordinator' )
 -- ===================================================================
 
 ALTER FOREIGN TABLE gp_ft1 OPTIONS ( SET mpp_execute 'master' );
