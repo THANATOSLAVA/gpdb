@@ -1,0 +1,23 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+FILE:
+  INPUT:
+    SOURCE:
+      URL: file:///tmp/orderdata/*
+    VALUE:
+      COLUMNS:
+      - NAME: c1
+        TYPE: int
+      - NAME: c2
+        TYPE: int
+      - NAME: c3
+        TYPE: text
+      FORMAT: CSV
+  OUTPUT:
+    TABLE: tbl_with_key
+    MODE: MERGE
+    MATCH_COLUMNS:
+    - c1

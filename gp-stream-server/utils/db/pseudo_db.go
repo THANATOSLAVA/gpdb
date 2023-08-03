@@ -5,10 +5,11 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
+
 	"github.com/blang/semver"
 	version2 "github.com/pivotal/gp-stream-server/version"
 	"github.com/pkg/errors"
-	"strings"
 )
 
 var _ GPDBConnection = (*PseudoConnection)(nil)
@@ -157,6 +158,26 @@ func (pc *PseudoConnection) CreateTable(tableName string, colDesc []ColumnDesc) 
 
 func (pc *PseudoConnection) IsEmptyTable(schemaTable string) (bool, error) {
 	return pc.connection.IsEmptyTable(schemaTable)
+}
+
+func (pc *PseudoConnection) GetTableStorage(schemaName, tableName string) (StorageType, error) {
+	return pc.connection.GetTableStorage(schemaName, tableName)
+}
+
+func (pc *PseudoConnection) CheckPrimaryKey(schemaName, tableName, primaryColName string) (bool, error) {
+	return pc.connection.CheckPrimaryKey(schemaName, tableName, primaryColName)
+}
+
+func (pc *PseudoConnection) CheckUniqueKey(schemaName, tableName, uniqueColName string) (bool, error) {
+	return pc.connection.CheckUniqueKey(schemaName, tableName, uniqueColName)
+}
+
+func (pc *PseudoConnection) CheckCombinePrimaryKeys(schemaName, tableName string, primayrColNames []string) (bool, error) {
+	return pc.connection.CheckCombinePrimaryKeys(schemaName, tableName, primayrColNames)
+}
+
+func (pc *PseudoConnection) CheckCombineUniqueKeys(schemaName, tableName string, uniqueColNames []string) (bool, error) {
+	return pc.connection.CheckCombineUniqueKeys(schemaName, tableName, uniqueColNames)
 }
 
 func (pc *PseudoConnection) Close() error {

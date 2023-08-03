@@ -8,7 +8,7 @@ common:72.6
 server/controller:56.8
 server/format:80.5
 server/engine/ext:77.7
-server/engine/executor:36.4
+server/engine/executor:34.7
 server/loader/common:73
 server/loader/kafkaload:44.7
 server/loader/fileload:62

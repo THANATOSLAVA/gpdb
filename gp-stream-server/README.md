@@ -35,11 +35,11 @@ cd gp-stream-server
 
 ### Golang tool
 
-We use 1.17:
+We use 1.19.1:
 
 ```bash
-wget https://dl.google.com/go/go1.17.linux-amd64.tar.gz
-sudo tar xzf go1.17.linux-amd64.tar.gz -C /opt/
+wget https://dl.google.com/go/go1.19.1.linux-amd64.tar.gz
+tar xzf go1.19.1.linux-amd64.tar.gz -C $GOROOT
 ```
 
 ### Other Dependencies

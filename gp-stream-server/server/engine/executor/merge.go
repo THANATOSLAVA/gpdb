@@ -5,6 +5,19 @@ import (
 	"fmt"
 
 	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/utils/util"
+)
+
+/*
+ * MergeExecutor.normalMode
+ * = 0 means normal mode = non fast mode
+ * = 1 means fast mode
+ * = 2 means fast mode with upsert
+ */
+const (
+	NonFastMode int = iota
+	FastMode
+	FastModeUpsert
 )
 
 // MergeExecutor ingests data in merge(upsert) mode.
@@ -16,12 +29,13 @@ import (
 // target table. If ORDER_COLUMNS is not specified, the result is non-deterministic.
 // For serious use cases like CDC, we sort the data using ORDER_COLUMNS and
 // choose the row with biggest value.
+
 type MergeExecutor struct {
 	tempTable *db.TableExpression
 
 	steps      []db.SQLQuery
 	affected   []int64
-	normalMode bool
+	normalMode int
 }
 
 // NewMergeExecutor creates a MergeExecutor instance.
@@ -53,9 +67,9 @@ func NewMergeExecutor(conn db.GPDBConnection, destTable, sourceTable *db.TableEx
 		mapping.AddMapping(deleteConditionColumn, deleteCondition)
 	}
 
-	normalMode := false
+	normalMode := FastMode
 	if len(update) > 0 {
-		normalMode = true
+		normalMode = NonFastMode
 		// Ensure order column also exists in update column
 		set := make(map[string]struct{})
 		for _, c := range update {
@@ -73,7 +87,7 @@ func NewMergeExecutor(conn db.GPDBConnection, destTable, sourceTable *db.TableEx
 	// note: this mapping may already contain column gpss_delete_condition
 	steps = append(steps, createIntoTempQuery(sourceTable, tempTable, mapping, match, order, filter, outputFilter))
 
-	if normalMode {
+	if normalMode == NonFastMode {
 		normalUpdate := db.NewUpdateQuery(destTable, tempTable, update, match, updateCondition)
 		steps = append(steps, normalUpdate)
 
@@ -86,14 +100,34 @@ func NewMergeExecutor(conn db.GPDBConnection, destTable, sourceTable *db.TableEx
 		}
 		// Add other steps here also need to modify affected row logic in Exec()
 	} else {
-		// fast merge mode, all columns will be merged.
-		fastDelete := createDeleteTargetQuery(destTable, tempTable, match, true)
-		steps = append(steps, fastDelete)
+		if supportUpsert(conn, destTable, match) {
+			normalMode = FastModeUpsert
+			allcols := mapping.ToTargetStrings()
+			/*
+			 * diff matches from all cols
+			 *
+			 * (1) INSERT INTO tbl (a, b) SELECT * FROM tbl_tmp ON CONFLICT (a) DO UPDATE SET b = EXCLUDED.b;
+			 * (2) INSERT INTO tbl (a, b) SELECT * FROM tbl_tmp ON CONFLICT (a) DO UPDATE SET a = EXCLUDED.a, b = EXCLUDED.b;
+			 * SQL-(1) is correct, SQL-(2) will error out because CONFLICT and UPDATE SET operate the same column,
+			 * so we need to diff matches out from all cols
+			 */
+			set := util.DiffStrings(allcols, match)
 
-		fastInsert := createFastModeInsertQuery(destTable, tempTable, targetColumns, deleteCondition != "")
-		steps = append(steps, fastInsert)
+			fastUpesert := createUpsertTargetQuery(destTable, tempTable, targetColumns, set, match, deleteCondition != "")
+			steps = append(steps, fastUpesert)
 
-		// Add other steps here also need to modify affected row logic in Exec()
+			// Add other steps here also need to modify affected row logic in Exec()
+		} else {
+			// fast merge mode, all columns will be merged.
+
+			fastDelete := createDeleteTargetQuery(destTable, tempTable, match, true)
+			steps = append(steps, fastDelete)
+
+			fastInsert := createFastModeInsertQuery(destTable, tempTable, targetColumns, deleteCondition != "")
+			steps = append(steps, fastInsert)
+
+			// Add other steps here also need to modify affected row logic in Exec()
+		}
 	}
 
 	truncate := db.NewTruncateQuery(tempTable)
@@ -200,6 +234,15 @@ func createFastModeInsertQuery(targetTable, tempTable *db.TableExpression, targe
 	return db.NewInsertQuery(targetTable, targetColumns, from)
 }
 
+func createUpsertTargetQuery(targetTable, tempTable *db.TableExpression, targetColumns []db.Expression, set []string, constraint []string, hasDeleteCondition bool) db.SQLQuery {
+	var conditions []db.Expression
+	if hasDeleteCondition {
+		conditions = append(conditions, db.SimpleExpression("NOT gpss_delete_condition"))
+	}
+	from := db.NewSelectQueryFromTable(targetColumns, tempTable, conditions)
+	return db.NewUpsertQuery(targetTable, targetColumns, from, set, constraint)
+}
+
 // Exec starts merge execution.
 // 1. Create temp table like target table
 // 2. Insert into temp table. Mapping, filter, match&order are done here.
@@ -213,22 +256,36 @@ func (ex *MergeExecutor) Exec(conn db.GPDBConnection) (sql.Result, error) {
 			ex.affected[i], _ = result.RowsAffected()
 		}
 	}
-	if ex.normalMode {
-		// 0 INTO TEMP
-		// 1 UPDATE
-		// 2 INSERT
-		// 3 DELETE
-		// 4 TRUNCATE
-		inserted := ex.affected[2]
-		updated := ex.affected[1]
-		return execResult(inserted + updated), nil
-	} else {
-		// fast mode
-		// 0 INTO TEMP
-		// 1 DELETE
-		// 2 INSERT
-		// 3 TRUNCATE
-		return execResult(ex.affected[2]), nil
+	switch ex.normalMode {
+	case FastMode:
+		{
+			// fast mode
+			// 0 INTO TEMP
+			// 1 DELETE
+			// 2 INSERT
+			// 3 TRUNCATE
+			return execResult(ex.affected[2]), nil
+		}
+	case FastModeUpsert:
+		{
+			// fast mode with upsert
+			// 0 INTO TEMP
+			// 1 UPSERT
+			// 2 TRUNCATE
+			return execResult(ex.affected[1]), nil
+		}
+	default:
+		{
+			// non fast mode
+			// 0 INTO TEMP
+			// 1 UPDATE
+			// 2 INSERT
+			// 3 DELETE
+			// 4 TRUNCATE
+			inserted := ex.affected[2]
+			updated := ex.affected[1]
+			return execResult(inserted + updated), nil
+		}
 	}
 }
 
@@ -255,4 +312,39 @@ func (mr execResult) LastInsertId() (int64, error) {
 // RowsAffected combines updated and inserted rows.
 func (mr execResult) RowsAffected() (int64, error) {
 	return int64(mr), nil
+}
+
+/*
+ * Upsert can be supported only if we meet these conditions:
+ * (1) GPDB version >= 7 (Postgres version >= 12.12)
+ * (2) table access method is heap
+ * (3) table contains a primary key or unique key
+ */
+func supportUpsert(conn db.GPDBConnection, destTable *db.TableExpression, match []string) bool {
+	ver, _ := conn.GetGPDBVersion()
+	if ver.Major < 7 {
+		return false
+	}
+
+	schemaName, tableName := destTable.GetRawSchema(), destTable.GetRawName()
+	tableStorage, _ := conn.GetTableStorage(schemaName, tableName)
+	if tableStorage != db.StorageHeap {
+		return false
+	}
+
+	/*
+	 * CheckCombinePrimaryKeys and CheckCombineUniqueKeys will run such a time-consuming sql,
+	 * so we prefer to run a mini sql when len(match) == 1.
+	 * In fact, the result of conn.CheckPrimaryKey(schemaName, tableName, match[0]) and
+	 * CheckCombinePrimaryKeys(schemaName, tableName, match) are the same when when len(match) == 1.
+	 */
+	var havePK, haveUK bool
+	if len(match) == 1 {
+		havePK, _ = conn.CheckPrimaryKey(schemaName, tableName, match[0])
+		haveUK, _ = conn.CheckUniqueKey(schemaName, tableName, match[0])
+	} else {
+		havePK, _ = conn.CheckCombinePrimaryKeys(schemaName, tableName, match)
+		haveUK, _ = conn.CheckCombineUniqueKeys(schemaName, tableName, match)
+	}
+	return havePK || haveUK
 }

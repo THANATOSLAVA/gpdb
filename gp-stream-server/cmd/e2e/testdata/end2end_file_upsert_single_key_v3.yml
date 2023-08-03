@@ -1,0 +1,32 @@
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    database: testdb
+    work_schema: public
+    encoding: UTF8
+    error_limit: "0"
+    tables:
+    - table: tbl_with_key
+      schema: public
+      mode:
+        merge:
+          match_columns: [c1]
+sources:
+- file:
+    uri:
+    - file:///tmp/orderdata/*
+    content:
+      csv:
+        columns:
+        - name: c1
+          type: int
+        - name: c2
+          type: int
+        - name: c3
+          type: text
+option:
+  schedule: {}
+  alert: {}

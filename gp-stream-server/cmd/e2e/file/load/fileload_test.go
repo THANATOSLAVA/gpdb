@@ -1471,6 +1471,101 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			table.Entry("fast merge mode", "end2end_file_fast_merge_csv_order_delete.yml"),
 		)
 
+		table.DescribeTable("delete+insert/upsert with unique key", func(filename string) {
+			// These cases will run at fast mode (DELETE+INSERT) in gpdb6,
+			// at fast mode with upsert (UPSERT) in gpdb7, respectively.
+			// The result must be the same.
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_with_key;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_with_key(c1 int unique, c2 int, c3 text);")
+
+			configFile := testutil.GetTestDataPath(filename)
+
+			dir := "/tmp/orderdata"
+			_ = os.RemoveAll(dir)
+			_ = os.MkdirAll(dir, 0755)
+			rand.Seed(time.Now().UnixNano())
+
+			// Generate 1 file contains 200 lines.
+			var content string
+			lines := 200
+			for i := 0; i < lines; i++ {
+				content = content + fmt.Sprintf("%d,%d,%s\n", i, i, "text")
+			}
+			// add additional 3 lines with same primary/unique key to trigger UPSERT/DELETE+INSERT test
+			replines := 3
+			for i := 0; i < replines; i++ {
+				content = content + fmt.Sprintf("%d,%d,%s\n", i, i, "text")
+			}
+			datafilename := path.Join(dir, "test_key_upsert")
+			err := ioutil.WriteFile(datafilename, []byte(content), 0644)
+			Expect(err).To(BeNil())
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			o, e := loader.Wait(ctx)
+			Expect(e).To(BeNil(), strings.Join(o[:], "\n"))
+
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) FROM tbl_with_key;")
+			Expect(err).To(BeNil())
+
+			Expect(result[0]).To(Equal(lines))
+
+		},
+			table.Entry("fast merge mode with upsert, V2", "end2end_file_upsert_single_key_v2.yml"),
+			table.Entry("fast merge mode with upsert, V3", "end2end_file_upsert_single_key_v3.yml"),
+		)
+
+		table.DescribeTable("delete+insert/upsert with combined unique key", func(filename string) {
+			// These cases will run at fast mode (DELETE+INSERT) in gpdb6,
+			// at fast mode with upsert (UPSERT) in gpdb7, respectively.
+			// The result must be the same.
+			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
+			defer canl()
+			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_with_combined_key;")
+			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_with_combined_key(c1 int, c2 int, c3 text, unique(c1, c2));")
+
+			configFile := testutil.GetTestDataPath(filename)
+
+			dir := "/tmp/orderdata"
+			_ = os.RemoveAll(dir)
+			_ = os.MkdirAll(dir, 0755)
+
+			// Generate 1 file contains 200 lines.
+			var content string
+			lines := 200
+			for i := 0; i < lines; i++ {
+				content = content + fmt.Sprintf("%d,%d,%s\n", i, i, "text")
+			}
+			// add additional 3 lines with same primary/unique key to trigger UPSERT/DELETE+INSERT test
+			replines := 3
+			for i := 0; i < replines; i++ {
+				content = content + fmt.Sprintf("%d,%d,%s\n", i, i, "text")
+			}
+			datafilename := path.Join(dir, "test_combined_key_upsert")
+			err := ioutil.WriteFile(datafilename, []byte(content), 0644)
+			Expect(err).To(BeNil())
+
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			o, e := loader.Wait(ctx)
+			Expect(e).To(BeNil(), strings.Join(o[:], "\n"))
+
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) FROM tbl_with_combined_key;")
+			Expect(err).To(BeNil())
+
+			Expect(result[0]).To(Equal(lines))
+
+		},
+			table.Entry("fast merge mode with upsert, combined unique key, V2", "end2end_file_upsert_combined_key_v2.yml"),
+			table.Entry("fast merge mode with upsert, combined unique key, V3", "end2end_file_upsert_combined_key_v3.yml"),
+		)
+
 		It("insert row then delete the same row in one batch", func() {
 			ctx, canl := context.WithTimeout(totalCtx, 1*time.Minute)
 			defer canl()

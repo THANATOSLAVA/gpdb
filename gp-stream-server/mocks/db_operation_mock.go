@@ -568,3 +568,43 @@ func (mr *MockColumnTypeMockRecorder) Nullable() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Nullable", reflect.TypeOf((*MockColumnType)(nil).Nullable))
 }
+
+func (m *MockGPDBConnection) GetTableStorage(schemaName, tableName string) (storageType db.StorageType, err error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetTableStorage", schemaName, tableName)
+	ret0, _ := ret[0].(db.StorageType)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+func (m *MockGPDBConnection) CheckUniqueKey(schemaName, tableName, uniqueColName string) (res bool, err error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckUniqueKey", schemaName, tableName, uniqueColName)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+func (m *MockGPDBConnection) CheckPrimaryKey(schemaName, tableName, primaryColName string) (res bool, err error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckPrimaryKey", schemaName, tableName, primaryColName)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+func (m *MockGPDBConnection) CheckCombineUniqueKeys(schemaName, tableName string, uniqueColNames []string) (res bool, err error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckCombineUniqueKeys", schemaName, tableName, uniqueColNames)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+func (m *MockGPDBConnection) CheckCombinePrimaryKeys(schemaName, tableName string, primaryColNames []string) (res bool, err error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckCombinePrimaryKeys", schemaName, tableName, primaryColNames)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}

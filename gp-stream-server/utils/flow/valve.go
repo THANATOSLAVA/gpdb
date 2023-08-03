@@ -143,7 +143,7 @@ func (v *Valve) Get(ctx context.Context) FlowData {
 	}
 }
 
-// IsDrained returns true if valve is drained, valve is nerver drained.
+// IsDrained returns true if valve is drained, valve is never drained.
 func (v *Valve) IsDrained() bool {
 	// Valve is never drained.
 	return false

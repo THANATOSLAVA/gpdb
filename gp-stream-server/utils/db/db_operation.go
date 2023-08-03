@@ -883,6 +883,237 @@ func (conn *GPDBConnectionImpl) SetContext(ctx context.Context) error {
 	return nil
 }
 
+type StorageType string
+
+const (
+	StorageHeap        StorageType = "heap"
+	StorageAO          StorageType = "ao"
+	StorageAOCO        StorageType = "aoco"
+	StorageForeign     StorageType = "foreign"
+	StoragePartitioned StorageType = "partitioned"
+)
+
+func (conn *GPDBConnectionImpl) GetTableStorage(schemaName, tableName string) (storageType StorageType, err error) {
+	v, err := conn.GetGPDBVersion()
+	if err != nil {
+		return "", err
+	}
+	b, err := conn.CheckTableExist(schemaName, tableName)
+	if err != nil {
+		return "", err
+	}
+	if b == false {
+		return "", errors.New(fmt.Sprintf("GetTableStorage: There is no the table %s in gpdb", tableName))
+	}
+	if v.Major >= 7 {
+		sql := `
+SELECT 
+CASE c.relkind 
+WHEN 'r' THEN 'table'
+WHEN 'v' THEN 'view' 
+WHEN 'm' THEN 'materialized view' 
+WHEN 'i' THEN 'index'
+WHEN 'S' THEN 'sequence' 
+WHEN 's' THEN 'special' 
+WHEN 'f' THEN 'foreign table'
+WHEN 'p' THEN 'partitioned table' 
+WHEN 'I' THEN 'partitioned index' END,
+a.amname 
+FROM pg_catalog.pg_class c
+LEFT JOIN pg_catalog.pg_namespace n 
+ON n.oid = c.relnamespace
+LEFT JOIN pg_catalog.pg_am a 
+ON a.oid = c.relam
+WHERE c.relkind IN ('r','p','v','m','S','f','') 
+AND c.relname = $1 
+AND n.nspname = $2;
+`
+		type result struct {
+			Case   *string
+			Amname *string
+		}
+		results := make([]result, 0)
+		err = conn.Select(&results, sql, tableName, schemaName)
+		if err != nil {
+			return "", err
+		}
+		if len(results) == 0 || len(results) >= 2 {
+			return "", errors.New("checking table type error, the length of return value is zero or more than one")
+		}
+		switch *results[0].Case {
+		case "partitioned table":
+			return StoragePartitioned, nil
+		case "foreign table":
+			return StorageForeign, nil
+		case "table":
+			{
+				switch *results[0].Amname {
+				case "heap":
+					return StorageHeap, nil
+				case "ao_row":
+					return StorageAO, nil
+				case "ao_column":
+					return StorageAOCO, nil
+				default:
+					return "", errors.New("checking heap table storage error, we can not recognize the storage type of the table")
+				}
+			}
+		default:
+			return "", errors.New("can not recognize the storage type of the table")
+		}
+	} else if v.Major == 6 {
+		sql := `
+SELECT EXISTS 
+(SELECT 
+FROM pg_partition,
+pg_catalog.pg_namespace n
+WHERE parrelid = $1::regclass
+AND n.nspname = $2)`
+		resultsPartition := make([]bool, 0)
+		err = conn.Select(&resultsPartition, sql, tableName, schemaName)
+		if err != nil {
+			return "", err
+		}
+		if len(resultsPartition) == 0 || len(resultsPartition) >= 2 {
+			return "", errors.New("checking patitioned table type error, the length of return value is zero or more than one")
+		}
+		if resultsPartition[0] == true {
+			return StoragePartitioned, nil
+		}
+		sql = `
+SELECT relstorage
+FROM
+pg_catalog.pg_class c,
+pg_catalog.pg_namespace n
+WHERE c.relname = $1
+AND n.oid = c.relnamespace
+AND n.nspname = $2`
+		results := make([]StorageType, 0)
+		err = conn.Select(&results, sql, tableName, schemaName)
+		if err != nil {
+			return "", err
+		}
+		if len(results) == 0 || len(results) >= 2 {
+			return "", errors.New("checking table type error, the length of return value is zero or more than one")
+		}
+		switch results[0] {
+		case "h":
+			return StorageHeap, nil
+		case "a":
+			return StorageAO, nil
+		case "c":
+			return StorageAOCO, nil
+		case "x":
+			return StorageForeign, nil
+		default:
+			return "", errors.New("the storage type of the table is not heap, ao, aoco or foreign")
+		}
+	}
+	return "", errors.New("can not recognize the storage type of the table")
+}
+
+func (conn *GPDBConnectionImpl) checkPrimaryOrUniqueKey(schemaName, tableName, colName string, keyType string) (res bool, err error) {
+	b, err := conn.CheckTableExist(schemaName, tableName)
+	if err != nil {
+		return false, err
+	}
+	if b == false {
+		return false, errors.New(fmt.Sprintf("CheckPrimaryOrUniqueKey: There is no the table %s in gpdb", tableName))
+	}
+	sql := `
+SELECT EXISTS (
+SELECT
+    pg_constraint.conname AS k_name,
+    pg_attribute.attname AS colname
+FROM
+pg_catalog.pg_namespace n,
+    pg_constraint
+INNER JOIN pg_class ON pg_constraint.conrelid = pg_class.oid
+INNER JOIN pg_attribute ON pg_attribute.attrelid = pg_class.oid
+AND pg_attribute.attnum = pg_constraint.conkey [ 1 ]
+INNER JOIN pg_type ON pg_type.oid = pg_attribute.atttypid
+WHERE
+    pg_class.relname = $1
+AND pg_attribute.attname = $2
+AND n.nspname = $3
+AND pg_constraint.contype = $4);
+	`
+	result := make([]bool, 0)
+	err = conn.Select(&result, sql, tableName, colName, schemaName, keyType)
+	if err != nil {
+		return false, err
+	}
+	if len(result) == 1 {
+		return result[0], nil
+	} else {
+		return false, errors.New(fmt.Sprintf("Error happen when checking whether there is primary or unique key of %s 's %s", tableName, colName))
+	}
+}
+
+func (conn *GPDBConnectionImpl) CheckUniqueKey(schemaName, tableName, uniqueColName string) (res bool, err error) {
+	return conn.checkPrimaryOrUniqueKey(schemaName, tableName, uniqueColName, "u")
+}
+
+func (conn *GPDBConnectionImpl) CheckPrimaryKey(schemaName, tableName, primaryColName string) (res bool, err error) {
+	return conn.checkPrimaryOrUniqueKey(schemaName, tableName, primaryColName, "p")
+}
+
+func (conn *GPDBConnectionImpl) checkCombinePrimaryOrUniqueKeys(schemaName, tableName string, keyNames []string, keyType string) (res bool, err error) {
+	b, err := conn.CheckTableExist(schemaName, tableName)
+	if err != nil {
+		return false, err
+	}
+	if b == false {
+		return false, errors.New(fmt.Sprintf("CheckCombinePrimaryOrUniqueKeys: There is no the table %s in gpdb", tableName))
+	}
+	sql := `
+SELECT EXISTS (
+SELECT
+	pg_constraint.conname AS k_name,
+	pg_attribute.attname AS colname
+FROM
+pg_catalog.pg_namespace n,
+	pg_constraint
+INNER JOIN pg_class ON pg_constraint.conrelid = pg_class.oid
+INNER JOIN pg_attribute ON pg_attribute.attrelid = pg_class.oid
+INNER JOIN pg_type ON pg_type.oid = pg_attribute.atttypid
+WHERE
+	pg_class.relname = $1
+AND n.nspname = $3
+AND pg_constraint.contype = $4
+AND pg_constraint.conkey = (select array_agg(attnum) from
+(with colinfo as (select unnest($2::text[]) as attname)
+select attnum
+from
+pg_catalog.pg_namespace n,
+pg_attribute att, colinfo
+where
+n.nspname = $3 AND
+attrelid= $1::regclass AND
+att.attname = colinfo.attname) as res)
+);
+	`
+	result := make([]bool, 0)
+	colNames := "{" + strings.Join(keyNames, ", ") + "}"
+	err = conn.Select(&result, sql, tableName, colNames, schemaName, keyType)
+	if err != nil {
+		return false, err
+	}
+	if len(result) == 1 {
+		return result[0], nil
+	} else {
+		return false, errors.New(fmt.Sprintf("Error happen when checking whether there is combined primary or unique key of %s 's %s", tableName, keyNames))
+	}
+}
+
+func (conn *GPDBConnectionImpl) CheckCombineUniqueKeys(schemaName, tableName string, uniqueColNames []string) (res bool, err error) {
+	return conn.checkCombinePrimaryOrUniqueKeys(schemaName, tableName, uniqueColNames, "u")
+}
+
+func (conn *GPDBConnectionImpl) CheckCombinePrimaryKeys(schemaName, tableName string, primaryColNames []string) (res bool, err error) {
+	return conn.checkCombinePrimaryOrUniqueKeys(schemaName, tableName, primaryColNames, "p")
+}
+
 func (conn *GPDBConnectionImpl) CurrentTempSchema() (string, error) {
 	type result struct {
 		Schema *string

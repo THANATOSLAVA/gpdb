@@ -4,14 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/golang/mock/gomock"
-	"github.com/onsi/ginkgo/extensions/table"
-	mock "github.com/pivotal/gp-stream-server/mocks"
 	"math"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/golang/mock/gomock"
+	"github.com/onsi/ginkgo/extensions/table"
+	mock "github.com/pivotal/gp-stream-server/mocks"
 
 	"time"
 
@@ -208,6 +209,202 @@ var _ = Describe("GPDB operation test suite", func() {
 				Expect(err).Should(BeNil())
 				exists, _ := testconn.CheckTableExist("public", "test_tbl")
 				Expect(exists).Should(BeTrue())
+			})
+
+			It("CheckUniqueKey for heap with/without unique key", func() {
+				cmd := exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_w_uk")
+				err := cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "CREATE TABLE test_w_uk(id INT unique, name TEXT)")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_wo_uk")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "CREATE TABLE test_wo_uk(id INT, name TEXT)")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+				result, err := testconn.CheckUniqueKey("public", "test_w_uk", "id")
+				Expect(err).Should(BeNil())
+				Expect(result).To(BeTrue())
+				result, err = testconn.CheckUniqueKey("public", "test_w_uk", "name")
+				Expect(err).Should(BeNil())
+				Expect(result).NotTo(BeTrue())
+				result, err = testconn.CheckUniqueKey("public", "test_wo_uk", "id")
+				Expect(err).Should(BeNil())
+				Expect(result).NotTo(BeTrue())
+				result, err = testconn.CheckUniqueKey("public", "test_wo_uk", "name")
+				Expect(err).Should(BeNil())
+				Expect(result).NotTo(BeTrue())
+			})
+
+			It("CheckPrimaryKey for heap with/without primary key", func() {
+				cmd := exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_w_pk")
+				err := cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "CREATE TABLE test_w_pk(id INT primary key, name TEXT)")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_wo_pk")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "CREATE TABLE test_wo_pk(id INT, name TEXT)")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+				result, err := testconn.CheckPrimaryKey("public", "test_w_pk", "id")
+				Expect(err).Should(BeNil())
+				Expect(result).To(BeTrue())
+				result, err = testconn.CheckPrimaryKey("public", "test_w_pk", "name")
+				Expect(err).Should(BeNil())
+				Expect(result).NotTo(BeTrue())
+				result, err = testconn.CheckPrimaryKey("public", "test_wo_pk", "id")
+				Expect(err).Should(BeNil())
+				Expect(result).NotTo(BeTrue())
+				result, err = testconn.CheckPrimaryKey("public", "test_wo_pk", "name")
+				Expect(err).Should(BeNil())
+				Expect(result).NotTo(BeTrue())
+			})
+
+			It("CheckCombineUniqueKeys for heap with/without combined unique key", func() {
+				cmd := exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_with_combine_1uk")
+				err := cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "CREATE TABLE test_with_combine_1uk(i int, j int, unique(i))")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+
+				var case1 = []string{}
+				var case2 = []string{"i"}
+				var case3 = []string{"i", "j"}
+
+				result, err := testconn.CheckCombineUniqueKeys("public", "test_with_combine_1uk", case1)
+				Expect(err).Should(BeNil())
+				Expect(result).NotTo(BeTrue())
+				result, err = testconn.CheckCombineUniqueKeys("public", "test_with_combine_1uk", case2)
+				Expect(err).Should(BeNil())
+				Expect(result).To(BeTrue())
+				result, err = testconn.CheckCombineUniqueKeys("public", "test_with_combine_1uk", case3)
+				Expect(err).Should(BeNil())
+				Expect(result).NotTo(BeTrue())
+
+				cmd = exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_with_combine_2uk")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "CREATE TABLE test_with_combine_2uk(i int, j int, k int, unique(i, j))")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+
+				var case4 = []string{"i", "j"}
+				var case5 = []string{"i", "k"}
+				var case6 = []string{"j", "k"}
+
+				result, err = testconn.CheckCombineUniqueKeys("public", "test_with_combine_2uk", case4)
+				Expect(err).Should(BeNil())
+				Expect(result).To(BeTrue())
+				result, err = testconn.CheckCombineUniqueKeys("public", "test_with_combine_2uk", case5)
+				Expect(err).Should(BeNil())
+				Expect(result).NotTo(BeTrue())
+				result, err = testconn.CheckCombineUniqueKeys("public", "test_with_combine_2uk", case6)
+				Expect(err).Should(BeNil())
+				Expect(result).NotTo(BeTrue())
+			})
+
+			It("CheckCombinePrimaryKeys for heap with/without combined primary key", func() {
+				cmd := exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_with_combine_1pk")
+				err := cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "CREATE TABLE test_with_combine_1pk(i int, j int, primary key(i))")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+
+				var case1 = []string{}
+				var case2 = []string{"i"}
+				var case3 = []string{"i", "j"}
+
+				result, err := testconn.CheckCombinePrimaryKeys("public", "test_with_combine_1pk", case1)
+				Expect(err).Should(BeNil())
+				Expect(result).NotTo(BeTrue())
+				result, err = testconn.CheckCombinePrimaryKeys("public", "test_with_combine_1pk", case2)
+				Expect(err).Should(BeNil())
+				Expect(result).To(BeTrue())
+				result, err = testconn.CheckCombinePrimaryKeys("public", "test_with_combine_1pk", case3)
+				Expect(err).Should(BeNil())
+				Expect(result).NotTo(BeTrue())
+
+				cmd = exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_with_combine_2pk")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "CREATE TABLE test_with_combine_2pk(i int, j int, k int, primary key(i, j))")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+
+				var case4 = []string{"i", "j"}
+				var case5 = []string{"i", "k"}
+				var case6 = []string{"j", "k"}
+
+				result, err = testconn.CheckCombinePrimaryKeys("public", "test_with_combine_2pk", case4)
+				Expect(err).Should(BeNil())
+				Expect(result).To(BeTrue())
+				result, err = testconn.CheckCombinePrimaryKeys("public", "test_with_combine_2pk", case5)
+				Expect(err).Should(BeNil())
+				Expect(result).NotTo(BeTrue())
+				result, err = testconn.CheckCombinePrimaryKeys("public", "test_with_combine_2pk", case6)
+				Expect(err).Should(BeNil())
+				Expect(result).NotTo(BeTrue())
+			})
+
+			It("GetTableStorage for heap, ao and aoco", func() {
+				cmd := exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_heap")
+				err := cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_ao")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_aoco")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_ext")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_part")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "CREATE TABLE test_heap(id INT, name TEXT)")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "CREATE TABLE test_ao(id INT, name TEXT) WITH (appendonly=true)")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "CREATE TABLE test_aoco(id INT, name TEXT) WITH (appendonly=true, orientation=column)")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+				cmd = exec.Command("psql", "testdb", "-c", "CREATE EXTERNAL TABLE test_ext(id INT, name TEXT) location ('file://127.0.0.1/a.csv') format 'csv' (delimiter ' ');")
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+				sql := `CREATE TABLE test_part
+(uid int, fdate character varying(32))
+PARTITION BY RANGE(fdate) 
+(PARTITION p1 START ('2023-01-01') INCLUSIVE END ('2023-06-30') EXCLUSIVE, 
+PARTITION p2 START ('2023-07-01') INCLUSIVE END ('2023-12-31') EXCLUSIVE, 
+DEFAULT PARTITION pdefault);`
+				cmd = exec.Command("psql", "testdb", "-c", sql)
+				err = cmd.Run()
+				Expect(err).Should(BeNil())
+				storageType, err := testconn.GetTableStorage("public", "test_heap")
+				Expect(err).Should(BeNil())
+				Expect(storageType).To(Equal(db.StorageHeap))
+				storageType, err = testconn.GetTableStorage("public", "test_ao")
+				Expect(storageType).To(Equal(db.StorageAO))
+				Expect(err).Should(BeNil())
+				storageType, err = testconn.GetTableStorage("public", "test_aoco")
+				Expect(storageType).To(Equal(db.StorageAOCO))
+				Expect(err).Should(BeNil())
+				storageType, err = testconn.GetTableStorage("public", "test_ext")
+				Expect(storageType).To(Equal(db.StorageForeign))
+				Expect(err).Should(BeNil())
+				storageType, err = testconn.GetTableStorage("public", "test_part")
+				Expect(storageType).To(Equal(db.StoragePartitioned))
+				Expect(err).Should(BeNil())
 			})
 
 			It("DescribeTable returns columns and types", func() {

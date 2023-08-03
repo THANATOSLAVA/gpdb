@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"database/sql"
+
 	"github.com/blang/semver"
 )
 
@@ -34,6 +35,11 @@ type GPDBConnection interface {
 	HasPersistentErrorLogSupport() (bool, error)
 	GetExtTableInfo(schemaName, tableName string) (*ExtTableInfo, error)
 	SetContext(ctx context.Context) error
+	GetTableStorage(schemaName, tableName string) (storageType StorageType, err error)
+	CheckUniqueKey(schemaName, tableName, uniqueColName string) (res bool, err error)
+	CheckPrimaryKey(schemaName, tableName, primaryColName string) (res bool, err error)
+	CheckCombineUniqueKeys(schemaName, tableName string, uniqueColNames []string) (res bool, err error)
+	CheckCombinePrimaryKeys(schemaName, tableName string, primaryColNames []string) (res bool, err error)
 	CurrentTempSchema() (string, error)
 }
 

@@ -61,11 +61,18 @@ type Mapping interface {
 
 	// ToSelectQuery returns a select query for this mapping
 	ToSelectQuery(sourceTable *db.TableExpression, alias bool, filter string, outputFilter string) *db.SelectQuery
+
+	// ToTargetStrings returns target columns string[]
+	ToTargetStrings() []string
 }
 
 type BaseMapping struct {
 	// targetColumns is used to ensure stable iteration orders
 	targetColumns []string
+}
+
+func (m *BaseMapping) ToTargetStrings() []string {
+	return m.targetColumns
 }
 
 func (m *BaseMapping) ToTargetColumnExpressions(prefix string) []db.Expression {
@@ -250,6 +257,11 @@ func (m *ComplexMapping) ToTargetColumnExpressions(prefix string) []db.Expressio
 		}
 	}
 	return result
+}
+
+// FIXME, just support interface Mapping, never used
+func (m *ComplexMapping) ToTargetStrings() []string {
+	return nil
 }
 
 // ToSelectQuery returns select from query for complex mapping
