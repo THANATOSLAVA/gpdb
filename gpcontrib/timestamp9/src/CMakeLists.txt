@@ -17,6 +17,7 @@ add_custom_command(
 )
 add_custom_target(sqlfiles ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/${VERSIONED_SQL_FILE})
 
+## FIXME: Can we detect and generate upgrade sql files automatically?
 set(UPGRADE_SQL_FILE_VERSIONS 1.1.0--1.2.0)
 foreach(UPGRADE_SQL_FILE_VERSION ${UPGRADE_SQL_FILE_VERSIONS})
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/timestamp9_gp--${UPGRADE_SQL_FILE_VERSION}.sql")
@@ -37,8 +38,8 @@ foreach(UPGRADE_SQL_FILE_VERSION ${UPGRADE_SQL_FILE_VERSIONS})
     )
   endif()
   list(APPEND timestamp9_upgrade_DDL ${CMAKE_CURRENT_BINARY_DIR}/timestamp9--${UPGRADE_SQL_FILE_VERSION}.sql)
-  add_custom_target(upgrade_sqlfiles ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/timestamp9--${UPGRADE_SQL_FILE_VERSION}.sql)
 endforeach()
+add_custom_target(upgrade_sqlfiles ALL DEPENDS ${timestamp9_upgrade_DDL})
 
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${VERSIONED_SQL_FILE} DESTINATION "share/postgresql/extension/")
 install(FILES ${timestamp9_upgrade_DDL} DESTINATION "share/postgresql/extension/")
