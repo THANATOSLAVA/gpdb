@@ -43,6 +43,7 @@ RUN apt-get update && \
         socat \
         slapd \
         ldap-utils \
+        maven \
         libsasl2-modules-gssapi-mit && \
         locale-gen en_US.utf8 && \
         apt-get clean && \

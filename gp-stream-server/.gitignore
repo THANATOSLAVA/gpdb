@@ -58,3 +58,4 @@ build/
 3rdparties/libserdes/
 3rdparties/protobuf/
 3rdparties/snappy/
+3rdparties/simplest-possible-kafka-sasl-plaintext-ldap-authenticator/

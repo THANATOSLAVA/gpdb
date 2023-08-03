@@ -73,6 +73,13 @@ RUN /fix_ld_kerberos.sh && rm /fix_ld_kerberos.sh
 COPY tmp/install_rabbitmq.sh /
 RUN /install_rabbitmq.sh && rm /install_rabbitmq.sh
 
+RUN echo $'wget https://dlcdn.apache.org/maven/maven-3/3.9.3/binaries/apache-maven-3.9.3-bin.tar.gz -O /tmp/apache-maven-3.9.3-bin.tar.gz --no-check-certificate\n\
+sudo tar xzf /tmp/apache-maven-3.9.3-bin.tar.gz -C /usr/local\n\
+sudo ln -s /usr/local/apache-maven-3.9.3/bin/mvn /bin/\n'\
+>> /install_maven_cnetos6.sh
+RUN chmod +x /install_maven_cnetos6.sh
+RUN /install_maven_cnetos6.sh && rm /install_maven_cnetos6.sh
+
 #update ld version to protect 
 COPY tmp/update_ld_version.sh /
 RUN /update_ld_version.sh && rm /update_ld_version.sh

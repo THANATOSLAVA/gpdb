@@ -93,6 +93,7 @@ ExternalProject_Add(avro
     ${CMAKE_COMMAND} -E copy "<SOURCE_DIR>/lang/c/src/avro.h" "<INSTALL_DIR>/include" &&
     ${CMAKE_COMMAND} -E copy_directory "<SOURCE_DIR>/lang/c/src/avro" "<INSTALL_DIR>/include/avro/"
 )
+
 add_dependencies(avro jansson snappy)
 
 # Build libserdes
