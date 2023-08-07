@@ -17,26 +17,21 @@ add_custom_command(
 )
 add_custom_target(sqlfiles ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/${VERSIONED_SQL_FILE})
 
-## FIXME: Can we detect and generate upgrade sql files automatically?
-set(UPGRADE_SQL_FILE_VERSIONS 1.1.0--1.2.0)
+## Parsing upgrade versions from sql files.
+file(GLOB ts9sqls "timestamp9*--*.sql")
+foreach(ts9sql ${ts9sqls})
+  string(REGEX MATCH "--(.*)\.sql" matched_version ${ts9sql})
+  list(APPEND UPGRADE_SQL_FILE_VERSIONS ${CMAKE_MATCH_1})
+endforeach()
+list(REMOVE_DUPLICATES UPGRADE_SQL_FILE_VERSIONS)
+list(SORT UPGRADE_SQL_FILE_VERSIONS)
+
 foreach(UPGRADE_SQL_FILE_VERSION ${UPGRADE_SQL_FILE_VERSIONS})
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/timestamp9_gp--${UPGRADE_SQL_FILE_VERSION}.sql")
-    ## We need to combine timestamp9--VERSION1--VERSION2.sql and timestamp9_gp--VERSION1--VERSION2.sql together.
-    add_custom_command(
-      OUTPUT  ${CMAKE_CURRENT_BINARY_DIR}/timestamp9--${UPGRADE_SQL_FILE_VERSION}.sql
-      COMMAND
-        cat ${CMAKE_CURRENT_SOURCE_DIR}/timestamp9--${UPGRADE_SQL_FILE_VERSION}.sql ${CMAKE_CURRENT_SOURCE_DIR}/timestamp9_gp--${UPGRADE_SQL_FILE_VERSION}.sql > ${CMAKE_CURRENT_BINARY_DIR}/timestamp9--${UPGRADE_SQL_FILE_VERSION}.sql
-      DEPENDS timestamp9--${UPGRADE_SQL_FILE_VERSION}.sql timestamp9_gp--${UPGRADE_SQL_FILE_VERSION}.sql
-    )
-  else()
-    ## Just copy the upgrade sql file to the destination.
-    add_custom_command(
-      OUTPUT  ${CMAKE_CURRENT_BINARY_DIR}/timestamp9--${UPGRADE_SQL_FILE_VERSION}.sql
-      COMMAND
-        cp ${CMAKE_CURRENT_SOURCE_DIR}/timestamp9--${UPGRADE_SQL_FILE_VERSION}.sql ${CMAKE_CURRENT_BINARY_DIR}/timestamp9--${UPGRADE_SQL_FILE_VERSION}.sql
-      DEPENDS timestamp9--${UPGRADE_SQL_FILE_VERSION}.sql
-    )
-  endif()
+  add_custom_command(
+    OUTPUT  ${CMAKE_CURRENT_BINARY_DIR}/timestamp9--${UPGRADE_SQL_FILE_VERSION}.sql
+    COMMAND
+      cat ${CMAKE_CURRENT_SOURCE_DIR}/timestamp9*--${UPGRADE_SQL_FILE_VERSION}.sql > ${CMAKE_CURRENT_BINARY_DIR}/timestamp9--${UPGRADE_SQL_FILE_VERSION}.sql
+  )
   list(APPEND timestamp9_upgrade_DDL ${CMAKE_CURRENT_BINARY_DIR}/timestamp9--${UPGRADE_SQL_FILE_VERSION}.sql)
 endforeach()
 add_custom_target(upgrade_sqlfiles ALL DEPENDS ${timestamp9_upgrade_DDL})
