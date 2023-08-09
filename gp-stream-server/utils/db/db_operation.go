@@ -898,6 +898,9 @@ func (conn *GPDBConnectionImpl) GetTableStorage(schemaName, tableName string) (s
 	if err != nil {
 		return "", err
 	}
+	if v.Major < 6 {
+		return "", errors.Errorf("GPDB 5X doesn't support GetTableStorage() in gpss")
+	}
 	b, err := conn.CheckTableExist(schemaName, tableName)
 	if err != nil {
 		return "", err
@@ -1059,6 +1062,14 @@ func (conn *GPDBConnectionImpl) CheckPrimaryKey(schemaName, tableName, primaryCo
 }
 
 func (conn *GPDBConnectionImpl) checkCombinePrimaryOrUniqueKeys(schemaName, tableName string, keyNames []string, keyType string) (res bool, err error) {
+	v, err := conn.GetGPDBVersion()
+	if err != nil {
+		return false, err
+	}
+	if v.Major < 6 {
+		return false, errors.Errorf("GPDB 5X doesn't support checkCombinePrimaryOrUniqueKeys() in gpss")
+	}
+
 	b, err := conn.CheckTableExist(schemaName, tableName)
 	if err != nil {
 		return false, err

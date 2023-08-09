@@ -97,8 +97,10 @@ VOLUME ["/home/gpadmin/gpss_src", "/home/gpadmin/go"]
 ENV \
         GPDB_PREFIX=/usr/local/greenplum-db-devel \
         PGPORT=15432 \
-        MASTER_BASE_DIR=/home/gpadmin/data/master \
-        MASTER_DATA_DIRECTORY=/home/gpadmin/data/master/gpseg-1 \
+        MASTER_BASE_DIR=/home/gpadmin/data/coordinator \
+        MASTER_DATA_DIRECTORY=/home/gpadmin/data/coordinator/gpseg-1 \
+        COORDINATOR_BASE_DIR=/home/gpadmin/data/coordinator \
+        COORDINATOR_DATA_DIRECTORY=/home/gpadmin/data/coordinator/gpseg-1 \
         SEGMENT_BASE_DIR=/home/gpadmin/data/primary \
         CC=gcc \
         GPSS_SRC_PATH=/home/gpadmin/gpss_src \

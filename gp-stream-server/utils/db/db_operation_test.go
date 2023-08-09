@@ -266,8 +266,14 @@ var _ = Describe("GPDB operation test suite", func() {
 			})
 
 			It("CheckCombineUniqueKeys for heap with/without combined unique key", func() {
+				version, err := testconn.GetGPDBVersion()
+				Expect(err).To(BeNil())
+				if version.Major < 6 {
+					Skip(fmt.Sprintf("Skip CheckCombineUniqueKeys() tests for GPDB %v", version))
+				}
+
 				cmd := exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_with_combine_1uk")
-				err := cmd.Run()
+				err = cmd.Run()
 				Expect(err).Should(BeNil())
 				cmd = exec.Command("psql", "testdb", "-c", "CREATE TABLE test_with_combine_1uk(i int, j int, unique(i))")
 				err = cmd.Run()
@@ -310,8 +316,14 @@ var _ = Describe("GPDB operation test suite", func() {
 			})
 
 			It("CheckCombinePrimaryKeys for heap with/without combined primary key", func() {
+				version, err := testconn.GetGPDBVersion()
+				Expect(err).To(BeNil())
+				if version.Major < 6 {
+					Skip(fmt.Sprintf("Skip CheckCombinePrimaryKeys() tests for GPDB %v", version))
+				}
+
 				cmd := exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_with_combine_1pk")
-				err := cmd.Run()
+				err = cmd.Run()
 				Expect(err).Should(BeNil())
 				cmd = exec.Command("psql", "testdb", "-c", "CREATE TABLE test_with_combine_1pk(i int, j int, primary key(i))")
 				err = cmd.Run()
@@ -354,8 +366,14 @@ var _ = Describe("GPDB operation test suite", func() {
 			})
 
 			It("GetTableStorage for heap, ao and aoco", func() {
+				version, err := testconn.GetGPDBVersion()
+				Expect(err).To(BeNil())
+				if version.Major < 6 {
+					Skip(fmt.Sprintf("Skip GetTableStorage() tests for GPDB %v", version))
+				}
+
 				cmd := exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_heap")
-				err := cmd.Run()
+				err = cmd.Run()
 				Expect(err).Should(BeNil())
 				cmd = exec.Command("psql", "testdb", "-c", "DROP TABLE IF EXISTS test_ao")
 				err = cmd.Run()

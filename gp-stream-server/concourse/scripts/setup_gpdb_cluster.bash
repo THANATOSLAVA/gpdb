@@ -1,6 +1,6 @@
 #!/bin/bash
 set -x
-MASTER_BASE_DIR=/home/gpadmin/data/master
+MASTER_BASE_DIR=/home/gpadmin/data/coordinator
 SEGMENT_BASE_DIR=/home/gpadmin/data/primary
 SEGMENT_BASE_DIRS=" "
 SEGMENT_PER_HOST=3

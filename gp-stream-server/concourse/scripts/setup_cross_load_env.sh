@@ -14,11 +14,12 @@ install_gpdb() {
     yum -y install ${HOME_DIR}/gpdb_installer/*.rpm
     chown -R gpadmin:gpadmin $(readlink -f /usr/local/greenplum-db)
     echo 'source /usr/local/greenplum-db/greenplum_path.sh' >> /home/gpadmin/.bashrc
-    echo "export MASTER_DATA_DIRECTORY=/home/gpadmin/data/master/gpseg-1/" >> /home/gpadmin/.bashrc
+    echo "export MASTER_DATA_DIRECTORY=/home/gpadmin/data/coordinator/gpseg-1/" >> /home/gpadmin/.bashrc
+    echo "export COORDINATOR_DATA_DIRECTORY=/home/gpadmin/data/coordinator/gpseg-1/" >> /home/gpadmin/.bashrc
     echo "export PGUSER=gpadmin" >> /home/gpadmin/.bashrc
     echo "export PGHOST=127.0.0.1" >> /home/gpadmin/.bashrc
     echo "export PGPORT=15432" >> /home/gpadmin/.bashrc
-    export COORDINATOR_DATA_DIRECTORY=/home/gpadmin/data/master/gpseg-1/
+    export COORDINATOR_DATA_DIRECTORY=/home/gpadmin/data/coordinator/gpseg-1/
     export PGUSER=gpadmin
     export PGHOST=127.0.0.1
     export PGPORT=15432

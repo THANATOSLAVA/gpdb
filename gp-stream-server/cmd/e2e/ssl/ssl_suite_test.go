@@ -37,9 +37,9 @@ var _ = BeforeSuite(func() {
 	var ctx context.Context
 	flag := testutil.EmptyFlag()
 
-	cdd, ok := os.LookupEnv("MASTER_DATA_DIRECTORY")
+	cdd, ok := os.LookupEnv("COORDINATOR_DATA_DIRECTORY")
 	if !ok {
-		ginkgo.Fail("MASTER_DATA_DIRECTORY is not set")
+		ginkgo.Fail("COORDINATOR_DATA_DIRECTORY is not set")
 	}
 	_ = exec.Command("dropdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
 	err := exec.Command("createdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
