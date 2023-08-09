@@ -1,10 +1,14 @@
 platform: linux
+image_resource:
+  type: registry-image
+  source:
+    repository: gcr.io/data-gpdb-public-images/ccp
+    tag: "latest"
 inputs:
   - name: gpss_src
   - name: terraform
   - name: gcloud_ssh_key_file
-  - name: component_gpss
-  - name: component_formatter
+  - name: release_pkg_gpdb6_centos7
 outputs:
   - name: benchmark
 params:

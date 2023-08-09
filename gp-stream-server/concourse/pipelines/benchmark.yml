@@ -1,9 +1,19 @@
 # FIXME: Due to the build system changes, this pipeline needs to be rewrite.
+---
+gpss_create_params_anchor: &gpss_create_params
+  action: create
+  delete_on_failure: true
+  generate_random_name: true
+  plugin_dir: ../../terraform.d/plugin-cache/linux_amd64
+  terraform_source: gpss_src/terraform/
+
+
 resource_types:
 - name: terraform
   type: docker-image
   source:
     repository: ljfranklin/terraform-resource
+    tag: 0.11.14
 - name: gcs
   type: docker-image
   source:
@@ -13,19 +23,27 @@ resources:
 - name: gpss_src
   type: git
   source:
-    repo: pivotal/gp-stream-server
-    private_key: {{gpss-git-key}}
-    uri: git@github.com:pivotal/gp-stream-server.git
     branch: {{gpss-git-branch}}
+    private_key: ((dataflow/gpss-git-key))
+    uri: git@github.com:pivotal/gp-stream-server.git
 
-- name: gpdb6_src
-  type: git
+- name: reduced-frequency-trigger
   source:
-    branch: 6X_STABLE
-    uri: {{gpdb-git-remote}}
-    ignore_paths:
-    - gpdb-doc/*
-    - README*
+    days:
+    - Monday
+    location: America/Los_Angeles
+    start: 3:00 PM
+    stop: 5:00 PM
+  type: time
+
+- name: gcloud_ssh_key_file
+  type: s3
+  source:
+    access_key_id: ((dataflow/bucket-access-key-id))
+    bucket: gpss-concourse
+    region_name: ((dataflow/aws-region))
+    secret_access_key: ((dataflow/bucket-secret-access-key))
+    versioned_file: perf-config/id_rsa
 
 - name: kafkacat_src
   type: git
@@ -34,127 +52,106 @@ resources:
     uri: https://github.com/edenhill/kafkacat
     tag_filter: 1.5.0
 
-- name: gcloud_ssh_key_file
+- name: release_pkg_gpdb6_centos7
   type: s3
   source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: gpss-concourse
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: perf-config/id_rsa
-
+    access_key_id: ((dataflow/bucket-access-key-id))
+    bucket: ((dataflow/gpss-bucket-dev))
+    regexp: intermediates/components_gpss/release_gpdb6-(.*)-rhel7.tar.gz
+    region_name: ((dataflow/aws-region))
+    secret_access_key: ((dataflow/bucket-secret-access-key))
 - name: gpdb6-centos7-build
-  type: docker-image
+  type: registry-image
   source:
-    repository: gcr.io/data-gpdb-public-images/gpdb6-centos7-build
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-centos7
     tag: latest
-
-- name: bin_gpss_dependencies_gpdb6_centos7
-  type: s3
-  source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/bin_gpss_dependencies_gpdb6_centos7_((gpss-3rdparties-sha1)).tar.gz
+    username: _json_key
 
 - name: bin_gpdb6_centos7
   type: gcs
   source:
-    bucket: {{gpdb6-bin-bucket-name}}
-    json_key: {{concourse-gcs-resources-service-account-key}}
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
-- name: component_gpss
-  type: s3
-  source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: gpss-concourse
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: benchmark/components_gpss/component_gpss.tar.gz
-- name: component_formatter
-  type: s3
-  source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: gpss-concourse
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: benchmark/components_gpss/component_formatter.tar.gz
 
 - name: benchmark_result
   type: s3
   source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: gpss-concourse
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
+    access_key_id: ((dataflow/bucket-access-key-id))
+    bucket: ((dataflow/gpss-bucket-dev))
+    region_name: ((dataflow/aws-region))
+    secret_access_key: ((dataflow/bucket-secret-access-key))
     regexp: benchmark/result/result-(.*).tar.gz
 
 - name: terraform
   type: terraform
   source:
     env:
-      AWS_ACCESS_KEY_ID: {{tf-machine-access-key-id}}
-      AWS_SECRET_ACCESS_KEY: {{tf-machine-secret-access-key}}
-      GOOGLE_CREDENTIALS: {{google-service-account-key}}
+      AWS_ACCESS_KEY_ID: ((dataflow/gpcopy/tf-machine-access-key-id))
+      AWS_SECRET_ACCESS_KEY: ((dataflow/gpcopy/tf-machine-secret-access-key))
+      GOOGLE_CREDENTIALS: ((dataflow/gpcopy/google-service-account-key))
     vars:
-      project: {{google-project}}
-      region: {{google-region}}
-      region_zone: {{google-region-zone}}
+      project: ((dataflow/gpcopy/google-project-id))
+      region: us-central1
+      region_zone: ((dataflow/gpcopy/google-zone))
     storage:
-      access_key_id: {{tf-machine-access-key-id}}
-      secret_access_key: {{tf-machine-secret-access-key}}
-      region_name: {{aws-region}}
-      # This is not parameterized, on purpose. All tfstates will go to this spot,
-      # and different teams will place there clusters' tfstate files under different paths
+      access_key_id: ((dataflow/gpcopy/tf-machine-access-key-id))
+      secret_access_key: ((dataflow/gpcopy/tf-machine-secret-access-key))
+      region_name: ((dataflow/aws-region))
       bucket: gpss-concourse
       bucket_path: clusters-google/
-
-- name: cmake_binary
-  type: s3
+- name: terraform.d
   source:
-    access_key_id: {{bucket-access-key-id}}
-    bucket: {{gpss-bucket}}
-    region_name: {{aws-region}}
-    secret_access_key: {{bucket-secret-access-key}}
-    versioned_file: dependency/cmake-3.17.1-Linux-x86_64.tar.gz
+    access_key_id: ((dataflow/bucket-access-key-id))
+    bucket: ccp-terraform-provider-plugins
+    region_name: ((dataflow/aws-region))
+    secret_access_key: ((dataflow/bucket-secret-access-key))
+    versioned_file: plugin-cache.tgz
+  type: s3
 jobs:
 - name: build_gpss_gpkafka
+  serial: true
   plan:
   - in_parallel:
-    - get: gpss_src
-      #trigger: true
-    - get: gpdb_src
-      resource: gpdb6_src
-    - get: kafkacat_src
-    - get: bin_gpss_dependencies
-      resource: bin_gpss_dependencies_gpdb6_centos7
-    - get: bin_gpdb
-      resource: bin_gpdb6_centos7
-    - get: gpdb6-centos7-build
-    - get: cmake_binary
-  - task: build_formatter
-    file: gpss_src/concourse/tasks/build_formatter.yml
-    params:
-      GPDB_MAJOR_VERSION: gpdb6
-      TARGET_OS: centos7
+      steps:
+      - get: gpdb6-centos7-build
+      - get: kafkacat_src
+      - get: gpss_src
+      - get: reduced-frequency-trigger
+        trigger: true
+      - get: gpdb_bin
+        resource: bin_gpdb6_centos7
+  - task: build
+    config:
+      platform: linux
+      run:
+        path: gpss_src/docker/docker_bin/task_build.sh
+      inputs:
+      - name: gpss_src
+      - name: gpdb_bin
+      outputs:
+      - name: gpss_src_output
+        path: gpss_src
     image: gpdb6-centos7-build
     timeout: 60m
-  - put: component_formatter
-    resource: component_formatter
-    params:
-       file: gpss_artifacts/component_formatter.tar.gz
-  - task: build_gpss
-    file: gpss_src/concourse/tasks/build_gpss.yml
-    params:
-      GPDB_MAJOR_VERSION: gpdb6
-      TARGET_OS: centos7
+  - task: pack
+    config:
+      platform: linux
+      run:
+        path: gpss_src/docker/docker_bin/task_pack.sh
+      inputs:
+      - name: gpss_src_output
+        path: gpss_src
+      - name: gpdb_bin
+      outputs:
+      - name: gpss_src_packed
+        path: gpss_src
     image: gpdb6-centos7-build
     timeout: 60m
-  - put: component_gpss
-    resource: component_gpss
+  - put: release_pkg_gpdb6_centos7
     params:
-       file: gpss_artifacts/component_gpss.tar.gz
+      file: gpss_src_packed/build/release_*.tar.gz
 
 - name: gpkafka_bench
   plan:
@@ -163,30 +160,34 @@ jobs:
       passed: [build_gpss_gpkafka]
     - get: gpdb6-centos7-build
     - get: gcloud_ssh_key_file
-    - get: component_gpss
+    - get: terraform.d
+      params:
+        unpack: true
+    - get: release_pkg_gpdb6_centos7
       trigger: true
       passed: [build_gpss_gpkafka]
-    - get: component_formatter
-      passed: [build_gpss_gpkafka]
+      params:
+          unpack: true
   - put: terraform
     params:
-      action: create
-      delete_on_failure: true
-      generate_random_name: true
-      terraform_source: gpss_src/terraform/
+      <<: *gpss_create_params
       vars:
-        segment_hosts: {{gpdb-num-seghosts}}
+        segment_hosts: 6
   - task: run_tests
     file: gpss_src/concourse/tasks/bench.yml
-    image: gpdb6-centos7-build
     params:
-      PASSPHRASE: {{gcloud-ssh-key-passphrase}}
-      GOOGLE_CLOUD_BUCKET: gpdb-test
-      GPDB_RPM: greenplum-db-6.7.1-rhel7-x86_64.rpm
-      NUM_SEGHOSTS: {{gpdb-num-seghosts}}
-      SEGMENT_PER_HOST: 4
-      KAFKA_PACKAGE: confluent-oss-5.0.0-2.11.tar.gz
-      KAFKA_PER_HOST: 8
+      BUCKET_PATH: clusters-google/
+      BUCKET_NAME: gpss-concourse
+      CLOUD_PROVIDER: google
+      PLATFORM: centos7
+      PASSPHRASE: hHKynZhTIgjkvvpueJck
+      GPDB_RPM_URL: https://github.com/greenplum-db/gpdb/releases/download/6.24.5/open-source-greenplum-db-6.24.5-rhel7-x86_64.rpm
+      GPDB_RPM: open-source-greenplum-db-6.24.5-rhel7-x86_64.rpm
+      GPDB_DIR: greenplum-db
+      NUM_SEGHOSTS: 6
+      SEGMENT_PER_HOST: 8
+      KAFKA_PACKAGE: https://archive.apache.org/dist/kafka/2.8.2/kafka_2.13-2.8.2.tgz
+      KAFKA_PER_HOST: 1
     on_success:
       put: benchmark_result
       resource: benchmark_result
@@ -197,6 +198,7 @@ jobs:
     params:
       action: destroy
       env_name_file: terraform/name
+      plugin_dir: ../../terraform.d/plugin-cache/linux_amd64
       terraform_source: gpss_src/terraform/
       vars:
         aws_instance-node-instance_type: t2.micro #t2.micro is ignored in destroy, but aws_instance-node-instance_type is required.

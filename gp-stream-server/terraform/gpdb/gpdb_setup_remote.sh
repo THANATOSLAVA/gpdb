@@ -1,8 +1,6 @@
 #!/bin/bash
 set -xo
-gsutil cp gs://$GOOGLE_CLOUD_BUCKET/$GPDB_RPM .
-sudo yum -y install yum-plugin-downloadonly
-sudo yum -y install --downloadonly --downloaddir=. $GPDB_RPM
+wget $GPDB_RPM_URL
 sudo yum -y install $GPDB_RPM
 echo "source /usr/local/greenplum-db/greenplum_path.sh" >> ~/.bashrc
 echo "export MASTER_DATA_DIRECTORY=${MASTER_BASE_DIR}/gpseg-1/" >> ~/.bashrc
@@ -13,6 +11,9 @@ echo "Install rpm on all segments"
 gpscp -f hosts_segs gpdb_setup_env.sh *.rpm =:/home/gpadmin/
 echo "sudo ./gpdb_setup_env.sh" | gpssh -f hosts_segs
 gpssh-exkeys -f hosts_all
+sudo systemctl stop firewalld
+sudo chown -R gpadmin:gpadmin $GPDB_DIR
+echo "sudo chown -R gpadmin:gpadmin $GPDB_DIR" | gpssh -f hosts_segs
 
 echo "Setup gpdb cluster"
 mkdir -p $MASTER_BASE_DIR

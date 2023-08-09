@@ -1,6 +1,10 @@
 variable "name_prefix" {
 }
 
+variable "custom_ssh_key" {
+  default = ""
+}
+
 variable "subnet_name" {
 }
 
@@ -9,7 +13,7 @@ variable "kafka_machine_type" {
 }
 
 variable "kafka_disk_image" {
-  default = "ubuntu-os-cloud/ubuntu-1804-lts"
+  default = "data-gp-releng/gpdb-prod-ubuntu-2004"
 }
 
 variable "kafka_disk_type" {
@@ -17,5 +21,5 @@ variable "kafka_disk_type" {
 }
 
 variable "kafka_disk_size" {
-  default = "40"
+  default = "150"
 }

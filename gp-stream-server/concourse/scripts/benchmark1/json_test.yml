@@ -6,14 +6,14 @@ KAFKA:
    INPUT:
       SOURCE:
         BROKERS: gpss-kafka:9092
-        TOPIC: demo3
+        TOPIC: json
       COLUMNS:
         - NAME: value
           TYPE: json
       FORMAT: JSON
       ERROR_LIMIT: 25
    OUTPUT:
-      TABLE: demo3
+      TABLE: json_tbl
       MAPPING:
         - NAME: a
           EXPRESSION: (value->>'a')::int

@@ -1,11 +1,13 @@
 #!/bin/bash
 set -ex
 
-ssh -i ${GCLOUD_SSH_KEY} -T gpadmin@${ETL_IP} <<-EOF
+ssh -T gpadmin@${ETL_IP} <<-EOF
 ./remote_test.sh
 EOF
 mkdir ${HOME_DIR}/result/benchmark1
 cd ${HOME_DIR}/result/benchmark1
-scp -i ${GCLOUD_SSH_KEY} gpadmin@$ETL_IP:~/gpAdminLogs/gpss* ./
-scp -i ${GCLOUD_SSH_KEY} gpadmin@$ETL_IP:~/profile ./
-scp -i ${GCLOUD_SSH_KEY} gpadmin@$ETL_IP:~/merge_profile ./
+scp gpadmin@$ETL_IP:~/gpAdminLogs/gpss* ./
+scp gpadmin@$ETL_IP:~/json_profile ./
+# scp gpadmin@$ETL_IP:~/merge_profile ./
+scp gpadmin@$ETL_IP:~/time_cost.dat ./
+scp gpadmin@$ETL_IP:~/bigcsv_profile ./

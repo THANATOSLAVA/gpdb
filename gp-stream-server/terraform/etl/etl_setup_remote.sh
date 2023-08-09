@@ -1,8 +1,10 @@
 #!/bin/bash
 set -e
-#gsutil cp gs://$GOOGLE_CLOUD_BUCKET/$GPDB_RPM .
-#sudo rpm -i $GPDB_RPM
 sudo yum -y install krb5-devel
-sudo tar -C /usr/local -xf *.tar.gz
+tar -xf *.tar.gz
+sudo cp -r gpss*x86_64/bin/* /usr/local/bin
+sudo cp -r gpss*x86_64/lib/* /usr/local/lib
 echo "export LD_LIBRARY_PATH=/usr/local/lib" >> ~/.bashrc
+source ~/.bashrc
+sudo systemctl stop firewalld
 #echo "source /usr/local/greenplum-db/greenplum_path.sh" >> ~/.bashrc

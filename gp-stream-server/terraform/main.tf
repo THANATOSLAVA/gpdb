@@ -44,7 +44,9 @@ output "etlip" {
 output "kafkaip" {
   value = "${module.kafka.kafka-ip}"
 }
-
 output "prefix" {
   value = "gpss"
+}
+output "cluster_host_list" {
+  value = "${module.gpdb.sdw-host-list}"
 }

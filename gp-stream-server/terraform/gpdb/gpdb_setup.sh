@@ -28,12 +28,12 @@ do
 echo $PREFIX-sdw$id >> hosts_all
 echo $PREFIX-sdw$id >> hosts_segs
 done
-scp -i ${GCLOUD_SSH_KEY} ${GCLOUD_SSH_KEY} ${GCLOUD_SSH_KEY}.pub gpadmin@$MDW_IP:~/.ssh/
-scp -i ${GCLOUD_SSH_KEY} gpdb_setup_remote.sh gpdb_setup_env.sh init_config hosts_all hosts_segs gpadmin@$MDW_IP:~/
-ssh -i ${GCLOUD_SSH_KEY} -T gpadmin@$MDW_IP <<-EOF
+scp gpdb_setup_remote.sh gpdb_setup_env.sh init_config hosts_all hosts_segs gpadmin@$MDW_IP:~/
+ssh -T gpadmin@$MDW_IP <<-EOF
   export MASTER_BASE_DIR=$MASTER_BASE_DIR
   export SEGMENT_BASE_DIR=$SEGMENT_BASE_DIR
-  export GOOGLE_CLOUD_BUCKET=${GOOGLE_CLOUD_BUCKET}
   export GPDB_RPM=${GPDB_RPM}
+  export GPDB_RPM_URL=${GPDB_RPM_URL}
+  export GPDB_DIR=/usr/local/${GPDB_DIR}*
   ./gpdb_setup_remote.sh
 EOF

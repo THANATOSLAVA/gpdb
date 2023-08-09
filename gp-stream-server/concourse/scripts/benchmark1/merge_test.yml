@@ -13,7 +13,7 @@ KAFKA:
       FORMAT: JSON
       ERROR_LIMIT: 25
    OUTPUT:
-      TABLE: demo3
+      TABLE: json_tbl
       MODE: MERGE
       MAPPING:
         - NAME: a

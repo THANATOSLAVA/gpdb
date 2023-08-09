@@ -11,10 +11,21 @@ resource "google_compute_instance" "segments" {
     }
   }
 
+  metadata {
+    block-project-ssh-keys = "true"
+    ssh-keys               = "${local.default_image_user}:${local.ssh-key}"
+  }
+
   scratch_disk {
       interface = "NVME"
   }
   network_interface {
     subnetwork = "${var.subnet_name}"
   }
+}
+output "sdw-host-list" {
+  value = ["${google_compute_instance.segments.*.id}"]
+}
+output "sdw-ip-list" {
+  value = ["${google_compute_instance.segments.*.network_interface.0.network_ip}"]
 }
