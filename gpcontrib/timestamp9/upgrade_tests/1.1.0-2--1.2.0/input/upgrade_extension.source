@@ -1,8 +1,0 @@
-\! tar zxvf @abs_srcdir@/data/tarball_1.2.0/*.tar.gz -C @abs_srcdir@/data/tarball_1.2.0 | sort -s
-\! cd @abs_srcdir@/data/tarball_1.2.0 && ./install_gpdb_component
-ALTER EXTENSION timestamp9 UPDATE TO '1.2.0';
--- Shows that the previous extension works.
-SET TIMEZONE TO 'Asia/Shanghai';
-SELECT '2022-01-02'::timestamp9;
--- In 1.2.0 release, we newly add the timestamp9_ltz type.
-SELECT '2022-01-02'::timestamp9_ltz;

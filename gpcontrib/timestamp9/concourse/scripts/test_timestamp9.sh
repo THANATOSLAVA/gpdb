@@ -21,24 +21,9 @@ function _main() {
     VERSIONED_TARBALLS_OPTS='';
     while read -r line; do
         [[ "$line" =~ ^#.*$ || "x$line" == "x" ]] && continue;
-
-        delimiter="--";
-        verstring=$line$delimiter;
-        verarr=();
-        while [[ $verstring ]]; do
-            verarray+=( "${verstring%%"$delimiter"*}" )
-            verstring=${verstring#*"$delimiter"}
-        done
-
-        source_version="${verarray[0]}";
-        target_version="${verarray[1]}";
-
+        source_version="$line";
         if [[ $source_version != "current" ]]; then
             VERSIONED_TARBALLS_OPTS="${VERSIONED_TARBALLS_OPTS} -DVERSIONED_TARBALL_$source_version=/home/gpadmin/all_released_bin/all_released_timestamp9_${DISTRO}/timestamp9-${source_version}-${DISTRO}_x86_64.tar.gz";
-        fi
-
-        if [[ $target_version != "current" ]]; then
-            VERSIONED_TARBALLS_OPTS="${VERSIONED_TARBALLS_OPTS} -DVERSIONED_TARBALL_$target_version=/home/gpadmin/all_released_bin/all_released_timestamp9_${DISTRO}/timestamp9-${target_version}-${DISTRO}_x86_64.tar.gz";
         fi
     done < "../upgrade_tests/upgrade_schedule"
     CURRENT_VERSION_TARBALL=$(find /home/gpadmin/bin_timestamp9/ -maxdepth 1 -name "timestamp9-*.tar.gz" | head -n 1)

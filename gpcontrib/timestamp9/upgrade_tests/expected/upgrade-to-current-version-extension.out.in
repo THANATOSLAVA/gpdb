@@ -1,0 +1,14 @@
+\! tar zxvf @CMAKE_CURRENT_BINARY_DIR@/data/tarball_current/*.tar.gz -C @CMAKE_CURRENT_BINARY_DIR@/data/tarball_current | sort -s
+install_gpdb_component
+lib/
+lib/postgresql/
+lib/postgresql/timestamp9.so
+share/
+share/postgresql/
+share/postgresql/extension/
+share/postgresql/extension/timestamp9--1.1.0--1.2.0.sql
+share/postgresql/extension/timestamp9--1.2.0.sql
+share/postgresql/extension/timestamp9.control
+timestamp9-build-info
+\! cd @CMAKE_CURRENT_BINARY_DIR@/data/tarball_current && ./install_gpdb_component
+ALTER EXTENSION timestamp9 UPDATE TO '@TIMESTAMP9_MAJOR_VERSION@.@TIMESTAMP9_MINOR_VERSION@.@TIMESTAMP9_PATCH_VERSION@';

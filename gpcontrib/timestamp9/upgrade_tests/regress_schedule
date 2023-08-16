@@ -1,0 +1,3 @@
+test: install-old-version-extension
+test: upgrade-to-current-version-extension
+## The content of tests/regress_schedule will be appended here.

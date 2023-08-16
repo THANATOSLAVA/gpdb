@@ -1,6 +1,6 @@
 ## Each line in this file specifies a upgrading test schedule.
-## E.g., 1.1.0-2--current means testing upgrading timestamp9 from
-## 1.1.0-2 to the latest version.
+## E.g., 1.1.0-2 means testing upgrading timestamp9 from
+## 1.1.0-2 to the "current" version.
 ## 'current' is the version specified in ../VERSION
 
-1.1.0-2--1.2.0-1
+1.1.0-2

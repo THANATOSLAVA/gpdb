@@ -12,6 +12,7 @@
 #   [REGRESS_OPTS <opt1> <opt2> ...]
 #   [REGRESS_TYPE isolation2/regress]
 #   [RUN_TIMES <times>]
+#   [DEPENDS <dependency1> <dependency2> ...]
 # )
 # All the file path can be the relative path to ${CMAKE_CURRENT_SOURCE_DIR}.
 # A bunch of diff targets will be created as well for comparing the regress results. The diff
@@ -58,7 +59,7 @@ function(RegressTarget_Add name)
         arg
         ""
         "SQL_DIR;EXPECTED_DIR;RESULTS_DIR;SOURCE_INPUT_DIR;SOURCE_OUTPUT_DIR;DATA_DIR;REGRESS_TYPE;RUN_TIMES"
-        "REGRESS;EXCLUDE;REGRESS_OPTS;INIT_FILE;SCHEDULE_FILE"
+        "REGRESS;EXCLUDE;REGRESS_OPTS;INIT_FILE;SCHEDULE_FILE;DEPENDS"
         ${ARGN})
     if (NOT arg_RESULTS_DIR)
         message(FATAL_ERROR "'RESULTS_DIR' needs to be specified")
@@ -143,9 +144,16 @@ function(RegressTarget_Add name)
         set(test_command ${regress_command})
     endif()
 
+    if(arg_DEPENDS)
+      set(DEPENDENCIES ${arg_DEPENDS})
+    else()
+      set(DEPENDENCIES "")
+    endif()
+
     # Create the target
     add_custom_target(
         ${name}
+        DEPENDS ${DEPENDENCIES}
         WORKING_DIRECTORY ${working_DIR}
         COMMAND rm -rf sql
         COMMAND ${ln_sql_dir_CMD}

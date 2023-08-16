@@ -1,4 +1,3 @@
-test: prepare
 test: basics
 test: basics_gp
 test: value-range
