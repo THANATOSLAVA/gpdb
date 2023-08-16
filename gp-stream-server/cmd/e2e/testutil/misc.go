@@ -15,6 +15,7 @@ import (
 	"reflect"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -491,4 +492,44 @@ func JsonLineEqual(s1, s2 string) (bool, error) {
 		return false, err
 	}
 	return reflect.DeepEqual(m1, m2), nil
+}
+
+func CountConnections(pid, port int) (int, error) {
+	var (
+		script string
+		bs     []byte
+		count  int64
+		noise  int64
+		err    error
+	)
+	/*
+		use lsof/netstat to count connections
+		1. our e2e container doesn't have lsof command, so use netstat
+		2. netstat on macOS doesn't support pid, so use lsof
+	*/
+	if commandAvailable("lsof") {
+		script = fmt.Sprintf("lsof -p %d -a -i:%d -w|wc -l", pid, port)
+		//  ignore the noise header line
+		// 	there are 3 lines, but 2 connections actually in the following example
+		// 	COMMAND   PID    USER   FD   TYPE   DEVICE SIZE/OFF NODE NAME
+		//	gpss    20890 gpss   26u  IPv4 18717253      0t0  TCP 127.0.0.1:38884->127.0.0.1:9092 (ESTABLISHED)
+		//	gpss    20890 gpss   29u  IPv4 18728067      0t0  TCP 10.117.190.125:64152->10.117.190.125:9092 (ESTABLISHED)
+		noise = 1
+	} else {
+		script = fmt.Sprintf("netstat -nap 2>/dev/null | grep '%d/' | grep ':%d'|wc -l", pid, port)
+	}
+	if bs, err = exec.Command("bash", "-c", script).CombinedOutput(); err != nil {
+		return 0, err
+	}
+	if count, err = strconv.ParseInt(strings.TrimSpace(string(bs)), 10, 64); err != nil {
+		return 0, err
+	}
+	if count > 0 {
+		count -= noise
+	}
+	return int(count), nil
+}
+
+func commandAvailable(command string) bool {
+	return exec.Command("command", "-v", command).Run() == nil
 }

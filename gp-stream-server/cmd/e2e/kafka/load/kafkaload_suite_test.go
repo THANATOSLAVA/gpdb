@@ -29,7 +29,9 @@ var (
 	loader           testutil.JobLoader
 	gpsscmd          *exec.Cmd
 	testdb           db.GPDBConnection
-	brokers          = "127.0.0.1:9092"
+	brokerPort       = 9092
+	brokers          = fmt.Sprintf("127.0.0.1:%d", brokerPort)
+	connectionCount  = 0
 )
 
 func TestLoad(t *testing.T) {
@@ -64,11 +66,24 @@ var _ = BeforeEach(func() {
 	var err error
 	loader, err = testutil.GetLoader()
 	Expect(err).NotTo(HaveOccurred())
+
+	// count connections before we run each test
+	connectionCount, err = testutil.CountConnections(gpsscmd.Process.Pid, brokerPort)
+	Expect(err).NotTo(HaveOccurred())
+
 	fmt.Println(time.Now(), "Test started:", CurrentGinkgoTestDescription().TestText)
 })
 
 var _ = AfterEach(func() {
 	fmt.Println(time.Now(), "Test finished:", CurrentGinkgoTestDescription().TestText)
+
+	// count connections after we run each test
+	connectionCountAfterTest, err := testutil.CountConnections(gpsscmd.Process.Pid, brokerPort)
+	Expect(err).NotTo(HaveOccurred())
+	if connectionCount != connectionCountAfterTest {
+		fmt.Println("connection leak detected ")
+	}
+	Expect(connectionCount).To(Equal(connectionCountAfterTest))
 })
 
 var _ = Describe("kafkaload end to end integration tests", func() {
@@ -2153,6 +2168,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_text_int_bigint(k text, v text, p int, o bigint, t text);")
 			tutil.DropHistoryTables(testdb)
 		})
+
 		table.DescribeTable("fallback offset if there is offset gap", func(file string) {
 			configFile := testutil.GetTestDataPath(file)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
@@ -2203,6 +2219,55 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			table.Entry("fallback offset latest consistency at_least", "end2end_kafka_fallback_latest_at_least.yml"),
 		)
 	})
+
+	Describe("resource leak test", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_text_int_bigint;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_text_int_bigint(k text, v text, p int, o bigint, t text);")
+			tutil.DropHistoryTables(testdb)
+		})
+
+		It("ensure no resource leak when offset gap detected", func() {
+			configFile := testutil.GetTestDataPath("end2end_kafka_offset_gap_no_fallback_v2.yml")
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.ForeignSourceKafka
+			gapLines := 100
+			numLines := 1000
+			numPartitions := 3
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
+			// run gpsscli load to set history table original record
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).NotTo(HaveOccurred())
+
+			// write data to all partitions
+			for part := 0; part < numPartitions; part++ {
+				// Each partition with same 1000 messages
+				messages := make([]string, numLines)
+				key := make([]string, numLines)
+				for i := 0; i < numLines; i++ {
+					key[i] = fmt.Sprintf("key%d", i)
+					messages[i] = fmt.Sprintf(`{"data": "value%d"}`, i)
+				}
+				testutil.WriteToTopicWithKey(messages[:gapLines], key[:gapLines], source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+				// truncate topic to make offset gap
+				testutil.TruncateTopic(source.Brokers, source.Topic, []int32{int32(part)})
+				testutil.WriteToTopicWithKey(messages, key, source.Brokers, source.Topic,
+					int32(part), kafka.OffsetBeginning, false)
+			}
+
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
+			// expect offset gap detected error
+			Expect(err).To(HaveOccurred())
+			result := make([]int, 0)
+			err = testdb.Select(&result, "SELECT count(*) from tbl_text_int_bigint;")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result[0]).To(Equal(0))
+		})
+	})
+
 	Describe("csv with full option", func() {
 		BeforeEach(func() {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_3_column;")
@@ -2538,6 +2603,8 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			flags = testutil.WithSkipExplain(flags)
 			_, err = testutil.RunCliStart(cliCtx, flags)
 			Expect(err).To(BeNil())
+			// wait job finished and all connections are released, in case to pass the connection leak detection
+			testutil.WaitJob(cliCtx, jobID1)
 		})
 		It("load kafka data without skip-explain", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_error_config.yml")
@@ -2558,6 +2625,8 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			flags = testutil.WithArgument(testutil.EmptyFlag(), jobID2)
 			got, _ := testutil.RunCliStart(cliCtx, flags)
 			Expect(string(got)).To(ContainSubstring(`start job: WithoutSkipExplainJob failed, reason: ForeignSourceKafka job failed to prepare: pq: type "ind" does not exist`))
+			// wait job finished and all connections are released, in case to pass the connection leak detection
+			testutil.WaitJob(cliCtx, jobID2)
 		})
 	})
 

@@ -307,6 +307,9 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 		err = util.ErrWrap(err, "ForeignSourceKafka job failed to prepare")
 		kj.Errorf("err exec job prepare, %+v", err)
 		kj.closeReaderAndDB()
+		if kj.Reader != nil {
+			kj.Reader.closeConsumers()
+		}
 	}()
 	var opts *gpss.JobInitOptions
 	if p == nil {
@@ -1048,7 +1051,6 @@ func (kj *KafkaJob) setOffsetWithoutForce(dbOffsets, earliest, latest map[int32]
 	if 0 == len(resultMap) {
 		err = errOffsetsEmpty
 	}
-
 	return
 }
 
@@ -1340,7 +1342,7 @@ func (kj *KafkaJob) setDryrunMock() {
 	}
 }
 
-func (kj *KafkaJob) initSimpleReader(ctx context.Context) (reader *KafkaReader, err error) {
+func (kj *KafkaJob) initReaderForDryRun(ctx context.Context) (reader *KafkaReader, err error) {
 	jcfg := kj.config
 	delete(jcfg.Properties, kafkaPropertyGroupID) // unset kafka group_id, do not auto commit offset to kafka server
 	builder := NewKafkaConsumerBuilder(jcfg.Source.Brokers, jcfg.Properties, jcfg.Commit.Consistency)
@@ -1413,7 +1415,7 @@ func (kj *KafkaJob) initSimpleReader(ctx context.Context) (reader *KafkaReader, 
 func (kj *KafkaJob) dryrunDo(ctx context.Context) (err error) {
 	defer kj.DBConn.Close()
 	// init kafka reader
-	reader, err := kj.initSimpleReader(ctx)
+	reader, err := kj.initReaderForDryRun(ctx)
 	if nil != err {
 		return err
 	}
