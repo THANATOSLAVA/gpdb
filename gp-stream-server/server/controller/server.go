@@ -2,6 +2,7 @@ package controller
 
 import (
 	"fmt"
+	"github.com/pivotal/gp-stream-server/cluster"
 	"os"
 	"regexp"
 	"runtime"
@@ -67,26 +68,39 @@ type Options struct {
 func NewServerController(opts *Options) (sc *ServerController, err error) {
 	// opts should never be nil
 	collectorListener, err := listener.NewJobCollectorListener(opts.Collector)
-	if nil != err {
+	if err != nil {
 		return
 	}
 	jobStoreListener, err := listener.NewJobStoreListener(opts.JobStore)
-	if nil != err {
+	if err != nil {
 		return
 	}
 	notifier, err := listener.NewNotifier()
-	if nil != err {
+	if err != nil {
 		return
 	}
 	scheduleListener, err := listener.NewJobScheduleListener()
-	if nil != err {
+	if err != nil {
 		return
 	}
-	jm, err := manager.NewManager()
-	if err != nil {
-		return nil, err
+
+	var jm manager.ManageInterface
+	if opts.Conf == nil || opts.Conf.Cluster == nil {
+		localManager, err := manager.NewManager()
+		if err != nil {
+			return nil, err
+		}
+		localManager.ManagerPrepare()
+		jm = localManager
+	} else {
+		instance, err := cluster.NewInstance(opts.Conf.Cluster)
+		if err != nil {
+			return nil, err
+		}
+		clusterManager := cluster.NewManager(instance)
+		jm = clusterManager
 	}
-	jm.ManagerPrepare()
+
 	jsOptions := &JobServerOptions{
 		ServerConfig: opts.Conf,
 		Ins:          opts.Intelligencer,
@@ -95,11 +109,11 @@ func NewServerController(opts *Options) (sc *ServerController, err error) {
 		Notifier:     notifier,
 	}
 	js, err := NewJobServer(jsOptions)
-	if nil != err {
+	if err != nil {
 		return
 	}
 	manageServer, err := newManagement()
-	if nil != err {
+	if err != nil {
 		return
 	}
 	sc = &ServerController{

@@ -303,5 +303,31 @@ var _ = Describe("Gpss config test", func() {
 			table.Entry("no shared", "config_shared_certs_no_shared.json", "", "", "", nil),
 			table.Entry("no certs", "config_shared_certs_no_certs.json", "", "", "", nil),
 		)
+
+		table.DescribeTable("gpss config with cluster", func(configFile string, expectCluster *ClusterConfig, expectErr error) {
+			file := path.Join(configPath, configFile)
+			config, err := GetConfig(file)
+			if expectErr != nil {
+				Expect(err.Error()).To(ContainSubstring(expectErr.Error()))
+				return
+			}
+			Expect(config.Cluster).To(Equal(expectCluster))
+		},
+			table.Entry("cluster with all options", "config_cluster_enabled.json",
+				&ClusterConfig{
+					Id: "dev",
+					Etcd: &EtcdConfig{
+						Endpoints:   []string{"localhost:2379", "localhost:2380"},
+						DialTimeout: 10,
+						UserName:    "u",
+						Password:    "p",
+						Certificate: &SSLConfig{
+							CertFile: "/tmp/cert.crt",
+							KeyFile:  "/tmp/key.key",
+							CAFile:   "/tmp/ca.pem",
+						},
+					},
+				}, nil),
+		)
 	})
 })

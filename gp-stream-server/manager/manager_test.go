@@ -64,7 +64,7 @@ func addPesudoJob(t *testing.T, jm *Manager, name string, id string) (*jobDesc, 
 		info: &gpss.JobInfo{Name: name, ID: id},
 		mu:   &sync.Mutex{},
 	}
-	_, err := jm.Upsert(pJob)
+	_, err := jm.Upsert(context.Background(), pJob)
 	assert.NoError(t, err)
 	desc, err := jm.getDesc(id)
 	assert.NoError(t, err)
@@ -131,7 +131,7 @@ func TestUpsert(t *testing.T) {
 					ID:   c.anotherExistJobName,
 				},
 			}
-			_, err := jm.Upsert(anothereExistJob)
+			_, err := jm.Upsert(context.Background(), anothereExistJob)
 			assert.NoError(t, err)
 		}
 
@@ -141,7 +141,7 @@ func TestUpsert(t *testing.T) {
 				ID:   c.id,
 			},
 		}
-		got, gotErr := jm.Upsert(pJob)
+		got, gotErr := jm.Upsert(context.Background(), pJob)
 		assert.Equal(t, c.expectedErr, gotErr, i)
 		assert.Equal(t, c.expectedGot, got, i)
 	}
@@ -238,14 +238,14 @@ func TestStop(t *testing.T) {
 
 			go func() {
 				defer wg.Done()
-				_, got := jm.Stop(desc.getID())
+				_, got := jm.Stop(context.Background(), desc.getID())
 				if nil != got {
 					assert.Equal(t, false, desc.retryInfo.Enable)
 				}
 			}()
 			go func() {
 				if jj&1 == 1 {
-					_, _ = jm.Start(id, nil)
+					_, _ = jm.Start(context.Background(), id, nil)
 				}
 			}()
 		}
@@ -335,13 +335,13 @@ func TestDeleteAll(t *testing.T) {
 		desc, _ := addPesudoJob(t, jm, c.id, c.id)
 		desc.setStatus(c.status, "")
 	}
-	resp := jm.DeleteAll()
+	resp := jm.DeleteAll(context.Background())
 	sList, fList := resp.GetList()
 	assert.Equal(t, 4, len(sList))
 	assert.Equal(t, 2, len(fList))
 
 	// delete all again
-	resp = jm.DeleteAll()
+	resp = jm.DeleteAll(context.Background())
 	sList, fList = resp.GetList()
 	assert.Equal(t, 0, len(sList))
 	assert.Equal(t, 2, len(fList))
@@ -374,10 +374,10 @@ func TestStopAll(t *testing.T) {
 		if gpss.JobStatusRunning != c.status {
 			desc.setStatus(c.status, "")
 		} else {
-			_, _ = jm.Start(c.id, nil)
+			_, _ = jm.Start(context.Background(), c.id, nil)
 		}
 	}
-	resp := jm.StopAll()
+	resp := jm.StopAll(context.Background())
 	sList, fList := resp.GetList()
 	assert.Equal(t, 2, len(sList))
 	assert.Equal(t, 4, len(fList))
@@ -402,7 +402,7 @@ func TestDelete(t *testing.T) {
 		if ErrJobIsRunning == c.err {
 			desc.setStatusRunning()
 		}
-		_, got := jm.Delete(c.jobNameOrID)
+		_, got := jm.Delete(context.Background(), c.jobNameOrID)
 		assert.Equal(t, c.err, got)
 	}
 }
@@ -411,7 +411,7 @@ func TestListBatch(t *testing.T) {
 	jm, err := NewManager()
 	assert.NoError(t, err)
 	defer jm.clear()
-	got, err := jm.ListBatch()
+	got, err := jm.ListBatch(context.Background())
 	assert.NoError(t, err)
 	assert.Len(t, got, 0)
 	cases := []struct {
@@ -431,15 +431,15 @@ func TestListBatch(t *testing.T) {
 	}
 
 	// list all jobs
-	got, err = jm.ListBatch()
+	got, err = jm.ListBatch(context.Background())
 	assert.NoError(t, err)
 	assert.Len(t, got, len(cases))
 
 	// list nonexistent jobs
-	_, err = jm.ListBatch("namex", "namey")
+	_, err = jm.ListBatch(context.Background(), "namex", "namey")
 	assert.Error(t, ErrJobNotFound, err)
-	jm.DeleteAll()
-	got, err = jm.ListBatch()
+	jm.DeleteAll(context.Background())
+	got, err = jm.ListBatch(context.Background())
 	assert.NoError(t, err)
 	assert.Len(t, got, 2) // 2 running jobs can not be deleted
 }
@@ -449,14 +449,14 @@ func TestStartAll(t *testing.T) {
 	assert.NoError(t, err)
 	addPesudoJob(t, jm, "name1", "id1")
 	addPesudoJob(t, jm, "name2", "id2")
-	jm.StartAll()
+	jm.StartAll(context.Background())
 	j1, err := jm.getDesc("id1")
 	assert.NoError(t, err)
 	j2, err := jm.getDesc("id2")
 	assert.NoError(t, err)
 	assert.Equal(t, j1.getStatus(), gpss.JobStatusRunning)
 	assert.Equal(t, j2.getStatus(), gpss.JobStatusRunning)
-	jm.StopAll()
+	jm.StopAll(context.Background())
 	assert.Equal(t, j1.getStatus(), gpss.JobStatusStopped)
 	assert.Equal(t, j2.getStatus(), gpss.JobStatusStopped)
 }

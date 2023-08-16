@@ -89,7 +89,7 @@ var _ = Describe("Test list jobs", func() {
 		j1, err = kafkaload.NewJob(jobOption1)
 		fmt.Println(err)
 		Expect(err).To(BeNil())
-		_, err = jobServer.jm.Upsert(j1)
+		_, err = jobServer.jm.Upsert(context.Background(), j1)
 		Expect(err).To(BeNil())
 
 		config2 := &kafkaconfig.ForeignSourceJobConfig{}
@@ -104,7 +104,7 @@ var _ = Describe("Test list jobs", func() {
 		}
 		j2, err = kafkaload.NewJob(jobOption2)
 		Expect(err).To(BeNil())
-		_, err = jobServer.jm.Upsert(j2)
+		_, err = jobServer.jm.Upsert(context.Background(), j2)
 		Expect(err).To(BeNil())
 	})
 
@@ -314,14 +314,14 @@ var _ = Describe("Test new jobs", func() {
 			Expect(gpss.JobTypeRabbitMQ == job.GetInfo().Type).To(BeTrue())
 
 			//List Job
-			_, err = jobServer.jm.Upsert(job)
+			_, err = jobServer.jm.Upsert(context.Background(), job)
 			Expect(err).To(BeNil())
 
 			req := &api.ListJobRequest{}
 			res, err := jobServer.ListJobs(context.Background(), req)
 			Expect(err).To(BeNil())
 			Expect(res.JobInfos).To(HaveLen(1))
-			_, err = jobServer.jm.Delete(name)
+			_, err = jobServer.jm.Delete(context.Background(), name)
 			Expect(err).To(BeNil())
 		}
 	})
@@ -400,7 +400,7 @@ func TestStartJob(t *testing.T) {
 	}
 	for i, c := range cases {
 		info := gpss.JobInfo{ID: c.id, Name: c.id}
-		mockManager.EXPECT().Start(c.id, nil).Return(info, c.expectedErr)
+		mockManager.EXPECT().Start(context.Background(), c.id, nil).Return(info, c.expectedErr)
 		req := newStartJobRequest(c.id, nil)
 		got, err := js.StartJob(ctx, req)
 		assert.NoError(t, err, i)
@@ -431,7 +431,7 @@ func TestStopJob(t *testing.T) {
 	}
 	for i, c := range cases {
 		info := gpss.JobInfo{ID: c.id, Name: c.id}
-		mockManager.EXPECT().Stop(c.id).Return(info, c.expectedErr)
+		mockManager.EXPECT().Stop(context.Background(), c.id).Return(info, c.expectedErr)
 		req := newStopJobRequest(c.id)
 		got, err := js.StopJob(ctx, req)
 		assert.NoError(t, err, i)
@@ -462,7 +462,7 @@ func TestRemoveJob(t *testing.T) {
 	}
 	for _, c := range cases {
 		info := gpss.JobInfo{ID: c.id, Name: c.id}
-		mockManager.EXPECT().Delete(c.id).Return(info, c.expectedErr)
+		mockManager.EXPECT().Delete(context.Background(), c.id).Return(info, c.expectedErr)
 		req := newRemoveJobRequest(c.id)
 		got, err := js.RemoveJob(ctx, req)
 		assert.True(t, util.ErrMessageContains(err, c.expectedErr))
@@ -498,7 +498,7 @@ func TestBatchOperation(t *testing.T) {
 		}
 
 		// start all
-		mockManager.EXPECT().StartAll().Return(resp)
+		mockManager.EXPECT().StartAll(context.Background()).Return(resp)
 		req := newStartAllJobRequest(nil)
 		got, err := js.StartAllJobs(ctx, req)
 		assert.NoError(t, err)
@@ -506,7 +506,7 @@ func TestBatchOperation(t *testing.T) {
 		assert.Len(t, got.FailedJobs, c.failNum, i)
 
 		// stop all
-		mockManager.EXPECT().StopAll().Return(resp)
+		mockManager.EXPECT().StopAll(context.Background()).Return(resp)
 		req1 := newStopAllJobRequest()
 		got1, err := js.StopAllJobs(ctx, req1)
 		assert.NoError(t, err)
@@ -514,7 +514,7 @@ func TestBatchOperation(t *testing.T) {
 		assert.Len(t, got1.FailedJobs, c.failNum, i)
 
 		// remove all
-		mockManager.EXPECT().DeleteAll().Return(resp)
+		mockManager.EXPECT().DeleteAll(context.Background()).Return(resp)
 		req2 := newRemoveAllJobRequest()
 		got2, err := js.RemoveAllJobs(ctx, req2)
 		assert.NoError(t, err)
@@ -538,7 +538,7 @@ func TestNewS3AndListJob(t *testing.T) {
 	//List Job
 	jm, _ := manager.NewManager()
 	jobServer, _ := NewJobServer(&JobServerOptions{JobManager: jm})
-	_, err = jobServer.jm.Upsert(job)
+	_, err = jobServer.jm.Upsert(context.Background(), job)
 	Expect(err).To(BeNil())
 
 	req := &api.ListJobRequest{}
@@ -573,7 +573,7 @@ func TestNewRabbitMQJob(t *testing.T) {
 		//List Job
 		jm, _ := manager.NewManager()
 		jobServer, _ := NewJobServer(&JobServerOptions{JobManager: jm})
-		_, err = jobServer.jm.Upsert(job)
+		_, err = jobServer.jm.Upsert(context.Background(), job)
 		Expect(err).To(BeNil())
 
 		req := &api.ListJobRequest{}
@@ -641,7 +641,7 @@ func TestMonitorJob(t *testing.T) {
 	// send error
 	err1 := errors.New("fake")
 	req := &api.MonitorJobRequest{}
-	mockManager.EXPECT().ListBatch().Return(nil, err1)
+	mockManager.EXPECT().ListBatch(context.Background()).Return(nil, err1)
 	got := js.MonitorJob(req, mockSender)
 	assert.Equal(t, got, err1)
 
@@ -653,7 +653,7 @@ func TestMonitorJob(t *testing.T) {
 		{To: gpss.JobStatusStopped},
 	}
 	resps := make([]gpss.ListResponse, 0)
-	mockManager.EXPECT().ListBatch().Return(resps, nil)
+	mockManager.EXPECT().ListBatch(context.Background()).Return(resps, nil)
 	go func() {
 		for _, e := range events {
 			notiCh <- e
@@ -662,4 +662,15 @@ func TestMonitorJob(t *testing.T) {
 	}()
 	got = js.MonitorJob(req, mockSender)
 	assert.NoError(t, got)
+}
+
+func TestToPb(t *testing.T) {
+	file := "../../parse/testdata/v3_simple_correct_s3.yaml"
+	content, err := ioutil.ReadFile(file)
+	assert.NoError(t, err)
+	job := &gpss.SimpleJob{Info: gpss.JobInfo{Name: "s", Yaml: content}, Status: int(gpss.JobStatusSubmitted)}
+	pb, err := simpleJobToJobInfoPB(job)
+	assert.NoError(t, err)
+	assert.Equal(t, job.Info.Name, pb.Name)
+	assert.Equal(t, pb.Status.Code, api.JobStatusCode_JOB_SUBMITTED)
 }

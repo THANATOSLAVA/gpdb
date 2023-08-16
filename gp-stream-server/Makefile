@@ -87,6 +87,7 @@ unittest:
 	cd event && ginkgo -v
 	cd listener && ginkgo -v
 	cd manager && ginkgo -v
+	cd cluster && ginkgo -v
 
 end2end:
 	cd server && ginkgo -v end2end

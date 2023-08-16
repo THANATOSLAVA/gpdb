@@ -5,181 +5,184 @@
 package mock
 
 import (
-	gomock "github.com/golang/mock/gomock"
-	gp_stream_server "github.com/pivotal/gp-stream-server"
+	context "context"
 	reflect "reflect"
+
+	gomock "github.com/golang/mock/gomock"
+	gpss "github.com/pivotal/gp-stream-server"
 )
 
-// MockManageInterface is a mock of ManageInterface interface
+// MockManageInterface is a mock of ManageInterface interface.
 type MockManageInterface struct {
 	ctrl     *gomock.Controller
 	recorder *MockManageInterfaceMockRecorder
 }
 
-// MockManageInterfaceMockRecorder is the mock recorder for MockManageInterface
+// MockManageInterfaceMockRecorder is the mock recorder for MockManageInterface.
 type MockManageInterfaceMockRecorder struct {
 	mock *MockManageInterface
 }
 
-// NewMockManageInterface creates a new mock instance
+// NewMockManageInterface creates a new mock instance.
 func NewMockManageInterface(ctrl *gomock.Controller) *MockManageInterface {
 	mock := &MockManageInterface{ctrl: ctrl}
 	mock.recorder = &MockManageInterfaceMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use
+// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockManageInterface) EXPECT() *MockManageInterfaceMockRecorder {
 	return m.recorder
 }
 
-// Delete mocks base method
-func (m *MockManageInterface) Delete(arg0 string) (gp_stream_server.JobInfo, error) {
+// Delete mocks base method.
+func (m *MockManageInterface) Delete(arg0 context.Context, arg1 string) (gpss.JobInfo, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Delete", arg0)
-	ret0, _ := ret[0].(gp_stream_server.JobInfo)
+	ret := m.ctrl.Call(m, "Delete", arg0, arg1)
+	ret0, _ := ret[0].(gpss.JobInfo)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// Delete indicates an expected call of Delete
-func (mr *MockManageInterfaceMockRecorder) Delete(arg0 interface{}) *gomock.Call {
+// Delete indicates an expected call of Delete.
+func (mr *MockManageInterfaceMockRecorder) Delete(arg0, arg1 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockManageInterface)(nil).Delete), arg0)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockManageInterface)(nil).Delete), arg0, arg1)
 }
 
-// DeleteAll mocks base method
-func (m *MockManageInterface) DeleteAll() gp_stream_server.BatchOperationResponse {
+// DeleteAll mocks base method.
+func (m *MockManageInterface) DeleteAll(arg0 context.Context) gpss.BatchOperationResponse {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteAll")
-	ret0, _ := ret[0].(gp_stream_server.BatchOperationResponse)
+	ret := m.ctrl.Call(m, "DeleteAll", arg0)
+	ret0, _ := ret[0].(gpss.BatchOperationResponse)
 	return ret0
 }
 
-// DeleteAll indicates an expected call of DeleteAll
-func (mr *MockManageInterfaceMockRecorder) DeleteAll() *gomock.Call {
+// DeleteAll indicates an expected call of DeleteAll.
+func (mr *MockManageInterfaceMockRecorder) DeleteAll(arg0 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteAll", reflect.TypeOf((*MockManageInterface)(nil).DeleteAll))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteAll", reflect.TypeOf((*MockManageInterface)(nil).DeleteAll), arg0)
 }
 
-// List mocks base method
-func (m *MockManageInterface) List(arg0 string) (gp_stream_server.ListResponse, error) {
+// List mocks base method.
+func (m *MockManageInterface) List(arg0 context.Context, arg1 string) (gpss.ListResponse, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "List", arg0)
-	ret0, _ := ret[0].(gp_stream_server.ListResponse)
+	ret := m.ctrl.Call(m, "List", arg0, arg1)
+	ret0, _ := ret[0].(gpss.ListResponse)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// List indicates an expected call of List
-func (mr *MockManageInterfaceMockRecorder) List(arg0 interface{}) *gomock.Call {
+// List indicates an expected call of List.
+func (mr *MockManageInterfaceMockRecorder) List(arg0, arg1 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockManageInterface)(nil).List), arg0)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockManageInterface)(nil).List), arg0, arg1)
 }
 
-// ListBatch mocks base method
-func (m *MockManageInterface) ListBatch(arg0 ...string) ([]gp_stream_server.ListResponse, error) {
+// ListBatch mocks base method.
+func (m *MockManageInterface) ListBatch(arg0 context.Context, arg1 ...string) ([]gpss.ListResponse, error) {
 	m.ctrl.T.Helper()
-	varargs := []interface{}{}
-	for _, a := range arg0 {
+	varargs := []interface{}{arg0}
+	for _, a := range arg1 {
 		varargs = append(varargs, a)
 	}
 	ret := m.ctrl.Call(m, "ListBatch", varargs...)
-	ret0, _ := ret[0].([]gp_stream_server.ListResponse)
+	ret0, _ := ret[0].([]gpss.ListResponse)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// ListBatch indicates an expected call of ListBatch
-func (mr *MockManageInterfaceMockRecorder) ListBatch(arg0 ...interface{}) *gomock.Call {
+// ListBatch indicates an expected call of ListBatch.
+func (mr *MockManageInterfaceMockRecorder) ListBatch(arg0 interface{}, arg1 ...interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListBatch", reflect.TypeOf((*MockManageInterface)(nil).ListBatch), arg0...)
+	varargs := append([]interface{}{arg0}, arg1...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListBatch", reflect.TypeOf((*MockManageInterface)(nil).ListBatch), varargs...)
 }
 
-// Start mocks base method
-func (m *MockManageInterface) Start(arg0 string, arg1 interface{}) (gp_stream_server.JobInfo, error) {
+// Start mocks base method.
+func (m *MockManageInterface) Start(arg0 context.Context, arg1 string, arg2 interface{}) (gpss.JobInfo, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Start", arg0, arg1)
-	ret0, _ := ret[0].(gp_stream_server.JobInfo)
+	ret := m.ctrl.Call(m, "Start", arg0, arg1, arg2)
+	ret0, _ := ret[0].(gpss.JobInfo)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// Start indicates an expected call of Start
-func (mr *MockManageInterfaceMockRecorder) Start(arg0, arg1 interface{}) *gomock.Call {
+// Start indicates an expected call of Start.
+func (mr *MockManageInterfaceMockRecorder) Start(arg0, arg1, arg2 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Start", reflect.TypeOf((*MockManageInterface)(nil).Start), arg0, arg1)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Start", reflect.TypeOf((*MockManageInterface)(nil).Start), arg0, arg1, arg2)
 }
 
-// StartAll mocks base method
-func (m *MockManageInterface) StartAll() gp_stream_server.BatchOperationResponse {
+// StartAll mocks base method.
+func (m *MockManageInterface) StartAll(arg0 context.Context) gpss.BatchOperationResponse {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "StartAll")
-	ret0, _ := ret[0].(gp_stream_server.BatchOperationResponse)
+	ret := m.ctrl.Call(m, "StartAll", arg0)
+	ret0, _ := ret[0].(gpss.BatchOperationResponse)
 	return ret0
 }
 
-// StartAll indicates an expected call of StartAll
-func (mr *MockManageInterfaceMockRecorder) StartAll() *gomock.Call {
+// StartAll indicates an expected call of StartAll.
+func (mr *MockManageInterfaceMockRecorder) StartAll(arg0 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StartAll", reflect.TypeOf((*MockManageInterface)(nil).StartAll))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StartAll", reflect.TypeOf((*MockManageInterface)(nil).StartAll), arg0)
 }
 
-// Stop mocks base method
-func (m *MockManageInterface) Stop(arg0 string) (gp_stream_server.JobInfo, error) {
+// Stop mocks base method.
+func (m *MockManageInterface) Stop(arg0 context.Context, arg1 string) (gpss.JobInfo, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Stop", arg0)
-	ret0, _ := ret[0].(gp_stream_server.JobInfo)
+	ret := m.ctrl.Call(m, "Stop", arg0, arg1)
+	ret0, _ := ret[0].(gpss.JobInfo)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// Stop indicates an expected call of Stop
-func (mr *MockManageInterfaceMockRecorder) Stop(arg0 interface{}) *gomock.Call {
+// Stop indicates an expected call of Stop.
+func (mr *MockManageInterfaceMockRecorder) Stop(arg0, arg1 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Stop", reflect.TypeOf((*MockManageInterface)(nil).Stop), arg0)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Stop", reflect.TypeOf((*MockManageInterface)(nil).Stop), arg0, arg1)
 }
 
-// StopAll mocks base method
-func (m *MockManageInterface) StopAll() gp_stream_server.BatchOperationResponse {
+// StopAll mocks base method.
+func (m *MockManageInterface) StopAll(arg0 context.Context) gpss.BatchOperationResponse {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "StopAll")
-	ret0, _ := ret[0].(gp_stream_server.BatchOperationResponse)
+	ret := m.ctrl.Call(m, "StopAll", arg0)
+	ret0, _ := ret[0].(gpss.BatchOperationResponse)
 	return ret0
 }
 
-// StopAll indicates an expected call of StopAll
-func (mr *MockManageInterfaceMockRecorder) StopAll() *gomock.Call {
+// StopAll indicates an expected call of StopAll.
+func (mr *MockManageInterfaceMockRecorder) StopAll(arg0 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StopAll", reflect.TypeOf((*MockManageInterface)(nil).StopAll))
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StopAll", reflect.TypeOf((*MockManageInterface)(nil).StopAll), arg0)
 }
 
-// Upsert mocks base method
-func (m *MockManageInterface) Upsert(arg0 gp_stream_server.Job) (string, error) {
+// Upsert mocks base method.
+func (m *MockManageInterface) Upsert(arg0 context.Context, arg1 gpss.Job) (string, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Upsert", arg0)
+	ret := m.ctrl.Call(m, "Upsert", arg0, arg1)
 	ret0, _ := ret[0].(string)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// Upsert indicates an expected call of Upsert
-func (mr *MockManageInterfaceMockRecorder) Upsert(arg0 interface{}) *gomock.Call {
+// Upsert indicates an expected call of Upsert.
+func (mr *MockManageInterfaceMockRecorder) Upsert(arg0, arg1 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Upsert", reflect.TypeOf((*MockManageInterface)(nil).Upsert), arg0)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Upsert", reflect.TypeOf((*MockManageInterface)(nil).Upsert), arg0, arg1)
 }
 
-// Wait mocks base method
-func (m *MockManageInterface) Wait(arg0 string) (gp_stream_server.ListResponse, error) {
+// Wait mocks base method.
+func (m *MockManageInterface) Wait(arg0 context.Context, arg1 string) (gpss.ListResponse, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Wait", arg0)
-	ret0, _ := ret[0].(gp_stream_server.ListResponse)
+	ret := m.ctrl.Call(m, "Wait", arg0, arg1)
+	ret0, _ := ret[0].(gpss.ListResponse)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// Wait indicates an expected call of Wait
-func (mr *MockManageInterfaceMockRecorder) Wait(arg0 interface{}) *gomock.Call {
+// Wait indicates an expected call of Wait.
+func (mr *MockManageInterfaceMockRecorder) Wait(arg0, arg1 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Wait", reflect.TypeOf((*MockManageInterface)(nil).Wait), arg0)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Wait", reflect.TypeOf((*MockManageInterface)(nil).Wait), arg0, arg1)
 }

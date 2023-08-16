@@ -177,6 +177,7 @@ GinkgoTarget_Add(unittest
     common/jobconfig/s3config
     common/jobconfig/kafkaconfig
     common/jobconfig/shared
+    cluster
     parse
     plugin
     manager

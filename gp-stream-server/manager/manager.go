@@ -11,6 +11,8 @@ import (
 	"github.com/pivotal/gp-stream-server/listener"
 )
 
+var _ ManageInterface = (*Manager)(nil)
+
 // errors
 var (
 	ErrJobNotFound          = errors.New("job not found in job manager")
@@ -26,18 +28,18 @@ var (
 // It seems too heavy to put this interface in gpss root dir.
 type ManageInterface interface {
 	// single operation
-	Upsert(job gpss.Job) (oldJobName string, err error)
-	Start(jobNameOrID string, options interface{}) (info gpss.JobInfo, err error)
-	Stop(jobNameOrID string) (info gpss.JobInfo, err error)
-	Wait(jobNameOrID string) (resp gpss.ListResponse, err error)
-	List(jobNameOrID string) (resp gpss.ListResponse, err error)
-	Delete(jobNameOrID string) (info gpss.JobInfo, err error)
+	Upsert(ctx context.Context, job gpss.Job) (oldJobName string, err error)
+	Start(ctx context.Context, jobNameOrID string, options interface{}) (info gpss.JobInfo, err error)
+	Stop(ctx context.Context, jobNameOrID string) (info gpss.JobInfo, err error)
+	Wait(ctx context.Context, jobNameOrID string) (resp gpss.ListResponse, err error)
+	List(ctx context.Context, jobNameOrID string) (resp gpss.ListResponse, err error)
+	Delete(ctx context.Context, jobNameOrID string) (info gpss.JobInfo, err error)
 
 	// batch operations
-	StartAll() (batchResp gpss.BatchOperationResponse)
-	StopAll() (batchResp gpss.BatchOperationResponse)
-	DeleteAll() (batchResp gpss.BatchOperationResponse)
-	ListBatch(jobNameOrIDList ...string) (respList []gpss.ListResponse, err error)
+	StartAll(ctx context.Context) (batchResp gpss.BatchOperationResponse)
+	StopAll(ctx context.Context) (batchResp gpss.BatchOperationResponse)
+	DeleteAll(ctx context.Context) (batchResp gpss.BatchOperationResponse)
+	ListBatch(ctx context.Context, jobNameOrIDList ...string) (respList []gpss.ListResponse, err error)
 }
 
 // Manager manages the gpss job.
@@ -59,7 +61,7 @@ func NewManager() (*Manager, error) {
 	}
 	gpss.AddShutdownHook(func() {
 		gpss.Glogger.Infof("server is shutting down, try to stop all running jobs...")
-		m.StopAll()
+		m.StopAll(context.Background())
 		gpss.Glogger.Infof("all running jobs stopped")
 	})
 	return m, nil
@@ -78,7 +80,7 @@ func (m *Manager) ManagerPrepare() {
 						return
 					}
 					desc.timerInfo.SetAutoStopFlag(true)
-					if _, err := m.Stop(jobItem.JobID); nil == err {
+					if _, err := m.Stop(context.Background(), jobItem.JobID); nil == err {
 						gpss.Glogger.Infof("Schedule: stop by schedule successfully, job id no is: %s ", jobItem.JobID)
 						eInfo := event.EmitEventInfo{
 							Caller:    "Manager.ManagerPrepare",
@@ -99,7 +101,7 @@ func (m *Manager) ManagerPrepare() {
 					}
 					desc.timerInfo.SetAutoStopFlag(false)
 				} else if jobItem.Action == "start" {
-					if _, err := m.Start(jobItem.JobID, jobItem.Options); nil == err {
+					if _, err := m.Start(context.Background(), jobItem.JobID, jobItem.Options); nil == err {
 						gpss.Glogger.Infof("Schedule: start by schedule successfully, job id no is: %s ", jobItem.JobID)
 						desc, err := m.getDesc(jobItem.JobID)
 						if nil != err {
@@ -170,7 +172,7 @@ func (m *Manager) getDesc(jobNameOrID string) (desc *jobDesc, err error) {
 //			Then the Upsert failed because there is already a job with the name xmen.
 //
 // if an old job is replaced, oldJobName is returned
-func (m *Manager) Upsert(job gpss.Job) (oldJobName string, err error) {
+func (m *Manager) Upsert(_ context.Context, job gpss.Job) (oldJobName string, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	desc, err := newJobDesc(job, m.mu)
@@ -259,7 +261,7 @@ func (m *Manager) update(oldDesc, newDesc *jobDesc) (oldJobName string, err erro
 // if start failed, there won't be an error event.
 // if failed to start when retry, an error event will be emitted.
 // reset the job retry schedule.
-func (m *Manager) Start(jobNameOrID string, options interface{}) (jobInfo gpss.JobInfo, err error) {
+func (m *Manager) Start(_ context.Context, jobNameOrID string, options interface{}) (jobInfo gpss.JobInfo, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.start(jobNameOrID, options)
@@ -288,7 +290,7 @@ func (m *Manager) startByDesc(desc *jobDesc, options interface{}) (jobInfo gpss.
 }
 
 // StartAll starts all jobs.
-func (m *Manager) StartAll() (batchResp gpss.BatchOperationResponse) {
+func (m *Manager) StartAll(_ context.Context) (batchResp gpss.BatchOperationResponse) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	sList, fList := make([]gpss.OperationResponse, 0), make([]gpss.OperationResponse, 0)
@@ -316,7 +318,7 @@ func (m *Manager) StartAll() (batchResp gpss.BatchOperationResponse) {
 }
 
 // StopAll stops all jobs if possible.
-func (m *Manager) StopAll() (batchResp gpss.BatchOperationResponse) {
+func (m *Manager) StopAll(_ context.Context) (batchResp gpss.BatchOperationResponse) {
 	// try to stop all jobs
 	// the job can be removed or updated during StopAll process
 	// but for a single job, it's concurrency safe to be stopped.
@@ -335,7 +337,7 @@ func (m *Manager) StopAll() (batchResp gpss.BatchOperationResponse) {
 		var resp gpss.OperationResponse
 		var err error
 		var info gpss.JobInfo
-		if info, err = m.Stop(id); nil != err {
+		if info, err = m.Stop(context.Background(), id); nil != err {
 			resp = newOperationResponse(info, err)
 			fList = append(fList, resp)
 		} else {
@@ -351,7 +353,7 @@ func (m *Manager) StopAll() (batchResp gpss.BatchOperationResponse) {
 }
 
 // Stop stops a job, if no error returned, it means the job has been stopped.
-func (m *Manager) Stop(jobNameOrID string) (info gpss.JobInfo, err error) {
+func (m *Manager) Stop(_ context.Context, jobNameOrID string) (info gpss.JobInfo, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	desc, err := m.getDesc(jobNameOrID)
@@ -401,7 +403,7 @@ func (m *Manager) Stop(jobNameOrID string) (info gpss.JobInfo, err error) {
 }
 
 // Wait until job is not running.
-func (m *Manager) Wait(jobNameOrID string) (resp gpss.ListResponse, err error) {
+func (m *Manager) Wait(_ context.Context, jobNameOrID string) (resp gpss.ListResponse, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	desc, err := m.getDesc(jobNameOrID)
@@ -417,7 +419,7 @@ func (m *Manager) Wait(jobNameOrID string) (resp gpss.ListResponse, err error) {
 
 // Delete deletes a job whose status is not running.
 // If the job doesn't exist or status is running, an error is returned.
-func (m *Manager) Delete(jobNameOrID string) (info gpss.JobInfo, err error) {
+func (m *Manager) Delete(_ context.Context, jobNameOrID string) (info gpss.JobInfo, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	info, err = m.delete(jobNameOrID)
@@ -454,7 +456,7 @@ func (m *Manager) delete(jobNameOrID string) (info gpss.JobInfo, err error) {
 }
 
 // DeleteAll deletes all jobs whose status is not running.
-func (m *Manager) DeleteAll() (batchResp gpss.BatchOperationResponse) {
+func (m *Manager) DeleteAll(_ context.Context) (batchResp gpss.BatchOperationResponse) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	sList, fList := make([]gpss.OperationResponse, 0), make([]gpss.OperationResponse, 0)
@@ -479,7 +481,7 @@ func (m *Manager) DeleteAll() (batchResp gpss.BatchOperationResponse) {
 
 // ListBatch returns job info and job status.
 // if jobNameOrIDList is empty , it will return all jobs.
-func (m *Manager) ListBatch(jobNameOrIDList ...string) (respList []gpss.ListResponse, err error) {
+func (m *Manager) ListBatch(_ context.Context, jobNameOrIDList ...string) (respList []gpss.ListResponse, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	respList = make([]gpss.ListResponse, 0)
@@ -504,7 +506,7 @@ func (m *Manager) ListBatch(jobNameOrIDList ...string) (respList []gpss.ListResp
 }
 
 // List a job, for test easily.
-func (m *Manager) List(jobNameOrID string) (resp gpss.ListResponse, err error) {
+func (m *Manager) List(_ context.Context, jobNameOrID string) (resp gpss.ListResponse, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.list(jobNameOrID)

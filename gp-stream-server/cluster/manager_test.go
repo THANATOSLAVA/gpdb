@@ -1,0 +1,178 @@
+package cluster
+
+import (
+	"context"
+	"errors"
+	. "github.com/onsi/ginkgo"
+	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/common"
+	"os"
+	"time"
+)
+
+var _ = Describe("ClusterManagerTest", func() {
+	var (
+		ctx        context.Context
+		cancelFunc context.CancelFunc
+	)
+	BeforeEach(func() {
+		if !isEtcdInstalled() {
+			Skip("etcd is unavailable, skip tests")
+			return
+		}
+		clearKeys()
+		ctx, cancelFunc = context.WithCancel(context.Background())
+	})
+	AfterEach(func() {
+		cancelFunc()
+	})
+	It("cluster manager test", func() {
+		instance, err := NewInstance(&common.ClusterConfig{Id: "dev"})
+		Expect(err).NotTo(HaveOccurred())
+		defer instance.Destroy()
+		manager := NewManager(instance)
+
+		// no jobs now
+		jobs, err := manager.queryAll(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(len(jobs)).To(Equal(0))
+
+		bs1, err := os.ReadFile(getTestDataPath("simple_kafka_job_topic_t1.yml"))
+		bs2, err := os.ReadFile(getTestDataPath("simple_kafka_job_topic_t2.yml"))
+		Expect(err).NotTo(HaveOccurred())
+
+		// submit a job
+		job1 := &gpss.SimpleJob{Info: gpss.JobInfo{
+			ID:   "job-id",
+			Name: "job-name-1",
+			Type: gpss.JobTypeKafka,
+			Yaml: bs1,
+		}}
+
+		old, err := manager.Upsert(ctx, job1)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(old).To(BeEmpty())
+
+		// there is 1 job now
+		jobs, err = manager.queryAll(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(len(jobs)).To(Equal(1))
+		Expect(jobs[0].Id).To(Equal(job1.Info.ID))
+		Expect(jobs[0].Name).To(Equal(job1.Info.Name))
+		Expect(jobs[0].Status).To(Equal(int(gpss.JobStatusSubmitted)))
+		Expect(jobs[0].Type).To(Equal(int(gpss.JobTypeKafka)))
+		Expect(jobs[0].Content).To(Equal(string(job1.Info.Yaml)))
+
+		// list with wrong id/name
+		_, err = manager.List(ctx, "xyz")
+		Expect(err).To(Equal(errors.New("job not found in job manager")))
+
+		// list with id
+		r1, err := manager.List(ctx, job1.Info.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(r1.Job.GetInfo().ID).To(Equal(job1.Info.ID))
+		Expect(r1.Job.GetInfo().Name).To(Equal(job1.Info.Name))
+
+		// list with name
+		r2, err := manager.List(ctx, job1.Info.Name)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(r2.Job.GetInfo().ID).To(Equal(job1.Info.ID))
+		Expect(r2.Job.GetInfo().Name).To(Equal(job1.Info.Name))
+
+		// update job
+		job2 := &gpss.SimpleJob{Info: gpss.JobInfo{
+			ID:   "job-id",
+			Name: "job-name-2",
+			Type: gpss.JobTypeKafka,
+			Yaml: bs2,
+		}}
+		old, err = manager.Upsert(ctx, job2)
+		Expect(err).NotTo(HaveOccurred())
+		// old name is job1's name
+		Expect(old).To(Equal(job1.Info.Name))
+		// there is still 1 job now
+		jobs, err = manager.queryAll(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(len(jobs)).To(Equal(1))
+		Expect(jobs[0].Id).To(Equal(job2.Info.ID))
+		Expect(jobs[0].Name).To(Equal(job2.Info.Name))
+		Expect(jobs[0].Status).To(Equal(int(gpss.JobStatusSubmitted)))
+		Expect(jobs[0].Type).To(Equal(int(gpss.JobTypeKafka)))
+		Expect(jobs[0].Content).To(Equal(string(job2.Info.Yaml)))
+
+		// try to submit a job with conflict name
+		old, err = manager.Upsert(ctx, &gpss.SimpleJob{Info: gpss.JobInfo{
+			ID:   "conflict-job",
+			Name: "job-name-2",
+			Type: gpss.JobTypeKafka,
+			Yaml: bs2,
+		}})
+		Expect(err).To(HaveOccurred())
+		// should report job with same name already exists
+		Expect(err).To(Equal(errors.New("a job with same name already exists")))
+
+		// insert with another id
+		_, err = manager.Upsert(ctx, &gpss.SimpleJob{Info: gpss.JobInfo{
+			ID:   "job-id-100",
+			Name: "job-name-100",
+			Type: gpss.JobTypeKafka,
+			Yaml: bs2,
+		}})
+		jobs, err = manager.queryAll(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		// there are 2 jobs now
+		Expect(len(jobs)).To(Equal(2))
+
+		// start job2
+		_, err = manager.Start(ctx, job2.Info.ID, nil)
+		Expect(err).NotTo(HaveOccurred())
+
+		// start again
+		_, err = manager.Start(ctx, job2.Info.Name, nil)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(Equal("current job status:JobStatusPending, can't start"))
+
+		// status should be pending
+		lr, err := manager.List(ctx, job2.Info.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(lr.SD.Status).To(Equal(gpss.JobStatusPending))
+
+		// wait job2 stopped in another goroutine
+		go func() {
+			waitCtx, waitCancel := context.WithTimeout(ctx, 500*time.Millisecond)
+			defer waitCancel()
+			wr, err := manager.Wait(waitCtx, job2.Info.Name)
+			Expect(err).NotTo(HaveOccurred())
+			select {
+			case <-waitCtx.Done():
+				T.Error("timeout when wait job2")
+			default:
+				Expect(wr.SD.Status).To(Equal(gpss.JobStatusStopped))
+			}
+		}()
+
+		// stop
+		_, err = manager.Stop(ctx, job2.Info.Name)
+		Expect(err).NotTo(HaveOccurred())
+
+		// status should be stopped
+		lr, err = manager.List(ctx, job2.Info.Name)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(lr.SD.Status).To(Equal(gpss.JobStatusStopped))
+
+		_, err = manager.Delete(ctx, job2.Info.Name)
+		Expect(err).NotTo(HaveOccurred())
+		jobs, err = manager.queryAll(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		// there is 1 job now
+		Expect(len(jobs)).To(Equal(1))
+
+		_ = manager.DeleteAll(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		jobs, err = manager.queryAll(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		// there are no jobs now
+		Expect(len(jobs)).To(Equal(0))
+	})
+})

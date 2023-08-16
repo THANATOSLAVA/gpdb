@@ -46,7 +46,7 @@ func (s *JobServer) GetJobStatus(ctx context.Context, req *api.GetJobStatusReque
 func (s *JobServer) WaitJob(ctx context.Context, req *api.WaitJobRequest) (resp *api.WaitJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "WaitJob rpc failed") }()
 	nameOrID := pbToJobNameOrID(req.GetJobIdentifier())
-	listResp, err := s.jm.Wait(nameOrID)
+	listResp, err := s.jm.Wait(ctx, nameOrID)
 	if nil != err {
 		return nil, err
 	}
@@ -66,7 +66,7 @@ func (s *JobServer) WaitJob(ctx context.Context, req *api.WaitJobRequest) (resp 
 func (s *JobServer) GetJobPartitionStatus(ctx context.Context, req *api.GetJobPartitionStatusRequest) (resp *api.GetJobPartitionStatusResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "GetJobPartitionStatus failed") }()
 	id := req.GetJobId()
-	listResp, err := s.jm.List(id) // make sure the job exists
+	listResp, err := s.jm.List(ctx, id) // make sure the job exists
 	if nil != err {
 		return nil, err
 	}
@@ -116,7 +116,7 @@ func (s *JobServer) GetCurrentProgress(req *api.GetCurrentProgressRequest, serve
 func (s *JobServer) GetProgressStream(ctx context.Context, req *api.GetCurrentProgressRequest) (ch <-chan *kafkaload.BatchProgress, err error) {
 	defer func() { err = util.ErrWrapf(err, "GetProgressStream failed") }()
 	nameOrID := pbToJobNameOrID(req.GetJobIdentifier())
-	listResp, err := s.jm.List(nameOrID) // make sure the job exists
+	listResp, err := s.jm.List(ctx, nameOrID) // make sure the job exists
 	if nil != err {
 		return nil, err
 	}
@@ -131,7 +131,7 @@ func (s *JobServer) GetProgressStream(ctx context.Context, req *api.GetCurrentPr
 	// it will be closed when job is stopped.
 	var stream = make(chan *kafkaload.BatchProgress)
 	go func() {
-		_, _ = s.jm.Wait(nameOrID)
+		_, _ = s.jm.Wait(ctx, nameOrID)
 		close(stream)
 	}()
 	return stream, nil

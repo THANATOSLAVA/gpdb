@@ -94,17 +94,26 @@ include a gpfdist sever and a rpc server`,
 
 		// Init job store
 		var jobStore gpss.JobStoreService
-		if jfsConf := config.GetJobFileStoreConfig(); jfsConf != nil {
-			fileStore, err := services.NewJobFileStore(jfsConf.Directory, gpss.Glogger)
-			checkErrAndLogExit(err, "fail to initialize job store")
-			defer func() {
-				if closeErr := fileStore.Close(); closeErr != nil {
-					gpss.Glogger.Errorf("failed to close JobStore. %v", closeErr)
-				}
-			}()
-			jobStore = fileStore
+		if config.Cluster == nil {
+			if jfsConf := config.GetJobFileStoreConfig(); jfsConf != nil {
+				fileStore, err := services.NewJobFileStore(jfsConf.Directory, gpss.Glogger)
+				checkErrAndLogExit(err, "fail to initialize job store")
+				defer func() {
+					if closeErr := fileStore.Close(); closeErr != nil {
+						gpss.Glogger.Errorf("failed to close JobStore. %v", closeErr)
+					}
+				}()
+				jobStore = fileStore
+			} else {
+				gpss.Glogger.Info("Please set 'JobStore' in the config if you want to save job status.")
+				clearJobStore = false
+				jobStore = services.NewPseudoJobStore()
+			}
 		} else {
-			gpss.Glogger.Info("Please set 'JobStore' in the config if you want to save job status.")
+			// cluster mode is enabled, jobs are stored in etcd forcibly, we will ignore JobStore config and print a warning log
+			if config.GetJobFileStoreConfig() != nil {
+				gpss.Glogger.Warn("cluster mode is enabled, JobStore config will be ignored...")
+			}
 			clearJobStore = false
 			jobStore = services.NewPseudoJobStore()
 		}

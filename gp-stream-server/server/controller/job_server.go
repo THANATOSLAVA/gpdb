@@ -134,7 +134,7 @@ func (s *JobServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.JobCo
 
 func (s *JobServer) submitJob(ctx context.Context, j gpss.Job) (resp *api.SubmitJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "submitJob failed") }()
-	conflictJobName, err := s.jm.Upsert(j)
+	conflictJobName, err := s.jm.Upsert(ctx, j)
 	if err != nil {
 		if manager.ErrJobWithSameIDRunning == err {
 			err = util.ErrWrap(err, common.FormatConflictingJobErr(j.GetInfo().ID))
@@ -159,7 +159,7 @@ func (s *JobServer) StartJob(ctx context.Context, request *api.StartJobRequest) 
 		err = util.ErrWrapf(err, "StartJob rpc failed")
 	}()
 	options := pbToInitJobOptions(request)
-	info, gotErr := s.jm.Start(nameOrID, options)
+	info, gotErr := s.jm.Start(ctx, nameOrID, options)
 	startJobResponse = toStartJobResponsePB(info, gotErr)
 	// the return err should be nil if it's job err
 	return startJobResponse, nil
@@ -169,7 +169,7 @@ func (s *JobServer) StartJob(ctx context.Context, request *api.StartJobRequest) 
 // why does StartAllJobs need  extra options?
 func (s *JobServer) StartAllJobs(ctx context.Context, request *api.StartAllJobRequest) (resp *api.StartJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "StartAllJobs rpc failed") }()
-	batchResp := s.jm.StartAll()
+	batchResp := s.jm.StartAll(ctx)
 	sList, fList := batchRespToJobResponse(batchResp)
 	resp = &api.StartJobResponse{
 		SuccessJobs: sList,
@@ -188,10 +188,10 @@ func (s *JobServer) ListJobs(ctx context.Context, request *api.ListJobRequest) (
 	var list []gpss.ListResponse
 	ids := request.JobIdentifiers
 	if 0 == len(ids) {
-		list, err = s.jm.ListBatch()
+		list, err = s.jm.ListBatch(ctx)
 	} else {
 		nameOrIDList := batchPBToJobNameOrID(ids)
-		list, err = s.jm.ListBatch(nameOrIDList...)
+		list, err = s.jm.ListBatch(ctx, nameOrIDList...)
 	}
 	if nil != err {
 		return nil, err
@@ -211,7 +211,7 @@ func (s *JobServer) ListJobs(ctx context.Context, request *api.ListJobRequest) (
 func (s *JobServer) StopJob(ctx context.Context, request *api.StopJobRequest) (resp *api.StopJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "StopJob rpc failed") }()
 	nameOrID := pbToJobNameOrID(request.GetJobIdentifier())
-	info, e := s.jm.Stop(nameOrID)
+	info, e := s.jm.Stop(ctx, nameOrID)
 	resp = toStopJobResponsePB(info, e)
 	return resp, nil
 }
@@ -220,7 +220,7 @@ func (s *JobServer) StopJob(ctx context.Context, request *api.StopJobRequest) (r
 // It will return an error if the job's status is not stopped.
 func (s *JobServer) StopAllJobs(ctx context.Context, request *api.StopAllJobRequest) (resp *api.StopJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "StopAllJobs rpc failed") }()
-	batchResp := s.jm.StopAll()
+	batchResp := s.jm.StopAll(ctx)
 	sList, fList := batchRespToJobResponse(batchResp)
 	resp = &api.StopJobResponse{
 		SuccessJobs: sList,
@@ -233,14 +233,14 @@ func (s *JobServer) StopAllJobs(ctx context.Context, request *api.StopAllJobRequ
 func (s *JobServer) RemoveJob(ctx context.Context, request *api.RemoveJobRequest) (resp *api.RemoveJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "Remove rpc failed") }()
 	nameOrID := pbToJobNameOrID(request.GetJobIdentifier())
-	info, err := s.jm.Delete(nameOrID)
+	info, err := s.jm.Delete(ctx, nameOrID)
 	resp = toRemoveJobResponsePB(info, err)
 	return
 }
 
 // RemoveAllJobs removes all jobs except the running jobs.
 func (s *JobServer) RemoveAllJobs(ctx context.Context, req *api.RemoveAllJobRequest) (*api.RemoveJobResponse, error) {
-	batchResp := s.jm.DeleteAll()
+	batchResp := s.jm.DeleteAll(ctx)
 	sList, fList := batchRespToJobResponse(batchResp)
 	resp := &api.RemoveJobResponse{
 		SuccessJobs: sList,
@@ -330,7 +330,7 @@ func (s *JobServer) resume(ctx context.Context) {
 		}
 		statusCode := gpss.JobStatus(entity.StatusCode)
 		if statusCode == gpss.JobStatusRunning || statusCode == gpss.JobStatusError {
-			_, err := s.jm.Start(entity.ID, nil)
+			_, err := s.jm.Start(ctx, entity.ID, nil)
 			if err != nil {
 				gpss.Glogger.Errorf("Failed to start stored job '%s', %v.", entity.ID, err)
 				// Don't break the loop. The status needs to be printed below
@@ -462,7 +462,7 @@ func (s *JobServer) MonitorJob(req *api.MonitorJobRequest, server api.Public_Mon
 	defer s.closeNotiFunc(notiCh)
 
 	// all-job-send
-	list, err := s.jm.ListBatch()
+	list, err := s.jm.ListBatch(context.Background())
 	if err != nil {
 		return err
 	}

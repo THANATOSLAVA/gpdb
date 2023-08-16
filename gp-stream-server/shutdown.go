@@ -1,12 +1,15 @@
 package gpss
 
 import (
+	"context"
 	"os"
 	"os/signal"
 	"sync"
 	"sync/atomic"
 	"syscall"
 )
+
+var RootContext, cancelRootContext = context.WithCancel(context.Background())
 
 var isShuttingDown int32 = 0
 
@@ -28,6 +31,7 @@ func init() {
 	signal.Notify(ch, syscall.SIGTERM, syscall.SIGINT)
 	go func() {
 		<-ch
+		cancelRootContext()
 		atomic.CompareAndSwapInt32(&isShuttingDown, 0, 1)
 		shutdownHooksMutex.Lock()
 		defer shutdownHooksMutex.Unlock()

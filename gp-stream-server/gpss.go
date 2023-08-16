@@ -35,6 +35,7 @@ const (
 	ProgramNameListener              = "listener_test"
 	ProgramNamePluginTest            = "plugin_test"
 	ProgramNameExecutorTest          = "executor_test"
+	ProgramNameClusterTest           = "cluster_test"
 )
 
 // date format

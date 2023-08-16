@@ -145,6 +145,25 @@ type JobStoreConfig struct {
 	File *JobFileStoreConfig `json:"file,omitempty"`
 }
 
+// EtcdConfig represents the etcd config
+type EtcdConfig struct {
+	Endpoints   []string   `json:"endpoints,omitempty"`
+	DialTimeout int        `json:"dialTimeout,omitempty"`
+	UserName    string     `json:"userName,omitempty"`
+	Password    string     `json:"password,omitempty"`
+	Certificate *SSLConfig `json:"certificate,omitempty"`
+}
+
+func DefaultEtcdConfig() *EtcdConfig {
+	return &EtcdConfig{Endpoints: []string{"localhost:2379"}, DialTimeout: 5}
+}
+
+// ClusterConfig represents the config about gpss cluster
+type ClusterConfig struct {
+	Id   string      `json:"id,omitempty"`
+	Etcd *EtcdConfig `json:"etcd,omitempty"`
+}
+
 // GetConfig get config from file content and fill it with default values
 func GetConfig(file string) (c *Config, err error) {
 	c = NewDefaultConfig()
@@ -183,6 +202,7 @@ type Config struct {
 	KeepAlive          *KeepAliveConfig `json:"keepalive,omitempty"`
 	Auth               *Authentication  `json:"authentication,omitempty"`
 	GRPCMaxRecvMsgSize int              `json:"grpcmaxrecvmsgsize,omitempty"`
+	Cluster            *ClusterConfig   `json:"cluster,omitempty"`
 }
 
 type Authentication struct {

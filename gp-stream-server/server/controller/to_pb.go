@@ -6,6 +6,7 @@ import (
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/event"
+	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	common2 "github.com/pivotal/gp-stream-server/server/loader/common"
 	"github.com/pivotal/gp-stream-server/server/loader/fileload"
@@ -13,6 +14,7 @@ import (
 	"github.com/pivotal/gp-stream-server/server/loader/s3load"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
+	"time"
 )
 
 var statusMapping = map[gpss.JobStatus]api.JobStatusCode{
@@ -23,6 +25,7 @@ var statusMapping = map[gpss.JobStatus]api.JobStatusCode{
 	gpss.JobStatusError:       api.JobStatusCode_JOB_ERROR,
 	gpss.JobStatusRemoved:     api.JobStatusCode_JOB_REMOVED,
 	gpss.JobStatusSuccess:     api.JobStatusCode_JOB_SUCCESS,
+	gpss.JobStatusPending:     api.JobStatusCode_JOB_PENDING,
 }
 
 var errJobStatusMap = errors.New("job status mapping failed")
@@ -96,6 +99,9 @@ func batchToJobInfoPB(list []gpss.ListResponse) (pbInfos []*api.JobInfo, err err
 // convert gpss.ListResponse to api.JobInfo
 func toJobInfoPB(list gpss.ListResponse) (pbInfo *api.JobInfo, err error) {
 	job, statusDesc := list.GetAll()
+	if simple, ok := job.(*gpss.SimpleJob); ok {
+		return simpleJobToJobInfoPB(simple)
+	}
 	switch {
 	case nil == job:
 		err = gpss.ErrUnknowJobType
@@ -171,6 +177,38 @@ func s3ToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
 func rabbitmqToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
 	fj := materializeToRabbitMQJob(job)
 	return fj.PBInfo()
+}
+
+func simpleJobToJobInfoPB(job *gpss.SimpleJob) (pbInfo *api.JobInfo, err error) {
+	v3, err := parse.OmniParseToV3(job.GetInfo().Yaml)
+	if err != nil {
+		return nil, err
+	}
+	v3.ClearGreenplumPassword()
+	yaml, err := v3.Yaml()
+	if err != nil {
+		return nil, err
+	}
+
+	code, ok := statusMapping[gpss.JobStatus(job.Status)]
+	if !ok {
+		return nil, errJobStatusMap
+	}
+	//nolint:staticcheck
+	updateTime, err := ptypes.TimestampProto(time.UnixMilli(job.StatusUpdateTime))
+	if nil != err {
+		return nil, err
+	}
+	return &api.JobInfo{
+		Id:   job.GetInfo().ID,
+		Name: job.GetInfo().Name,
+		Status: &api.JobStatus{
+			Code: code,
+			Time: updateTime,
+			Msg:  job.Message,
+		},
+		YamlContent: string(yaml),
+	}, nil
 }
 
 func toStatusPB(sd gpss.StatusDesc) (*api.JobStatus, error) {
