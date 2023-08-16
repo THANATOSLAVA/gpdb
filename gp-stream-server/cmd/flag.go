@@ -37,6 +37,7 @@ const (
 	FlagNameUserName                            // username
 	FlagNamePassword                            // password
 	FlagNameSkipExplain                         // skip-explain
+	FlagNameDaemon                              // daemon
 )
 
 // how to add a new flag ?

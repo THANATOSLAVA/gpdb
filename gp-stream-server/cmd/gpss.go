@@ -27,6 +27,7 @@ var (
 	gpssConfig       string
 	debugPort        string
 	clearJobStore    bool
+	daemon           bool
 	gpssCmdFlagsInit sync.Once
 )
 
@@ -43,6 +44,18 @@ var gpssCmd = &cobra.Command{
 	Long: `gpss command starts a greenplum stream server that 
 include a gpfdist sever and a rpc server`,
 	Run: func(cmd *cobra.Command, args []string) {
+		if daemon {
+			var args []string
+			for _, arg := range os.Args {
+				if arg == "-d" || arg == "--daemon" {
+					continue
+				}
+				args = append(args, arg)
+			}
+			os.StartProcess(os.Args[0], args, &os.ProcAttr{})
+			return
+		}
+
 		var configFile string
 
 		if "" != gpssConfig {
@@ -198,6 +211,7 @@ func initGpssCmdFlags() {
 		gpssCmd.PersistentFlags().StringVar(&debugPort, FlagNameDebugPort.String(), "", "enable pprof debug server at specified port")
 		gpssCmd.PersistentFlags().BoolVar(&clearJobStore, FlagNameClearJobStore.String(), false, "clear JobStore before gpss starts")
 		gpssCmd.PersistentFlags().StringVarP(&gpssConfig, FlagNameConfig.String(), "c", "", "gpss json configuration file. it's preferred to be set.")
+		gpssCmd.PersistentFlags().BoolVarP(&daemon, FlagNameDaemon.String(), "d", false, "run gpss as a daemon")
 	})
 	rootCmdFlags := getRootCmdFlags()
 	gpssCmd.PersistentFlags().AddFlagSet(rootCmdFlags)
