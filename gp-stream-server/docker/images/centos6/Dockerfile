@@ -73,6 +73,10 @@ RUN /fix_ld_kerberos.sh && rm /fix_ld_kerberos.sh
 COPY tmp/install_rabbitmq.sh /
 RUN /install_rabbitmq.sh && rm /install_rabbitmq.sh
 
+# Install etcd
+COPY --from=gpss-build /usr/local/etcd/ /usr/local/etcd/
+ENV PATH="/usr/local/etcd/bin:${PATH}"
+
 RUN echo $'wget https://archive.apache.org/dist/maven/maven-3/3.9.4/binaries/apache-maven-3.9.4-bin.tar.gz -O /tmp/apache-maven-3.9.4-bin.tar.gz --no-check-certificate\n\
 sudo tar xzf /tmp/apache-maven-3.9.4-bin.tar.gz -C /usr/local\n\
 sudo ln -s /usr/local/apache-maven-3.9.4/bin/mvn /bin/\n'\

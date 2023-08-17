@@ -37,6 +37,10 @@ RUN test -e /etc/ssh/ssh_host_rsa_key || ssh-keygen -f /etc/ssh/ssh_host_rsa_key
 COPY tmp/install_rabbitmq.sh /
 RUN /install_rabbitmq.sh && rm /install_rabbitmq.sh
 
+# Install etcd
+COPY --from=gpss-build /usr/local/etcd/ /usr/local/etcd/
+ENV PATH="/usr/local/etcd/bin:${PATH}"
+
 RUN rm /run/nologin
 
 RUN \

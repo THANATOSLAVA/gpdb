@@ -42,6 +42,10 @@ RUN sed -i 's/#PasswordAuthentication yes/PasswordAuthentication no/g' /etc/ssh/
 COPY tmp/install_rabbitmq.sh /
 RUN /install_rabbitmq.sh && rm /install_rabbitmq.sh
 
+# Install etcd
+COPY --from=gpss-build /usr/local/etcd/ /usr/local/etcd/
+ENV PATH="/usr/local/etcd/bin:${PATH}"
+
 RUN \
         mkdir -p /home/gpadmin/gpss_src && \
         mkdir -p /home/gpadmin/go && \

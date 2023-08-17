@@ -25,3 +25,9 @@ RUN cp /root/go/bin/ginkgo /usr/local/go/bin
 # Download the golangci-lint
 ADD https://github.com/golangci/golangci-lint/releases/download/v1.52.2/golangci-lint-1.52.2-linux-amd64.tar.gz /
 RUN tar -C /usr/local/go/bin -xzf /golangci-lint-1.52.2-linux-amd64.tar.gz golangci-lint-1.52.2-linux-amd64/golangci-lint --strip-components 1
+
+# Download etcd
+ENV ETCD_VER="v3.5.9"
+ADD https://github.com/etcd-io/etcd/releases/download/${ETCD_VER}/etcd-${ETCD_VER}-linux-amd64.tar.gz /
+RUN mkdir -p /usr/local/etcd/bin && tar -C /usr/local/etcd/bin -xzf etcd-${ETCD_VER}-linux-amd64.tar.gz --strip-components 1
+

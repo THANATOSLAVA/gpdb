@@ -41,8 +41,13 @@ RUN test -e /etc/ssh/ssh_host_rsa_key || ssh-keygen -f /etc/ssh/ssh_host_rsa_key
     # Disable password authentication so builds never hang given bad keys \
     sed -ri 's/PasswordAuthentication yes/PasswordAuthentication no/g' /etc/ssh/sshd_config
 
+# Install rabbitmq
 COPY tmp/install_rabbitmq.sh /
 RUN /install_rabbitmq.sh && rm /install_rabbitmq.sh
+
+# Install etcd
+COPY --from=gpss-build /usr/local/etcd/ /usr/local/etcd/
+ENV PATH="/usr/local/etcd/bin:${PATH}"
 
 RUN \
         mkdir -p /home/gpadmin/gpss_src && \
