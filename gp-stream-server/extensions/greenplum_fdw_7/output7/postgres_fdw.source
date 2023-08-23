@@ -622,14 +622,11 @@ EXPLAIN (VERBOSE, COSTS OFF)
                                        Output: t2.c1, t3.c1
                                        Relations: (public.ft1 t2) FULL JOIN (public.ft2 t3)
                                        Remote SQL: SELECT r2."C 1", r3."C 1" FROM ("S 1"."T 1" r2 FULL JOIN "S 1"."T 1" r3 ON (((r2."C 1" = r3."C 1")))) ORDER BY r3."C 1" ASC NULLS LAST
-                           ->  Sort
+                           ->  Index Only Scan using t1_pkey on "S 1"."T 1" t1
                                  Output: t1."C 1"
-                                 Sort Key: t1."C 1"
-                                 ->  Seq Scan on "S 1"."T 1" t1
-                                       Output: t1."C 1"
  Optimizer: Postgres query optimizer
  Settings: enable_hashjoin = 'off', enable_mergejoin = 'on', optimizer = 'off'
-(28 rows)
+(25 rows)
 
 SELECT t1."C 1", t2.c1, t3.c1 FROM "S 1"."T 1" t1 full join ft1 t2 full join ft2 t3 on (t2.c1 = t3.c1) on (t3.c1 = t1."C 1") ORDER BY t1."C 1" OFFSET 100 LIMIT 10;
  C 1 | c1  | c1  
