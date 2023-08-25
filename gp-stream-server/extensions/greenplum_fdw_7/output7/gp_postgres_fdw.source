@@ -78,7 +78,7 @@ EXPLAIN (COSTS FALSE) INSERT INTO gp_ft1 SELECT * FROM table_dist_rand;
 -------------------------------------
  Insert on gp_ft1
    ->  Seq Scan on table_dist_rand
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (3 rows)
 
 INSERT INTO gp_ft1 SELECT * FROM table_dist_rand;
@@ -106,7 +106,7 @@ EXPLAIN (COSTS FALSE) INSERT INTO gp_ft1 SELECT * FROM table_dist_repl;
  Insert on gp_ft1
    ->  Redistribute Motion 1:3  (slice1; segments: 1)
          ->  Seq Scan on table_dist_repl
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (4 rows)
 
 INSERT INTO gp_ft1 SELECT * FROM table_dist_repl;
@@ -133,7 +133,7 @@ EXPLAIN (COSTS FALSE) INSERT INTO gp_ft1 SELECT * FROM table_dist_int;
 -------------------------------------
  Insert on gp_ft1
    ->  Seq Scan on table_dist_int
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (3 rows)
 
 INSERT INTO gp_ft1 SELECT * FROM table_dist_int;
@@ -160,7 +160,7 @@ EXPLAIN (COSTS FALSE) INSERT INTO gp_ft1 SELECT * FROM table_dist_text;
 -------------------------------------
  Insert on gp_ft1
    ->  Seq Scan on table_dist_text
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (3 rows)
 
 INSERT INTO gp_ft1 SELECT * FROM table_dist_text;
@@ -187,7 +187,7 @@ EXPLAIN (COSTS FALSE) INSERT INTO gp_ft1 SELECT * FROM table_dist_int_text;
 ---------------------------------------
  Insert on gp_ft1
    ->  Seq Scan on table_dist_int_text
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (3 rows)
 
 INSERT INTO gp_ft1 SELECT * FROM table_dist_int_text;
@@ -219,7 +219,7 @@ FROM generate_series(1, 100) id;
  Insert on gp_ft1
    ->  Redistribute Motion 1:3  (slice1; segments: 1)
          ->  Function Scan on generate_series id
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (4 rows)
 
 INSERT INTO gp_ft1
@@ -343,7 +343,7 @@ EXPLAIN (COSTS FALSE) INSERT INTO gp_ft1 SELECT * FROM table_dist_rand;
  Insert on gp_ft1
    ->  Gather Motion 3:1  (slice1; segments: 3)
          ->  Seq Scan on table_dist_rand
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (4 rows)
 
 INSERT INTO gp_ft1 SELECT * FROM table_dist_rand;
@@ -371,7 +371,7 @@ EXPLAIN (COSTS FALSE) INSERT INTO gp_ft1 SELECT * FROM table_dist_repl;
  Insert on gp_ft1
    ->  Gather Motion 1:1  (slice1; segments: 1)
          ->  Seq Scan on table_dist_repl
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (4 rows)
 
 INSERT INTO gp_ft1 SELECT * FROM table_dist_repl;
@@ -399,7 +399,7 @@ EXPLAIN (COSTS FALSE) INSERT INTO gp_ft1 SELECT * FROM table_dist_int;
  Insert on gp_ft1
    ->  Gather Motion 3:1  (slice1; segments: 3)
          ->  Seq Scan on table_dist_int
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (4 rows)
 
 INSERT INTO gp_ft1 SELECT * FROM table_dist_int;
@@ -427,7 +427,7 @@ EXPLAIN (COSTS FALSE) INSERT INTO gp_ft1 SELECT * FROM table_dist_text;
  Insert on gp_ft1
    ->  Gather Motion 3:1  (slice1; segments: 3)
          ->  Seq Scan on table_dist_text
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (4 rows)
 
 INSERT INTO gp_ft1 SELECT * FROM table_dist_text;
@@ -455,7 +455,7 @@ EXPLAIN (COSTS FALSE) INSERT INTO gp_ft1 SELECT * FROM table_dist_int_text;
  Insert on gp_ft1
    ->  Gather Motion 3:1  (slice1; segments: 3)
          ->  Seq Scan on table_dist_int_text
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (4 rows)
 
 INSERT INTO gp_ft1 SELECT * FROM table_dist_int_text;
@@ -486,7 +486,7 @@ FROM generate_series(1, 100) id;
 -------------------------------------------
  Insert on gp_ft1
    ->  Function Scan on generate_series id
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (3 rows)
 
 INSERT INTO gp_ft1
@@ -610,7 +610,7 @@ EXPLAIN (COSTS FALSE) INSERT INTO gp_ft1 SELECT * FROM table_dist_rand;
  Insert on gp_ft1
    ->  Gather Motion 3:1  (slice1; segments: 3)
          ->  Seq Scan on table_dist_rand
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (4 rows)
 
 INSERT INTO gp_ft1 SELECT * FROM table_dist_rand;
@@ -638,7 +638,7 @@ EXPLAIN (COSTS FALSE) INSERT INTO gp_ft1 SELECT * FROM table_dist_repl;
  Insert on gp_ft1
    ->  Gather Motion 1:1  (slice1; segments: 1)
          ->  Seq Scan on table_dist_repl
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (4 rows)
 
 INSERT INTO gp_ft1 SELECT * FROM table_dist_repl;
@@ -666,7 +666,7 @@ EXPLAIN (COSTS FALSE) INSERT INTO gp_ft1 SELECT * FROM table_dist_int;
  Insert on gp_ft1
    ->  Gather Motion 3:1  (slice1; segments: 3)
          ->  Seq Scan on table_dist_int
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (4 rows)
 
 INSERT INTO gp_ft1 SELECT * FROM table_dist_int;
@@ -694,7 +694,7 @@ EXPLAIN (COSTS FALSE) INSERT INTO gp_ft1 SELECT * FROM table_dist_text;
  Insert on gp_ft1
    ->  Gather Motion 3:1  (slice1; segments: 3)
          ->  Seq Scan on table_dist_text
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (4 rows)
 
 INSERT INTO gp_ft1 SELECT * FROM table_dist_text;
@@ -722,7 +722,7 @@ EXPLAIN (COSTS FALSE) INSERT INTO gp_ft1 SELECT * FROM table_dist_int_text;
  Insert on gp_ft1
    ->  Gather Motion 3:1  (slice1; segments: 3)
          ->  Seq Scan on table_dist_int_text
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (4 rows)
 
 INSERT INTO gp_ft1 SELECT * FROM table_dist_int_text;
@@ -753,7 +753,7 @@ FROM generate_series(1, 100) id;
 -------------------------------------------
  Insert on gp_ft1
    ->  Function Scan on generate_series id
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (3 rows)
 
 INSERT INTO gp_ft1
@@ -884,7 +884,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1;
  Foreign Scan on public.gp_ft1
    Output: f1, f2, f3
    Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -894,7 +894,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 LIMIT 10;
  Foreign Scan on public.gp_ft1
    Output: f1, f2, f3
    Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1" LIMIT 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -911,7 +911,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 join gp_ft1 gp_ft1_alias on tr
          ->  Foreign Scan on public.gp_ft1 gp_ft1_alias
                Output: gp_ft1_alias.f1, gp_ft1_alias.f2, gp_ft1_alias.f3
                Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (12 rows)
 
@@ -929,7 +929,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 join "S 1"."GP 1" on true;
          ->  Foreign Scan on public.gp_ft1
                Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3
                Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (13 rows)
 
@@ -943,7 +943,7 @@ EXPLAIN (VERBOSE) SELECT count(*), f1 from gp_ft1 group by f1 order by f1;
    Output: (count(*)), f1
    Relations: Aggregate on (public.gp_ft1)
    Remote SQL: SELECT count(*), f1 FROM "S 1"."GP 1" GROUP BY 2 ORDER BY f1 ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -957,7 +957,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1;
    ->  Foreign Scan on public.gp_ft1
          Output: f1, f2, f3
          Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -969,7 +969,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 LIMIT 10;
    ->  Foreign Scan on public.gp_ft1
          Output: f1, f2, f3
          Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1" LIMIT 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -990,7 +990,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 join gp_ft1 gp_ft1_alias on tr
                      ->  Foreign Scan on public.gp_ft1 gp_ft1_alias
                            Output: gp_ft1_alias.f1, gp_ft1_alias.f2, gp_ft1_alias.f3
                            Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (16 rows)
 
@@ -1010,7 +1010,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 join "S 1"."GP 1" on true;
                ->  Foreign Scan on public.gp_ft1
                      Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3
                      Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (15 rows)
 
@@ -1024,7 +1024,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT count(*), f1 from gp_ft1 group by f1 order b
          Output: (count(*)), f1
          Relations: Aggregate on (public.gp_ft1)
          Remote SQL: SELECT count(*), f1 FROM "S 1"."GP 1" GROUP BY 2 ORDER BY f1 ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (9 rows)
 
@@ -1039,7 +1039,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1;
    ->  Foreign Scan on public.gp_ft1
          Output: f1, f2, f3
          Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -1051,7 +1051,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 LIMIT 10;
    ->  Foreign Scan on public.gp_ft1
          Output: f1, f2, f3
          Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1" LIMIT 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -1064,7 +1064,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 join gp_ft1 gp_ft1_alias on tr
          Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3, gp_ft1_alias.f1, gp_ft1_alias.f2, gp_ft1_alias.f3
          Relations: (public.gp_ft1) INNER JOIN (public.gp_ft1 gp_ft1_alias)
          Remote SQL: SELECT r1.f1, r1.f2, r1.f3, r2.f1, r2.f2, r2.f3 FROM ("S 1"."GP 1" r1 INNER JOIN "S 1"."GP 1" r2 ON (TRUE))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -1084,7 +1084,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * from gp_ft1 join "S 1"."GP 1" on true;
                ->  Foreign Scan on public.gp_ft1
                      Output: gp_ft1.f1, gp_ft1.f2, gp_ft1.f3
                      Remote SQL: SELECT f1, f2, f3 FROM "S 1"."GP 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (15 rows)
 
@@ -1103,7 +1103,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT count(*), f1 from gp_ft1 group by f1 order b
                ->  Foreign Scan on public.gp_ft1
                      Output: f1, f2, f3
                      Remote SQL: SELECT f1 FROM "S 1"."GP 1" ORDER BY f1 ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (14 rows)
 

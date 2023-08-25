@@ -193,7 +193,7 @@ EXPLAIN (COSTS false) SELECT * FROM ft1 ORDER BY c3, c1 OFFSET 100 LIMIT 10;
  Gather Motion 3:1  (slice1; segments: 3)
    Merge Key: c3, c1
    ->  Foreign Scan on ft1
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (4 rows)
 
 SELECT * FROM ft1 ORDER BY c3, c1 OFFSET 100 LIMIT 10;
@@ -220,7 +220,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 ORDER BY t1.c3, t1.c1 OFFSET
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 ORDER BY c3 ASC NULLS LAST, c1 ASC NULLS LAST LIMIT 10::bigint OFFSET 100::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -249,7 +249,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT t1 FROM ft1 t1 ORDER BY t1.c3, t1.c1 OFFSE
    ->  Foreign Scan on public.ft1 t1
          Output: t1.*, c3, c1
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 ORDER BY c3 ASC NULLS LAST, c1 ASC NULLS LAST LIMIT 10::bigint OFFSET 100::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -283,7 +283,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 WHERE t1.c1 = 101 AND t1.c6 
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c7 >= '1'::bpchar)) AND ((c1 = 101)) AND ((c6 = '1'::text))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -389,7 +389,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 WHERE t1.c1 = greenplum_fdw_
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Filter: (t1.c1 = greenplum_fdw_abs(t1.c2))
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -402,7 +402,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 WHERE t1.c1 === t1.c2;
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Filter: (t1.c1 === t1.c2)
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -414,7 +414,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 WHERE t1.c1 = abs(t1.c2);
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = abs(c2)))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -426,7 +426,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 WHERE t1.c1 = t1.c2;
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = c2))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -441,7 +441,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 WHERE t1.c1 = 1;         -- 
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -453,7 +453,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 WHERE t1.c1 = 100 AND t1.c2 
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = 100)) AND ((c2 = 0))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -463,7 +463,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 WHERE c1 IS NULL;        -- 
  Result
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    One-Time Filter: false
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -475,7 +475,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 WHERE c1 IS NOT NULL;    -- 
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 IS NOT NULL))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -487,7 +487,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 WHERE round(abs(c1), 0) = 1;
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((round(abs(c1), 0) = 1::numeric))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -499,7 +499,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 WHERE c1 = -c1;          -- 
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = (- c1)))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -511,7 +511,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 WHERE 1 = c1!;           -- 
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((1::numeric = (c1 !)))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -523,7 +523,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 WHERE (c1 IS NOT NULL) IS DI
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE (((c1 IS NOT NULL) IS DISTINCT FROM (c1 IS NOT NULL)))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -535,7 +535,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 WHERE c1 = ANY(ARRAY[c2, 1, 
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = ANY (ARRAY[c2, 1, (c1 + 0)])))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -547,7 +547,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 WHERE c1 = (ARRAY[c1,c2,3])[
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = ((ARRAY[c1, c2, 3])[1])))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -559,7 +559,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 WHERE c6 = E'foo''s\\bar';  
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c6 = E'foo''s\\bar'::text))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -572,7 +572,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft1 t1 WHERE c8 = 'foo';  -- can't 
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Filter: (t1.c8 = 'foo'::user_enum)
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -596,7 +596,7 @@ EXPLAIN (VERBOSE, COSTS false)
                      ->  Foreign Scan on public.ft2 a
                            Output: a.c1, a.c2, a.c3, a.c4, a.c5, a.c6, a.c7, a.c8
                            Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = 47))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (17 rows)
 
@@ -627,7 +627,7 @@ EXPLAIN (VERBOSE, COSTS false)
                            Output: a.c1, a.c2, a.c3, a.c4, a.c5, a.c6, a.c7, a.c8
                            Filter: (a.c8 = 'foo'::user_enum)
                            Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c2 = 6))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (18 rows)
 
@@ -767,7 +767,7 @@ EXPLAIN (VERBOSE, COSTS false) EXECUTE st1(1, 2);
          Output: t1.c3, t2.c3
          Relations: (public.ft1 t1) INNER JOIN (public.ft2 t2)
          Remote SQL: SELECT r1.c3, r2.c3 FROM (public.t1 r1 INNER JOIN public.t1 r2 ON (((r2.c1 = 2)) AND ((r1.c1 = 1))))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -808,7 +808,7 @@ EXPLAIN (VERBOSE, COSTS false) EXECUTE st2(10, 20);
                                  Output: t2.c3
                                  Filter: (date(t2.c4) = '01-17-1970'::date)
                                  Remote SQL: SELECT c3, c4 FROM public.t1 WHERE ((c1 > 10))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (22 rows)
 
@@ -848,7 +848,7 @@ EXPLAIN (VERBOSE, COSTS false) EXECUTE st3(10, 20);
                            ->  Foreign Scan on public.ft2 t2
                                  Output: t2.c3
                                  Remote SQL: SELECT c3 FROM public.t1 WHERE ((c1 > 10)) AND ((date(c5) = '1970-01-17'::date))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (21 rows)
 
@@ -873,7 +873,7 @@ EXPLAIN (VERBOSE, COSTS false) EXECUTE st4(1);
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -885,7 +885,7 @@ EXPLAIN (VERBOSE, COSTS false) EXECUTE st4(1);
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -897,7 +897,7 @@ EXPLAIN (VERBOSE, COSTS false) EXECUTE st4(1);
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -909,7 +909,7 @@ EXPLAIN (VERBOSE, COSTS false) EXECUTE st4(1);
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -921,7 +921,7 @@ EXPLAIN (VERBOSE, COSTS false) EXECUTE st4(1);
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -934,7 +934,7 @@ EXPLAIN (VERBOSE, COSTS false) EXECUTE st4(1);
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = $1::integer))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -949,7 +949,7 @@ EXPLAIN (VERBOSE, COSTS false) EXECUTE st5('foo', 1);
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Filter: (t1.c8 = 'foo'::user_enum)
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -962,7 +962,7 @@ EXPLAIN (VERBOSE, COSTS false) EXECUTE st5('foo', 1);
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Filter: (t1.c8 = 'foo'::user_enum)
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -975,7 +975,7 @@ EXPLAIN (VERBOSE, COSTS false) EXECUTE st5('foo', 1);
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Filter: (t1.c8 = 'foo'::user_enum)
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -988,7 +988,7 @@ EXPLAIN (VERBOSE, COSTS false) EXECUTE st5('foo', 1);
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Filter: (t1.c8 = 'foo'::user_enum)
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -1001,7 +1001,7 @@ EXPLAIN (VERBOSE, COSTS false) EXECUTE st5('foo', 1);
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Filter: (t1.c8 = 'foo'::user_enum)
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -1014,7 +1014,7 @@ EXPLAIN (VERBOSE, COSTS false) EXECUTE st5('foo', 1);
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Filter: (t1.c8 = $1)
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c1 = $1::integer))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -1046,7 +1046,7 @@ SELECT * FROM ft1 t1 WHERE t1.tableoid = 'pg_class'::regclass and c2 = 1 order b
                      Output: c1, c2, c3, c4, c5, c6, c7, c8
                      Filter: (t1.tableoid = '1259'::oid)
                      Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c2 = 1)) ORDER BY c1 ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (13 rows)
 
@@ -1066,7 +1066,7 @@ SELECT tableoid::regclass, * FROM ft1 t1 WHERE c2 = 1 order by c1 LIMIT 1;
    ->  Foreign Scan on public.ft1 t1
          Output: (tableoid)::regclass, c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((c2 = 1)) ORDER BY c1 ASC NULLS LAST LIMIT 1::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -1087,7 +1087,7 @@ HINT:  To uniquely identify a row within a distributed table, use the "gp_segmen
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE ((ctid = '(0,2)'::tid))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -1111,7 +1111,7 @@ SELECT ctid, * FROM ft1 t1 WHERE c2 = 1 order by c1 LIMIT 1;
    ->  Foreign Scan on public.ft1 t1
          Output: ctid, c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8, ctid FROM public.t1 WHERE ((c2 = 1)) ORDER BY c1 ASC NULLS LAST LIMIT 1::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -1296,7 +1296,7 @@ EXPLAIN (COSTS false) SELECT * FROM ft3 ORDER BY c3, c1 OFFSET 100 LIMIT 10;
  Gather Motion 3:1  (slice1; segments: 3)
    Merge Key: c3, c1
    ->  Foreign Scan on ft3
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (4 rows)
 
 SELECT * FROM ft3 ORDER BY c3, c1 OFFSET 100 LIMIT 10;
@@ -1323,7 +1323,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft3 t1 ORDER BY t1.c3, t1.c1 OFFSET
    ->  Foreign Scan on public.ft3 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t3 ORDER BY c3 ASC NULLS LAST, c1 ASC NULLS LAST LIMIT 10::bigint OFFSET 100::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -1352,7 +1352,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT t1 FROM ft3 t1 ORDER BY t1.c3, t1.c1 OFFSE
    ->  Foreign Scan on public.ft3 t1
          Output: t1.*, c3, c1
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t3 ORDER BY c3 ASC NULLS LAST, c1 ASC NULLS LAST LIMIT 10::bigint OFFSET 100::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -1386,7 +1386,7 @@ EXPLAIN (VERBOSE, COSTS false) SELECT * FROM ft3 t1 WHERE t1.c1 = 101 AND t1.c6 
    ->  Foreign Scan on public.ft3 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t3 WHERE ((c7 >= '1'::bpchar)) AND ((c1 = 101)) AND ((c6 = '1'::text))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 

@@ -251,7 +251,7 @@ EXPLAIN (COSTS OFF) SELECT * FROM ft1 ORDER BY c3, c1 OFFSET 100 LIMIT 10;
              QUERY PLAN              
 -------------------------------------
  Foreign Scan on ft1
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (2 rows)
 
 SELECT * FROM ft1 ORDER BY c3, c1 OFFSET 100 LIMIT 10;
@@ -281,7 +281,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM ft1 t1 ORDER BY t1.c3, t1.c1, t1.tabl
          ->  Foreign Scan on public.ft1 t1
                Output: c1, c2, c3, c4, c5, c6, c7, c8, tableoid
                Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (10 rows)
 
@@ -307,7 +307,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT t1 FROM ft1 t1 ORDER BY t1.c3, t1.c1 OFFSET 
  Foreign Scan on public.ft1 t1
    Output: t1.*, c3, c1
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" ORDER BY c3 ASC NULLS LAST, "C 1" ASC NULLS LAST LIMIT 10::bigint OFFSET 100::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -339,7 +339,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM ft1 t1 WHERE t1.c1 = 101 AND t1.c6 = 
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE ((c7 >= '1'::bpchar)) AND (("C 1" = 101)) AND ((c6 = '1'::text))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -440,7 +440,7 @@ EXPLAIN (VERBOSE, COSTS OFF)
                                  Remote SQL: SELECT "C 1" FROM "S 1"."T 1" ORDER BY "C 1" ASC NULLS LAST
                      ->  Index Only Scan using t1_pkey on "S 1"."T 1" t2
                            Output: t2."C 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_hashjoin = 'off', enable_mergejoin = 'on', optimizer = 'off'
 (21 rows)
 
@@ -484,7 +484,7 @@ EXPLAIN (VERBOSE, COSTS OFF)
                                  Remote SQL: SELECT "C 1" FROM "S 1"."T 1" ORDER BY "C 1" ASC NULLS LAST
                      ->  Index Only Scan using t1_pkey on "S 1"."T 1" t2
                            Output: t2."C 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_hashjoin = 'off', enable_mergejoin = 'on', optimizer = 'off'
 (21 rows)
 
@@ -530,7 +530,7 @@ EXPLAIN (VERBOSE, COSTS OFF)
                                        Output: t3.c1
                                        Relations: (public.ft1 t2) INNER JOIN (public.ft2 t3)
                                        Remote SQL: SELECT r3."C 1" FROM ("S 1"."T 1" r2 INNER JOIN "S 1"."T 1" r3 ON (((r2."C 1" = r3."C 1")))) ORDER BY r2."C 1" ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_hashjoin = 'off', enable_mergejoin = 'on', optimizer = 'off'
 (23 rows)
 
@@ -577,7 +577,7 @@ EXPLAIN (VERBOSE, COSTS OFF)
                                        Output: t3.c1, t2.c1
                                        Relations: (public.ft2 t3) LEFT JOIN (public.ft1 t2)
                                        Remote SQL: SELECT r3."C 1", r2."C 1" FROM ("S 1"."T 1" r3 LEFT JOIN "S 1"."T 1" r2 ON (((r2."C 1" = r3."C 1")))) ORDER BY r3."C 1" ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_hashjoin = 'off', enable_mergejoin = 'on', optimizer = 'off'
 (23 rows)
 
@@ -624,7 +624,7 @@ EXPLAIN (VERBOSE, COSTS OFF)
                                        Remote SQL: SELECT r2."C 1", r3."C 1" FROM ("S 1"."T 1" r2 FULL JOIN "S 1"."T 1" r3 ON (((r2."C 1" = r3."C 1")))) ORDER BY r3."C 1" ASC NULLS LAST
                            ->  Index Only Scan using t1_pkey on "S 1"."T 1" t1
                                  Output: t1."C 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_hashjoin = 'off', enable_mergejoin = 'on', optimizer = 'off'
 (25 rows)
 
@@ -655,7 +655,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM ft1 t1 WHERE t1.c1 = 1;         -- Va
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -665,7 +665,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM ft1 t1 WHERE t1.c1 = 100 AND t1.c2 = 
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = 100)) AND ((c2 = 0))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -675,7 +675,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM ft1 t1 WHERE c1 IS NULL;        -- Nu
  Result
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    One-Time Filter: false
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -685,7 +685,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM ft1 t1 WHERE c1 IS NOT NULL;    -- Nu
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" IS NOT NULL))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -695,7 +695,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM ft1 t1 WHERE round(abs(c1), 0) = 1; -
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE ((round(abs("C 1"), 0) = 1::numeric))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -705,7 +705,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM ft1 t1 WHERE c1 = -c1;          -- Op
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = (- "C 1")))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -715,7 +715,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM ft1 t1 WHERE 1 = c1!;           -- Op
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE ((1::numeric = ("C 1" !)))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -725,7 +725,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM ft1 t1 WHERE (c1 IS NOT NULL) IS DIST
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE ((("C 1" IS NOT NULL) IS DISTINCT FROM ("C 1" IS NOT NULL)))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -735,7 +735,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM ft1 t1 WHERE c1 = ANY(ARRAY[c2, 1, c1
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = ANY (ARRAY[c2, 1, ("C 1" + 0)])))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -745,7 +745,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM ft1 t1 WHERE c1 = (ARRAY[c1,c2,3])[1]
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = ((ARRAY["C 1", c2, 3])[1])))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -755,7 +755,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM ft1 t1 WHERE c6 = E'foo''s\\bar';  --
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE ((c6 = E'foo''s\\bar'::text))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -766,7 +766,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM ft1 t1 WHERE c8 = 'foo';  -- can't be
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Filter: (t1.c8 = 'foo'::user_enum)
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -792,7 +792,7 @@ EXPLAIN (VERBOSE, COSTS OFF)
                ->  Seq Scan on "S 1"."T 1" a
                      Output: a."C 1", a.c2, a.c3, a.c4, a.c5, a.c6, a.c7, a.c8
                      Filter: (a."C 1" = 47)
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (19 rows)
 
@@ -820,7 +820,7 @@ EXPLAIN (VERBOSE, COSTS OFF)
                Output: a.c1, a.c2, a.c3, a.c4, a.c5, a.c6, a.c7, a.c8
                Filter: (a.c8 = 'foo'::user_enum)
                Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE ((c2 = 6))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (14 rows)
 
@@ -961,7 +961,7 @@ EXPLAIN (VERBOSE, COSTS OFF)
    ->  Foreign Scan on public.ft2
          Output: c1, c2, c3, c4, c5, c6, c7, c8, random()
          Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -975,7 +975,7 @@ EXPLAIN (VERBOSE, COSTS OFF)
    ->  Foreign Scan on public.ft2
          Output: c1, c2, c3, c4, c5, c6, c7, c8, c3
          Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -1000,7 +1000,7 @@ EXPLAIN (VERBOSE, COSTS OFF)
    Output: (count(c3))
    Relations: Aggregate on (public.ft1 t1)
    Remote SQL: SELECT count(c3) FROM "S 1"."T 1" WHERE (("C 1" = abs(c2)))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -1018,7 +1018,7 @@ EXPLAIN (VERBOSE, COSTS OFF)
    Output: (count(c3))
    Relations: Aggregate on (public.ft1 t1)
    Remote SQL: SELECT count(c3) FROM "S 1"."T 1" WHERE (("C 1" = c2))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -1039,7 +1039,7 @@ EXPLAIN (VERBOSE, COSTS OFF)
          Output: c3
          Filter: (t1.c1 = greenplum_fdw_abs(t1.c2))
          Remote SQL: SELECT "C 1", c2, c3 FROM "S 1"."T 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -1059,7 +1059,7 @@ EXPLAIN (VERBOSE, COSTS OFF)
          Output: c3
          Filter: (t1.c1 === t1.c2)
          Remote SQL: SELECT "C 1", c2, c3 FROM "S 1"."T 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -1080,7 +1080,7 @@ EXPLAIN (VERBOSE, COSTS OFF)
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Filter: (t1.c1 === t1.c2)
          Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" ORDER BY c2 ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -1103,7 +1103,7 @@ EXPLAIN (VERBOSE, COSTS OFF)
    Output: (count(c3))
    Relations: Aggregate on (public.ft1 t1)
    Remote SQL: SELECT count(c3) FROM "S 1"."T 1" WHERE (("C 1" = public.greenplum_fdw_abs(c2)))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -1121,7 +1121,7 @@ EXPLAIN (VERBOSE, COSTS OFF)
    Output: (count(c3))
    Relations: Aggregate on (public.ft1 t1)
    Remote SQL: SELECT count(c3) FROM "S 1"."T 1" WHERE (("C 1" OPERATOR(public.===) c2))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -1139,7 +1139,7 @@ EXPLAIN (VERBOSE, COSTS OFF)
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" OPERATOR(public.===) c2)) ORDER BY c2 ASC NULLS LAST LIMIT 1::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -1160,7 +1160,7 @@ WHERE c1 = 642 AND length(to_tsvector('custom_search'::regconfig, c3)) > 0;
  Foreign Scan on public.ft1
    Output: c1, to_tsvector('custom_search'::regconfig, c3)
    Remote SQL: SELECT "C 1", c3 FROM "S 1"."T 1" WHERE (("C 1" = 642)) AND ((length(to_tsvector('public.custom_search'::regconfig, c3)) > 0))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -1187,7 +1187,7 @@ SELECT t1.c1, t2.c1 FROM ft1 t1 JOIN ft2 t2 ON (t1.c1 = t2.c1) ORDER BY t1.c3, t
    Output: t1.c1, t2.c1, t1.c3
    Relations: (public.ft1 t1) INNER JOIN (public.ft2 t2)
    Remote SQL: SELECT r1."C 1", r2."C 1", r1.c3 FROM ("S 1"."T 1" r1 INNER JOIN "S 1"."T 1" r2 ON (((r1."C 1" = r2."C 1")))) ORDER BY r1.c3 ASC NULLS LAST, r1."C 1" ASC NULLS LAST LIMIT 10::bigint OFFSET 100::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1215,7 +1215,7 @@ SELECT t1.c1, t2.c2, t3.c3 FROM ft1 t1 JOIN ft2 t2 ON (t1.c1 = t2.c1) JOIN ft4 t
    Output: t1.c1, t2.c2, t3.c3, t1.c3
    Relations: ((public.ft1 t1) INNER JOIN (public.ft2 t2)) INNER JOIN (public.ft4 t3)
    Remote SQL: SELECT r1."C 1", r2.c2, r4.c3, r1.c3 FROM (("S 1"."T 1" r1 INNER JOIN "S 1"."T 1" r2 ON (((r1."C 1" = r2."C 1")))) INNER JOIN "S 1"."T 3" r4 ON (((r1."C 1" = r4.c1)))) ORDER BY r1.c3 ASC NULLS LAST, r1."C 1" ASC NULLS LAST LIMIT 10::bigint OFFSET 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1243,7 +1243,7 @@ SELECT t1.c1, t2.c1 FROM ft4 t1 LEFT JOIN ft5 t2 ON (t1.c1 = t2.c1) ORDER BY t1.
    Output: t1.c1, t2.c1
    Relations: (public.ft4 t1) LEFT JOIN (public.ft5 t2)
    Remote SQL: SELECT r1.c1, r2.c1 FROM ("S 1"."T 3" r1 LEFT JOIN "S 1"."T 4" r2 ON (((r1.c1 = r2.c1)))) ORDER BY r1.c1 ASC NULLS LAST, r2.c1 ASC NULLS LAST LIMIT 10::bigint OFFSET 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1271,7 +1271,7 @@ SELECT t1.c1, t2.c2, t3.c3 FROM ft2 t1 LEFT JOIN ft2 t2 ON (t1.c1 = t2.c1) LEFT 
    Output: t1.c1, t2.c2, t3.c3
    Relations: ((public.ft2 t1) LEFT JOIN (public.ft2 t2)) LEFT JOIN (public.ft4 t3)
    Remote SQL: SELECT r1."C 1", r2.c2, r4.c3 FROM (("S 1"."T 1" r1 LEFT JOIN "S 1"."T 1" r2 ON (((r1."C 1" = r2."C 1")))) LEFT JOIN "S 1"."T 3" r4 ON (((r2."C 1" = r4.c1)))) ORDER BY r1."C 1" ASC NULLS LAST LIMIT 10::bigint OFFSET 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1301,7 +1301,7 @@ SELECT t1.c1, t1.c2, t2.c1, t2.c2 FROM ft4 t1 LEFT JOIN (SELECT * FROM ft5 WHERE
    Output: t1.c1, t1.c2, ft5.c1, ft5.c2
    Relations: (public.ft4 t1) LEFT JOIN (public.ft5)
    Remote SQL: SELECT r1.c1, r1.c2, r4.c1, r4.c2 FROM ("S 1"."T 3" r1 LEFT JOIN "S 1"."T 4" r4 ON (((r1.c1 = r4.c1)) AND ((r4.c1 < 10)))) WHERE ((r1.c1 < 10))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1325,7 +1325,7 @@ SELECT t1.c1, t1.c2, t2.c1, t2.c2 FROM ft4 t1 LEFT JOIN (SELECT * FROM ft5 WHERE
    Output: t1.c1, t1.c2, ft5.c1, ft5.c2
    Relations: (public.ft4 t1) LEFT JOIN (public.ft5)
    Remote SQL: SELECT r1.c1, r1.c2, r4.c1, r4.c2 FROM ("S 1"."T 3" r1 LEFT JOIN "S 1"."T 4" r4 ON (((r1.c1 = r4.c1)) AND ((r4.c1 < 10)))) WHERE (((r4.c1 < 10) OR (r4.c1 IS NULL))) AND ((r1.c1 < 10))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -1348,7 +1348,7 @@ SELECT t1.c1, t2.c1 FROM ft5 t1 RIGHT JOIN ft4 t2 ON (t1.c1 = t2.c1) ORDER BY t2
    Output: t1.c1, t2.c1
    Relations: (public.ft4 t2) LEFT JOIN (public.ft5 t1)
    Remote SQL: SELECT r1.c1, r2.c1 FROM ("S 1"."T 3" r2 LEFT JOIN "S 1"."T 4" r1 ON (((r1.c1 = r2.c1)))) ORDER BY r2.c1 ASC NULLS LAST, r1.c1 ASC NULLS LAST LIMIT 10::bigint OFFSET 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1376,7 +1376,7 @@ SELECT t1.c1, t2.c2, t3.c3 FROM ft2 t1 RIGHT JOIN ft2 t2 ON (t1.c1 = t2.c1) RIGH
    Output: t1.c1, t2.c2, t3.c3
    Relations: ((public.ft4 t3) LEFT JOIN (public.ft2 t2)) LEFT JOIN (public.ft2 t1)
    Remote SQL: SELECT r1."C 1", r2.c2, r4.c3 FROM (("S 1"."T 3" r4 LEFT JOIN "S 1"."T 1" r2 ON (((r2."C 1" = r4.c1)))) LEFT JOIN "S 1"."T 1" r1 ON (((r1."C 1" = r2."C 1")))) ORDER BY r1."C 1" ASC NULLS LAST LIMIT 10::bigint OFFSET 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1404,7 +1404,7 @@ SELECT t1.c1, t2.c1 FROM ft4 t1 FULL JOIN ft5 t2 ON (t1.c1 = t2.c1) ORDER BY t1.
    Output: t1.c1, t2.c1
    Relations: (public.ft4 t1) FULL JOIN (public.ft5 t2)
    Remote SQL: SELECT r1.c1, r2.c1 FROM ("S 1"."T 3" r1 FULL JOIN "S 1"."T 4" r2 ON (((r1.c1 = r2.c1)))) ORDER BY r1.c1 ASC NULLS LAST, r2.c1 ASC NULLS LAST LIMIT 10::bigint OFFSET 45::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1436,7 +1436,7 @@ SELECT t1.c1, t2.c1 FROM (SELECT c1 FROM ft4 WHERE c1 between 50 and 60) t1 FULL
          Output: ft4.c1, ft5.c1
          Relations: (public.ft4) FULL JOIN (public.ft5)
          Remote SQL: SELECT s4.c1, s5.c1 FROM ((SELECT c1 FROM "S 1"."T 3" WHERE ((c1 >= 50)) AND ((c1 <= 60))) s4(c1) FULL JOIN (SELECT c1 FROM "S 1"."T 4" WHERE ((c1 >= 50)) AND ((c1 <= 60))) s5(c1) ON (((s4.c1 = s5.c1))))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (9 rows)
 
@@ -1461,7 +1461,7 @@ SELECT 1 FROM (SELECT c1 FROM ft4 WHERE c1 between 50 and 60) t1 FULL JOIN (SELE
    Output: 1
    Relations: (public.ft4) FULL JOIN (public.ft5)
    Remote SQL: SELECT NULL FROM ((SELECT NULL FROM "S 1"."T 3" WHERE ((c1 >= 50)) AND ((c1 <= 60))) s4 FULL JOIN (SELECT NULL FROM "S 1"."T 4" WHERE ((c1 >= 50)) AND ((c1 <= 60))) s5 ON (TRUE)) LIMIT 10::bigint OFFSET 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1493,7 +1493,7 @@ SELECT t1.c1, ss.a, ss.b FROM (SELECT c1 FROM ft4 WHERE c1 between 50 and 60) t1
          Output: ft4.c1, t2.c1, t3.c1
          Relations: (public.ft4) FULL JOIN ((public.ft4 t2) LEFT JOIN (public.ft5 t3))
          Remote SQL: SELECT s4.c1, s8.c1, s8.c2 FROM ((SELECT c1 FROM "S 1"."T 3" WHERE ((c1 >= 50)) AND ((c1 <= 60))) s4(c1) FULL JOIN (SELECT r5.c1, r6.c1 FROM ("S 1"."T 3" r5 LEFT JOIN "S 1"."T 4" r6 ON (((r5.c1 = r6.c1)))) WHERE ((r5.c1 >= 50)) AND ((r5.c1 <= 60))) s8(c1, c2) ON (((s4.c1 = s8.c1))))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (9 rows)
 
@@ -1520,7 +1520,7 @@ SELECT t1.c1, ss.a, ss.b FROM (SELECT c1 FROM ft4 WHERE c1 between 50 and 60) t1
          Output: ft4.c1, ft4_1.c1, ft5.c1
          Relations: (public.ft4) FULL JOIN ((public.ft4) FULL JOIN (public.ft5))
          Remote SQL: SELECT s4.c1, s10.c1, s10.c2 FROM ((SELECT c1 FROM "S 1"."T 3" WHERE ((c1 >= 50)) AND ((c1 <= 60))) s4(c1) FULL JOIN (SELECT s8.c1, s9.c1 FROM ((SELECT c1 FROM "S 1"."T 3" WHERE ((c1 >= 50)) AND ((c1 <= 60))) s8(c1) FULL JOIN (SELECT c1 FROM "S 1"."T 4" WHERE ((c1 >= 50)) AND ((c1 <= 60))) s9(c1) ON (((s8.c1 = s9.c1)))) WHERE (((s8.c1 IS NULL) OR (s8.c1 IS NOT NULL)))) s10(c1, c2) ON (((s4.c1 = s10.c1))))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (9 rows)
 
@@ -1574,7 +1574,7 @@ SELECT t1.c1, ss.a, ss.b FROM (SELECT c1 FROM "S 1"."T 3" WHERE c1 = 50) t1 INNE
                ->  Seq Scan on "S 1"."T 3"
                      Output: "T 3".c1, "T 3".ctid
                      Filter: ("T 3".c1 = 50)
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (34 rows)
 
@@ -1600,7 +1600,7 @@ SELECT t1.c1, t2.c1, t3.c1 FROM ft4 t1 INNER JOIN ft5 t2 ON (t1.c1 = t2.c1 + 1 a
    Output: t1.c1, t2.c1, t3.c1
    Relations: ((public.ft4 t1) INNER JOIN (public.ft5 t2)) FULL JOIN (public.ft4 t3)
    Remote SQL: SELECT r1.c1, r2.c1, r4.c1 FROM (("S 1"."T 3" r1 INNER JOIN "S 1"."T 4" r2 ON (((r1.c1 = (r2.c1 + 1))) AND (((r2.c1 + 1) >= 50)) AND (((r2.c1 + 1) <= 60)) AND ((r1.c1 >= 50)) AND ((r1.c1 <= 60)))) FULL JOIN "S 1"."T 3" r4 ON (((r2.c1 = r4.c1)))) ORDER BY r1.c1 ASC NULLS LAST, r2.c1 ASC NULLS LAST, r4.c1 ASC NULLS LAST LIMIT 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1628,7 +1628,7 @@ SELECT t1.c1, t2.c2, t3.c3 FROM ft2 t1 FULL JOIN ft2 t2 ON (t1.c1 = t2.c1) FULL 
    Output: t1.c1, t2.c2, t3.c3
    Relations: ((public.ft2 t1) FULL JOIN (public.ft2 t2)) FULL JOIN (public.ft4 t3)
    Remote SQL: SELECT r1."C 1", r2.c2, r4.c3 FROM (("S 1"."T 1" r1 FULL JOIN "S 1"."T 1" r2 ON (((r1."C 1" = r2."C 1")))) FULL JOIN "S 1"."T 3" r4 ON (((r2."C 1" = r4.c1)))) ORDER BY r1."C 1" ASC NULLS LAST LIMIT 10::bigint OFFSET 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1656,7 +1656,7 @@ SELECT t1.c1, t2.c2, t3.c3 FROM ft2 t1 FULL JOIN ft2 t2 ON (t1.c1 = t2.c1) RIGHT
    Output: t1.c1, t2.c2, t3.c3
    Relations: ((public.ft4 t3) LEFT JOIN (public.ft2 t2)) LEFT JOIN (public.ft2 t1)
    Remote SQL: SELECT r1."C 1", r2.c2, r4.c3 FROM (("S 1"."T 3" r4 LEFT JOIN "S 1"."T 1" r2 ON (((r2."C 1" = r4.c1)))) LEFT JOIN "S 1"."T 1" r1 ON (((r1."C 1" = r2."C 1")))) ORDER BY r1."C 1" ASC NULLS LAST LIMIT 10::bigint OFFSET 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1684,7 +1684,7 @@ SELECT t1.c1, t2.c2, t3.c3 FROM ft2 t1 RIGHT JOIN ft2 t2 ON (t1.c1 = t2.c1) FULL
    Output: t1.c1, t2.c2, t3.c3
    Relations: ((public.ft2 t2) LEFT JOIN (public.ft2 t1)) FULL JOIN (public.ft4 t3)
    Remote SQL: SELECT r1."C 1", r2.c2, r4.c3 FROM (("S 1"."T 1" r2 LEFT JOIN "S 1"."T 1" r1 ON (((r1."C 1" = r2."C 1")))) FULL JOIN "S 1"."T 3" r4 ON (((r2."C 1" = r4.c1)))) ORDER BY r1."C 1" ASC NULLS LAST LIMIT 10::bigint OFFSET 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1712,7 +1712,7 @@ SELECT t1.c1, t2.c2, t3.c3 FROM ft2 t1 FULL JOIN ft2 t2 ON (t1.c1 = t2.c1) LEFT 
    Output: t1.c1, t2.c2, t3.c3
    Relations: ((public.ft2 t1) FULL JOIN (public.ft2 t2)) LEFT JOIN (public.ft4 t3)
    Remote SQL: SELECT r1."C 1", r2.c2, r4.c3 FROM (("S 1"."T 1" r1 FULL JOIN "S 1"."T 1" r2 ON (((r1."C 1" = r2."C 1")))) LEFT JOIN "S 1"."T 3" r4 ON (((r2."C 1" = r4.c1)))) ORDER BY r1."C 1" ASC NULLS LAST LIMIT 10::bigint OFFSET 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1740,7 +1740,7 @@ SELECT t1.c1, t2.c2, t3.c3 FROM ft2 t1 LEFT JOIN ft2 t2 ON (t1.c1 = t2.c1) FULL 
    Output: t1.c1, t2.c2, t3.c3
    Relations: ((public.ft2 t1) LEFT JOIN (public.ft2 t2)) FULL JOIN (public.ft4 t3)
    Remote SQL: SELECT r1."C 1", r2.c2, r4.c3 FROM (("S 1"."T 1" r1 LEFT JOIN "S 1"."T 1" r2 ON (((r1."C 1" = r2."C 1")))) FULL JOIN "S 1"."T 3" r4 ON (((r2."C 1" = r4.c1)))) ORDER BY r1."C 1" ASC NULLS LAST LIMIT 10::bigint OFFSET 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1768,7 +1768,7 @@ SELECT t1.c1, t2.c2, t3.c3 FROM ft2 t1 RIGHT JOIN ft2 t2 ON (t1.c1 = t2.c1) LEFT
    Output: t1.c1, t2.c2, t3.c3
    Relations: ((public.ft2 t2) LEFT JOIN (public.ft2 t1)) LEFT JOIN (public.ft4 t3)
    Remote SQL: SELECT r1."C 1", r2.c2, r4.c3 FROM (("S 1"."T 1" r2 LEFT JOIN "S 1"."T 1" r1 ON (((r1."C 1" = r2."C 1")))) LEFT JOIN "S 1"."T 3" r4 ON (((r2."C 1" = r4.c1)))) ORDER BY r1."C 1" ASC NULLS LAST LIMIT 10::bigint OFFSET 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1796,7 +1796,7 @@ SELECT t1.c1, t2.c2, t3.c3 FROM ft2 t1 LEFT JOIN ft2 t2 ON (t1.c1 = t2.c1) RIGHT
    Output: t1.c1, t2.c2, t3.c3
    Relations: (public.ft4 t3) LEFT JOIN ((public.ft2 t1) INNER JOIN (public.ft2 t2))
    Remote SQL: SELECT r1."C 1", r2.c2, r4.c3 FROM ("S 1"."T 3" r4 LEFT JOIN ("S 1"."T 1" r1 INNER JOIN "S 1"."T 1" r2 ON (((r1."C 1" = r2."C 1")))) ON (((r2."C 1" = r4.c1)))) ORDER BY r1."C 1" ASC NULLS LAST LIMIT 10::bigint OFFSET 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1824,7 +1824,7 @@ SELECT t1.c1, t2.c1 FROM ft4 t1 FULL JOIN ft5 t2 ON (t1.c1 = t2.c1) WHERE (t1.c1
    Output: t1.c1, t2.c1
    Relations: (public.ft4 t1) FULL JOIN (public.ft5 t2)
    Remote SQL: SELECT r1.c1, r2.c1 FROM ("S 1"."T 3" r1 FULL JOIN "S 1"."T 4" r2 ON (((r1.c1 = r2.c1)))) WHERE (((r1.c1 = r2.c1) OR (r1.c1 IS NULL))) ORDER BY r1.c1 ASC NULLS LAST, r2.c1 ASC NULLS LAST LIMIT 10::bigint OFFSET 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1852,7 +1852,7 @@ SELECT t1.c1, t2.c2, t1.c3 FROM ft1 t1 FULL JOIN ft2 t2 ON (t1.c1 = t2.c1) WHERE
    Output: t1.c1, t2.c2, t1.c3
    Relations: (public.ft1 t1) FULL JOIN (public.ft2 t2)
    Remote SQL: SELECT r1."C 1", r2.c2, r1.c3 FROM ("S 1"."T 1" r1 FULL JOIN "S 1"."T 1" r2 ON (((r1."C 1" = r2."C 1")))) WHERE ((public.greenplum_fdw_abs(r1."C 1") > 0)) ORDER BY r1."C 1" ASC NULLS LAST LIMIT 10::bigint OFFSET 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1869,7 +1869,7 @@ SELECT t1.c1, t2.c2, t1.c3 FROM ft1 t1 FULL JOIN ft2 t2 ON (t1.c1 = t2.c1) WHERE
          Filter: (greenplum_fdw_abs(t1.c1) > 0)
          Relations: (public.ft1 t1) FULL JOIN (public.ft2 t2)
          Remote SQL: SELECT r1."C 1", r2.c2, r1.c3 FROM ("S 1"."T 1" r1 FULL JOIN "S 1"."T 1" r2 ON (((r1."C 1" = r2."C 1")))) ORDER BY r1."C 1" ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (9 rows)
 
@@ -1915,7 +1915,7 @@ WITH t (c1_1, c1_3, c2_1) AS MATERIALIZED (SELECT t1.c1, t1.c3, t2.c1 FROM ft1 t
                            Output: t1.c1, t1.c3, t2.c1
                            Relations: (public.ft1 t1) INNER JOIN (public.ft2 t2)
                            Remote SQL: SELECT r1."C 1", r1.c3, r2."C 1" FROM ("S 1"."T 1" r1 INNER JOIN "S 1"."T 1" r2 ON (((r1."C 1" = r2."C 1"))))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (15 rows)
 
@@ -1943,7 +1943,7 @@ SELECT t1.ctid, t1, t2, t1.c1 FROM ft1 t1 JOIN ft2 t2 ON (t1.c1 = t2.c1) ORDER B
    Output: t1.ctid, t1.*, t2.*, t1.c1, t1.c3
    Relations: (public.ft1 t1) INNER JOIN (public.ft2 t2)
    Remote SQL: SELECT r1.ctid, CASE WHEN (r1.*)::text IS NOT NULL THEN ROW(r1."C 1", r1.c2, r1.c3, r1.c4, r1.c5, r1.c6, r1.c7, r1.c8) END, CASE WHEN (r2.*)::text IS NOT NULL THEN ROW(r2."C 1", r2.c2, r2.c3, r2.c4, r2.c5, r2.c6, r2.c7, r2.c8) END, r1."C 1", r1.c3 FROM ("S 1"."T 1" r1 INNER JOIN "S 1"."T 1" r2 ON (((r1."C 1" = r2."C 1")))) ORDER BY r1.c3 ASC NULLS LAST, r1."C 1" ASC NULLS LAST LIMIT 10::bigint OFFSET 100::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -1964,7 +1964,7 @@ SELECT t1.c1 FROM ft1 t1 WHERE EXISTS (SELECT 1 FROM ft2 t2 WHERE t1.c1 = t2.c1)
          ->  Foreign Scan on public.ft2 t2
                Output: t2.c1
                Remote SQL: SELECT "C 1" FROM "S 1"."T 1" ORDER BY "C 1" ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_mergejoin = 'on', optimizer = 'off'
 (13 rows)
 
@@ -1999,7 +1999,7 @@ SELECT t1.c1 FROM ft1 t1 WHERE NOT EXISTS (SELECT 1 FROM ft2 t2 WHERE t1.c1 = t2
          ->  Foreign Scan on public.ft2 t2
                Output: t2.c2
                Remote SQL: SELECT c2 FROM "S 1"."T 1" ORDER BY c2 ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_mergejoin = 'on', optimizer = 'off'
 (13 rows)
 
@@ -2027,7 +2027,7 @@ SELECT t1.c1, t2.c1 FROM ft1 t1 CROSS JOIN ft2 t2 ORDER BY t1.c1, t2.c1 OFFSET 1
    Output: t1.c1, t2.c1
    Relations: (public.ft1 t1) INNER JOIN (public.ft2 t2)
    Remote SQL: SELECT r1."C 1", r2."C 1" FROM ("S 1"."T 1" r1 INNER JOIN "S 1"."T 1" r2 ON (TRUE)) ORDER BY r1."C 1" ASC NULLS LAST, r2."C 1" ASC NULLS LAST LIMIT 10::bigint OFFSET 100::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_mergejoin = 'on', optimizer = 'off'
 (6 rows)
 
@@ -2064,7 +2064,7 @@ SELECT t1.c1, t2.c1 FROM ft5 t1 JOIN ft6 t2 ON (t1.c1 = t2.c1) ORDER BY t1.c1, t
                ->  Foreign Scan on public.ft5 t1
                      Output: t1.c1, t1.c2, t1.c3
                      Remote SQL: SELECT c1 FROM "S 1"."T 4" ORDER BY c1 ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_mergejoin = 'on', optimizer = 'off'
 (15 rows)
 
@@ -2095,7 +2095,7 @@ SELECT t1.c1, t2.c1 FROM ft1 t1 LEFT JOIN ft2 t2 ON (t1.c8 = t2.c8) ORDER BY t1.
                      ->  Foreign Scan on public.ft1 t1
                            Output: t1.c1, t1.c8
                            Remote SQL: SELECT "C 1", c8 FROM "S 1"."T 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_mergejoin = 'on', optimizer = 'off'
 (18 rows)
 
@@ -2136,7 +2136,7 @@ SELECT t1.c1, t2.c1 FROM ft1 t1 LEFT JOIN ft2 t2 ON (t1.c1 = t2.c1) WHERE t1.c8 
                            Output: t1.c1, t1.c3
                            Filter: (t1.c8 = 'foo'::user_enum)
                            Remote SQL: SELECT "C 1", c3, c8 FROM "S 1"."T 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_mergejoin = 'on', optimizer = 'off'
 (19 rows)
 
@@ -2173,7 +2173,7 @@ SELECT t1.c1, t2.c1 FROM ft1 t1 JOIN ft2 t2 ON (t1.c1 = t2.c1) WHERE t1.c8 = t2.
                Filter: (t1.c8 = t2.c8)
                Relations: (public.ft1 t1) INNER JOIN (public.ft2 t2)
                Remote SQL: SELECT r1."C 1", r2."C 1", r1.c3, r1.c8, r2.c8 FROM ("S 1"."T 1" r1 INNER JOIN "S 1"."T 1" r2 ON (((r1."C 1" = r2."C 1"))))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_mergejoin = 'on', optimizer = 'off'
 (12 rows)
 
@@ -2217,7 +2217,7 @@ SELECT t1c1, avg(t1c1 + t2c1) FROM (SELECT t1.c1, t2.c1 FROM ft1 t1 JOIN ft2 t2 
                                  Output: t1_1.c1, t2_1.c1
                                  Relations: (public.ft1 t1) INNER JOIN (public.ft2 t2)
                                  Remote SQL: SELECT r1."C 1", r2."C 1" FROM ("S 1"."T 1" r1 INNER JOIN "S 1"."T 1" r2 ON (((r1."C 1" = r2."C 1"))))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_mergejoin = 'on', optimizer = 'off'
 (22 rows)
 
@@ -2259,7 +2259,7 @@ SELECT t1."C 1" FROM "S 1"."T 1" t1, LATERAL (SELECT DISTINCT t2.c1, t3.c1 FROM 
                            Output: t2.c1, t3.c1
                            Relations: (public.ft1 t2) INNER JOIN (public.ft2 t3)
                            Remote SQL: SELECT r1."C 1", r2."C 1" FROM ("S 1"."T 1" r1 INNER JOIN "S 1"."T 1" r2 ON (((r1."C 1" = r2."C 1")) AND ((r1.c2 = $1::integer)))) ORDER BY r1."C 1" ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_mergejoin = 'on', optimizer = 'off'
 (20 rows)
 
@@ -2297,7 +2297,7 @@ SELECT q.a, ft2.c1 FROM (SELECT 13 FROM ft1 WHERE c1 = 13) q(a) RIGHT JOIN ft2 O
          ->  Foreign Scan on public.ft1
                Output: 13
                Remote SQL: SELECT NULL FROM "S 1"."T 1" WHERE (("C 1" = 13))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (13 rows)
 
@@ -2332,7 +2332,7 @@ SELECT ft4.c1, q.* FROM ft4 LEFT JOIN (SELECT 13, ft1.c1, ft2.c1 FROM ft1 RIGHT 
                ->  Foreign Scan on public.ft4
                      Output: ft4.c1
                      Remote SQL: SELECT c1 FROM "S 1"."T 3" WHERE ((c1 >= 10)) AND ((c1 <= 15)) ORDER BY c1 ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (17 rows)
 
@@ -2364,7 +2364,7 @@ SELECT ft5, ft5.c1, ft5.c2, ft5.c3, ft4.c1, ft4.c2 FROM ft5 left join ft4 on ft5
          Output: ft5.*, ft5.c1, ft5.c2, ft5.c3, ft4.c1, ft4.c2
          Relations: (public.ft5) INNER JOIN (public.ft4)
          Remote SQL: SELECT CASE WHEN (r1.*)::text IS NOT NULL THEN ROW(r1.c1, r1.c2, r1.c3) END, r1.c1, r1.c2, r1.c3, r2.c1, r2.c2 FROM ("S 1"."T 4" r1 INNER JOIN "S 1"."T 3" r2 ON (((r1.c1 = r2.c1)) AND ((r2.c1 >= 10)) AND ((r2.c1 <= 30)) AND ((r1.c1 >= 10)) AND ((r1.c1 <= 30))))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (9 rows)
 
@@ -2422,7 +2422,7 @@ SELECT t1.c1, t2.c2 FROM v4 t1 LEFT JOIN v5 t2 ON (t1.c1 = t2.c1) ORDER BY t1.c1
                      ->  Foreign Scan on public.ft5
                            Output: ft5.c2, ft5.c1
                            Remote SQL: SELECT c1, c2 FROM "S 1"."T 4"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (18 rows)
 
@@ -2450,7 +2450,7 @@ SELECT t1.c1, t2.c2 FROM v4 t1 LEFT JOIN v5 t2 ON (t1.c1 = t2.c1) ORDER BY t1.c1
    Output: ft4.c1, ft5.c2, ft5.c1
    Relations: (public.ft4) LEFT JOIN (public.ft5)
    Remote SQL: SELECT r6.c1, r9.c2, r9.c1 FROM ("S 1"."T 3" r6 LEFT JOIN "S 1"."T 4" r9 ON (((r6.c1 = r9.c1)))) ORDER BY r6.c1 ASC NULLS LAST, r9.c1 ASC NULLS LAST LIMIT 10::bigint OFFSET 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -2489,7 +2489,7 @@ SELECT t1.c1, t2.c2 FROM v4 t1 LEFT JOIN ft5 t2 ON (t1.c1 = t2.c1) ORDER BY t1.c
                      ->  Foreign Scan on public.ft5 t2
                            Output: t2.c2, t2.c1
                            Remote SQL: SELECT c1, c2 FROM "S 1"."T 4"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (18 rows)
 
@@ -2517,7 +2517,7 @@ SELECT t1.c1, t2.c2 FROM v4 t1 LEFT JOIN ft5 t2 ON (t1.c1 = t2.c1) ORDER BY t1.c
    Output: ft4.c1, t2.c2, t2.c1
    Relations: (public.ft4) LEFT JOIN (public.ft5 t2)
    Remote SQL: SELECT r6.c1, r2.c2, r2.c1 FROM ("S 1"."T 3" r6 LEFT JOIN "S 1"."T 4" r2 ON (((r6.c1 = r2.c1)))) ORDER BY r6.c1 ASC NULLS LAST, r2.c1 ASC NULLS LAST LIMIT 10::bigint OFFSET 10::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -2552,7 +2552,7 @@ select count(c6), sum(c1), avg(c1), min(c2), max(c1), stddev(c2), sum(c1) * (ran
    Output: (count(c6)), (sum(c1)), (avg(c1)), (min(c2)), (max(c1)), (stddev(c2)), ((sum(c1)) * ((random() <= '1'::double precision))::integer), c2
    Relations: Aggregate on (public.ft1)
    Remote SQL: SELECT count(c6), sum("C 1"), avg("C 1"), min(c2), max("C 1"), stddev(c2), c2 FROM "S 1"."T 1" WHERE ((c2 < 5)) GROUP BY 7 ORDER BY count(c6) ASC NULLS LAST, sum("C 1") ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -2574,7 +2574,7 @@ select count(c6), sum(c1), avg(c1), min(c2), max(c1), stddev(c2), sum(c1) * (ran
    Output: (count(c6)), (sum(c1)), (avg(c1)), (min(c2)), (max(c1)), (stddev(c2)), ((sum(c1)) * ((random() <= '1'::double precision))::integer), c2
    Relations: Aggregate on (public.ft1)
    Remote SQL: SELECT count(c6), sum("C 1"), avg("C 1"), min(c2), max("C 1"), stddev(c2), c2 FROM "S 1"."T 1" WHERE ((c2 < 5)) GROUP BY 7 ORDER BY count(c6) ASC NULLS LAST, sum("C 1") ASC NULLS LAST LIMIT 1::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -2594,7 +2594,7 @@ select sum(c1 * (random() <= 1)::int) as sum, avg(c1) from ft1;
    ->  Foreign Scan on public.ft1
          Output: c1
          Remote SQL: SELECT "C 1" FROM "S 1"."T 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -2607,7 +2607,7 @@ select count(*), sum(t1.c1), avg(t2.c1) from ft1 t1 inner join ft1 t2 on (t1.c2 
    Output: (count(*)), (sum(t1.c1)), (avg(t2.c1))
    Relations: Aggregate on ((public.ft1 t1) INNER JOIN (public.ft1 t2))
    Remote SQL: SELECT count(*), sum(r1."C 1"), avg(r2."C 1") FROM ("S 1"."T 1" r1 INNER JOIN "S 1"."T 1" r2 ON (((r2.c2 = 6)) AND ((r1.c2 = 6))))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -2629,7 +2629,7 @@ select sum(t1.c1), count(t2.c1) from ft1 t1 inner join ft2 t2 on (t1.c1 = t2.c1)
          Filter: (((((t1.c1 * t2.c1) / (t1.c1 * t2.c1)))::double precision * random()) <= '1'::double precision)
          Relations: (public.ft1 t1) INNER JOIN (public.ft2 t2)
          Remote SQL: SELECT r1."C 1", r2."C 1" FROM ("S 1"."T 1" r1 INNER JOIN "S 1"."T 1" r2 ON (((r1."C 1" = r2."C 1"))))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (9 rows)
 
@@ -2642,7 +2642,7 @@ select c2/2, sum(c2) * (c2/2) from ft1 group by c2/2 order by c2/2;
    Output: ((c2 / 2)), ((sum(c2) * (c2 / 2)))
    Relations: Aggregate on (public.ft1)
    Remote SQL: SELECT (c2 / 2), (sum(c2) * (c2 / 2)) FROM "S 1"."T 1" GROUP BY 1 ORDER BY (c2 / 2) ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -2667,7 +2667,7 @@ select count(x.a), sum(x.a) from (select c2 a, sum(c1) b from ft1 group by c2, s
          Output: ft1.c2, (sum(ft1.c1)), (sqrt((ft1.c1)::double precision))
          Relations: Aggregate on (public.ft1)
          Remote SQL: SELECT c2, sum("C 1"), sqrt("C 1") FROM "S 1"."T 1" GROUP BY 1, 3 ORDER BY c2 ASC NULLS LAST, sum("C 1") ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -2689,7 +2689,7 @@ select c2 * (random() <= 1)::int as sum1, sum(c1) * c2 as sum2 from ft1 group by
          Output: (c2 * ((random() <= '1'::double precision))::integer), ((sum(c1) * c2)), c2
          Relations: Aggregate on (public.ft1)
          Remote SQL: SELECT (sum("C 1") * c2), c2 FROM "S 1"."T 1" GROUP BY 2
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (9 rows)
 
@@ -2722,7 +2722,7 @@ select c2 * (random() <= 1)::int as c2 from ft2 group by c2 * (random() <= 1)::i
          ->  Foreign Scan on public.ft2
                Output: (c2 * ((random() <= '1'::double precision))::integer)
                Remote SQL: SELECT c2 FROM "S 1"."T 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (11 rows)
 
@@ -2735,7 +2735,7 @@ select count(c2) w, c2 x, 5 y, 7.0 z from ft1 group by 2, y, 9.0::int order by 2
    Output: (count(c2)), c2, 5, 7.0, 9
    Relations: Aggregate on (public.ft1)
    Remote SQL: SELECT count(c2), c2, 5, 7.0, 9 FROM "S 1"."T 1" GROUP BY 2, 3, 5 ORDER BY c2 ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -2764,7 +2764,7 @@ select c2, c2 from ft1 where c2 > 6 group by 1, 2 order by sum(c1);
    Output: c2, c2, (sum(c1))
    Relations: Aggregate on (public.ft1)
    Remote SQL: SELECT c2, c2, sum("C 1") FROM "S 1"."T 1" WHERE ((c2 > 6)) GROUP BY 1, 2 ORDER BY sum("C 1") ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -2785,7 +2785,7 @@ select c2, sum(c1) from ft2 group by c2 having avg(c1) < 500 and sum(c1) < 49800
    Output: c2, (sum(c1))
    Relations: Aggregate on (public.ft2)
    Remote SQL: SELECT c2, sum("C 1") FROM "S 1"."T 1" GROUP BY 1 HAVING ((avg("C 1") < 500::numeric)) AND ((sum("C 1") < 49800)) ORDER BY c2 ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -2808,7 +2808,7 @@ select count(*) from (select c5, count(c1) from ft1 group by c5, sqrt(c2) having
          Filter: (((((avg(ft1.c1)) / (avg(ft1.c1))))::double precision * random()) <= '1'::double precision)
          Relations: Aggregate on (public.ft1)
          Remote SQL: SELECT c5, NULL::bigint, sqrt(c2), avg("C 1") FROM "S 1"."T 1" GROUP BY 1, 3 HAVING ((avg("C 1") < 500::numeric))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (9 rows)
 
@@ -2833,7 +2833,7 @@ select sum(c1) from ft1 group by c2 having avg(c1 * (random() <= 1)::int) > 100 
          ->  Foreign Scan on public.ft1
                Output: c1, c2
                Remote SQL: SELECT "C 1", c2 FROM "S 1"."T 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (12 rows)
 
@@ -2850,7 +2850,7 @@ select exists(select 1 from pg_enum), sum(c1) from ft1;
    InitPlan 1 (returns $0)
      ->  Seq Scan on pg_catalog.pg_enum
            Output: 1
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (9 rows)
 
@@ -2873,7 +2873,7 @@ select exists(select 1 from pg_enum), sum(c1) from ft1 group by 1;
    ->  Foreign Scan on public.ft1
          Output: $0, ft1.c1
          Remote SQL: SELECT "C 1" FROM "S 1"."T 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (10 rows)
 
@@ -2893,7 +2893,7 @@ select array_agg(c1 order by c1) from ft1 where c1 < 100 group by c2 order by 1;
    Output: (array_agg(c1 ORDER BY c1)), c2
    Relations: Aggregate on (public.ft1)
    Remote SQL: SELECT array_agg("C 1" ORDER BY "C 1" ASC NULLS LAST), c2 FROM "S 1"."T 1" WHERE (("C 1" < 100)) GROUP BY 2 ORDER BY array_agg("C 1" ORDER BY "C 1" ASC NULLS LAST) ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -2921,7 +2921,7 @@ select array_agg(c5 order by c1 desc) from ft2 where c2 = 6 and c1 < 50;
    Output: (array_agg(c5 ORDER BY c1 DESC))
    Relations: Aggregate on (public.ft2)
    Remote SQL: SELECT array_agg(c5 ORDER BY "C 1" DESC NULLS FIRST) FROM "S 1"."T 1" WHERE (("C 1" < 50)) AND ((c2 = 6))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -2940,7 +2940,7 @@ select array_agg(distinct (t1.c1)%5) from ft4 t1 full join ft5 t2 on (t1.c1 = t2
    Output: (array_agg(DISTINCT (t1.c1 % 5))), ((t2.c1 % 3))
    Relations: Aggregate on ((public.ft4 t1) FULL JOIN (public.ft5 t2))
    Remote SQL: SELECT array_agg(DISTINCT (r1.c1 % 5)), (r2.c1 % 3) FROM ("S 1"."T 3" r1 FULL JOIN "S 1"."T 4" r2 ON (((r1.c1 = r2.c1)))) WHERE (((r1.c1 < 20) OR ((r1.c1 IS NULL) AND (r2.c1 < 5)))) GROUP BY 2 ORDER BY array_agg(DISTINCT (r1.c1 % 5)) ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -2960,7 +2960,7 @@ select array_agg(distinct (t1.c1)%5 order by (t1.c1)%5) from ft4 t1 full join ft
    Output: (array_agg(DISTINCT (t1.c1 % 5) ORDER BY (t1.c1 % 5))), ((t2.c1 % 3))
    Relations: Aggregate on ((public.ft4 t1) FULL JOIN (public.ft5 t2))
    Remote SQL: SELECT array_agg(DISTINCT (r1.c1 % 5) ORDER BY ((r1.c1 % 5)) ASC NULLS LAST), (r2.c1 % 3) FROM ("S 1"."T 3" r1 FULL JOIN "S 1"."T 4" r2 ON (((r1.c1 = r2.c1)))) WHERE (((r1.c1 < 20) OR ((r1.c1 IS NULL) AND (r2.c1 < 5)))) GROUP BY 2 ORDER BY array_agg(DISTINCT (r1.c1 % 5) ORDER BY ((r1.c1 % 5)) ASC NULLS LAST) ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -2979,7 +2979,7 @@ select array_agg(distinct (t1.c1)%5 order by (t1.c1)%5 desc nulls last) from ft4
    Output: (array_agg(DISTINCT (t1.c1 % 5) ORDER BY (t1.c1 % 5) DESC NULLS LAST)), ((t2.c1 % 3))
    Relations: Aggregate on ((public.ft4 t1) FULL JOIN (public.ft5 t2))
    Remote SQL: SELECT array_agg(DISTINCT (r1.c1 % 5) ORDER BY ((r1.c1 % 5)) DESC NULLS LAST), (r2.c1 % 3) FROM ("S 1"."T 3" r1 FULL JOIN "S 1"."T 4" r2 ON (((r1.c1 = r2.c1)))) WHERE (((r1.c1 < 20) OR ((r1.c1 IS NULL) AND (r2.c1 < 5)))) GROUP BY 2 ORDER BY array_agg(DISTINCT (r1.c1 % 5) ORDER BY ((r1.c1 % 5)) DESC NULLS LAST) ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -2999,7 +2999,7 @@ select sum(c1) filter (where c1 < 100 and c2 > 5) from ft1 group by c2 order by 
    Output: (sum(c1) FILTER (WHERE ((c1 < 100) AND (c2 > 5)))), c2
    Relations: Aggregate on (public.ft1)
    Remote SQL: SELECT sum("C 1") FILTER (WHERE (("C 1" < 100) AND (c2 > 5))), c2 FROM "S 1"."T 1" GROUP BY 2 ORDER BY sum("C 1") FILTER (WHERE (("C 1" < 100) AND (c2 > 5))) ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -3027,7 +3027,7 @@ select sum(c1%3), sum(distinct c1%3 order by c1%3) filter (where c1%3 < 2), c2 f
    Output: (sum((c1 % 3))), (sum(DISTINCT (c1 % 3) ORDER BY (c1 % 3)) FILTER (WHERE ((c1 % 3) < 2))), c2
    Relations: Aggregate on (public.ft1)
    Remote SQL: SELECT sum(("C 1" % 3)), sum(DISTINCT ("C 1" % 3) ORDER BY (("C 1" % 3)) ASC NULLS LAST) FILTER (WHERE (("C 1" % 3) < 2)), c2 FROM "S 1"."T 1" WHERE ((c2 = 6)) GROUP BY 3
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -3057,7 +3057,7 @@ select distinct (select count(*) filter (where t2.c2 = 6 and t2.c1 < 10) from ft
                  ->  Foreign Scan on public.ft1 t1
                        Output: count(*) FILTER (WHERE ((t2.c2 = 6) AND (t2.c1 < 10)))
                        Remote SQL: SELECT NULL FROM "S 1"."T 1" WHERE (("C 1" = 6))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (17 rows)
 
@@ -3086,7 +3086,7 @@ select distinct (select count(t1.c1) filter (where t2.c2 = 6 and t2.c1 < 10) fro
                        Output: (count(t1.c1) FILTER (WHERE ((t2.c2 = 6) AND (t2.c1 < 10))))
                        Relations: Aggregate on (public.ft1 t1)
                        Remote SQL: SELECT count("C 1") FILTER (WHERE (($1::integer = 6) AND ($2::integer < 10))) FROM "S 1"."T 1" WHERE (("C 1" = 6))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (16 rows)
 
@@ -3111,7 +3111,7 @@ select sum(c1) filter (where (c1 / c1) * random() <= 1) from ft1 group by c2 ord
          ->  Foreign Scan on public.ft1
                Output: c1, c2
                Remote SQL: SELECT "C 1", c2 FROM "S 1"."T 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (11 rows)
 
@@ -3128,7 +3128,7 @@ select sum(c2) filter (where c2 in (select c2 from ft1 where c2 < 5)) from ft1;
      ->  Foreign Scan on public.ft1 ft1_1
            Output: ft1_1.c2
            Remote SQL: SELECT c2 FROM "S 1"."T 1" WHERE ((c2 < 5))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (11 rows)
 
@@ -3144,7 +3144,7 @@ select c2, rank('10'::varchar) within group (order by c6), percentile_cont(c2/10
          Output: c2, (rank('10'::character varying) WITHIN GROUP (ORDER BY c6)), (percentile_cont((((c2)::numeric / '10'::numeric))::double precision) WITHIN GROUP (ORDER BY ((c1)::double precision)))
          Relations: Aggregate on (public.ft1)
          Remote SQL: SELECT c2, rank('10'::character varying) WITHIN GROUP (ORDER BY c6 ASC NULLS LAST), percentile_cont((c2 / 10::numeric)) WITHIN GROUP (ORDER BY ("C 1") ASC NULLS LAST) FROM "S 1"."T 1" WHERE ((c2 < 10)) GROUP BY 1 HAVING ((percentile_cont((c2 / 10::numeric)) WITHIN GROUP (ORDER BY ("C 1") ASC NULLS LAST) < 500::double precision))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (9 rows)
 
@@ -3167,7 +3167,7 @@ select c1, rank(c1, c2) within group (order by c1, c2) from ft1 group by c1, c2 
    Output: c1, (rank(c1, c2) WITHIN GROUP (ORDER BY c1, c2)), c2
    Relations: Aggregate on (public.ft1)
    Remote SQL: SELECT "C 1", rank("C 1", c2) WITHIN GROUP (ORDER BY "C 1" ASC NULLS LAST, c2 ASC NULLS LAST), c2 FROM "S 1"."T 1" WHERE (("C 1" = 6)) GROUP BY 1, 3
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -3197,7 +3197,7 @@ select c2, least_agg(c1) from ft1 group by c2 order by c2;
    ->  Foreign Scan on public.ft1
          Output: c2, c1
          Remote SQL: SELECT "C 1", c2 FROM "S 1"."T 1" ORDER BY c2 ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_hashagg = 'off', optimizer = 'off'
 (8 rows)
 
@@ -3217,7 +3217,7 @@ select c2, least_agg(c1) from ft1 where c2 < 100 group by c2 order by c2;
          Output: c2, (least_agg(VARIADIC ARRAY[c1]))
          Relations: Aggregate on (public.ft1)
          Remote SQL: SELECT c2, public.least_agg(VARIADIC ARRAY["C 1"]) FROM "S 1"."T 1" WHERE ((c2 < 100)) GROUP BY 1
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_hashagg = 'off', optimizer = 'off'
 (9 rows)
 
@@ -3251,7 +3251,7 @@ select c2, least_agg(c1) from ft1 group by c2 order by c2;
    ->  Foreign Scan on public.ft1
          Output: c2, c1
          Remote SQL: SELECT "C 1", c2 FROM "S 1"."T 1" ORDER BY c2 ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_hashagg = 'off', optimizer = 'off'
 (8 rows)
 
@@ -3299,7 +3299,7 @@ select array_agg(c1 order by c1 using operator(public.<^)) from ft2 where c2 = 6
    ->  Foreign Scan on public.ft2
          Output: c1, c2
          Remote SQL: SELECT "C 1", c2 FROM "S 1"."T 1" WHERE (("C 1" < 100)) AND ((c2 = 6))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -3314,7 +3314,7 @@ select * from ft2 order by c1 using operator(public.<^);
    ->  Foreign Scan on public.ft2
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -3337,7 +3337,7 @@ select array_agg(c1 order by c1 using operator(public.<^)) from ft2 where c2 = 6
    Output: (array_agg(c1 ORDER BY c1 USING <^ NULLS LAST)), c2
    Relations: Aggregate on (public.ft2)
    Remote SQL: SELECT array_agg("C 1" ORDER BY "C 1" USING OPERATOR(public.<^) NULLS LAST), c2 FROM "S 1"."T 1" WHERE (("C 1" < 100)) AND ((c2 = 6)) GROUP BY 2
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -3355,7 +3355,7 @@ select * from ft2 order by c1 using operator(public.<^);
  Foreign Scan on public.ft2
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" ORDER BY "C 1" USING OPERATOR(public.<^) NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -3378,7 +3378,7 @@ select array_agg(c1 order by c1 using operator(public.<^)) from ft2 where c2 = 6
    ->  Foreign Scan on public.ft2
          Output: c1, c2
          Remote SQL: SELECT "C 1", c2 FROM "S 1"."T 1" WHERE (("C 1" < 100)) AND ((c2 = 6))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -3408,7 +3408,7 @@ select count(t1.c3) from ft2 t1 left join ft2 t2 on (t1.c1 = random() * t2.c2);
                ->  Foreign Scan on public.ft2 t2
                      Output: t2.c2
                      Remote SQL: SELECT c2 FROM "S 1"."T 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (15 rows)
 
@@ -3438,7 +3438,7 @@ select count(*), x.b from ft1, (select c2 a, sum(c1) b from ft1 group by c2) x w
                                  Output: ft1_1.c2, (sum(ft1_1.c1))
                                  Relations: Aggregate on (public.ft1)
                                  Remote SQL: SELECT c2, sum("C 1") FROM "S 1"."T 1" GROUP BY 1
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (23 rows)
 
@@ -3466,7 +3466,7 @@ select avg(t1.c1), sum(t2.c1) from ft4 t1 full join ft5 t2 on (t1.c1 = t2.c1) gr
    Output: (avg(t1.c1)), (sum(t2.c1)), t2.c1
    Relations: Aggregate on ((public.ft4 t1) FULL JOIN (public.ft5 t2))
    Remote SQL: SELECT avg(r1.c1), sum(r2.c1), r2.c1 FROM ("S 1"."T 3" r1 FULL JOIN "S 1"."T 4" r2 ON (((r1.c1 = r2.c1)))) GROUP BY 3 HAVING ((((avg(r1.c1) IS NULL) AND (sum(r2.c1) < 10)) OR (sum(r2.c1) IS NULL))) ORDER BY avg(r1.c1) ASC NULLS LAST, sum(r2.c1) ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -3488,7 +3488,7 @@ select count(*), sum(t1.c1), avg(t2.c1) from (select c1 from ft4 where c1 betwee
    Output: (count(*)), (sum(ft4.c1)), (avg(ft5.c1))
    Relations: Aggregate on ((public.ft4) FULL JOIN (public.ft5))
    Remote SQL: SELECT count(*), sum(s4.c1), avg(s5.c1) FROM ((SELECT c1 FROM "S 1"."T 3" WHERE ((c1 >= 50)) AND ((c1 <= 60))) s4(c1) FULL JOIN (SELECT c1 FROM "S 1"."T 4" WHERE ((c1 >= 50)) AND ((c1 <= 60))) s5(c1) ON (((s4.c1 = s5.c1))))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -3511,7 +3511,7 @@ select sum(c2) * (random() <= 1)::int as sum from ft1 order by 1;
          Output: ((sum(c2)) * ((random() <= '1'::double precision))::integer)
          Relations: Aggregate on (public.ft1)
          Remote SQL: SELECT sum(c2) FROM "S 1"."T 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (9 rows)
 
@@ -3546,7 +3546,7 @@ select c2, sum from "S 1"."T 1" t1, lateral (select sum(t2.c1 + t1."C 1") sum fr
                            Output: (sum((t2.c1 + t1."C 1"))), t2.c1
                            Relations: Aggregate on (public.ft2 t2)
                            Remote SQL: SELECT sum(("C 1" + $1::integer)), "C 1" FROM "S 1"."T 1" GROUP BY 2
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: enable_hashagg = 'off', optimizer = 'off'
 (21 rows)
 
@@ -3593,7 +3593,7 @@ ORDER BY ref_0."C 1";
          ->  Foreign Scan on public.ft2 ref_3
                Output: ref_3.c3
                Remote SQL: SELECT c3 FROM "S 1"."T 1" WHERE ((c3 = '00001'::text))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (22 rows)
 
@@ -3643,7 +3643,7 @@ select sum(q.a), count(q.b) from ft4 left join (select 13, avg(ft1.c1), sum(ft2.
                            Output: 13, (avg(ft1.c1)), NULL::bigint
                            Relations: Aggregate on ((public.ft2) LEFT JOIN (public.ft1))
                            Remote SQL: SELECT 13, avg(r1."C 1"), NULL::bigint FROM ("S 1"."T 1" r2 LEFT JOIN "S 1"."T 1" r1 ON (((r1."C 1" = r2."C 1"))))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (19 rows)
 
@@ -3669,7 +3669,7 @@ select c2, sum(c1) from ft1 where c2 < 3 group by rollup(c2) order by 1 nulls la
          ->  Foreign Scan on public.ft1
                Output: c2, c1
                Remote SQL: SELECT "C 1", c2 FROM "S 1"."T 1" WHERE ((c2 < 3))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (12 rows)
 
@@ -3696,7 +3696,7 @@ select c2, sum(c1) from ft1 where c2 < 3 group by cube(c2) order by 1 nulls last
          ->  Foreign Scan on public.ft1
                Output: c2, c1
                Remote SQL: SELECT "C 1", c2 FROM "S 1"."T 1" WHERE ((c2 < 3))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (12 rows)
 
@@ -3723,7 +3723,7 @@ select c2, c6, sum(c1) from ft1 where c2 < 3 group by grouping sets(c2, c6) orde
          ->  Foreign Scan on public.ft1
                Output: c2, c6, c1
                Remote SQL: SELECT "C 1", c2, c6 FROM "S 1"."T 1" WHERE ((c2 < 3))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (12 rows)
 
@@ -3751,7 +3751,7 @@ select c2, sum(c1), grouping(c2) from ft1 where c2 < 3 group by c2 order by 1 nu
          ->  Foreign Scan on public.ft1
                Output: c2, c1
                Remote SQL: SELECT "C 1", c2 FROM "S 1"."T 1" WHERE ((c2 < 3))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (11 rows)
 
@@ -3778,7 +3778,7 @@ select distinct sum(c1)/1000 s from ft2 where c2 < 6 group by c2 order by 1;
                Output: ((sum(c1) / 1000)), c2
                Relations: Aggregate on (public.ft2)
                Remote SQL: SELECT (sum("C 1") / 1000), c2 FROM "S 1"."T 1" WHERE ((c2 < 6)) GROUP BY 2
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (12 rows)
 
@@ -3807,7 +3807,7 @@ select c2, sum(c2), count(c2) over (partition by c2%2) from ft2 where c2 < 10 gr
                      Output: c2, ((c2 % 2)), (sum(c2))
                      Relations: Aggregate on (public.ft2)
                      Remote SQL: SELECT c2, (c2 % 2), sum(c2) FROM "S 1"."T 1" WHERE ((c2 < 10)) GROUP BY 1
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (15 rows)
 
@@ -3844,7 +3844,7 @@ select c2, array_agg(c2) over (partition by c2%2 order by c2 desc) from ft1 wher
                      Output: c2, ((c2 % 2))
                      Relations: Aggregate on (public.ft1)
                      Remote SQL: SELECT c2, (c2 % 2) FROM "S 1"."T 1" WHERE ((c2 < 10)) GROUP BY 1
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (16 rows)
 
@@ -3881,7 +3881,7 @@ select c2, array_agg(c2) over (partition by c2%2 order by c2 range between curre
                      Output: c2, ((c2 % 2))
                      Relations: Aggregate on (public.ft1)
                      Remote SQL: SELECT c2, (c2 % 2) FROM "S 1"."T 1" WHERE ((c2 < 10)) GROUP BY 1
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (16 rows)
 
@@ -3912,7 +3912,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st1(1, 2);
    Output: t1.c3, t2.c3
    Relations: (public.ft1 t1) INNER JOIN (public.ft2 t2)
    Remote SQL: SELECT r1.c3, r2.c3 FROM ("S 1"."T 1" r1 INNER JOIN "S 1"."T 1" r2 ON (((r2."C 1" = 2)) AND ((r1."C 1" = 1))))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -3948,7 +3948,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st2(10, 20);
                      Output: t2.c3
                      Filter: (date(t2.c4) = '01-17-1970'::date)
                      Remote SQL: SELECT c3, c4 FROM "S 1"."T 1" WHERE (("C 1" > 10))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (17 rows)
 
@@ -3983,7 +3983,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st3(10, 20);
                ->  Foreign Scan on public.ft2 t2
                      Output: t2.c3
                      Remote SQL: SELECT c3 FROM "S 1"."T 1" WHERE (("C 1" > 10)) AND ((date(c5) = '1970-01-17'::date))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (16 rows)
 
@@ -4006,7 +4006,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st4(1);
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -4016,7 +4016,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st4(1);
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -4026,7 +4026,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st4(1);
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -4036,7 +4036,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st4(1);
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -4046,7 +4046,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st4(1);
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -4057,7 +4057,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st4(1);
  Foreign Scan on public.ft1 t1
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = $1::integer))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -4070,7 +4070,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st5('foo', 1);
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Filter: (t1.c8 = 'foo'::user_enum)
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -4081,7 +4081,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st5('foo', 1);
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Filter: (t1.c8 = 'foo'::user_enum)
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -4092,7 +4092,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st5('foo', 1);
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Filter: (t1.c8 = 'foo'::user_enum)
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -4103,7 +4103,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st5('foo', 1);
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Filter: (t1.c8 = 'foo'::user_enum)
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -4114,7 +4114,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st5('foo', 1);
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Filter: (t1.c8 = 'foo'::user_enum)
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = 1))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -4125,7 +4125,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st5('foo', 1);
    Output: c1, c2, c3, c4, c5, c6, c7, c8
    Filter: (t1.c8 = $1)
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = $1::integer))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -4146,7 +4146,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st6;
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE (("C 1" = c2))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -4158,7 +4158,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st7;
    Remote SQL: INSERT INTO "S 1"."T 1"("C 1", c2, c3, c4, c5, c6, c7, c8) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
    ->  Result
          Output: NULL::integer, 1001, 101, 'foo'::text, NULL::timestamp with time zone, NULL::timestamp without time zone, NULL::character varying, 'ft1       '::character(10), NULL::user_enum
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -4173,7 +4173,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st6;
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 0" WHERE (("C 1" = c2))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -4198,7 +4198,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st7;
    Remote SQL: INSERT INTO "S 1"."T 0"("C 1", c2, c3, c4, c5, c6, c7, c8) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
    ->  Result
          Output: NULL::integer, 1001, 101, 'foo'::text, NULL::timestamp with time zone, NULL::timestamp without time zone, NULL::character varying, 'ft1       '::character(10), NULL::user_enum
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -4212,7 +4212,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st8;
    Output: (count(c3))
    Relations: Aggregate on (public.ft1 t1)
    Remote SQL: SELECT count(c3) FROM "S 1"."T 1" WHERE (("C 1" OPERATOR(public.===) c2))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -4226,7 +4226,7 @@ EXPLAIN (VERBOSE, COSTS OFF) EXECUTE st8;
          Output: c3
          Filter: (t1.c1 === t1.c2)
          Remote SQL: SELECT "C 1", c2, c3 FROM "S 1"."T 1"
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -4257,7 +4257,7 @@ SELECT * FROM ft1 t1 WHERE t1.tableoid = 'pg_class'::regclass ORDER BY t1.c1 LIM
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Filter: (t1.tableoid = '1259'::oid)
          Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" ORDER BY "C 1" ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -4274,7 +4274,7 @@ SELECT tableoid::regclass, * FROM ft1 t1 ORDER BY t1.c1 LIMIT 1;
  Foreign Scan on public.ft1 t1
    Output: (tableoid)::regclass, c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" ORDER BY "C 1" ASC NULLS LAST LIMIT 1::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -4294,7 +4294,7 @@ SELECT * FROM ft1 t1 WHERE t1.ctid = '(0,2)' ORDER BY t1.c1;
    ->  Foreign Scan on public.ft1 t1
          Output: c1, c2, c3, c4, c5, c6, c7, c8
          Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8 FROM "S 1"."T 1" WHERE ((ctid = '(0,2)'::tid))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (8 rows)
 
@@ -4313,7 +4313,7 @@ SELECT ctid, * FROM ft1 t1 ORDER BY t1.c1 LIMIT 1;
  Foreign Scan on public.ft1 t1
    Output: ctid, c1, c2, c3, c4, c5, c6, c7, c8
    Remote SQL: SELECT "C 1", c2, c3, c4, c5, c6, c7, c8, ctid FROM "S 1"."T 1" ORDER BY "C 1" ASC NULLS LAST LIMIT 1::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -4443,7 +4443,7 @@ explain (verbose, costs off) select * from ft3 where f1 = 'foo';
  Foreign Scan on public.ft3
    Output: f1, f2, f3
    Remote SQL: SELECT f1, f2, f3 FROM public.loct3 WHERE ((f1 = 'foo'::text))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -4453,7 +4453,7 @@ explain (verbose, costs off) select * from ft3 where f1 COLLATE "C" = 'foo';
  Foreign Scan on public.ft3
    Output: f1, f2, f3
    Remote SQL: SELECT f1, f2, f3 FROM public.loct3 WHERE ((f1 = 'foo'::text))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -4463,7 +4463,7 @@ explain (verbose, costs off) select * from ft3 where f2 = 'foo';
  Foreign Scan on public.ft3
    Output: f1, f2, f3
    Remote SQL: SELECT f1, f2, f3 FROM public.loct3 WHERE ((f2 = 'foo'::text))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -4473,7 +4473,7 @@ explain (verbose, costs off) select * from ft3 where f3 = 'foo';
  Foreign Scan on public.ft3
    Output: f1, f2, f3
    Remote SQL: SELECT f1, f2, f3 FROM public.loct3 WHERE ((f3 = 'foo'::text))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (5 rows)
 
@@ -4497,7 +4497,7 @@ explain (verbose, costs off) select * from ft3 f, loct3 l
                ->  Seq Scan on public.loct3 l
                      Output: l.f1, l.f2, l.f3
                      Filter: (l.f1 = 'foo'::text)
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (18 rows)
 
@@ -4509,7 +4509,7 @@ explain (verbose, costs off) select * from ft3 where f1 COLLATE "POSIX" = 'foo';
    Output: f1, f2, f3
    Filter: ((ft3.f1)::text = 'foo'::text)
    Remote SQL: SELECT f1, f2, f3 FROM public.loct3
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -4520,7 +4520,7 @@ explain (verbose, costs off) select * from ft3 where f1 = 'foo' COLLATE "C";
    Output: f1, f2, f3
    Filter: (ft3.f1 = 'foo'::text COLLATE "C")
    Remote SQL: SELECT f1, f2, f3 FROM public.loct3
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -4531,7 +4531,7 @@ explain (verbose, costs off) select * from ft3 where f2 COLLATE "C" = 'foo';
    Output: f1, f2, f3
    Filter: ((ft3.f2)::text = 'foo'::text)
    Remote SQL: SELECT f1, f2, f3 FROM public.loct3
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -4542,7 +4542,7 @@ explain (verbose, costs off) select * from ft3 where f2 = 'foo' COLLATE "C";
    Output: f1, f2, f3
    Filter: (ft3.f2 = 'foo'::text COLLATE "C")
    Remote SQL: SELECT f1, f2, f3 FROM public.loct3
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -4566,7 +4566,7 @@ explain (verbose, costs off) select * from ft3 f, loct3 l
                ->  Seq Scan on public.loct3 l
                      Output: l.f1, l.f2, l.f3
                      Filter: (l.f1 = 'foo'::text)
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (18 rows)
 
@@ -4585,7 +4585,7 @@ INSERT INTO ft2 (c1,c2,c3) SELECT c1+1000,c2+100, c3 || c3 FROM ft2 LIMIT 20;
          ->  Foreign Scan on public.ft2 ft2_1
                Output: (ft2_1.c1 + 1000), (ft2_1.c2 + 100), (ft2_1.c3 || ft2_1.c3)
                Remote SQL: SELECT "C 1", c2, c3 FROM "S 1"."T 1" LIMIT 20::bigint
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (9 rows)
 
@@ -4638,7 +4638,7 @@ INSERT INTO ft2 (c1,c2,c3) VALUES (1200,999,'foo') RETURNING tableoid::regclass;
    Remote SQL: INSERT INTO "S 1"."T 1"("C 1", c2, c3, c4, c5, c6, c7, c8) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
    ->  Result
          Output: 1200, 999, NULL::integer, 'foo'::text, NULL::timestamp with time zone, NULL::timestamp without time zone, NULL::character varying, 'ft2       '::character(10), NULL::user_enum
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (7 rows)
 
@@ -4836,7 +4836,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT count(*) FROM ft1 WHERE c2 < 0;
    Output: (count(*))
    Relations: Aggregate on (public.ft1)
    Remote SQL: SELECT count(*) FROM "S 1"."T 1" WHERE ((c2 < 0))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: constraint_exclusion = 'off', optimizer = 'off'
 (6 rows)
 
@@ -4854,7 +4854,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT count(*) FROM ft1 WHERE c2 < 0;
    Output: count(*)
    ->  Result
          One-Time Filter: false
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -4883,7 +4883,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT count(*) FROM ft1 WHERE c2 >= 0;
    Output: (count(*))
    Relations: Aggregate on (public.ft1)
    Remote SQL: SELECT count(*) FROM "S 1"."T 1" WHERE ((c2 >= 0))
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: constraint_exclusion = 'off', optimizer = 'off'
 (6 rows)
 
@@ -4902,7 +4902,7 @@ EXPLAIN (VERBOSE, COSTS OFF) SELECT count(*) FROM ft1 WHERE c2 >= 0;
    Output: count(*)
    ->  Result
          One-Time Filter: false
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: optimizer = 'off'
 (6 rows)
 
@@ -4954,7 +4954,7 @@ INSERT INTO rw_view VALUES (0, 5);
    Remote SQL: INSERT INTO public.base_tbl(a, b) VALUES ($1, $2) RETURNING a, b
    ->  Result
          Output: 0, 5
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: constraint_exclusion = 'off', optimizer = 'off'
 (6 rows)
 
@@ -4969,7 +4969,7 @@ INSERT INTO rw_view VALUES (0, 15);
    Remote SQL: INSERT INTO public.base_tbl(a, b) VALUES ($1, $2) RETURNING a, b
    ->  Result
          Output: 0, 15
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: constraint_exclusion = 'off', optimizer = 'off'
 (6 rows)
 
@@ -5036,7 +5036,7 @@ INSERT INTO rw_view VALUES (0, 5);
  Insert on public.parent_tbl
    ->  Result
          Output: 0, 5
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: constraint_exclusion = 'off', optimizer = 'off'
 (5 rows)
 
@@ -5050,7 +5050,7 @@ INSERT INTO rw_view VALUES (0, 15);
  Insert on public.parent_tbl
    ->  Result
          Output: 0, 15
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: constraint_exclusion = 'off', optimizer = 'off'
 (5 rows)
 
@@ -5143,7 +5143,7 @@ insert into grem1 (a) values (1), (2);
    Remote SQL: INSERT INTO public.gloc1(a, b) VALUES ($1, DEFAULT)
    ->  Values Scan on "*VALUES*"
          Output: "*VALUES*".column1, NULL::integer
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: constraint_exclusion = 'off', optimizer = 'off'
 (6 rows)
 
@@ -5730,7 +5730,7 @@ explain (verbose, costs off)
                      ->  Index Only Scan using i_loct1_f1 on public.loct1
                            Output: loct1.f1
                            Index Cond: (loct1.f1 = foo.f1)
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: constraint_exclusion = 'off', enable_hashjoin = 'off', optimizer = 'off'
 (29 rows)
 
@@ -5782,7 +5782,7 @@ explain (verbose, costs off)
                      ->  Index Only Scan using i_loct1_f1 on public.loct1
                            Output: loct1.f1
                            Index Cond: (loct1.f1 = foo.f1)
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: constraint_exclusion = 'off', enable_hashjoin = 'off', optimizer = 'off'
 (29 rows)
 
@@ -6778,7 +6778,7 @@ SELECT t1.a,t2.b,t3.c FROM fprt1 t1 INNER JOIN fprt2 t2 ON (t1.a = t2.b) INNER J
          Relations: ((public.ftprt1_p1 t1) INNER JOIN (public.ftprt2_p1 t2)) INNER JOIN (public.ftprt1_p1 t3)
    ->  Foreign Scan
          Relations: ((public.ftprt1_p2 t1) INNER JOIN (public.ftprt2_p2 t2)) INNER JOIN (public.ftprt1_p2 t3)
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (7 rows)
 
 SELECT t1.a,t2.b,t3.c FROM fprt1 t1 INNER JOIN fprt2 t2 ON (t1.a = t2.b) INNER JOIN fprt1 t3 ON (t2.b = t3.a) WHERE t1.a % 25 =0 ORDER BY 1,2,3;
@@ -6799,7 +6799,7 @@ SELECT t1.a,t2.b,t2.c FROM fprt1 t1 LEFT JOIN (SELECT * FROM fprt2 WHERE a < 10)
    Output: t1.a, ftprt2_p1.b, ftprt2_p1.c
    Relations: (public.ftprt1_p1 t1) LEFT JOIN (public.ftprt2_p1 fprt2)
    Remote SQL: SELECT r5.a, r6.b, r6.c FROM (public.fprt1_p1 r5 LEFT JOIN public.fprt2_p1 r6 ON (((r5.a = r6.b)) AND ((r5.b = r6.a)) AND ((r6.a < 10)))) WHERE ((r5.a < 10)) ORDER BY r5.a ASC NULLS LAST, r6.b ASC NULLS LAST, r6.c ASC NULLS LAST
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: constraint_exclusion = 'off', enable_partitionwise_join = 'on', optimizer = 'off'
 (6 rows)
 
@@ -6829,7 +6829,7 @@ SELECT t1.wr, t2.wr FROM (SELECT t1 wr, a FROM fprt1 t1 WHERE t1.a % 25 = 0) t1 
                ->  Append
                      ->  Foreign Scan on ftprt2_p1 t2
                      ->  Foreign Scan on ftprt2_p2 t2_1
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (12 rows)
 
 SELECT t1.wr, t2.wr FROM (SELECT t1 wr, a FROM fprt1 t1 WHERE t1.a % 25 = 0) t1 FULL JOIN (SELECT t2 wr, b FROM fprt2 t2 WHERE t2.b % 25 = 0) t2 ON (t1.a = t2.b) ORDER BY 1,2;
@@ -6862,7 +6862,7 @@ SELECT t1.a,t1.b FROM fprt1 t1, LATERAL (SELECT t2.a, t2.b FROM fprt2 t2 WHERE t
          Relations: (public.ftprt1_p1 t1) INNER JOIN (public.ftprt2_p1 t2)
    ->  Foreign Scan
          Relations: (public.ftprt1_p2 t1) INNER JOIN (public.ftprt2_p2 t2)
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (7 rows)
 
 SELECT t1.a,t1.b FROM fprt1 t1, LATERAL (SELECT t2.a, t2.b FROM fprt2 t2 WHERE t1.a = t2.b AND t1.b = t2.a) q WHERE t1.a%25 = 0 ORDER BY 1,2;
@@ -6892,7 +6892,7 @@ SELECT t1.a, t1.phv, t2.b, t2.phv FROM (SELECT 't1_phv' phv, * FROM fprt1 WHERE 
                ->  Foreign Scan on ftprt1_p2
                ->  Hash
                      ->  Foreign Scan on ftprt2_p2
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (14 rows)
 
 SELECT t1.a, t1.phv, t2.b, t2.phv FROM (SELECT 't1_phv' phv, * FROM fprt1 WHERE a % 25 = 0) t1 FULL JOIN (SELECT 't2_phv' phv, * FROM fprt2 WHERE b % 25 = 0) t2 ON (t1.a = t2.b) ORDER BY t1.a, t2.b;
@@ -6958,7 +6958,7 @@ SELECT a, sum(b), min(b), count(*) FROM pagg_tab GROUP BY a HAVING avg(b) < 22 O
          ->  Foreign Scan on fpagg_tab_p1
          ->  Foreign Scan on fpagg_tab_p2
          ->  Foreign Scan on fpagg_tab_p3
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (8 rows)
 
 -- Plan with partitionwise aggregates is enabled
@@ -6976,7 +6976,7 @@ SELECT a, sum(b), min(b), count(*) FROM pagg_tab GROUP BY a HAVING avg(b) < 22 O
                Relations: Aggregate on (public.fpagg_tab_p2 pagg_tab)
          ->  Foreign Scan
                Relations: Aggregate on (public.fpagg_tab_p3 pagg_tab)
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (10 rows)
 
 SELECT a, sum(b), min(b), count(*) FROM pagg_tab GROUP BY a HAVING avg(b) < 22 ORDER BY 1;
@@ -7021,7 +7021,7 @@ SELECT a, count(t1) FROM pagg_tab t1 GROUP BY a HAVING avg(b) < 22 ORDER BY 1;
                ->  Foreign Scan on public.fpagg_tab_p3 t1_2
                      Output: t1_2.a, t1_2.*, t1_2.b
                      Remote SQL: SELECT a, b, c FROM public.pagg_tab_p3
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
  Settings: constraint_exclusion = 'off', enable_partitionwise_aggregate = 'on', optimizer = 'off'
 (27 rows)
 
@@ -7055,7 +7055,7 @@ SELECT b, avg(a), max(a), count(*) FROM pagg_tab GROUP BY b HAVING sum(a) < 700 
          ->  Partial GroupAggregate
                Group Key: fpagg_tab_p3.b
                ->  Foreign Scan on fpagg_tab_p3
- Optimizer: Postgres query optimizer
+ Optimizer: Postgres-based planner
 (15 rows)
 
 -- Clean-up
