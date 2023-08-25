@@ -11,6 +11,7 @@
 #include "utils/array.h"
 #include "utils/builtins.h"
 #include "utils/elog.h"
+#include "utils/guc.h"
 #include "utils/timestamp.h"
 #include "utils/date.h"
 #include "utils/datetime.h"
@@ -20,6 +21,14 @@
 #include "timestamp9.h"
 
 PG_MODULE_MAGIC;
+
+/*
+ * Library parameters.
+ */
+bool enable_implicit_cast_ts9ltz_to_tstz;
+bool enable_implicit_cast_ts9ntz_to_ts;
+
+extern void _PG_init(void);
 
 PG_FUNCTION_INFO_V1(timestamp9_in);
 PG_FUNCTION_INFO_V1(timestamp9_out);
@@ -560,7 +569,19 @@ bt_timestamp9_cmp(PG_FUNCTION_ARGS)
 Datum timestamp9_to_timestamptz(PG_FUNCTION_ARGS)
 {
 	timestamp9 ts9 = PG_GETARG_TIMESTAMP9(0);
-	TimestampTz us = timestamp9_to_timestamptz_internal(ts9);
+	bool is_implicit_cast = !(PG_GETARG_BOOL(2));
+	TimestampTz us;
+
+	if (is_implicit_cast && !enable_implicit_cast_ts9ltz_to_tstz)
+	{
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("implicitly cast timestamp9_ltz to timestamptz is not allowed"),
+			 errhint("either set 'timestamp9.enable_implicit_cast_timestamp9_ltz_to_timestamptz' to 'on' or "
+				 "do it explicitly")));
+	}
+
+	us = timestamp9_to_timestamptz_internal(ts9);
 	PG_RETURN_TIMESTAMPTZ(us);
 }
 
@@ -728,4 +749,36 @@ Datum timestamp9_interval_mi(PG_FUNCTION_ARGS)
 			 errmsg("timestamp9 out of range"),
 			 errhint("the result of arithmetic operation is out of range ['1700-01-01 00:00:00.000000000 +0000', '2262-01-01 00:00:00.000000000 +0000')")));
 	PG_RETURN_TIMESTAMP9(new_ts);
+}
+
+static void
+timestamp9_load_params(void)
+{
+	DefineCustomBoolVariable("timestamp9.enable_implicit_cast_timestamp9_ntz_to_timestamp",
+				 "Allow implicitly cast timestamp9_ntz to timestamp.",
+				 NULL,
+				 &enable_implicit_cast_ts9ntz_to_ts,
+				 false,
+				 PGC_USERSET,
+				 0,
+				 NULL, NULL, NULL);
+	DefineCustomBoolVariable("timestamp9.enable_implicit_cast_timestamp9_ltz_to_timestamptz",
+				 "Allow implicitly cast timestamp9_ltz to timestamptz.",
+				 NULL,
+				 &enable_implicit_cast_ts9ltz_to_tstz,
+				 false,
+				 PGC_USERSET,
+				 0,
+				 NULL, NULL, NULL);
+}
+
+/*
+ * Timestamp9 module initialization.
+ */
+void _PG_init(void)
+{
+	/*
+	 * Load library parameters.
+	 */
+	timestamp9_load_params();
 }

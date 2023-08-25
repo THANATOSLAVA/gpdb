@@ -21,12 +21,12 @@ CREATE TYPE timestamp9 (
  STORAGE = plain
 );
 
-CREATE OR REPLACE FUNCTION timestamp9_to_timestamptz(timestamp9) RETURNS timestamptz AS
+CREATE OR REPLACE FUNCTION timestamp9_to_timestamptz(timestamp9, int, boolean) RETURNS timestamptz AS
 '$libdir/timestamp9'
 LANGUAGE c IMMUTABLE STRICT LEAKPROOF;
 
 CREATE CAST (timestamp9 AS timestamptz)
-WITH FUNCTION timestamp9_to_timestamptz(timestamp9) AS ASSIGNMENT;
+WITH FUNCTION timestamp9_to_timestamptz(timestamp9, int, boolean) AS IMPLICIT;
 
 CREATE OR REPLACE FUNCTION timestamptz_to_timestamp9(timestamptz) RETURNS timestamp9 AS
 '$libdir/timestamp9'

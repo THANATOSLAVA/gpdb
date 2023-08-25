@@ -1,5 +1,2 @@
-test: basics
-test: basics_gp
-test: value-range
-test: value-range_gp
-test: distribution_key
+test: basics basics_gp
+test: value-range value-range distribution_key type_casts

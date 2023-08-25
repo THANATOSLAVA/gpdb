@@ -7,7 +7,8 @@ share/
 share/postgresql/
 share/postgresql/extension/
 share/postgresql/extension/timestamp9--1.1.0--1.2.0.sql
-share/postgresql/extension/timestamp9--1.2.0.sql
+share/postgresql/extension/timestamp9--1.2.0--1.3.0.sql
+share/postgresql/extension/timestamp9--1.3.0.sql
 share/postgresql/extension/timestamp9.control
 timestamp9-build-info
 \! cd @CMAKE_CURRENT_BINARY_DIR@/data/tarball_current && ./install_gpdb_component

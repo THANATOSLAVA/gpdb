@@ -61,12 +61,12 @@ LANGUAGE c IMMUTABLE STRICT LEAKPROOF;
 CREATE CAST (timestamptz AS timestamp9_ntz)
 WITH FUNCTION timestamptz_to_timestamp9_ntz(timestamptz) AS IMPLICIT;
 
-CREATE OR REPLACE FUNCTION timestamp9_ntz_to_timestamp(timestamp9_ntz) RETURNS timestamp AS
+CREATE OR REPLACE FUNCTION timestamp9_ntz_to_timestamp(timestamp9_ntz, int, boolean) RETURNS timestamp AS
 '$libdir/timestamp9'
 LANGUAGE c IMMUTABLE STRICT LEAKPROOF;
 
 CREATE CAST (timestamp9_ntz AS timestamp)
-WITH FUNCTION timestamp9_ntz_to_timestamp(timestamp9_ntz) AS ASSIGNMENT;
+WITH FUNCTION timestamp9_ntz_to_timestamp(timestamp9_ntz, int, boolean) AS IMPLICIT;
 
 CREATE OR REPLACE FUNCTION timestamp_to_timestamp9_ntz(timestamp) RETURNS timestamp9_ntz AS
 '$libdir/timestamp9'

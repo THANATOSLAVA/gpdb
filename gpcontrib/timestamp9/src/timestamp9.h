@@ -25,6 +25,12 @@ typedef long long timestamp9;
 /* Range-check a timestamp9 */
 #define IS_VALID_TIMESTAMP9(t) (MIN_TIMESTAMP9 <= (t) && (t) < END_TIMESTAMP9)
 
+/*
+ * Library parameters.
+ */
+extern bool enable_implicit_cast_ts9ntz_to_ts;
+extern bool enable_implicit_cast_ts9ltz_to_tstz;
+
 extern Datum timestamp9_in(PG_FUNCTION_ARGS);
 extern Datum timestamp9_out(PG_FUNCTION_ARGS);
 extern Datum timestamp9_recv(PG_FUNCTION_ARGS);

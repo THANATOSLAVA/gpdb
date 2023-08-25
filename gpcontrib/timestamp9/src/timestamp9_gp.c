@@ -456,7 +456,19 @@ Datum
 timestamp9_ntz_to_timestamp(PG_FUNCTION_ARGS)
 {
 	timestamp9_ntz ts9ntz = PG_GETARG_TIMESTAMP9NTZ(0);
-	Timestamp ts = timestamp9_ntz_to_timestamp_internal(ts9ntz);
+	bool is_implicit_cast = !(PG_GETARG_BOOL(2));
+	Timestamp ts;
+
+	if (is_implicit_cast && !enable_implicit_cast_ts9ntz_to_ts)
+	{
+		ereport(ERROR,
+			(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+			 errmsg("implicitly cast timestamp9_ntz to timestamp is not allowed"),
+			 errhint("either set 'timestamp9.enable_implicit_cast_timestamp9_ntz_to_timestamp' to 'on' or "
+				 "do it explicitly")));
+	}
+
+	ts = timestamp9_ntz_to_timestamp_internal(ts9ntz);
 	PG_RETURN_TIMESTAMP(ts);
 }
 
