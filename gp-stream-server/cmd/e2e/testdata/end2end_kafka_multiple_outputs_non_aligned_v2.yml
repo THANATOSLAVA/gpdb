@@ -27,7 +27,7 @@ KAFKA:
       ERROR_LIMIT: 25
    COMMIT:
       MAX_ROW: 1000
-      MINIMAL_INTERVAL: 5000
+      MINIMAL_INTERVAL: 200
    OUTPUTS:
       - TABLE: tbl_int_int_bigint
         MODE: MERGE

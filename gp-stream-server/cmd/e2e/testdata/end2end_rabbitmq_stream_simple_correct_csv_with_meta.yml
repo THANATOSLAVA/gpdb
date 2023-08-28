@@ -31,4 +31,4 @@ RABBITMQ:
     MAX_ROW: 20
     MINIMAL_INTERVAL: 200
   PROPERTIES:
-    eof.when.idle: 1500
+    eof.when.idle: 500

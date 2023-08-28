@@ -50,8 +50,6 @@ var _ = Describe("Resume Jobs test", func() {
 		Expect(err).To(Succeed())
 		Expect(jc.ForeignSourceKafka).ToNot(BeNil())
 		broker = jc.ForeignSourceKafka.Source.Brokers
-
-		testutil.TruncateTopic(broker, "test1", []int32{0, 1, 2})
 		utils.DropHistoryTables(testdb)
 	})
 
@@ -140,6 +138,7 @@ var _ = Describe("Resume Jobs test", func() {
 
 	It("Resume an running kafka job", func() {
 		testutil.CreateTopic("test1", 1, "127.0.0.1:9092")
+		testutil.TruncateTopic(broker, "test1", []int32{0})
 		testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 		testutil.WriteToTopic([]string{"1"}, broker, "test1", 0, kafka.OffsetBeginning, true)
 
@@ -170,6 +169,7 @@ var _ = Describe("Resume Jobs test", func() {
 
 	It("Remove should also remove the job from store", func() {
 		testutil.CreateTopic("test1", 1, "127.0.0.1:9092")
+		testutil.TruncateTopic(broker, "test1", []int32{0})
 		testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
 
 		// Submit & start a valid kafka job 1
@@ -208,6 +208,7 @@ var _ = Describe("Resume Jobs test", func() {
 
 	It("Corrupted job store should not block gpss", func() {
 		testutil.CreateTopic("test1", 1, "127.0.0.1:9092")
+		testutil.TruncateTopic(broker, "test1", []int32{0})
 		// Submit & start a valid kafka job 1
 		testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_kafka_1(c1 TEXT);")
 		kConf1, err := testutil.ReplaceAndCreateNewFile(baseKafkaConfigPath, "tbl_1_column_text", "tbl_kafka_1")
@@ -257,6 +258,7 @@ var _ = Describe("Resume Jobs test", func() {
 
 	It("Resume multi jobs", func() {
 		testutil.CreateTopic("test1", 1, "127.0.0.1:9092")
+		testutil.TruncateTopic(broker, "test1", []int32{0})
 		jc, err := parse.OmniParseFileToJobConfig(baseFileConfigPath, nil)
 		Expect(err).To(BeNil())
 		Expect(jc.ForeignSourceFile).ToNot(BeNil())
@@ -338,6 +340,7 @@ var _ = Describe("Resume Jobs test", func() {
 
 	It("--clear-job-store", func() {
 		testutil.CreateTopic("test1", 1, "127.0.0.1:9092")
+		testutil.TruncateTopic(broker, "test1", []int32{0})
 
 		// Submit & start a valid kafka job 1
 		testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_kafka_1(c1 TEXT);")

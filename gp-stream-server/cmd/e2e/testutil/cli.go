@@ -12,6 +12,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/onsi/gomega/format"
 	"github.com/pivotal/gp-stream-server/cmd"
@@ -446,6 +447,13 @@ func NewJobID() string {
 
 // GpsscliLoad executes job with load command.
 func GpsscliLoad(ctx context.Context, configFile string) (string, []byte, error) {
+	start := time.Now()
+	defer func() {
+		end := time.Now()
+		if cost := end.Sub(start).Milliseconds(); cost > 2000 {
+			fmt.Printf("[slow event] gpsscli load costs: %dms\n", cost)
+		}
+	}()
 	cmdarg := EmptyFlag()
 	jobid := NewJobID()
 	cmdarg = WithArgument(cmdarg, configFile)

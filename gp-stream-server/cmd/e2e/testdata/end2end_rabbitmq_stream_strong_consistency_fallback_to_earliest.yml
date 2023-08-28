@@ -29,4 +29,4 @@ RABBITMQ:
     MINIMAL_INTERVAL: 200
     CONSISTENCY: strong
   PROPERTIES:
-    eof.when.idle: 1500
+    eof.when.idle: 500

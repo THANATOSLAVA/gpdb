@@ -34,4 +34,4 @@ RABBITMQ:
       - NAME: correlation_id
         EXPRESSION: (meta->>'correlationId')::text
   PROPERTIES:
-    eof.when.idle: 1500
+    eof.when.idle: 500

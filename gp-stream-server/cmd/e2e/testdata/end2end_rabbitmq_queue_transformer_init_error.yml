@@ -36,4 +36,4 @@ RABBITMQ:
       - NAME: c
         EXPRESSION: (value->>'C')::int
   PROPERTIES:
-    eof.when.idle: 1500
+    eof.when.idle: 500

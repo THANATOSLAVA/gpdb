@@ -14,7 +14,6 @@ var _ = Describe("kafka loader end_to_end load data from multiple partitions", f
 	BeforeEach(func() {
 		testhelper.AssertQueryRuns(TestdbConn, "DROP TABLE IF EXISTS tbl_1_column_text;")
 		DropHistoryTables(TestdbConn)
-		TruncateTopic("127.0.0.1:9092", "test", []int32{0, 1, 2})
 	})
 
 	It("create a topic of 3 partitions, write data to all 3 partitions, gpkafkaload can read all data", func() {
@@ -29,6 +28,7 @@ var _ = Describe("kafka loader end_to_end load data from multiple partitions", f
 		config := ParseConfigForTest(configFile)
 
 		source := &config.Source
+		CreateTopic(source.Topic, numPartitions, source.Brokers)
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 		for i := 0; i < numPartitions; i++ {
 			messages := make([]string, numLines)
@@ -52,6 +52,7 @@ var _ = Describe("kafka loader end_to_end load data from multiple partitions", f
 	})
 
 	It("create a topic of 3 partitions, write data to 2 out of the 3 partitions, gpkafkaload can read all data", func() {
+		numPartitions := 3
 		writePartitions := 2
 		//lines per partition
 		numLines := 900
@@ -63,6 +64,7 @@ var _ = Describe("kafka loader end_to_end load data from multiple partitions", f
 		config := ParseConfigForTest(configFile)
 
 		source := &config.Source
+		CreateTopic(source.Topic, numPartitions, source.Brokers)
 		TruncateTopic(source.Brokers, source.Topic, []int32{0, 1, 2})
 		for i := 0; i < writePartitions; i++ {
 			messages := make([]string, numLines)

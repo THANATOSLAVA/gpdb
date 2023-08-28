@@ -2,12 +2,9 @@ package testutil
 
 import (
 	"fmt"
-	"os"
-	"os/exec"
-	"strconv"
-	"strings"
 	"time"
 
+	"github.com/IBM/sarama"
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
@@ -175,122 +172,33 @@ func WriteToTopic(messages []string, brokers string, topic string, partition int
 	WriteToTopicWithKey(messages, keys, brokers, topic, partition, offset, truncate)
 }
 
-// WriteToTopicWithInterval writes kafka messages one by one and sleep for one second each.
-func WriteToTopicWithInterval(messages []string, brokers string, topic string, partition int32, offset kafka.Offset, interval time.Duration) {
-	p, err := kafka.NewProducer(&kafka.ConfigMap{"bootstrap.servers": brokers})
-	if err != nil {
-		panic(fmt.Sprintf("Failed to new producer: %v\n", err))
-	}
-	defer p.Close()
-
-	topicPartition := &kafka.TopicPartition{
-		Topic:     &topic,
-		Partition: partition,
-		Offset:    offset,
-	}
-	for i := 0; i < len(messages); i++ {
-		err = p.Produce(&kafka.Message{
-			TopicPartition: *topicPartition,
-			Value:          []byte(messages[i]),
-			Headers:        nil},
-			nil)
-		if err != nil {
-			panic(fmt.Sprintf("Failed to produce message to kafka %v\n", err))
-		}
-
-		e := <-p.Events()
-		var m *kafka.Message
-		switch event := e.(type) {
-		case *kafka.Message:
-			m = e.(*kafka.Message)
-		case kafka.Error:
-			panic(fmt.Sprintf("%% Error: %v\n", event))
-		default:
-			panic(fmt.Sprintf("%% Unhandled event %T ignored: %v\n", event, event))
-		}
-		if m.TopicPartition.Error != nil {
-			panic(fmt.Sprintf("Delivery failed: %v\n", m.TopicPartition.Error))
-		}
-
-		time.Sleep(interval)
-	}
-
-	p.Flush(2 * 1000)
-}
-
-// KafkaTopicControl contains kafka topic operations
-type KafkaTopicControl struct {
-	zookeeper string
-}
-
-// NewKafkaTopicControl creates KafkaTopicControl
-func NewKafkaTopicControl(zookeeper string) *KafkaTopicControl {
-	_, err := exec.LookPath("kafka-topics")
-	if err != nil {
-		panic(fmt.Sprintf("Cannot find 'kafka-topics': %v", err))
-	}
-
-	control := &KafkaTopicControl{
-		zookeeper: zookeeper,
-	}
-	return control
-}
-
-// Create creates a new topic
-func (ctrl *KafkaTopicControl) Create(topic string, cntPartitions int) {
-	command := exec.Command("kafka-topics", "--create", "--zookeeper", ctrl.zookeeper,
-		"--replication-factor", "1", "--partitions", strconv.Itoa(cntPartitions), "--topic", topic)
-	output, err := command.CombinedOutput()
-	if err != nil {
-		panic(fmt.Sprintf("Cannot create topic '%s': %v", topic, string(output)))
-	}
-}
-
-// Delete deletes a topic
-func (ctrl *KafkaTopicControl) Delete(topic string) {
-	command := exec.Command("kafka-topics", "--delete", "--zookeeper", ctrl.zookeeper, "--topic", topic)
-	output, err := command.CombinedOutput()
-	if err != nil {
-		fmt.Printf("Cannot delete topic '%s': %v\n", topic, string(output))
-	}
-}
-
-func (ctrl *KafkaTopicControl) Exist(topic string) bool {
-	command := exec.Command("kafka-topics", "--list", "--zookeeper", ctrl.zookeeper, "--topic", topic)
-	output, err := command.CombinedOutput()
-	if err != nil {
-		fmt.Printf("Cannot list topic '%s': %v\n", topic, string(output))
-	}
-	return strings.Contains(string(output), topic)
-}
-
-// Alter add partition to topic
-func (ctrl *KafkaTopicControl) Alter(topic string, cntPartitions int) {
-	command := exec.Command("kafka-topics", "--alter", "--zookeeper", ctrl.zookeeper,
-		"--partitions", strconv.Itoa(cntPartitions), "--topic", topic)
-	output, err := command.CombinedOutput()
-	if err != nil {
-		panic(fmt.Sprintf("Cannot alter topic '%s': %v", topic, string(output)))
-	}
-}
-
-// CreateTopic creates a topic and delete old one if exists.
+// CreateTopic creates a topic if it does not exist.
 func CreateTopic(topic string, cntPartitions int, brokers ...string) {
-	var zookeeper string
-
-	if len(brokers) > 0 {
-		zookeeper = strings.Split(brokers[0], ":")[0]
-	} else {
-		zookeeper = "localhost"
+	start := time.Now()
+	defer func() {
+		end := time.Now()
+		if cost := end.Sub(start).Milliseconds(); cost > 200 {
+			fmt.Printf("[slow event] create topic costs: %dms\n", cost)
+		}
+	}()
+	admin, err := sarama.NewClusterAdmin(brokers, nil)
+	if err != nil {
+		panic(err)
 	}
-	zookeeper = zookeeper + ":2181"
+	defer admin.Close()
 
-	ctrl := NewKafkaTopicControl(zookeeper)
-	if ctrl.Exist(topic) {
+	meta, err := admin.DescribeTopics([]string{topic})
+	if err != nil {
+		panic(err)
+	}
+	// topic already exists
+	if meta[0].Err != sarama.ErrUnknownTopicOrPartition {
 		return
 	}
-	ctrl.Create(topic, cntPartitions)
-	time.Sleep(time.Second)
+	detail := &sarama.TopicDetail{NumPartitions: int32(cntPartitions), ReplicationFactor: 1}
+	if err = admin.CreateTopic(topic, detail, false); err != nil {
+		panic(err)
+	}
 }
 
 // KafkaWriteMessages truncates topic and write message to the topic using default partitioner.
@@ -301,31 +209,24 @@ func KafkaWriteMessages(message []string, config *kafkaconfig.ForeignSourceJobCo
 
 // TruncateTopic deletes exist message in the topic.
 func TruncateTopic(brokers string, topic string, partitions []int32) {
-	_, err := exec.LookPath("kafka-delete-records")
+	start := time.Now()
+	defer func() {
+		end := time.Now()
+		if cost := end.Sub(start).Milliseconds(); cost > 200 {
+			fmt.Printf("[slow event] truncate topic costs: %dms\n", cost)
+		}
+	}()
+	admin, err := sarama.NewClusterAdmin([]string{brokers}, nil)
 	if err != nil {
-		panic(fmt.Sprintf("Cannot find 'kafka-delete-records': %v", err))
+		panic(err)
 	}
-
-	parts := []string{}
+	defer admin.Close()
+	partitionOffsets := make(map[int32]int64)
 	for _, p := range partitions {
-		s := fmt.Sprintf(`{"topic": "%s", "partition": %v, "offset": -1}`, topic, p)
-		parts = append(parts, s)
+		partitionOffsets[p] = -1
 	}
-	config := fmt.Sprintf(`{"partitions": [%s], "version":1}`, strings.Join(parts, ","))
-
-	f := fmt.Sprintf("/tmp/%v.json", time.Now().UnixNano())
-	file, err := os.Create(f)
-	if err != nil {
-		panic(fmt.Sprintf("Cannot open file: %s\n", f))
-	}
-	defer os.Remove(f)
-	defer file.Close()
-	_, _ = file.WriteString(config)
-
-	command := exec.Command("kafka-delete-records", "--bootstrap-server", brokers, "--offset-json-file", f)
-	output, err := command.CombinedOutput()
-	if err != nil {
-		panic(fmt.Sprintf("Cannot truncate topic '%s': %v\n", topic, string(output)))
+	if err := admin.DeleteRecords(topic, partitionOffsets); err != nil {
+		panic(err)
 	}
 }
 
@@ -333,7 +234,7 @@ func TruncateTopic(brokers string, topic string, partitions []int32) {
 func GetCommitted(brokers, group, topic string, partitions []int32) []kafka.TopicPartition {
 	topicPartitions := make([]kafka.TopicPartition, 0)
 	// return empty if not highlevel consumer
-	if ConsumerType != string(HighLevelConsumer) {
+	if ConsumerType != HighLevelConsumer {
 		return topicPartitions
 	}
 
