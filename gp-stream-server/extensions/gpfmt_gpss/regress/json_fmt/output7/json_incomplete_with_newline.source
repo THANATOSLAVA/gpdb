@@ -10,7 +10,7 @@ FORMAT 'CUSTOM' (formatter='json_in');
  Column | Type | Collation | Nullable | Default | FDW options 
 --------+------+-----------+----------+---------+-------------
  value  | json |           |          |         | 
-FDW options: (formatter 'json_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/json_incomplete_with_newline.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'json_in', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/json_incomplete_with_newline.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM tbl_ext_json;
 ERROR:  invalid input syntax for type json  (seg0 slice1 10.117.190.124:7000 pid=17030)

@@ -11,7 +11,7 @@ FORMAT 'CUSTOM' (formatter='text_in') SEGMENT REJECT LIMIT 100 PERCENT;
  Column | Type | Collation | Nullable | Default | FDW options 
 --------+------+-----------+----------+---------+-------------
  value  | text |           |          |         | 
-FDW options: (formatter 'text_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/text_one_column_normal.tbl', execute_on 'ALL_SEGMENTS', reject_limit '100', reject_limit_type 'p', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'text_in', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/text_one_column_normal.tbl', execute_on 'ALL_SEGMENTS', reject_limit '100', reject_limit_type 'percentage', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM tbl_one_column_normal_text;
  value 

@@ -15,7 +15,7 @@ FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="1", value_columns=
 --------+---------+-----------+----------+---------+-------------
  c1     | jsonb   |           |          |         | 
  c2     | integer |           |          |         | 
-FDW options: (formatter 'multi_container_in', key_columns '1', value_columns '1', value_delimiter ';', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/kafka_key_json_value_delimited.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'multi_container_in', key_columns '1', value_columns '1', value_delimiter ';', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/kafka_key_json_value_delimited.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM kafka_key_json_value_delimited;
 ERROR:  unpack_delimited: Column mismatch, index:1 >= nColumns:1, more columns than expect  (seg0 slice1 10.117.190.124:7000 pid=1751)
@@ -38,7 +38,7 @@ FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="1", value_columns=
  c2     | smallint |           |          |         | 
  c3     | integer  |           |          |         | 
  c4     | text     |           |          |         | 
-FDW options: (formatter 'multi_container_in', key_columns '1', value_columns '3', value_delimiter ';', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/kafka_key_json_value_delimited.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'multi_container_in', key_columns '1', value_columns '3', value_delimiter ';', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/kafka_key_json_value_delimited.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM kafka_key_json_value_delimited;
      c1     | c2 | c3 | c4 

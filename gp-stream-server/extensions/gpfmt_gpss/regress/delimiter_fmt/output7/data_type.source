@@ -18,7 +18,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="//");
  d2     | double precision |           |          |         | 
  d3     | character(5)     |           |          |         | 
  d4     | date             |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter '//', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/data_type.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter '//', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/data_type.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM data_type;
  d1 |  d2  |  d3   |     d4     
@@ -44,7 +44,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="//");
  d2     | double precision |           |          |         | 
  d3     | character(5)     |           |          |         | 
  d4     | date             |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter '//', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/error_data_type.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter '//', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/error_data_type.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM data_type;
 ERROR:  invalid input syntax for type date: "8/1999"  (seg0 slice1 10.117.190.124:7000 pid=22480)
@@ -69,7 +69,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote=
  d2     | double precision |           |          |         | 
  d3     | character(10)    |           |          |         | 
  d4     | date             |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_data_type.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_data_type.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM multi_line_with_quote_data_type;
  d1 |  d2  |     d3     |     d4     
@@ -99,7 +99,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote=
  d2     | double precision |           |          |         | 
  d3     | character(10)    |           |          |         | 
  d4     | date             |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_data_type.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_data_type.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM multi_line_with_quote_error_data_type;
 ERROR:  invalid input syntax for type date: "8/1999"  (seg0 slice1 10.117.190.124:7000 pid=22480)
@@ -124,7 +124,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", escape
  d2     | double precision |           |          |         | 
  d3     | character(10)    |           |          |         | 
  d4     | date             |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_data_type.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_data_type.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM multi_line_without_quote_data_type;
  d1 |  d2  |     d3     |     d4     
@@ -154,7 +154,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", escape
  d2     | double precision |           |          |         | 
  d3     | character(10)    |           |          |         | 
  d4     | date             |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_data_type.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_data_type.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM multi_line_without_quote_error_data_type;
 ERROR:  invalid input syntax for type date: "8/1999"  (seg0 slice1 10.117.190.124:7000 pid=22480)

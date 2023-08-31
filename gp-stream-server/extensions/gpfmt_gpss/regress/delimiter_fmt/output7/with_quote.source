@@ -16,7 +16,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote=
 --------+------+-----------+----------+---------+-------------
  d1     | text |           |          |         | 
  d2     | text |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/with_quote.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/with_quote.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM with_quote;
    d1    |   d2    

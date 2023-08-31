@@ -11,7 +11,7 @@ LOG ERRORS SEGMENT REJECT LIMIT 4;
  Column | Type  | Collation | Nullable | Default | FDW options 
 --------+-------+-----------+----------+---------+-------------
  value  | jsonb |           |          |         | 
-FDW options: (formatter 'json_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/json_bad_rows.tbl', execute_on 'ALL_SEGMENTS', reject_limit '4', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+FDW options: (formatter 'json_in', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/json_bad_rows.tbl', execute_on 'ALL_SEGMENTS', reject_limit '4', reject_limit_type 'rows', log_errors 'enable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM tbl_ext_json;
 NOTICE:  found 3 data formatting errors (3 or more input rows), rejected related input data

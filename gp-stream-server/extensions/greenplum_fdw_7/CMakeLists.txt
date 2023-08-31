@@ -15,6 +15,7 @@ set_target_properties(greenplum_fdw
     C_STANDARD 99
     LINKER_LANGUAGE "C"
     )
+target_link_libraries(greenplum_fdw ${PG_LIB_DIR}/libpq.so)
 target_include_directories(greenplum_fdw PRIVATE ${PG_INCLUDE_DIR})
 target_include_directories(greenplum_fdw PRIVATE ${dep_INCLUDE_DIR})
 

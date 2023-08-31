@@ -17,7 +17,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;") LOG ERRORS SEGMENT R
 --------+---------+-----------+----------+---------+-------------
  d1     | integer |           |          |         | 
  d2     | text    |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';;;', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '3', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';;;', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '3', reject_limit_type 'rows', log_errors 'enable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM multi_delimiter;
 ERROR:  segment reject limit reached, aborting operation  (seg0 slice1 10.117.190.124:7000 pid=22457)
@@ -41,7 +41,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;") LOG ERRORS SEGMENT R
 --------+---------+-----------+----------+---------+-------------
  d1     | integer |           |          |         | 
  d2     | text    |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';;;', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '5', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';;;', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '5', reject_limit_type 'rows', log_errors 'enable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM multi_delimiter;
 NOTICE:  found 4 data formatting errors (4 or more input rows), rejected related input data
@@ -68,7 +68,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;", eol_prefix="***", qu
 --------+---------+-----------+----------+---------+-------------
  d1     | integer |           |          |         | 
  d2     | text    |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';;;', eol_prefix '***', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '3', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';;;', eol_prefix '***', quote '&', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '3', reject_limit_type 'rows', log_errors 'enable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM error_limit;
 ERROR:  segment reject limit reached, aborting operation  (seg0 slice1 10.117.190.124:7000 pid=22457)
@@ -92,7 +92,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;", eol_prefix="***", qu
 --------+---------+-----------+----------+---------+-------------
  d1     | integer |           |          |         | 
  d2     | text    |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';;;', eol_prefix '***', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '5', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';;;', eol_prefix '***', quote '&', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '5', reject_limit_type 'rows', log_errors 'enable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM error_limit;
 NOTICE:  found 4 data formatting errors (4 or more input rows), rejected related input data
@@ -118,7 +118,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;", eol_prefix="***", es
 --------+---------+-----------+----------+---------+-------------
  d1     | integer |           |          |         | 
  d2     | text    |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';;;', eol_prefix '***', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '3', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';;;', eol_prefix '***', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '3', reject_limit_type 'rows', log_errors 'enable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM error_limit;
 ERROR:  segment reject limit reached, aborting operation  (seg0 slice1 10.117.190.124:7000 pid=22457)
@@ -142,7 +142,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";;;", eol_prefix="***", es
 --------+---------+-----------+----------+---------+-------------
  d1     | integer |           |          |         | 
  d2     | text    |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';;;', eol_prefix '***', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '5', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';;;', eol_prefix '***', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_limit.tbl', execute_on 'ALL_SEGMENTS', reject_limit '5', reject_limit_type 'rows', log_errors 'enable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM error_limit;
 NOTICE:  found 4 data formatting errors (4 or more input rows), rejected related input data

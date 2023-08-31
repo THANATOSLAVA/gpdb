@@ -12,7 +12,7 @@ FORMAT 'CUSTOM' (formatter='avro_in',
  Column | Type | Collation | Nullable | Default | FDW options 
 --------+------+-----------+----------+---------+-------------
  value  | json |           |          |         | 
-FDW options: (formatter 'avro_in', schema_json_path '@abs_srcdir@/data/avro_two_records_ss.tbl.avsc', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/avro_early_eof_ss.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'avro_in', schema_json_path '@abs_srcdir@/data/avro_two_records_ss.tbl.avsc', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/avro_early_eof_ss.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT COUNT(*) FROM tbl_ext_avro_ss;
 WARNING:  unexpected end of file  (seg0 slice1 10.117.190.124:7000 pid=19667)

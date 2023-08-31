@@ -12,7 +12,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
               Foreign table "public.zero_column"
  Column | Type | Collation | Nullable | Default | FDW options 
 --------+------+-----------+----------+---------+-------------
-FDW options: (formatter 'delimited_in', delimiter 'xx', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/empty_column.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter 'xx', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/empty_column.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM zero_column;
 --
@@ -31,7 +31,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
               Foreign table "public.zero_column"
  Column | Type | Collation | Nullable | Default | FDW options 
 --------+------+-----------+----------+---------+-------------
-FDW options: (formatter 'delimited_in', delimiter 'xx', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/one_column.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter 'xx', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/one_column.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM zero_column;
 ERROR:  unpack_delimited: Column mismatch, index:0 >= nColumns:0, more columns than expect  (seg0 slice1 10.117.190.124:7000 pid=22320)
@@ -49,7 +49,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
               Foreign table "public.zero_column"
  Column | Type | Collation | Nullable | Default | FDW options 
 --------+------+-----------+----------+---------+-------------
-FDW options: (formatter 'delimited_in', delimiter 'xx', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/error_magic_number.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter 'xx', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/error_magic_number.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM zero_column;
 ERROR:  Not a valid delimiter message  (seg0 slice1 10.117.190.124:7000 pid=22320)
@@ -68,7 +68,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote=
               Foreign table "public.zero_column"
  Column | Type | Collation | Nullable | Default | FDW options 
 --------+------+-----------+----------+---------+-------------
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_empty_column.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_empty_column.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM zero_column;
 ERROR:  unpack_delimited: missing quote in row head or tail  (seg0 slice1 10.117.190.124:7000 pid=22320)
@@ -87,7 +87,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote=
               Foreign table "public.zero_column"
  Column | Type | Collation | Nullable | Default | FDW options 
 --------+------+-----------+----------+---------+-------------
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_one_column.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_one_column.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM zero_column;
 ERROR:  unpack_delimited: Column mismatch, index:0 >= nColumns:0, more columns than expect  (seg0 slice1 10.117.190.124:7000 pid=22320)
@@ -106,7 +106,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote=
               Foreign table "public.zero_column"
  Column | Type | Collation | Nullable | Default | FDW options 
 --------+------+-----------+----------+---------+-------------
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_magic_number.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_error_magic_number.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM zero_column;
 ERROR:  Not a valid delimiter message  (seg0 slice1 10.117.190.124:7000 pid=22320)
@@ -125,7 +125,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", escape
               Foreign table "public.zero_column"
  Column | Type | Collation | Nullable | Default | FDW options 
 --------+------+-----------+----------+---------+-------------
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_empty_column.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_empty_column.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM zero_column;
 --
@@ -145,7 +145,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", escape
               Foreign table "public.zero_column"
  Column | Type | Collation | Nullable | Default | FDW options 
 --------+------+-----------+----------+---------+-------------
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_one_column.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_one_column.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM zero_column;
 ERROR:  unpack_delimited: Column mismatch, index:0 >= nColumns:0, more columns than expect  (seg0 slice1 10.117.190.124:7000 pid=22320)
@@ -164,7 +164,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", escape
               Foreign table "public.zero_column"
  Column | Type | Collation | Nullable | Default | FDW options 
 --------+------+-----------+----------+---------+-------------
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_magic_number.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_error_magic_number.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM zero_column;
 ERROR:  Not a valid delimiter message  (seg0 slice1 10.117.190.124:7000 pid=22320)

@@ -10,7 +10,7 @@ FORMAT 'CUSTOM' (formatter='json_in');
  Column | Type  | Collation | Nullable | Default | FDW options 
 --------+-------+-----------+----------+---------+-------------
  value  | jsonb |           |          |         | 
-FDW options: (formatter 'json_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/json_unicode_row.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'json_in', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/json_unicode_row.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM tbl_ext_json;
             value            
@@ -31,7 +31,7 @@ Foreign table "public.tbl_ext_json_with_incompatible_encoding"
  Column | Type  | Collation | Nullable | Default | FDW options 
 --------+-------+-----------+----------+---------+-------------
  value  | jsonb |           |          |         | 
-FDW options: (formatter 'json_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/json_unicode_row.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+FDW options: (formatter 'json_in', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/json_unicode_row.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'GBK', is_writable 'false')
 
 SELECT * FROM tbl_ext_json_with_incompatible_encoding;
 ERROR:  character with byte sequence 0xa2 0x98 in encoding "GBK" has no equivalent in encoding "UTF8"
@@ -49,7 +49,7 @@ ENCODING='GBK';
  Column | Type  | Collation | Nullable | Default | FDW options 
 --------+-------+-----------+----------+---------+-------------
  value  | jsonb |           |          |         | 
-FDW options: (formatter 'json_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/json_gbk_row.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+FDW options: (formatter 'json_in', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/json_gbk_row.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'GBK', is_writable 'false')
 
 SELECT * FROM tbl_ext_json_with_gbk;
             value            

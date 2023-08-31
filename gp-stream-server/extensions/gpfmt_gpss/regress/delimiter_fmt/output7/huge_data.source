@@ -18,7 +18,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=",./");
  d1     | smallint |           |          |         | 
  d2     | boolean  |           |          |         | 
  d3     | text     |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ',./', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/huge_data.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ',./', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/huge_data.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT count(*) FROM huge_data;
   count  
@@ -44,7 +44,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote=
  d1     | smallint |           |          |         | 
  d2     | boolean  |           |          |         | 
  d3     | text     |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_huge_data.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_huge_data.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT count(*) FROM huge_data;
  count  
@@ -70,7 +70,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*");
  d1     | smallint |           |          |         | 
  d2     | boolean  |           |          |         | 
  d3     | text     |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_huge_data.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_huge_data.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT count(*) FROM huge_data;
  count  

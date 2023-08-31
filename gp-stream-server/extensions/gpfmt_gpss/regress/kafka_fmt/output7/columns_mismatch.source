@@ -11,7 +11,7 @@ FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="1", value_columns=
  Column | Type | Collation | Nullable | Default | FDW options 
 --------+------+-----------+----------+---------+-------------
  c1     | json |           |          |         | 
-FDW options: (formatter 'multi_container_in', key_columns '1', value_columns '1', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/columns_mismatch.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'multi_container_in', key_columns '1', value_columns '1', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/columns_mismatch.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT count(*) FROM columns_mismatch;
 ERROR:  Incorrect key_columns or value_columns (gpfmt_multi_container.c:149)  (seg0 slice1 172.17.0.7:25432 pid=6795) (gpfmt_multi_container.c:149)

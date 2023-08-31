@@ -11,7 +11,7 @@ FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="a");
  Column | Type | Collation | Nullable | Default | FDW options 
 --------+------+-----------+----------+---------+-------------
  c1     | json |           |          |         | 
-FDW options: (formatter 'multi_container_in', key_columns 'a', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/invalid_columns_value.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'multi_container_in', key_columns 'a', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/invalid_columns_value.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT count(*) FROM invalid_columns_value;
 ERROR:  Invalid value for key_columns: a (gpfmt_multi_container.c:150)  (seg0 slice1 127.0.0.1:57000 pid=959755) (gpfmt_multi_container.c:150)

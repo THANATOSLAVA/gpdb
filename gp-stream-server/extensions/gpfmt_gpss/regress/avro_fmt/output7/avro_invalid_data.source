@@ -10,7 +10,7 @@ FORMAT 'CUSTOM' (formatter='avro_in');
  Column | Type | Collation | Nullable | Default | FDW options 
 --------+------+-----------+----------+---------+-------------
  value  | json |           |          |         | 
-FDW options: (formatter 'avro_in', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/avro_invalid_data.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'avro_in', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/avro_invalid_data.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT COUNT(*) FROM tbl_ext_avro;
 ERROR:  Failed to create avro reader: Incorrect Avro container file magic number  (seg0 slice1 10.117.190.124:7000 pid=18357)

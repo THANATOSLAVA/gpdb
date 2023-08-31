@@ -11,7 +11,7 @@ FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="1");
  Column | Type | Collation | Nullable | Default | FDW options 
 --------+------+-----------+----------+---------+-------------
  c1     | json |           |          |         | 
-FDW options: (formatter 'multi_container_in', key_columns '1', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/invalid_kafka_message.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'multi_container_in', key_columns '1', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/invalid_kafka_message.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT count(*) FROM invalid_kafka_message;
 ERROR:  Not a valid multi container message  (seg0 slice1 10.254.0.66:15434 pid=17513)

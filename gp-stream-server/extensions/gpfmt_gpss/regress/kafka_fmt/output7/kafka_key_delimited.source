@@ -13,7 +13,7 @@ FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="3", key_delimiter=
  d1     | smallint |           |          |         | 
  d2     | integer  |           |          |         | 
  d3     | text     |           |          |         | 
-FDW options: (formatter 'multi_container_in', key_columns '3', key_delimiter ';', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/kafka_key_delimited.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'multi_container_in', key_columns '3', key_delimiter ';', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/kafka_key_delimited.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM kafka_key_delimited;
  d1 | d2 | d3 

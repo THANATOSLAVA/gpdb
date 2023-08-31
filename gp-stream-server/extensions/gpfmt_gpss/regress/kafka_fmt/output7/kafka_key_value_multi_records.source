@@ -12,7 +12,7 @@ FORMAT 'CUSTOM' (formatter='multi_container_in', key_columns="1", value_columns=
 --------+------+-----------+----------+---------+-------------
  c1     | json |           |          |         | 
  c2     | json |           |          |         | 
-FDW options: (formatter 'multi_container_in', key_columns '1', value_columns '1', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/kafka_key_value_multi_records.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'multi_container_in', key_columns '1', value_columns '1', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/kafka_key_value_multi_records.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT count(*) FROM kafka_key_value_multi_records;
  count 
@@ -35,7 +35,7 @@ Foreign table "public.kafka_key_value_multi_records_with_gbk"
 --------+------+-----------+----------+---------+-------------
  c1     | json |           |          |         | 
  c2     | json |           |          |         | 
-FDW options: (formatter 'multi_container_in', key_columns '1', value_columns '1', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/kafka_key_value_multi_records_with_GBK.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+FDW options: (formatter 'multi_container_in', key_columns '1', value_columns '1', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/kafka_key_value_multi_records_with_GBK.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'GBK', is_writable 'false')
 
 SELECT count(*) FROM kafka_key_value_multi_records_with_GBK;
  count 
@@ -58,7 +58,7 @@ Foreign table "public.kafka_key_value_multi_records_with_compatible_encoding"
 --------+------+-----------+----------+---------+-------------
  c1     | json |           |          |         | 
  c2     | json |           |          |         | 
-FDW options: (formatter 'multi_container_in', key_columns '1', value_columns '1', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/kafka_key_value_multi_records.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '37', is_writable 'false')
+FDW options: (formatter 'multi_container_in', key_columns '1', value_columns '1', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/kafka_key_value_multi_records.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'GBK', is_writable 'false')
 
 SELECT count(*) FROM kafka_key_value_multi_records_with_compatible_encoding;
  count 

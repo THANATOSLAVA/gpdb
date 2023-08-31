@@ -17,7 +17,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
  d1     | smallint     |           |          |         | 
  d2     | text         |           |          |         | 
  d3     | character(1) |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter 'xx', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/all_null_columns.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter 'xx', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/all_null_columns.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT count(*) FROM null_columns;
  count 
@@ -42,7 +42,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
  d1     | smallint     |           |          |         | 
  d2     | text         |           |          |         | 
  d3     | character(1) |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter 'xx', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/partial_null_columns.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter 'xx', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/partial_null_columns.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM null_columns;
  d1 | d2 | d3 
@@ -70,7 +70,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote=
  d1     | text |           |          |         | 
  d2     | text |           |          |         | 
  d3     | text |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_all_null_columns.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_all_null_columns.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT count(*) FROM null_columns;
  count 
@@ -96,7 +96,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote=
  d1     | text |           |          |         | 
  d2     | text |           |          |         | 
  d3     | text |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_partial_null_columns.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_partial_null_columns.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM null_columns;
    d1    |   d2    |   d3    
@@ -124,7 +124,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", escape
  d1     | text |           |          |         | 
  d2     | text |           |          |         | 
  d3     | text |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_all_null_columns.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_all_null_columns.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT count(*) FROM null_columns;
  count 
@@ -150,7 +150,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", escape
  d1     | text |           |          |         | 
  d2     | text |           |          |         | 
  d3     | text |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_partial_null_columns.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_partial_null_columns.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM null_columns;
    d1   |   d2   |   d3   

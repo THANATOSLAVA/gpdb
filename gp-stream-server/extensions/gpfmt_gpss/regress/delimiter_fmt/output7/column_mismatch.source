@@ -17,7 +17,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
 --------+----------+-----------+----------+---------+-------------
  d1     | smallint |           |          |         | 
  d2     | integer  |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter 'xx', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter 'xx', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM column_less;
 ERROR:  unpack_delimited: Column mismatch, index:2 >= nColumns:2, more columns than expect  (seg0 slice1 10.117.190.124:7000 pid=22357)
@@ -43,7 +43,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
  d3     | bigint   |           |          |         | 
  d4     | bigint   |           |          |         | 
  d5     | integer  |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter 'xx', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter 'xx', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/tbl_ext_delimiter.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM column_more;
 ERROR:  unpack_delimited: Column mismatch, index:3 < nColumns:5, less columns than expect  (seg0 slice1 10.117.190.124:7000 pid=22357)
@@ -67,7 +67,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="xx");
  d3     | bigint   |           |          |         | 
  d4     | bigint   |           |          |         | 
  d5     | integer  |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter 'xx', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/empty_column.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter 'xx', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/empty_column.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM column_more;
 ERROR:  unpack_delimited: Column mismatch, index:0 < nColumns:5, less columns than expect  (seg0 slice1 10.117.190.124:7000 pid=22357)
@@ -90,7 +90,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote=
 --------+----------+-----------+----------+---------+-------------
  d1     | smallint |           |          |         | 
  d2     | integer  |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_column_mismatch.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_column_mismatch.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM column_less;
 ERROR:  unpack_delimited: Column mismatch, index:2 >= nColumns:2, more columns than expect  (seg0 slice1 10.117.190.124:7000 pid=22357)
@@ -116,7 +116,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote=
  d3     | bigint   |           |          |         | 
  d4     | bigint   |           |          |         | 
  d5     | integer  |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_column_mismatch.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_with_quote_column_mismatch.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM column_more;
 ERROR:  unpack_delimited: Column mismatch, index:3 < nColumns:5, less columns than expect  (seg0 slice1 10.117.190.124:7000 pid=22357)
@@ -142,7 +142,7 @@ LOG ERRORS SEGMENT REJECT LIMIT 40;
  d3     | bigint   |           |          |         | 
  d4     | bigint   |           |          |         | 
  d5     | integer  |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/empty_column.tbl', execute_on 'ALL_SEGMENTS', reject_limit '40', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', quote '&', escape '|', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/empty_column.tbl', execute_on 'ALL_SEGMENTS', reject_limit '40', reject_limit_type 'rows', log_errors 'enable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM column_more;
 NOTICE:  found 2 data formatting errors (2 or more input rows), rejected related input data
@@ -175,7 +175,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*");
 --------+----------+-----------+----------+---------+-------------
  d1     | smallint |           |          |         | 
  d2     | integer  |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_column_mismatch.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_column_mismatch.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM column_less;
 ERROR:  unpack_delimited: Column mismatch, index:2 >= nColumns:2, more columns than expect  (seg0 slice1 10.117.190.124:7000 pid=22357)
@@ -201,7 +201,7 @@ FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*");
  d3     | bigint   |           |          |         | 
  d4     | bigint   |           |          |         | 
  d5     | integer  |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_column_mismatch.tbl', execute_on 'ALL_SEGMENTS', log_errors 'f', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/multi_line_without_quote_column_mismatch.tbl', execute_on 'ALL_SEGMENTS', log_errors 'disable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM column_more;
 ERROR:  unpack_delimited: Column mismatch, index:3 < nColumns:5, less columns than expect  (seg0 slice1 10.117.190.124:7000 pid=22357)
@@ -227,7 +227,7 @@ LOG ERRORS SEGMENT REJECT LIMIT 40;
  d3     | bigint   |           |          |         | 
  d4     | bigint   |           |          |         | 
  d5     | integer  |           |          |         | 
-FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', format 'custom', format_type 'b', location_uris 'file://@hostname@@abs_srcdir@/data/empty_column.tbl', execute_on 'ALL_SEGMENTS', reject_limit '40', reject_limit_type 'r', log_errors 't', encoding '6', is_writable 'false')
+FDW options: (formatter 'delimited_in', delimiter ';', eol_prefix '*', format 'custom', location_uris 'file://@hostname@@abs_srcdir@/data/empty_column.tbl', execute_on 'ALL_SEGMENTS', reject_limit '40', reject_limit_type 'rows', log_errors 'enable', encoding 'UTF8', is_writable 'false')
 
 SELECT * FROM column_more;
 NOTICE:  found 2 data formatting errors (2 or more input rows), rejected related input data
