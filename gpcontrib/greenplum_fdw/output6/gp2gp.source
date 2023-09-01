@@ -1119,7 +1119,8 @@ FETCH c;
 (1 row)
 
 SAVEPOINT s;
-SELECT * FROM ft1 WHERE 1 / (c1 - 1) > 0;
+ALTER FOREIGN TABLE ft2 OPTIONS (mpp_execute 'master');
+SELECT * FROM ft2 WHERE 1 / (c1 - 1) > 0;
 ERROR:  division by zero
 CONTEXT:  Remote SQL command: SELECT c1, c2, c3, c4, c5, c6, c7, c8 FROM public.t1 WHERE (((1 / (c1 - 1)) > 0))
 ROLLBACK TO s;
