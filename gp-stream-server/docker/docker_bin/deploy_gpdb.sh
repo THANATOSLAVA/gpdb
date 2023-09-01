@@ -8,13 +8,14 @@
 
 set -ex
 
-GPDB_BIN_TMP_DIR=/home/gpadmin/gpdb_bin_tmp
-GPDB_BIN_DIR=/home/gpadmin/gpdb_bin
+GPDB_BIN_TMP_DIR=${GPDB_BIN_TMP_DIR-"/home/gpadmin/gpdb_bin_tmp"}
+GPDB_BIN_DIR=${GPDB_BIN_DIR-"/home/gpadmin/gpdb_bin"}
 COORDINATOR_DATA_DIRECTORY=${MASTER_DATA_DIRECTORY}
 
-SEGMENT_BASE_DIRS=" "
-SEGMENT_PER_HOST=3
-PGPORT=15432
+SEGMENT_BASE_DIRS=${SEGMENT_BASE_DIRS-" "}
+SEGMENT_PER_HOST=${SEGMENT_PER_HOST-3}
+PGPORT=${PGPORT-15432}
+PORT_BASE=${PORT_BASE-6000}
 
 _setup_ssh() {
     mkdir -p "${HOME}/.ssh"
@@ -178,8 +179,6 @@ echo "Copying gpdb to '${GPDB_PREFIX}'..."
 sudo mv "${GPDB_BIN_TMP_DIR}"/* "${GPDB_PREFIX}"
 rm -rd "${GPDB_BIN_TMP_DIR}"
 
-GPDB_VERSION=$(grep GP_MAJOR /usr/local/greenplum-db-devel/include/pg_config.h | awk '{print $3;}' | tr -d \")
-
 sudo chown -R gpadmin ${GPDB_PREFIX}
 
 # Source the greenplum_path.sh to get the $GPHOME
@@ -190,6 +189,7 @@ if [ "${GPDB_PREFIX}" != "${GPHOME}" ]; then
     exit 1
 fi
 echo "The '\$GPHOME' is ${GPHOME}."
+GPDB_VERSION=$(grep GP_MAJOR "${GPHOME}"/include/pg_config.h | awk '{print $3;}' | tr -d \")
 
 # Centos6 & gpdb are stupid enough to not find the right python so file
 if [ -e "/etc/centos-release" ] && grep "CentOS release 6" "/etc/centos-release"; then
@@ -218,7 +218,7 @@ cat > init_config <<-EOF
 ARRAY_NAME="Greenplum Data Platform"
 declare -a DATA_DIRECTORY=($SEGMENT_BASE_DIRS)
 SEG_PREFIX=gpseg
-PORT_BASE=6000
+PORT_BASE=${PORT_BASE}
 MASTER_HOSTNAME=$(hostname)
 MASTER_PORT=${PGPORT}
 MASTER_DIRECTORY=$MASTER_BASE_DIR

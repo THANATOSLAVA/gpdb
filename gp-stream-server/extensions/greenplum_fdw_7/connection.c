@@ -27,7 +27,8 @@
 #include "utils/memutils.h"
 #include "utils/syscache.h"
 #include <sys/param.h>			/* for MAXHOSTNAMELEN */
-
+#include "commands/defrem.h"
+#include "utils/builtins.h"
 
 /*
  * Connection cache hash table entry

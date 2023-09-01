@@ -29,3 +29,8 @@ fly -t dev2 set-pipeline -p gpss_pr -c concourse/pipelines/pr.yml -v gpss-git-br
 ```
 fly -t dev2 set-pipeline -p gpss_release_<x.x> -c concourse/pipelines/release.yml -v gpss-rel=<x.x>
 ```
+## Gp2Gp Cross Version Pipeline
+
+```
+fly -t dev2 set-pipeline -p gp2gp_cross_version -c gp2gp_cross_version.yml -v gpss-git-branch=develop
+```
