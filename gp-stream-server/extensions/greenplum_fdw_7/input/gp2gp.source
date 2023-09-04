@@ -332,7 +332,7 @@ ERROR OUT;          -- ERROR
 ROLLBACK TO s;
 FETCH c;
 SAVEPOINT s;
-ALTER FOREIGN TABLE ft2 OPTIONS (mpp_execute 'master');
+ALTER FOREIGN TABLE ft2 OPTIONS (mpp_execute 'coordinator');
 SELECT * FROM ft2 WHERE 1 / (c1 - 1) > 0;
 ROLLBACK TO s;
 FETCH c;
