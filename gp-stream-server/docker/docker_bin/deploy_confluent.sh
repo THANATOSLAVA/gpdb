@@ -98,6 +98,12 @@ function _start_confluent() {
     echo "sasl.enabled.mechanisms=GSSAPI" >>  etc/kafka/server.properties
     echo "sasl.kerberos.service.name=kafka" >>  etc/kafka/server.properties
     export KAFKA_OPTS='-Djava.security.krb5.conf=/etc/krb5.conf -Djava.security.auth.login.config=/etc/kafka/kafka_server_jaas.conf'
+
+    # uncomment the following 3 lines if you need to address kafka broker problems
+    # sed -i "s@log4j.logger.kafka.request.logger=WARN, requestAppender@log4j.logger.kafka.request.logger=TRACE, requestAppender@g" etc/kafka/log4j.properties
+    # sed -i "s@log4j.logger.kafka=INFO@log4j.logger.kafka=TRACE@g" etc/kafka/log4j.properties
+    # sed -i "s@log4j.logger.org.apache.kafka=INFO@log4j.logger.org.apache.kafka=TRACE@g" etc/kafka/log4j.properties
+
     bin/kafka-server-start -daemon etc/kafka/server.properties
 
     # wait kafka start success

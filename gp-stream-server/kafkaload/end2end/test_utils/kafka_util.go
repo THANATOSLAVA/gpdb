@@ -127,7 +127,10 @@ func CreateTopic(topic string, cntPartitions int, brokers ...string) {
 			fmt.Printf("[slow event] create topic costs: %dms\n", cost)
 		}
 	}()
-	admin, err := sarama.NewClusterAdmin(brokers, nil)
+	saramaConfig := sarama.NewConfig()
+	saramaConfig.Version = sarama.V2_0_1_0
+	saramaConfig.Admin.Timeout = 20 * time.Second
+	admin, err := sarama.NewClusterAdmin(brokers, saramaConfig)
 	if err != nil {
 		panic(err)
 	}
@@ -142,7 +145,7 @@ func CreateTopic(topic string, cntPartitions int, brokers ...string) {
 		return
 	}
 	detail := &sarama.TopicDetail{NumPartitions: int32(cntPartitions), ReplicationFactor: 1}
-	if err = admin.CreateTopic(topic, detail, false); err != nil {
+	if err = admin.CreateTopic(topic, detail, false); err != nil && err != sarama.ErrTopicAlreadyExists {
 		panic(err)
 	}
 }
@@ -158,11 +161,14 @@ func TruncateTopic(brokers string, topic string, partitions []int32) {
 	start := time.Now()
 	defer func() {
 		end := time.Now()
-		if cost := end.Sub(start).Milliseconds(); cost > 200 {
+		if cost := end.Sub(start).Milliseconds(); cost > 1000 {
 			fmt.Printf("[slow event] truncate topic costs: %dms\n", cost)
 		}
 	}()
-	admin, err := sarama.NewClusterAdmin([]string{brokers}, nil)
+	saramaConfig := sarama.NewConfig()
+	saramaConfig.Version = sarama.V2_0_1_0
+	saramaConfig.Admin.Timeout = 60 * time.Second
+	admin, err := sarama.NewClusterAdmin([]string{brokers}, saramaConfig)
 	if err != nil {
 		panic(err)
 	}
