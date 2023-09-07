@@ -117,6 +117,8 @@ function _start_confluent() {
     # Start registry service
     sed "s@GPSS_SRC_PATH@${GPSS_SRC_PATH}@g" ${GPSS_SRC_PATH}/docker/cfg/schema-registry-https.properties > /tmp/schema-registry-https.properties
     sed "s@GPSS_SRC_PATH@${GPSS_SRC_PATH}@g" ${GPSS_SRC_PATH}/docker/cfg/schema-registry-https-client-auth.properties > /tmp/schema-registry-https-client-auth.properties
+
+    sleep 8
     # on 8081
     bin/schema-registry-start -daemon ${GPSS_SRC_PATH}/docker/cfg/schema-registry-http.properties
     # Sleep is necessary. Otherwise the registry fails to start
@@ -126,7 +128,6 @@ function _start_confluent() {
     sleep 8
     # on 8083
     bin/schema-registry-start -daemon /tmp/schema-registry-https-client-auth.properties
-    sleep 8
 }
 
 tmp=$(jps | grep SchemaRegistryMain || true)

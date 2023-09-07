@@ -219,7 +219,7 @@ GinkgoTarget_Add(e2etest_kafkaload
     GPHOME=${PG_HOME}
     PKG_CONFIG_PATH=${pkg_CONFIG_PATH}
     LD_LIBRARY_PATH=${dep_LIB_DIR}:$ENV{LD_LIBRARY_PATH}
-    ARGS -v -- -type=cli
+    ARGS -v --failFast -- -type=cli
     TEST_DIRS
     kafkaload/end2end/loader_test)
 GinkgoTarget_Add(e2etest_kafkaload
@@ -228,7 +228,7 @@ GinkgoTarget_Add(e2etest_kafkaload
     LD_LIBRARY_PATH=${dep_LIB_DIR}:$ENV{LD_LIBRARY_PATH}
     PATH=${CMAKE_CURRENT_SOURCE_DIR}/extensions/gpfmt_gpss/regress/avro_fmt:${PG_BIN_DIR}:$ENV{PATH}
     GPHOME=${PG_HOME}
-    ARGS -v
+    ARGS -v --failFast
     TEST_DIRS
     kafkaload/gpss_config_end2end
     kafkaload/end2end/cli
@@ -242,7 +242,7 @@ GinkgoTarget_Add(e2etest_kafkaload
     PATH=${PG_BIN_DIR}:$ENV{PATH}
     PKG_CONFIG_PATH=${pkg_CONFIG_PATH}
     LD_LIBRARY_PATH=${kerberos_LD_LIB_PATH}:${dep_LIB_DIR}:$ENV{LD_LIBRARY_PATH}
-    ARGS -v
+    ARGS -v --failFast
     TEST_DIRS
     kafkaload/end2end/ssl_test)
 
@@ -253,7 +253,7 @@ if ((${DISTRO_NAME} STREQUAL "centos7") OR (${DISTRO_NAME} STREQUAL "centos8") O
         PATH=${PG_BIN_DIR}:$ENV{PATH}
         PKG_CONFIG_PATH=${pkg_CONFIG_PATH}
         LD_LIBRARY_PATH=${kerberos_LD_LIB_PATH}:${dep_LIB_DIR}:$ENV{LD_LIBRARY_PATH}
-        ARGS -v
+        ARGS -v --failFast
         TEST_DIRS
         cmd/e2e/rabbitmq)
 else()

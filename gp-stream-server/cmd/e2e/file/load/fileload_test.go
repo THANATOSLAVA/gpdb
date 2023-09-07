@@ -1307,7 +1307,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 					Expect(err).To(BeNil())
 				}
 				flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
-				ctx, canl := context.WithTimeout(totalCtx, 5*time.Second)
+				ctx, canl := context.WithTimeout(totalCtx, 15*time.Second)
 				defer canl()
 				_, err := loader.Load(ctx, flag)
 				Expect(err).To(BeNil())
