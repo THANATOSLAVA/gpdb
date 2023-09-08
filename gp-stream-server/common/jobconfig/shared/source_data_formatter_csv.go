@@ -51,7 +51,7 @@ func (cf *CSVSourceDataFormat) Validate() error {
 	return nil
 }
 
-//NewCSVSourceDataFormat returns a new CSV format
+// NewCSVSourceDataFormat returns a new CSV format
 func NewCSVSourceDataFormat(columns []Column, opts *CSVSourceDataFormatOpts) (cf *CSVSourceDataFormat, err error) {
 	if columns == nil {
 		columns = make([]Column, 0)

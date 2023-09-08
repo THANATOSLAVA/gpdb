@@ -2,10 +2,11 @@ package dbclient_ssl_test
 
 import (
 	"fmt"
-	"github.com/pivotal/gp-stream-server/utils/db"
 	"os"
 	"testing"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/utils/db"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -29,6 +30,10 @@ var _ = BeforeSuite(func() {
 	if !ok {
 		Fail("GPSS_SRC_PATH is not set")
 	}
+})
+
+var _ = AfterSuite(func() {
+	testdb.Close()
 })
 
 var _ = BeforeEach(func() {

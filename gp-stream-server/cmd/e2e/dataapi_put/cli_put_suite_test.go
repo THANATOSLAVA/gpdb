@@ -49,6 +49,7 @@ var _ = BeforeSuite(func() {
 
 var _ = AfterSuite(func() {
 	testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+	testdb.Close()
 	endAll()
 })
 

@@ -17,7 +17,7 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common"
-	"github.com/pivotal/gp-stream-server/utils/dataapi"
+	dataapiutil "github.com/pivotal/gp-stream-server/utils/dataapi"
 	"github.com/pivotal/gp-stream-server/utils/db"
 
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
@@ -56,6 +56,7 @@ var _ = BeforeSuite(func() {
 
 var _ = AfterSuite(func() {
 	testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+	testdb.Close()
 	endAll()
 })
 

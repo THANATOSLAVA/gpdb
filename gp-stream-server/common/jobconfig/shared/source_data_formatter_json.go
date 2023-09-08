@@ -17,7 +17,7 @@ func (format *JSONSourceDataFormat) GetColumns() []Column {
 	return format.columns
 }
 
-//NewJSONSourceDataFormat returns a new JSON format
+// NewJSONSourceDataFormat returns a new JSON format
 func NewJSONSourceDataFormat(columnName, columnType string, isJsonl bool, newLine string) (jf *JSONSourceDataFormat, err error) {
 	if columnType == "" {
 		columnType = TypeJSON

@@ -18,7 +18,7 @@ func (format *DelimitedSourceDataFormat) GetColumns() []Column {
 	return format.Columns
 }
 
-//NewDelimitedSourceDataFormat returns a new delimited format
+// NewDelimitedSourceDataFormat returns a new delimited format
 func NewDelimitedSourceDataFormat(columns []Column, delimiter string, eol string, quote string, escape string) (df *DelimitedSourceDataFormat, err error) {
 	if delimiter == "" {
 		err = errors.Errorf("Delimited formatter need 'DELIMITER' config")

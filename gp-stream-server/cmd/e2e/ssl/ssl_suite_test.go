@@ -94,6 +94,7 @@ var _ = AfterSuite(func() {
 		testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
 		cleanGpss()
 	}
+	testdb.Close()
 })
 
 var _ = BeforeEach(func() {

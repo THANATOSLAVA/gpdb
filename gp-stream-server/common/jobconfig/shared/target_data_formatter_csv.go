@@ -47,7 +47,7 @@ func (cf *CSVTargetDataFormat) Validate() error {
 	return nil
 }
 
-//NewCSVTargetDataFormat returns a new CSV format
+// NewCSVTargetDataFormat returns a new CSV format
 func NewCSVTargetDataFormat(columns []Column, opts *CSVTargetDataFormatOpts) (cf *CSVTargetDataFormat, err error) {
 	if columns == nil {
 		columns = make([]Column, 0)

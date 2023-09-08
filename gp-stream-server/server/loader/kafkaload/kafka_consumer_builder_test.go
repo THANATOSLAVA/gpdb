@@ -1,8 +1,9 @@
 package kafkaload
 
 import (
-	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"testing"
+
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
 
 func TestNewKafkaConsumerBuilder(t *testing.T) {

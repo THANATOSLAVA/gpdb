@@ -4,12 +4,13 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	"io"
 	"os"
 	"os/exec"
 	"testing"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/utils/testhelper"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -38,6 +39,7 @@ var _ = BeforeSuite(func() {
 
 var _ = AfterSuite(func() {
 	testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
+	testdb.Close()
 	endAll()
 })
 

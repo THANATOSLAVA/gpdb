@@ -13,7 +13,7 @@ func (bf *BinarySourceDataFormat) GetColumns() []Column {
 	return bf.columns
 }
 
-//NewBinarySourceDataFormat returns a new binary format
+// NewBinarySourceDataFormat returns a new binary format
 func NewBinarySourceDataFormat(sourceColumnName string) (bf *BinarySourceDataFormat, err error) {
 	return &BinarySourceDataFormat{
 		SourceColumnName: sourceColumnName,

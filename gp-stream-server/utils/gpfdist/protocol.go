@@ -2,9 +2,11 @@ package gpfdist
 
 // some constants related to gpfdist protocol,
 // refer:
-// 		https://greenplum.org/readable-external-protocol-gpfdist/
-//		https://greenplum.org/introduction-writable-gpfdist/
-//for more explanations.
+//
+//	https://greenplum.org/readable-external-protocol-gpfdist/
+//	https://greenplum.org/introduction-writable-gpfdist/
+//
+// for more explanations.
 const (
 	HeaderTransactionId   = "X-GP-XID"
 	HeaderCommandId       = "X-GP-CID"

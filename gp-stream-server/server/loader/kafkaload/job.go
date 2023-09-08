@@ -7,12 +7,13 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 
 	"github.com/pivotal/gp-stream-server/plugin"
 
@@ -1345,6 +1346,7 @@ func (kj *KafkaJob) setDryrunMock() {
 func (kj *KafkaJob) initReaderForDryRun(ctx context.Context) (reader *KafkaReader, err error) {
 	jcfg := kj.config
 	delete(jcfg.Properties, kafkaPropertyGroupID) // unset kafka group_id, do not auto commit offset to kafka server
+
 	builder := NewKafkaConsumerBuilder(jcfg.Source.Brokers, jcfg.Properties, jcfg.Commit.Consistency)
 	reader = NewKafkaReader(jcfg, kj.Format, kj.getName(), kj.useMeta, builder, kj.transformer)
 	reader.SetLogger(kj)

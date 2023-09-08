@@ -34,6 +34,7 @@ var _ = BeforeSuite(func() {
 })
 
 var _ = AfterSuite(func() {
+	testdb.Close()
 })
 
 var _ = BeforeEach(func() {

@@ -7,17 +7,19 @@ import (
 
 // LoadEngine is a generic interface for data load engine
 // The lifecycle of a load engine:
-// 		Init()
-// 		Check()
-// 		for {
-//			----batch start-----
-// 			ResetExecs()
-//			Begin()
-//			Execute()
-//			Commit() / Rollback()
-//			----batch end-----
-// 		}
-// 		Clean()
+//
+//	Init()
+//	Check()
+//	for {
+//		----batch start-----
+//		ResetExecs()
+//		Begin()
+//		Execute()
+//		Commit() / Rollback()
+//		----batch end-----
+//	}
+//	Clean()
+//
 // Every iteration of "for loop" is called a batch
 type LoadEngine interface {
 	GetEngineUniqueID() (string, error)
