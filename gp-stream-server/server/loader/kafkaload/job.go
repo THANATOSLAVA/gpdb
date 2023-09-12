@@ -293,6 +293,8 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	if err = kj.initLogger(); err != nil {
 		return
 	}
+	kj.Infof("start job, id:%s, name:%s, yml:\n%s", kj.info.ID, kj.info.Name,
+		util.MaskSensitiveFields(string(kj.info.Yaml)))
 	// bind logger to current context
 	ctx = kj.NewContextWithLogger(ctx)
 
@@ -305,6 +307,9 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 		if nil == err {
 			return
 		}
+		// only print final status when err is not nil in Prepare(),
+		// because if err is nil, final status is printed in Do()
+		kj.printFinalStatus(err)
 		err = util.ErrWrap(err, "ForeignSourceKafka job failed to prepare")
 		kj.Errorf("err exec job prepare, %+v", err)
 		kj.closeReaderAndDB()
@@ -560,6 +565,8 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 			err = taskErr
 		}
 
+		kj.printFinalStatus(err)
+
 		kj.mu.Lock()
 		defer kj.mu.Unlock()
 		kj.clean()
@@ -659,7 +666,6 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 	if err != nil {
 		return
 	}
-	kj.Infof("Job finished: %s", kj.getName())
 	for table, rowsInserted := range totalInserted {
 		kj.Report(table, rowsInserted, rowsRejected, kj.progress)
 	}
@@ -699,6 +705,21 @@ func (kj *KafkaJob) DryRun(req interface{}, stream grpc.ServerStream) (err error
 	}
 	err1 := kj.dryrunDo(ctx)
 	return err1
+}
+
+func (kj *KafkaJob) printFinalStatus(err error) {
+	if err == nil {
+		kj.Infof("job finished, id: %s, name: %s, status: %s, message: %s",
+			kj.info.ID, kj.info.Name, gpss.JobStatusSuccess, gpss.StatusMsgSuccess)
+	} else {
+		if err == gpss.ErrStoppedByUser {
+			kj.Infof("job finished, id: %s, name: %s, status: %s, message: %v",
+				kj.info.ID, kj.info.Name, gpss.JobStatusStopped, err)
+		} else {
+			kj.Errorf("job finished, id: %s, name: %s, status: %s, message: %v",
+				kj.info.ID, kj.info.Name, gpss.JobStatusError, err)
+		}
+	}
 }
 
 // jobOffsetOptions is used to reset offset when start or continue a job

@@ -170,15 +170,6 @@ func (cl *RotatableLogger) Rotate(options RotateOptions) {
 	})
 }
 
-var _ IJobLogger = (*JobLogger)(nil)
-
-// IJobLogger is used mainly for type assertion with embedded JobLogger
-// Because it seems to be unable to do type assertion with a struct embedding JobLogger
-type IJobLogger interface {
-	GetLogger() gpss.Logger
-	GetLoggerJobId() string
-}
-
 // JobLogger is an implementation of Logger with delegation pattern
 // We should use it like this:
 //
@@ -206,7 +197,10 @@ func (jobLogger *JobLogger) SetLogger(logger gpss.Logger) {
 		return
 	}
 	// if logger is an JobLogger, copy JobLogger's logger and jobId
-	if l, ok := logger.(IJobLogger); ok {
+	if l, ok := logger.(interface {
+		GetLogger() gpss.Logger
+		GetLoggerJobId() string
+	}); ok {
 		jobLogger.logger = l.GetLogger()
 		jobLogger.jobId = l.GetLoggerJobId()
 	} else {

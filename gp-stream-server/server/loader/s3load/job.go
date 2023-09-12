@@ -126,14 +126,21 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 		if nil == err {
 			return
 		}
+		// only print final status when err is not nil in Prepare(),
+		// because if err is nil, final status is printed in Do()
+		fj.printFinalStatus(err)
 		err = util.ErrWrap(err, "S3 job failed to prepare")
 		fj.Errorf("err exec job prepare, %+v", err)
-		fj.clean() // Init failed, clean resrouces.
+		fj.clean() // Init failed, clean resources.
 	}()
 
 	if err = fj.initLogger(); err != nil {
 		return
 	}
+
+	fj.Infof("start job, id:%s, name:%s, yml:\n%s", fj.info.ID, fj.info.Name,
+		util.MaskSensitiveFields(string(fj.info.Yaml)))
+
 	// bind logger to current context
 	ctx = fj.NewContextWithLogger(ctx)
 
@@ -250,6 +257,7 @@ func (fj *S3Job) Do(ctx context.Context) (err error) {
 		if taskErr != nil {
 			err = taskErr
 		}
+		fj.printFinalStatus(err)
 		fj.mu.Lock()
 		defer fj.mu.Unlock()
 		fj.clean()
@@ -299,6 +307,21 @@ func (fj *S3Job) Do(ctx context.Context) (err error) {
 		fj.addTotalAffectedRows(inserted)
 	}
 	return nil
+}
+
+func (fj *S3Job) printFinalStatus(err error) {
+	if err == nil {
+		fj.Infof("job finished, id: %s, name: %s, status: %s, message: %s",
+			fj.info.ID, fj.info.Name, gpss.JobStatusSuccess, gpss.StatusMsgSuccess)
+	} else {
+		if err == gpss.ErrStoppedByUser {
+			fj.Infof("job finished, id: %s, name: %s, status: %s, message: %v",
+				fj.info.ID, fj.info.Name, gpss.JobStatusStopped, err)
+		} else {
+			fj.Errorf("job finished, id: %s, name: %s, status: %s, message: %v",
+				fj.info.ID, fj.info.Name, gpss.JobStatusError, err)
+		}
+	}
 }
 
 func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {

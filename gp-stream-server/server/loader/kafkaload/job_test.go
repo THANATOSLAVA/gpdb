@@ -450,7 +450,8 @@ func TestDo(t *testing.T) {
 	cancel()
 
 	// newJob
-	job := &KafkaJob{}
+	options := &JobOptions{Name: "testDo", Config: &kafkaconfig.ForeignSourceJobConfig{}}
+	job := &KafkaJob{info: newJobInfo(options)}
 	job.mockReader = true
 	job.mu = &sync.Mutex{}
 

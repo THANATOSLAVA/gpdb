@@ -111,6 +111,9 @@ func (job *ForeignSourceGreenplumTargetJob) Prepare(ctx context.Context, p inter
 	defer func() {
 		job.mu.Unlock()
 		if err != nil {
+			// only print final status when err is not nil in Prepare(),
+			// because if err is nil, final status is printed in Do()
+			job.printFinalStatus(err)
 			err = util.ErrWrap(err, "job failed to prepare")
 			job.Errorf("err exec job prepare, %+v", err)
 			job.clean()
@@ -120,9 +123,13 @@ func (job *ForeignSourceGreenplumTargetJob) Prepare(ctx context.Context, p inter
 	if err = job.initLogger(); err != nil {
 		return
 	}
+
 	// bind logger to current context
 	ctx = job.NewContextWithLogger(ctx)
 	job.foreignSourceJob.SetJobLogger(job)
+
+	job.Infof("start job, id:%s, name:%s, yml:\n%s", job.info.ID, job.info.Name,
+		util.MaskSensitiveFields(string(job.info.Yaml)))
 
 	// init options, such as: force-reset-offset, quit-at-eof
 	if p == nil {
@@ -222,6 +229,8 @@ func (job *ForeignSourceGreenplumTargetJob) Do(ctx context.Context) (err error) 
 			err = taskErr
 		}
 
+		job.printFinalStatus(err)
+
 		job.mu.Lock()
 		defer job.mu.Unlock()
 		job.clean()
@@ -288,7 +297,6 @@ func (job *ForeignSourceGreenplumTargetJob) Do(ctx context.Context) (err error) 
 		job.Infof("total rejected:%d", rejected)
 		return
 	}
-	job.Infof("Job finished: %s", job.info.Name)
 	return
 }
 
@@ -581,4 +589,19 @@ func (job *ForeignSourceGreenplumTargetJob) PBInfo() (info *api.JobInfo, err err
 
 func (job *ForeignSourceGreenplumTargetJob) SetConnectionFactory(connectionFactory ConnectionFactory) {
 	job.connectionFactory = connectionFactory
+}
+
+func (job *ForeignSourceGreenplumTargetJob) printFinalStatus(err error) {
+	if err == nil {
+		job.Infof("job finished, id: %s, name: %s, status: %s, message: %s",
+			job.info.ID, job.info.Name, gpss.JobStatusSuccess, gpss.StatusMsgSuccess)
+	} else {
+		if err == gpss.ErrStoppedByUser {
+			job.Infof("job finished, id: %s, name: %s, status: %s, message: %v",
+				job.info.ID, job.info.Name, gpss.JobStatusStopped, err)
+		} else {
+			job.Errorf("job finished, id: %s, name: %s, status: %s, message: %v",
+				job.info.ID, job.info.Name, gpss.JobStatusError, err)
+		}
+	}
 }

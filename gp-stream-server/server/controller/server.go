@@ -2,13 +2,12 @@ package controller
 
 import (
 	"fmt"
-	"github.com/pivotal/gp-stream-server/cluster"
 	"os"
-	"regexp"
 	"runtime"
 	"runtime/debug"
-	"strings"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/cluster"
 
 	"io/ioutil"
 	"net"
@@ -37,16 +36,7 @@ import (
 	"google.golang.org/grpc/reflection"
 )
 
-const (
-	// keyword is `password` (case insensitive)
-	// delimiter is `:`
-	// the password value field must be quoted by ""
-	passwordPattern     = `(?i)"?(password)"? *: *"[^"]*"`
-	passwordReplacement = `${1}: "*"`
-)
-
 var (
-	pRegexp                      = regexp.MustCompile(passwordPattern)
 	errPeerFromGrpcContextFailed = errors.New("peer from grpc context failed")
 	errServerIsShuttingDown      = errors.New("server is shutting down and can't accept requests")
 	serverConf                   *common.Config
@@ -143,44 +133,6 @@ type ServerController struct {
 	scheduleListener  *listener.JobScheduleListener
 }
 
-func filter(msg string) string {
-	return pRegexp.ReplaceAllString(msg, passwordReplacement)
-}
-
-func containShadow(msg string) int {
-	if strings.Contains(msg, "shadow:") {
-		return strings.Index(msg, "shadow:")
-	}
-	if strings.Contains(msg, "SHADOW:") {
-		return strings.Index(msg, "SHADOW:")
-	}
-	if strings.Contains(msg, "Shadow:") {
-		return strings.Index(msg, "Shadow:")
-	}
-	return -1
-}
-
-func replaceShadow(msg string) string {
-	res := ""
-	reg, _ := regexp.Compile(`SHADOW.*\"\\nHOST`)
-	index := reg.FindStringSubmatchIndex(msg)
-	if index != nil {
-		res += msg[:index[0]]
-		res += "SHADOW:*****\\\"\\nHOST"
-		res += msg[index[1]:]
-		return res
-	}
-	reg, _ = regexp.Compile(`shadow.*\"\\nhost`)
-	index = reg.FindStringSubmatchIndex(msg)
-	if index != nil {
-		res += msg[:index[0]]
-		res += "shadow:*****\\\"\\nhost"
-		res += msg[index[1]:]
-		return res
-	}
-	return msg
-}
-
 func grpcInterceptor(ctx context.Context,
 	req interface{},
 	info *grpc.UnaryServerInfo,
@@ -199,19 +151,14 @@ func grpcInterceptor(ctx context.Context,
 			return nil, err
 		}
 	}
-	if writereq, ok := req.(*api.WriteRequest); ok {
-		msg := fmt.Sprintf("Before: %v, %v, %v, %v", p.Addr, info.FullMethod, writereq.Session, len(writereq.Rows))
-		gpss.Glogger.Debug(msg)
+
+	var msg string
+	if wr, ok := req.(*api.WriteRequest); ok {
+		msg = fmt.Sprintf("Before: %v, %v, %v, %v", p.Addr, info.FullMethod, wr.Session, len(wr.Rows))
 	} else {
-		msg := fmt.Sprintf("Before: %v, %v, %v,", p.Addr, info.FullMethod, req)
-		msg = filter(msg)
-		index := containShadow(msg)
-		if index != -1 {
-			gpss.Glogger.Debug(replaceShadow(msg))
-		} else {
-			gpss.Glogger.Debug(msg)
-		}
+		msg = fmt.Sprintf("Before: %v, %v", p.Addr, info.FullMethod)
 	}
+	gpss.Glogger.Debug(msg)
 
 	defer func() {
 		if r := recover(); r != nil {
