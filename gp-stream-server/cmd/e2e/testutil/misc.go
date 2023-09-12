@@ -320,6 +320,8 @@ const (
 	Centos6
 	Centos7
 	Centos8
+	Rocky8
+	OEL8
 	Ubuntu1804
 	Photon3
 )
@@ -332,9 +334,11 @@ const (
 // DetectSystemDistroName returns current operating system distro name
 // The logic is copied from Distro.cmake
 func DetectSystemDistroName() SystemDistroName {
+	var distroName SystemDistroName
 	if FileExists(RedHatReleaseFile) {
-		return detectCentOSDistroName()
-	} else if FileExists(OSReleaseFile) {
+		distroName = detectCentOSDistroName()
+	}
+	if FileExists(OSReleaseFile) {
 		content, err := ioutil.ReadFile(OSReleaseFile)
 		if err != nil {
 			return SystemDistroNameUnknown
@@ -349,8 +353,13 @@ func DetectSystemDistroName() SystemDistroName {
 				return Photon3
 			}
 		}
+		if ok := regexp.MustCompile("ID=\"ol\"").Match(content); ok {
+			if ok := regexp.MustCompile("VERSION_ID=\"8.8\"").Match(content); ok {
+				return OEL8
+			}
+		}
 	}
-	return SystemDistroNameUnknown
+	return distroName
 }
 
 // detectCentOSDistroName returns centos distro name
@@ -371,6 +380,10 @@ func detectCentOSDistroName() SystemDistroName {
 	if ok := regexp.MustCompile("CentOS Linux release 8.*").Match(s); ok {
 		return Centos8
 	}
+	if ok := regexp.MustCompile("Rocky Linux release 8.*").Match(s); ok {
+		return Rocky8
+	}
+	// We also need check os-release file to confirm the distro name
 	if ok := regexp.MustCompile("Red Hat Enterprise Linux.*release 8.*").Match(s); ok {
 		return Centos8
 	}
@@ -387,6 +400,16 @@ func FileExists(path string) bool {
 func SupportRabbitMQ() bool {
 	distroName := DetectSystemDistroName()
 	return distroName == Centos7 || distroName == Centos8 || distroName == Ubuntu1804
+}
+
+// SupportLDAP returns true if current operating system supports ldap service
+func SupportLDAP() bool {
+	distroName := DetectSystemDistroName()
+	switch distroName {
+	case Centos6, Centos7, OEL8, Rocky8:
+		return true
+	}
+	return false
 }
 
 func Utf8ToGbk(s []byte) (string, error) {

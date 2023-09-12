@@ -7,8 +7,10 @@ ${DOCKER_BIN_DIR}/prepare_concourse.sh
 
 pushd ${GPSS_SRC_PATH}
 sudo docker/docker_bin/deploy_kerberos.sh
+docker/docker_bin/deploy_openldap.sh
 docker/docker_bin/deploy_gpdb.sh
 docker/docker_bin/deploy_confluent.sh
+docker/docker_bin/deploy_confluent_with_openldap.sh
 docker/docker_bin/deploy_rabbitmq.sh
 
 # Cannot avoid sourcing this for gpdb5!

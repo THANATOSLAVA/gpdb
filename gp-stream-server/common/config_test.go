@@ -11,6 +11,7 @@ import (
 	"github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
 	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
 
 func TestCommon(t *testing.T) {
@@ -192,6 +193,11 @@ var _ = Describe("Gpss config test", func() {
 			Expect(err).To(BeNil())
 			jsConfig := config.GetJobFileStoreConfig()
 			Expect(jsConfig).To(BeNil())
+		})
+
+		It("check shadowed password", func() {
+			Expect(shared.IsPasswordShadowed("SHADOW:KPXWD6U7VHWGCR7CJF3UZMM3PE")).To(BeTrue())
+			Expect(shared.IsPasswordShadowed("123456")).To(BeFalse())
 		})
 
 		table.DescribeTable("gpss config with logging", func(configFile string, want string, wantErr error) {

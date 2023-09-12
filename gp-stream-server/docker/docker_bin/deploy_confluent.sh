@@ -75,6 +75,7 @@ Client {
 
 function _start_confluent() {
     cd $CONFLUENT_HOME
+    cp etc/kafka/server.properties etc/kafka/server.openldap.properties
     _prepare_kerberos
     export KAFKA_OPTS="-Djava.security.krb5.conf=/etc/krb5.conf -Djava.security.auth.login.config=/etc/kafka/zookeeper_jaas.conf"
     bin/zookeeper-server-start -daemon etc/kafka/zookeeper.properties
@@ -103,7 +104,6 @@ function _start_confluent() {
     # sed -i "s@log4j.logger.kafka.request.logger=WARN, requestAppender@log4j.logger.kafka.request.logger=TRACE, requestAppender@g" etc/kafka/log4j.properties
     # sed -i "s@log4j.logger.kafka=INFO@log4j.logger.kafka=TRACE@g" etc/kafka/log4j.properties
     # sed -i "s@log4j.logger.org.apache.kafka=INFO@log4j.logger.org.apache.kafka=TRACE@g" etc/kafka/log4j.properties
-
     bin/kafka-server-start -daemon etc/kafka/server.properties
 
     # wait kafka start success

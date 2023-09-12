@@ -12,6 +12,7 @@ cd ${GPSS_SRC_PATH}
 sudo docker/docker_bin/deploy_kerberos.sh
 docker/docker_bin/deploy_gpdb.sh
 docker/docker_bin/deploy_confluent.sh
+docker/docker_bin/deploy_confluent_with_openldap.sh
 
 pushd build/extensions
 cmake --build . --target install -j

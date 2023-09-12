@@ -94,6 +94,19 @@ ExternalProject_Add(avro
     ${CMAKE_COMMAND} -E copy_directory "<SOURCE_DIR>/lang/c/src/avro" "<INSTALL_DIR>/include/avro/"
 )
 
+ExternalProject_Add(kafka-ldap-authenticator
+    GIT_REPOSITORY https://github.com/sverrehu/simplest-possible-kafka-sasl-plaintext-ldap-authenticator.git
+    GIT_TAG ff086dbd
+    GIT_SHALLOW OFF
+    SOURCE_DIR ${PROJECT_SOURCE_DIR}/../3rdparties/simplest-possible-kafka-sasl-plaintext-ldap-authenticator
+    PATCH_COMMAND
+    bash ${CMAKE_CURRENT_SOURCE_DIR}/patch/patch.sh ${CMAKE_CURRENT_SOURCE_DIR}/simplest-possible-kafka-sasl-plaintext-ldap-authenticator ${CMAKE_CURRENT_SOURCE_DIR}/patch/simplest-possible-kafka-sasl-plaintext-ldap-authenticator.patch
+    BUILD_IN_SOURCE ON
+    CONFIGURE_COMMAND mvn clean
+    BUILD_COMMAND mvn compile package -DskipTests
+    INSTALL_COMMAND mvn install -DskipTests
+)
+
 add_dependencies(avro jansson snappy)
 
 # Build libserdes

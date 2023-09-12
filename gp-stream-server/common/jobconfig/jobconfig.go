@@ -21,13 +21,17 @@ var (
 // JobConfig is a container with all job type,
 // If our job is to load data from foreign source to gpdb, it's named "foreign source job",
 // foreign source may be one of:
-// 	1.kafka
-// 	2.file
-//	3.rabbitmq
-//  ...
+//
+//		1.kafka
+//		2.file
+//		3.rabbitmq
+//	 ...
+//
 // If our job is to unload data from gpdb to foreign target, it's named "foreign target job",
-//  1.file
-// 	...
+//
+//	 1.file
+//		...
+//
 // We only implement "foreign target file" in this version
 type JobConfig struct {
 	// foreign source -> gpdb jobs

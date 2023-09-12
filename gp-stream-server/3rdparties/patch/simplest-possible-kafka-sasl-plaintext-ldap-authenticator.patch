@@ -1,0 +1,77 @@
+diff --git a/src/main/java/no/shhsoft/kafka/auth/LdapAuthenticateCallbackHandler.java b/src/main/java/no/shhsoft/kafka/auth/LdapAuthenticateCallbackHandler.java
+index c8cbbef..ae5277e 100644
+--- a/src/main/java/no/shhsoft/kafka/auth/LdapAuthenticateCallbackHandler.java
++++ b/src/main/java/no/shhsoft/kafka/auth/LdapAuthenticateCallbackHandler.java
+@@ -20,13 +20,17 @@ import java.util.Objects;
+  * @author <a href="mailto:shh@thathost.com">Sverre H. Huseby</a>
+  */
+ public final class LdapAuthenticateCallbackHandler
+-implements AuthenticateCallbackHandler {
++        implements AuthenticateCallbackHandler {
+ 
+     private static final Logger LOG = LoggerFactory.getLogger(LdapAuthenticateCallbackHandler.class);
+     private static final String CONFIG_LDAP_HOST = "authn.ldap.host";
++    private static final String ENV_CONFIG_LDAP_HOST = "KAFKA_AUTHN_LDAP_HOST";
+     private static final String CONFIG_LDAP_PORT = "authn.ldap.port";
++    private static final String ENV_CONFIG_LDAP_PORT = "KAFKA_AUTHN_LDAP_PORT";
+     private static final String CONFIG_LDAP_BASE_DN = "authn.ldap.base.dn";
++    private static final String ENV_CONFIG_LDAP_BASE_DN = "KAFKA_AUTHN_LDAP_BASE_DN";
+     private static final String CONFIG_LDAP_USERNAME_TO_DN_FORMAT = "authn.ldap.username.to.dn.format";
++    private static final String ENV_CONFIG_LDAP_USERNAME_TO_DN_FORMAT = "KAFKA_AUTHN_LDAP_USERNAME_TO_DN_FORMAT";
+     private static final String SASL_PLAIN = "PLAIN";
+     private UsernamePasswordAuthenticator authenticator;
+     private final UsernamePasswordAuthenticatorFactory usernamePasswordAuthenticatorFactory;
+@@ -54,16 +58,16 @@ implements AuthenticateCallbackHandler {
+     }
+ 
+     private void configure(final Map<String, ?> configs) {
+-        final String host = getRequiredStringProperty(configs, CONFIG_LDAP_HOST);
+-        final int port = getRequiredIntProperty(configs, CONFIG_LDAP_PORT);
+-        final String baseDn = getRequiredStringProperty(configs, CONFIG_LDAP_BASE_DN);
+-        final String usernameToDnFormat = getRequiredStringProperty(configs, CONFIG_LDAP_USERNAME_TO_DN_FORMAT);
++        final String host = getRequiredStringProperty(configs, CONFIG_LDAP_HOST, ENV_CONFIG_LDAP_HOST);
++        final int port = getRequiredIntProperty(configs, CONFIG_LDAP_PORT, ENV_CONFIG_LDAP_PORT);
++        final String baseDn = getRequiredStringProperty(configs, CONFIG_LDAP_BASE_DN, ENV_CONFIG_LDAP_BASE_DN);
++        final String usernameToDnFormat = getRequiredStringProperty(configs, CONFIG_LDAP_USERNAME_TO_DN_FORMAT, ENV_CONFIG_LDAP_USERNAME_TO_DN_FORMAT);
+         authenticator = usernamePasswordAuthenticatorFactory.create(new LdapConnectionSpec(host, port, port == 636, baseDn), usernameToDnFormat);
+         LOG.info("Configured.");
+     }
+ 
+-    private int getRequiredIntProperty(final Map<String, ?> configs, final String name) {
+-        final String stringValue = getRequiredStringProperty(configs, name);
++    private int getRequiredIntProperty(final Map<String, ?> configs, final String name, final String envName) {
++        final String stringValue = getRequiredStringProperty(configs, name, envName);
+         try {
+             return Integer.parseInt(stringValue);
+         } catch (final NumberFormatException e) {
+@@ -71,12 +75,18 @@ implements AuthenticateCallbackHandler {
+         }
+     }
+ 
+-    private String getRequiredStringProperty(final Map<String, ?> configs, final String name) {
++    private String getRequiredStringProperty(final Map<String, ?> configs, final String name, final String envName) {
+         final Object value = configs.get(name);
+         if (value == null) {
+-            throw new IllegalArgumentException("Missing required configuration property \"" + name + "\".");
++            String env = System.getenv(envName);
++            if (env != null) {
++                return env;
++            } else {
++                throw new IllegalArgumentException("Missing required configuration property \"" + name + "\".");
++            }
++        } else {
++            return value.toString();
+         }
+-        return value.toString();
+     }
+ 
+     @Override
+@@ -86,7 +96,7 @@ implements AuthenticateCallbackHandler {
+ 
+     @Override
+     public void handle(final Callback[] callbacks)
+-    throws UnsupportedCallbackException {
++            throws UnsupportedCallbackException {
+         if (authenticator == null) {
+             throw new IllegalStateException("Handler not properly configured.");
+         }

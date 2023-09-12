@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"fmt"
+
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
@@ -32,6 +33,7 @@ var (
 	errHashInShadowIsEmpty   = errors.New("hash string in shadow is empty")
 	errRawYamlContentIsEmpty = errors.New("raw yaml content is empty")
 	errBuildJob              = errors.New("build job instance failed, check the config")
+	errUnshadowPassword      = errors.New("fail to unshadow password")
 )
 
 // JobServer serves the gpkafka RPC call
@@ -255,15 +257,25 @@ func (s *JobServer) checkAndReset(jobConfig *jobconfig.JobConfig) (err error) {
 	if connection != nil {
 		err = s.resetDBPasswordIfShadowed(connection)
 	}
+	if jobConfig.IsForeignSourceKafka() {
+		properties := jobConfig.ForeignSourceKafka.Properties
+		if saslPassword, ok := properties["sasl.password"]; ok {
+			newPwd := ""
+			newPwd, err = s.resetPasswordIfShadowed(saslPassword)
+			if err == nil && saslPassword != newPwd {
+				properties["sasl.password"] = newPwd
+			}
+		}
+	}
 	return
 }
 
-func (s *JobServer) resetDBPasswordIfShadowed(dbconf *shared.GreenplumConnection) (err error) {
-	if !dbconf.IsPasswordShadowed() {
-		return
+func (s *JobServer) resetPasswordIfShadowed(pwd string) (newPwd string, err error) {
+	if !shared.IsPasswordShadowed(pwd) {
+		return pwd, nil
 	}
-	var pwd, newPwd string
-	if pwd = dbconf.GetPassword(); len(pwd) == 0 {
+
+	if pwd = shared.GetPassword(pwd); len(pwd) == 0 {
 		err = errHashInShadowIsEmpty
 		return
 	}
@@ -272,10 +284,17 @@ func (s *JobServer) resetDBPasswordIfShadowed(dbconf *shared.GreenplumConnection
 	ctx := context.Background()
 	newPwd, err = s.unshadow(ctx, kt)
 	if err != nil {
-		err = util.ErrWrap(err, "fail to unshadow password")
-		return
+		err = util.ErrWrap(err, errUnshadowPassword.Error())
 	}
-	dbconf.SetPassword(newPwd)
+
+	return
+}
+
+func (s *JobServer) resetDBPasswordIfShadowed(dbconf *shared.GreenplumConnection) (err error) {
+	newPwd, err := s.resetPasswordIfShadowed(dbconf.Password)
+	if err == nil && newPwd != dbconf.Password {
+		dbconf.SetPassword(newPwd)
+	}
 	return
 }
 

@@ -134,11 +134,14 @@ func WriteToTopicBinaryWithKey(messages [][]byte, keys [][]byte, brokers string,
 		Partition: partition,
 		Offset:    offset,
 	}
+	writeDataToTopic(p, topicPartition, messages, keys)
+}
 
-	for i := 0; i < len(messages); i++ {
-		err = p.Produce(&kafka.Message{
-			TopicPartition: *topicPartition,
-			Value:          messages[i],
+func writeDataToTopic(p *kafka.Producer, tp *kafka.TopicPartition, values [][]byte, keys [][]byte) {
+	for i := 0; i < len(values); i++ {
+		err := p.Produce(&kafka.Message{
+			TopicPartition: *tp,
+			Value:          values[i],
 			Key:            keys[i],
 			Headers:        nil},
 			nil)
@@ -147,7 +150,7 @@ func WriteToTopicBinaryWithKey(messages [][]byte, keys [][]byte, brokers string,
 		}
 	}
 
-	for i := 0; i < len(messages); i++ {
+	for i := 0; i < len(values); i++ {
 		e := <-p.Events()
 		var m *kafka.Message
 		switch event := e.(type) {
@@ -164,6 +167,27 @@ func WriteToTopicBinaryWithKey(messages [][]byte, keys [][]byte, brokers string,
 	}
 
 	p.Flush(2 * 1000)
+}
+
+func WriteToTopicWithSaslOptions(messages []string, brokers string, topic string, partition int32) {
+	p, err := kafka.NewProducer(&kafka.ConfigMap{
+		"bootstrap.servers": brokers,
+		"security.protocol": "SASL_PLAINTEXT",
+		"sasl.mechanism":    "PLAIN",
+		"sasl.username":     "df",
+		"sasl.password":     "123456",
+	})
+	if err != nil {
+		panic(fmt.Sprintf("Failed to new producer: %v\n", err))
+	}
+	defer p.Close()
+
+	topicPartition := &kafka.TopicPartition{
+		Topic:     &topic,
+		Partition: partition,
+	}
+	keys := make([]string, len(messages))
+	writeDataToTopic(p, topicPartition, toBinary(messages), toBinary(keys))
 }
 
 // WriteToTopic writes kafka messages with empty key

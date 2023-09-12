@@ -26,6 +26,7 @@ var _ = Describe("config test", func() {
 		Expect(config.DBConnection.Database).To(Equal("testdb"))
 		Expect(config.DBConnection.User).To(Equal("gpadmin"))
 		Expect(config.DBConnection.Password).To(Equal("password"))
+		Expect(shared.IsPasswordShadowed(config.DBConnection.Password)).To(BeFalse())
 		Expect(config.DBConnection.Host).To(Equal("localhost"))
 		Expect(config.DBConnection.Port).To(Equal(15432))
 		Expect(config.Source.URL).To(Equal("file:///tmp/data.csv"))

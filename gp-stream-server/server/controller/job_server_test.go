@@ -3,10 +3,12 @@ package controller
 import (
 	"context"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/common"
-	"io/ioutil"
+	"os"
 	"strings"
 	"testing"
+
+	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/services"
 
 	"github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo"
@@ -296,7 +298,7 @@ var _ = Describe("Test new jobs", func() {
 		for _, c := range cases {
 			name := c.jobName
 			file := c.configFile
-			content, err := ioutil.ReadFile(file)
+			content, err := os.ReadFile(file)
 			Expect(err).To(BeNil())
 			config, err := parse.OmniParseToJobConfig(content)
 			Expect(err).To(BeNil())
@@ -527,7 +529,7 @@ func TestNewS3AndListJob(t *testing.T) {
 	//New job
 	name := "jobs3"
 	file := "../../parse/testdata/v3_simple_correct_s3.yaml"
-	content, err := ioutil.ReadFile(file)
+	content, err := os.ReadFile(file)
 	assert.NoError(t, err)
 	rc, ok := parse.OmniParseToS3(content)
 	assert.True(t, ok)
@@ -560,7 +562,7 @@ func TestNewRabbitMQJob(t *testing.T) {
 	for _, c := range cases {
 		name := c.jobName
 		file := c.configFile
-		content, err := ioutil.ReadFile(file)
+		content, err := os.ReadFile(file)
 		assert.NoError(t, err)
 		config, err := parse.OmniParseToJobConfig(content)
 		assert.Nil(t, err)
@@ -666,11 +668,50 @@ func TestMonitorJob(t *testing.T) {
 
 func TestToPb(t *testing.T) {
 	file := "../../parse/testdata/v3_simple_correct_s3.yaml"
-	content, err := ioutil.ReadFile(file)
+	content, err := os.ReadFile(file)
 	assert.NoError(t, err)
 	job := &gpss.SimpleJob{Info: gpss.JobInfo{Name: "s", Yaml: content}, Status: int(gpss.JobStatusSubmitted)}
 	pb, err := simpleJobToJobInfoPB(job)
 	assert.NoError(t, err)
 	assert.Equal(t, job.Info.Name, pb.Name)
 	assert.Equal(t, pb.Status.Code, api.JobStatusCode_JOB_SUBMITTED)
+}
+
+func TestCheckAndReset(t *testing.T) {
+	cases := []struct {
+		configFile  string
+		expectedErr error
+	}{
+		{"../../parse/testdata/kafka_with_openldap_auth_shadow_password.yaml", nil},
+		{"../../parse/testdata/kafka_with_openldap_auth_shadow_password_invalid.yaml", errUnshadowPassword},
+		{"../../parse/testdata/kafka_with_openldap_auth_password.yaml", nil},
+	}
+	jm, _ := manager.NewManager()
+	sconfig := common.NewDefaultConfig()
+	intelligencer, err := services.NewIntelligencer()
+	assert.NoError(t, err)
+
+	for _, c := range cases {
+		//New Kafka job
+		content, err := os.ReadFile(c.configFile)
+		assert.NoError(t, err)
+		jc, err := parse.OmniParseToJobConfig(content)
+		assert.Equal(t, true, jc.IsForeignSourceKafka())
+
+		jobServer, err := NewJobServer(&JobServerOptions{
+			JobManager:   jm,
+			ServerConfig: sconfig,
+			Ins:          intelligencer,
+		})
+		assert.NoError(t, err)
+		err = jobServer.checkAndReset(jc)
+		assert.True(t, util.ErrMessageContains(err, c.expectedErr))
+		if err == nil {
+			prop := jc.ForeignSourceKafka.Properties
+			if pwd, ok := prop["sasl.password"]; ok {
+				// unshadow password
+				assert.Equal(t, "123456", pwd)
+			}
+		}
+	}
 }
