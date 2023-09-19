@@ -128,8 +128,8 @@ func (job *ForeignSourceGreenplumTargetJob) Prepare(ctx context.Context, p inter
 	ctx = job.NewContextWithLogger(ctx)
 	job.foreignSourceJob.SetJobLogger(job)
 
-	job.Infof("start job, id:%s, name:%s, yml:\n%s", job.info.ID, job.info.Name,
-		util.MaskSensitiveFields(string(job.info.Yaml)))
+	job.Infof("start job, id:%s, name:%s", job.info.ID, job.info.Name)
+	job.Debugf("job yml:\n%s", util.MaskSensitiveFields(string(job.info.Yaml)))
 
 	// init options, such as: force-reset-offset, quit-at-eof
 	if p == nil {

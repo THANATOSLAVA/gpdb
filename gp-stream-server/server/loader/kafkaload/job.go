@@ -293,8 +293,8 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	if err = kj.initLogger(); err != nil {
 		return
 	}
-	kj.Infof("start job, id:%s, name:%s, yml:\n%s", kj.info.ID, kj.info.Name,
-		util.MaskSensitiveFields(string(kj.info.Yaml)))
+	kj.Infof("start job, id:%s, name:%s", kj.info.ID, kj.info.Name)
+	kj.Debugf("job yml:\n%s", util.MaskSensitiveFields(string(kj.info.Yaml)))
 	// bind logger to current context
 	ctx = kj.NewContextWithLogger(ctx)
 

@@ -138,8 +138,8 @@ func (fj *S3Job) Prepare(ctx context.Context, opt interface{}) (err error) {
 		return
 	}
 
-	fj.Infof("start job, id:%s, name:%s, yml:\n%s", fj.info.ID, fj.info.Name,
-		util.MaskSensitiveFields(string(fj.info.Yaml)))
+	fj.Infof("start job, id:%s, name:%s", fj.info.ID, fj.info.Name)
+	fj.Debugf("job yml:\n%s", util.MaskSensitiveFields(string(fj.info.Yaml)))
 
 	// bind logger to current context
 	ctx = fj.NewContextWithLogger(ctx)
