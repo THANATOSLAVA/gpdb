@@ -3,7 +3,6 @@ package cluster
 import (
 	gpss "github.com/pivotal/gp-stream-server"
 	v3 "go.etcd.io/etcd/client/v3"
-	recipe "go.etcd.io/etcd/client/v3/experimental/recipes"
 	"strconv"
 	"sync"
 )
@@ -64,9 +63,6 @@ func NewConfigInformer(etcd *v3.Client, path Path) (*ConfigInformer, error) {
 	informer := &ConfigInformer{configs: configs, path: path, etcd: etcd}
 	ch := informer.etcd.Watch(informer.etcd.Ctx(), informer.path.Configs(),
 		v3.WithPrefix(), v3.WithRev(response.Header.Revision+1))
-	if ch == nil {
-		return nil, recipe.ErrNoWatcher
-	}
 	go informer.watch(ch)
 	return informer, nil
 }
@@ -80,14 +76,15 @@ func (informer *ConfigInformer) GetStringConfig(config Config) string {
 	return config.DefaultValue()
 }
 
-func (informer *ConfigInformer) GetIntConfig(config Config) (int, error) {
+func (informer *ConfigInformer) GetIntConfig(config Config) int {
 	v := informer.GetStringConfig(config)
 	result, err := strconv.ParseInt(v, 10, 64)
 	if err != nil {
 		log.Errorf("illegal cluster config, config:%s, value:%s", config, v)
-		return 0, err
+		log.Infof("use default config, config:%s, value:%s", config, config.DefaultValue())
+		result, _ = strconv.ParseInt(config.DefaultValue(), 10, 64)
 	}
-	return int(result), nil
+	return int(result)
 }
 
 func (informer *ConfigInformer) watch(ch v3.WatchChan) {

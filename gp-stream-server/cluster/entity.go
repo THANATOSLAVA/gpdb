@@ -10,6 +10,10 @@ type Path struct {
 	ClusterId string
 }
 
+func (p Path) Cluster() string {
+	return fmt.Sprintf("/gpss/%s/", p.ClusterId)
+}
+
 func (p Path) Config(config string) string {
 	return fmt.Sprintf("/gpss/%s/configs/%s", p.ClusterId, config)
 }

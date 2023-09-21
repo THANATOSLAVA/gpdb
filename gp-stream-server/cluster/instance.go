@@ -14,23 +14,23 @@ import (
 	"time"
 )
 
+var _ SessionHandler = (*InstanceAutoRegistry)(nil)
+
 type Instance struct {
 	Id             string
 	ClusterId      string
 	Etcd           *v3.Client
 	Path           Path
 	ConfigInformer *ConfigInformer
-	Session        *concurrency.Session
+	Session        *AutoReconnectSession
 }
 
 func (instance *Instance) Destroy() {
 	log.Infof("[cluster event] instance leaves, instance id:%s, cluster:%s", instance.Id, instance.ClusterId)
 	// when session is closed, the lease is revoked too, so the key created with lease will be deleted automatically, e.g. instance,
 	// so we don't need to delete them manually
-	if instance.Session != nil {
-		if err := instance.Session.Close(); err != nil {
-			log.Errorf("error close instance session, err:%v", err)
-		}
+	if session := instance.Session; session != nil {
+		session.Close()
 	}
 	if instance.Etcd != nil {
 		if err := instance.Etcd.Close(); err != nil {
@@ -46,49 +46,42 @@ func (instance *Instance) Destroy() {
 // 4. create a session associated with current instance to keepalive with etcd server
 // 5. register instance entity to etcd, so this instance can be discovered by other instances
 // 6. register Destroy() to gpss shutdown hook, so we can destroy instance immediately when gpss is shutdown gracefully
-func NewInstance(config *common.ClusterConfig) (instance *Instance, err error) {
+func NewInstance(config *common.ClusterConfig, customHandlers ...SessionHandler) (instance *Instance, err error) {
+	if log == nil {
+		log = gpss.Glogger
+	}
 	id := generateInstanceId()
 	instance = &Instance{
 		Id:        id,
 		ClusterId: config.Id,
 		Path:      Path{ClusterId: config.Id},
 	}
+	// init etcd client
 	log.Infof("init instance, instance id:%s, cluster id:%s", id, instance.ClusterId)
 	if instance.Etcd, err = initEtcdClient(config.Etcd); err != nil {
 		log.Errorf("error init etcd client, config:%v, err:%v", config, err)
 		return nil, err
 	}
 
+	// init cluster config informer
 	log.Infof("[cluster event] instance joins, instance id:%s, cluster:%s", id, instance.ClusterId)
 	if instance.ConfigInformer, err = NewConfigInformer(instance.Etcd, instance.Path); err != nil {
 		return nil, err
 	}
 
-	sessionTimeout, err := instance.ConfigInformer.GetIntConfig(ConfigSessionTimeout)
-	if err != nil {
-		return nil, err
-	}
+	// init session handlers
+	instanceAutoRegistry := NewInstanceAutoRegistry(id, instance.Path)
+	coordinator := NewCoordinator(id, instance.Path, instance.ConfigInformer, instance.Etcd)
+
+	sessionTimeout := instance.ConfigInformer.GetIntConfig(ConfigSessionTimeout)
 	log.Infof("create session with timeout: %ds", sessionTimeout)
-	if instance.Session, err = concurrency.NewSession(instance.Etcd, concurrency.WithTTL(sessionTimeout)); err != nil {
-		return nil, err
-	}
 
-	//TODO fill instance host and port in next pull request
-	entity := InstanceEntity{Id: id}
-	entityBytes, err := json.Marshal(entity)
-	if err != nil {
-		log.Errorf("error serialize instance entity to json, err:%v", err)
-		return nil, err
-	}
+	var allHandlers []SessionHandler
+	allHandlers = append(allHandlers, instanceAutoRegistry, coordinator)
+	allHandlers = append(allHandlers, customHandlers...)
+	session := NewAutoReconnectSession(instance.Etcd, sessionTimeout, allHandlers...)
 
-	// put instance with session's lease
-	log.Infof("put instance, instance:%s, lease: %v", entity, instance.Session.Lease())
-	if _, err = instance.Etcd.Put(instance.Etcd.Ctx(), instance.Path.Instance(id), string(entityBytes),
-		v3.WithLease(instance.Session.Lease())); err != nil {
-		log.Errorf("error put instance, err:%v", err)
-		return nil, err
-	}
-
+	instance.Session = session
 	gpss.AddShutdownHook(func() {
 		instance.Destroy()
 	})
@@ -133,4 +126,33 @@ func generateInstanceId() string {
 		return os.Getenv("HOSTNAME")
 	}
 	return uuid.NewString()
+}
+
+// InstanceAutoRegistry is a session handler which will put instance to etcd when session is connected
+type InstanceAutoRegistry struct {
+	instanceId string
+	path       Path
+}
+
+func NewInstanceAutoRegistry(id string, path Path) *InstanceAutoRegistry {
+	return &InstanceAutoRegistry{instanceId: id, path: path}
+}
+
+func (registry *InstanceAutoRegistry) Connected(session *concurrency.Session) error {
+	etcd := session.Client()
+	//TODO fill instance host and port in next pull request
+	entity := InstanceEntity{Id: registry.instanceId}
+	entityBytes, err := json.Marshal(entity)
+	if err != nil {
+		log.Errorf("error serialize instance entity to json, err:%v", err)
+		return err
+	}
+	// put instance with session's lease
+	log.Infof("put instance, instance:%s, lease: %v", entity, session.Lease())
+	if _, err := etcd.Put(etcd.Ctx(), registry.path.Instance(registry.instanceId), string(entityBytes),
+		v3.WithLease(session.Lease())); err != nil {
+		log.Errorf("error put instance, err:%v", err)
+		return err
+	}
+	return nil
 }

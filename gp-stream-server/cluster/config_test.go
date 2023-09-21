@@ -55,7 +55,7 @@ var _ = Describe("ClusterConfigTest", func() {
 		// we should get all new config values via configInformer!
 		for i, config := range configs {
 			stringValue := configInformer.GetStringConfig(config)
-			intValue, err := configInformer.GetIntConfig(config)
+			intValue := configInformer.GetIntConfig(config)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(stringValue).To(Equal(values[i]))
 			Expect(intValue).To(Equal(intValues[i]))

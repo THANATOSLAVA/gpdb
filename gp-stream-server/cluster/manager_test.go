@@ -139,22 +139,32 @@ var _ = Describe("ClusterManagerTest", func() {
 		Expect(lr.SD.Status).To(Equal(gpss.JobStatusPending))
 
 		// wait job2 stopped in another goroutine
+		type waitResponse struct {
+			response gpss.ListResponse
+			err      error
+		}
+		waitCh := make(chan waitResponse)
 		go func() {
 			waitCtx, waitCancel := context.WithTimeout(ctx, 500*time.Millisecond)
 			defer waitCancel()
 			wr, err := manager.Wait(waitCtx, job2.Info.Name)
-			Expect(err).NotTo(HaveOccurred())
+			waitCh <- waitResponse{response: wr, err: err}
 			select {
 			case <-waitCtx.Done():
-				T.Error("timeout when wait job2")
+				waitCh <- waitResponse{response: wr, err: errors.New("timeout when wait job2")}
 			default:
-				Expect(wr.SD.Status).To(Equal(gpss.JobStatusStopped))
+				waitCh <- waitResponse{response: wr, err: err}
 			}
+			close(waitCh)
 		}()
 
 		// stop
 		_, err = manager.Stop(ctx, job2.Info.Name)
 		Expect(err).NotTo(HaveOccurred())
+		for wr := range waitCh {
+			Expect(wr.err).NotTo(HaveOccurred())
+			Expect(wr.response.SD.Status).To(Equal(gpss.JobStatusStopped))
+		}
 
 		// status should be stopped
 		lr, err = manager.List(ctx, job2.Info.Name)
