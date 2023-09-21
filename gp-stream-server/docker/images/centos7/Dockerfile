@@ -33,7 +33,6 @@ ENV CONFLUENT_HOME=/opt/confluent-5.0.3
 ENV PATH="/opt/confluent-5.0.3/bin:/home/gpadmin/go/bin:${PATH}"
 
 # Ship a default gpdb tarball
-COPY tmp/gpdb5-centos7.tar.gz /home/gpadmin/gpdb5.tar.gz
 COPY tmp/gpdb6-centos7.tar.gz /home/gpadmin/gpdb6.tar.gz
 
 # Setup ssh

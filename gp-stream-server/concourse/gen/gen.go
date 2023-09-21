@@ -14,10 +14,10 @@ it will fill with real value to generate multiple
 jobs for different configuration.
 For example, bin_gpss_dependencies_~~gpdb~~_~~distro~~
 resource will expand into 4 resources in the final yml:
-bin_gpss_dependencies_gpdb5_centos6
-bin_gpss_dependencies_gpdb5_centos7
 bin_gpss_dependencies_gpdb6_centos6
 bin_gpss_dependencies_gpdb6_centos7
+bin_gpss_dependencies_gpdb7_centos7
+bin_gpss_dependencies_gpdb7_centos8
 
 Same mechanism also apply to jobs.
 */

@@ -19,19 +19,11 @@ function download_gpdb() {
         gsutil cp -n \
             gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.12.0+dev.38.gd0921a8-rhel7_x86_64.tar.gz \
             "${BUILD_TMP_DIR}/gpdb6-centos7.tar.gz"
-        # gpdb5_centos7
-        if [ ! -f "${BUILD_TMP_DIR}/gpdb5-centos7.tar.gz" ]; then
-            aws s3 cp s3://gpdb-stable-concourse-builds/release_candidates/bin_gpdb_centos7/gpdb5/bin_gpdb.tar.gz "${BUILD_TMP_DIR}/gpdb5-centos7.tar.gz"
-        fi
     elif [ "${IMAGE_TO_BUILT}" == "centos6" ]; then
         # gpdb6_centos6
         gsutil cp -n \
             gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.12.0+dev.38.gd0921a8-rhel6_x86_64.tar.gz \
             "${BUILD_TMP_DIR}/gpdb6-centos6.tar.gz"
-        # gpdb5_centos6
-        if [ ! -f "${BUILD_TMP_DIR}/gpdb5-centos6.tar.gz" ]; then
-            aws s3 cp s3://gpdb-stable-concourse-builds/release_candidates/bin_gpdb_centos6/gpdb5/bin_gpdb.tar.gz "${BUILD_TMP_DIR}/gpdb5-centos6.tar.gz"
-        fi
     elif [ "${IMAGE_TO_BUILT}" == "ubuntu18" ]; then
         # gpdb6_ubuntu18
         gsutil cp -n \
@@ -101,9 +93,6 @@ function build_image_ci() {
 
     # Copy the bin_gpdb tarball
     mkdir -p ${BUILD_TMP_DIR}
-    if [ -d bin_gpdb5_${target} ]; then
-        mv bin_gpdb5_${target}/*.tar.gz ${BUILD_TMP_DIR}/gpdb5-${target}.tar.gz
-    fi
     if [ -d bin_gpdb6_${target} ]; then
         mv bin_gpdb6_${target}/*.tar.gz ${BUILD_TMP_DIR}/gpdb6-${target}.tar.gz
     fi
@@ -187,16 +176,13 @@ if [ -z "$DOCKERFILE" ]; then
     # test
     case ${IMAGE_TO_BUILT} in
         centos6)
-            test_image ${IMAGE_TO_BUILT} gpdb5
             test_image ${IMAGE_TO_BUILT} gpdb6
             ;;
         centos7)
-            test_image ${IMAGE_TO_BUILT} gpdb5
             test_image ${IMAGE_TO_BUILT} gpdb6
             test_image ${IMAGE_TO_BUILT} gpdb7
             ;;
         ole7)
-            test_image ${IMAGE_TO_BUILT} gpdb5
             test_image ${IMAGE_TO_BUILT} gpdb6
             ;;
         ubunt18)

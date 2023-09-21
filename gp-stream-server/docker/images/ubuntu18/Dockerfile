@@ -76,7 +76,6 @@ ENV PATH="/opt/confluent-5.0.3/bin:/home/gpadmin/go/bin:${PATH}"
 
 # Ship a default gpdb tarball
 COPY tmp/gpdb6-ubuntu18.tar.gz /home/gpadmin/gpdb6.tar.gz
-# No gpdb5 release for ubuntu18
 
 # Setup ssh
 RUN test -e /etc/ssh/ssh_host_rsa_key || ssh-keygen -f /etc/ssh/ssh_host_rsa_key -N '' -t rsa && \

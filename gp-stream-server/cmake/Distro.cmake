@@ -4,7 +4,6 @@
 # - centos7
 # - centos8
 # - rocky8
-# - photon3
 # - unbuntu18
 include_guard()
 
@@ -41,9 +40,6 @@ if(NOT DISTRO_NAME)
 
         string(REGEX MATCH "ID=photon" isphoton "${os_release}")
         string(REGEX MATCH "VERSION_ID=3.0" matched30 "${os_release}")
-        if (isphoton AND matched30)
-            SET(DISTRO_NAME photon3)
-        endif()
 
         string(REGEX MATCH "ID=\"ol\"" isol "${os_release}")
         string(REGEX MATCH "VERSION_ID=\"8.*" matched8 "${os_release}")

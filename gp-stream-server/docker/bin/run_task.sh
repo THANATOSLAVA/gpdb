@@ -7,7 +7,7 @@ function show_usage() {
     echo "Run tasks with docker."
     echo "If no tasks are given, it will run all default tasks."
     echo "Set 'DEFAULT_DISTRO' to choose docker image. e.g.: DEFAULT_DISTRO=centos7 run_task.sh"
-    echo "Set 'DEFAULT_GPDB' to choose docker image. e.g.: DEFAULT_GPDB=gpdb5 run_task.sh"
+    echo "Set 'DEFAULT_GPDB' to choose docker image. e.g.: DEFAULT_GPDB=gpdb6 run_task.sh"
     echo "  --no-go-cache: starts docker without mount a go directory. without this argument, the \$GPSS_SRC_DIR/docker/tmp/go_cache_xxx will be used to cache the go files."
     echo "  -l show available tasks."
     echo "  -h show usage."

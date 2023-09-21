@@ -32,28 +32,12 @@ resources:
     username: _json_key
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 
-- name: bin_gpdb5_centos6
-  type: s3
-  source:
-    access_key_id: ((dataflow/bucket-access-key-id))
-    bucket: ((dataflow/gpdb5-bucket-name))
-    region_name: ((dataflow/aws-region))
-    secret_access_key: ((dataflow/bucket-secret-access-key))
-    versioned_file: ((dataflow/bin_gpdb5_centos6_versioned_file))
-- name: bin_gpdb5_centos7
-  type: s3
-  source:
-    access_key_id: ((dataflow/bucket-access-key-id))
-    bucket: ((dataflow/gpdb5-bucket-name))
-    region_name: ((dataflow/aws-region))
-    secret_access_key: ((dataflow/bucket-secret-access-key))
-    versioned_file: ((dataflow/bin_gpdb5_centos7_versioned_file))
 - name: bin_gpdb6_centos6
   type: gcs
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-rhel6_x86_64.tar.gz
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel6_x86_64.debug.tar.gz
 - name: bin_gpdb6_centos7
   type: gcs
   source:
@@ -65,13 +49,7 @@ resources:
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-ubuntu18.04_x86_64.tar.gz
-- name: bin_gpdb6_photon3
-  type: gcs
-  source:
-    bucket: ((dataflow/gpdb6-bin-bucket-name))
-    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-photon3_x86_64.tar.gz
+    regexp: server/published/gpdb6/server-rc-(.*)-ubuntu18.04_x86_64.debug.tar.gz
 - name: bin_gpdb6_rhel8
   type: gcs
   source:
@@ -83,20 +61,20 @@ resources:
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/release-candidates/gpdb7/greenplum-db-server-(.*)-el8.tar.gz
+    regexp: server/published/main/server-rc-(.*)-el8_x86_64.tar.gz
 - name: bin_gpdb7_rocky8
   type: gcs
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/release-candidates/gpdb7/greenplum-db-server-(.*)-el8.tar.gz
+    regexp: server/published/main/server-rc-(.*)-el8_x86_64.tar.gz
 - name: bin_gpdb7_oel8
   type: gcs
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/release-candidates/gpdb7/greenplum-db-server-(.*)-el8.tar.gz
-- name: bin_gppkg_v2
+    regexp: server/published/main/server-rc-(.*)-el8_x86_64.tar.gz
+- name: gppkg_v2_bin
   type: gcs
   source:
     bucket: pivotal-gpdb-concourse-resources-prod
@@ -149,7 +127,7 @@ jobs:
       resource: bin_gpdb6_centos7
   - task: unit_test_and_coverage
     image: gpss-centos7
-    timeout: 60m
+    timeout: 90m
     config:
       platform: linux
       inputs:
@@ -168,9 +146,12 @@ jobs:
       trigger: true
     - get: gpdb_bin
       resource: bin_~~gpdb~~_~~distro~~
+    - get: gppkg_v2_bin
+      params:
+        unpack: true
   - task: build
-    image: gpss-~~distro~~
-    timeout: 60m
+    image: gpss-~~images~~
+    timeout: 90m
     config:
       platform: linux
       inputs:
@@ -184,7 +165,7 @@ jobs:
   - in_parallel:
     - task: test_~~images~~
       image: gpss-~~images~~
-      timeout: 60m
+      timeout: 90m
       config:
         platform: linux
         inputs:
@@ -199,7 +180,7 @@ jobs:
             path: gpss_src/docker/docker_bin/task_test.sh
     - task: test_gpkafka_~~images~~
       image: gpss-~~images~~
-      timeout: 60m
+      timeout: 90m
       config:
         platform: linux
         inputs:
@@ -209,14 +190,15 @@ jobs:
         run:
           path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
   - task: pack
-    image: gpss-~~distro~~
-    timeout: 60m
+    image: gpss-~~images~~
+    timeout: 90m
     config:
       platform: linux
       inputs:
         - name: gpss_src_output
           path: gpss_src
         - name: gpdb_bin
+        - name: gppkg_v2_bin
       outputs:
         - name: gpss_src_packed
           path: gpss_src
@@ -251,11 +233,14 @@ jobs:
     - get: test_utilities
       passed: [build_test_pack_~~gpdb~~_~~distro~~]
       resource: test_utilities_~~gpdb~~_~~distro~~
-    - get: ~~distro~~
+    - get: ~~images~~
+    - get: gppkg_v2_bin
+      params:
+        unpack: true
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
       TARGET_OS: ~~distro~~
       GPDB_MAJOR_VERSION: ~~gpdb~~
-    image: ~~distro~~
-    timeout: 60m
+    image: ~~images~~
+    timeout: 90m

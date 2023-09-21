@@ -303,5 +303,4 @@ else
     echo "WARNING: kerbose has not been configured thus gpdb started without kerbose support."
 fi
 
-# gpstop -u doesn't work well with gpdb5
 gpstop -a -r

@@ -5,7 +5,7 @@ if [ -z "$DEFAULT_DISTRO" ]; then
     export DEFAULT_DISTRO=centos7
 fi
 if [ -z "$DEFAULT_GPDB" ]; then
-    export DEFAULT_GPDB=gpdb5
+    export DEFAULT_GPDB=gpdb6
 fi
 export IMAGE_PREFIX="gcr.io/data-gpdb-dev2/gpss-"
 export GPSS_SRC_DIR="${BIN_DIR}/../.."

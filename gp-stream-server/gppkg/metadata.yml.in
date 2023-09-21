@@ -21,15 +21,6 @@ product_files:
 file_groups:
 - name: RHEL6
   product_files:
-  - file: gpss_release/gpss-gpdb5-#gpssver#-rhel6-x86_64.gppkg
-    upload_as: GPSS gppkg Installer for GPDB5 RHEL 6
-    file_type: Software
-  - file: gpss_release/gpss-gpdb5-#gpssver#-rhel6-x86_64.rpm
-    upload_as: GPSS ETL Installer for GPDB5 RHEL 6
-    file_type: Software
-  - file: gpss_release/gpss-gpdb5-#gpssver#-rhel6-x86_64.tar.gz
-    upload_as: GPSS tarball for GPDB5 RHEL 6
-    file_type: Software
   - file: gpss_release/gpss-gpdb6-#gpssver#-rhel6-x86_64.gppkg
     upload_as: GPSS gppkg Installer for GPDB6 RHEL 6
     file_type: Software
@@ -41,15 +32,6 @@ file_groups:
     file_type: Software
 - name: RHEL7
   product_files:
-  - file: gpss_release/gpss-gpdb5-#gpssver#-rhel7-x86_64.gppkg
-    upload_as: GPSS gppkg Installer for GPDB5 RHEL 7
-    file_type: Software
-  - file: gpss_release/gpss-gpdb5-#gpssver#-rhel7-x86_64.rpm
-    upload_as: GPSS ETL Installer for GPDB5 RHEL 7
-    file_type: Software
-  - file: gpss_release/gpss-gpdb5-#gpssver#-rhel7-x86_64.tar.gz
-    upload_as: GPSS tarball for GPDB5 RHEL 7
-    file_type: Software
   - file: gpss_release/gpss-gpdb6-#gpssver#-rhel7-x86_64.gppkg
     upload_as: GPSS gppkg Installer for GPDB6 RHEL 7
     file_type: Software
@@ -111,15 +93,4 @@ file_groups:
     file_type: Software
   - file: gpss_release/gpss-gpdb6-#gpssver#-ubuntu18.04-x86_64.tar.gz
     upload_as: GPSS tarball for GPDB6 Ubuntu 18.04
-    file_type: Software
-- name: PHOTON3
-  product_files:
-  - file: gpss_release/gpss-gpdb6-#gpssver#-photon3-x86_64.gppkg
-    upload_as: GPSS gppkg Installer for GPDB6 PHOTON 3
-    file_type: Software
-  - file: gpss_release/gpss-gpdb6-#gpssver#-photon3-x86_64.rpm
-    upload_as: GPSS ETL Installer for GPDB6 PHOTON 3
-    file_type: Software
-  - file: gpss_release/gpss-gpdb6-#gpssver#-photon3-x86_64.tar.gz
-    upload_as: GPSS tarball for GPDB6 PHOTON 3
     file_type: Software

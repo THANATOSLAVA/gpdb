@@ -323,7 +323,6 @@ const (
 	Rocky8
 	OEL8
 	Ubuntu1804
-	Photon3
 )
 
 const (
@@ -346,11 +345,6 @@ func DetectSystemDistroName() SystemDistroName {
 		if ok := regexp.MustCompile("ID=ubuntu").Match(content); ok {
 			if ok := regexp.MustCompile("VERSION_ID=\"18.04\"").Match(content); ok {
 				return Ubuntu1804
-			}
-		}
-		if ok := regexp.MustCompile("ID=photon").Match(content); ok {
-			if ok := regexp.MustCompile("VERSION_ID=3.0").Match(content); ok {
-				return Photon3
 			}
 		}
 		if ok := regexp.MustCompile("ID=\"ol\"").Match(content); ok {

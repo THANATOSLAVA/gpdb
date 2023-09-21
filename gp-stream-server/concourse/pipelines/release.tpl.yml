@@ -52,13 +52,6 @@ resources:
     tag: latest
     username: _json_key
     password: ((dataflow/dataflow-gcs-account-key-dev2))
-- name: photon3
-  type: docker-image
-  source:
-    repository: gcr.io/data-gpdb-dev2/gpss-photon3-abi
-    tag: latest
-    username: _json_key
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: rhel8
   type: docker-image
   source:
@@ -69,14 +62,14 @@ resources:
 - name: rocky8
   type: docker-image
   source:
-    repository: gcr.io/data-gpdb-dev2/gpss-rocky8-abi
+    repository: gcr.io/data-gpdb-dev2/gpss-rhel8-abi
     tag: latest
     username: _json_key
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: oel8
   type: docker-image
   source:
-    repository: gcr.io/data-gpdb-dev2/gpss-oel8-abi
+    repository: gcr.io/data-gpdb-dev2/gpss-rhel8-abi
     tag: latest
     username: _json_key
     password: ((dataflow/dataflow-gcs-account-key-dev2))
@@ -89,22 +82,6 @@ resources:
     username: _json_key
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 
-- name: bin_gpdb5_centos6
-  type: s3
-  source:
-    access_key_id: ((dataflow/bucket-access-key-id))
-    bucket: ((dataflow/gpdb5-bucket-name))
-    region_name: ((dataflow/aws-region))
-    secret_access_key: ((dataflow/bucket-secret-access-key))
-    versioned_file: ((dataflow/bin_gpdb5_centos6_versioned_file))
-- name: bin_gpdb5_centos7
-  type: s3
-  source:
-    access_key_id: ((dataflow/bucket-access-key-id))
-    bucket: ((dataflow/gpdb5-bucket-name))
-    region_name: ((dataflow/aws-region))
-    secret_access_key: ((dataflow/bucket-secret-access-key))
-    versioned_file: ((dataflow/bin_gpdb5_centos7_versioned_file))
 - name: bin_gpdb6_centos6
   type: gcs
   source:
@@ -123,12 +100,6 @@ resources:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: server/published/gpdb6/server-rc-(.*)-ubuntu18.04_x86_64.debug.tar.gz
-- name: bin_gpdb6_photon3
-  type: gcs
-  source:
-    bucket: ((dataflow/gpdb6-bin-bucket-name))
-    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-photon3_x86_64.tar.gz
 - name: bin_gpdb6_rhel8
   type: gcs
   source:
@@ -184,12 +155,6 @@ resources:
     bucket: ((dataflow/gpdb6-gpss-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: clients/published/gpdb6/gpss-(.*)-ubuntu18.04_x86_64.tar.gz
-- name: component_gpss_gpdb6_photon3
-  type: gcs
-  source:
-    bucket: ((dataflow/gpdb6-gpss-bucket-name))
-    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: clients/published/gpdb6/gpss-(.*)-photon3_x86_64.tar.gz
 - name: component_gpss_gpdb7_rhel8
   source:
     bucket: ((dataflow/gpdb7-gpss-bucket-name))
@@ -277,7 +242,7 @@ jobs:
       resource: bin_gpdb6_centos7
   - task: unit_test_and_coverage
     image: gpss-centos7
-    timeout: 60m
+    timeout: 90m
     config:
       platform: linux
       inputs:
@@ -300,8 +265,8 @@ jobs:
       params:
         unpack: true
   - task: build
-    image: gpss-~~distro~~
-    timeout: 60m
+    image: gpss-~~images~~
+    timeout: 90m
     config:
       platform: linux
       inputs:
@@ -315,7 +280,7 @@ jobs:
   - in_parallel:
     - task: test_~~images~~
       image: gpss-~~images~~
-      timeout: 60m
+      timeout: 90m
       config:
         platform: linux
         inputs:
@@ -330,7 +295,7 @@ jobs:
             path: gpss_src/docker/docker_bin/task_test.sh
     - task: test_gpkafka_~~images~~
       image: gpss-~~images~~
-      timeout: 60m
+      timeout: 90m
       config:
         platform: linux
         inputs:
@@ -340,8 +305,8 @@ jobs:
         run:
           path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
   - task: pack
-    image: gpss-~~distro~~
-    timeout: 60m
+    image: gpss-~~images~~
+    timeout: 90m
     config:
       platform: linux
       inputs:
@@ -388,38 +353,25 @@ jobs:
       TARGET_OS: ~~distro~~
       GPDB_MAJOR_VERSION: ~~gpdb~~
     image: ~~distro~~
-    timeout: 60m
+    timeout: 90m
 
 - name: push_to_pivnet
   plan:
   - get: gpss_src
     passed:
-      - abi_test_gpdb5_centos6
       - abi_test_gpdb6_centos6
-      - abi_test_gpdb5_centos7
       - abi_test_gpdb6_centos7
       - abi_test_gpdb6_rhel8
       - abi_test_gpdb6_ubuntu18
-      - abi_test_gpdb6_photon3
       - abi_test_gpdb7_rhel8
       - abi_test_gpdb7_rocky8
       - abi_test_gpdb7_oel8
     trigger: true
   - in_parallel:
     - get: git-env
-    - get: release_pkg_gpdb5_centos6
-      passed:
-        - abi_test_gpdb5_centos6
-      params:
-        unpack: true
     - get: release_pkg_gpdb6_centos6
       passed:
         - abi_test_gpdb6_centos6
-      params:
-        unpack: true
-    - get: release_pkg_gpdb5_centos7
-      passed:
-        - abi_test_gpdb5_centos7
       params:
         unpack: true
     - get: release_pkg_gpdb6_centos7
@@ -435,11 +387,6 @@ jobs:
     - get: release_pkg_gpdb6_ubuntu18
       passed:
         - abi_test_gpdb6_ubuntu18
-      params:
-        unpack: true
-    - get: release_pkg_gpdb6_photon3
-      passed:
-        - abi_test_gpdb6_photon3
       params:
         unpack: true
     - get: release_pkg_gpdb7_rhel8
@@ -462,13 +409,10 @@ jobs:
       platform: linux
       inputs:
         - name: gpss_src
-        - name: release_pkg_gpdb5_centos6
         - name: release_pkg_gpdb6_centos6
         - name: release_pkg_gpdb6_centos7
-        - name: release_pkg_gpdb5_centos7
         - name: release_pkg_gpdb6_rhel8
         - name: release_pkg_gpdb6_ubuntu18
-        - name: release_pkg_gpdb6_photon3
         - name: release_pkg_gpdb7_rhel8
         - name: release_pkg_gpdb7_rocky8
         - name: release_pkg_gpdb7_oel8
@@ -511,11 +455,6 @@ jobs:
         - push_to_pivnet
       params:
         unpack: true
-    - get: release_pkg_gpdb6_photon3
-      passed:
-        - push_to_pivnet
-      params:
-        unpack: true
     - get: release_pkg_gpdb7_rhel8
       passed:
         - push_to_pivnet
@@ -544,9 +483,6 @@ jobs:
     - put: component_gpss_gpdb6_ubuntu18
       params:
         file: release_pkg_gpdb6_ubuntu18/UBUNTU1804/gpdb6/*.tar.gz
-    - put: component_gpss_gpdb6_photon3
-      params:
-        file: release_pkg_gpdb6_photon3/PHOTON3/gpdb6/*.tar.gz
     - put: component_gpss_gpdb7_rhel8
       params:
         file: release_pkg_gpdb7_rhel8/RHEL8/gpdb7/*.tar.gz

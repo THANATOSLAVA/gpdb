@@ -1,4 +1,4 @@
-# Use gpdb6-centos6-test for both gpdb5 and 6.
+# Use gpdb6-centos6-test for both gpdb6.
 FROM gcr.io/data-gpdb-public-images/gpdb6-centos6-test:latest
 
 # Install necessary packags and export a so file list
@@ -37,7 +37,6 @@ ENV PATH="/opt/confluent-5.0.3/bin:/home/gpadmin/go/bin:${PATH}"
 
 # Ship a default gpdb tarball
 COPY tmp/gpdb6-centos6.tar.gz /home/gpadmin/gpdb6.tar.gz
-COPY tmp/gpdb5-centos6.tar.gz /home/gpadmin/gpdb5.tar.gz
 
 # Setup ssh
 RUN test -e /etc/ssh/ssh_host_rsa_key || ssh-keygen -f /etc/ssh/ssh_host_rsa_key -N '' -t rsa &&\

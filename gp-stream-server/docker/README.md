@@ -153,7 +153,7 @@ echo "All passed!"
 - If it is deigned to use the default gpdb comes with the docker image, set `GPDB_BIN_PATH` in the yaml file. Like:
 
 ```
-GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
+GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
 ```
 
 - If it is deigned to use a external gpdb binary release, the binary release needs to be get as a concourse resource and named as `gpdb_bin`.
@@ -170,7 +170,7 @@ resources:
 # ...
 # Name it as gpdb_bin so it will be put into $WORK_DIR/gpdb_bin
   - get: gpdb_bin
-    resource: bin_gpdb5_centos7
+    resource: bin_gpdb6_centos7
 ```
 
 **NOTE**
@@ -180,22 +180,6 @@ resources:
 - If the task need some special settings for the gpdb/kafka/etc., try to make the setting for the whole environment by putting the settings into `deploy_xxx.sh`. Change the settings at the run time usually causes confusion and flaky test.
 - `LD_LIBRARY_PATH` has too much magic, if you have a chance, always try to avoid setting it. (`greenplum_path.sh` is the most irresponsible script I have ever seen.)
 - If there is a packaging need for the pipeline, do the packing in the root's `CMakeLists.txt`. Add a target like `gpss_rpm`. So the package can be even created locally, easier for debug.
-
-## Gotchas
-
-### libkrb5/libssl/librdkafka linking issue
-
-GPDB5 ships its own version of kerberos libraries which creates a huge mess for everything.
-
-- **gpdb5** depends on its own libssl and libkrb5. So after source `greenplum_path.sh`, the `LD_LIBRARY_PATH` will have its `lib` in front of everything.
-- **librdkafka** needs to link with `libssl.so`/`libcrypt.so`/`libkrb5.so`.
-- **gpss** needs librdkafka.
-- **kinit** always linked with system's `libkrb5.so`
-- **gpss** uses **librdkafka** which will call **kinit**.
-
-So whenever **gpss** is started with kerberos settings, `greenplum_path.sh` should not be sourced, or the system's lib path is before gpdb's. This is because of **We cannot change the dependencies of system's 'kinit'** . In the user's environment, the problem also exists. See https://www.pivotaltracker.com/n/projects/2003575 for more information about how use work around the issue.
-
-The old build system links with gpdb's lib when compile librdkafka. And it doesn't seem to be necessary. To allign with the old build behaviour, use `cmake .. -DUSE_GPDB_SSL=true`. Also, there is a cmake target `link_check` to check if the executables are linked with GPDB5's openssl correctly.
 
 ## FAQ
 
