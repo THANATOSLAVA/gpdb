@@ -90,7 +90,7 @@ func NewJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 	}
 	schedule := options.Config.Schedule
 	info = &gpss.JobInfo{
-		Type:                    gpss.JobTypeFile,
+		Type:                    gpss.JobTypeForeignTargetFile,
 		Name:                    name,
 		ID:                      id,
 		Yaml:                    options.Yaml,

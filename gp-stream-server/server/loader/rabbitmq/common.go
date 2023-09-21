@@ -293,7 +293,7 @@ func NewJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 	}
 	schedule := options.Config.Schedule
 	info = &gpss.JobInfo{
-		Type:                    gpss.JobTypeRabbitMQ,
+		Type:                    gpss.JobTypeForeignSourceRabbitMQ,
 		Name:                    name,
 		ID:                      id,
 		Yaml:                    options.Yaml,

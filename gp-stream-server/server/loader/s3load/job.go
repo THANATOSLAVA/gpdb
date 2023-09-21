@@ -333,7 +333,7 @@ func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 	}
 	al := options.Config.Alert
 	info = &gpss.JobInfo{
-		Type:          gpss.JobTypeS3,
+		Type:          gpss.JobTypeForeignSourceS3,
 		Name:          name,
 		ID:            id,
 		Yaml:          options.Yaml,

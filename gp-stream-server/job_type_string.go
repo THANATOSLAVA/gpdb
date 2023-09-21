@@ -9,15 +9,16 @@ func _() {
 	// Re-run the stringer command to generate them again.
 	var x [1]struct{}
 	_ = x[JobTypeUnknown-0]
-	_ = x[JobTypeKafka-1]
-	_ = x[JobTypeFile-2]
-	_ = x[JobTypeRabbitMQ-3]
-	_ = x[JobTypeS3-4]
+	_ = x[JobTypeForeignSourceKafka-1]
+	_ = x[JobTypeForeignSourceFile-2]
+	_ = x[JobTypeForeignSourceRabbitMQ-3]
+	_ = x[JobTypeForeignSourceS3-4]
+	_ = x[JobTypeForeignTargetFile-5]
 }
 
-const _JobType_name = "unknownkafkafilerabbitmqS3"
+const _JobType_name = "unknownkafka-sourcefile-sourcerabbitmq-sourceS3-sourcefile-target"
 
-var _JobType_index = [...]uint8{0, 7, 12, 16, 24, 26}
+var _JobType_index = [...]uint8{0, 7, 19, 30, 45, 54, 65}
 
 func (i JobType) String() string {
 	if i < 0 || i >= JobType(len(_JobType_index)-1) {

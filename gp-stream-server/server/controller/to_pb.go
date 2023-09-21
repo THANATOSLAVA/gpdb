@@ -87,11 +87,11 @@ func fillJobResponseList(list []gpss.OperationResponse) []*api.JobResponse {
 func batchToJobInfoPB(list []gpss.ListResponse) (pbInfos []*api.JobInfo, err error) {
 	pbInfos = make([]*api.JobInfo, len(list))
 	for i, l := range list {
-		pbInfo, err := toJobInfoPB(l)
-		if nil != err {
+		if pbInfo, err := toJobInfoPB(l); err != nil {
 			return nil, err
+		} else {
+			pbInfos[i] = pbInfo
 		}
-		pbInfos[i] = pbInfo
 	}
 	return
 }
@@ -99,22 +99,24 @@ func batchToJobInfoPB(list []gpss.ListResponse) (pbInfos []*api.JobInfo, err err
 // convert gpss.ListResponse to api.JobInfo
 func toJobInfoPB(list gpss.ListResponse) (pbInfo *api.JobInfo, err error) {
 	job, statusDesc := list.GetAll()
-	if simple, ok := job.(*gpss.SimpleJob); ok {
-		return simpleJobToJobInfoPB(simple)
+	if job == nil {
+		return nil, gpss.ErrUnknownJobType
 	}
-	switch {
-	case nil == job:
-		err = gpss.ErrUnknowJobType
-	case isKafkaJob(job):
-		pbInfo, err = kafkaToJobInfoPB(job)
-	case isFileJob(job):
-		pbInfo, err = fileToJobInfoPB(job)
-	case isS3Job(job):
-		pbInfo, err = s3ToJobInfoPB(job)
-	case isRabbitMQJob(job):
-		pbInfo, err = rabbitmqToJobInfoPB(job)
+	switch j := job.(type) {
+	case *gpss.SimpleJob:
+		return simpleJobToJobInfoPB(j)
+	case *kafkaload.KafkaJob:
+		pbInfo, err = j.PBInfo()
+	case *fileload.FileJob:
+		pbInfo, err = j.PBInfo()
+	case *s3load.S3Job:
+		pbInfo, err = j.PBInfo()
+	case *common2.ForeignSourceGreenplumTargetJob:
+		pbInfo, err = j.PBInfo()
+	case *common2.GreenplumSourceForeignTargetJob:
+		pbInfo, err = j.PBInfo()
 	default:
-		err = gpss.ErrUnknowJobType
+		err = gpss.ErrUnknownJobType
 	}
 	if err != nil {
 		return nil, err
@@ -127,56 +129,8 @@ func toJobInfoPB(list gpss.ListResponse) (pbInfo *api.JobInfo, err error) {
 	return
 }
 
-func isRabbitMQJob(job gpss.Job) bool {
-	return job.GetInfo().Type == gpss.JobTypeRabbitMQ
-}
-
-func isKafkaJob(job gpss.Job) bool {
-	return job.GetInfo().Type == gpss.JobTypeKafka
-}
-
-func isFileJob(job gpss.Job) bool {
-	return job.GetInfo().Type == gpss.JobTypeFile
-}
-
-func isS3Job(job gpss.Job) bool {
-	return job.GetInfo().Type == gpss.JobTypeS3
-}
-
-func materializeToKafkaJob(job gpss.Job) *kafkaload.KafkaJob {
-	return job.(*kafkaload.KafkaJob)
-}
-
-func materializeToFileJob(job gpss.Job) *fileload.FileJob {
-	return job.(*fileload.FileJob)
-}
-
-func materializeToS3Job(job gpss.Job) *s3load.S3Job {
-	return job.(*s3load.S3Job)
-}
-
-func materializeToRabbitMQJob(job gpss.Job) *common2.ForeignSourceGreenplumTargetJob {
-	return job.(*common2.ForeignSourceGreenplumTargetJob)
-}
-
-func kafkaToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
-	kj := materializeToKafkaJob(job)
-	return kj.PBInfo()
-}
-
-func fileToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
-	fj := materializeToFileJob(job)
-	return fj.PBInfo()
-}
-
-func s3ToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
-	fj := materializeToS3Job(job)
-	return fj.PBInfo()
-}
-
-func rabbitmqToJobInfoPB(job gpss.Job) (pbInfo *api.JobInfo, err error) {
-	fj := materializeToRabbitMQJob(job)
-	return fj.PBInfo()
+func isForeignSourceKafkaJob(job gpss.Job) bool {
+	return job.GetInfo().Type == gpss.JobTypeForeignSourceKafka
 }
 
 func simpleJobToJobInfoPB(job *gpss.SimpleJob) (pbInfo *api.JobInfo, err error) {

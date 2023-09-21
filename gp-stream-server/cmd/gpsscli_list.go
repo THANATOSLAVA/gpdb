@@ -48,13 +48,41 @@ var listCmd = &cobra.Command{
 			v3, err := parse.OmniParseToV3([]byte(yaml))
 			msg := fmt.Sprintf("parse job: %v yaml failed", jobInfo.Name)
 			checkErrAndLogExit(err, msg)
-			t := v3.GetEffectiveTarget().Gpdb
-			topicOrURL := v3.GetEffectiveSource().GetTopicOrURL()
-			// TODO: we should uniform a general column name
-			// "topic" is only for kafka, not the job
+
+			var (
+				host     string
+				port     int
+				database string
+				schema   string
+				table    string
+				topic    string
+			)
+
+			// if the job is "foreign source greenplum target" job, then we should have a gpdb target
+			if db := v3.GetEffectiveTarget().GetGPDB(); db != nil {
+				host = db.Host
+				port = db.Port
+				database = db.Database
+				schema = db.GetFirstSchema()
+				table = db.GetFirstTableName()
+				topic = v3.GetEffectiveSource().GetTopicOrURL()
+			} else {
+				// if the job is "greenplum source foreign target" job, then we should have a gpdb source
+				db := v3.GetEffectiveSource().Gpdb
+				host = db.Host
+				port = db.Port
+				database = db.Database
+				schema = db.GetFirstSchema()
+				if tables := db.GetTables(); len(tables) > 0 {
+					table = tables[0].GetTableName()
+				}
+			}
+			// TODO: we should uniform a general column name, maybe we should only list id,name,type,status,time
+			// and add another cmd such as inspect/describe to show detailed information for different type jobs.
+			// this will be designed and implemented later
 			fmt.Printf("%-36s%-36s%-16s%-8d%-16s%-16s%-32s%-16s%-8s\n",
-				jobInfo.Name, jobInfo.Id, t.Host, t.Port, t.Database,
-				t.GetFirstSchema(), t.GetFirstTableName(), topicOrURL, jobInfo.GetStatus().Code)
+				jobInfo.Name, jobInfo.Id, host, port, database,
+				schema, table, topic, jobInfo.GetStatus().Code)
 		}
 	},
 }

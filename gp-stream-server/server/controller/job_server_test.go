@@ -306,14 +306,9 @@ var _ = Describe("Test new jobs", func() {
 			job, err := s.newForeignSourceRabbitMQJob(name, config)
 			Expect(err).To(BeNil())
 
-			materializeToRabbitMQJob(job)
-			pbInfo, err := rabbitmqToJobInfoPB(job)
-			Expect(err).To(BeNil())
-			Expect(pbInfo).NotTo(BeNil())
-
 			Expect(err).To(BeNil())
 			Expect(name).To(Equal(job.GetInfo().Name))
-			Expect(gpss.JobTypeRabbitMQ == job.GetInfo().Type).To(BeTrue())
+			Expect(gpss.JobTypeForeignSourceRabbitMQ == job.GetInfo().Type).To(BeTrue())
 
 			//List Job
 			_, err = jobServer.jm.Upsert(context.Background(), job)
@@ -351,7 +346,7 @@ func TestSubmitJob(t *testing.T) {
 	}
 	for _, c := range cases {
 		mockJob := mock.NewMockJob(ctrl)
-		mockJob.EXPECT().GetInfo().Return(gpss.JobInfo{ID: c.id, Name: c.id, Type: gpss.JobTypeFile}).AnyTimes()
+		mockJob.EXPECT().GetInfo().Return(gpss.JobInfo{ID: c.id, Name: c.id, Type: gpss.JobTypeForeignSourceFile}).AnyTimes()
 		mockJob.EXPECT().GetJobExecSummary().Return(gpss.JobExecSummary{TotalAffectedRows: 0, TotalRejectedRows: 0}).AnyTimes()
 		got, err := js.submitJob(ctx, mockJob)
 		if !c.ok {
@@ -570,7 +565,7 @@ func TestNewRabbitMQJob(t *testing.T) {
 		job, err := s.newForeignSourceRabbitMQJob(name, config)
 		assert.NoError(t, err)
 		assert.Equal(t, name, job.GetInfo().Name)
-		assert.Equal(t, gpss.JobTypeRabbitMQ, job.GetInfo().Type)
+		assert.Equal(t, gpss.JobTypeForeignSourceRabbitMQ, job.GetInfo().Type)
 
 		//List Job
 		jm, _ := manager.NewManager()

@@ -327,7 +327,7 @@ func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 	sche := options.Config.Schedule
 	al := options.Config.Alert
 	info = &gpss.JobInfo{
-		Type:                    gpss.JobTypeFile,
+		Type:                    gpss.JobTypeForeignSourceFile,
 		Name:                    name,
 		ID:                      id,
 		Yaml:                    options.Yaml,

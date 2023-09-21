@@ -71,7 +71,7 @@ func TestDo(t *testing.T) {
 	gpfdistServer := gpfdist.NewServer("")
 
 	info := &gpss.JobInfo{
-		Type: gpss.JobTypeS3,
+		Type: gpss.JobTypeForeignSourceS3,
 		Name: "name",
 		ID:   "id",
 	}
@@ -167,7 +167,7 @@ func TestS3Job_DryRunPrepare(t *testing.T) {
 	serverConfig, _ := common.GetConfig("")
 
 	info := &gpss.JobInfo{
-		Type: gpss.JobTypeS3,
+		Type: gpss.JobTypeForeignSourceS3,
 		Name: "name",
 		ID:   "id",
 	}
@@ -216,7 +216,7 @@ func TestS3Job_DryRunDo(t *testing.T) {
 	serverConfig, _ := common.GetConfig("")
 
 	info := &gpss.JobInfo{
-		Type: gpss.JobTypeS3,
+		Type: gpss.JobTypeForeignSourceS3,
 		Name: "name",
 		ID:   "id",
 	}
@@ -305,7 +305,7 @@ func TestTotalAffectedAndRejectedRowsAfterDo(t *testing.T) {
 	db := mock.NewMockGPDBConnection(ctrl)
 	engine := mock.NewMockLoadEngine(ctrl)
 	info := &gpss.JobInfo{
-		Type: gpss.JobTypeFile,
+		Type: gpss.JobTypeForeignSourceFile,
 		Name: "name",
 		ID:   "id",
 	}

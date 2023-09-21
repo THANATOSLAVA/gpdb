@@ -71,13 +71,12 @@ func (s *JobServer) GetJobPartitionStatus(ctx context.Context, req *api.GetJobPa
 		return nil, err
 	}
 	job, _ := listResp.GetAll()
-	if !isKafkaJob(job) {
+	if !isForeignSourceKafkaJob(job) {
 		// only kafka job has this feature
 		return nil, errNotKafkaJob
 	}
-	kjob := materializeToKafkaJob(job)
 	paid := req.GetPartitionId()
-	offset, eof, err := kjob.GetJobPartitionStatus(paid)
+	offset, eof, err := job.(*kafkaload.KafkaJob).GetJobPartitionStatus(paid)
 	if nil != err {
 		return nil, err
 	}
@@ -121,11 +120,9 @@ func (s *JobServer) GetProgressStream(ctx context.Context, req *api.GetCurrentPr
 		return nil, err
 	}
 	job, _ := listResp.GetAll()
-	if isKafkaJob(job) {
+	if isForeignSourceKafkaJob(job) {
 		// only kafka job has this feature
-		kjob := materializeToKafkaJob(job)
-		stream, err := kjob.Subscribe(ctx)
-		return stream, err
+		return job.(*kafkaload.KafkaJob).Subscribe(ctx)
 	}
 	// Return an empty channel for other job type,
 	// it will be closed when job is stopped.

@@ -1234,7 +1234,7 @@ func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 	sche := options.Config.Schedule
 	al := options.Config.Alert
 	info = &gpss.JobInfo{
-		Type:                    gpss.JobTypeKafka,
+		Type:                    gpss.JobTypeForeignSourceKafka,
 		Name:                    name,
 		ID:                      id,
 		Yaml:                    options.Yaml,

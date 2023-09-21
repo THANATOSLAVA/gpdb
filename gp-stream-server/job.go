@@ -152,15 +152,22 @@ type JobType int
 
 // current job types
 const (
-	JobTypeUnknown  JobType = iota // unknown
-	JobTypeKafka                   // kafka
-	JobTypeFile                    // file
-	JobTypeRabbitMQ                // rabbitmq
-	JobTypeS3                      // S3
+	JobTypeUnknown JobType = iota // unknown
+	// JobTypeForeignSourceKafka is job which loads data from kafka to greenplum
+	JobTypeForeignSourceKafka // kafka-source
+	// JobTypeForeignSourceFile is job which loads data from file to greenplum
+	JobTypeForeignSourceFile // file-source
+	// JobTypeForeignSourceRabbitMQ is job which loads data from rabbitmq to greenplum
+	JobTypeForeignSourceRabbitMQ // rabbitmq-source
+	// JobTypeForeignSourceS3 is job which loads data from s3 to greenplum
+	JobTypeForeignSourceS3 // S3-source
+
+	// JobTypeForeignTargetFile is job which unloads data from greenplum to file
+	JobTypeForeignTargetFile // file-target
 )
 
-// ErrUnknowJobType for easy test.
-var ErrUnknowJobType = errors.New("unknown job type")
+// ErrUnknownJobType for easy test.
+var ErrUnknownJobType = errors.New("unknown job type")
 
 // JobStatus is uniform status of job
 type JobStatus int

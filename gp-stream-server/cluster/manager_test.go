@@ -46,7 +46,7 @@ var _ = Describe("ClusterManagerTest", func() {
 		job1 := &gpss.SimpleJob{Info: gpss.JobInfo{
 			ID:   "job-id",
 			Name: "job-name-1",
-			Type: gpss.JobTypeKafka,
+			Type: gpss.JobTypeForeignSourceKafka,
 			Yaml: bs1,
 		}}
 
@@ -61,7 +61,7 @@ var _ = Describe("ClusterManagerTest", func() {
 		Expect(jobs[0].Id).To(Equal(job1.Info.ID))
 		Expect(jobs[0].Name).To(Equal(job1.Info.Name))
 		Expect(jobs[0].Status).To(Equal(int(gpss.JobStatusSubmitted)))
-		Expect(jobs[0].Type).To(Equal(int(gpss.JobTypeKafka)))
+		Expect(jobs[0].Type).To(Equal(int(gpss.JobTypeForeignSourceKafka)))
 		Expect(jobs[0].Content).To(Equal(string(job1.Info.Yaml)))
 
 		// list with wrong id/name
@@ -84,7 +84,7 @@ var _ = Describe("ClusterManagerTest", func() {
 		job2 := &gpss.SimpleJob{Info: gpss.JobInfo{
 			ID:   "job-id",
 			Name: "job-name-2",
-			Type: gpss.JobTypeKafka,
+			Type: gpss.JobTypeForeignSourceKafka,
 			Yaml: bs2,
 		}}
 		old, err = manager.Upsert(ctx, job2)
@@ -98,14 +98,14 @@ var _ = Describe("ClusterManagerTest", func() {
 		Expect(jobs[0].Id).To(Equal(job2.Info.ID))
 		Expect(jobs[0].Name).To(Equal(job2.Info.Name))
 		Expect(jobs[0].Status).To(Equal(int(gpss.JobStatusSubmitted)))
-		Expect(jobs[0].Type).To(Equal(int(gpss.JobTypeKafka)))
+		Expect(jobs[0].Type).To(Equal(int(gpss.JobTypeForeignSourceKafka)))
 		Expect(jobs[0].Content).To(Equal(string(job2.Info.Yaml)))
 
 		// try to submit a job with conflict name
 		old, err = manager.Upsert(ctx, &gpss.SimpleJob{Info: gpss.JobInfo{
 			ID:   "conflict-job",
 			Name: "job-name-2",
-			Type: gpss.JobTypeKafka,
+			Type: gpss.JobTypeForeignSourceKafka,
 			Yaml: bs2,
 		}})
 		Expect(err).To(HaveOccurred())
@@ -116,7 +116,7 @@ var _ = Describe("ClusterManagerTest", func() {
 		_, err = manager.Upsert(ctx, &gpss.SimpleJob{Info: gpss.JobInfo{
 			ID:   "job-id-100",
 			Name: "job-name-100",
-			Type: gpss.JobTypeKafka,
+			Type: gpss.JobTypeForeignSourceKafka,
 			Yaml: bs2,
 		}})
 		jobs, err = manager.queryAll(ctx)
