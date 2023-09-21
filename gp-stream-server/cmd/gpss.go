@@ -45,14 +45,25 @@ var gpssCmd = &cobra.Command{
 include a gpfdist sever and a rpc server`,
 	Run: func(cmd *cobra.Command, args []string) {
 		if daemon {
-			var args []string
+			var (
+				args []string
+				exe  string
+				err  error
+			)
 			for _, arg := range os.Args {
 				if arg == "-d" || arg == "--daemon" {
 					continue
 				}
 				args = append(args, arg)
 			}
-			os.StartProcess(os.Args[0], args, &os.ProcAttr{})
+			if exe, err = os.Executable(); err != nil {
+				fmt.Printf("error get executable, err:%v\n", err)
+				return
+			}
+			if _, err = os.StartProcess(exe, args, &os.ProcAttr{}); err != nil {
+				fmt.Printf("error start daemon process, err:%v\n", err)
+				return
+			}
 			return
 		}
 
