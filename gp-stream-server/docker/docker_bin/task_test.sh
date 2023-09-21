@@ -45,7 +45,7 @@ make gpkafkatest
 make dbtest
 # FIXME: this target has never been executed ever since the 'end2end' directory was
 # created in the source root.
-make end2end
+# make end2end
 popd
 
 # force stop rabbitmq, or the concourse task will not be finished

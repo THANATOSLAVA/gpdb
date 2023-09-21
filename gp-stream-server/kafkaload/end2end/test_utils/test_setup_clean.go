@@ -82,11 +82,7 @@ func SetupCreateKafkaTopic(config *kafkaconfig.ForeignSourceJobConfig) {
 func SetUp() {
 	SetupLogAndUserAndDBAndKillGpss()
 	var configFile string
-	if KafkaHost != "localhost" || GpdbHost != "localhost" {
-		configFile = GetConfigPath("simple_correct_crossload.yml")
-	} else {
-		configFile = GetConfigPath("simple_correct.yml")
-	}
+	configFile = GetConfigPath("simple_correct.yml")
 	config := ParseConfigForTest(configFile)
 	SetupDBconn(config)
 	SetupCreateKafkaTopic(config)
