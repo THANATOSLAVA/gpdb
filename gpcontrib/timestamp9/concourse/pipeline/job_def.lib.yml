@@ -168,7 +168,6 @@ config:
        pushd modified_all_released_tarballs_${gpdb_version}_${target_os}/
        tar zcvf all_released_timestamp9_${target_os}.tar.gz all_released_timestamp9_${target_os}
        popd
-image: #@ conf["res_build_image"]
 input_mapping:
   all_released_tarballs: #@ conf["all_released_bin"]
   current_release_tarball: #@ conf["res_intermediates_bin"]
