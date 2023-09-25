@@ -63,6 +63,12 @@ install (
     RENAME dataflow--1.0.sql
     DESTINATION share/postgresql/extension
     COMPONENT extcomp)
+file(GLOB EXAMPLE_FILES ${CMAKE_CURRENT_SOURCE_DIR}/doc/docs/*)
+install (
+    FILES
+    ${EXAMPLE_FILES}
+    DESTINATION docs/cli_help/gpss_configs
+    COMPONENT extcomp)
 install(
     FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/extensions/dataflow.control

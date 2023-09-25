@@ -1,0 +1,52 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+  INPUT:
+    SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: topic_json
+    VALUE:
+      COLUMNS:
+      - NAME: value
+        TYPE: json
+      FORMAT: json
+    META:
+      COLUMNS:
+      - NAME: meta
+        TYPE: json
+      FORMAT: json
+    KEY:
+      COLUMNS:
+      - NAME: key
+        TYPE: bytea
+      FORMAT: BINARY
+    ERROR_LIMIT: 0
+  OUTPUT: 
+    TABLE: json_order
+    MODE: insert
+    MAPPING:
+      - NAME: data
+        EXPRESSION: (value->>'data')::text
+      - NAME: pk
+        EXPRESSION: (value->>'pk')::int
+      - NAME: seq
+        EXPRESSION: (value->>'seq')::int
+      - NAME: p
+        EXPRESSION: (meta->>'partition')::int
+      - NAME: ts
+        EXPRESSION: (meta->>'timestamp')::bigint
+  COMMIT:
+    MINIMAL_INTERVAL: 2000
+    MAX_ROW: 100000
+    SAVE_FAILING_BATCH: true
+    RECOVER_FAILING_BATCH: true
+    CONSISTENCY: strong
+  POLL:
+    BATCHSIZE: 2000
+    TIMEOUT: 1000
+SCHEDULE: 
+  RETRY_INTERVAL: 1000ms
+  MAX_RETRIES: 3

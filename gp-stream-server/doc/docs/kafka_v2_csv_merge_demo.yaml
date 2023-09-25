@@ -1,0 +1,47 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+  INPUT:
+    SOURCE:
+      BROKERS: localhost:9092
+      TOPIC: topic_csv
+    VALUE:
+      COLUMNS:
+        - NAME: pk
+          TYPE: int
+        - NAME: seq
+          TYPE: int  
+        - NAME: data
+          TYPE: text
+        - NAME: flag
+          TYPE: int
+      FORMAT: csv
+    ERROR_LIMIT: 0
+  OUTPUT:
+    MODE: merge
+    TABLE: orders
+    MATCH_COLUMNS: [pk]
+    ORDER_COLUMNS: [seq] 
+    DELETE_CONDITION: flag = 0
+    MAPPING:
+      - NAME: data
+        EXPRESSION: data
+      - NAME: pk 
+        EXPRESSION: pk
+      - NAME: seq
+        EXPRESSION: seq
+  COMMIT:
+    MINIMAL_INTERVAL: 2000
+    MAX_ROW: 100000
+    SAVE_FAILING_BATCH: true
+    RECOVER_FAILING_BATCH: true
+    CONSISTENCY: strong
+  POLL:
+    BATCHSIZE: 2000
+    TIMEOUT: 1000
+SCHEDULE: 
+  RETRY_INTERVAL: 1000ms
+  MAX_RETRIES: 3

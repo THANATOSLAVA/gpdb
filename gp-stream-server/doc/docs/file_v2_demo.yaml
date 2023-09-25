@@ -1,0 +1,33 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+FILE:
+  INPUT:
+    SOURCE:
+      URL: "file:///tmp/data.csv"
+    VALUE:
+      FORMAT: csv
+      COLUMNS:
+        - NAME: pk
+          TYPE: int
+        - NAME: seq
+          TYPE: int  
+        - NAME: data
+          TYPE: text
+        - NAME: flag
+          TYPE: int 
+    ERROR_LIMIT: 0
+  OUTPUT:  
+    MODE: insert
+    TABLE: orders
+    MAPPING:
+      - NAME: data
+        EXPRESSION: data
+      - NAME: pk 
+        EXPRESSION: pk
+      - NAME: seq
+        EXPRESSION: seq
+      - NAME: flag
+        EXPRESSION: flag

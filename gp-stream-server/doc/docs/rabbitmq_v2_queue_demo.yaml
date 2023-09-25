@@ -1,0 +1,52 @@
+DATABASE: testdb
+USER: gpadmin
+PASSWORD: passwd
+HOST: localhost
+PORT: 15432
+VERSION: 2
+RABBITMQ:
+  INPUT:
+    SOURCE:
+      SERVER: gpadmin:passwd@localhost:5672
+      VIRTUALHOST: vhost_gpss
+      QUEUE: test-queue
+    DATA:
+      COLUMNS:
+        - NAME: pk
+          TYPE: int
+        - NAME: seq
+          TYPE: int  
+        - NAME: data
+          TYPE: text
+        - NAME: flag
+          TYPE: int
+      FORMAT: CSV
+      CSV_OPTION:
+        NULL_STRING: "NA"
+        ESCAPE: '\'
+        FORCE_NOT_NULL: "pk,seq"
+        FILL_MISSING_FIELDS: true
+    ERROR_LIMIT: 0
+  OUTPUT:
+    SCHEMA: "public"
+    TABLE: orders
+    MODE: insert
+    MAPPING:
+      - NAME: data
+        EXPRESSION: data
+      - NAME: pk 
+        EXPRESSION: pk
+      - NAME: seq
+        EXPRESSION: seq
+  COMMIT:
+    MAX_ROW: 100000
+    MINIMAL_INTERVAL: 2000
+    SAVE_FAILING_BATCH: true
+    RECOVER_FAILING_BATCH: true
+    CONSISTENCY: strong
+  PROPERTIES:
+    eof.when.idle: 1500
+    qos.prefetch.count: 10
+SCHEDULE: 
+  RETRY_INTERVAL: 1000ms
+  MAX_RETRIES: 3

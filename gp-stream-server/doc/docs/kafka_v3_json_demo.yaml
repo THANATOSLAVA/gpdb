@@ -1,0 +1,47 @@
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    password: passwd
+    database: testdb
+    work_schema: public
+    error_limit: 0
+    tables:
+      - table: json_order
+        schema: public
+        mapping:
+          data: (value->>'data')::text
+          pk: (value->>'pk')::int
+          seq: (value->>'seq')::int
+          p: (meta->>'partition')::int
+          ts: (meta->>'timestamp')::bigint
+sources:
+- kafka:
+    topic: topic_json
+    brokers: localhost:9092
+    key_content:
+      binary:
+        source_column_name: key
+    value_content:
+      json:
+        column:
+          name: value
+          type: JSON
+    meta:
+      json:
+        column:
+          name: meta
+          type: JSON
+    task:
+      batch_size:
+        max_count: 100000
+        interval_ms: 2000
+    save_failing_batch: true
+    recover_failing_batch: true
+    consistency: strong
+option:
+  schedule:
+    max_retries: 3
+    retry_interval: 1000ms

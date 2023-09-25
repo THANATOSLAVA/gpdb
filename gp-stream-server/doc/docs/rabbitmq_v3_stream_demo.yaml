@@ -1,0 +1,47 @@
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    password: passwd
+    database: testdb
+    work_schema: public
+    error_limit: 0
+    tables:
+      - table: stream_order
+        schema: public
+        mapping:
+          data: (value->>'data')::text
+          pk: (value->>'pk')::int
+          seq: (value->>'seq')::int
+          stream: (meta->>'stream')::text
+sources:
+- rabbitmq:
+    server: gpadmin:passwd@localhost:5552
+    vhost: vhost_gpss
+    stream: test-stream
+    consistency: strong
+    fallback_offset: earliest
+    save_failing_batch: true
+    recover_failing_batch: true
+    data_content:
+      json:
+        column:
+          name: value
+          type: JSON
+    meta:
+      json:
+        column:
+          name: meta
+          type: JSON
+    task:
+      batch_size:
+        max_count: 100000
+        interval_ms: 2000
+    properties:
+      eof.when.idle: 1500
+option:
+  schedule: 
+    max_retries: 3
+    retry_interval: 1000ms
