@@ -10,8 +10,6 @@ function _main() {
     ./install_gpdb_component
     popd
 
-    source /home/gpadmin/gpdb_src/gpAux/gpdemo/gpdemo-env.sh
-
     pushd /home/gpadmin/timestamp9_src
     mkdir -p build
     cd build
