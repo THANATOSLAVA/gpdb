@@ -26,11 +26,9 @@ foreach(UPGRADE_SCHEDULE ${UPGRADE_SCHEDULE_CONTENTS})
 
   set(BASE_VERSION ${UPGRADE_SCHEDULE})
 
-  ## Check if packages of base version are provided.
+  ## If the package of base version is not provided, we skip that schedule.
   if(NOT DEFINED VERSIONED_TARBALL_${BASE_VERSION})
-    message(FATAL_ERROR "Variable VERSIONED_TARBALL_${BASE_VERSION} is not defined for upgrading test schedule ${UPGRADE_SCHEDULE}.\n"
-                        "The variable should be provided by appending the following argument to cmake command:\n"
-			"-DVERSIONED_TARBALL_${BASE_VERSION}=/<path>/<to>/<tarball>")
+    continue()
   endif()
 
   ## Prepare released tarballs.
