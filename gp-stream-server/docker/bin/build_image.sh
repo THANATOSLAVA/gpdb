@@ -34,6 +34,11 @@ function download_gpdb() {
         gsutil cp -n \
             gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.19.1+dev.14.g3592c3e-rhel8_x86_64.tar.gz \
             "${BUILD_TMP_DIR}/gpdb6-rhel8.tar.gz"
+    elif [ "${IMAGE_TO_BUILT}" == "rhel9" ]; then
+        # gpdb6_redhat9
+        gsutil cp -n \
+            gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.25.1+dev.18.g9d65b5b093-rhel9_x86_64.tar.gz \
+            "${BUILD_TMP_DIR}/gpdb6-rhel9.tar.gz"
     elif [ "${IMAGE_TO_BUILT}" == "rocky8" ]; then
         # gpdb7_rocky8
         gsutil cp -n \
@@ -49,6 +54,11 @@ function download_gpdb() {
         gsutil cp -n \
             gs://pivotal-gpdb-concourse-resources-prod/server/published/main/server-rc-7.0.0-beta.3+dev.223.g71ba71f71e-el8_x86_64.tar.gz \
             "${BUILD_TMP_DIR}/gpdb7-rhel8.tar.gz"
+    elif [ "${IMAGE_TO_BUILT}" == "rhel9" ]; then
+        # gpdb7_redhat9
+        gsutil cp -n \
+            gs://pivotal-gpdb-concourse-resources-prod/server/published/main/server-build-7.0.0-beta.5+dev.187.g535b2026ba-el9_x86_64.tar.gz \
+            "${BUILD_TMP_DIR}/gpdb7-rhel9.tar.gz"
     fi
 }
 
@@ -89,6 +99,10 @@ function build_image_ci() {
     # remove gpdb version info for rhel8.
     if [ ${target} == "gpdb7_rhel8" ]; then
         target="rhel8"
+    fi
+    # remove gpdb version info for rhel9.
+    if [ ${target} == "gpdb7_rhel9" ]; then
+        target="rhel9"
     fi
 
     # Copy the bin_gpdb tarball
@@ -146,7 +160,7 @@ do
     key="$1"
 
     case $key in
-        centos*|ubuntu*|oel*|rhel8|rocky*)
+        centos*|ubuntu*|oel*|rhel8|rocky*|rhel9)
             IMAGE_TO_BUILT="$key"
             shift # past argument
             ;;

@@ -22,6 +22,7 @@ COPY --from=gpss-build /opt/cmake-3.17.2 /opt/cmake-3.17.2
 ENV PATH="/opt/cmake-3.17.2/bin:${PATH}"
 
 # Install go
+RUN rm -rf /usr/local/go
 COPY --from=gpss-build /usr/local/go /usr/local/go
 ENV PATH="/usr/local/go/bin:/home/gpadmin/go/bin:${PATH}"
 

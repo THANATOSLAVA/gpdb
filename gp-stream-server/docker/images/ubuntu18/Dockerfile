@@ -62,6 +62,7 @@ RUN useradd -rm -d /home/gpadmin -s /bin/bash -g root -G sudo -p "" -u 1000 gpad
     echo "gpadmin ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
 
 # Install go
+RUN rm -rf /usr/local/go
 COPY --from=gpss-build /usr/local/go /usr/local/go
 ENV PATH="/usr/local/go/bin:/home/gpadmin/go/bin:${PATH}"
 

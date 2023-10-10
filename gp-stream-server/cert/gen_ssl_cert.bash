@@ -1,7 +1,7 @@
 #!/bin/bash
 
 function generate_server_certs() {
-  openssl req -x509 -newkey rsa:4096 -sha1 -days 3650 -nodes \
+  openssl req -x509 -newkey rsa:4096 -sha256 -days 3650 -nodes \
     -keyout rootCA.key -out rootCA.pem -extensions san -config \
     <(echo "[req]";
       echo distinguished_name=req;
@@ -18,7 +18,7 @@ function generate_server_certs() {
 }
 
 function generate_client_certs() {
-  openssl req -x509 -newkey rsa:4096 -sha1 -days 3650 -nodes \
+  openssl req -x509 -newkey rsa:4096 -sha256 -days 3650 -nodes \
     -keyout ca.key -out ca.crt -extensions san -config \
     <(echo "[req]";
       echo distinguished_name=req;

@@ -1,636 +1,147 @@
-resource_types:
-- name: gcs
-  type: docker-image
-  source:
-    repository: frodenas/gcs-resource
-
-resources:
-- name: oci_build_image
-  type: docker-image
-  source:
-    repository: vito/oci-build-task
-- name: gpss_src
-  type: git
-  source:
-    branch: {{gpss-git-branch}}
-    private_key: ((dataflow/gpss-git-key))
-    uri: git@github.com:pivotal/gp-stream-server.git
-- name: bin_gpdb6_centos7
-  type: gcs
-  source:
-    bucket: ((dataflow/gpdb6-bin-bucket-name))
-    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
-- name: bin_gpdb6_rhel8
-  type: gcs
-  source:
-    bucket: ((dataflow/gpdb6-bin-bucket-name))
-    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-rhel8_x86_64.tar.gz
-- name: bin_gpdb7_rocky8
-  type: gcs
-  source:
-    bucket: ((dataflow/gpdb6-bin-bucket-name))
-    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/main/server-rc-(.*)-el8_x86_64.debug.tar.gz
-- name: bin_gpdb7_oel8
-  type: gcs
-  source:
-    bucket: ((dataflow/gpdb6-bin-bucket-name))
-    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/main/server-rc-(.*)-el8_x86_64.debug.tar.gz
-- name: bin_gpdb7_rhel8
-  type: gcs
-  source:
-    bucket: ((dataflow/gpdb6-bin-bucket-name))
-    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/main/server-rc-(.*)-el8_x86_64.debug.tar.gz
-
-- name: bin_gpdb6_centos6
-  type: gcs
-  source:
-    bucket: ((dataflow/gpdb6-bin-bucket-name))
-    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-rhel6_x86_64.debug.tar.gz
-- name: bin_gpdb6_ubuntu18
-  type: gcs
-  source:
-    bucket: ((dataflow/gpdb6-bin-bucket-name))
-    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-ubuntu18.04_x86_64.debug.tar.gz
-- name: container_registry_gitenv
-  type: registry-image
-  source:
-    repository: gcr.io/data-gpdb-dev2/gpss-gitenv
-    username: _json_key
-    tag: latest
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-- name: container_registry_centos7
-  type: registry-image
-  source:
-    repository: gcr.io/data-gpdb-dev2/gpss-centos7
-    username: _json_key
-    tag: latest
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-- name: container_registry_rhel8
-  type: registry-image
-  source:
-    repository: gcr.io/data-gpdb-dev2/gpss-rhel8
-    username: _json_key
-    tag: latest
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-- name: container_registry_rhel8_abi
-  type: registry-image
-  source:
-    repository: gcr.io/data-gpdb-dev2/gpss-rhel8-abi
-    username: _json_key
-    tag: latest
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-- name: container_registry_gpdb7_rhel8
-  type: registry-image
-  source:
-    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rhel8
-    username: _json_key
-    tag: latest
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-- name: container_registry_gpdb7_rhel8_abi
-  type: registry-image
-  source:
-    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rhel8-abi
-    username: _json_key
-    tag: latest
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-- name: container_registry_rocky8
-  type: registry-image
-  source:
-    repository: gcr.io/data-gpdb-dev2/gpss-rocky8
-    username: _json_key
-    tag: latest
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-- name: container_registry_centos6
-  type: registry-image
-  source:
-    repository: gcr.io/data-gpdb-dev2/gpss-centos6
-    username: _json_key
-    tag: latest
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-- name: container_registry_centos6_abi
-  type: registry-image
-  source:
-    repository: gcr.io/data-gpdb-dev2/gpss-centos6-abi
-    username: _json_key
-    tag: latest
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-- name: container_registry_centos7_abi
-  type: registry-image
-  source:
-    repository: gcr.io/data-gpdb-dev2/gpss-centos7-abi
-    username: _json_key
-    tag: latest
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-- name: container_registry_oel7
-  type: registry-image
-  source:
-    repository: gcr.io/data-gpdb-dev2/gpss-oel7
-    username: _json_key
-    tag: latest
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-- name: container_registry_oel8
-  type: registry-image
-  source:
-    repository: gcr.io/data-gpdb-dev2/gpss-oel8
-    username: _json_key
-    tag: latest
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-
-- name: container_registry_oel8_abi
-  type: registry-image
-  source:
-    repository: gcr.io/data-gpdb-dev2/gpss-oel8-abi
-    username: _json_key
-    tag: latest
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-- name: container_registry_rocky8_abi
-  type: registry-image
-  source:
-    repository: gcr.io/data-gpdb-dev2/gpss-rocky8-abi
-    username: _json_key
-    tag: latest
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-
-- name: container_registry_ubuntu18
-  type: registry-image
-  source:
-    repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18
-    username: _json_key
-    tag: latest
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-- name: container_registry_ubuntu18_abi
-  type: registry-image
-  source:
-    repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18-abi
-    username: _json_key
-    tag: latest
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-
-anchors:
-  task_configs:
-    - config: &test_build_gpss_config
-        platform: linux
-        inputs:
-        - name: gpss_src
-        run:
-          path: gpss_src/docker/docker_bin/task_build.sh
-    - config: &test_gpss_config
-        platform: linux
-        run:
-          path: gpss_src/docker/docker_bin/task_test.sh
-    - config: &test_gpkafka_config
-        platform: linux
-        run:
-          path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
-
-
 jobs:
 - name: gitenv-image
   plan:
   - in_parallel:
+      steps:
       - get: gpss_src
         params:
           submodules: none
       - get: oci_build_image
-  - task: build
-    privileged: true
-    image: oci_build_image
-    params:
-        DOCKERFILE: gpss_src/docker/images/Dockerfile.gitenv
-    config:
-      platform: linux
+  - config:
       inputs:
       - name: gpss_src
       outputs:
       - name: image
+      platform: linux
       run:
         path: build
-  - put: container_registry_gitenv
+    image: oci_build_image
     params:
+      DOCKERFILE: gpss_src/docker/images/Dockerfile.gitenv
+    privileged: true
+    task: build
+  - params:
       image: image/image.tar
-
+    put: container_registry_gitenv
 - name: centos7-image
   plan:
   - in_parallel:
       steps:
       - get: gpss_src
+      - get: bin_gpdb5_centos7
       - get: bin_gpdb6_centos7
       - get: oci_build_image
-
-  - task: build_image
-    privileged: true
-    image: oci_build_image
-    output_mapping: {image: image_output}
-    params:
-        UNPACK_ROOTFS: true
-        CONTEXT: gpss_src/docker
-        DOCKERFILE: gpss_src/docker/images/centos7/Dockerfile
-    config:
-      platform: linux
+  - config:
       inputs:
       - name: gpss_src
+      - name: bin_gpdb5_centos7
       - name: bin_gpdb6_centos7
       outputs:
       - name: image
+      platform: linux
       run:
         path: ./gpss_src/docker/bin/build_image.sh
-
+    image: oci_build_image
+    output_mapping:
+      image: image_output
+    params:
+      CONTEXT: gpss_src/docker
+      DOCKERFILE: gpss_src/docker/images/centos7/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
   - in_parallel:
-    - task: test_image_basic_gpdb6
-      image: image_output
-      file: gpss_src/concourse/tasks/test_image_basic.yml
-      params:
-        GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-    - task: test_build_gpss_gpdb6
-      image: image_output
-      config:
-        <<: *test_build_gpss_config
-        outputs:
-        - name: gpss_src_output_gpdb6
-          path: gpss_src
+      steps:
+      - file: gpss_src/concourse/tasks/test_image_basic.yml
+        image: image_output
         params:
+          GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
+        task: test_image_basic_gpdb5
+      - file: gpss_src/concourse/tasks/test_image_basic.yml
+        image: image_output
+        params:
+          GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+        task: test_image_basic_gpdb6
+      - config:
+          inputs:
+          - name: gpss_src
+          outputs:
+          - name: gpss_src_output_gpdb5
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_build.sh
+        image: image_output
+        task: test_build_gpss_gpdb5
+      - config:
+          inputs:
+          - name: gpss_src
+          outputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_build.sh
+        image: image_output
+        task: test_build_gpss_gpdb6
   - in_parallel:
-    - task: test_gpss_gpdb6
-      image: image_output
-      config:
-        <<: *test_gpss_config
-        inputs:
-        - name: gpss_src_output_gpdb6
-          path: gpss_src
-        params:
+      steps:
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb5
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test.sh
+        image: image_output
+        task: test_gpss_gpdb5
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-    - task: test_gpkafka_gpdb6
-      image: image_output
-      config:
-        <<: *test_gpkafka_config
-        inputs:
-        - name: gpss_src_output_gpdb6
-          path: gpss_src
-        params:
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test.sh
+        image: image_output
+        task: test_gpss_gpdb6
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb5
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
+        image: image_output
+        task: test_gpkafka_gpdb5
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-
-  - put: container_registry_centos7
-    params:
-      image: image_output/image.tar
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
+        image: image_output
+        task: test_gpkafka_gpdb6
+  - params:
       additional_tags: gpss_src/docker/images/centos7/tag
-
-- name: rhel8-image
-  plan:
-  - in_parallel:
-      steps:
-      - get: gpss_src
-      - get: bin_gpdb6_rhel8
-      - get: oci_build_image
-
-  - task: build_image
-    privileged: true
-    image: oci_build_image
-    output_mapping: {image: image_output}
-    params:
-      UNPACK_ROOTFS: true
-      CONTEXT: gpss_src/docker
-      DOCKERFILE: gpss_src/docker/images/rhel8/Dockerfile
-      DOCKER_KEY: ((releng/data-gpdb-private-images-write-key))
-    config:
-      platform: linux
-      inputs:
-      - name: gpss_src
-      - name: bin_gpdb6_rhel8
-      outputs:
-      - name: image
-      run:
-        path: ./gpss_src/docker/bin/build_image.sh
-
-  - in_parallel:
-    - task: test_build_gpss_gpdb6
-      image: image_output
-      config:
-        <<: *test_build_gpss_config
-        outputs:
-        - name: gpss_src_output_gpdb6
-          path: gpss_src
-        params:
-          GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-
-  - in_parallel:
-    - task: test_gpss_gpdb6
-      image: image_output
-      config:
-        <<: *test_gpss_config
-        inputs:
-        - name: gpss_src_output_gpdb6
-          path: gpss_src
-        params:
-          S3-ACCESS-ID: ((dataflow/s3-test-access-id))
-          S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
-          GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-    - task: test_gpkafka_gpdb6
-      image: image_output
-      config:
-        <<: *test_gpkafka_config
-        inputs:
-        - name: gpss_src_output_gpdb6
-          path: gpss_src
-        params:
-          GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-
-  - put: container_registry_rhel8
-    params:
       image: image_output/image.tar
-      additional_tags: gpss_src/docker/images/rhel8/tag
-
-- name: rocky8-image
-  plan:
-  - in_parallel:
-      steps:
-      - get: gpss_src
-      - get: bin_gpdb7_rocky8
-      - get: oci_build_image
-
-  - task: build_image
-    privileged: true
-    image: oci_build_image
-    output_mapping: {image: image_output}
-    params:
-      UNPACK_ROOTFS: true
-      CONTEXT: gpss_src/docker
-      DOCKERFILE: gpss_src/docker/images/rocky8/Dockerfile
-      DOCKER_KEY: ((dataflow/container-registry-readonly-service-account-key))
-    config:
-      platform: linux
-      inputs:
-      - name: gpss_src
-      - name: bin_gpdb7_rocky8
-      outputs:
-      - name: image
-      run:
-        path: ./gpss_src/docker/bin/build_image.sh
-
-  - in_parallel:
-    - task: test_build_gpss_gpdb7
-      image: image_output
-      config:
-        <<: *test_build_gpss_config
-        outputs:
-        - name: gpss_src_output_gpdb7
-          path: gpss_src
-        params:
-          GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
-
-  - in_parallel:
-    - task: test_gpss_gpdb7
-      image: image_output
-      config:
-        <<: *test_gpss_config
-        inputs:
-        - name: gpss_src_output_gpdb7
-          path: gpss_src
-        params:
-          GPDB_MAJOR_VERSION: gpdb7
-          S3-ACCESS-ID: ((dataflow/s3-test-access-id))
-          S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
-          GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
-    - task: test_gpkafka_gpdb7
-      image: image_output
-      config:
-        <<: *test_gpkafka_config
-        inputs:
-        - name: gpss_src_output_gpdb7
-          path: gpss_src
-        params:
-          GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
-
-  - put: container_registry_rocky8
-    params:
-      image: image_output/image.tar
-      additional_tags: gpss_src/docker/images/rocky8/tag
-
-- name: oel7-image
-  plan:
-  - in_parallel:
-      steps:
-      - get: gpss_src
-      - get: bin_gpdb6_centos7
-      - get: oci_build_image
-
-  - task: build_image
-    privileged: true
-    image: oci_build_image
-    output_mapping: {image: image_output}
-    params:
-        UNPACK_ROOTFS: true
-        CONTEXT: gpss_src/docker
-        DOCKERFILE: gpss_src/docker/images/oel7/Dockerfile
-    config:
-      platform: linux
-      inputs:
-      - name: gpss_src
-      - name: bin_gpdb6_centos7
-      outputs:
-      - name: image
-      run:
-        path: ./gpss_src/docker/bin/build_image.sh
-
-  - in_parallel:
-    - task: test_image_basic_gpdb6
-      image: image_output
-      file: gpss_src/concourse/tasks/test_image_basic.yml
-      params:
-        GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-    - task: test_build_gpss_gpdb6
-      image: image_output
-      config:
-        <<: *test_build_gpss_config
-        outputs:
-        - name: gpss_src_output_gpdb6
-          path: gpss_src
-        params:
-            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-
-  - in_parallel:
-    - task: test_gpss_gpdb6
-      image: image_output
-      config:
-        <<: *test_gpss_config
-        inputs:
-        - name: gpss_src_output_gpdb6
-          path: gpss_src
-        params:
-            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
-            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
-            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-    - task: test_gpkafka_gpdb6
-      image: image_output
-      config:
-        <<: *test_gpkafka_config
-        inputs:
-        - name: gpss_src_output_gpdb6
-          path: gpss_src
-        params:
-            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-
-  - put: container_registry_oel7
-    params:
-      image: image_output/image.tar
-      additional_tags: gpss_src/docker/images/oel7/tag
-
-- name: oel8-image
-  plan:
-  - in_parallel:
-      steps:
-      - get: gpss_src
-      - get: bin_gpdb7_oel8
-      - get: oci_build_image
-
-  - task: build_image
-    privileged: true
-    image: oci_build_image
-    output_mapping: {image: image_output}
-    params:
-      UNPACK_ROOTFS: true
-      CONTEXT: gpss_src/docker
-      DOCKERFILE: gpss_src/docker/images/oel8/Dockerfile
-      DOCKER_KEY: ((dataflow/container-registry-readonly-service-account-key))
-    config:
-      platform: linux
-      inputs:
-      - name: gpss_src
-      - name: bin_gpdb7_oel8
-      outputs:
-      - name: image
-      run:
-        path: ./gpss_src/docker/bin/build_image.sh
-
-  - in_parallel:
-    - task: test_build_gpss_gpdb7
-      image: image_output
-      config:
-        <<: *test_build_gpss_config
-        outputs:
-        - name: gpss_src_output_gpdb7
-          path: gpss_src
-        params:
-          GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
-
-  - in_parallel:
-    - task: test_gpss_gpdb7
-      image: image_output
-      config:
-        <<: *test_gpss_config
-        inputs:
-        - name: gpss_src_output_gpdb7
-          path: gpss_src
-        params:
-          GPDB_MAJOR_VERSION: gpdb7
-          S3-ACCESS-ID: ((dataflow/s3-test-access-id))
-          S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
-          GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
-    - task: test_gpkafka_gpdb7
-      image: image_output
-      config:
-        <<: *test_gpkafka_config
-        inputs:
-        - name: gpss_src_output_gpdb7
-          path: gpss_src
-        params:
-          GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
-
-  - put: container_registry_oel8
-    params:
-      image: image_output/image.tar
-      additional_tags: gpss_src/docker/images/oel8/tag
-
-- name: gpdb7-rhel8-image
-  plan:
-  - in_parallel:
-      steps:
-      - get: gpss_src
-      - get: bin_gpdb7_rhel8
-      - get: oci_build_image
-
-  - task: build_image
-    privileged: true
-    image: oci_build_image
-    output_mapping: {image: image_output}
-    params:
-      UNPACK_ROOTFS: true
-      CONTEXT: gpss_src/docker
-      DOCKERFILE: gpss_src/docker/images/gpdb7_rhel8/Dockerfile
-      DOCKER_KEY: ((releng/data-gpdb-private-images-write-key))
-    config:
-      platform: linux
-      inputs:
-      - name: gpss_src
-      - name: bin_gpdb7_rhel8
-      outputs:
-      - name: image
-      run:
-        path: ./gpss_src/docker/bin/build_image.sh
-
-  - in_parallel:
-    - task: test_build_gpss_gpdb7
-      image: image_output
-      config:
-        <<: *test_build_gpss_config
-        outputs:
-        - name: gpss_src_output_gpdb7
-          path: gpss_src
-        params:
-          GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
-
-  - put: container_registry_gpdb7_rhel8
-    params:
-      image: image_output/image.tar
-      additional_tags: gpss_src/docker/images/gpdb7_rhel8/tag
-
-- name: gpdb7-rhel8-abi-image
-  plan:
-  - in_parallel:
-      steps:
-      - get: gpss_src
-      - get: oci_build_image
-
-  - task: build_image
-    privileged: true
-    image: oci_build_image
-    params:
-      UNPACK_ROOTFS: true
-      DOCKERFILE: gpss_src/docker/images/gpdb7_rhel8_abi/Dockerfile
-      DOCKER_KEY: ((releng/data-gpdb-private-images-write-key))
-    config:
-      platform: linux
-      inputs:
-      - name: gpss_src
-      outputs:
-      - name: image
-      run:
-        path: sh
-        args:
-        - -exc
-        - |
-          AUTH="$(echo -n "_json_key:${DOCKER_KEY}" | base64 | tr -d "\n")"
-          mkdir docker_creds
-          cat>docker_creds/config.json<<EOF
-          { "auths": { "https://gcr.io": { "auth": "$AUTH" }}}
-          EOF
-          DOCKER_CONFIG=docker_creds build
-
-  - put: container_registry_gpdb7_rhel8_abi
-    params:
-      image: image/image.tar
-      additional_tags: gpss_src/docker/images/gpdb7_rhel8_abi/tag
-
+    put: container_registry_centos7
 - name: ubuntu18-image
   plan:
   - in_parallel:
@@ -638,188 +149,628 @@ jobs:
       - get: gpss_src
       - get: bin_gpdb6_ubuntu18
       - get: oci_build_image
-
-  - task: build_image
-    privileged: true
-    image: oci_build_image
-    output_mapping: {image: image_output}
-    params:
-        UNPACK_ROOTFS: true
-        CONTEXT: gpss_src/docker
-        DOCKERFILE: gpss_src/docker/images/ubuntu18/Dockerfile
-    config:
-      platform: linux
+  - config:
       inputs:
       - name: gpss_src
       - name: bin_gpdb6_ubuntu18
       outputs:
       - name: image
+      platform: linux
       run:
         path: ./gpss_src/docker/bin/build_image.sh
-
+    image: oci_build_image
+    output_mapping:
+      image: image_output
+    params:
+      CONTEXT: gpss_src/docker
+      DOCKERFILE: gpss_src/docker/images/ubuntu18/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
   - in_parallel:
-    - task: test_image_basic_gpdb6
-      image: image_output
-      file: gpss_src/concourse/tasks/test_image_basic.yml
-      params:
-        GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-    - task: test_build_gpss_gpdb6
-      image: image_output
-      config:
-        <<: *test_build_gpss_config
-        outputs:
-        - name: gpss_src_output_gpdb6
-          path: gpss_src
+      steps:
+      - file: gpss_src/concourse/tasks/test_image_basic.yml
+        image: image_output
         params:
+          GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+        task: test_image_basic_gpdb6
+      - config:
+          inputs:
+          - name: gpss_src
+          outputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_build.sh
+        image: image_output
+        task: test_build_gpss_gpdb6
   - in_parallel:
-    - task: test_gpss_gpdb6
-      image: image_output
-      config:
-        <<: *test_gpss_config
-        inputs:
-        - name: gpss_src_output_gpdb6
-          path: gpss_src
-        params:
+      steps:
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test.sh
+        image: image_output
+        task: test_gpss_gpdb6
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-    - task: test_gpkafka_gpdb6
-      image: image_output
-      config:
-        <<: *test_gpkafka_config
-        inputs:
-        - name: gpss_src_output_gpdb6
-          path: gpss_src
-        params:
-            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-
-  - put: container_registry_ubuntu18
-    params:
-      image: image_output/image.tar
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
+        image: image_output
+        task: test_gpkafka_gpdb6
+  - params:
       additional_tags: gpss_src/docker/images/ubuntu18/tag
-
+      image: image_output/image.tar
+    put: container_registry_ubuntu18
+- name: oel7-image
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: bin_gpdb5_centos7
+      - get: bin_gpdb6_centos7
+      - get: oci_build_image
+  - config:
+      inputs:
+      - name: gpss_src
+      - name: bin_gpdb5_centos7
+      - name: bin_gpdb6_centos7
+      outputs:
+      - name: image
+      platform: linux
+      run:
+        path: ./gpss_src/docker/bin/build_image.sh
+    image: oci_build_image
+    output_mapping:
+      image: image_output
+    params:
+      CONTEXT: gpss_src/docker
+      DOCKERFILE: gpss_src/docker/images/oel7/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
+  - in_parallel:
+      steps:
+      - file: gpss_src/concourse/tasks/test_image_basic.yml
+        image: image_output
+        params:
+          GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
+        task: test_image_basic_gpdb5
+      - file: gpss_src/concourse/tasks/test_image_basic.yml
+        image: image_output
+        params:
+          GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+        task: test_image_basic_gpdb6
+      - config:
+          inputs:
+          - name: gpss_src
+          outputs:
+          - name: gpss_src_output_gpdb5
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_build.sh
+        image: image_output
+        task: test_build_gpss_gpdb5
+      - config:
+          inputs:
+          - name: gpss_src
+          outputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_build.sh
+        image: image_output
+        task: test_build_gpss_gpdb6
+  - in_parallel:
+      steps:
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb5
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test.sh
+        image: image_output
+        task: test_gpss_gpdb5
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test.sh
+        image: image_output
+        task: test_gpss_gpdb6
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb5
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
+        image: image_output
+        task: test_gpkafka_gpdb5
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
+        image: image_output
+        task: test_gpkafka_gpdb6
+  - params:
+      additional_tags: gpss_src/docker/images/oel7/tag
+      image: image_output/image.tar
+    put: container_registry_oel7
 - name: centos6-image
   plan:
   - in_parallel:
       steps:
       - get: gpss_src
+      - get: bin_gpdb5_centos6
       - get: bin_gpdb6_centos6
       - get: oci_build_image
-
-  - task: build_image
-    privileged: true
-    image: oci_build_image
-    output_mapping: {image: image_output}
-    params:
-        UNPACK_ROOTFS: true
-        CONTEXT: gpss_src/docker
-        DOCKERFILE: gpss_src/docker/images/centos6/Dockerfile
-    config:
-      platform: linux
+  - config:
       inputs:
       - name: gpss_src
+      - name: bin_gpdb5_centos6
       - name: bin_gpdb6_centos6
       outputs:
       - name: image
+      platform: linux
       run:
         path: ./gpss_src/docker/bin/build_image.sh
-
+    image: oci_build_image
+    output_mapping:
+      image: image_output
+    params:
+      CONTEXT: gpss_src/docker
+      DOCKERFILE: gpss_src/docker/images/centos6/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
   - in_parallel:
-    - task: test_image_basic_gpdb6
-      image: image_output
-      file: gpss_src/concourse/tasks/test_image_basic.yml
-      params:
-        GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-    - task: test_build_gpss_gpdb6
-      image: image_output
-      config:
-        <<: *test_build_gpss_config
-        outputs:
-        - name: gpss_src_output_gpdb6
-          path: gpss_src
+      steps:
+      - file: gpss_src/concourse/tasks/test_image_basic.yml
+        image: image_output
         params:
+          GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
+        task: test_image_basic_gpdb5
+      - file: gpss_src/concourse/tasks/test_image_basic.yml
+        image: image_output
+        params:
+          GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+        task: test_image_basic_gpdb6
+      - config:
+          inputs:
+          - name: gpss_src
+          outputs:
+          - name: gpss_src_output_gpdb5
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_build.sh
+        image: image_output
+        task: test_build_gpss_gpdb5
+      - config:
+          inputs:
+          - name: gpss_src
+          outputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_build.sh
+        image: image_output
+        task: test_build_gpss_gpdb6
   - in_parallel:
-    - task: test_gpss_gpdb6
-      image: image_output
-      config:
-        <<: *test_gpss_config
-        inputs:
-        - name: gpss_src_output_gpdb6
-          path: gpss_src
-        params:
+      steps:
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb5
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test.sh
+        image: image_output
+        task: test_gpss_gpdb5
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-    - task: test_gpkafka_gpdb6
-      image: image_output
-      config:
-        <<: *test_gpkafka_config
-        inputs:
-        - name: gpss_src_output_gpdb6
-          path: gpss_src
-        params:
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test.sh
+        image: image_output
+        task: test_gpss_gpdb6
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb5
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb5.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
+        image: image_output
+        task: test_gpkafka_gpdb5
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-
-  - put: container_registry_centos6
-    params:
-      image: image_output/image.tar
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
+        image: image_output
+        task: test_gpkafka_gpdb6
+  - params:
       additional_tags: gpss_src/docker/images/centos6/tag
-
+      image: image_output/image.tar
+    put: container_registry_centos6
 - name: centos6-abi-image
   plan:
   - in_parallel:
       steps:
       - get: gpss_src
       - get: oci_build_image
-
-  - task: build_image
-    privileged: true
-    image: oci_build_image
-    params:
-        UNPACK_ROOTFS: true
-        DOCKERFILE: gpss_src/docker/images/centos6_abi/Dockerfile
-    config:
-      platform: linux
+  - config:
       inputs:
       - name: gpss_src
       outputs:
       - name: image
+      platform: linux
       run:
         path: build
-  - put: container_registry_centos6_abi
+    image: oci_build_image
     params:
-      image: image/image.tar
+      DOCKERFILE: gpss_src/docker/images/centos6_abi/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
+  - params:
       additional_tags: gpss_src/docker/images/centos6_abi/tag
-
+      image: image/image.tar
+    put: container_registry_centos6_abi
 - name: centos7-abi-image
   plan:
   - in_parallel:
       steps:
       - get: gpss_src
       - get: oci_build_image
-
-  - task: build_image
-    privileged: true
-    image: oci_build_image
-    params:
-        UNPACK_ROOTFS: true
-        DOCKERFILE: gpss_src/docker/images/centos7_abi/Dockerfile
-    config:
-      platform: linux
+  - config:
       inputs:
       - name: gpss_src
       outputs:
       - name: image
+      platform: linux
       run:
         path: build
-  - put: container_registry_centos7_abi
+    image: oci_build_image
     params:
-      image: image/image.tar
+      DOCKERFILE: gpss_src/docker/images/centos7_abi/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
+  - params:
       additional_tags: gpss_src/docker/images/centos7_abi/tag
+      image: image/image.tar
+    put: container_registry_centos7_abi
+- name: ubuntu18-abi-image
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: oci_build_image
+  - config:
+      inputs:
+      - name: gpss_src
+      outputs:
+      - name: image
+      platform: linux
+      run:
+        path: build
+    image: oci_build_image
+    params:
+      DOCKERFILE: gpss_src/docker/images/ubuntu18_abi/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
+  - params:
+      additional_tags: gpss_src/docker/images/ubuntu18_abi/tag
+      image: image/image.tar
+    put: container_registry_ubuntu18_abi
+- name: photon3-image
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: bin_gpdb6_photon3
+      - get: oci_build_image
+  - config:
+      inputs:
+      - name: gpss_src
+      - name: bin_gpdb6_photon3
+      outputs:
+      - name: image
+      platform: linux
+      run:
+        path: ./gpss_src/docker/bin/build_image.sh
+    image: oci_build_image
+    output_mapping:
+      image: image_output
+    params:
+      CONTEXT: gpss_src/docker
+      DOCKERFILE: gpss_src/docker/images/photon3/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
+  - in_parallel:
+      steps:
+      - file: gpss_src/concourse/tasks/test_image_basic.yml
+        image: image_output
+        params:
+          GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+        task: test_image_basic_gpdb6
+      - config:
+          inputs:
+          - name: gpss_src
+          outputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_build.sh
+        image: image_output
+        task: test_build_gpss_gpdb6
+  - in_parallel:
+      steps:
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test.sh
+        image: image_output
+        task: test_gpss_gpdb6
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
+        image: image_output
+        task: test_gpkafka_gpdb6
+  - params:
+      additional_tags: gpss_src/docker/images/photon3/tag
+      image: image_output/image.tar
+    put: container_registry_photon3
+- name: photon3-abi-image
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: oci_build_image
+  - config:
+      inputs:
+      - name: gpss_src
+      outputs:
+      - name: image
+      platform: linux
+      run:
+        path: build
+    image: oci_build_image
+    params:
+      DOCKERFILE: gpss_src/docker/images/photon3_abi/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
+  - params:
+      additional_tags: gpss_src/docker/images/photon3_abi/tag
+      image: image/image.tar
+    put: container_registry_photon3_abi
+- name: rhel8-image
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: bin_gpdb6_rhel8
+      - get: oci_build_image
+  - config:
+      inputs:
+      - name: gpss_src
+      - name: bin_gpdb6_rhel8
+      outputs:
+      - name: image
+      platform: linux
+      run:
+        path: ./gpss_src/docker/bin/build_image.sh
+    image: oci_build_image
+    output_mapping:
+      image: image_output
+    params:
+      CONTEXT: gpss_src/docker
+      DOCKER_KEY: ((releng/data-gpdb-private-images-write-key))
+      DOCKERFILE: gpss_src/docker/images/rhel8/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
+  - in_parallel:
+      steps:
+      - config:
+          inputs:
+          - name: gpss_src
+          outputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_build.sh
+        image: image_output
+        task: test_build_gpss_gpdb6
+  - in_parallel:
+      steps:
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test.sh
+        image: image_output
+        task: test_gpss_gpdb6
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
+        image: image_output
+        task: test_gpkafka_gpdb6
+  - params:
+      additional_tags: gpss_src/docker/images/rhel8/tag
+      image: image_output/image.tar
+    put: container_registry_rhel8
+
+- name: rhel9-image
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: bin_gpdb6_rhel9
+      - get: oci_build_image
+  - config:
+      inputs:
+      - name: gpss_src
+      - name: bin_gpdb6_rhel9
+      outputs:
+      - name: image
+      platform: linux
+      run:
+        path: ./gpss_src/docker/bin/build_image.sh
+    image: oci_build_image
+    output_mapping:
+      image: image_output
+    params:
+      CONTEXT: gpss_src/docker
+      DOCKER_KEY: ((releng/data-gpdb-private-images-write-key))
+      DOCKERFILE: gpss_src/docker/images/rhel9/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
+  - in_parallel:
+      steps:
+      - config:
+          inputs:
+          - name: gpss_src
+          outputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_build.sh
+        image: image_output
+        task: test_build_gpss_gpdb6
+  - in_parallel:
+      steps:
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test.sh
+        image: image_output
+        task: test_gpss_gpdb6
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb6
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
+        image: image_output
+        task: test_gpkafka_gpdb6
+  - params:
+      additional_tags: gpss_src/docker/images/rhel9/tag
+      image: image_output/image.tar
+    put: container_registry_rhel9
+
+
 
 - name: rhel8-abi-image
   plan:
@@ -827,22 +778,13 @@ jobs:
       steps:
       - get: gpss_src
       - get: oci_build_image
-
-  - task: build_image
-    privileged: true
-    image: oci_build_image
-    params:
-      UNPACK_ROOTFS: true
-      DOCKERFILE: gpss_src/docker/images/rhel8_abi/Dockerfile
-      DOCKER_KEY: ((releng/data-gpdb-private-images-write-key))
-    config:
-      platform: linux
+  - config:
       inputs:
       - name: gpss_src
       outputs:
       - name: image
+      platform: linux
       run:
-        path: sh
         args:
         - -exc
         - |
@@ -852,60 +794,175 @@ jobs:
           { "auths": { "https://gcr.io": { "auth": "$AUTH" }}}
           EOF
           DOCKER_CONFIG=docker_creds build
-
-  - put: container_registry_rhel8_abi
+        path: sh
+    image: oci_build_image
     params:
-      image: image/image.tar
+      DOCKER_KEY: ((releng/data-gpdb-private-images-write-key))
+      DOCKERFILE: gpss_src/docker/images/rhel8_abi/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
+  - params:
       additional_tags: gpss_src/docker/images/rhel8_abi/tag
-
-- name: ubuntu18-abi-image
+      image: image/image.tar
+    put: container_registry_rhel8_abi
+- name: rocky8-image
   plan:
   - in_parallel:
       steps:
       - get: gpss_src
+      - get: bin_gpdb7_rocky8
       - get: oci_build_image
-
-  - task: build_image
-    privileged: true
-    image: oci_build_image
-    params:
-        UNPACK_ROOTFS: true
-        DOCKERFILE: gpss_src/docker/images/ubuntu18_abi/Dockerfile
-    config:
-      platform: linux
+  - config:
       inputs:
       - name: gpss_src
+      - name: bin_gpdb7_rocky8
       outputs:
       - name: image
+      platform: linux
       run:
-        path: build
-  - put: container_registry_ubuntu18_abi
+        path: ./gpss_src/docker/bin/build_image.sh
+    image: oci_build_image
+    output_mapping:
+      image: image_output
     params:
-      image: image/image.tar
-      additional_tags: gpss_src/docker/images/ubuntu18_abi/tag
-
+      CONTEXT: gpss_src/docker
+      DOCKER_KEY: ((dataflow/container-registry-readonly-service-account-key))
+      DOCKERFILE: gpss_src/docker/images/rocky8/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
+  - in_parallel:
+      steps:
+      - config:
+          inputs:
+          - name: gpss_src
+          outputs:
+          - name: gpss_src_output_gpdb7
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_build.sh
+        image: image_output
+        task: test_build_gpss_gpdb7
+  - in_parallel:
+      steps:
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb7
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+            GPDB_MAJOR_VERSION: gpdb7
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test.sh
+        image: image_output
+        task: test_gpss_gpdb7
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb7
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
+        image: image_output
+        task: test_gpkafka_gpdb7
+  - params:
+      additional_tags: gpss_src/docker/images/rocky8/tag
+      image: image_output/image.tar
+    put: container_registry_rocky8
+- name: oel8-image
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: bin_gpdb7_oel8
+      - get: oci_build_image
+  - config:
+      inputs:
+      - name: gpss_src
+      - name: bin_gpdb7_oel8
+      outputs:
+      - name: image
+      platform: linux
+      run:
+        path: ./gpss_src/docker/bin/build_image.sh
+    image: oci_build_image
+    output_mapping:
+      image: image_output
+    params:
+      CONTEXT: gpss_src/docker
+      DOCKER_KEY: ((dataflow/container-registry-readonly-service-account-key))
+      DOCKERFILE: gpss_src/docker/images/oel8/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
+  - in_parallel:
+      steps:
+      - config:
+          inputs:
+          - name: gpss_src
+          outputs:
+          - name: gpss_src_output_gpdb7
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_build.sh
+        image: image_output
+        task: test_build_gpss_gpdb7
+  - in_parallel:
+      steps:
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb7
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+            GPDB_MAJOR_VERSION: gpdb7
+            S3-ACCESS-ID: ((dataflow/s3-test-access-id))
+            S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test.sh
+        image: image_output
+        task: test_gpss_gpdb7
+      - config:
+          inputs:
+          - name: gpss_src_output_gpdb7
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
+        image: image_output
+        task: test_gpkafka_gpdb7
+  - params:
+      additional_tags: gpss_src/docker/images/oel8/tag
+      image: image_output/image.tar
+    put: container_registry_oel8
 - name: oel8-abi-image
   plan:
   - in_parallel:
       steps:
       - get: gpss_src
       - get: oci_build_image
-
-  - task: build_image
-    privileged: true
-    image: oci_build_image
-    params:
-      UNPACK_ROOTFS: true
-      DOCKERFILE: gpss_src/docker/images/oel8_abi/Dockerfile
-      DOCKER_KEY: ((dataflow/container-registry-readonly-service-account-key))
-    config:
-      platform: linux
+  - config:
       inputs:
       - name: gpss_src
       outputs:
       - name: image
+      platform: linux
       run:
-        path: sh
         args:
         - -exc
         - |
@@ -915,34 +972,31 @@ jobs:
           { "auths": { "https://gcr.io": { "auth": "$AUTH" }}}
           EOF
           DOCKER_CONFIG=docker_creds build
-
-  - put: container_registry_oel8_abi
+        path: sh
+    image: oci_build_image
     params:
-      image: image/image.tar
+      DOCKER_KEY: ((dataflow/container-registry-readonly-service-account-key))
+      DOCKERFILE: gpss_src/docker/images/oel8_abi/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
+  - params:
       additional_tags: gpss_src/docker/images/oel8_abi/tag
-
+      image: image/image.tar
+    put: container_registry_oel8_abi
 - name: rocky8-abi-image
   plan:
   - in_parallel:
       steps:
       - get: gpss_src
       - get: oci_build_image
-
-  - task: build_image
-    privileged: true
-    image: oci_build_image
-    params:
-      UNPACK_ROOTFS: true
-      DOCKERFILE: gpss_src/docker/images/rocky8_abi/Dockerfile
-      DOCKER_KEY: ((dataflow/container-registry-readonly-service-account-key))
-    config:
-      platform: linux
+  - config:
       inputs:
       - name: gpss_src
       outputs:
       - name: image
+      platform: linux
       run:
-        path: sh
         args:
         - -exc
         - |
@@ -952,8 +1006,332 @@ jobs:
           { "auths": { "https://gcr.io": { "auth": "$AUTH" }}}
           EOF
           DOCKER_CONFIG=docker_creds build
-
-  - put: container_registry_rocky8_abi
+        path: sh
+    image: oci_build_image
     params:
-      image: image/image.tar
+      DOCKER_KEY: ((dataflow/container-registry-readonly-service-account-key))
+      DOCKERFILE: gpss_src/docker/images/rocky8_abi/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
+  - params:
       additional_tags: gpss_src/docker/images/rocky8_abi/tag
+      image: image/image.tar
+    put: container_registry_rocky8_abi
+- name: gpdb7-rhel8-image
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: bin_gpdb7_rhel8
+      - get: oci_build_image
+  - config:
+      inputs:
+      - name: gpss_src
+      - name: bin_gpdb7_rhel8
+      outputs:
+      - name: image
+      platform: linux
+      run:
+        path: ./gpss_src/docker/bin/build_image.sh
+    image: oci_build_image
+    output_mapping:
+      image: image_output
+    params:
+      CONTEXT: gpss_src/docker
+      DOCKER_KEY: ((releng/data-gpdb-private-images-write-key))
+      DOCKERFILE: gpss_src/docker/images/gpdb7_rhel8/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
+  - in_parallel:
+      steps:
+      - config:
+          inputs:
+          - name: gpss_src
+          outputs:
+          - name: gpss_src_output_gpdb7
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_build.sh
+        image: image_output
+        task: test_build_gpss_gpdb7
+  - params:
+      additional_tags: gpss_src/docker/images/gpdb7_rhel8/tag
+      image: image_output/image.tar
+    put: container_registry_gpdb7_rhel8
+
+- name: gpdb7-rhel9-image
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: bin_gpdb7_rhel9
+      - get: oci_build_image
+  - config:
+      inputs:
+      - name: gpss_src
+      - name: bin_gpdb7_rhel9
+      outputs:
+      - name: image
+      platform: linux
+      run:
+        path: ./gpss_src/docker/bin/build_image.sh
+    image: oci_build_image
+    output_mapping:
+      image: image_output
+    params:
+      CONTEXT: gpss_src/docker
+      DOCKER_KEY: ((releng/data-gpdb-private-images-write-key))
+      DOCKERFILE: gpss_src/docker/images/gpdb7_rhel9/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
+  - in_parallel:
+      steps:
+      - config:
+          inputs:
+          - name: gpss_src
+          outputs:
+          - name: gpss_src_output_gpdb7
+            path: gpss_src
+          params:
+            GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+          platform: linux
+          run:
+            path: gpss_src/docker/docker_bin/task_build.sh
+        image: image_output
+        task: test_build_gpss_gpdb7
+  - params:
+      additional_tags: gpss_src/docker/images/gpdb7_rhel9/tag
+      image: image_output/image.tar
+    put: container_registry_gpdb7_rhel9
+
+resource_types:
+- name: gcs
+  source:
+    repository: frodenas/gcs-resource
+  type: docker-image
+resources:
+- name: bin_gpdb5_centos6
+  source:
+    access_key_id: ((dataflow/bucket-access-key-id))
+    bucket: ((dataflow/gpdb5-bucket-name))
+    region_name: ((dataflow/aws-region))
+    secret_access_key: ((dataflow/bucket-secret-access-key))
+    versioned_file: ((dataflow/bin_gpdb5_centos6_versioned_file))
+  type: s3
+- name: bin_gpdb5_centos7
+  source:
+    access_key_id: ((dataflow/bucket-access-key-id))
+    bucket: ((dataflow/gpdb5-bucket-name))
+    region_name: ((dataflow/aws-region))
+    secret_access_key: ((dataflow/bucket-secret-access-key))
+    versioned_file: ((dataflow/bin_gpdb5_centos7_versioned_file))
+  type: s3
+- name: bin_gpdb6_centos6
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel6_x86_64.debug.tar.gz
+  type: gcs
+- name: bin_gpdb6_centos7
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
+  type: gcs
+- name: bin_gpdb6_photon3
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/gpdb6/server-rc-(.*)-photon3_x86_64.tar.gz
+  type: gcs
+- name: bin_gpdb6_rhel8
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel8_x86_64.tar.gz
+  type: gcs
+- name: bin_gpdb6_rhel9
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/gpdb6/server-rc-(6\.25\.1\+dev\.33.*)-rhel9_x86_64.tar.gz
+  type: gcs
+- name: bin_gpdb6_ubuntu18
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/gpdb6/server-rc-(.*)-ubuntu18.04_x86_64.debug.tar.gz
+  type: gcs
+- name: bin_gpdb7_oel8
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/main/server-rc-(.*)-el8_x86_64.debug.tar.gz
+  type: gcs
+- name: bin_gpdb7_rhel8
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/main/server-rc-(.*)-el8_x86_64.debug.tar.gz
+  type: gcs
+- name: bin_gpdb7_rhel9
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/main/server-rc-(.*)-el9_x86_64.debug.tar.gz
+  type: gcs
+- name: bin_gpdb7_rocky8
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/main/server-rc-(.*)-el8_x86_64.debug.tar.gz
+  type: gcs
+- name: container_registry_centos6
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-centos6
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_centos6_abi
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-centos6-abi
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_centos7
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-centos7
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_centos7_abi
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-centos7-abi
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_gitenv
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-gitenv
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_gpdb7_rhel8
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rhel8
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_gpdb7_rhel9
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rhel9
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_oel7
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-oel7
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_oel8
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-oel8
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_oel8_abi
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-oel8-abi
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_photon3
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-photon3
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_photon3_abi
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-photon3-abi
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_rhel8
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-rhel8
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_rhel9
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-rhel9
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_rhel8_abi
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-rhel8-abi
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_rocky8
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-rocky8
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_rocky8_abi
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-rocky8-abi
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_ubuntu18
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: container_registry_ubuntu18_abi
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18-abi
+    tag: latest
+    username: _json_key
+  type: registry-image
+- name: gpss_src
+  source:
+    branch: baking-rhel9
+    private_key: ((dataflow/gpss-git-key))
+    uri: git@github.com:pivotal/gp-stream-server.git
+  type: git
+- name: oci_build_image
+  source:
+    repository: vito/oci-build-task
+  type: docker-image
