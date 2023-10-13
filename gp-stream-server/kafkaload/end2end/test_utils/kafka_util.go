@@ -2,8 +2,9 @@ package utils
 
 import (
 	"fmt"
-	"github.com/IBM/sarama"
 	"time"
+
+	"github.com/IBM/sarama"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	. "github.com/onsi/ginkgo"
@@ -167,7 +168,7 @@ func TruncateTopic(brokers string, topic string, partitions []int32) {
 	}()
 	saramaConfig := sarama.NewConfig()
 	saramaConfig.Version = sarama.V2_0_1_0
-	saramaConfig.Admin.Timeout = 60 * time.Second
+	saramaConfig.Net.ReadTimeout = 60 * time.Second
 	admin, err := sarama.NewClusterAdmin([]string{brokers}, saramaConfig)
 	if err != nil {
 		panic(err)

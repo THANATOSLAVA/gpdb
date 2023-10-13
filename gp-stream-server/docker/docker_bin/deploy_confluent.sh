@@ -122,7 +122,7 @@ function _start_confluent() {
     # on 8081
     bin/schema-registry-start -daemon ${GPSS_SRC_PATH}/docker/cfg/schema-registry-http.properties
     # Sleep is necessary. Otherwise the registry fails to start
-    sleep 8
+    sleep 16
     # on 8082
     bin/schema-registry-start -daemon /tmp/schema-registry-https.properties
     sleep 8
