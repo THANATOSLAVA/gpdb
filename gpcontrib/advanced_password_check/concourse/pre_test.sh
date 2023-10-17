@@ -6,7 +6,8 @@ set -ex
 source "$CI_REPO_DIR/common/entry_common.sh"
 
 create_fake_gpdb_src
-
 start_gpdb
 
-install_pg_isolation2_regress
+dir_path=$(dirname "$0")
+isolation2_path="$dir_path"/../tests/isolation2
+install_pg_isolation2_regress "$isolation2_path"
