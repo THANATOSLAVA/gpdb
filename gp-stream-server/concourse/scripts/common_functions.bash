@@ -188,21 +188,6 @@ retry() {
     done
 }
 
-function install_java8() {
-    if [[ $TARGET_OS == centos* ]]; then
-        yum -y install java-1.8.0-openjdk
-        if [ $TARGET_OS == "centos6" ]; then
-            export JAVA_HOME=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64
-            export PATH=/usr/lib/jvm/jre-1.8.0-openjdk.x86_64/bin:$PATH
-        elif [ $TARGET_OS == "centos7" ]; then
-            export JAVA_HOME=/usr/lib/jvm/jre-1.8.0-openjdk
-            export PATH=/usr/lib/jvm/jre-1.8.0-openjdk/bin:$PATH
-        fi
-    elif [[ $TARGET_OS == ubuntu18 ]]; then
-        apt install -y openjdk-8-jdk
-    fi
-}
-
 function install_cmake() {
     cd $HOME_DIR
     tar -xf cmake_binary/cmake-3.17.1-Linux-x86_64.tar.gz

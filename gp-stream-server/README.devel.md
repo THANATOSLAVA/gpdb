@@ -26,8 +26,7 @@ Currently this repository includes both gpss and gpkafka module.
 │   ├── api
 │   │   └── proto
 │   │       ├── c -- Generated c++ code for protobuf data format
-│   │       ├── go -- Generated golang code for gpss grpc api
-│   │       └── java -- Java maven project to generate the gpss grpc api jar
+│   │       └── go -- Generated golang code for gpss grpc api
 │   ├── controller -- main server code
 │   └── end2end -- gpss end to end test cases
 ├── test
