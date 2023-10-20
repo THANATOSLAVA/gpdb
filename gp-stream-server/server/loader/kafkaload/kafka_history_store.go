@@ -4,10 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/services"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/pivotal/gp-stream-server/services"
 
 	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
@@ -18,7 +19,7 @@ import (
 
 var historyTableV1 = [...]db.ColumnDesc{
 	{ColName: "startTime", ColType: "timestamptz", Distributed: false},
-	{ColName: "endTime", ColType: "timestamptz", Distributed: false},
+	{ColName: "endTime", ColType: "timestamptz", Distributed: true},
 	{ColName: "beginOffset", ColType: "bigint", Distributed: false},
 	{ColName: "endOffset", ColType: "bigint", Distributed: false}, //it records the next insert's beginning offset
 	{ColName: "partitionID", ColType: "int", Distributed: true},
