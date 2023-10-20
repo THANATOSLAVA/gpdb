@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io/ioutil"
+	"log"
 	"os"
 	"os/exec"
 	"testing"
@@ -364,4 +365,71 @@ echo 'check hang up 2nd' >> output_hang.log`
 		)
 	})
 
+	Describe("retry test", func() {
+		table.DescribeTable("retry test", func(filename string) {
+			var (
+				topic = "test1"
+			)
+			testutil.AssertQueryRuns(testdb, "create table tbl_my_counter(id bigint, name text, value bigint);")
+			testutil.AssertQueryRuns(testdb, "insert into tbl_my_counter values(0,'retry',0);")
+			testutil.AssertQueryRuns(testdb, "create table tbl_my_barrier(id bigint primary key);")
+			testutil.TruncateTopic(brokers, topic, []int32{0})
+			testutil.DropKafkaHistoryTables(testdb)
+			defer func() {
+				testutil.AssertQueryRuns(testdb, "drop table if exists tbl_my_counter;")
+				testutil.AssertQueryRuns(testdb, "drop table if exists tbl_my_barrier;")
+			}()
+			configFile := testutil.GetTestDataPath(filename)
+			id := "retry_info_lost_regression"
+			flags := testutil.EmptyFlag()
+			flags = testutil.WithArgument(flags, configFile)
+			flags = testutil.WithJobName(flags, id)
+			output, err := testutil.RunCliSubmit(context.Background(), flags)
+			if err != nil {
+				log.Print(string(output))
+			}
+			Expect(err).NotTo(HaveOccurred())
+
+			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
+			output, err = testutil.RunCliStart(context.Background(), flags)
+			if err != nil {
+				log.Print(string(output))
+			}
+			Expect(err).NotTo(HaveOccurred())
+
+			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
+			output, err = testutil.RunCliStop(context.Background(), flags)
+			if err != nil {
+				log.Print(string(output))
+			}
+			Expect(err).NotTo(HaveOccurred())
+
+			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
+			output, err = testutil.RunCliStart(context.Background(), flags)
+			if err != nil {
+				log.Print(string(output))
+			}
+			Expect(err).NotTo(HaveOccurred())
+			whenShouldWeCheck := time.After(5 * time.Second)
+
+			// reset the counter, because we started and stopped the job just now.
+			testutil.AssertQueryRuns(testdb, "update tbl_my_counter set value=0 where name='retry';")
+
+			// produce 2 conflict messages, so we can encounter an error
+			testutil.WriteToTopic([]string{"1", "1"}, brokers, topic, 0, 0, true)
+
+			<-whenShouldWeCheck
+			result := make([]int, 0)
+			_ = testdb.Select(&result, "SELECT value from tbl_my_counter where name='retry';")
+			log.Printf("retry %d times", result[0]-1)
+			Expect(result[0] - 1).To(Equal(5))
+
+			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
+			testutil.RunCliStop(context.Background(), flags)
+			testutil.RunCliRemove(context.Background(), flags)
+		},
+			table.Entry("retry info lost regression", "end2end_retry_info_lost_regression.yml"),
+			table.Entry("retry info lost regression", "end2end_retry_info_lost_regression_v3.yml"),
+		)
+	})
 })

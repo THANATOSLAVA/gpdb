@@ -39,7 +39,7 @@ func (c *JobScheduleListener) handle(e event.StatusEvent) error {
 	var err error
 	if e.IsError() && retryCheck(e.JobName, e.JobRetryInfo) {
 		go func() {
-			gpss.Glogger.Infof("Job Schedule Listerner: retry, %s", e.JobRetryInfo)
+			gpss.Glogger.Infof("Job Schedule Listener: retry, %v", e.JobRetryInfo)
 			time.Sleep(e.JobRetryInfo.RetryInterval)
 			e.JobRetryInfo.Times++
 			RetryChannel <- e.JobID

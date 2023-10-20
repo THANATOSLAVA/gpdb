@@ -225,6 +225,7 @@ func TestStop(t *testing.T) {
 		{"id3"},
 	}
 
+	var mu sync.Mutex
 	for _, c := range cases {
 		// add and start a job
 		desc, _ := addPesudoJob(t, jm, c.id, c.id)
@@ -240,11 +241,15 @@ func TestStop(t *testing.T) {
 				defer wg.Done()
 				_, got := jm.Stop(context.Background(), desc.getID())
 				if nil != got {
+					mu.Lock()
+					defer mu.Unlock()
 					assert.Equal(t, false, desc.retryInfo.Enable)
 				}
 			}()
 			go func() {
 				if jj&1 == 1 {
+					mu.Lock()
+					defer mu.Unlock()
 					_, _ = jm.Start(context.Background(), id, nil)
 				}
 			}()

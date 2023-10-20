@@ -264,10 +264,10 @@ func (m *Manager) update(oldDesc, newDesc *jobDesc) (oldJobName string, err erro
 func (m *Manager) Start(_ context.Context, jobNameOrID string, options interface{}) (jobInfo gpss.JobInfo, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.start(jobNameOrID, options)
+	return m.start(jobNameOrID, options, true)
 }
 
-func (m *Manager) start(jobNameOrID string, options interface{}) (jobInfo gpss.JobInfo, err error) {
+func (m *Manager) start(jobNameOrID string, options interface{}, initRetryInfo bool) (jobInfo gpss.JobInfo, err error) {
 	var desc *jobDesc
 	desc, err = m.getDesc(jobNameOrID)
 	if nil != err {
@@ -276,6 +276,9 @@ func (m *Manager) start(jobNameOrID string, options interface{}) (jobInfo gpss.J
 	if desc.isRunning() {
 		err = ErrJobIsRunning
 		return
+	}
+	if initRetryInfo {
+		desc.initRetry(desc.job.GetInfo())
 	}
 	return m.startByDesc(desc, options)
 }
@@ -655,7 +658,7 @@ func (m *Manager) retry(jobID string) {
 	if !m.retryCheck(desc) {
 		return
 	}
-	_, err = m.start(desc.getID(), nil) // retry will ignore options
+	_, err = m.start(desc.getID(), nil, false) // retry will ignore options
 	if nil != err {
 		gpss.Glogger.Errorf("retry job %s failed, %v", desc.getName(), err)
 	}

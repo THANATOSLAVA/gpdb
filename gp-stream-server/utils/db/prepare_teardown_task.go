@@ -73,15 +73,15 @@ func (prepareTeardownTask *PrepareTeardownTask) ExecuteTask(ctx context.Context,
 
 	if taskType == PREPARE_TASK {
 		_, err = prepareTeardownTask.dbconn.Exec(prepareTeardownTask.PrepareSQL)
-		logger.Errorf("Failed to execute teardown task: %s", prepareTeardownTask.PrepareSQL)
 		if err != nil {
+			logger.Errorf("Failed to execute prepare task: %s, err:%v", prepareTeardownTask.PrepareSQL, err)
 			err = util.ErrWrapf(err, "Failed to execute prepare task: %s", prepareTeardownTask.PrepareSQL)
 			return
 		}
 	} else {
 		_, err = prepareTeardownTask.dbconn.Exec(prepareTeardownTask.TeardownSQL)
-		logger.Errorf("Failed to execute teardown task: %s", prepareTeardownTask.TeardownSQL)
 		if err != nil {
+			logger.Errorf("Failed to execute teardown task: %s, err:%v", prepareTeardownTask.TeardownSQL, err)
 			err = util.ErrWrapf(err, "Failed to execute teardown task: %s", prepareTeardownTask.TeardownSQL)
 			return
 		}
