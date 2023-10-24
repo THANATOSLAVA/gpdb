@@ -92,6 +92,25 @@ file_groups:
   - file: gpss_release/gpss-gpdb7-#gpssver#-rocky8-x86_64.tar.gz
     upload_as: GPSS tarball for GPDB7 ROCKY 8
     file_type: Software
+- name: ROCKY9
+  product_files:
+  - file: gpss_release/gpss-gpdb6-#gpssver#-rocky9-x86_64.gppkg
+    upload_as: GPSS gppkg Installer for GPDB6 ROCKY 9
+    file_type: Software
+  - file: gpss_release/gpss-gpdb6-#gpssver#-rocky9-x86_64.rpm
+    upload_as: GPSS ETL Installer for GPDB6 ROCKY 9
+    file_type: Software
+  - file: gpss_release/gpss-gpdb6-#gpssver#-rocky9-x86_64.tar.gz
+    upload_as: GPSS tarball for GPDB6 ROCKY 9
+  - file: gpss_release/gpss-gpdb7-#gpssver#-rocky9-x86_64.gppkg
+    upload_as: GPSS gppkg Installer for GPDB7 ROCKY 9
+    file_type: Software
+  - file: gpss_release/gpss-gpdb7-#gpssver#-rocky9-x86_64.rpm
+    upload_as: GPSS ETL Installer for GPDB7 ROCKY 9
+    file_type: Software
+  - file: gpss_release/gpss-gpdb7-#gpssver#-rocky9-x86_64.tar.gz
+    upload_as: GPSS tarball for GPDB7 ROCKY 9
+    file_type: Software
 - name: OEL8
   product_files:
   - file: gpss_release/gpss-gpdb7-#gpssver#-oel8-x86_64.gppkg
@@ -102,6 +121,25 @@ file_groups:
     file_type: Software
   - file: gpss_release/gpss-gpdb7-#gpssver#-oel8-x86_64.tar.gz
     upload_as: GPSS tarball for GPDB7 OEL 8
+    file_type: Software
+- name: OEL9
+  product_files:
+  - file: gpss_release/gpss-gpdb6-#gpssver#-oel9-x86_64.gppkg
+    upload_as: GPSS gppkg Installer for GPDB6 OEL 9
+    file_type: Software
+  - file: gpss_release/gpss-gpdb6-#gpssver#-oel9-x86_64.rpm
+    upload_as: GPSS ETL Installer for GPDB6 OEL 9
+    file_type: Software
+  - file: gpss_release/gpss-gpdb6-#gpssver#-oel9-x86_64.tar.gz
+    upload_as: GPSS tarball for GPDB6 OEL 9
+  - file: gpss_release/gpss-gpdb7-#gpssver#-oel9-x86_64.gppkg
+    upload_as: GPSS gppkg Installer for GPDB7 OEL 9
+    file_type: Software
+  - file: gpss_release/gpss-gpdb7-#gpssver#-oel9-x86_64.rpm
+    upload_as: GPSS ETL Installer for GPDB7 OEL 9
+    file_type: Software
+  - file: gpss_release/gpss-gpdb7-#gpssver#-oel9-x86_64.tar.gz
+    upload_as: GPSS tarball for GPDB7 OEL 9
     file_type: Software
 - name: UBUNTU1804
   product_files:

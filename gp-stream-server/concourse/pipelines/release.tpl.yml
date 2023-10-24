@@ -80,6 +80,20 @@ resources:
     tag: latest
     username: _json_key
     password: ((dataflow/dataflow-gcs-account-key-dev2))
+- name: rocky9
+  type: docker-image
+  source:
+    repository: gcr.io/data-gpdb-dev2/gpss-rocky9-abi
+    tag: latest
+    username: _json_key
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+- name: oel9
+  type: docker-image
+  source:
+    repository: gcr.io/data-gpdb-dev2/gpss-oel9-abi
+    tag: latest
+    username: _json_key
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
 
 - name: gpss-~~images~~
   type: docker-image
@@ -119,6 +133,18 @@ resources:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: server/published/gpdb6/server-rc-(.*)-rhel9_x86_64.tar.gz
+- name: bin_gpdb6_oel9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel9_x86_64.tar.gz
+- name: bin_gpdb6_rocky9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel9_x86_64.tar.gz
 - name: bin_gpdb7_rhel8
   type: gcs
   source:
@@ -143,6 +169,18 @@ resources:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: server/published/main/server-rc-(.*)-el8_x86_64.tar.gz
+- name: bin_gpdb7_rocky9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/main/server-rc-(.*)-el9_x86_64.tar.gz
+- name: bin_gpdb7_oel9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/main/server-rc-(.*)-el9_x86_64.tar.gz
 - name: gppkg_v2_bin
   type: gcs
   source:
@@ -174,6 +212,18 @@ resources:
     bucket: ((dataflow/gpdb6-gpss-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: clients/published/gpdb6/gpss-(.*)-rhel9_x86_64.tar.gz
+- name: component_gpss_gpdb6_oel9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: clients/published/gpdb6/gpss-(.*)-oel9_x86_64.tar.gz
+- name: component_gpss_gpdb6_rocky9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: clients/published/gpdb6/gpss-(.*)-rocky9_x86_64.tar.gz
 - name: component_gpss_gpdb6_ubuntu18
   type: gcs
   source:
@@ -203,6 +253,18 @@ resources:
     bucket: ((dataflow/gpdb7-gpss-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: clients/published/gpdb7/gpss-(.*)-oel8_x86_64.tar.gz
+  type: gcs
+- name: component_gpss_gpdb7_rocky9
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: clients/published/gpdb7/gpss-(.*)-rocky9_x86_64.tar.gz
+  type: gcs
+- name: component_gpss_gpdb7_oel9
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: clients/published/gpdb7/gpss-(.*)-oel9_x86_64.tar.gz
   type: gcs
 
 - name: test_utilities_~~gpdb~~_~~distro~~
@@ -393,12 +455,16 @@ jobs:
       - abi_test_gpdb6_centos6
       - abi_test_gpdb6_centos7
       - abi_test_gpdb6_rhel8
+      - abi_test_gpdb6_rhel9
+      - abi_test_gpdb6_rocky9
+      - abi_test_gpdb6_oel9
       - abi_test_gpdb6_ubuntu18
       - abi_test_gpdb7_rhel8
       - abi_test_gpdb7_rocky8
       - abi_test_gpdb7_oel8
+      - abi_test_gpdb7_rocky9
+      - abi_test_gpdb7_oel9
       - abi_test_gpdb7_rhel9
-      - abi_test_gpdb6_rhel9
     trigger: true
   - in_parallel:
     - get: git-env
@@ -420,6 +486,16 @@ jobs:
     - get: release_pkg_gpdb6_rhel9
       passed:
       - abi_test_gpdb6_rhel9
+      params:
+        unpack: true
+    - get: release_pkg_gpdb6_rocky9
+      passed:
+      - abi_test_gpdb6_rocky9
+      params:
+        unpack: true
+    - get: release_pkg_gpdb6_oel9
+      passed:
+      - abi_test_gpdb6_oel9
       params:
         unpack: true
     - get: release_pkg_gpdb6_ubuntu18
@@ -447,6 +523,16 @@ jobs:
         - abi_test_gpdb7_oel8
       params:
         unpack: true
+    - get: release_pkg_gpdb7_rocky9
+      passed:
+        - abi_test_gpdb7_rocky9
+      params:
+        unpack: true
+    - get: release_pkg_gpdb7_oel9
+      passed:
+        - abi_test_gpdb7_oel9
+      params:
+        unpack: true
   - task: prepare_pivnet
     config:
       platform: linux
@@ -455,11 +541,15 @@ jobs:
         - name: release_pkg_gpdb6_centos6
         - name: release_pkg_gpdb6_centos7
         - name: release_pkg_gpdb6_rhel8
+        - name: release_pkg_gpdb6_rhel9
+        - name: release_pkg_gpdb6_oel9
+        - name: release_pkg_gpdb6_rocky9
         - name: release_pkg_gpdb6_ubuntu18
         - name: release_pkg_gpdb7_rhel8
         - name: release_pkg_gpdb7_rocky8
         - name: release_pkg_gpdb7_oel8
-        - name: release_pkg_gpdb6_rhel9
+        - name: release_pkg_gpdb7_rocky9
+        - name: release_pkg_gpdb7_oel9
         - name: release_pkg_gpdb7_rhel9
       run:
         path: gpss_src/concourse/scripts/prepare_pivnet.bash
@@ -500,6 +590,16 @@ jobs:
       - push_to_pivnet
       params:
         unpack: true
+    - get: release_pkg_gpdb6_rocky9
+      passed:
+      - push_to_pivnet
+      params:
+        unpack: true
+    - get: release_pkg_gpdb6_oel9
+      passed:
+      - push_to_pivnet
+      params:
+        unpack: true
     - get: release_pkg_gpdb6_ubuntu18
       passed:
         - push_to_pivnet
@@ -525,6 +625,16 @@ jobs:
         - push_to_pivnet
       params:
         unpack: true
+    - get: release_pkg_gpdb7_rocky9
+      passed:
+        - push_to_pivnet
+      params:
+        unpack: true
+    - get: release_pkg_gpdb7_oel9
+      passed:
+        - push_to_pivnet
+      params:
+        unpack: true
   - in_parallel:
     - put: component_gpss_gpdb6_centos6
       params:
@@ -541,6 +651,12 @@ jobs:
     - put: component_gpss_gpdb6_ubuntu18
       params:
         file: release_pkg_gpdb6_ubuntu18/UBUNTU1804/gpdb6/*.tar.gz
+    - put: component_gpss_gpdb6_rocky9
+      params:
+        file: release_pkg_gpdb6_rocky9/ROCKY9/gpdb6/*.tar.gz
+    - put: component_gpss_gpdb6_oel9
+      params:
+        file: release_pkg_gpdb6_oel9/OEL9/gpdb6/*.tar.gz
     - put: component_gpss_gpdb7_rhel8
       params:
         file: release_pkg_gpdb7_rhel8/RHEL8/gpdb7/*.tar.gz
@@ -553,3 +669,9 @@ jobs:
     - put: component_gpss_gpdb7_oel8
       params:
         file: release_pkg_gpdb7_oel8/OEL8/gpdb7/*.tar.gz
+    - put: component_gpss_gpdb7_rocky9
+      params:
+        file: release_pkg_gpdb7_rocky9/ROCKY9/gpdb7/*.tar.gz
+    - put: component_gpss_gpdb7_oel9
+      params:
+        file: release_pkg_gpdb7_oel9/OEL9/gpdb7/*.tar.gz

@@ -40,20 +40,28 @@
         "images": ["rhel9"]
     },
     {
+        "gpdb": "gpdb6",
+        "distro": "rocky9",
+        "distro_name": "rocky9",
+        "arch": "x86_64",
+        "installer": "greenplum-db-6.25.3-rhel9-x86_64.rpm",
+        "images": ["rocky9"]
+    },
+    {
+        "gpdb": "gpdb6",
+        "distro": "oel9",
+        "distro_name": "oel9",
+        "arch": "x86_64",
+        "installer": "greenplum-db-6.25.3-rhel9-x86_64.rpm",
+        "images": ["oel9"]
+    },
+    {
         "gpdb": "gpdb7",
         "distro": "rhel8",
         "distro_name": "rhel8",
         "arch": "x86_64",
         "installer": "greenplum-db-7.0.0-el8-x86_64.rpm",
         "images": ["gpdb7-rhel8"]
-    },
-    {
-        "gpdb": "gpdb7",
-        "distro": "rhel9",
-        "distro_name": "rhel9",
-        "arch": "x86_64",
-        "installer": "greenplum-db-7.0.0-el9-x86_64.rpm",
-        "images": ["gpdb7-rhel9"]
     },
     {
         "gpdb": "gpdb7",
@@ -70,5 +78,29 @@
         "arch": "x86_64",
         "installer": "greenplum-db-7.0.0-el8-x86_64.rpm",
         "images": ["oel8"]
+    },
+    {
+        "gpdb": "gpdb7",
+        "distro": "rhel9",
+        "distro_name": "rhel9",
+        "arch": "x86_64",
+        "installer": "greenplum-db-7.0.0-el9-x86_64.rpm",
+        "images": ["gpdb7-rhel9"]
+    },
+    {
+        "gpdb": "gpdb7",
+        "distro": "rocky9",
+        "distro_name": "rocky9",
+        "arch": "x86_64",
+        "installer": "greenplum-db-7.0.0-el9-x86_64.rpm",
+        "images": ["gpdb7-rocky9"]
+    },
+    {
+        "gpdb": "gpdb7",
+        "distro": "oel9",
+        "distro_name": "oel9",
+        "arch": "x86_64",
+        "installer": "greenplum-db-7.0.0-el9-x86_64.rpm",
+        "images": ["gpdb7-oel9"]
     }
 ]

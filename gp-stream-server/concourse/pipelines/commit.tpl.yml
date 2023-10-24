@@ -62,6 +62,18 @@ resources:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: server/published/gpdb6/server-rc-(.*)-rhel9_x86_64.tar.gz
+- name: bin_gpdb6_rocky9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel9_x86_64.tar.gz
+- name: bin_gpdb6_oel9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel9_x86_64.tar.gz
 - name: bin_gpdb7_rhel8
   type: gcs
   source:
@@ -86,6 +98,18 @@ resources:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: server/published/main/server-rc-(.*)-el8_x86_64.tar.gz
+- name: bin_gpdb7_rocky9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/main/server-rc-(.*)-el9_x86_64.tar.gz
+- name: bin_gpdb7_oel9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/published/main/server-rc-(.*)-el9_x86_64.tar.gz
 - name: gppkg_v2_bin
   type: gcs
   source:
