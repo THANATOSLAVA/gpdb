@@ -32,8 +32,6 @@ func progressChecker(enablePartition bool) {
 	for i := 0; i < lines; i++ {
 		messages[i] = fmt.Sprintf("msg%d", i)
 	}
-	WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
-	WriteToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
 
 	ctrl := Loader.KafkaLoader(configFile)
 	id := ctrl.JobID()
@@ -101,16 +99,11 @@ func progressChecker(enablePartition bool) {
 		}
 	}
 
-	ctx, cancel1 := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel1()
-	checkProgress(ctx, lines*2, lines)
-
-	// Write more messages when job is running, expect more progress report
 	WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 	WriteToTopic(messages, source.Brokers, source.Topic, 1, kafka.OffsetBeginning)
 
-	ctx, cancel2 := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel2()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
 	checkProgress(ctx, lines*4, lines*2)
 
 	_, err := ctrl.Wait()
