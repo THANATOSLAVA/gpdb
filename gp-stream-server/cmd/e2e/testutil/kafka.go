@@ -2,6 +2,9 @@ package testutil
 
 import (
 	"fmt"
+	"os"
+	"os/exec"
+	"strings"
 	"time"
 
 	"github.com/IBM/sarama"
@@ -236,28 +239,31 @@ func KafkaWriteMessages(message []string, config *kafkaconfig.ForeignSourceJobCo
 
 // TruncateTopic deletes exist message in the topic.
 func TruncateTopic(brokers string, topic string, partitions []int32) {
-	start := time.Now()
-	defer func() {
-		end := time.Now()
-		if cost := end.Sub(start).Milliseconds(); cost > 1000 {
-			fmt.Printf("[slow event] truncate topic costs: %dms\n", cost)
-		}
-	}()
-	saramaConfig := sarama.NewConfig()
-	saramaConfig.Version = sarama.V2_0_1_0
-	saramaConfig.Admin.Timeout = 60 * time.Second
-	admin, err := sarama.NewClusterAdmin([]string{brokers}, saramaConfig)
+	_, err := exec.LookPath("kafka-delete-records")
 	if err != nil {
-		panic(err)
+		panic(fmt.Sprintf("Cannot find 'kafka-delete-records': %v", err))
 	}
-	defer admin.Close()
 
-	partitionOffsets := make(map[int32]int64)
+	parts := []string{}
 	for _, p := range partitions {
-		partitionOffsets[p] = -1
+		s := fmt.Sprintf(`{"topic": "%s", "partition": %v, "offset": -1}`, topic, p)
+		parts = append(parts, s)
 	}
-	if err := admin.DeleteRecords(topic, partitionOffsets); err != nil {
-		panic(err)
+	config := fmt.Sprintf(`{"partitions": [%s], "version":1}`, strings.Join(parts, ","))
+
+	f := fmt.Sprintf("/tmp/%v.json", time.Now().UnixNano())
+	file, err := os.Create(f)
+	if err != nil {
+		panic(fmt.Sprintf("Cannot open file: %s\n", f))
+	}
+	defer os.Remove(f)
+	defer file.Close()
+	_, _ = file.WriteString(config)
+
+	command := exec.Command("kafka-delete-records", "--bootstrap-server", brokers, "--offset-json-file", f)
+	output, err := command.CombinedOutput()
+	if err != nil {
+		panic(fmt.Sprintf("Cannot truncate topic '%s': %v\n", topic, string(output)))
 	}
 }
 
