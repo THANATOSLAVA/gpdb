@@ -770,8 +770,6 @@ jobs:
       image: image_output/image.tar
     put: container_registry_rhel9
 
-
-
 - name: rhel8-abi-image
   plan:
   - in_parallel:
@@ -806,6 +804,40 @@ jobs:
       additional_tags: gpss_src/docker/images/rhel8_abi/tag
       image: image/image.tar
     put: container_registry_rhel8_abi
+- name: rhel9-abi-image
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpss_src
+      - get: oci_build_image
+  - config:
+      inputs:
+      - name: gpss_src
+      outputs:
+      - name: image
+      platform: linux
+      run:
+        args:
+        - -exc
+        - |
+          AUTH="$(echo -n "_json_key:${DOCKER_KEY}" | base64 | tr -d "\n")"
+          mkdir docker_creds
+          cat>docker_creds/config.json<<EOF
+          { "auths": { "https://gcr.io": { "auth": "$AUTH" }}}
+          EOF
+          DOCKER_CONFIG=docker_creds build
+        path: sh
+    image: oci_build_image
+    params:
+      DOCKER_KEY: ((releng/data-gpdb-private-images-write-key))
+      DOCKERFILE: gpss_src/docker/images/rhel9_abi/Dockerfile
+      UNPACK_ROOTFS: "true"
+    privileged: true
+    task: build_image
+  - params:
+      additional_tags: gpss_src/docker/images/rhel9_abi/tag
+      image: image/image.tar
+    put: container_registry_rhel9_abi
 - name: rocky8-image
   plan:
   - in_parallel:
@@ -1297,6 +1329,13 @@ resources:
     tag: latest
     username: _json_key
   type: registry-image
+- name: container_registry_rhel9_abi
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-rhel9-abi
+    tag: latest
+    username: _json_key
+  type: registry-image
 - name: container_registry_rocky8
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
@@ -1327,7 +1366,7 @@ resources:
   type: registry-image
 - name: gpss_src
   source:
-    branch: baking-rhel9
+    branch: baking-rhel9-abi
     private_key: ((dataflow/gpss-git-key))
     uri: git@github.com:pivotal/gp-stream-server.git
   type: git
