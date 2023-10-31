@@ -104,6 +104,14 @@ function build_image_ci() {
     if [ ${target} == "gpdb7_rhel9" ]; then
         target="rhel9"
     fi
+    # remove gpdb version info for rhel9.
+    if [ ${target} == "gpdb7_oel9" ]; then
+        target="oel9"
+    fi
+    # remove gpdb version info for rocky9.
+    if [ ${target} == "gpdb7_rocky9" ]; then
+        target="rocky9"
+    fi
 
     # Copy the bin_gpdb tarball
     mkdir -p ${BUILD_TMP_DIR}

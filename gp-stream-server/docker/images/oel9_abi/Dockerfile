@@ -1,0 +1,47 @@
+FROM gcr.io/data-gpdb-public-images/gpdb6-oel9-test:latest
+
+# necessary packages for running gpdb
+RUN dnf -y install epel-release && \
+        dnf --enablerepo=ol9_codeready_builder -y install \
+        openssh-server \
+        openssh-clients \
+        passwd \
+        perl \
+        perl-Env \
+        perl-Data-Dumper \
+        make \
+        net-tools \
+        iproute \
+        less \
+        which \
+        git \
+        apr \
+        apr-util \
+        keyutils-libs-devel \
+        krb5-devel \
+        krb5-workstation \
+        hostname \
+        diffutils \
+        glibc-langpack-en \
+        libcom_err-devel \
+        libevent \
+        libkadm5 \
+        libselinux-devel \
+        libsepol-devel \
+        libyaml \
+        iputils \
+        libuv \
+        zip \
+        socat \
+        openldap \
+        openldap-clients \
+        openldap-servers && \
+        dnf clean all
+
+RUN chmod u+s /bin/ping
+
+# Install cmake
+ADD https://github.com/Kitware/CMake/releases/download/v3.17.2/cmake-3.17.2-Linux-x86_64.sh /
+RUN mkdir -p /opt/cmake-3.17.2 && \
+        sh cmake-3.17.2-Linux-x86_64.sh --prefix=/opt/cmake-3.17.2 --skip-license
+ENV PATH="/opt/cmake-3.17.2/bin:${PATH}"
