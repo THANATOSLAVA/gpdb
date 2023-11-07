@@ -22,6 +22,6 @@ option:
   schedule:
     running_duration: 1s 
   alert:
-    command: "/home/gpadmin/alert_hang.sh"
+    command: "/home/gpadmin/alert_test.sh"
     workdir: "/home/gpadmin"
     timeout: 5s

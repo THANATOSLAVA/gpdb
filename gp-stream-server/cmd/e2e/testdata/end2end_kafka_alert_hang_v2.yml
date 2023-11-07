@@ -20,6 +20,6 @@ KAFKA:
 SCHEDULE:
   RUNNING_DURATION: 1s
 ALERT:
-  COMMAND: "/home/gpadmin/alert_hang.sh"
+  COMMAND: "/home/gpadmin/alert_test.sh"
   WORKDIR: "/home/gpadmin"
   TIMEOUT: 5s
