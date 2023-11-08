@@ -51,7 +51,7 @@ PG_CONFIG ?= pg_config
 PGXS = $(shell $(PG_CONFIG) --pgxs)
 include $(PGXS)
 
-ifeq ($(call version_ge,$(MAJORVERSION),9.1),)
+ifeq ($(call version_ge,$(PG_MAJORVERSION),9.1),)
 $(error unsupported PostgreSQL version)
 endif
 
