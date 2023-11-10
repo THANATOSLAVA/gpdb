@@ -11,13 +11,11 @@ version_ge = $(strip $(call vge_2,$(subst ., ,$(1)),$(subst ., ,$(2))))
 define vge_2
 $(if $(strip $(1)),
      $(if $(strip $(2)),
-          $(if $(call numeric_lt,$(firstword $(strip $2)),$(firstword $(strip $1))),
+          $(if $(call numeric_lt,$(firstword $(2)),$(firstword $(1))),
                t,
-               $(if $(call numeric_lt,$(firstword $(strip $1)),$(firstword $(strip $2))),
+               $(if $(call numeric_lt,$(firstword $(1)),$(firstword $(2))),
                     ,
-                    $(call vge_2,
-                           $(wordlist 2,$(words $(strip $1)),$(strip $1)),
-                           $(wordlist 2,$(words $(strip $2)),$(strip $2))))),
+                    $(call vge_2,$(wordlist 2,$(words $(1)),$(1)),$(wordlist 2,$(words $(2)),$(2))))),
           t),
      $(if $(strip $(2)),,t))
 endef
