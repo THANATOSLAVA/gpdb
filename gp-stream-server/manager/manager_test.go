@@ -174,7 +174,7 @@ func TestPrepare(t *testing.T) {
 			return c.prepareReturn
 		}
 		desc.setStatus(c.originStatus, "")
-		got := jm.prepare(desc, nil)
+		got := jm.prepare(context.Background(), desc, nil)
 		assert.Equal(t, c.expectedErr, got, i)
 		if nil != got {
 			if got != ErrJobIsRunning {
@@ -208,7 +208,7 @@ func TestDoWithoutRetry(t *testing.T) {
 		pJob.doFunc = func() error {
 			return c.doReturn
 		}
-		_ = jm.doWithoutRetry(desc)
+		_ = jm.doWithoutRetry(context.Background(), desc)
 		assert.Equal(t, c.expectedStatus, desc.getStatus(), i)
 	}
 }

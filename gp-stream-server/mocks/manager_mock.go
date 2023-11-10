@@ -10,6 +10,7 @@ import (
 
 	gomock "github.com/golang/mock/gomock"
 	gpss "github.com/pivotal/gp-stream-server"
+	manager "github.com/pivotal/gp-stream-server/manager"
 )
 
 // MockManageInterface is a mock of ManageInterface interface.
@@ -185,4 +186,20 @@ func (m *MockManageInterface) Wait(arg0 context.Context, arg1 string) (gpss.List
 func (mr *MockManageInterfaceMockRecorder) Wait(arg0, arg1 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Wait", reflect.TypeOf((*MockManageInterface)(nil).Wait), arg0, arg1)
+}
+
+// Watch mocks base method.
+func (m *MockManageInterface) Watch(arg0 context.Context) ([]gpss.ListResponse, <-chan manager.WatchResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Watch", arg0)
+	ret0, _ := ret[0].([]gpss.ListResponse)
+	ret1, _ := ret[1].(<-chan manager.WatchResponse)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// Watch indicates an expected call of Watch.
+func (mr *MockManageInterfaceMockRecorder) Watch(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Watch", reflect.TypeOf((*MockManageInterface)(nil).Watch), arg0)
 }

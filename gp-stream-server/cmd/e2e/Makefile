@@ -1,4 +1,5 @@
 test:
+	cd cluster && ginkgo -v --failFast
 	cd kafka/ldap && ginkgo -v --failFast
 	cd udf_transformer && ginkgo -v --failFast
 	cd plugin && ginkgo -v --failFast

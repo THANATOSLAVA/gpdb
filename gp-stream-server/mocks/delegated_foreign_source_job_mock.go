@@ -38,6 +38,21 @@ func (m *MockForeignSourceJob) EXPECT() *MockForeignSourceJobMockRecorder {
 	return m.recorder
 }
 
+// EstimateLoad mocks base method.
+func (m *MockForeignSourceJob) EstimateLoad() (int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EstimateLoad")
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// EstimateLoad indicates an expected call of EstimateLoad.
+func (mr *MockForeignSourceJobMockRecorder) EstimateLoad() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EstimateLoad", reflect.TypeOf((*MockForeignSourceJob)(nil).EstimateLoad))
+}
+
 // GetBatchCommitOptions mocks base method.
 func (m *MockForeignSourceJob) GetBatchCommitOptions() shared.ConfigCommit {
 	m.ctrl.T.Helper()

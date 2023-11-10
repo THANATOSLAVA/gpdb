@@ -128,6 +128,21 @@ func GetPassword(password string) (pwd string) {
 	return
 }
 
+// IsPasswordShadowed return true if password is shadowed.
+func (gc *GreenplumConnection) IsPasswordShadowed() bool {
+	return strings.HasPrefix(gc.Password, KeywordShadow)
+}
+
+// GetPassword returns db password without shadow prefix
+func (gc *GreenplumConnection) GetPassword() (pwd string) {
+	if gc.IsPasswordShadowed() {
+		pwd = strings.TrimPrefix(gc.Password, KeywordShadow)
+	} else {
+		pwd = gc.Password
+	}
+	return
+}
+
 // SetPassword replace db password with newPwd.
 func (gc *GreenplumConnection) SetPassword(newPwd string) {
 	gc.Password = newPwd

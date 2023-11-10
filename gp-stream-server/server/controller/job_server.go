@@ -3,25 +3,16 @@ package controller
 import (
 	"context"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
-	"github.com/pivotal/gp-stream-server/common/jobconfig"
-	"github.com/pivotal/gp-stream-server/common/jobconfig/s3config"
-	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
-	"github.com/pivotal/gp-stream-server/event"
 	"github.com/pivotal/gp-stream-server/listener"
 	"github.com/pivotal/gp-stream-server/manager"
-	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
-	lc "github.com/pivotal/gp-stream-server/server/loader/common"
-	"github.com/pivotal/gp-stream-server/server/loader/fileload"
-	"github.com/pivotal/gp-stream-server/server/loader/fileunload"
-	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
-	rabbitmqload "github.com/pivotal/gp-stream-server/server/loader/rabbitmq"
-	"github.com/pivotal/gp-stream-server/server/loader/s3load"
-	"github.com/pivotal/gp-stream-server/utils/db"
+	"github.com/pivotal/gp-stream-server/server/loader/jobs"
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pivotal/gp-stream-server/version"
@@ -44,10 +35,6 @@ type JobServer struct {
 	conf          *common.Config
 	intelligencer gpss.IntelligenceService
 	notifier      *listener.Notifier
-
-	// internal used for tests
-	getNotiFunc   func() <-chan event.StatusEvent
-	closeNotiFunc func(<-chan event.StatusEvent)
 }
 
 // NewJobServer return a job server.
@@ -62,8 +49,6 @@ func NewJobServer(options *JobServerOptions) (js *JobServer, err error) {
 		jm:            options.JobManager,
 		notifier:      options.Notifier,
 	}
-	js.getNotiFunc = js.notifier.Fork
-	js.closeNotiFunc = js.notifier.Unfork
 	return js, nil
 }
 
@@ -74,27 +59,6 @@ type JobServerOptions struct {
 	JobStore     gpss.JobStoreService
 	JobManager   manager.ManageInterface
 	Notifier     *listener.Notifier
-}
-
-// createJobFromYaml generate a gpss.Job from yaml content
-func (s *JobServer) createJobFromYaml(content string, name string) (gpss.Job, error) {
-	if rc, ok := parse.OmniParseToS3([]byte(content)); ok {
-		if j, err := s.newForeignSourceS3Job(name, rc, []byte(content)); nil == err {
-			return j, err
-		}
-	}
-	config, err := parse.OmniParseToJobConfig([]byte(content))
-	if err != nil {
-		return nil, err
-	}
-	if err = s.checkAndReset(config); nil != err {
-		return nil, err
-	}
-	var j gpss.Job
-	if j, err = s.newJobImplementationByConfig(name, config); nil != err {
-		return nil, err
-	}
-	return j, err
 }
 
 // SubmitJob submits a job by config.yaml content
@@ -108,42 +72,31 @@ func (s *JobServer) SubmitJob(ctx context.Context, request *api.SubmitJobRequest
 		err = util.ErrWrapf(err, "SubmitJob failed")
 	}()
 	content := request.GetYamlContent()
-	if 0 == len(content) {
+	if len(content) == 0 {
 		return nil, errRawYamlContentIsEmpty
 	}
 	name := request.GetJobName()
-	j, err := s.createJobFromYaml(content, name)
+	job, err := jobs.Create(name, content,
+		jobs.WithServerConfig(s.conf),
+		jobs.WithGpfdistServer(s.gpfdistServer),
+		jobs.WithIntelligence(s.intelligencer),
+	)
 	if err != nil {
 		return nil, err
 	}
-	return s.submitJob(ctx, j)
+	return s.submitJob(ctx, job)
 }
 
-// SubmitJobByConfig is the final function to submit a job by kafka/file config directly.
-// there are also some config in SubmitJobRequest
-func (s *JobServer) SubmitJobByConfig(ctx context.Context, conf *jobconfig.JobConfig, jobName string) (resp *api.SubmitJobResponse, err error) {
-	defer func() { err = util.ErrWrapf(err, "SubmitJobByConfig failed") }()
-	if err = s.checkAndReset(conf); nil != err {
-		return nil, err
-	}
-	var j gpss.Job
-	if j, err = s.newJobImplementationByConfig(jobName, conf); nil != err {
-		// new Job implementation
-		return nil, err
-	}
-	return s.submitJob(ctx, j)
-}
-
-func (s *JobServer) submitJob(ctx context.Context, j gpss.Job) (resp *api.SubmitJobResponse, err error) {
+func (s *JobServer) submitJob(ctx context.Context, job gpss.Job) (resp *api.SubmitJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "submitJob failed") }()
-	conflictJobName, err := s.jm.Upsert(ctx, j)
+	conflictJobName, err := s.jm.Upsert(ctx, job)
 	if err != nil {
 		if manager.ErrJobWithSameIDRunning == err {
-			err = util.ErrWrap(err, common.FormatConflictingJobErr(j.GetInfo().ID))
+			err = util.ErrWrap(err, common.FormatConflictingJobErr(job.GetInfo().ID))
 		}
 		return nil, err
 	}
-	info := j.GetInfo()
+	info := job.GetInfo()
 	resp = &api.SubmitJobResponse{
 		JobName: info.Name,
 		JobId:   info.ID,
@@ -169,7 +122,7 @@ func (s *JobServer) StartJob(ctx context.Context, request *api.StartJobRequest) 
 
 // StartAllJobs start all jobs.
 // why does StartAllJobs need  extra options?
-func (s *JobServer) StartAllJobs(ctx context.Context, request *api.StartAllJobRequest) (resp *api.StartJobResponse, err error) {
+func (s *JobServer) StartAllJobs(ctx context.Context, _ *api.StartAllJobRequest) (resp *api.StartJobResponse, err error) {
 	defer func() { err = util.ErrWrapf(err, "StartAllJobs rpc failed") }()
 	batchResp := s.jm.StartAll(ctx)
 	sList, fList := batchRespToJobResponse(batchResp)
@@ -241,7 +194,7 @@ func (s *JobServer) RemoveJob(ctx context.Context, request *api.RemoveJobRequest
 }
 
 // RemoveAllJobs removes all jobs except the running jobs.
-func (s *JobServer) RemoveAllJobs(ctx context.Context, req *api.RemoveAllJobRequest) (*api.RemoveJobResponse, error) {
+func (s *JobServer) RemoveAllJobs(ctx context.Context, _ *api.RemoveAllJobRequest) (*api.RemoveJobResponse, error) {
 	batchResp := s.jm.DeleteAll(ctx)
 	sList, fList := batchRespToJobResponse(batchResp)
 	resp := &api.RemoveJobResponse{
@@ -299,23 +252,19 @@ func (s *JobServer) resetDBPasswordIfShadowed(dbconf *shared.GreenplumConnection
 }
 
 // shadow shadows the password using key.
-func (s *JobServer) shadow(ctx context.Context, kt *gpss.KeyText) (hash string, err error) {
-	if 0 == len(kt.GetText()) {
-		err = errPasswordIsEmpty
-		return
+func (s *JobServer) shadow(ctx context.Context, kt *gpss.KeyText) (string, error) {
+	if len(kt.GetText()) == 0 {
+		return "", errPasswordIsEmpty
 	}
-	hash, err = s.intelligencer.Encrypt(ctx, kt)
-	return
+	return s.intelligencer.Encrypt(ctx, kt)
 }
 
 // unshadowed decrypts the password using key.
-func (s *JobServer) unshadow(ctx context.Context, kt *gpss.KeyText) (password string, err error) {
-	if 0 == len(kt.GetText()) {
-		err = errHashInShadowIsEmpty
-		return
+func (s *JobServer) unshadow(ctx context.Context, kt *gpss.KeyText) (string, error) {
+	if len(kt.GetText()) == 0 {
+		return "", errHashInShadowIsEmpty
 	}
-	password, err = s.intelligencer.Decrypt(ctx, kt)
-	return
+	return s.intelligencer.Decrypt(ctx, kt)
 }
 
 // Resume resumes all stored jobs. It is supposed to be called before gpss starts serving.
@@ -367,141 +316,57 @@ func (s *JobServer) resume(ctx context.Context) {
 	gpss.Glogger.Infof("Finished resuming jobs.")
 }
 
-func (s *JobServer) newJobImplementationByConfig(name string, conf *jobconfig.JobConfig) (j gpss.Job, err error) {
-	switch {
-	case conf.IsForeignSourceKafka():
-		j, err = s.newForeignSourceKafkaJob(name, conf)
-	case conf.IsForeignSourceFile():
-		j, err = s.newForeignSourceFileJob(name, conf)
-	case conf.IsForeignSourceRabbitMQ():
-		j, err = s.newForeignSourceRabbitMQJob(name, conf)
-	case conf.IsForeignTargetFile():
-		j, err = s.newForeignTargetFileJob(name, conf)
-	default:
-		err = errBuildJob
-	}
-	return
-}
-
-func (s *JobServer) newKafkaJobOptions(name string, conf *jobconfig.JobConfig, dbconn db.GPDBConnection) *kafkaload.JobOptions {
-	return &kafkaload.JobOptions{
-		Config:        conf.ForeignSourceKafka,
-		ServerConfig:  s.conf,
-		GpfdistServer: s.gpfdistServer,
-		Name:          name,
-		Yaml:          conf.GetYamlContent(),
-		DB:            dbconn,
-	}
-}
-
-// return a foreign source kafka job implementation.
-func (s *JobServer) newForeignSourceKafkaJob(name string, conf *jobconfig.JobConfig) (kjob *kafkaload.KafkaJob, err error) {
-	jobOptions := s.newKafkaJobOptions(name, conf, nil)
-	kjob, err = kafkaload.NewJob(jobOptions)
-	return
-}
-
-// return a foreign source file job implementation.
-func (s *JobServer) newForeignSourceFileJob(name string, conf *jobconfig.JobConfig) (fjob *fileload.FileJob, err error) {
-	jobOptions := &fileload.JobOptions{
-		Config:        conf.ForeignSourceFile,
-		ServerConfig:  s.conf,
-		GpfdistServer: s.gpfdistServer,
-		Name:          name,
-		Yaml:          conf.GetYamlContent(),
-	}
-	fjob, err = fileload.NewJob(jobOptions)
-	return
-}
-
-// return a foreign source s3 job implementation.
-func (s *JobServer) newForeignSourceS3Job(name string, conf *s3config.Config, yaml []byte) (s3job *s3load.S3Job, err error) {
-	jobOptions := &s3load.JobOptions{
-		Config:        conf,
-		ServerConfig:  s.conf,
-		GpfdistServer: s.gpfdistServer,
-		Name:          name,
-		Yaml:          yaml,
-	}
-	s3job, err = s3load.NewJob(jobOptions)
-	return
-}
-
-// return a foreign source rabbitmq job implementation.
-func (s *JobServer) newForeignSourceRabbitMQJob(name string, conf *jobconfig.JobConfig) (j *lc.ForeignSourceGreenplumTargetJob, err error) {
-	config := conf.ForeignSourceRabbitMQ
-	options := &rabbitmqload.JobOptions{
-		Config: config,
-		Name:   name,
-		Yaml:   conf.GetYamlContent(),
-	}
-	if config.Source.Queue != "" {
-		j, err = rabbitmqload.NewQueueJob(options, s.conf, s.gpfdistServer)
-		return
-	}
-	if config.Source.Stream != "" {
-		j, err = rabbitmqload.NewStreamJob(options, s.conf, s.gpfdistServer)
-		return
-	}
-	return
-}
-
-// return a foreign target file job implementation.
-func (s *JobServer) newForeignTargetFileJob(name string, conf *jobconfig.JobConfig) (fjob *lc.GreenplumSourceForeignTargetJob, err error) {
-	config := conf.ForeignTargetFile
-	options := &fileunload.JobOptions{
-		Config: config,
-		Name:   name,
-		Yaml:   conf.GetYamlContent(),
-	}
-	fjob, err = fileunload.NewJob(options, s.conf, s.gpfdistServer)
-	return
-}
-
 // Dryrun returns an approximately sql that a job will execute when it starts.
 func (s *JobServer) Dryrun(req *api.DryrunRequest, stream api.JobService_DryrunServer) (err error) {
 	content := req.GetYamlContent()
-	if 0 == len(content) {
+	if len(content) == 0 {
 		return errRawYamlContentIsEmpty
 	}
 
-	j, err := s.createJobFromYaml(content, req.GetJobName())
+	job, err := jobs.Create(req.GetJobName(), content,
+		jobs.WithServerConfig(s.conf),
+		jobs.WithGpfdistServer(s.gpfdistServer),
+		jobs.WithIntelligence(s.intelligencer),
+	)
 	if err != nil {
 		return err
 	}
-	return j.DryRun(req, stream)
+	return job.DryRun(req, stream)
 }
 
 // MonitorJob monitors jobs continuously
-func (s *JobServer) MonitorJob(req *api.MonitorJobRequest, server api.Public_MonitorJobServer) (err error) {
+func (s *JobServer) MonitorJob(_ *api.MonitorJobRequest, server api.Public_MonitorJobServer) (err error) {
 	// stream will return to client all the job's info at the first response
 	// and return to client when there were any jobs' status change
 	// stream = all-job-send + send-when-change
-	notiCh := s.getNotiFunc()
-	defer s.closeNotiFunc(notiCh)
-
-	// all-job-send
-	list, err := s.jm.ListBatch(context.Background())
-	if err != nil {
-		return err
+	var (
+		ctx, cancel     = context.WithCancel(server.Context())
+		snapshot        []gpss.ListResponse
+		delta           <-chan manager.WatchResponse
+		infos           []*api.JobInfo
+		monitorResponse *api.MonitorJobResponse
+	)
+	defer cancel()
+	if snapshot, delta, err = s.jm.Watch(ctx); err != nil {
+		return
 	}
-	infos, err := batchToJobInfoPB(list)
-	if nil != err {
-		return err
-	}
-	resp := &api.MonitorJobResponse{JobInfos: infos}
-	if err = server.Send(resp); nil != err {
-		return err
+	if infos, err = batchToJobInfoPB(snapshot); err != nil {
+		return
 	}
 
-	// send-when-change
-	for e := range notiCh {
-		resp, err := eventToMonitorResponse(e)
-		if nil != err {
-			gpss.Glogger.Errorf("Monitor eventToMonitorResponset failed, err: %v", err)
+	monitorResponse = &api.MonitorJobResponse{JobInfos: infos}
+	if err = server.Send(monitorResponse); err != nil {
+		return err
+	}
+	for wr := range delta {
+		if wr.Err != nil {
+			return wr.Err
+		}
+		if monitorResponse, err = eventToMonitorResponse(wr.Event); err != nil {
+			gpss.Glogger.Errorf("Monitor eventToMonitorResponse failed, err: %v", err)
 			return err
 		}
-		if err = server.Send(resp); nil != err {
+		if err = server.Send(monitorResponse); err != nil {
 			return err
 		}
 	}

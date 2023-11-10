@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/ioutil"
 	"net"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -20,12 +21,13 @@ import (
 
 // error messages
 const (
-	GpssConfigErr             = "Parse gpss config file failed"
-	DefaultGpssPort           = int32(5000)
-	DefaultGpfdistBindAddress = "0.0.0.0"
-	DefaultGpfdistPort        = int32(8080)
-	DefaultReuseTable         = true
-	SplitLogOptionStartTime   = "StartTime"
+	GpssConfigErr              = "Parse gpss config file failed"
+	DefaultGpssPort            = int32(5000)
+	DefaultClusterInternalPort = int32(5001)
+	DefaultGpfdistBindAddress  = "0.0.0.0"
+	DefaultGpfdistPort         = int32(8080)
+	DefaultReuseTable          = true
+	SplitLogOptionStartTime    = "StartTime"
 )
 
 var (
@@ -161,28 +163,40 @@ func DefaultEtcdConfig() *EtcdConfig {
 // ClusterConfig represents the config about gpss cluster
 type ClusterConfig struct {
 	Id   string      `json:"id,omitempty"`
+	Host string      `json:"host,omitempty"`
+	Port int32       `json:"port,omitempty"`
 	Etcd *EtcdConfig `json:"etcd,omitempty"`
 }
 
-// GetConfig get config from file content and fill it with default values
-func GetConfig(file string) (c *Config, err error) {
-	c = NewDefaultConfig()
-	if file != "" {
-		content, err := ioutil.ReadFile(file)
-		if err != nil {
-			return nil, util.ErrWrap(err, GpssConfigErr)
-		}
-		if err := json.Unmarshal(content, c); err != nil {
-			return nil, util.ErrWrap(err, GpssConfigErr)
-		}
+func (c *ClusterConfig) GetPort() int32 {
+	if c.Port == 0 {
+		return DefaultClusterInternalPort
 	}
-	err = c.FillConfigOptions()
-	if nil != err {
-		return
-	}
+	return c.Port
+}
 
-	err = c.verify()
-	return c, err
+// GetConfig get config from file content and fill it with default values
+func GetConfig(file string) (*Config, error) {
+	var (
+		content []byte
+		c       = NewDefaultConfig()
+		err     error
+	)
+	if file != "" {
+		if content, err = os.ReadFile(file); err != nil {
+			return nil, util.ErrWrap(err, GpssConfigErr)
+		}
+		if err = json.Unmarshal(content, c); err != nil {
+			return nil, util.ErrWrap(err, GpssConfigErr)
+		}
+	}
+	if err = c.Standardize(); err != nil {
+		return nil, err
+	}
+	if err = c.verify(); err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
 // NewConfig returns a config.
@@ -214,33 +228,27 @@ func (c *Config) verify() (err error) {
 	if IsLoopbackAddress(c.ListenAddress.Host) {
 		fmt.Printf("warning: gpss is listening on %s\n", c.GrpcAddress())
 	}
-
 	if IsLoopbackAddress(c.Gpfdist.BindAddress) {
 		fmt.Printf("warning: gpfdist is listening on %s\n", c.GpfdistBindAddress())
 	}
-
-	err = c.ListenAddress.Certificate.Verify()
-	if nil != err {
+	if err = c.ListenAddress.Certificate.Verify(); err != nil {
 		return
 	}
-	err = c.Gpfdist.Certificate.Verify()
-	if nil != err {
+	if err = c.Gpfdist.Certificate.Verify(); err != nil {
 		return
 	}
-	err = verifyMonitor(c.Monitor)
-	if nil != err {
+	if err = verifyMonitor(c.Monitor); err != nil {
 		return
 	}
-	err = verifyLogging(c.Logging)
-	if nil != err {
+	if err = verifyLogging(c.Logging); err != nil {
 		return
 	}
-	err = verifyKeepAlive(c.KeepAlive)
-	if nil != err {
+	if err = verifyKeepAlive(c.KeepAlive); err != nil {
 		return
 	}
-	err = verifyAuth(c.Auth)
-
+	if err = verifyAuth(c.Auth); err != nil {
+		return
+	}
 	return
 }
 
@@ -364,11 +372,11 @@ func (c *Config) GetListenHost() string {
 // NewDefaultConfig return a default Config
 // this func initializes the options such as ReuseTables(bool) that
 // can't be recognized if it is set by user or not(maybe empty),
-// so it can't be combined with func FillConfigOptions
+// so it can't be combined with func Standardize
 // the config flow is:
 // 1. conf := NewDefaultConfig()
 // 2. set conf fields by yourself
-// 3. call conf.FillConfigOptions() to ensure valid option
+// 3. call conf.Standardize() to ensure valid option
 func NewDefaultConfig() *Config {
 	c := &Config{
 		ListenAddress: ListenConfig{
@@ -383,19 +391,31 @@ func NewDefaultConfig() *Config {
 	return c
 }
 
-// FillConfigOptions fill config with default values
-// since the config options may be replace with empty string from file content
+// Standardize fill config with default values
+// since the config options may be replaced with empty string from file content
 // this function is here to ensure options(gpfdist host, bind address) are valid
-func (c *Config) FillConfigOptions() (err error) {
-	if "" == c.Gpfdist.Host {
-		hostname, err := getFQDN()
-		if err != nil {
+func (c *Config) Standardize() error {
+	var (
+		host string
+		err  error
+	)
+	if c.Gpfdist.Host == "" {
+		if host, err = getFQDN(); err != nil {
 			return err
 		}
-		c.Gpfdist.Host = hostname
+		c.Gpfdist.Host = host
 	}
-	if "" == c.Gpfdist.BindAddress {
+	if c.Gpfdist.BindAddress == "" {
 		c.Gpfdist.BindAddress = DefaultGpfdistBindAddress
+	}
+	if c.Cluster != nil && c.Gpfdist.ReuseTables {
+		// if cluster mode is enabled, we can't reuse external tables,
+		// because jobs may be scheduled on instance1 now, but be scheduled on instance2 later,
+		// when job is rescheduled, the (gpfdist protocol) url of external table is changed too.
+		// if user wants to reuse external tables in cluster mode, we should print a warn log
+		// to tell user the config is ignored
+		fmt.Printf("[WARN] can't reuse tables when cluster mode is enabled, the config will be ignored\n")
+		c.Gpfdist.ReuseTables = false
 	}
 	return nil
 }

@@ -11,6 +11,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"os"
 	"os/exec"
@@ -122,6 +123,7 @@ func StartGpssServerWithPath(ctx context.Context, cmdpath string, flags Flager, 
 		flags = WithTestCoverprofile(flags, GetCoverageProfile())
 	}
 	gpssCmd, stdout, stderr, err := startCommand(ctx, cmdpath, flags.Strings()...)
+	log.Printf("%s", gpssCmd)
 	if err != nil {
 		return
 	}

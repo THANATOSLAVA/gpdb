@@ -8,6 +8,7 @@ import (
 	reflect "reflect"
 
 	gomock "github.com/golang/mock/gomock"
+	gpss "github.com/pivotal/gp-stream-server"
 	shared "github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	common "github.com/pivotal/gp-stream-server/server/loader/common"
 )
@@ -118,4 +119,16 @@ func (m *MockForeignTargetJob) InitTargetWriter() (common.TargetWriter, error) {
 func (mr *MockForeignTargetJobMockRecorder) InitTargetWriter() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InitTargetWriter", reflect.TypeOf((*MockForeignTargetJob)(nil).InitTargetWriter))
+}
+
+// SetJobLogger mocks base method.
+func (m *MockForeignTargetJob) SetJobLogger(logger gpss.Logger) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "SetJobLogger", logger)
+}
+
+// SetJobLogger indicates an expected call of SetJobLogger.
+func (mr *MockForeignTargetJobMockRecorder) SetJobLogger(logger interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetJobLogger", reflect.TypeOf((*MockForeignTargetJob)(nil).SetJobLogger), logger)
 }

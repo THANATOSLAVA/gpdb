@@ -74,21 +74,43 @@ func NewServerController(opts *Options) (sc *ServerController, err error) {
 		return
 	}
 
-	var jm manager.ManageInterface
-	if opts.Conf == nil || opts.Conf.Cluster == nil {
-		localManager, err := manager.NewManager()
-		if err != nil {
-			return nil, err
-		}
-		localManager.ManagerPrepare()
-		jm = localManager
+	// difference between local manager and cluster manager:
+	// 1. when submit a job, local: save it in local memory; cluster: save it in etcd
+	// 2. when start a job, local: run it locally; cluster: update job status to pending, so it can be scheduled later
+	// in short, localJobManager is used to manage jobs on local instance,
+	// clusterJobManager is used to manage jobs among whole cluster.
+	var (
+		localJobManager   manager.ManageInterface
+		clusterJobManager manager.ManageInterface
+		// jm is the job manager to process grpc requests
+		jm manager.ManageInterface
+	)
+
+	if localJobManager, err = manager.NewManager(manager.WithNotifier(notifier)); err != nil {
+		return nil, err
 	} else {
-		instance, err := cluster.NewInstance(opts.Conf.Cluster)
+		localJobManager.(*manager.Manager).ManagerPrepare()
+	}
+
+	if opts.Conf == nil || opts.Conf.Cluster == nil {
+		jm = localJobManager
+	} else {
+		clusterConfig := opts.Conf.Cluster
+		instance, err := cluster.NewInstance(clusterConfig)
 		if err != nil {
 			return nil, err
 		}
-		clusterManager := cluster.NewManager(instance)
-		jm = clusterManager
+		clusterJobManager = cluster.NewManager(instance.Etcd, instance.Path)
+
+		worker := cluster.NewWorker(instance.Etcd, instance.Path, localJobManager, instance.Coordinator, opts.Conf, opts.Intelligencer)
+		if err := worker.Serve(clusterConfig.GetPort()); err != nil {
+			gpss.Glogger.Errorf("error start cluster internal grpc server, err:%v", err)
+			return nil, err
+		}
+		gpss.AddShutdownHook(func() {
+			worker.Close()
+		})
+		jm = clusterJobManager
 	}
 
 	jsOptions := &JobServerOptions{
@@ -102,17 +124,14 @@ func NewServerController(opts *Options) (sc *ServerController, err error) {
 	if err != nil {
 		return
 	}
-	manageServer, err := newManagement()
-	if err != nil {
-		return
-	}
+
 	sc = &ServerController{
 		options:           opts,
 		js:                js,
 		collectorListener: collectorListener,
 		jobStoreListener:  jobStoreListener,
 		scheduleListener:  scheduleListener,
-		manageServer:      manageServer,
+		manageServer:      newManagement(),
 	}
 	return
 }
@@ -205,6 +224,7 @@ func (sc *ServerController) Prepare() {
 	if nil != err {
 		gpss.Glogger.Fatalf("gpfdist start failed: %v", err)
 	}
+	gpfdist.SetInstance(s)
 	gpssServer := NewGpssServer(s, conf)
 	jobServer.gpfdistServer = s
 	jobServer.resume(ctx)

@@ -15,6 +15,8 @@ const (
 	ConfigSessionTimeout Config = iota
 	ConfigSchedulerGlobalReschedulingThreshold
 	ConfigSchedulerInspectionInterval
+	ConfigSchedulerJobLeaseTimeout
+	ConfigInstanceRpcTimeout
 )
 
 func (c Config) String() string {
@@ -25,6 +27,10 @@ func (c Config) String() string {
 		return "scheduler.global-rescheduling-threshold"
 	case ConfigSchedulerInspectionInterval:
 		return "scheduler.inspection-interval"
+	case ConfigSchedulerJobLeaseTimeout:
+		return "scheduler.job-lease-timeout"
+	case ConfigInstanceRpcTimeout:
+		return "instance.rpc-timeout"
 	}
 	panic("unknown config")
 }
@@ -37,6 +43,10 @@ func (c Config) DefaultValue() string {
 		return "80"
 	case ConfigSchedulerInspectionInterval:
 		return "10"
+	case ConfigSchedulerJobLeaseTimeout:
+		return "10"
+	case ConfigInstanceRpcTimeout:
+		return "3"
 	}
 	panic("unknown config")
 }
@@ -49,20 +59,29 @@ type ConfigInformer struct {
 }
 
 func NewConfigInformer(etcd *v3.Client, path Path) (*ConfigInformer, error) {
-	response, err := etcd.Get(etcd.Ctx(), path.Configs(), v3.WithPrefix())
-	if err != nil {
+	var (
+		getResponse *v3.GetResponse
+		err         error
+	)
+	if getResponse, err = etcd.Get(etcd.Ctx(), path.Configs(), v3.WithPrefix()); err != nil {
 		return nil, err
 	}
-	configs := map[string]string{}
-	for _, kv := range response.Kvs {
-		k := string(kv.Key)
-		v := string(kv.Value)
+	configs := make(map[string]string)
+	for _, kv := range getResponse.Kvs {
+		var (
+			k = string(kv.Key)
+			v = string(kv.Value)
+		)
 		configs[k] = v
 		log.Infof("initialize cluster config informer, add %s:%s", k, v)
 	}
-	informer := &ConfigInformer{configs: configs, path: path, etcd: etcd}
+	informer := &ConfigInformer{
+		configs: configs,
+		path:    path,
+		etcd:    etcd,
+	}
 	ch := informer.etcd.Watch(informer.etcd.Ctx(), informer.path.Configs(),
-		v3.WithPrefix(), v3.WithRev(response.Header.Revision+1))
+		v3.WithPrefix(), v3.WithRev(getResponse.Header.Revision+1))
 	go informer.watch(ch)
 	return informer, nil
 }
@@ -77,9 +96,12 @@ func (informer *ConfigInformer) GetStringConfig(config Config) string {
 }
 
 func (informer *ConfigInformer) GetIntConfig(config Config) int {
-	v := informer.GetStringConfig(config)
-	result, err := strconv.ParseInt(v, 10, 64)
-	if err != nil {
+	var (
+		v      = informer.GetStringConfig(config)
+		result int64
+		err    error
+	)
+	if result, err = strconv.ParseInt(v, 10, 64); err != nil {
 		log.Errorf("illegal cluster config, config:%s, value:%s", config, v)
 		log.Infof("use default config, config:%s, value:%s", config, config.DefaultValue())
 		result, _ = strconv.ParseInt(config.DefaultValue(), 10, 64)

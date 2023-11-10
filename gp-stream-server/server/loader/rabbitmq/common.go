@@ -280,15 +280,21 @@ func (job *RabbitMQBaseJob) parseTimestampByQuitAtEOFAfter(quitAtEOFAfter string
 type JobOptions struct {
 	Config *rabbitmqconfig.ForeignSourceJobConfig
 	// job info
+	Id   string
 	Name string
 	Yaml []byte
 }
 
 func NewJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 	// set name and id
-	name := options.Name
-	id := options.Config.GetConfigKey()
-	if "" == name {
+	var (
+		id   = options.Id
+		name = options.Name
+	)
+	if id == "" {
+		id = options.Config.GetConfigKey()
+	}
+	if name == "" {
 		name = id
 	}
 	schedule := options.Config.Schedule

@@ -139,15 +139,15 @@ func TestComposeProgressName(t *testing.T) {
 		id   string
 		want string
 	}{
-		{"", "", proregssLogPrefix + "_" + unknownName + "_" + unknownID},
-		{"", "id", proregssLogPrefix + "_" + unknownName + "_id"},
-		{"name", "", proregssLogPrefix + "_name_" + unknownID},
-		{"xmen", "001", proregssLogPrefix + "_xmen_001"},
-		{"supermen", "002", proregssLogPrefix + "_supermen_002"},
-		{"batmen", "003", proregssLogPrefix + "_batmen_003"},
-		{"longjobnamecharacters", "123456789", proregssLogPrefix + "_longjobnamecharacters_12345678"},
-		{"中文字符", "中文ID", proregssLogPrefix + "_中文字符_中文ID"},
-		{"中文字符长度大于8", "中文ID长度大于8", proregssLogPrefix + "_中文字符长度大于8_中文ID长度大于"},
+		{"", "", progressLogPrefix + "_" + unknownName + "_" + unknownID},
+		{"", "id", progressLogPrefix + "_" + unknownName + "_id"},
+		{"name", "", progressLogPrefix + "_name_" + unknownID},
+		{"xmen", "001", progressLogPrefix + "_xmen_001"},
+		{"supermen", "002", progressLogPrefix + "_supermen_002"},
+		{"batmen", "003", progressLogPrefix + "_batmen_003"},
+		{"longjobnamecharacters", "123456789", progressLogPrefix + "_longjobnamecharacters_12345678"},
+		{"中文字符", "中文ID", progressLogPrefix + "_中文字符_中文ID"},
+		{"中文字符长度大于8", "中文ID长度大于8", progressLogPrefix + "_中文字符长度大于8_中文ID长度大于"},
 	}
 	for i, c := range cases {
 		got := composeProgressName(c.name, c.id)

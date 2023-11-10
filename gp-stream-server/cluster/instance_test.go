@@ -38,9 +38,7 @@ var _ = Describe("ClusterInstanceTest", func() {
 		connected := make(chan struct{})
 
 		client.Put(ctx, path.Config(ConfigSessionTimeout.String()), "1")
-		instance, err := NewInstance(&common.ClusterConfig{Id: "dev"},
-			&sessionStatusWatcher{connected: connected},
-		)
+		instance, err := NewInstance(&common.ClusterConfig{Id: "dev"}, &sessionStatusWatcher{connected: connected})
 		Expect(err).NotTo(HaveOccurred())
 
 		// wait instance register
@@ -127,12 +125,20 @@ func waitDeleted(watchChan v3.WatchChan, timeout time.Duration) {
 }
 
 type sessionStatusWatcher struct {
-	connected chan struct{}
+	connected    chan struct{}
+	disconnected chan struct{}
 }
 
 func (w *sessionStatusWatcher) Connected(_ *concurrency.Session) error {
 	if w.connected != nil {
 		close(w.connected)
+	}
+	return nil
+}
+
+func (w *sessionStatusWatcher) Disconnected(_ *concurrency.Session) error {
+	if w.disconnected != nil {
+		close(w.disconnected)
 	}
 	return nil
 }

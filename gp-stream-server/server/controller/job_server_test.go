@@ -3,11 +3,12 @@ package controller
 import (
 	"context"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/server/loader/jobs"
 	"os"
 	"strings"
 	"testing"
 
-	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/services"
 
 	"github.com/golang/mock/gomock"
@@ -300,10 +301,9 @@ var _ = Describe("Test new jobs", func() {
 			file := c.configFile
 			content, err := os.ReadFile(file)
 			Expect(err).To(BeNil())
-			config, err := parse.OmniParseToJobConfig(content)
+			_, err = parse.OmniParseToJobConfig(content)
 			Expect(err).To(BeNil())
-			s := &JobServer{}
-			job, err := s.newForeignSourceRabbitMQJob(name, config)
+			job, err := jobs.Create(name, string(content))
 			Expect(err).To(BeNil())
 
 			Expect(err).To(BeNil())
@@ -526,10 +526,9 @@ func TestNewS3AndListJob(t *testing.T) {
 	file := "../../parse/testdata/v3_simple_correct_s3.yaml"
 	content, err := os.ReadFile(file)
 	assert.NoError(t, err)
-	rc, ok := parse.OmniParseToS3(content)
+	_, ok := parse.OmniParseToS3(content)
 	assert.True(t, ok)
-	s := &JobServer{}
-	job, err := s.newForeignSourceS3Job(name, rc, content)
+	job, err := jobs.Create(name, string(content))
 	assert.NoError(t, err)
 	assert.Equal(t, name, job.GetInfo().Name)
 	//List Job
@@ -559,10 +558,9 @@ func TestNewRabbitMQJob(t *testing.T) {
 		file := c.configFile
 		content, err := os.ReadFile(file)
 		assert.NoError(t, err)
-		config, err := parse.OmniParseToJobConfig(content)
+		_, err = parse.OmniParseToJobConfig(content)
 		assert.Nil(t, err)
-		s := &JobServer{}
-		job, err := s.newForeignSourceRabbitMQJob(name, config)
+		job, err := jobs.Create(name, string(content))
 		assert.NoError(t, err)
 		assert.Equal(t, name, job.GetInfo().Name)
 		assert.Equal(t, gpss.JobTypeForeignSourceRabbitMQ, job.GetInfo().Type)
@@ -580,37 +578,16 @@ func TestNewRabbitMQJob(t *testing.T) {
 	}
 }
 
-func TestUnshadow(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	defer ctrl.Finish()
-	ins := mock.NewMockIntelligenceService(ctrl)
-	js, err := NewJobServer(&JobServerOptions{Ins: ins})
-	assert.NoError(t, err)
-	ctx := context.Background()
-	cases := []struct {
-		key  string
-		text string
-		hash string
-		err  error
-	}{
-		{"k", "", "", errHashInShadowIsEmpty},
-		{"k", "v", "hash", nil},
-	}
-	for _, c := range cases {
-		kt := gpss.NewKeyText(c.key, c.text)
-		ins.EXPECT().Decrypt(ctx, kt).Return(c.hash, c.err).AnyTimes()
-		got, err := js.unshadow(ctx, kt)
-		assert.Equal(t, c.err, err)
-		assert.Equal(t, c.hash, got)
-	}
-}
-
 type mockSender struct {
 	grpc.ServerStream
 }
 
 func (m *mockSender) Send(resp *api.MonitorJobResponse) error {
 	return nil
+}
+
+func (m *mockSender) Context() context.Context {
+	return context.Background()
 }
 
 func TestMonitorJob(t *testing.T) {
@@ -622,23 +599,10 @@ func TestMonitorJob(t *testing.T) {
 	assert.NoError(t, err)
 	mockSender := &mockSender{}
 
-	// replace func and recover
-	temp0 := js.getNotiFunc
-	temp1 := js.closeNotiFunc
-	notiCh := make(chan event.StatusEvent)
-	js.getNotiFunc = func() <-chan event.StatusEvent {
-		return notiCh
-	}
-	js.closeNotiFunc = func(<-chan event.StatusEvent) {}
-	defer func() {
-		js.getNotiFunc = temp0
-		js.closeNotiFunc = temp1
-	}()
-
 	// send error
 	err1 := errors.New("fake")
 	req := &api.MonitorJobRequest{}
-	mockManager.EXPECT().ListBatch(context.Background()).Return(nil, err1)
+	mockManager.EXPECT().Watch(gomock.Any()).Return(nil, nil, err1)
 	got := js.MonitorJob(req, mockSender)
 	assert.Equal(t, got, err1)
 
@@ -649,27 +613,18 @@ func TestMonitorJob(t *testing.T) {
 		{To: gpss.JobStatusRunning},
 		{To: gpss.JobStatusStopped},
 	}
+
+	ch := make(chan manager.WatchResponse)
 	resps := make([]gpss.ListResponse, 0)
-	mockManager.EXPECT().ListBatch(context.Background()).Return(resps, nil)
+	mockManager.EXPECT().Watch(gomock.Any()).Return(resps, ch, nil)
 	go func() {
 		for _, e := range events {
-			notiCh <- e
+			ch <- manager.WatchResponse{Event: e}
 		}
-		close(notiCh)
+		close(ch)
 	}()
 	got = js.MonitorJob(req, mockSender)
 	assert.NoError(t, got)
-}
-
-func TestToPb(t *testing.T) {
-	file := "../../parse/testdata/v3_simple_correct_s3.yaml"
-	content, err := os.ReadFile(file)
-	assert.NoError(t, err)
-	job := &gpss.SimpleJob{Info: gpss.JobInfo{Name: "s", Yaml: content}, Status: int(gpss.JobStatusSubmitted)}
-	pb, err := simpleJobToJobInfoPB(job)
-	assert.NoError(t, err)
-	assert.Equal(t, job.Info.Name, pb.Name)
-	assert.Equal(t, pb.Status.Code, api.JobStatusCode_JOB_SUBMITTED)
 }
 
 func TestCheckAndReset(t *testing.T) {

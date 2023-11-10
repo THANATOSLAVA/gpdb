@@ -54,6 +54,7 @@ type JobOptions struct {
 	ServerConfig  *common.Config
 	GpfdistServer gpfdist.Server
 	// job info
+	Id   string
 	Name string
 	Yaml []byte
 }
@@ -326,8 +327,13 @@ func (fj *S3Job) printFinalStatus(err error) {
 
 func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 	// set name and id
-	name := options.Name
-	id := options.Config.GetConfigKey()
+	var (
+		id   = options.Id
+		name = options.Name
+	)
+	if id == "" {
+		id = options.Config.GetConfigKey()
+	}
 	if name == "" {
 		name = id
 	}

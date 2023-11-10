@@ -1,8 +1,13 @@
 package cluster
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/manager"
+	"github.com/pkg/errors"
+	v3 "go.etcd.io/etcd/client/v3"
 	"time"
 )
 
@@ -54,27 +59,45 @@ func (p Path) JobLease(jobId string) string {
 type InstanceEntity struct {
 	Id   string `json:"id,omitempty"`
 	Host string `json:"host,omitempty"`
-	Port string `json:"port,omitempty"`
+	Port int32  `json:"port,omitempty"`
+
+	// Jobs are mainly used by scheduler and should be ignored when serialize json
+	Jobs      []*JobEntity `json:"-"`
+	totalLoad int
 }
 
-func (instanceEntity InstanceEntity) String() string {
-	return fmt.Sprintf("[id:%s, host:%s, port:%s]",
-		instanceEntity.Id, instanceEntity.Host, instanceEntity.Port)
+func (instance *InstanceEntity) TotalLoad() int {
+	if instance.totalLoad != 0 {
+		return instance.totalLoad
+	}
+	totalLoad := 0
+	for _, job := range instance.Jobs {
+		totalLoad += job.Schedule.Load
+	}
+	instance.totalLoad = totalLoad
+	return totalLoad
+}
+
+func (instance *InstanceEntity) String() string {
+	return fmt.Sprintf("[id:%s, host:%s, port:%d]", instance.Id, instance.Host, instance.Port)
+}
+
+type JobSchedule struct {
+	Load     int    `json:"load,omitempty"`
+	Instance string `json:"instance,omitempty"`
 }
 
 // JobEntity is job data stored in etcd with key: /gpss/<cluster-id>/jobs/id/<job-id>
 type JobEntity struct {
-	Id               string `json:"id,omitempty"`
-	Name             string `json:"name,omitempty"`
-	Type             int    `json:"type,omitempty"`
-	Content          string `json:"content,omitempty"`
-	Status           int    `json:"status,omitempty"`
-	StatusUpdateTime int64  `json:"statusUpdateTime,omitempty"`
+	Id      string `json:"id,omitempty"`
+	Name    string `json:"name,omitempty"`
+	Type    int    `json:"type,omitempty"`
+	Content string `json:"content,omitempty"`
+	Status  int    `json:"status,omitempty"`
+	// unix timestamp milliseconds
+	StatusUpdateTime int64 `json:"statusUpdateTime,omitempty"`
 
-	Schedule struct {
-		Load     int    `json:"load,omitempty"`
-		Instance string `json:"instance,omitempty"`
-	} `json:"schedule,omitempty"`
+	Schedule JobSchedule `json:"schedule,omitempty"`
 
 	Options struct {
 		QuitAtEOF   bool `json:"quitAtEOF,omitempty"`
@@ -83,6 +106,8 @@ type JobEntity struct {
 
 	StartTime int64  `json:"startTime,omitempty"`
 	Message   string `json:"message,omitempty"`
+
+	Revision int64 `json:"-"`
 }
 
 func (job *JobEntity) IsRunningOrPending() bool {
@@ -90,28 +115,40 @@ func (job *JobEntity) IsRunningOrPending() bool {
 	return status == gpss.JobStatusPending || status == gpss.JobStatusRunning
 }
 
-func (job *JobEntity) ToSimpleJob() *gpss.SimpleJob {
-	return &gpss.SimpleJob{
-		Info:             job.ToJobInfo(),
-		Status:           job.Status,
-		StatusUpdateTime: job.StatusUpdateTime,
-		Message:          job.Message,
-	}
+func (job *JobEntity) IsRunning() bool {
+	status := gpss.JobStatus(job.Status)
+	return status == gpss.JobStatusRunning
 }
 
-func (job *JobEntity) ToJobInfo() gpss.JobInfo {
-	return gpss.JobInfo{
-		ID:   job.Id,
-		Name: job.Name,
-		Yaml: []byte(job.Content),
-		Type: gpss.JobType(job.Type),
-	}
+func (job *JobEntity) IsPending() bool {
+	status := gpss.JobStatus(job.Status)
+	return status == gpss.JobStatusPending
 }
 
-func (job *JobEntity) ToStatusDesc() gpss.StatusDesc {
-	return gpss.StatusDesc{
-		Status:    gpss.JobStatus(job.Status),
-		UpdatedAt: time.UnixMilli(job.StatusUpdateTime),
-		Msg:       job.Message,
+func (job *JobEntity) String() string {
+	return fmt.Sprintf("[id:%s, name:%s]", job.Id, job.Name)
+}
+
+func (job *JobEntity) SetStatus(status gpss.JobStatus) {
+	job.Status = int(status)
+	job.StatusUpdateTime = time.Now().UnixMilli()
+}
+
+func queryJobById(ctx context.Context, etcd *v3.Client, path Path, jobId string) (*JobEntity, int64, error) {
+	var (
+		result *v3.GetResponse
+		err    error
+		job    JobEntity
+	)
+	if result, err = etcd.Get(ctx, path.Job(jobId)); err != nil {
+		return nil, 0, err
 	}
+	if result.Count == 0 {
+		return nil, 0, manager.ErrJobNotFound
+	}
+	if err = json.Unmarshal(result.Kvs[0].Value, &job); err != nil {
+		log.Errorf("error deserialize job, id:%s, error:%v", jobId, err)
+		return nil, 0, errors.Errorf("deserialize job error, id:%s", jobId)
+	}
+	return &job, result.Kvs[0].ModRevision, nil
 }

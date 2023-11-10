@@ -96,7 +96,7 @@ func (s *JobServer) GetCurrentProgress(req *api.GetCurrentProgressRequest, serve
 		return err
 	}
 	for lastProgress := range stream {
-		progress, err := KafkaloadBatchProgress2APIJobPregress(lastProgress)
+		progress, err := KafkaLoadBatchProgress2APIJobProgress(lastProgress)
 		gpss.Glogger.Debugf("get progress of job %s: %v, %v", req.JobIdentifier, progress, err)
 		if nil != err {
 			return err

@@ -1,6 +1,7 @@
-package listener
+package listener_test
 
 import (
+	"github.com/pivotal/gp-stream-server/listener"
 	"testing"
 
 	gomock "github.com/golang/mock/gomock"
@@ -20,10 +21,10 @@ func TestJobStore(t *testing.T) {
 	var errAdd = errors.New("errAdd")
 	var errRemove = errors.New("errRemove")
 	var errSetStatus = errors.New("errSetStatus")
-	mockjs.EXPECT().Add(jobStoreCtx, gomock.Any()).Return(errAdd).AnyTimes()
-	mockjs.EXPECT().Remove(jobStoreCtx, gomock.Any()).Return(nil, errRemove)
-	mockjs.EXPECT().SetStatus(jobStoreCtx, gomock.Any()).Return(errSetStatus).Times(3)
-	store, err := NewJobStoreListener(mockjs)
+	mockjs.EXPECT().Add(gomock.Any(), gomock.Any()).Return(errAdd).AnyTimes()
+	mockjs.EXPECT().Remove(gomock.Any(), gomock.Any()).Return(nil, errRemove)
+	mockjs.EXPECT().SetStatus(gomock.Any(), gomock.Any()).Return(errSetStatus).Times(3)
+	store, err := listener.NewJobStoreListener(mockjs)
 	assert.NoError(t, err)
 
 	cases := []struct {
@@ -39,7 +40,7 @@ func TestJobStore(t *testing.T) {
 	}
 	for _, c := range cases {
 		e := event.StatusEvent{To: c.to}
-		got := store.handle(e)
+		got := store.HandleWithError(e)
 		assert.Equal(t, c.wantErr, got)
 	}
 }

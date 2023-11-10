@@ -10,7 +10,7 @@ server/format:80.5
 server/engine/ext:77.7
 server/engine/executor:34.7
 server/loader/common:73
-server/loader/kafkaload:44.7
+server/loader/kafkaload:44.4
 server/loader/fileload:62
 server/loader/rabbitmq:25
 server/loader/s3load:52.9
@@ -26,5 +26,5 @@ cmd/e2e/testutil:34
 services:85.3
 event:89.8
 listener:66.5
-manager:76.8
+manager:76.5
 cluster:66

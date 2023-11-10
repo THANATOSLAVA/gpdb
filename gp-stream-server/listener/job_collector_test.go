@@ -1,6 +1,7 @@
-package listener
+package listener_test
 
 import (
+	"github.com/pivotal/gp-stream-server/listener"
 	"testing"
 
 	gomock "github.com/golang/mock/gomock"
@@ -16,16 +17,16 @@ func TestCollectorListener(t *testing.T) {
 	defer ctrl.Finish()
 	var err error
 	mockjc := mock.NewMockJobCollectService(ctrl)
-	collector, err := NewJobCollectorListener(mockjc)
+	collector, err := listener.NewJobCollectorListener(mockjc)
 	assert.NoError(t, err)
 	var errInc = errors.New("errInc")
 	var errDec = errors.New("errDec")
 	var errIncRunning = errors.New("errIncRunning")
 	var errDecRunning = errors.New("errDecRunning")
-	mockjc.EXPECT().Inc(collectorCtx, collector.tReq).Return(errInc)
-	mockjc.EXPECT().Dec(collectorCtx, collector.tReq).Return(errDec)
-	mockjc.EXPECT().Inc(collectorCtx, collector.rReq).Return(errIncRunning)
-	mockjc.EXPECT().Dec(collectorCtx, collector.rReq).Return(errDecRunning).Times(2)
+	mockjc.EXPECT().Inc(gomock.Any(), collector.TotalReq).Return(errInc)
+	mockjc.EXPECT().Dec(gomock.Any(), collector.TotalReq).Return(errDec)
+	mockjc.EXPECT().Inc(gomock.Any(), collector.RunningReq).Return(errIncRunning)
+	mockjc.EXPECT().Dec(gomock.Any(), collector.RunningReq).Return(errDecRunning).Times(2)
 
 	cases := []struct {
 		from    gpss.JobStatus
@@ -42,7 +43,7 @@ func TestCollectorListener(t *testing.T) {
 
 	for _, c := range cases {
 		e := event.StatusEvent{From: c.from, To: c.to}
-		got := collector.handle(e)
+		got := collector.HandleWithError(e)
 		assert.Equal(t, c.wantErr, got)
 	}
 }

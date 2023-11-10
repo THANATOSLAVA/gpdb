@@ -51,7 +51,7 @@ var (
 // ForeignSourceJobConfig is not parsed when create request. Instead, it will be parsed when server recieved the request.
 func OmniParseToSubmitRequest(filename string, properties map[string]string) (request *api.SubmitJobRequest, err error) {
 	defer func() { err = util.ErrWrapf(err, "OmniParseToSubmitRequest failed") }()
-	configContent, err := processPropertyAndGetContent(filename, properties)
+	configContent, err := ProcessPropertyAndGetContent(filename, properties)
 	if nil != err {
 		return
 	}
@@ -64,7 +64,7 @@ func OmniParseToSubmitRequest(filename string, properties map[string]string) (re
 // OmniParseToDryRunRequest parses file to pb dry run raw request.
 func OmniParseToDryRunRequest(filename string, properties map[string]string) (request *api.DryrunRequest, err error) {
 	defer func() { err = util.ErrWrapf(err, "OmniParseToDryRunRequest failed") }()
-	configContent, err := processPropertyAndGetContent(filename, properties)
+	configContent, err := ProcessPropertyAndGetContent(filename, properties)
 	if nil != err {
 		return
 	}
@@ -75,7 +75,7 @@ func OmniParseToDryRunRequest(filename string, properties map[string]string) (re
 }
 
 // process the properties in the config file, replace them with the value configured by --property
-func processPropertyAndGetContent(configFile string, propertyAndValue map[string]string) (data []byte, err error) {
+func ProcessPropertyAndGetContent(configFile string, propertyAndValue map[string]string) (data []byte, err error) {
 	defer func() { err = util.ErrWrapf(err, "parse config file failed: %v", configFile) }()
 	content, err := ioutil.ReadFile(configFile)
 	if nil != err {
@@ -214,7 +214,7 @@ func OmniParseToV3(fileContent []byte) (v3 *V3, err error) {
 // OmniParseFileToJobConfig parses any style config file to jobconfig.JobConfig
 func OmniParseFileToJobConfig(filename string, properties map[string]string) (jc *jobconfig.JobConfig, err error) {
 	defer func() { err = util.ErrWrapf(err, "OmniParseFileToJobConfig failed") }()
-	configContent, err := processPropertyAndGetContent(filename, properties)
+	configContent, err := ProcessPropertyAndGetContent(filename, properties)
 	if nil != err {
 		return
 	}

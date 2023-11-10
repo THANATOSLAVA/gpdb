@@ -116,6 +116,7 @@ type JobOptions struct {
 	ServerConfig  *common.Config
 	GpfdistServer gpfdist.Server
 	// job info
+	Id                          string
 	Name                        string
 	Yaml                        []byte
 	DB                          db.GPDBConnection // if set will use it instead of connect to a real db
@@ -1195,9 +1196,56 @@ func (kj *KafkaJob) getProgressLogNameByJob() string {
 	return composeProgressName(kj.getName(), kj.getID())
 }
 
+func (kj *KafkaJob) EstimateLoad() (int, error) {
+	// partitions * (1 + transformers)
+	var (
+		partitions int
+		err        error
+	)
+	if partitions, err = kj.countPartitions(); err != nil {
+		return 0, err
+	}
+	return partitions * (1 + kj.countTransformers()), nil
+}
+
+func (kj *KafkaJob) countPartitions() (int, error) {
+	var (
+		config   = kj.config
+		builder  *KafkaConsumerBuilder
+		consumer *kafka.Consumer
+		err      error
+	)
+	builder = NewKafkaConsumerBuilder(
+		config.Source.Brokers,
+		config.Properties,
+		config.Commit.Consistency,
+	)
+	if consumer, err = builder.NewMetadataConsumer(); err != nil {
+		return 0, err
+	}
+	defer consumer.Close()
+
+	var (
+		topic    = config.Source.Topic
+		metadata *kafka.Metadata
+	)
+	// Get metadata for the topic
+	if metadata, err = consumer.GetMetadata(&topic, false, 5000); err != nil {
+		return 0, err
+	}
+	return len(metadata.Topics[topic].Partitions), nil
+}
+
+func (kj *KafkaJob) countTransformers() int {
+	if kj.config.Input.Transformer == nil {
+		return 0
+	}
+	return 1
+}
+
 // progress log name related
 const (
-	proregssLogPrefix = "progress"
+	progressLogPrefix = "progress"
 	jobIdRuneLen      = 8
 	unknownName       = "jobname"
 	unknownID         = "jobID"
@@ -1218,7 +1266,7 @@ func composeProgressName(jobName, jobID string) string {
 		idLen = len(rid)
 	}
 	id := string(rid[:idLen])
-	plogName = append(plogName, proregssLogPrefix)
+	plogName = append(plogName, progressLogPrefix)
 	plogName = append(plogName, jobName)
 	plogName = append(plogName, id)
 	return strings.Join(plogName, "_")
@@ -1226,9 +1274,14 @@ func composeProgressName(jobName, jobID string) string {
 
 func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 	// set name and id
-	name := options.Name
-	id := options.Config.GetConfigKey()
-	if "" == name {
+	var (
+		id   = options.Id
+		name = options.Name
+	)
+	if id == "" {
+		id = options.Config.GetConfigKey()
+	}
+	if name == "" {
 		name = id
 	}
 	sche := options.Config.Schedule

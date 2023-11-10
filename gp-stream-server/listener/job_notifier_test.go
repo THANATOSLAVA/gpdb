@@ -1,6 +1,7 @@
-package listener
+package listener_test
 
 import (
+	"github.com/pivotal/gp-stream-server/listener"
 	"strconv"
 	"sync"
 	"testing"
@@ -10,7 +11,7 @@ import (
 )
 
 func TestNotifier_Handle(t *testing.T) {
-	notifier, err := NewNotifier()
+	notifier, err := listener.NewNotifier()
 	assert.NoError(t, err)
 	wg := &sync.WaitGroup{}
 

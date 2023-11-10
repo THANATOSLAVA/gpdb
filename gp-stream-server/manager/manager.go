@@ -17,7 +17,7 @@ var _ ManageInterface = (*Manager)(nil)
 var (
 	ErrJobNotFound          = errors.New("job not found in job manager")
 	ErrJobIsRunning         = errors.New("job is running")
-	errJobIsNotRunning      = errors.New("job is not running")
+	ErrJobIsNotRunning      = errors.New("job is not running")
 	errJobIsNotStopped      = errors.New("job is not Stopped")
 	ErrJobNameExists        = errors.New("a job with same name already exists")
 	ErrJobWithSameIDRunning = errors.New("a job with same id is running")
@@ -40,6 +40,14 @@ type ManageInterface interface {
 	StopAll(ctx context.Context) (batchResp gpss.BatchOperationResponse)
 	DeleteAll(ctx context.Context) (batchResp gpss.BatchOperationResponse)
 	ListBatch(ctx context.Context, jobNameOrIDList ...string) (respList []gpss.ListResponse, err error)
+
+	// Watch returns snapshot of all jobs and a delta channel to transfer change events since snapshot
+	Watch(ctx context.Context) (snapshot []gpss.ListResponse, delta <-chan WatchResponse, err error)
+}
+
+type WatchResponse struct {
+	Event event.StatusEvent
+	Err   error
 }
 
 // Manager manages the gpss job.
@@ -47,17 +55,31 @@ type ManageInterface interface {
 // Add, Delete, Start, Stop, Wait.
 // Manager will emit JobStatusEvent if necessary.
 type Manager struct {
-	mu       *sync.Mutex
-	jobNames map[string]string //jobName to jobID map, jobName is alias of jobID
-	jobs     map[string]*jobDesc
+	mu             *sync.Mutex
+	jobNames       map[string]string //jobName to jobID map, jobName is alias of jobID
+	jobs           map[string]*jobDesc
+	jobRunContexts map[string]context.Context
+
+	notifier *listener.Notifier
+}
+type managerOption func(*Manager)
+
+func WithNotifier(notifier *listener.Notifier) managerOption {
+	return func(manager *Manager) {
+		manager.notifier = notifier
+	}
 }
 
 // NewManager creates a Manager instance.
-func NewManager() (*Manager, error) {
+func NewManager(options ...managerOption) (*Manager, error) {
 	m := &Manager{
-		mu:       &sync.Mutex{},
-		jobs:     make(map[string]*jobDesc),
-		jobNames: make(map[string]string),
+		mu:             &sync.Mutex{},
+		jobs:           make(map[string]*jobDesc),
+		jobNames:       make(map[string]string),
+		jobRunContexts: make(map[string]context.Context),
+	}
+	for _, option := range options {
+		option(m)
 	}
 	gpss.AddShutdownHook(func() {
 		gpss.Glogger.Infof("server is shutting down, try to stop all running jobs...")
@@ -261,16 +283,15 @@ func (m *Manager) update(oldDesc, newDesc *jobDesc) (oldJobName string, err erro
 // if start failed, there won't be an error event.
 // if failed to start when retry, an error event will be emitted.
 // reset the job retry schedule.
-func (m *Manager) Start(_ context.Context, jobNameOrID string, options interface{}) (jobInfo gpss.JobInfo, err error) {
+func (m *Manager) Start(ctx context.Context, jobNameOrID string, options interface{}) (jobInfo gpss.JobInfo, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.start(jobNameOrID, options, true)
+	return m.start(ctx, jobNameOrID, options, true)
 }
 
-func (m *Manager) start(jobNameOrID string, options interface{}, initRetryInfo bool) (jobInfo gpss.JobInfo, err error) {
+func (m *Manager) start(ctx context.Context, jobNameOrID string, options interface{}, initRetryInfo bool) (jobInfo gpss.JobInfo, err error) {
 	var desc *jobDesc
-	desc, err = m.getDesc(jobNameOrID)
-	if nil != err {
+	if desc, err = m.getDesc(jobNameOrID); err != nil {
 		return
 	}
 	if desc.isRunning() {
@@ -280,20 +301,35 @@ func (m *Manager) start(jobNameOrID string, options interface{}, initRetryInfo b
 	if initRetryInfo {
 		desc.initRetry(desc.job.GetInfo())
 	}
-	return m.startByDesc(desc, options)
+	return m.startByDesc(ctx, desc, options)
 }
 
-func (m *Manager) startByDesc(desc *jobDesc, options interface{}) (jobInfo gpss.JobInfo, err error) {
-	if err = m.prepare(desc, options); nil != err {
+func (m *Manager) startByDesc(ctx context.Context, desc *jobDesc, options interface{}) (jobInfo gpss.JobInfo, err error) {
+	if err = m.prepare(ctx, desc, options); nil != err {
 		return
 	}
 	info := desc.getInfo()
-	go m.do(desc)
+
+	// we use different context for job.prepare and job.do,
+	// context for job.prepare is grpc request's context,
+	// context for job.do is gpss.JobInitOptions.RunCtx or context.Background() if not specified
+	var runCtx = context.Background()
+	if options != nil {
+		if j, ok := options.(*gpss.JobInitOptions); ok {
+			if j != nil && j.RunCtx != nil {
+				runCtx = j.RunCtx
+			}
+		}
+	}
+	// record run context in jobRunContexts, because we need to use it again when retrying job
+	// there's no need to add a lock here, because we're holding lock now when enter this function
+	m.jobRunContexts[info.ID] = runCtx
+	go m.do(runCtx, desc)
 	return info, nil
 }
 
 // StartAll starts all jobs.
-func (m *Manager) StartAll(_ context.Context) (batchResp gpss.BatchOperationResponse) {
+func (m *Manager) StartAll(ctx context.Context) (batchResp gpss.BatchOperationResponse) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	sList, fList := make([]gpss.OperationResponse, 0), make([]gpss.OperationResponse, 0)
@@ -305,7 +341,7 @@ func (m *Manager) StartAll(_ context.Context) (batchResp gpss.BatchOperationResp
 			// skip the running job
 			continue
 		}
-		if info, err = m.startByDesc(curDesc, nil); nil != err {
+		if info, err = m.startByDesc(ctx, curDesc, nil); nil != err {
 			resp = newOperationResponse(info, err)
 			fList = append(fList, resp)
 		} else {
@@ -366,7 +402,7 @@ func (m *Manager) Stop(_ context.Context, jobNameOrID string) (info gpss.JobInfo
 	info = desc.getInfo()
 	defer desc.disableRetry() // end the retry
 	if !desc.isRunning() {
-		err = errJobIsNotRunning
+		err = ErrJobIsNotRunning
 		// job is not running
 		return
 	}
@@ -441,6 +477,7 @@ func (m *Manager) delete(jobNameOrID string) (info gpss.JobInfo, err error) {
 	}
 	delete(m.jobNames, desc.getName())
 	delete(m.jobs, desc.getID())
+	delete(m.jobRunContexts, desc.getID())
 	eInfo := event.EmitEventInfo{
 		Caller:    "Manager.Delete",
 		Name:      desc.getName(),
@@ -525,9 +562,35 @@ func (m *Manager) list(jobNameOrID string) (resp gpss.ListResponse, err error) {
 	return resp, nil
 }
 
-func (m *Manager) prepare(desc *jobDesc, options interface{}) (err error) {
+func (m *Manager) Watch(ctx context.Context) ([]gpss.ListResponse, <-chan WatchResponse, error) {
+	var (
+		jobs  []gpss.ListResponse
+		delta chan WatchResponse
+		err   error
+	)
+	if jobs, err = m.ListBatch(ctx); err != nil {
+		return nil, nil, err
+	}
+	delta = make(chan WatchResponse)
+	go func() {
+		events := m.notifier.Fork()
+		defer m.notifier.Unfork(events)
+		defer close(delta)
+		for {
+			select {
+			case event := <-events:
+				delta <- WatchResponse{Event: event}
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return jobs, delta, nil
+}
+
+func (m *Manager) prepare(ctx context.Context, desc *jobDesc, options interface{}) (err error) {
 	originStatus := desc.getStatus()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	if err = desc.job.Prepare(ctx, options); nil != err {
 		// if job failed to start, set status to error
@@ -568,8 +631,8 @@ func (m *Manager) prepare(desc *jobDesc, options interface{}) (err error) {
 	return nil
 }
 
-func (m *Manager) do(desc *jobDesc) {
-	if err := m.doWithoutRetry(desc); nil != err {
+func (m *Manager) do(ctx context.Context, desc *jobDesc) {
+	if err := m.doWithoutRetry(ctx, desc); nil != err {
 		gpss.Glogger.Errorf("start job %s failed, %v", desc.getName(), err)
 	}
 }
@@ -578,8 +641,8 @@ func (m *Manager) do(desc *jobDesc) {
 // No, before this func, prepare will be called.
 // The job status will be changed here.
 // If status is still running, it can not reach here.
-func (m *Manager) doWithoutRetry(desc *jobDesc) (err error) {
-	ctx, cancel := context.WithCancel(context.Background())
+func (m *Manager) doWithoutRetry(ctx context.Context, desc *jobDesc) (err error) {
+	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	desc.cancelFunc = cancel
 	close(desc.readyForCancel)
@@ -651,15 +714,22 @@ func (m *Manager) retry(jobID string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	desc, err := m.getDesc(jobID)
-	if nil != err {
+	if err != nil {
 		gpss.Glogger.Warnf("retry job doesn't exist anymore, jobID: %s", jobID)
 		return
 	}
 	if !m.retryCheck(desc) {
 		return
 	}
-	_, err = m.start(desc.getID(), nil, false) // retry will ignore options
-	if nil != err {
+
+	var opts *gpss.JobInitOptions
+	if runCtx, ok := m.jobRunContexts[jobID]; ok {
+		opts = &gpss.JobInitOptions{
+			RunCtx: runCtx,
+		}
+	}
+	// retry will ignore options except run context
+	if _, err = m.start(context.Background(), desc.getID(), opts, false); err != nil {
 		gpss.Glogger.Errorf("retry job %s failed, %v", desc.getName(), err)
 	}
 }

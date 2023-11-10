@@ -24,6 +24,9 @@ gpss:
 public:
 	protoc --go_out=plugins=grpc:./go public.proto
 
-proto: job management gpss data datac public
+cluster:
+	protoc --go_out=plugins=grpc:./go cluster.proto
 
-.PHONY: proto job management gpss data datac public
+proto: job management gpss data datac public cluster
+
+.PHONY: proto job management gpss data datac public cluster

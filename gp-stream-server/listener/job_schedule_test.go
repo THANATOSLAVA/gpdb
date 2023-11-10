@@ -1,6 +1,7 @@
-package listener
+package listener_test
 
 import (
+	"github.com/pivotal/gp-stream-server/listener"
 	"os"
 	"testing"
 	"time"
@@ -68,26 +69,26 @@ var eInfo2 = event.StatusEvent{
 
 func TestAlert(t *testing.T) {
 	// test case 1
-	got := alert(eInfo1)
+	got := listener.Alert(eInfo1)
 	assert.Equal(t, nil, got)
 	// test case 2
 	err := os.RemoveAll("/home/gpadmin/tmp123456789")
 	assert.Equal(t, nil, err)
-	got = alert(eInfo2)
+	got = listener.Alert(eInfo2)
 	assert.NotNil(t, got)
 }
 
 func TestRetryCheck(t *testing.T) {
-	got := retryCheck("job_retry_01", &retryInfo1)
+	got := listener.RetryCheck("job_retry_01", &retryInfo1)
 	assert.Equal(t, true, got)
-	got = retryCheck("job_retry_02", &retryInfo2)
+	got = listener.RetryCheck("job_retry_02", &retryInfo2)
 	assert.Equal(t, false, got)
 }
 
 func TestRestartCheck(t *testing.T) {
-	got := restartCheck("job_restart_01", &timerInfo1)
+	got := listener.RestartCheck("job_restart_01", &timerInfo1)
 	assert.Equal(t, true, got)
-	got = restartCheck("job_restart_02", &timerInfo2)
+	got = listener.RestartCheck("job_restart_02", &timerInfo2)
 	assert.Equal(t, false, got)
 }
 

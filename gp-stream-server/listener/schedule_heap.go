@@ -10,7 +10,7 @@ import (
 type ScheduleItem struct {
 	JobID    string
 	Action   string
-	planTime time.Time
+	PlanTime time.Time
 	index    int
 	Options  interface{}
 }
@@ -78,7 +78,7 @@ func (pq SchedulePQ) Len() int {
 
 // bind heap Less
 func (pq SchedulePQ) Less(i, j int) bool {
-	return pq.pqItems[i].planTime.Before(pq.pqItems[j].planTime)
+	return pq.pqItems[i].PlanTime.Before(pq.pqItems[j].PlanTime)
 }
 
 // bing heap swap
@@ -105,7 +105,7 @@ func (pq *SchedulePQ) Push(x interface{}) {
 	heap.Fix(pq, item.index)
 }
 
-func (pq *SchedulePQ) removeIDfromPQ(jobID string) {
+func (pq *SchedulePQ) RemoveIDfromPQ(jobID string) {
 	pq.mu.Lock()
 	defer pq.mu.Unlock()
 	for i := 0; i < pq.Len(); i++ {

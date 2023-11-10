@@ -172,6 +172,17 @@ func (job *QueueJob) InitSourceReader(initOptions gpss.JobInitOptions, _ common.
 	return
 }
 
+func (job *QueueJob) EstimateLoad() (int, error) {
+	// partitions * (1 + transformers)
+	// queue is considered as only 1 partition
+	partitions := 1
+	transformers := 0
+	if job.jobConfig.Input.Transformer != nil {
+		transformers = 1
+	}
+	return partitions * (1 + transformers), nil
+}
+
 func (job *QueueJob) getPrefetchCount() (int, error) {
 	s, ok := job.jobConfig.Properties[prefetchCountPropertyName]
 	if !ok {

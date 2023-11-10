@@ -23,12 +23,12 @@ func NewJobStoreListener(js gpss.JobStoreService) (controller *JobStoreListener,
 
 // Handle implements the event.StatusEventListener interface
 func (l *JobStoreListener) Handle(e event.StatusEvent) {
-	if err := l.handle(e); nil != err {
+	if err := l.HandleWithError(e); nil != err {
 		gpss.Glogger.Warnf("job store listener handles event failed, event: %v", e.Str())
 	}
 }
 
-func (l *JobStoreListener) handle(e event.StatusEvent) (err error) {
+func (l *JobStoreListener) HandleWithError(e event.StatusEvent) (err error) {
 	if !e.StatusChanged() {
 		return
 	}

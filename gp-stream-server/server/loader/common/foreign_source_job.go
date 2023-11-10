@@ -60,6 +60,9 @@ type ForeignSourceJob interface {
 
 	// SetJobLogger sets the job logger of the job
 	SetJobLogger(logger gpss.Logger)
+
+	// EstimateLoad returns the estimate load of the job
+	EstimateLoad() (int, error)
 }
 
 // ForeignSourceGreenplumTargetJob is a skeleton job which contains common logic of all different type jobs to import data
@@ -585,6 +588,10 @@ func (job *ForeignSourceGreenplumTargetJob) PBInfo() (info *api.JobInfo, err err
 		TotalAffectedRows: job.totalAffectedRows,
 		TotalRejectedRows: job.totalRejectedRows,
 	}, nil
+}
+
+func (job *ForeignSourceGreenplumTargetJob) EstimateLoad() (int, error) {
+	return job.foreignSourceJob.EstimateLoad()
 }
 
 func (job *ForeignSourceGreenplumTargetJob) SetConnectionFactory(connectionFactory ConnectionFactory) {

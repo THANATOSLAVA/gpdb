@@ -52,7 +52,7 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		ctx, canl := context.WithCancel(context.Background())
 		defer canl()
 		jobConfigFile := args[0]
-		jconf, err := parseJobConfig(jobConfigFile)
+		content, err := parse.ProcessPropertyAndGetContent(jobConfigFile, properties)
 		checkErrAndLogExit(err, "fail to parseJobConfig")
 		conf, err := parseServerConfig()
 		checkErrAndLogExit(err, "fail to parseServerConfig")
@@ -79,7 +79,8 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		jobServer, err := ctrl.GetGpkafkaServerWithGpfdistRunning()
 		checkErrAndLogExit(err, MessageJobServerStartFailed)
 		// submit a job
-		resp, err := jobServer.SubmitJobByConfig(ctx, jconf, jobName)
+
+		resp, err := jobServer.SubmitJob(ctx, &api.SubmitJobRequest{JobName: jobName, YamlContent: string(content)})
 		checkErrAndLogExit(err, "gpkafka load submit job failed")
 		// start a job
 		req, err := newStartJobRequestByName(resp.GetJobName())
@@ -103,7 +104,7 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 			fmt.Println(noParHeaderLineFormat)
 		}
 		for bp := range stream {
-			jp, err := controller.KafkaloadBatchProgress2APIJobPregress(bp)
+			jp, err := controller.KafkaLoadBatchProgress2APIJobProgress(bp)
 			checkErrAndLogExit(err, "convert progress fail")
 			printProgress(jp)
 		}
@@ -136,7 +137,7 @@ func parseServerConfig() (conf *common.Config, err error) {
 		checkErrAndLogExit(err, MessageParseGpssConfigFailed)
 	} else {
 		conf = common.NewDefaultConfig()
-		err = conf.FillConfigOptions()
+		err = conf.Standardize()
 		checkErrAndLogExit(err, "gpkafka initialize config failed")
 	}
 	if 0 != gpfdistPort {

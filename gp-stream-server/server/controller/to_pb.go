@@ -6,7 +6,6 @@ import (
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/event"
-	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	common2 "github.com/pivotal/gp-stream-server/server/loader/common"
 	"github.com/pivotal/gp-stream-server/server/loader/fileload"
@@ -14,7 +13,6 @@ import (
 	"github.com/pivotal/gp-stream-server/server/loader/s3load"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
-	"time"
 )
 
 var statusMapping = map[gpss.JobStatus]api.JobStatusCode{
@@ -30,8 +28,8 @@ var statusMapping = map[gpss.JobStatus]api.JobStatusCode{
 
 var errJobStatusMap = errors.New("job status mapping failed")
 
-// KafkaloadBatchProgress2APIJobPregress converts kafka BatchProgress to RPC response
-func KafkaloadBatchProgress2APIJobPregress(bp *kafkaload.BatchProgress) (*api.GetCurrentProgressResponse, error) {
+// KafkaLoadBatchProgress2APIJobProgress converts kafka BatchProgress to RPC response
+func KafkaLoadBatchProgress2APIJobProgress(bp *kafkaload.BatchProgress) (*api.GetCurrentProgressResponse, error) {
 	progress := &api.GetCurrentProgressResponse{
 		InsertedRecordNum: bp.InsertedRows,
 		RejectedRecordNum: bp.RejectedRows,
@@ -103,8 +101,6 @@ func toJobInfoPB(list gpss.ListResponse) (pbInfo *api.JobInfo, err error) {
 		return nil, gpss.ErrUnknownJobType
 	}
 	switch j := job.(type) {
-	case *gpss.SimpleJob:
-		return simpleJobToJobInfoPB(j)
 	case *kafkaload.KafkaJob:
 		pbInfo, err = j.PBInfo()
 	case *fileload.FileJob:
@@ -131,38 +127,6 @@ func toJobInfoPB(list gpss.ListResponse) (pbInfo *api.JobInfo, err error) {
 
 func isForeignSourceKafkaJob(job gpss.Job) bool {
 	return job.GetInfo().Type == gpss.JobTypeForeignSourceKafka
-}
-
-func simpleJobToJobInfoPB(job *gpss.SimpleJob) (pbInfo *api.JobInfo, err error) {
-	v3, err := parse.OmniParseToV3(job.GetInfo().Yaml)
-	if err != nil {
-		return nil, err
-	}
-	v3.ClearGreenplumPassword()
-	yaml, err := v3.Yaml()
-	if err != nil {
-		return nil, err
-	}
-
-	code, ok := statusMapping[gpss.JobStatus(job.Status)]
-	if !ok {
-		return nil, errJobStatusMap
-	}
-	//nolint:staticcheck
-	updateTime, err := ptypes.TimestampProto(time.UnixMilli(job.StatusUpdateTime))
-	if nil != err {
-		return nil, err
-	}
-	return &api.JobInfo{
-		Id:   job.GetInfo().ID,
-		Name: job.GetInfo().Name,
-		Status: &api.JobStatus{
-			Code: code,
-			Time: updateTime,
-			Msg:  job.Message,
-		},
-		YamlContent: string(yaml),
-	}, nil
 }
 
 func toStatusPB(sd gpss.StatusDesc) (*api.JobStatus, error) {

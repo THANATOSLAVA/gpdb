@@ -9,3 +9,8 @@ func InsideKubernetesCluster() bool {
 	port := os.Getenv("KUBERNETES_SERVICE_PORT")
 	return len(host) != 0 && len(port) != 0
 }
+
+// GetPodIP returns the ip of current pod
+func GetPodIP() string {
+	return os.Getenv("POD_IP")
+}

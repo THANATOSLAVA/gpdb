@@ -32,28 +32,28 @@ var collectorCtx = context.Background()
 // decRunning when stop a job
 // some methods are added to be used easily.
 type JobCollectorListener struct {
-	jc   gpss.JobCollectService
-	tReq *gpss.JobCollectRequest // total request
-	rReq *gpss.JobCollectRequest // running request
+	jc         gpss.JobCollectService
+	TotalReq   *gpss.JobCollectRequest // total request
+	RunningReq *gpss.JobCollectRequest // running request
 }
 
 // NewJobCollectorListener returns a JobStatusEvent Listener to collect job info.
 func NewJobCollectorListener(jc gpss.JobCollectService) (*JobCollectorListener, error) {
 	return &JobCollectorListener{
-		jc:   jc,
-		tReq: gpss.NewJobCollectRequest(gpss.JobCollectTypeTotal),
-		rReq: gpss.NewJobCollectRequest(gpss.JobCollectTypeRunning),
+		jc:         jc,
+		TotalReq:   gpss.NewJobCollectRequest(gpss.JobCollectTypeTotal),
+		RunningReq: gpss.NewJobCollectRequest(gpss.JobCollectTypeRunning),
 	}, nil
 }
 
 // Handle implements the event.StatusEventListener interface
 func (c *JobCollectorListener) Handle(e event.StatusEvent) {
-	if err := c.handle(e); nil != err {
+	if err := c.HandleWithError(e); nil != err {
 		gpss.Glogger.Warnf("job collector handle event failed, event: %v", e.Str())
 	}
 }
 
-func (c *JobCollectorListener) handle(e event.StatusEvent) (err error) {
+func (c *JobCollectorListener) HandleWithError(e event.StatusEvent) (err error) {
 	if !e.StatusChanged() {
 		return
 	}
@@ -71,17 +71,17 @@ func (c *JobCollectorListener) handle(e event.StatusEvent) (err error) {
 }
 
 func (c *JobCollectorListener) inc() error {
-	return c.jc.Inc(collectorCtx, c.tReq)
+	return c.jc.Inc(collectorCtx, c.TotalReq)
 }
 
 func (c *JobCollectorListener) dec() error {
-	return c.jc.Dec(collectorCtx, c.tReq)
+	return c.jc.Dec(collectorCtx, c.TotalReq)
 }
 
 func (c *JobCollectorListener) incRunning() error {
-	return c.jc.Inc(collectorCtx, c.rReq)
+	return c.jc.Inc(collectorCtx, c.RunningReq)
 }
 
 func (c *JobCollectorListener) decRunning() error {
-	return c.jc.Dec(collectorCtx, c.rReq)
+	return c.jc.Dec(collectorCtx, c.RunningReq)
 }

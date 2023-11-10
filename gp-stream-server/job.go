@@ -9,8 +9,6 @@ import (
 	"gopkg.in/yaml.v2"
 )
 
-var _ Job = (*SimpleJob)(nil)
-
 // Job represents a generic gpss load job.
 // Job is operated by Manager with a super set of Desc which
 // describes Job's runtime information.
@@ -48,33 +46,6 @@ type Job interface {
 	GetJobExecSummary() JobExecSummary
 }
 
-type SimpleJob struct {
-	Info             JobInfo
-	Status           int
-	StatusUpdateTime int64
-	Message          string
-}
-
-func (s *SimpleJob) GetInfo() JobInfo {
-	return s.Info
-}
-
-func (s *SimpleJob) Prepare(_ context.Context, _ interface{}) error {
-	panic("simple job does not support method: Prepare")
-}
-
-func (s *SimpleJob) Do(_ context.Context) error {
-	panic("simple job does not support method: Do")
-}
-
-func (s *SimpleJob) DryRun(_ interface{}, _ grpc.ServerStream) error {
-	panic("simple job does not support method: DryRun")
-}
-
-func (s *SimpleJob) GetJobExecSummary() JobExecSummary {
-	panic("simple job does not support method: GetJobExecSummary")
-}
-
 // Description desc a job's sql plan
 type Description struct {
 	JobID   string
@@ -85,10 +56,15 @@ type Description struct {
 
 // JobInitOptions represent options for job init
 type JobInitOptions struct {
+	// the following options are used during job prepare stage
 	QuitAtEOF   bool
 	OffsetType  int
 	OffsetValue string
 	SkipExplain bool
+
+	// the following options are used during job do stage
+	// RunCtx is the context of job running in the background
+	RunCtx context.Context
 }
 
 // JobExecSummary contains Affected rows and Rejected rows after execution of sql

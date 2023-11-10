@@ -61,6 +61,7 @@ type JobOptions struct {
 	GpfdistServer gpfdist.Server
 
 	// job info
+	Id   string
 	Name string
 	Yaml []byte
 }
@@ -319,9 +320,14 @@ func (fj *FileJob) Do(ctx context.Context) (err error) {
 
 func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 	// set name and id
-	name := options.Name
-	id := options.Config.GetConfigKey()
-	if "" == name {
+	var (
+		id   = options.Id
+		name = options.Name
+	)
+	if id == "" {
+		id = options.Config.GetConfigKey()
+	}
+	if name == "" {
 		name = id
 	}
 	sche := options.Config.Schedule

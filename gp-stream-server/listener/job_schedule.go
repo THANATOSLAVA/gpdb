@@ -37,7 +37,7 @@ func (c *JobScheduleListener) Handle(e event.StatusEvent) {
 
 func (c *JobScheduleListener) handle(e event.StatusEvent) error {
 	var err error
-	if e.IsError() && retryCheck(e.JobName, e.JobRetryInfo) {
+	if e.IsError() && RetryCheck(e.JobName, e.JobRetryInfo) {
 		go func() {
 			gpss.Glogger.Infof("Job Schedule Listener: retry, %v", e.JobRetryInfo)
 			time.Sleep(e.JobRetryInfo.RetryInterval)
@@ -52,30 +52,30 @@ func (c *JobScheduleListener) handle(e event.StatusEvent) error {
 		newItem := ScheduleItem{
 			JobID:    e.JobID,
 			Action:   "stop",
-			planTime: time.Now().Add(e.JobTimerInfo.RunningDuration),
+			PlanTime: time.Now().Add(e.JobTimerInfo.RunningDuration),
 		}
 		ScheduleChannel <- newItem
 	} else if e.Message == event.MsgScheduleRestart {
 		gpss.Glogger.Debugf("ScheduleListener receives a job schedule restart plan, JobName: %s", e.JobName)
-		if restartCheck(e.JobName, e.JobTimerInfo) {
+		if RestartCheck(e.JobName, e.JobTimerInfo) {
 			newItem := ScheduleItem{
 				JobID:    e.JobID,
 				Action:   "start",
-				planTime: time.Now().Add(e.JobTimerInfo.AutoStopRestartInterval),
+				PlanTime: time.Now().Add(e.JobTimerInfo.AutoStopRestartInterval),
 			}
 			ScheduleChannel <- newItem
 			e.JobTimerInfo.Times++
 			gpss.Glogger.Debugf("JobName %s has retried %d times, remaining %d times", e.JobName, e.JobTimerInfo.Times, e.JobTimerInfo.MaxRestartTimes-e.JobTimerInfo.Times)
 		}
 	}
-	err1 := alert(e)
+	err1 := Alert(e)
 	if nil != err1 {
 		return err1
 	}
 	return err
 }
 
-func alert(e event.StatusEvent) error {
+func Alert(e event.StatusEvent) error {
 	var err error
 	if (e.To == gpss.JobStatusStopped || e.To == gpss.JobStatusError) && e.JobAlert != nil {
 		if e.JobAlert.Command != "" {
@@ -105,10 +105,10 @@ func alert(e event.StatusEvent) error {
 	return err
 }
 
-// if need to retry
+// RetryCheck check if we should retry a job
 // does job exist?
 // does retry times remain?
-func retryCheck(name string, retryInfo *event.RetryInfo) bool {
+func RetryCheck(name string, retryInfo *event.RetryInfo) bool {
 	if !retryInfo.IsRetryOn() {
 		gpss.Glogger.Warnf("retry job %s is disabled, stop schedule", name)
 		return false
@@ -124,10 +124,10 @@ func retryCheck(name string, retryInfo *event.RetryInfo) bool {
 	return true
 }
 
-// if need to restart
+// RestartCheck check if we should start a job
 // is job running?
 // does restart times remain?
-func restartCheck(name string, timerInfo *event.TimerInfo) bool {
+func RestartCheck(name string, timerInfo *event.TimerInfo) bool {
 	if timerInfo.IsRestartLimitReached() {
 		gpss.Glogger.Warnf("restart job %s times reach limit, stop schedule", name)
 		return false
@@ -141,20 +141,20 @@ func (c *JobScheduleListener) Prepare() {
 			var effective time.Time
 			now := time.Now().Local()
 			if !pq.IsEmpty() {
-				effective = pq.GetTop().planTime
+				effective = pq.GetTop().PlanTime
 			} else {
 				effective = now.AddDate(100, 0, 0)
 			}
 			select {
 			case newItem := <-ScheduleChannel: // register a job
 				gpss.Glogger.Debugf("A job is registered in ScheduleChannel")
-				pq.removeIDfromPQ(newItem.JobID)
+				pq.RemoveIDfromPQ(newItem.JobID)
 				if newItem.Action == "stop" {
 					pq.Enqueue(&newItem)
-					gpss.Glogger.Infof("Schedule: JobID %s will stop at %v", newItem.JobID, newItem.planTime)
+					gpss.Glogger.Infof("Schedule: JobID %s will stop at %v", newItem.JobID, newItem.PlanTime)
 				} else if newItem.Action == "start" {
 					pq.Enqueue(&newItem)
-					gpss.Glogger.Infof("Schedule: JobID %s will restart at %v", newItem.JobID, newItem.planTime)
+					gpss.Glogger.Infof("Schedule: JobID %s will restart at %v", newItem.JobID, newItem.PlanTime)
 				}
 			case <-time.After(effective.Sub(now)): // time is up
 				if !pq.IsEmpty() {

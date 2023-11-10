@@ -77,15 +77,21 @@ func (job *ForeignTargetFileJob) SetJobLogger(logger gpss.Logger) {
 type JobOptions struct {
 	Config *fileconfig.ForeignTargetJobConfig
 	// job info
+	Id   string
 	Name string
 	Yaml []byte
 }
 
 func NewJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 	// set name and id
-	name := options.Name
-	id := options.Config.GetConfigKey()
-	if "" == name {
+	var (
+		id   = options.Id
+		name = options.Name
+	)
+	if id == "" {
+		id = options.Config.GetConfigKey()
+	}
+	if name == "" {
 		name = id
 	}
 	schedule := options.Config.Schedule

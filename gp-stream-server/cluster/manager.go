@@ -3,12 +3,14 @@ package cluster
 import (
 	"context"
 	"encoding/json"
+	"time"
+
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/manager"
+	"github.com/pivotal/gp-stream-server/server/loader/jobs"
 	"github.com/pkg/errors"
 	v3 "go.etcd.io/etcd/client/v3"
 	recipe "go.etcd.io/etcd/client/v3/experimental/recipes"
-	"time"
 )
 
 var _ manager.ManageInterface = (*Manager)(nil)
@@ -29,8 +31,15 @@ type Manager struct {
 }
 
 func (jm *Manager) Upsert(ctx context.Context, job gpss.Job) (oldJobName string, err error) {
-	in := job.GetInfo()
-	id := in.ID
+	var (
+		in   = job.GetInfo()
+		id   = in.ID
+		load int
+	)
+
+	if load, err = jobs.EstimateLoad(job); err != nil {
+		return "", err
+	}
 
 	for i := 0; i < maxRetries; i++ {
 		old, revision, err := jm.queryById(ctx, id)
@@ -39,7 +48,8 @@ func (jm *Manager) Upsert(ctx context.Context, job gpss.Job) (oldJobName string,
 		}
 
 		updated := &JobEntity{Id: id, Name: in.Name, Type: int(in.Type), Content: string(in.Yaml),
-			Status: int(gpss.JobStatusSubmitted), StatusUpdateTime: time.Now().UnixMilli()}
+			Schedule: JobSchedule{Load: load},
+			Status:   int(gpss.JobStatusSubmitted), StatusUpdateTime: time.Now().UnixMilli()}
 
 		if old == nil {
 			if shouldRetry, err := jm.insertIfAbsent(ctx, updated); err != nil || !shouldRetry {
@@ -180,8 +190,9 @@ func (jm *Manager) Wait(ctx context.Context, jobNameOrID string) (response gpss.
 			}
 			for _, event := range wr.Events {
 				if event.Type == v3.EventTypeDelete {
-					response.Job = job.ToSimpleJob()
-					response.SD = gpss.StatusDesc{Status: gpss.JobStatusRemoved, UpdatedAt: time.Now()}
+					job.Status = int(gpss.JobStatusRemoved)
+					job.StatusUpdateTime = time.Now().UnixMilli()
+					response, err = jm.parseToListResponse(job)
 					return response, nil
 				}
 				var job JobEntity
@@ -191,12 +202,12 @@ func (jm *Manager) Wait(ctx context.Context, jobNameOrID string) (response gpss.
 					return response, errors.Errorf("deserialize job error, id:%s", id)
 				}
 				if !job.IsRunningOrPending() {
-					return gpss.ListResponse{Job: job.ToSimpleJob(), SD: job.ToStatusDesc()}, nil
+					return jm.parseToListResponse(&job)
 				}
 			}
 		}
 	}
-	return gpss.ListResponse{Job: job.ToSimpleJob(), SD: job.ToStatusDesc()}, nil
+	return jm.parseToListResponse(job)
 }
 
 func (jm *Manager) List(ctx context.Context, jobNameOrID string) (resp gpss.ListResponse, err error) {
@@ -208,7 +219,7 @@ func (jm *Manager) List(ctx context.Context, jobNameOrID string) (resp gpss.List
 	if err != nil {
 		return resp, err
 	}
-	return gpss.ListResponse{Job: job.ToSimpleJob(), SD: job.ToStatusDesc()}, err
+	return jm.parseToListResponse(job)
 }
 
 func (jm *Manager) Delete(ctx context.Context, jobNameOrID string) (in gpss.JobInfo, err error) {
@@ -325,7 +336,11 @@ func (jm *Manager) ListBatch(ctx context.Context, jobNameOrIDList ...string) (re
 			return nil, err
 		}
 		for _, job := range jobs {
-			responses = append(responses, gpss.ListResponse{Job: job.ToSimpleJob(), SD: job.ToStatusDesc()})
+			if response, err := jm.parseToListResponse(job); err != nil {
+				return nil, err
+			} else {
+				responses = append(responses, response)
+			}
 		}
 		return responses, nil
 	}
@@ -339,12 +354,21 @@ func (jm *Manager) ListBatch(ctx context.Context, jobNameOrIDList ...string) (re
 	return
 }
 
+func (jm *Manager) Watch(ctx context.Context) (snapshot []gpss.ListResponse, delta <-chan manager.WatchResponse, err error) {
+	// TODO implement watch later
+	return nil, nil, errors.New("watch is unsupported now")
+}
+
 // ensureId always returns the jobId
 // if jobNameOrID is jobId, return it directly
 // otherwise if jobNameOrID is jobName, query the jobId according to jobName and returns jobId
 func (jm *Manager) ensureId(ctx context.Context, jobNameOrID string) (string, error) {
-	id, ok, err := jm.queryIdByName(ctx, jobNameOrID)
-	if err != nil {
+	var (
+		id  string
+		ok  bool
+		err error
+	)
+	if id, ok, err = jm.queryIdByName(ctx, jobNameOrID); err != nil {
 		return "", err
 	}
 	if ok {
@@ -364,21 +388,7 @@ func (jm *Manager) queryIdByName(ctx context.Context, jobName string) (string, b
 
 // queryById queries the job entity stored in etcd
 func (jm *Manager) queryById(ctx context.Context, jobId string) (*JobEntity, int64, error) {
-	result, err := jm.etcd.Get(ctx, jm.path.Job(jobId))
-	if err != nil {
-		return nil, 0, err
-	}
-	if result.Count == 0 {
-		return nil, 0, manager.ErrJobNotFound
-	}
-
-	var job JobEntity
-	err = json.Unmarshal(result.Kvs[0].Value, &job)
-	if err != nil {
-		log.Errorf("error deserialize job, id:%s, error:%v", jobId, err)
-		return nil, 0, errors.Errorf("deserialize job error, id:%s", jobId)
-	}
-	return &job, result.Kvs[0].ModRevision, nil
+	return queryJobById(ctx, jm.etcd, jm.path, jobId)
 }
 
 // queryAll queries all jobs
@@ -388,18 +398,18 @@ func (jm *Manager) queryAll(ctx context.Context) (jobs []*JobEntity, err error) 
 			log.Infof("query all jobs, count:%d", len(jobs))
 		}
 	}()
-	key := jm.path.Jobs()
-	opts := []v3.OpOption{v3.WithLimit(pageSize), v3.WithRange(v3.GetPrefixRangeEnd(key))}
-	var result *v3.GetResponse
+	var (
+		key    = jm.path.Jobs()
+		opts   = []v3.OpOption{v3.WithLimit(pageSize), v3.WithRange(v3.GetPrefixRangeEnd(key))}
+		result *v3.GetResponse
+	)
 	for {
-		result, err = jm.etcd.Get(ctx, key, opts...)
-		if err != nil {
+		if result, err = jm.etcd.Get(ctx, key, opts...); err != nil {
 			return nil, err
 		}
 		for _, kv := range result.Kvs {
 			var job JobEntity
-			err = json.Unmarshal(kv.Value, &job)
-			if err != nil {
+			if err = json.Unmarshal(kv.Value, &job); err != nil {
 				log.Errorf("error deserialize job, key:%s, error:%v", kv.Key, err)
 				return nil, errors.Errorf("deserialize job error, key:%s", kv.Key)
 			}
@@ -418,13 +428,15 @@ func (jm *Manager) queryAll(ctx context.Context) (jobs []*JobEntity, err error) 
 // 1. name already exists, then we just report the error and don't need to retry
 // 2. id already exists, then we should try to perform an update instead of an insert
 func (jm *Manager) insertIfAbsent(ctx context.Context, job *JobEntity) (shouldRetry bool, err error) {
-	idKey := jm.path.Job(job.Id)
-	nameKey := jm.path.JobName(job.Name)
-	value, err := json.Marshal(job)
-	if err != nil {
+	var (
+		idKey       = jm.path.Job(job.Id)
+		nameKey     = jm.path.JobName(job.Name)
+		value       []byte
+		transaction *v3.TxnResponse
+	)
+	if value, err = json.Marshal(job); err != nil {
 		return false, err
 	}
-	var transaction *v3.TxnResponse
 	if transaction, err = jm.etcd.Txn(ctx).
 		If(
 			v3.Compare(v3.CreateRevision(idKey), "=", 0),
@@ -458,14 +470,15 @@ func (jm *Manager) insertIfAbsent(ctx context.Context, job *JobEntity) (shouldRe
 // 1. name already exists, then we just report the error and don't need to retry
 // 2. revision is out of date, then we should retry
 func (jm *Manager) updateWithRevision(ctx context.Context, job *JobEntity, revision int64, oldName ...string) (shouldRetry bool, err error) {
-	idKey := jm.path.Job(job.Id)
-	nameKey := jm.path.JobName(job.Name)
-	value, err := json.Marshal(job)
-	if err != nil {
+	var (
+		idKey       = jm.path.Job(job.Id)
+		nameKey     = jm.path.JobName(job.Name)
+		value       []byte
+		transaction *v3.TxnResponse
+	)
+	if value, err = json.Marshal(job); err != nil {
 		return false, err
 	}
-
-	var transaction *v3.TxnResponse
 	if len(oldName) == 0 || oldName[0] == job.Name {
 		// update but don't need to rename
 		if transaction, err = jm.etcd.Txn(ctx).
@@ -517,9 +530,11 @@ func (jm *Manager) updateWithRevision(ctx context.Context, job *JobEntity, revis
 
 // removeWithRevision tries to remove the job entity in a transaction
 func (jm *Manager) removeWithRevision(ctx context.Context, job *JobEntity, revision int64) (shouldRetry bool, err error) {
-	idKey := jm.path.Job(job.Id)
-	nameKey := jm.path.JobName(job.Name)
-	var transaction *v3.TxnResponse
+	var (
+		idKey       = jm.path.Job(job.Id)
+		nameKey     = jm.path.JobName(job.Name)
+		transaction *v3.TxnResponse
+	)
 	if transaction, err = jm.etcd.Txn(ctx).
 		If(
 			v3.Compare(v3.ModRevision(idKey), "=", revision),
@@ -539,11 +554,37 @@ func (jm *Manager) removeWithRevision(ctx context.Context, job *JobEntity, revis
 	return true, nil
 }
 
+func (jm *Manager) parseToListResponse(entity *JobEntity) (gpss.ListResponse, error) {
+	var (
+		job     gpss.Job
+		err     error
+		status  gpss.JobStatus
+		message string
+	)
+	if job, err = jobs.Create(entity.Name, entity.Content, jobs.WithId(entity.Id)); err != nil {
+		return gpss.ListResponse{}, err
+	}
+
+	status = gpss.JobStatus(entity.Status)
+	message = entity.Message
+	if status == gpss.JobStatusRunning {
+		// if status is running, we attach the instance id which job is running in message
+		message = entity.Schedule.Instance
+	}
+	return gpss.ListResponse{
+		Job: job,
+		SD: gpss.StatusDesc{
+			Status:    status,
+			UpdatedAt: time.UnixMilli(entity.StatusUpdateTime),
+			Msg:       message,
+		}}, nil
+}
+
 // NewManager creates a Manager instance.
-func NewManager(instance *Instance) *Manager {
+func NewManager(etcd *v3.Client, path Path) *Manager {
 	m := &Manager{
-		etcd: instance.Etcd,
-		path: instance.Path,
+		etcd: etcd,
+		path: path,
 	}
 	return m
 }

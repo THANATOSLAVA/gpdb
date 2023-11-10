@@ -56,6 +56,7 @@ var listCmd = &cobra.Command{
 				schema   string
 				table    string
 				topic    string
+				status   string
 			)
 
 			// if the job is "foreign source greenplum target" job, then we should have a gpdb target
@@ -80,9 +81,13 @@ var listCmd = &cobra.Command{
 			// TODO: we should uniform a general column name, maybe we should only list id,name,type,status,time
 			// and add another cmd such as inspect/describe to show detailed information for different type jobs.
 			// this will be designed and implemented later
+			status = jobInfo.GetStatus().Code.String()
+			if jobInfo.GetStatus().GetCode() == api.JobStatusCode_JOB_RUNNING && jobInfo.GetStatus().GetMsg() != "" {
+				status += fmt.Sprintf("(on %s)", jobInfo.GetStatus().GetMsg())
+			}
 			fmt.Printf("%-36s%-36s%-16s%-8d%-16s%-16s%-32s%-16s%-8s\n",
 				jobInfo.Name, jobInfo.Id, host, port, database,
-				schema, table, topic, jobInfo.GetStatus().Code)
+				schema, table, topic, status)
 		}
 	},
 }

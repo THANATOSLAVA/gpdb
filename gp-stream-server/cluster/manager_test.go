@@ -7,6 +7,7 @@ import (
 	. "github.com/onsi/gomega"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
+	"google.golang.org/grpc"
 	"os"
 	"time"
 )
@@ -31,7 +32,7 @@ var _ = Describe("ClusterManagerTest", func() {
 		instance, err := NewInstance(&common.ClusterConfig{Id: "dev"})
 		Expect(err).NotTo(HaveOccurred())
 		defer instance.Destroy()
-		manager := NewManager(instance)
+		manager := NewManager(instance.Etcd, instance.Path)
 
 		// no jobs now
 		jobs, err := manager.queryAll(ctx)
@@ -43,10 +44,10 @@ var _ = Describe("ClusterManagerTest", func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		// submit a job
-		job1 := &gpss.SimpleJob{Info: gpss.JobInfo{
-			ID:   "job-id",
+		job1 := &testJob{Info: gpss.JobInfo{
+			ID:   "job-id-1",
 			Name: "job-name-1",
-			Type: gpss.JobTypeForeignSourceKafka,
+			Type: gpss.JobTypeForeignSourceS3,
 			Yaml: bs1,
 		}}
 
@@ -61,7 +62,7 @@ var _ = Describe("ClusterManagerTest", func() {
 		Expect(jobs[0].Id).To(Equal(job1.Info.ID))
 		Expect(jobs[0].Name).To(Equal(job1.Info.Name))
 		Expect(jobs[0].Status).To(Equal(int(gpss.JobStatusSubmitted)))
-		Expect(jobs[0].Type).To(Equal(int(gpss.JobTypeForeignSourceKafka)))
+		Expect(jobs[0].Type).To(Equal(int(gpss.JobTypeForeignSourceS3)))
 		Expect(jobs[0].Content).To(Equal(string(job1.Info.Yaml)))
 
 		// list with wrong id/name
@@ -81,10 +82,10 @@ var _ = Describe("ClusterManagerTest", func() {
 		Expect(r2.Job.GetInfo().Name).To(Equal(job1.Info.Name))
 
 		// update job
-		job2 := &gpss.SimpleJob{Info: gpss.JobInfo{
-			ID:   "job-id",
+		job2 := &testJob{Info: gpss.JobInfo{
+			ID:   "job-id-1",
 			Name: "job-name-2",
-			Type: gpss.JobTypeForeignSourceKafka,
+			Type: gpss.JobTypeForeignSourceS3,
 			Yaml: bs2,
 		}}
 		old, err = manager.Upsert(ctx, job2)
@@ -98,14 +99,14 @@ var _ = Describe("ClusterManagerTest", func() {
 		Expect(jobs[0].Id).To(Equal(job2.Info.ID))
 		Expect(jobs[0].Name).To(Equal(job2.Info.Name))
 		Expect(jobs[0].Status).To(Equal(int(gpss.JobStatusSubmitted)))
-		Expect(jobs[0].Type).To(Equal(int(gpss.JobTypeForeignSourceKafka)))
+		Expect(jobs[0].Type).To(Equal(int(gpss.JobTypeForeignSourceS3)))
 		Expect(jobs[0].Content).To(Equal(string(job2.Info.Yaml)))
 
 		// try to submit a job with conflict name
-		old, err = manager.Upsert(ctx, &gpss.SimpleJob{Info: gpss.JobInfo{
+		old, err = manager.Upsert(ctx, &testJob{Info: gpss.JobInfo{
 			ID:   "conflict-job",
 			Name: "job-name-2",
-			Type: gpss.JobTypeForeignSourceKafka,
+			Type: gpss.JobTypeForeignSourceS3,
 			Yaml: bs2,
 		}})
 		Expect(err).To(HaveOccurred())
@@ -113,10 +114,10 @@ var _ = Describe("ClusterManagerTest", func() {
 		Expect(err).To(Equal(errors.New("a job with same name already exists")))
 
 		// insert with another id
-		_, err = manager.Upsert(ctx, &gpss.SimpleJob{Info: gpss.JobInfo{
+		_, err = manager.Upsert(ctx, &testJob{Info: gpss.JobInfo{
 			ID:   "job-id-100",
 			Name: "job-name-100",
-			Type: gpss.JobTypeForeignSourceKafka,
+			Type: gpss.JobTypeForeignSourceS3,
 			Yaml: bs2,
 		}})
 		jobs, err = manager.queryAll(ctx)
@@ -186,3 +187,30 @@ var _ = Describe("ClusterManagerTest", func() {
 		Expect(len(jobs)).To(Equal(0))
 	})
 })
+
+type testJob struct {
+	Info             gpss.JobInfo
+	Status           int
+	StatusUpdateTime int64
+	Message          string
+}
+
+func (s *testJob) GetInfo() gpss.JobInfo {
+	return s.Info
+}
+
+func (s *testJob) Prepare(_ context.Context, _ interface{}) error {
+	panic("simple job does not support method: Prepare")
+}
+
+func (s *testJob) Do(_ context.Context) error {
+	panic("simple job does not support method: Do")
+}
+
+func (s *testJob) DryRun(_ interface{}, _ grpc.ServerStream) error {
+	panic("simple job does not support method: DryRun")
+}
+
+func (s *testJob) GetJobExecSummary() gpss.JobExecSummary {
+	panic("simple job does not support method: GetJobExecSummary")
+}

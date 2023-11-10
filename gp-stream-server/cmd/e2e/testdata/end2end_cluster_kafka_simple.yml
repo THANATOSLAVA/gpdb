@@ -1,0 +1,21 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+  INPUT:
+    SOURCE:
+      BROKERS: localhost:9092
+      TOPIC: test-cluster
+    VALUE:
+      COLUMNS:
+        - NAME: c1
+          TYPE: text
+      FORMAT: csv
+    ERROR_LIMIT: 25
+  OUTPUT:
+    TABLE: tbl_cluster_test
+  COMMIT:
+    MAX_ROW: 1000
+    MINIMAL_INTERVAL: 200

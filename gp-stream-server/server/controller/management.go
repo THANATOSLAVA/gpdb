@@ -12,10 +12,10 @@ type Management struct {
 	version string
 }
 
-func newManagement() (*Management, error) {
+func newManagement() *Management {
 	return &Management{
 		version: version.Version,
-	}, nil
+	}
 }
 
 // Version returns the gpss server binary version info.
