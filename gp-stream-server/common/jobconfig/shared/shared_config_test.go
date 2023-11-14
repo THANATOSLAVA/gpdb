@@ -10,6 +10,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/stretchr/testify/assert"
+	"gopkg.in/yaml.v2"
 )
 
 func TestConfigScheduleValidate(t *testing.T) {
@@ -403,5 +404,36 @@ func TestFormatColumnsToString(t *testing.T) {
 	}
 	for _, c := range cases {
 		Expect(shared.FormatColumnsToString(c.columns)).To(Equal(c.result))
+	}
+}
+
+func TestColumnMappingsUnmarshal(t *testing.T) {
+	RegisterTestingT(t)
+	var (
+		style1 = `
+- NAME: id
+  EXPRESSION: c1`
+		style2 = `
+id: c1`
+		style3 = `
+- id: c1`
+	)
+
+	cases := []struct {
+		yml    string
+		result []shared.ColumnMap
+	}{
+		{yml: style1, result: []shared.ColumnMap{{Name: "id", Expression: "c1"}}},
+		{yml: style2, result: []shared.ColumnMap{{Name: "id", Expression: "c1"}}},
+		{yml: style3, result: []shared.ColumnMap{{Name: "id", Expression: "c1"}}},
+	}
+	for _, c := range cases {
+		result := make(shared.ColumnMappings, 0)
+		err := yaml.UnmarshalStrict([]byte(c.yml), &result)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(len(result)).To(Equal(len(c.result)))
+		for i := 0; i < len(result); i++ {
+			Expect(result[i]).To(Equal(c.result[i]))
+		}
 	}
 }

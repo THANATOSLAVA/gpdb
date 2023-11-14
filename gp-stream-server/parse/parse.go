@@ -8,12 +8,13 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"github.com/mitchellh/mapstructure"
-	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
 	"io/ioutil"
 	"reflect"
 	"regexp"
 	"strings"
+
+	"github.com/mitchellh/mapstructure"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"

@@ -5,8 +5,6 @@ import (
 	"context"
 	"encoding/csv"
 	"fmt"
-	"github.com/pkg/errors"
-	"github.com/stretchr/testify/assert"
 	"os"
 	"os/exec"
 	"strconv"
@@ -15,6 +13,9 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/pkg/errors"
+	"github.com/stretchr/testify/assert"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/services"
@@ -176,7 +177,7 @@ func TestRotateProgressLog(t *testing.T) {
 	defer func() {
 		logger.CloseLogger()
 		// wait rotate goroutine quit to avoid data race in next test...
-		time.Sleep(2 * time.Second)
+		time.Sleep(5 * time.Second)
 	}()
 
 	file := logger.(*services.RotatableLogger).Out.(*os.File).Name()

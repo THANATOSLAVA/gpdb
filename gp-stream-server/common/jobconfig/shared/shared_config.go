@@ -2,13 +2,14 @@ package shared
 
 import (
 	"fmt"
-	"github.com/pivotal/gp-stream-server/utils/util"
 	"os"
 	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/utils/util"
 
 	"github.com/pkg/errors"
 )
@@ -323,6 +324,66 @@ func (c ColumnMappings) MarshalYAML() (interface{}, error) {
 		m[v.Name] = v.Expression
 	}
 	return m, nil
+}
+
+// UnmarshalYAML is a method defined in yaml.Unmarshaler, we implement this interface to custom decode for yaml
+// We customize this func, so we can process the 3 following MAPPING style:
+//
+// style1:
+//
+//	`
+//	 MAPPING:
+//	 - NAME: id1
+//	 - EXPRESSION: c1
+//	 - NAME: id2
+//	 - EXPRESSION: c2
+//	 `
+//
+// style2:
+//
+//	`
+//	 MAPPING:
+//	  id1: c1
+//	  id2: c2
+//		`
+//
+// style3:
+//
+//	`
+//	 MAPPING:
+//	  - id1: c1
+//	  - id2: c2
+func (c *ColumnMappings) UnmarshalYAML(unmarshal func(interface{}) error) error {
+	var (
+		style1 = make([]ColumnMap, 0)
+		style2 = make(map[string]string, 0)
+		style3 = make([]map[string]string, 0)
+		err    error
+	)
+	// try to decode with style 1
+	if err = unmarshal(&style1); err == nil {
+		*c = style1
+		return nil
+	}
+
+	// try to decode with style 2
+	if err = unmarshal(&style2); err == nil {
+		for name, expression := range style2 {
+			*c = append(*c, ColumnMap{Name: strings.Trim(name, `"'`), Expression: expression})
+		}
+		return nil
+	}
+
+	// try to decode with style 3
+	if err = unmarshal(&style3); err == nil {
+		for _, v := range style3 {
+			for name, expression := range v {
+				*c = append(*c, ColumnMap{Name: strings.Trim(name, `"'`), Expression: expression})
+			}
+		}
+		return nil
+	}
+	return err
 }
 
 // ConfigForeignInput describes input information of a job

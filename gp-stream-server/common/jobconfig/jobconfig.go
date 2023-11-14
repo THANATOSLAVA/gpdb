@@ -2,13 +2,14 @@ package jobconfig
 
 import (
 	"errors"
+	"io/ioutil"
+
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"gopkg.in/yaml.v2"
-	"io/ioutil"
 )
 
 // errors and messages
@@ -193,11 +194,6 @@ func ParseConfigContent(data []byte) (cfg *JobConfig, err error) {
 	}
 	if err = detector.validate(); err != nil {
 		return nil, err
-	}
-
-	data, err = shared.ConvertConfigMapping(data)
-	if err != nil {
-		return
 	}
 	if detector.Kafka != nil {
 		cfg.ForeignSourceKafka, err = kafkaconfig.ParseConfig(data)

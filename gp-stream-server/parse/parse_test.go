@@ -1,13 +1,16 @@
 package parse
 
 import (
-	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
-	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"io/ioutil"
+	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/stretchr/testify/assert"
@@ -277,4 +280,79 @@ func TestFileUnloadingConfig(t *testing.T) {
 		Metadata: shared.ConfigMetadata{Schema: "public"},
 	}
 	assert.Equal(t, *target, expected)
+}
+
+func TestV2Mapping(t *testing.T) {
+	cases := []struct {
+		filename       string
+		guaranteeOrder bool
+		expected       []shared.ColumnMappings
+	}{
+		{"v2_mapping_style1", true, []shared.ColumnMappings{
+			[]shared.ColumnMap{
+				{Name: "id", Expression: "c1"},
+				{Name: "id2", Expression: "c2"},
+			},
+			[]shared.ColumnMap{
+				{Name: "id3", Expression: "c1"},
+				{Name: "id4", Expression: "c2"},
+			},
+		}},
+		{"v2_mapping_style2", false, []shared.ColumnMappings{
+			[]shared.ColumnMap{
+				{Name: "id", Expression: "c1"},
+				{Name: "id2", Expression: "c2"},
+			},
+			[]shared.ColumnMap{
+				{Name: "id3", Expression: "c1"},
+				{Name: "id4", Expression: "c2"},
+			},
+		}},
+		{"v2_mapping_style3", true, []shared.ColumnMappings{
+			[]shared.ColumnMap{
+				{Name: "id", Expression: "c1"},
+				{Name: "id2", Expression: "c2"},
+			},
+			[]shared.ColumnMap{
+				{Name: "id3", Expression: "c1"},
+				{Name: "id4", Expression: "c2"},
+			},
+		}},
+	}
+	for _, c := range cases {
+		filename := "testdata/" + c.filename + ".yaml"
+		content, err := os.ReadFile(filename)
+		assert.NoError(t, err)
+		v2, err := parseContentByConfigV1AndV2(content)
+		assert.NoError(t, err)
+		outputs := v2.ForeignSourceKafka.Outputs
+		assert.Equal(t, len(outputs), len(c.expected))
+		for i := 0; i < len(outputs); i++ {
+			// if the writing style does not guarantee orders, then we should sort first before comparing them
+			assert.Equal(t, columnMappingsEqual(outputs[i].Mapping, c.expected[i], !c.guaranteeOrder), true)
+		}
+	}
+}
+
+func columnMappingsEqual(x, y shared.ColumnMappings, sortBeforeCompare bool) bool {
+	if sortBeforeCompare {
+		sort.Slice(x, func(i, j int) bool {
+			if x[i].Name < x[j].Name {
+				return true
+			}
+			return x[i].Expression < x[j].Expression
+		})
+		sort.Slice(y, func(i, j int) bool {
+			if y[i].Name < y[j].Name {
+				return true
+			}
+			return y[i].Expression < y[j].Expression
+		})
+	}
+	for i := 0; i < len(x); i++ {
+		if !reflect.DeepEqual(x[i], y[i]) {
+			return false
+		}
+	}
+	return true
 }

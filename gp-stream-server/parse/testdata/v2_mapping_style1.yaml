@@ -1,0 +1,33 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 6000
+VERSION: 2
+KAFKA:
+  INPUT:
+    SOURCE:
+      BROKERS: localhost:9092
+      TOPIC: testfallback
+      FALLBACK_OFFSET: earliest
+    VALUE:
+      COLUMNS:
+        - NAME: id
+          TYPE: text
+      FORMAT: csv
+    ERROR_LIMIT: 25
+  OUTPUTS:
+    - TABLE: tbl_1_column_text
+      MAPPING:
+        - NAME: id
+          EXPRESSION: c1
+        - NAME: id2
+          EXPRESSION: c2
+    - TABLE: tbl_2_column_text
+      MAPPING:
+        - NAME: id3
+          EXPRESSION: c1
+        - NAME: id4
+          EXPRESSION: c2
+  COMMIT:
+    MAX_ROW: 1000
+    MINIMAL_INTERVAL: 200
