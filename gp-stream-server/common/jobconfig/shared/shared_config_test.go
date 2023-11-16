@@ -437,3 +437,23 @@ id: c1`
 		}
 	}
 }
+
+func TestPasswordFunctions(t *testing.T) {
+	RegisterTestingT(t)
+	cases := []struct {
+		password string
+		shadowed bool
+		expected string
+	}{
+		{password: "abc", shadowed: false, expected: "abc"},
+		{password: "SHADOW:abc", shadowed: true, expected: "abc"},
+	}
+	for _, c := range cases {
+		Expect(shared.IsPasswordShadowed(c.password)).To(Equal(c.shadowed))
+		Expect(shared.GetPassword(c.password)).To(Equal(c.expected))
+
+		connection := &shared.GreenplumConnection{Password: c.password}
+		Expect(connection.IsPasswordShadowed()).To(Equal(c.shadowed))
+		Expect(connection.GetPassword()).To(Equal(c.expected))
+	}
+}
