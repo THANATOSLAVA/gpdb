@@ -416,6 +416,8 @@ echo 'check hang up 2nd' >> /home/gpadmin/output.txt`
 			}
 			Expect(err).NotTo(HaveOccurred())
 
+			log.Printf("Test job retry_info_lost_regression's start time: %v", time.Now())
+
 			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
 			output, err = testutil.RunCliStart(context.Background(), flags)
 			if err != nil {
@@ -444,11 +446,13 @@ echo 'check hang up 2nd' >> /home/gpadmin/output.txt`
 			// produce 2 conflict messages, so we can encounter an error
 			testutil.WriteToTopic([]string{"1", "1"}, brokers, topic, 0, 0, true)
 
+			log.Printf("Test job retry_info_lost_regression's finish all retry time: %v", time.Now())
+
 			<-whenShouldWeCheck
 			result := make([]int, 0)
 			_ = testdb.Select(&result, "SELECT value from tbl_my_counter where name='retry';")
 			log.Printf("retry %d times", result[0]-1)
-			Expect(result[0] - 1).To(Equal(5))
+			Expect(result[0] - 1).To(Equal(3))
 
 			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
 			testutil.RunCliStop(context.Background(), flags)

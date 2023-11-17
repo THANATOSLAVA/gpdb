@@ -23,4 +23,4 @@ KAFKA:
     TEARDOWN_SQL: update tbl_my_counter set value=value+1 where name='retry';
 SCHEDULE:
   RETRY_INTERVAL: 100ms
-  MAX_RETRIES: 5
+  MAX_RETRIES: 3

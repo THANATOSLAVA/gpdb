@@ -32,6 +32,6 @@ sources:
       fallback_offset: earliest
 option:
   schedule:
-    max_retries: 5
+    max_retries: 3
     retry_interval: 100ms
   alert: {}
