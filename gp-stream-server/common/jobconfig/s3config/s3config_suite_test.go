@@ -1,11 +1,12 @@
 package s3config_test
 
 import (
-	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
-	"github.com/pivotal/gp-stream-server/parse"
 	"io/ioutil"
 	"path"
 	"testing"
+
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/parse"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -56,7 +57,7 @@ var _ = Describe("config test", func() {
 		Expect(config.DBConnection.Password).To(Equal("password"))
 		Expect(config.DBConnection.Host).To(Equal("localhost"))
 		Expect(config.DBConnection.Port).To(Equal(6000))
-		Expect(config.Source.URL).To(Equal("s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/regress/small17/data0000 config=/home/zhaorui/workspace/6_greenplum/gpdb/gpcloud.conf"))
+		Expect(config.Source.URL).To(Equal("s3://s3.amazonaws.com/s3test2.pivotal.io/regress/small17/data0000 config=/home/zhaorui/workspace/6_greenplum/gpdb/gpcloud.conf"))
 		_, suc := config.Input.Content.(*shared.CSVSourceDataFormat)
 		Expect(suc).To(BeTrue())
 		input := config.GetForeignInput()
@@ -157,7 +158,7 @@ var _ = Describe("config test", func() {
 		Expect(config.DBConnection.Password).To(Equal("password"))
 		Expect(config.DBConnection.Host).To(Equal("localhost"))
 		Expect(config.DBConnection.Port).To(Equal(6000))
-		Expect(config.Source.URL).To(Equal("s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/regress/small17/data0000 section=hello"))
+		Expect(config.Source.URL).To(Equal("s3://s3.amazonaws.com/s3test2.pivotal.io/regress/small17/data0000 section=hello"))
 
 		param := config.Source.S3Param
 		Expect(param).NotTo(Equal(nil))

@@ -38,7 +38,7 @@ targets:
 sources:
 - s3:
     uri:
-    - s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/regress/small17/data0000
+    - s3://s3.amazonaws.com/s3test2.pivotal.io/regress/small17/data0000
     content:
       csv:
         columns: []

@@ -46,7 +46,7 @@ while read cov_file; do
 
     if [ -z ${GENERATE_THRESHOD} ]; then
         # Check the coverage rate against the threshold file
-        threshold=$(cat "${THRESHOLD_FILE}" | grep "${package}:" | cut -f2 -d':')
+        threshold=$(cat "${THRESHOLD_FILE}" | grep "^${package}:" | cut -f2 -d':')
         if [ -z ${threshold} ]; then
             threshold=${DEFAULT_THRESHOLD}
         fi

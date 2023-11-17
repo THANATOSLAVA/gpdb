@@ -10,8 +10,8 @@ test:
 	cd file/load && ginkgo -v --failFast -- -type=separate
 	cd file/load && ginkgo -v --failFast -- -type=load
 	cd file/unload && ginkgo -v --failFast
-#	cd s3 && ginkgo -v --failFast -- -type=separate
-# 	cd s3 && ginkgo -v --failFast -- -type=load
+	cd s3 && ginkgo -v --failFast -- -type=separate
+	cd s3 && ginkgo -v --failFast -- -type=load
 	cd file/retry && ginkgo -v --failFast
 	cd kafka/load && ginkgo -v --failFast
 	cd kafka/load && ginkgo -v --failFast -- -consumer=highlevel

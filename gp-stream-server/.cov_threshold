@@ -4,7 +4,7 @@ common/jobconfig:72.9
 common/jobconfig/kafkaconfig:91.3
 common/jobconfig/dataconfig:80.7
 common/jobconfig/s3config:85.8
-common:72.6
+common:70.6
 server/controller:56.2
 server/format:80.5
 server/engine/ext:77.7

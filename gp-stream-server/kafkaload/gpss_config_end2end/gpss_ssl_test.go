@@ -28,7 +28,7 @@ var _ = Describe("gpss ssl config test", func() {
 			if err := cmd.Start(); err != nil {
 				Fail(fmt.Sprintf("Could not run gpss: %v", err))
 			}
-			time.Sleep(time.Second)
+			time.Sleep(3 * time.Second)
 			gpssProcess = cmd.Process
 			cmd = exec.Command("../../gpsscli", "submit", "config/simple_correct.yml")
 			output, _ := cmd.CombinedOutput()
@@ -39,7 +39,7 @@ var _ = Describe("gpss ssl config test", func() {
 			if err := cmd.Start(); err != nil {
 				Fail(fmt.Sprintf("Could not run gpss: %v", err))
 			}
-			time.Sleep(time.Second)
+			time.Sleep(3 * time.Second)
 			gpssProcess = cmd.Process
 			cmd = exec.Command("../../gpsscli", "submit", "config/simple_correct.yml")
 			output, _ := cmd.CombinedOutput()

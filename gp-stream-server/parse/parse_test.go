@@ -97,7 +97,7 @@ func TestParseS3(t *testing.T) {
 	assert.Equal(t, "s3_target", output.Table)
 	assert.Equal(t, "public", output.Schema)
 	//Use default value
-	assert.Equal(t, "s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/regress/small17/data0000 config=/home/zhaorui/workspace/6_greenplum/gpdb/gpcloud.conf",
+	assert.Equal(t, "s3://s3.amazonaws.com/s3test2.pivotal.io/regress/small17/data0000 config=/home/zhaorui/workspace/6_greenplum/gpdb/gpcloud.conf",
 		rc.Source.URL)
 	uid := rc.GetConfigKey()
 	assert.NotEmpty(t, uid)
@@ -114,13 +114,13 @@ func TestS3SourceGetSection(t *testing.T) {
 		url string
 		re  string
 	}{
-		{"s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/0000", "default"},
-		{"s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/0000 ", "default"},
-		{"s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/0000 section=", "default"},
-		{"s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/0000 section= ", "default"},
-		{"s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/0000 section=default", "default"},
-		{"s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/0000 section=hello", "hello"},
-		{"s3://s3-us-east-1.amazonaws.com/us-east-1.s3test.pivotal.io/0000 section=hello ", "hello"},
+		{"s3://s3.amazonaws.com/s3test2.pivotal.io/0000", "default"},
+		{"s3://s3.amazonaws.com/s3test2.pivotal.io/0000 ", "default"},
+		{"s3://s3.amazonaws.com/s3test2.pivotal.io/0000 section=", "default"},
+		{"s3://s3.amazonaws.com/s3test2.pivotal.io/0000 section= ", "default"},
+		{"s3://s3.amazonaws.com/s3test2.pivotal.io/0000 section=default", "default"},
+		{"s3://s3.amazonaws.com/s3test2.pivotal.io/0000 section=hello", "hello"},
+		{"s3://s3.amazonaws.com/s3test2.pivotal.io/0000 section=hello ", "hello"},
 	}
 
 	for _, c := range cases {
