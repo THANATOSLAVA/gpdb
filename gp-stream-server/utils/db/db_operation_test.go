@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"math"
 	"os"
 	"os/exec"
@@ -63,11 +64,7 @@ func printDBCloseFailedErr(err error) {
 var _ = Describe("libpq test suite", func() {
 	It("setup", func() {
 		var err error
-		_ = exec.Command("dropdb", "testdb").Run()
-		err = exec.Command("createdb", "testdb").Run()
-		if err != nil {
-			Fail(fmt.Sprintf("Could not create testdb: %v", err))
-		}
+		testutil.RecreateDatabase()
 		conn, err := db.OpenDBConnFromEnv("testdb")
 		if err != nil {
 			Fail(fmt.Sprintf("Could not open testdb: %v", err))
@@ -155,11 +152,7 @@ var _ = Describe("GPDB operation test suite", func() {
 	)
 	BeforeEach(func() {
 		var err error
-		_ = exec.Command("dropdb", "testdb").Run()
-		output, err := exec.Command("createdb", "testdb").CombinedOutput()
-		if err != nil {
-			Fail(fmt.Sprintf("Could not create testdb: %v, %s", err, string(output)))
-		}
+		testutil.RecreateDatabase()
 		testconn, err = db.OpenDBConnFromEnv("testdb")
 		if err != nil {
 			Fail(fmt.Sprintf("Could not connect to testdb: %v", err))

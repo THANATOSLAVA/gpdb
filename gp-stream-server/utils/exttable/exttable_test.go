@@ -3,6 +3,7 @@ package exttable_test
 import (
 	"context"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"math"
 	"net/url"
 	"os/exec"
@@ -338,11 +339,7 @@ var _ = Describe("External table test suite", func() {
 	)
 	BeforeEach(func() {
 		var err error
-		_ = exec.Command("dropdb", "testdb").Run()
-		err = exec.Command("createdb", "testdb").Run()
-		if err != nil {
-			Fail(fmt.Sprintf("Could not create testdb: %v", err))
-		}
+		testutil.RecreateDatabase()
 		testconn, err = OpenDBConnFromEnv("testdb")
 		if err != nil {
 			Fail(fmt.Sprintf("Could not connect to testdb: %v", err))

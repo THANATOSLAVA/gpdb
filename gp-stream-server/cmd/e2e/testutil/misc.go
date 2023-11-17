@@ -28,6 +28,10 @@ import (
 	"golang.org/x/text/transform"
 )
 
+const (
+	retryNum = 6
+)
+
 // GetTestDataPath returns path in testdata directory
 func GetTestDataPath(filename string) string {
 	gpsssrc, ok := os.LookupEnv("GPSS_SRC_PATH")
@@ -73,13 +77,38 @@ func convertConfigForHighLevel(configFile string) (tmpConfigFile string, err err
 	return
 }
 
-// OpenTestDbConnection opens connection to testdb at 127.0.0.1:15432
-func OpenTestDbConnection() db.GPDBConnection {
-	_ = exec.Command("dropdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
-	err := exec.Command("createdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
+func RecreateDatabase() {
+	_ = DropDatabase()
+	err := CreateDatabase()
 	if err != nil {
 		panic(fmt.Sprintf("Could not create testdb: %v", err))
 	}
+}
+func DropDatabase() error {
+	for i := 1; i <= retryNum; i++ {
+		err := exec.Command("dropdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb", "--if-exists").Run()
+		if err == nil {
+			break
+		} else {
+			fmt.Printf("Try dropdb testdb for the %d time(s), error message: %v\n", i, err)
+			if i == retryNum {
+				return fmt.Errorf("Dropdb testdb %d time(s) failed, error message: %v\n", i, err)
+			}
+		}
+	}
+	return nil
+}
+func CreateDatabase() error {
+	err := exec.Command("createdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
+	if err != nil {
+		return fmt.Errorf("could not create testdb: %v", err)
+	}
+	return nil
+}
+
+// OpenTestDbConnection opens connection to testdb at 127.0.0.1:15432
+func OpenTestDbConnection() db.GPDBConnection {
+	RecreateDatabase()
 	conn, err := db.OpenDBConn(context.Background(), db.NewDataSourceName("testdb", "gpadmin", "", "127.0.0.1", 15432))
 	if err != nil {
 		panic(fmt.Sprintf("Could not connect to database testdb: %v", err))

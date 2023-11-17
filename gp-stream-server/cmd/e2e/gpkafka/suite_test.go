@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"io"
 	"os/exec"
 	"path"
@@ -43,11 +44,7 @@ func init() {
 
 var _ = BeforeSuite(func() {
 	var err error
-	_ = exec.Command("dropdb", "-h", "localhost", "-U", "gpadmin", "testdb").Run()
-	err = exec.Command("createdb", "-h", "localhost", "-U", "gpadmin", "testdb").Run()
-	if err != nil {
-		Fail(fmt.Sprintf("Could not create testdb: %v", err))
-	}
+	testutil.RecreateDatabase()
 
 	configFile := getConfigPath("simple_correct.yml")
 	config := tutil.ParseConfigForTest(configFile)

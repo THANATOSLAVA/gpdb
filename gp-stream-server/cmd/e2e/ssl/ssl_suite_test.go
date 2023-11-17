@@ -41,11 +41,7 @@ var _ = BeforeSuite(func() {
 	if !ok {
 		ginkgo.Fail("COORDINATOR_DATA_DIRECTORY is not set")
 	}
-	_ = exec.Command("dropdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
-	err := exec.Command("createdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
-	if err != nil {
-		Fail(fmt.Sprintf("Could not create testdb: %v", err))
-	}
+	testutil.RecreateDatabase()
 
 	cert := path.Join(cdd, "gpfdists/server.crt")
 	key := path.Join(cdd, "gpfdists/server.key")
@@ -58,7 +54,7 @@ var _ = BeforeSuite(func() {
 	cert = "/tmp/ssl_test.crt"
 	key = "/tmp/ssl_test.key"
 	ca = cert
-	err = testhelper.GenerateKeyPair(cert, key)
+	err := testhelper.GenerateKeyPair(cert, key)
 	if err != nil {
 		Fail(fmt.Sprintf("Fail to generate key pair: %v", err))
 	}

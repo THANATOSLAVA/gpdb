@@ -24,11 +24,7 @@ var (
 
 var _ = BeforeSuite(func() {
 	testutil.CreateTopic("test1", 1, "127.0.0.1:9092")
-	_ = exec.Command("dropdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
-	err := exec.Command("createdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb").Run()
-	if err != nil {
-		Fail(fmt.Sprintf("Could not create testdb: %v", err))
-	}
+	testutil.RecreateDatabase()
 
 	testdb = testutil.OpenTestDbConnection()
 })

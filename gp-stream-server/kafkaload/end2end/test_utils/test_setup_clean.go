@@ -3,6 +3,7 @@ package utils
 import (
 	"context"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"net"
 	"os"
 	"os/exec"
@@ -42,12 +43,8 @@ func init() {
 func SetupLogAndUserAndDBAndKillGpss() {
 	gplog.InitializeLogging("gpkafkaload_end2end", "./")
 	killGpss()
-	_ = exec.Command("dropdb", "-h", GpdbHost, "-U", "gpadmin", "testdb").Run()
-	err := exec.Command("createdb", "-h", GpdbHost, "-U", "gpadmin", "testdb").Run()
-	if err != nil {
-		Fail(fmt.Sprintf("Could not create testdb: %v", err))
-	}
-	err = exec.Command(path.Join(ProjectPath, "cmd/e2e/testdata/add_user.bash"), "testdb").Run()
+	testutil.RecreateDatabase()
+	err := exec.Command(path.Join(ProjectPath, "cmd/e2e/testdata/add_user.bash"), "testdb").Run()
 	if err != nil {
 		Fail(fmt.Sprintf("Could not add user for testdb: %v", err))
 	}
