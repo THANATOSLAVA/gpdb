@@ -15,13 +15,22 @@ Assume you install an official 6.21.0 RPM with following command
 sudo yum -y install greenplum-db-6.21.0-rhel7-x86_64.rpm
 ```
 
-### GNU tools
+### GNU tools for Centos 7
 
-Take CentOS 7 as example. Let's install required tools first. you can  skip this step if you have a gcc that support c99 by default.
+Let's install required tools first. You can skip this step if you have a gcc that support c99 by default.
 
 ```bash
 sudo yum install -y centos-release-scl wget git xz-devel patch curl-devel cyrus-sasl-devel rpm-build
 sudo yum install -y devtoolset-7
+```
+
+### GNU tools for Centos 8 & 9
+
+Let's install required tools first. You can skip this step if you have a gcc that support c99 by default.
+
+```bash
+sudo dnf install -y wget git xz-devel patch curl-devel cyrus-sasl-devel rpm-build
+sudo dnf -y groupinstall "Development Tools"
 ```
 
 ### Source code
@@ -59,6 +68,7 @@ Now we have everything to build gpss. The last step is to setup the environment.
 ```bash
 export PATH=/opt/go/bin:/opt/cmake-3.17.3-Linux-x86_64/bin:$PATH
 source /usr/local/greenplum-db/greenplum_path.sh
+# Only for CentOS 7
 scl enable devtoolset-7 bash
 ```
 
