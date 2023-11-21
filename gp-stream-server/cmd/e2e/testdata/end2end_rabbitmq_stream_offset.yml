@@ -34,5 +34,5 @@ RABBITMQ:
         - NAME: stream_offset
           EXPRESSION: (meta->>'offset')::bigint
    PROPERTIES:
-     eof.when.idle: 500
+     eof.when.idle: 2000
      consumer.name: test-offset

@@ -27,7 +27,7 @@ RABBITMQ:
     MAX_ROW: 20
     MINIMAL_INTERVAL: 200
   PROPERTIES:
-    eof.when.idle: 500
+    eof.when.idle: 2000
     use.ssl: true
     ssl_options.servername: "localhost"
     ssl_options.cacertfile: cert/rabbit/ca/cacert.pem

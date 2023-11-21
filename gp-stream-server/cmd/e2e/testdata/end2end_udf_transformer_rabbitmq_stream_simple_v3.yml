@@ -42,7 +42,7 @@ sources:
           escape: '\'
           header: false
       properties:
-        eof.when.idle: 500
+        eof.when.idle: 2000
 option:
   schedule: { }
 
