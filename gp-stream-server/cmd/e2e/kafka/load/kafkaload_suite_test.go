@@ -2723,6 +2723,40 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			table.Entry("execute incorrect prepare task config v2", "end2end_kafka_task_incorrect_prepare.yml"),
 			table.Entry("execute incorrect prepare task config v3", "end2end_kafka_task_incorrect_prepare_v3.yml"),
 		)
+		table.DescribeTable("execute failed task and get progress", func(filename string) {
+			configFile := testutil.GetTestDataPath(filename)
+			ctx, canl := context.WithTimeout(context.Background(), time.Minute)
+			defer canl()
+			// Submit job
+			var flags testutil.Flager = testutil.EmptyFlag()
+			jobname := "PrepareTeardownTaskAndCheckProgress"
+			flags = testutil.WithArgument(flags, configFile)
+			flags = testutil.WithJobName(flags, jobname)
+			flags = testutil.WithForce(flags)
+			_, err := testutil.RunCliSubmit(ctx, flags)
+			Expect(err).To(BeNil())
+			// Progress without running
+			flags = testutil.EmptyFlag()
+			flags = testutil.WithJobName(flags, jobname)
+			_, err = testutil.RunCliProgress(ctx, flags)
+			Expect(err).NotTo(BeNil())
+			// Start job
+			flags = testutil.WithArgument(testutil.EmptyFlag(), jobname)
+			flags = testutil.WithQeof(flags)
+			_, err = testutil.RunCliStart(ctx, flags)
+			Expect(err).To(BeNil())
+			// Progress job again
+			flags = testutil.WithArgument(testutil.EmptyFlag(), jobname)
+			output, err := testutil.RunCliProgress(ctx, flags)
+			Expect(err).To(BeNil())
+			Expect(string(output)).To(ContainSubstring("relation \"not_exist_tbl\" does not exist"))
+			flags = testutil.EmptyFlag()
+			flags = testutil.WithArgument(flags, jobname)
+			_, _ = testutil.RunCliStop(ctx, flags)
+			_, _ = testutil.WaitJob(ctx, jobname)
+		},
+			table.Entry("execute incorrect prepare task config v3", "end2end_kafka_task_incorrect_prepare_v3.yml"),
+		)
 
 		table.DescribeTable("execute teardown task with incorrect statement", func(filename string) {
 			configFile := testutil.GetTestDataPath(filename)

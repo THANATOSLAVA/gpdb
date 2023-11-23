@@ -3,13 +3,13 @@ package kafkaload
 import (
 	"context"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/services"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
@@ -22,6 +22,7 @@ type KafkaProgress struct {
 	hs      *KafkaHistoryStore
 	buf     *recordBuffer
 	plogger gpss.Logger // maybe it will use another output
+	running bool        // initial to be true, set to false after EndProgress()
 }
 
 // NewKafkaProgress returns a new instance of KafkaProgress.
@@ -30,6 +31,7 @@ func NewKafkaProgress(hs *KafkaHistoryStore, plogger gpss.Logger) *KafkaProgress
 		hs:      hs,
 		buf:     newRecordBuffer(),
 		plogger: plogger,
+		running: true,
 	}
 	p.buf.goRun() // init buffer streaming
 	return p
@@ -160,12 +162,19 @@ func (progress *KafkaProgress) RecordProgressForBatch(pm *progressMessage) (err 
 }
 
 func (progress *KafkaProgress) Subscribe(ctx context.Context) (<-chan *BatchProgress, error) {
+	if progress.running == false {
+		// make a fake channel if job is stopped
+		var emptyCh = make(chan *BatchProgress)
+		close(emptyCh)
+		return emptyCh, nil
+	}
 	return progress.buf.subscribe(ctx)
 }
 
 func (progress *KafkaProgress) EndProgress() {
 	progress.buf.close()
 	progress.plogger.CloseLogger()
+	progress.running = false
 }
 
 func (progress *KafkaProgress) Report() {

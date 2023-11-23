@@ -121,6 +121,8 @@ func (s *JobServer) GetProgressStream(ctx context.Context, req *api.GetCurrentPr
 	}
 	job, _ := listResp.GetAll()
 	if isForeignSourceKafkaJob(job) {
+		job.(*kafkaload.KafkaJob).Lock()
+		defer job.(*kafkaload.KafkaJob).Unlock()
 		// only kafka job has this feature
 		return job.(*kafkaload.KafkaJob).Subscribe(ctx)
 	}

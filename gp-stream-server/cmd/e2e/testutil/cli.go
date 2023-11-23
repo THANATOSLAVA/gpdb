@@ -41,17 +41,18 @@ func init() {
 
 // gpsscli subcmd name
 const (
-	cliSubcmdSubmit  = "submit"
-	cliSubcmdStart   = "start"
-	cliSubcmdStatus  = "status"
-	cliSubcmdList    = "list"
-	cliSubcmdStop    = "stop"
-	cliSubcmdRemove  = "remove"
-	cliSubcmdWait    = "wait"
-	cliSubcmdLoad    = "load"
-	cliSubcmdConvert = "convert"
-	cliSubcmdPut     = "put"
-	cliSubcmdDryRun  = "dryrun"
+	cliSubcmdSubmit   = "submit"
+	cliSubcmdStart    = "start"
+	cliSubcmdStatus   = "status"
+	cliSubcmdList     = "list"
+	cliSubcmdStop     = "stop"
+	cliSubcmdRemove   = "remove"
+	cliSubcmdWait     = "wait"
+	cliSubcmdLoad     = "load"
+	cliSubcmdConvert  = "convert"
+	cliSubcmdPut      = "put"
+	cliSubcmdDryRun   = "dryrun"
+	cliSubcmdProgress = "progress"
 )
 
 var (
@@ -333,6 +334,11 @@ func RunCliSubmit(ctx context.Context, flags Flager) (got []byte, err error) {
 	submitFlags := cmd.GetSubmitCmdFlagNames()
 	f := filterFlags(submitFlags, flags.Strings()) // filter flags, use only the subcmd defined, drop others.
 	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdSubmit, f)
+}
+
+// RunCliProgress execute the gpsscli progress command
+func RunCliProgress(ctx context.Context, flags Flager) (got []byte, err error) {
+	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdProgress, flags.Strings())
 }
 
 // RunCliStart execute the gpsscli start command

@@ -288,8 +288,8 @@ func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 
 // Prepare returns error early if possible.
 func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
-	kj.mu.Lock()
-	defer kj.mu.Unlock()
+	kj.Lock()
+	defer kj.Unlock()
 
 	if err = kj.initLogger(); err != nil {
 		return
@@ -568,16 +568,16 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 
 		kj.printFinalStatus(err)
 
-		kj.mu.Lock()
-		defer kj.mu.Unlock()
+		kj.Lock()
+		defer kj.Unlock()
 		kj.clean()
 	}()
 	kj.readerStart(ctx)
 	go func() {
 		// if ctx is done, should return as soon as possible.
 		<-ctx.Done()
-		kj.mu.Lock()
-		defer kj.mu.Unlock()
+		kj.Lock()
+		defer kj.Unlock()
 		kj.readerClose(false)
 		atomic.StoreUint32(isCtxDone, 1)
 	}()
@@ -764,6 +764,12 @@ func (kj *KafkaJob) Subscribe(ctx context.Context) (stream <-chan *BatchProgress
 	}
 	stream, err = kj.progress.Subscribe(ctx)
 	return
+}
+func (kj *KafkaJob) Lock() {
+	kj.mu.Lock()
+}
+func (kj *KafkaJob) Unlock() {
+	kj.mu.Unlock()
 }
 
 func (kj *KafkaJob) closeReaderAndDB() {
