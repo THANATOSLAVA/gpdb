@@ -61,6 +61,20 @@ func (mr *MockSourceReaderMockRecorder) Commit() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Commit", reflect.TypeOf((*MockSourceReader)(nil).Commit))
 }
 
+// Err mocks base method.
+func (m *MockSourceReader) Err() error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Err")
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Err indicates an expected call of Err.
+func (mr *MockSourceReaderMockRecorder) Err() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Err", reflect.TypeOf((*MockSourceReader)(nil).Err))
+}
+
 // LinkDownstream mocks base method.
 func (m *MockSourceReader) LinkDownstream(arg0 flow.PutFlow) {
 	m.ctrl.T.Helper()

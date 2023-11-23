@@ -61,11 +61,17 @@ func (reader *QueueSourceReader) Commit() error {
 }
 
 func (reader *QueueSourceReader) run(ctx context.Context) {
-	pool := format.NewFPool()
-	metaBuffer := &bytes.Buffer{}
-	eofWhenIdleInMillis := reader.eofWhenIdleInMillis
+	var (
+		err                 error
+		pool                = format.NewFPool()
+		metaBuffer          = &bytes.Buffer{}
+		eofWhenIdleInMillis = reader.eofWhenIdleInMillis
+	)
 	idleTimeout := time.NewTimer(time.Duration(eofWhenIdleInMillis) * time.Millisecond)
 	defer func() {
+		if err != nil {
+			reader.setErr(err)
+		}
 		idleTimeout.Stop()
 		reader.downstream.Close()
 	}()
@@ -120,7 +126,7 @@ func (reader *QueueSourceReader) run(ctx context.Context) {
 				if transformStatus == transformer.TransformStatusAccept {
 					data = transformContext.GetOutput()
 				} else if transformStatus == transformer.TransformStatusError {
-					err := transformContext.GetError()
+					err = transformContext.GetError()
 					reader.Infof("queue source reader stopped because transformer error:%v", err)
 					return
 				} else {
@@ -130,7 +136,8 @@ func (reader *QueueSourceReader) run(ctx context.Context) {
 				}
 			}
 
-			formatData, err := reader.formatter.FormatData(pool, nil, data, metadata, string(metadata))
+			var formatData *format.FData
+			formatData, err = reader.formatter.FormatData(pool, nil, data, metadata, string(metadata))
 			if err != nil {
 				reader.Errorf("error format data for queue:%s,error:%v", reader.queue, err)
 				return

@@ -3,13 +3,14 @@ package common
 import (
 	"bytes"
 	"context"
+	"io"
+	"sync"
+
 	"github.com/pivotal/gp-stream-server/server/engine/executor"
 	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/codec/csv"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/flow"
-	"io"
-	"sync"
 )
 
 var _ SourceReader = (*GPDBSourceReader)(nil)
@@ -25,6 +26,19 @@ type GPDBSourceReader struct {
 	conn       db.GPDBConnection
 	executor   executor.Executor
 	columns    []db.ColumnType
+	err        error
+}
+
+func (reader *GPDBSourceReader) Err() error {
+	reader.mu.RLock()
+	defer reader.mu.RUnlock()
+	return reader.err
+}
+
+func (reader *GPDBSourceReader) setErr(err error) {
+	reader.mu.Lock()
+	defer reader.mu.Unlock()
+	reader.err = err
 }
 
 func (reader *GPDBSourceReader) Put(ctx context.Context, data flow.FlowData) int64 {
@@ -69,6 +83,7 @@ func (reader *GPDBSourceReader) Start(ctx context.Context) error {
 	go func() {
 		if _, err := reader.executor.Exec(reader.conn); err != nil {
 			reader.Errorf("execute executor in GPDBSourceReader error,err:%v", err)
+			reader.setErr(err)
 		} else {
 			reader.Infof("execute executor in GPDBSourceReader successfully")
 		}

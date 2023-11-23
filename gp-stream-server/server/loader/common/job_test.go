@@ -4,6 +4,9 @@ import (
 	"context"
 	"database/sql/driver"
 	"errors"
+	"os"
+	"time"
+
 	"github.com/blang/semver"
 	"github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo"
@@ -18,8 +21,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pivotal/gp-stream-server/version"
-	"os"
-	"time"
 )
 
 var _ = Describe("job test", func() {
@@ -157,6 +158,7 @@ var _ = Describe("job test", func() {
 		delegatedJob := mock.NewMockForeignSourceJob(mockCtrl)
 		databaseConnection := mock.NewMockGPDBConnection(mockCtrl)
 		sourceReader := mock.NewMockSourceReader(mockCtrl)
+		sourceReader.EXPECT().Err().Return(nil)
 
 		databaseConnection.EXPECT().GetGPDBVersion().Return(&semver.Version{
 			Major: 6,

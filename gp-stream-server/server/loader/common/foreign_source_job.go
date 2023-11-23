@@ -3,6 +3,10 @@ package common
 import (
 	"context"
 	"fmt"
+	"sync"
+	"sync/atomic"
+	"time"
+
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
@@ -19,9 +23,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"google.golang.org/grpc"
-	"sync"
-	"sync/atomic"
-	"time"
 )
 
 var _ gpss.Job = (*ForeignSourceGreenplumTargetJob)(nil)
@@ -299,6 +300,10 @@ func (job *ForeignSourceGreenplumTargetJob) Do(ctx context.Context) (err error) 
 	if rejected, err = job.loadEngine.GetRejected(startTime, endTime); err != nil {
 		job.Infof("total rejected:%d", rejected)
 		return
+	}
+	// check if there's error during reader running
+	if readerErr := job.sourceReader.Err(); readerErr != nil {
+		err = readerErr
 	}
 	return
 }

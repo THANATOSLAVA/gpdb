@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"sync/atomic"
+	"time"
+
 	"github.com/greenplum-db/gp-stream-server-plugin/transformer"
 	"github.com/pivotal/gp-stream-server/plugin"
 	"github.com/pivotal/gp-stream-server/server/format"
@@ -11,8 +14,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/amqp"
 	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/stream"
-	"sync/atomic"
-	"time"
 )
 
 var _ common.SourceReader = (*StreamSourceReader)(nil)
@@ -65,6 +66,12 @@ func (reader *StreamSourceReader) Start(ctx context.Context) (err error) {
 // handleMessage handles a received message
 func (reader *StreamSourceReader) handleMessage(ctx context.Context, lastReceivedTimestamp *int64, pool *format.FPool,
 	metaBuffer *bytes.Buffer, consumerContext stream.ConsumerContext, d *amqp.Message) {
+	var err error
+	defer func() {
+		if err != nil {
+			reader.setErr(err)
+		}
+	}()
 	offset := consumerContext.Consumer.GetOffset()
 	// update the latest timestamp once we receive a new message
 	atomic.StoreInt64(lastReceivedTimestamp, time.Now().UnixMilli())
@@ -86,7 +93,7 @@ func (reader *StreamSourceReader) handleMessage(ctx context.Context, lastReceive
 		if transformStatus == transformer.TransformStatusAccept {
 			data = transformContext.GetOutput()
 		} else if transformStatus == transformer.TransformStatusError {
-			err := transformContext.GetError()
+			err = transformContext.GetError()
 			reader.Infof("stream source reader stopped because transformer error:%v", err)
 			reader.downstream.Close()
 			return

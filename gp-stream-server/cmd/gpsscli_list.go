@@ -73,8 +73,8 @@ var listCmd = &cobra.Command{
 				host = db.Host
 				port = db.Port
 				database = db.Database
-				schema = db.GetFirstSchema()
 				if tables := db.GetTables(); len(tables) > 0 {
+					schema = db.GetFirstSchema()
 					table = tables[0].GetTableName()
 				}
 			}

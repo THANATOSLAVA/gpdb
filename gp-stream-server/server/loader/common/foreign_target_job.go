@@ -3,6 +3,10 @@ package common
 import (
 	"context"
 	"fmt"
+	"sync"
+	"sync/atomic"
+	"time"
+
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
@@ -17,9 +21,6 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"google.golang.org/grpc"
-	"sync"
-	"sync/atomic"
-	"time"
 )
 
 type ForeignTargetJob interface {
@@ -200,6 +201,10 @@ func (job *GreenplumSourceForeignTargetJob) Do(ctx context.Context) (err error) 
 			job.Debugf("Data loading of job %s finished", job.info.Name)
 			break
 		}
+	}
+	// check if there's error during reader running
+	if readerErr := job.sourceReader.Err(); readerErr != nil {
+		err = readerErr
 	}
 	job.Infof("Job finished: %s, total rows:%d", job.info.Name, totalRows)
 	return

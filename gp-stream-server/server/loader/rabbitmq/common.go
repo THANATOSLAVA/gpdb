@@ -151,12 +151,27 @@ type RabbitMQBaseReader struct {
 	// the property can be set via property: eof.when.idle
 	eofWhenIdleInMillis int64
 
+	// err is the error encountered during running
+	err error
+
 	transformer           plugin.Transformer
 	transformerProperties map[string]string
 }
 
 func (reader *RabbitMQBaseReader) LinkDownstream(downstream flow.PutFlow) {
 	reader.downstream = downstream
+}
+
+func (reader *RabbitMQBaseReader) Err() error {
+	reader.mu.Lock()
+	defer reader.mu.Unlock()
+	return reader.err
+}
+
+func (reader *RabbitMQBaseReader) setErr(err error) {
+	reader.mu.Lock()
+	defer reader.mu.Unlock()
+	reader.err = err
 }
 
 // getConsumerName return consumer name used for stream client

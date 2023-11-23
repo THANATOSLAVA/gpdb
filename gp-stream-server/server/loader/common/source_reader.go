@@ -2,6 +2,7 @@ package common
 
 import (
 	"context"
+
 	"github.com/pivotal/gp-stream-server/utils/flow"
 )
 
@@ -30,4 +31,7 @@ type SourceReader interface {
 	// 	for rabbitmq stream, it amounts to store offset
 	// The source reader should maintain the latest success cursors in memory and when Commit is called, it flushes them to the source
 	Commit() error
+
+	// Err returns the error encountered during running
+	Err() error
 }
