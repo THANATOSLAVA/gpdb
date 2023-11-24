@@ -765,9 +765,11 @@ func (kj *KafkaJob) Subscribe(ctx context.Context) (stream <-chan *BatchProgress
 	stream, err = kj.progress.Subscribe(ctx)
 	return
 }
+
 func (kj *KafkaJob) Lock() {
 	kj.mu.Lock()
 }
+
 func (kj *KafkaJob) Unlock() {
 	kj.mu.Unlock()
 }

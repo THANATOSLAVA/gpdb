@@ -137,6 +137,10 @@ var _ = Describe("gpkafka load", func() {
 			canl()
 			_ = cmd.Wait()
 
+			// In repeatable testings, we found that the connection created by gpkafka could not be freed immediately.
+			// So, we wait for it, normally not longer that 1 second is enough, we set to 2 second for safety.
+			time.Sleep(2 * time.Second)
+
 			//resume job
 			secondNumLines := 1
 			for _, partition := range partitions {

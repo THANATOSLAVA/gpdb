@@ -8,10 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/pivotal/gp-stream-server/services"
-
 	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pivotal/gp-stream-server/version"

@@ -84,6 +84,18 @@ func RecreateDatabase() {
 		panic(fmt.Sprintf("Could not create testdb: %v", err))
 	}
 }
+
+func queryActivity() string {
+	sqls := fmt.Sprintf("SELECT * from pg_stat_activity")
+	cmd := exec.Command("psql", "-h", "127.0.0.1", "-U", "gpadmin", "testdb", "-c", fmt.Sprintf("%s", sqls))
+	rows, err := cmd.CombinedOutput()
+	if err != nil {
+		return err.Error()
+	} else {
+		return string(rows)
+	}
+}
+
 func DropDatabase() error {
 	for i := 1; i <= retryNum; i++ {
 		err := exec.Command("dropdb", "-h", "127.0.0.1", "-U", "gpadmin", "testdb", "--if-exists").Run()
@@ -91,6 +103,7 @@ func DropDatabase() error {
 			break
 		} else {
 			fmt.Printf("Try dropdb testdb for the %d time(s), error message: %v\n", i, err)
+			fmt.Printf("Active connections are:\n%s", queryActivity())
 			if i == retryNum {
 				return fmt.Errorf("Dropdb testdb %d time(s) failed, error message: %v\n", i, err)
 			}
