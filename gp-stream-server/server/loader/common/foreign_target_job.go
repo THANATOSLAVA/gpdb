@@ -322,7 +322,7 @@ func (job *GreenplumSourceForeignTargetJob) addTotalRejectedRows(rows int64) {
 // 3.install extension to database
 func (job *GreenplumSourceForeignTargetJob) initDatabaseConnection(ctx context.Context) (err error) {
 	config := job.foreignTargetJob.GetDatabaseConnectionConfig()
-	dsn := db.NewDataSourceName(config.Database, config.User, config.Password, config.Host, config.Port)
+	dsn := db.NewDataSourceName(config.Database, config.User, config.Password, config.Host, config.Port, job.GetInfo().Name)
 	databaseClientCerts := job.serverConfig.GetDatabaseClientSSLConfig()
 	if databaseClientCerts != nil {
 		dsn.CustomSSLCerts(databaseClientCerts.CertFile, databaseClientCerts.KeyFile, databaseClientCerts.CAFile)

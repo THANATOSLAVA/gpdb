@@ -3,7 +3,6 @@ package end2end_test
 import (
 	"context"
 	"fmt"
-	"google.golang.org/grpc/credentials/insecure"
 	"net"
 	"os"
 	"os/exec"
@@ -11,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"google.golang.org/grpc/credentials/insecure"
 
 	//nolint:staticcheck
 	"github.com/golang/protobuf/proto"
@@ -652,7 +653,7 @@ func SetUp() {
 		Fail(fmt.Sprintf("Could not set protobuf: %v", output))
 	}
 
-	TestdbConn, err = db.OpenDBConn(context.Background(), db.NewDataSourceName(testdb, pguser, "", pghost, pgport))
+	TestdbConn, err = db.OpenDBConn(context.Background(), db.NewDataSourceName(testdb, pguser, "", pghost, pgport, "end2end_suite"))
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
 	}

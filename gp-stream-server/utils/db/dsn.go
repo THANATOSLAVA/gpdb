@@ -2,11 +2,12 @@ package db
 
 import (
 	"fmt"
-	"github.com/jmoiron/sqlx"
 	"os"
 	"reflect"
 	"strconv"
 	"strings"
+
+	"github.com/jmoiron/sqlx"
 )
 
 // DataSourceName (dsn) is a string that has an associated data structure used to describe a connection to a data source
@@ -22,9 +23,10 @@ type DataSourceName struct {
 	sslKeyFile          string `driver-property:"sslkey"`
 	sslCAFile           string `driver-property:"sslrootcert"`
 	kerberosServiceName string `driver-property:"krbsrvname"`
+	applicationName     string `driver-property:"application_name"`
 }
 
-func NewDataSourceName(dbname, username, password, host string, port int) *DataSourceName {
+func NewDataSourceName(dbname, username, password, host string, port int, applicationName string) *DataSourceName {
 	kerberosServiceName, ok := os.LookupEnv("PGKRBSRVNAME")
 	if !ok {
 		kerberosServiceName = "postgres"
@@ -35,6 +37,7 @@ func NewDataSourceName(dbname, username, password, host string, port int) *DataS
 		password:            password,
 		host:                host,
 		kerberosServiceName: kerberosServiceName,
+		applicationName:     applicationName,
 	}
 	if port > 0 {
 		dsn.port = strconv.Itoa(port)

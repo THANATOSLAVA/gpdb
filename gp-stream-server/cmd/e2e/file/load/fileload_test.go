@@ -28,6 +28,14 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
+// Check that an application name in pg_stat_activity exists matching to the expected name
+func checkApplicationName(expectedAppName string) {
+	result := make([]int, 0)
+	err := testdb.Select(&result, "SELECT count(*) FROM pg_stat_activity WHERE application_name=$1", expectedAppName)
+	Expect(err).To(BeNil())
+	Expect(result).NotTo(Equal(0))
+}
+
 var _ = Describe("kafkloader end to end integration tests", func() {
 	Describe("file load failed", func() {
 		It("wrong database credential, start command fail", func() {
@@ -103,6 +111,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			err = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(err).To(BeNil())
 			Expect(result[0]).To(Equal(numLines))
+			checkApplicationName("simple_correct_file")
 		})
 
 		It("load 1000 lines GBK-encoded data from file into database", func() {

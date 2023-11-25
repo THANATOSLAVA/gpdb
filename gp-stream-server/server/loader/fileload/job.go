@@ -3,10 +3,11 @@ package fileload
 import (
 	"context"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/services"
-	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"path/filepath"
 	"sync"
+
+	"github.com/pivotal/gp-stream-server/services"
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 
 	"google.golang.org/grpc"
 
@@ -620,7 +621,7 @@ func (fj *FileJob) addTotalRejectedRows(rows int64) {
 
 func (fj *FileJob) openDBConn(ctx context.Context) (db.GPDBConnection, error) {
 	config := fj.config
-	dsn := db.NewDataSourceName(config.DBConnection.Database, config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
+	dsn := db.NewDataSourceName(config.DBConnection.Database, config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port, fj.getName())
 	databaseClientCerts := fj.serverConfig.GetDatabaseClientSSLConfig()
 	if databaseClientCerts != nil {
 		dsn.CustomSSLCerts(databaseClientCerts.CertFile, databaseClientCerts.KeyFile, databaseClientCerts.CAFile)

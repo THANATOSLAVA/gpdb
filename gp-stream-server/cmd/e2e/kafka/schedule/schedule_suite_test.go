@@ -31,6 +31,14 @@ func TestLoad(t *testing.T) {
 	RunSpecs(t, "Load Suite")
 }
 
+// Check that an application name in pg_stat_activity exists matching to the expected name
+func checkApplicationName(expectedAppName string) {
+	result := make([]int, 0)
+	err := testdb.Select(&result, "SELECT count(*) FROM pg_stat_activity WHERE application_name=$1", expectedAppName)
+	Expect(err).To(BeNil())
+	Expect(result).NotTo(Equal(0))
+}
+
 const gpformatterUDF = `CREATE OR REPLACE FUNCTION formatter_in() RETURNS record
 AS '$libdir/gpformatter.so', 'formatter_import'
 LANGUAGE C STABLE;`
@@ -115,6 +123,7 @@ var _ = Describe("kafka schedule end to end integration tests", func() {
 			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
 			_, err = testutil.RunCliStart(context.Background(), flags)
 			Expect(err).To(BeNil())
+			checkApplicationName(id)
 			time.Sleep(time.Second * 5)
 			cmdarg := testutil.WithArgument(testutil.EmptyFlag(), "--all")
 			got, err := testutil.RunCliList(context.Background(), cmdarg)

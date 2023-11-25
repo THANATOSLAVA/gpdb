@@ -55,7 +55,7 @@ func SetupDBconn(config *kafkaconfig.ForeignSourceJobConfig) {
 	var err error
 	dsn := db.NewDataSourceName("testdb",
 		config.DBConnection.User, config.DBConnection.Password,
-		config.DBConnection.Host, config.DBConnection.Port)
+		config.DBConnection.Host, config.DBConnection.Port, "kafkaload_end2end")
 	TestdbConn, err = db.OpenDBConn(context.Background(), dsn)
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v", err))
@@ -89,7 +89,7 @@ func SetUp() {
 
 // CreateGpssExtension creates gpss extension.
 func CreateGpssExtension(config *kafkaconfig.ForeignSourceJobConfig) {
-	dsn := db.NewDataSourceName("testdb", config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
+	dsn := db.NewDataSourceName("testdb", config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port, "kafkaload_end2end")
 	extdbConn, err := db.OpenDBConn(context.Background(), dsn)
 	if err != nil {
 		Fail(fmt.Sprintf("Could not connect to database testdb: %v for extension", err))

@@ -4,10 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	gpss "github.com/pivotal/gp-stream-server"
-	"github.com/pivotal/gp-stream-server/common"
 	"sync"
 	"time"
+
+	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/common"
 
 	"github.com/pivotal/gp-stream-server/utils/db"
 )
@@ -39,7 +40,7 @@ func (s *defaultManager) NewSession(dbname, username, password, host string, por
 	}
 
 	gpss.Glogger.Infof("session:%s initializing...", id)
-	dsn := db.NewDataSourceName(dbname, username, password, host, port)
+	dsn := db.NewDataSourceName(dbname, username, password, host, port, id)
 	if sslConfig != nil {
 		gpss.Glogger.Infof("session:%s custom ssl config for db connection", id)
 		dsn.CustomSSLCerts(sslConfig.CertFile, sslConfig.KeyFile, sslConfig.CAFile)

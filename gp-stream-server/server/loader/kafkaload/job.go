@@ -746,7 +746,7 @@ func newJobOffsetOptions(typ int, value string) (opt *jobOffsetOptions, err erro
 
 func (kj *KafkaJob) setupDBConn(ctx context.Context) (conn db.GPDBConnection, err error) {
 	defer func() { err = util.ErrWrap(err, "setupDBConn failed to connect to database") }()
-	dsn := db.NewDataSourceName(kj.config.DBConnection.Database, kj.config.DBConnection.User, kj.config.DBConnection.Password, kj.config.DBConnection.Host, kj.config.DBConnection.Port)
+	dsn := db.NewDataSourceName(kj.config.DBConnection.Database, kj.config.DBConnection.User, kj.config.DBConnection.Password, kj.config.DBConnection.Host, kj.config.DBConnection.Port, kj.getName())
 	databaseClientCerts := kj.serverConfig.GetDatabaseClientSSLConfig()
 	if databaseClientCerts != nil {
 		dsn.CustomSSLCerts(databaseClientCerts.CertFile, databaseClientCerts.KeyFile, databaseClientCerts.CAFile)

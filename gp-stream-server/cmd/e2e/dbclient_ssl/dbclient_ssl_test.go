@@ -2,14 +2,15 @@ package dbclient_ssl_test
 
 import (
 	"context"
+	"os"
+	"os/exec"
+	"time"
+
 	. "github.com/onsi/ginkgo"
 	"github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/utils/db"
-	"os"
-	"os/exec"
-	"time"
 )
 
 var (
@@ -42,7 +43,7 @@ var _ = Describe("database client <--ssl--> pgbouncer end to end tests", func() 
 		err = testutil.WaitForAddress(pgbouncerStartCtx, "127.0.0.1:15433")
 		Expect(err).To(BeNil())
 
-		dsn := db.NewDataSourceName("testdb", "gpadmin", "password", "127.0.0.1", 15433)
+		dsn := db.NewDataSourceName("testdb", "gpadmin", "password", "127.0.0.1", 15433, "ssl_test_correct")
 		_, err = db.OpenDBConn(context.Background(), dsn)
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(Or(HavePrefix("remote error: tls"), ContainSubstring("rsa: verification error")))
@@ -75,7 +76,7 @@ var _ = Describe("database client <--ssl--> pgbouncer end to end tests", func() 
 		err = testutil.WaitForAddress(pgbouncerStartCtx, "127.0.0.1:15433")
 		Expect(err).To(BeNil())
 
-		dsn := db.NewDataSourceName("testdb", "gpadmin", "password", "127.0.0.1", 15433)
+		dsn := db.NewDataSourceName("testdb", "gpadmin", "password", "127.0.0.1", 15433, "ssl_test_incorrect")
 		cert := "/tmp/pgbouncer/incorrect-certs/client.pem"
 		key := "/tmp/pgbouncer/incorrect-certs/client.key"
 		ca := "/tmp/pgbouncer/incorrect-certs/ca.pem"

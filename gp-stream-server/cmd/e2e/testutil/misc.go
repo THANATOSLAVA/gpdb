@@ -122,7 +122,7 @@ func CreateDatabase() error {
 // OpenTestDbConnection opens connection to testdb at 127.0.0.1:15432
 func OpenTestDbConnection() db.GPDBConnection {
 	RecreateDatabase()
-	conn, err := db.OpenDBConn(context.Background(), db.NewDataSourceName("testdb", "gpadmin", "", "127.0.0.1", 15432))
+	conn, err := db.OpenDBConn(context.Background(), db.NewDataSourceName("testdb", "gpadmin", "", "127.0.0.1", 15432, "testdb"))
 	if err != nil {
 		panic(fmt.Sprintf("Could not connect to database testdb: %v", err))
 	}

@@ -3,8 +3,9 @@ package s3load
 import (
 	"context"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/services"
 	"sync"
+
+	"github.com/pivotal/gp-stream-server/services"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
@@ -627,7 +628,7 @@ func (fj *S3Job) addTotalRejectedRows(rows int64) {
 
 func (fj *S3Job) openDBConn(ctx context.Context) (db.GPDBConnection, error) {
 	config := fj.config
-	dsn := db.NewDataSourceName(config.DBConnection.Database, config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port)
+	dsn := db.NewDataSourceName(config.DBConnection.Database, config.DBConnection.User, config.DBConnection.Password, config.DBConnection.Host, config.DBConnection.Port, fj.getName())
 	databaseClientCerts := fj.serverConfig.GetDatabaseClientSSLConfig()
 	if databaseClientCerts != nil {
 		dsn.CustomSSLCerts(databaseClientCerts.CertFile, databaseClientCerts.KeyFile, databaseClientCerts.CAFile)
