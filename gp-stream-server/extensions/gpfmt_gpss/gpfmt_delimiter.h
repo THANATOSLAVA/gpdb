@@ -25,6 +25,7 @@ typedef struct {
       so we need remember the pos of next line in header's length next time.
     */
     uint32_t            current_pos;
+    bool                length_validated; // If the header length is already validated, remember to not validate it again.
     int                 nColumns;
     DelimitedSituation  situation;
 

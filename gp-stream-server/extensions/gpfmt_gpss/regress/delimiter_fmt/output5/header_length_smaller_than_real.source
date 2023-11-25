@@ -1,0 +1,91 @@
+set datestyle = 'ISO, DMY';
+--
+-- the length field in header is smaller than the real length of block
+--
+DROP EXTERNAL TABLE IF EXISTS header_length_underflow;
+NOTICE:  table "header_length_underflow" does not exist, skipping
+CREATE READABLE EXTERNAL TABLE header_length_underflow(
+ d1 bool, d2 float8, d3 date, d4 char(5))
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/header_length_smaller_than_real.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter="//");
+\d header_length_underflow
+External table "public.header_length_underflow"
+ Column |       Type       | Modifiers 
+--------+------------------+-----------
+ d1     | boolean          | 
+ d2     | double precision | 
+ d3     | date             | 
+ d4     | character(5)     | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter '//' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/header_length_smaller_than_real.tbl
+Execute on: all segments
+
+SELECT * FROM header_length_underflow;
+ERROR:  Not a valid delimiter message  (seg0 slice1 127.0.0.1:7000 pid=19683)
+CONTEXT:  External table header_length_underflow
+--
+-- multi line without quote
+-- the length field in header is smaller than the real length of block
+--
+DROP EXTERNAL TABLE IF EXISTS header_length_underflow;
+CREATE READABLE EXTERNAL TABLE header_length_underflow(
+ d1 bool, d2 float8, d3 date, d4 char(10))
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/without_quote_header_length_smaller_than_real.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*");
+\d header_length_underflow
+External table "public.header_length_underflow"
+ Column |       Type       | Modifiers 
+--------+------------------+-----------
+ d1     | boolean          | 
+ d2     | double precision | 
+ d3     | date             | 
+ d4     | character(10)    | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/without_quote_header_length_smaller_than_real.tbl
+Execute on: all segments
+
+SELECT * FROM header_length_underflow;
+ERROR:  Not a valid delimiter message  (seg0 slice1 127.0.0.1:7000 pid=19683)
+CONTEXT:  External table header_length_underflow
+--
+-- multi line with quote
+-- the length field in header is smaller than the real length of block
+--
+DROP EXTERNAL TABLE IF EXISTS header_length_underflow;
+CREATE READABLE EXTERNAL TABLE header_length_underflow(
+ d1 bool, d2 float8, d3 date, d4 char(10))
+LOCATION (
+  'file://@hostname@@abs_srcdir@/data/with_quote_header_length_smaller_than_real.tbl'
+)
+FORMAT 'CUSTOM' (formatter='delimited_in', delimiter=";", eol_prefix="*", quote="&", escape="|");
+\d header_length_underflow
+External table "public.header_length_underflow"
+ Column |       Type       | Modifiers 
+--------+------------------+-----------
+ d1     | boolean          | 
+ d2     | double precision | 
+ d3     | date             | 
+ d4     | character(10)    | 
+Type: readable
+Encoding: UTF8
+Format type: custom
+Format options: formatter 'delimited_in' delimiter ';' eol_prefix '*' quote '&' escape '|' 
+External options: {}
+External location: file://@hostname@@abs_srcdir@/data/with_quote_header_length_smaller_than_real.tbl
+Execute on: all segments
+
+SELECT * FROM header_length_underflow;
+ERROR:  unpack_delimited: missing quote in row head or tail  (seg0 slice1 127.0.0.1:7000 pid=19683)
+CONTEXT:  External table header_length_underflow

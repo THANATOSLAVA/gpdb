@@ -173,6 +173,7 @@ new_format_delimiter_state(FunctionCallInfo fcinfo)
     fmt_state->nColumns = nColumns;
     fmt_state->length = 0;
     fmt_state->current_pos = 0;
+    fmt_state->length_validated = false;
 
     fmt_state->external_encoding = FORMATTER_GET_EXTENCODING(fcinfo);
     fmt_state->enc_conversion_proc = ((FormatterData*) fcinfo->context)->fmt_conversion_proc;
@@ -318,6 +319,7 @@ void refresh_current_pos(int whole_line_len, format_delimiter_state *myData)
     if(myData->current_pos >= myData->length)//if we consume all the data to the header, reset the progress indicator
     {
         myData->current_pos = myData->length = 0;
+        myData->length_validated = false;
     }
 }
 
@@ -473,10 +475,54 @@ delimited_import(PG_FUNCTION_ARGS)
             ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Not a valid delimiter message")));
         }
         data_cur += sizeof(delimiter_header);
-
         FORMATTER_SET_DATACURSOR(fcinfo, data_cur);
+
         myData->length = header->length;
+        myData->length_validated = false;
         myData->current_pos = 0;
+    }
+
+    if (!myData->length_validated)
+    {
+        int next_header_pos = data_cur + (myData->length - myData->current_pos);
+        bool detected_invalid = false;
+
+        if (next_header_pos <= data_len)
+        {
+            bool data_not_enough = data_len - next_header_pos < sizeof(delimiter_header);
+
+            // If data not enough and we have not seen EOF, we request more data
+            if (data_not_enough && !FORMATTER_GET_SAW_EOF(fcinfo))
+            {
+                // If a new header was read, we need to reset the data cursor and myData, before returning for more.
+                if (need_read_header)
+                {
+                    FORMATTER_SET_DATACURSOR(fcinfo, data_cur - sizeof(delimiter_header));
+                    myData->length = 0;
+                }
+                MemoryContextSwitchTo(oldcontext);
+                FORMATTER_RETURN_NOTIFICATION(fcinfo, FMT_NEED_MORE_DATA);
+            }
+
+            bool complete_file = data_len - next_header_pos == 0 && FORMATTER_GET_SAW_EOF(fcinfo);
+            delimiter_header *next_header = (delimiter_header *)(data_buf + next_header_pos);
+
+            // If complete file is detected, we don't need to check the next header
+            // Otherwise, we check if there is enough data and if the next header is valid
+            detected_invalid = !complete_file && (data_not_enough || next_header->magic != (uint16_t)DELIMITER_MESSAGE_HEADER_MAGIC);
+
+            myData->length_validated = !detected_invalid;
+        }
+        else
+        {
+            // If next header is not in the buffer, and we have not seen EOF, we will validate on the next iteration
+            detected_invalid = FORMATTER_GET_SAW_EOF(fcinfo);
+        }
+
+        if (detected_invalid)
+        {
+            ereport(ERROR, (errcode(ERRCODE_DATA_CORRUPTED), errmsg("Invalid header length")));
+        }
     }
 
     char* line_border = NULL;
@@ -486,7 +532,7 @@ delimited_import(PG_FUNCTION_ARGS)
     {
         //we have all data in buffer so we assume the left data is the last line
         if(data_len - data_cur >= myData->length - myData->current_pos)
-        {      
+        {
             line_border = data_buf + data_cur + myData->length - myData->current_pos;
             last_line = true;
         }

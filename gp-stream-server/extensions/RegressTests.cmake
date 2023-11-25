@@ -122,7 +122,9 @@ list(APPEND delimiter_regress_TARGETS
     bad_rows
     huge_data
     without_quote
-    with_quote)
+    with_quote
+    header_length_smaller_than_real
+    header_length_bigger_than_real)
 set(delimiter_regress_DIR gpfmt_gpss/regress/delimiter_fmt)
 RegressTarget_Add(installcheck_delimiter_fmt
     REGRESS ${delimiter_regress_TARGETS}
