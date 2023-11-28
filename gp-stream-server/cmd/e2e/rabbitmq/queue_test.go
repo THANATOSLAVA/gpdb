@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	amqp "github.com/rabbitmq/amqp091-go"
+	"io/ioutil"
+	"os"
 	"time"
 
 	. "github.com/onsi/ginkgo"
@@ -62,6 +64,44 @@ var _ = Describe("QueueTest", func() {
 		result := make([]int, 0)
 		_ = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", table))
 		Expect(result[0]).To(Equal(count))
+	})
+
+	It("simple rabbitmq queue test with ALERT", func() {
+		f, err := os.Create("/home/gpadmin/alert_test.sh")
+		Expect(err).To(BeNil())
+		str := `#! /bin/bash
+echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpadmin/output.txt`
+		_, err = f.WriteString(str)
+		Expect(err).To(BeNil())
+		err = f.Chmod(0777)
+		Expect(err).To(BeNil())
+		err = f.Close()
+		Expect(err).To(BeNil())
+
+		count := 100
+		err = testutil.RabbitMQProduceCSVToQueue(amqpConnection, queue, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_queue_simple_correct_csv_alert.yml")
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		Expect(err).To(BeNil(), string(output))
+
+		result := make([]int, 0)
+		_ = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", table))
+		Expect(result[0]).To(Equal(count))
+
+		time.Sleep(5 * time.Second)
+		content, err := ioutil.ReadFile("/home/gpadmin/output.txt")
+		if err != nil {
+			fmt.Println(err)
+		}
+		strContent := string(content)
+		Expect(string(strContent)).To(ContainSubstring(("becomes JobStatusSuccess because job finish successfully")))
+
+		err = os.Remove("/home/gpadmin/alert_test.sh")
+		Expect(err).To(BeNil())
+		err = os.Remove("/home/gpadmin/output.txt")
+		Expect(err).To(BeNil())
 	})
 
 	It("simple rabbitmq queue test with SSL", func() {

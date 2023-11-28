@@ -26,3 +26,6 @@ KAFKA:
    PROPERTIES:
       api.version.request: false
       broker.version.fallback: 0.8.2.1
+ALERT:
+   COMMAND: "/tmp/alert.sh"
+   WORKDIR: "/home/gpadmin/"

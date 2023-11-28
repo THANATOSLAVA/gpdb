@@ -46,3 +46,6 @@ RABBITMQ:
       MAX_ROW: 1000
       MINIMAL_INTERVAL: 200
       CONSISTENCY: at-most
+ALERT:
+   COMMAND: "/tmp/alert.sh"
+   WORKDIR: "/home/gpadmin/"

@@ -43,6 +43,9 @@ var _ = Describe("config test v2", func() {
 		//check schedule default config
 		Expect(config.Schedule.MaxRetries).To(Equal(0))
 		Expect(config.Schedule.RetryInterval).To(Equal(""))
+
+		Expect(config.Alert.Command).To(Equal("/tmp/alert.sh"))
+		Expect(config.Alert.Workdir).To(Equal("/home/gpadmin/"))
 	})
 
 	It("key only, CSV allowed", func() {
@@ -170,6 +173,17 @@ var _ = Describe("config test v2", func() {
 			Expect(err).To(BeNil())
 			Expect(config.Schedule.RetryInterval).To(Equal("30m"))
 			Expect(config.Schedule.MaxRetries).To(Equal(int(5)))
+		})
+	})
+
+	Describe("config file with ALERT", func() {
+		It("Schedule config", func() {
+			data := readConfig("config_test_v2_alert.yml")
+			config, err := ParseConfig(data)
+			Expect(err).To(BeNil())
+			Expect(config.Alert.Command).To(Equal("/tmp/alert.sh"))
+			Expect(config.Alert.Workdir).To(Equal("/home/gpadmin/"))
+			Expect(config.Alert.Timeout).To(Equal("10s"))
 		})
 	})
 

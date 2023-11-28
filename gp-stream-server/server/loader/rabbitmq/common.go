@@ -313,6 +313,7 @@ func NewJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 		name = id
 	}
 	schedule := options.Config.Schedule
+	al := options.Config.Alert
 	info = &gpss.JobInfo{
 		Type:                    gpss.JobTypeForeignSourceRabbitMQ,
 		Name:                    name,
@@ -324,6 +325,9 @@ func NewJobInfo(options *JobOptions) (info *gpss.JobInfo) {
 		AutoStopRestartInterval: schedule.GetAutoStopRestartInterval(),
 		MaxRestartTimes:         schedule.GetMaxRestartTimes(),
 		QuitAtEOFAfter:          schedule.GetQuitAtEOFAfter(),
+		Command:                 al.GetAlertCommand(),
+		Workdir:                 al.GetAlertWorkdir(),
+		Timeout:                 al.GetAlertTimeout(),
 	}
 	return
 }

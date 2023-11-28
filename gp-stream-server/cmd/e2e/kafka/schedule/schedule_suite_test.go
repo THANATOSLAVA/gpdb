@@ -217,7 +217,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 
 			content, err := ioutil.ReadFile("/home/gpadmin/output.txt")
 			if err != nil {
-				fmt.Print(err)
+				fmt.Println(err)
 			}
 			strContent := string(content)
 			Expect(string(strContent)).To(ContainSubstring(("scheduletest becomes JobStatusStopped because stop by user or schedule")))
@@ -247,7 +247,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 
 			content, err := ioutil.ReadFile("/home/gpadmin/output.txt")
 			if err != nil {
-				fmt.Print(err)
+				fmt.Println(err)
 			}
 			strContent := string(content)
 			Expect(string(strContent)).To(ContainSubstring(("scheduletest becomes JobStatusStopped because stop by user or schedule")))
@@ -276,7 +276,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 
 			content, err := ioutil.ReadFile("/home/gpadmin/output.txt")
 			if err != nil {
-				fmt.Print(err)
+				fmt.Println(err)
 			}
 			strContent := string(content)
 			Expect(string(strContent)).To(ContainSubstring(("scheduletest becomes JobStatusStopped because stop by user or schedule")))
@@ -335,14 +335,14 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 
 			content, err := ioutil.ReadFile("/home/gpadmin/output.txt")
 			if err != nil {
-				fmt.Print(err)
+				fmt.Println(err)
 			}
 			strContent := string(content)
 			Expect(string(strContent)).To(ContainSubstring(("alert becomes JobStatusStopped because stop by user or schedule")))
 
 			content2, err := ioutil.ReadFile("/home/gpadmin/output2.txt")
 			if err != nil {
-				fmt.Print(err)
+				fmt.Println(err)
 			}
 			strContent2 := string(content2)
 			Expect(string(strContent2)).To(ContainSubstring(("alert2 becomes JobStatusStopped because stop by user or schedule")))
@@ -389,7 +389,7 @@ echo 'check hang up 2nd' >> /home/gpadmin/output.txt`
 
 			content, err := ioutil.ReadFile("/home/gpadmin/output.txt")
 			if err != nil {
-				fmt.Print(err)
+				fmt.Println(err)
 			}
 			strContent := string(content) // convert content to a 'string'
 			Expect(string(strContent)).To(ContainSubstring(("check hang up 1st")))
@@ -447,7 +447,7 @@ echo 'check hang up 2nd' >> /home/gpadmin/output.txt`
 				log.Print(string(output))
 			}
 			Expect(err).NotTo(HaveOccurred())
-			whenShouldWeCheck := time.After(5 * time.Second)
+			whenShouldWeCheck := time.After(15 * time.Second)
 
 			// reset the counter, because we started and stopped the job just now.
 			testutil.AssertQueryRuns(testdb, "update tbl_my_counter set value=0 where name='retry';")

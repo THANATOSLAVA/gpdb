@@ -38,6 +38,9 @@ var _ = Describe("config test v2", func() {
 		//check schedule default config
 		Expect(config.Schedule.MaxRetries).To(Equal(0))
 		Expect(config.Schedule.RetryInterval).To(Equal(""))
+
+		Expect(config.Alert.Command).To(Equal("/tmp/alert.sh"))
+		Expect(config.Alert.Workdir).To(Equal("/home/gpadmin/"))
 	})
 
 	It("queue, CSV allowed", func() {
@@ -71,6 +74,9 @@ var _ = Describe("config test v2", func() {
 		//check schedule default config
 		Expect(config.Schedule.MaxRetries).To(Equal(0))
 		Expect(config.Schedule.RetryInterval).To(Equal(""))
+
+		Expect(config.Alert.Command).To(Equal("/tmp/alert.sh"))
+		Expect(config.Alert.Workdir).To(Equal("/home/gpadmin/"))
 	})
 
 })

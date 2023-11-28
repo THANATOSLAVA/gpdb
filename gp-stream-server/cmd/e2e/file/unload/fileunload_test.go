@@ -3,6 +3,7 @@ package fileload_test
 import (
 	"context"
 	"fmt"
+	"io/ioutil"
 	"os"
 	"time"
 
@@ -96,6 +97,53 @@ var _ = Describe("file unload end to end integration tests", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(same).To(BeTrue())
 			os.Remove("/tmp/" + caseName + ".csv")
+		})
+
+		It("query to csv with ALERT", func() {
+			f, err := os.Create("/home/gpadmin/alert_test.sh")
+			Expect(err).To(BeNil())
+			str := `#! /bin/bash
+echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpadmin/output.txt`
+			_, err = f.WriteString(str)
+			Expect(err).To(BeNil())
+			err = f.Chmod(0777)
+			Expect(err).To(BeNil())
+			err = f.Close()
+			Expect(err).To(BeNil())
+
+			var output testutil.CliOutput
+			caseName := "end2end_file_unload_single_query_to_single_csv_alert"
+			defer canl()
+			prepareRows(5)
+			configFile := testutil.GetTestDataPath(caseName + ".yml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err = loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			output, err = loader.Wait(ctx)
+			for _, l := range output {
+				fmt.Println(l)
+			}
+			Expect(err).To(BeNil())
+
+			same, err := testutil.SameFileIgnoreLineOrder(testutil.GetTestDataPath(caseName+".csv"), "/tmp/"+caseName+".csv", testutil.CsvLineEqual)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(same).To(BeTrue())
+			os.Remove("/tmp/" + caseName + ".csv")
+
+			time.Sleep(5 * time.Second)
+			content, err := ioutil.ReadFile("/home/gpadmin/output.txt")
+			if err != nil {
+				fmt.Println(err)
+			}
+			strContent := string(content)
+			Expect(string(strContent)).To(ContainSubstring(("end2end_file_unload_single_query_to_single_csv_alert becomes JobStatusSuccess because job finish successfully")))
+
+			err = os.Remove("/home/gpadmin/alert_test.sh")
+			Expect(err).To(BeNil())
+			err = os.Remove("/home/gpadmin/output.txt")
+			Expect(err).To(BeNil())
+
 		})
 
 		It("query to csv, custom delimiter", func() {

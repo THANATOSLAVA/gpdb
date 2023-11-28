@@ -77,7 +77,9 @@ func (c *JobScheduleListener) handle(e event.StatusEvent) error {
 
 func Alert(e event.StatusEvent) error {
 	var err error
-	if (e.To == gpss.JobStatusStopped || e.To == gpss.JobStatusError) && e.JobAlert != nil {
+	if (e.To == gpss.JobStatusSuccess ||
+		e.To == gpss.JobStatusStopped ||
+		e.To == gpss.JobStatusError) && e.JobAlert != nil {
 		if e.JobAlert.Command != "" {
 			var ctx context.Context
 			if e.JobAlert.Timeout == time.Duration(0) {

@@ -153,11 +153,11 @@ func kafka2Sources(kafka *kafkaconfig.ForeignSourceJobConfig) (sources []*OmniSo
 	windowStatement := kafka.GetWindowStatement()
 	prepareStatement := kafka.GetPrepareStatement()
 	teardownStatement := kafka.GetTeardownStatement()
-	reader_poll_size := kafka.GetReaderPollSize()
-	time_out := kafka.GetTimeout()
+	readerPollSize := kafka.GetReaderPollSize()
+	timeOut := kafka.GetTimeout()
 	poll := &OmniKafkaPoll{
-		ReaderPollSize: reader_poll_size,
-		TimeOut:        time_out,
+		ReaderPollSize: readerPollSize,
+		TimeOut:        timeOut,
 	}
 	task := &OmniKafkaTask{
 		BatchSize: &OmniBatchSize{
