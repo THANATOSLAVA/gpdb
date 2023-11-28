@@ -8,10 +8,11 @@ import (
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	tutil "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/parse"
 
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
-	"github.com/pivotal/gp-stream-server/parse"
 )
 
 var _ = Describe("gpsscli stop job tests", func() {
@@ -20,6 +21,10 @@ var _ = Describe("gpsscli stop job tests", func() {
 		testutil.AssertQueryRuns(testDB, "CREATE TABLE tbl_2_text(k text, v text);")
 		testutil.AssertQueryRuns(testDB, "DROP TABLE IF EXISTS tbl_3_text;")
 		testutil.AssertQueryRuns(testDB, "CREATE TABLE tbl_3_text(k text, v text, t text);")
+		testutil.AssertQueryRuns(testDB, "DROP TABLE IF EXISTS tbl_1_column_text;")
+		testutil.AssertQueryRuns(testDB, "CREATE TABLE tbl_1_column_text(c1 text);")
+		testutil.AssertQueryRuns(testDB, "DROP TABLE IF EXISTS tbl_2_column_text;")
+		testutil.AssertQueryRuns(testDB, "CREATE TABLE tbl_2_column_text(c1 text);")
 		tutil.DropHistoryTables(testDB)
 	})
 
@@ -90,6 +95,58 @@ var _ = Describe("gpsscli stop job tests", func() {
 		result = result[:0]
 		_ = testDB.Select(&result, "SELECT count(*) from tbl_3_text;")
 		Expect(result[0]).To(Equal(numLines * 1))
+	})
+
+	It("gpsscli stop scheduled jobs successfully", func() {
+		job1ConfigFile := testutil.GetTestDataPath("simple_correct_inf_2.yml")
+		job1Config, err := jobconfig.ParseConfig(job1ConfigFile)
+		Expect(err).To(BeNil())
+
+		cliCtx, canl := context.WithTimeout(context.Background(), time.Minute)
+		defer canl()
+
+		job1Source := job1Config.ForeignSourceKafka.Source
+		testutil.WriteToTopic([]string{"1"}, job1Source.Brokers, job1Source.Topic, 0, 0, true)
+
+		job2ConfigFile := testutil.GetTestDataPath("simple_correct_scheduled_2.yml")
+		job2Config, err := jobconfig.ParseConfig(job2ConfigFile)
+		Expect(err).To(BeNil())
+
+		job2Source := job2Config.ForeignSourceKafka.Source
+		testutil.WriteToTopic([]string{"2"}, job2Source.Brokers, job2Source.Topic, 0, 0, true)
+
+		jobID1 := "infinitelyRun"
+		jobID2 := "scheduledRun"
+		submitJob(cliCtx, job1ConfigFile, jobID1)
+		defer removeJob(cliCtx, jobID1)
+		submitJob(cliCtx, job2ConfigFile, jobID2)
+		defer removeJob(cliCtx, jobID2)
+
+		flags := testutil.WithArgument(testutil.EmptyFlag(), jobID1)
+		flags = testutil.WithForceResetLatest(flags)
+		got, err := testutil.RunCliStart(cliCtx, flags)
+		Expect(err).To(BeNil(), string(got))
+
+		flags1 := testutil.WithArgument(testutil.EmptyFlag(), jobID2)
+		flags1 = testutil.WithForceResetLatest(flags1)
+		got, err = testutil.RunCliStart(cliCtx, flags1)
+		Expect(err).To(BeNil(), string(got))
+
+		cmdarg := testutil.WithArgument(testutil.EmptyFlag(), "--all")
+		got, err = testutil.RunCliList(context.Background(), cmdarg)
+		Expect(err).To(BeNil(), string(got))
+		Expect(string(got)).To(MatchRegexp(jobID1 + ".*JOB_RUNNING"))
+		Expect(string(got)).To(MatchRegexp(jobID2 + ".*JOB_RUNNING"))
+
+		flags = testutil.WithAll(testutil.EmptyFlag())
+		_, err = testutil.RunCliStop(cliCtx, flags)
+		Expect(err).To(BeNil())
+		time.Sleep(time.Second * 5)
+		cmdarg = testutil.WithArgument(testutil.EmptyFlag(), "--all")
+		got, err = testutil.RunCliList(context.Background(), cmdarg)
+		Expect(err).To(BeNil(), string(got))
+		Expect(string(got)).To(MatchRegexp(jobID1 + ".*JOB_STOPPED"))
+		Expect(string(got)).To(MatchRegexp(jobID2 + ".*JOB_STOPPED"))
 	})
 
 	It("gpsscli stop all jobs, some job fail", func() {

@@ -170,6 +170,46 @@ var _ = Describe("kafka schedule end to end integration tests", func() {
 		)
 	})
 
+	Describe("kafka schedule infinite restart", func() {
+		BeforeEach(func() {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 TEXT);")
+			testutil.DropKafkaHistoryTables(testdb)
+		})
+		table.DescribeTable("kafka schedule infinite restart", func(filename string) {
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_my_counter(name text, value bigint);")
+			testutil.AssertQueryRuns(testdb, "INSERT INTO tbl_my_counter VALUES('retry',0);")
+			defer testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_my_counter;")
+
+			configFile := testutil.GetTestDataPath(filename)
+			config, err1 := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err1).To(BeNil())
+			source := &config.ForeignSourceKafka.Source
+			// truncate topic test1 and get partition offset
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
+			id := "scheduletest"
+
+			flags := testutil.EmptyFlag()
+			flags = testutil.WithArgument(flags, configFile)
+			flags = testutil.WithJobName(flags, id)
+
+			_, err := testutil.RunCliSubmit(context.Background(), flags)
+			Expect(err).To(BeNil())
+			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
+			_, err = testutil.RunCliStart(context.Background(), flags)
+			Expect(err).To(BeNil())
+			time.Sleep(time.Second * 5)
+			result := make([]int, 0)
+			_ = testdb.Select(&result, "SELECT value from tbl_my_counter where name='retry';")
+			restarts := result[0]
+			time.Sleep(time.Second * 5)
+			_ = testdb.Select(&result, "SELECT value from tbl_my_counter where name='retry';")
+			Expect(result[0]).ToNot(Equal(restarts))
+		},
+			table.Entry("kafka schedule infinite restart config v3", "end2end_kafka_alive_restart_inf_v3.yml"),
+		)
+	})
+
 	Describe("alert if job stops", func() {
 		BeforeEach(func() {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")

@@ -65,7 +65,7 @@ func (retryInfo RetryInfo) getTimes() int {
 func (timerInfo TimerInfo) IsRestartLimitReached() bool {
 	limit := timerInfo.MaxRestartTimes
 	if limit < 0 {
-		return true
+		return false
 	}
 	times := timerInfo.Times
 	return times >= limit

@@ -1,10 +1,11 @@
 package listener_test
 
 import (
-	"github.com/pivotal/gp-stream-server/listener"
 	"os"
 	"testing"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/listener"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/event"
@@ -43,6 +44,15 @@ var timerInfo2 = event.TimerInfo{
 	MaxRestartTimes:         5,
 	QuitAtEOFAfter:          "12:00:00",
 	Times:                   5,
+	AutoStopFlag:            false,
+}
+
+var infiniteTimerInfo = event.TimerInfo{
+	RunningDuration:         time.Duration(1 * time.Second),
+	AutoStopRestartInterval: time.Duration(1 * time.Second),
+	MaxRestartTimes:         -1,
+	QuitAtEOFAfter:          "12:00:00",
+	Times:                   10000,
 	AutoStopFlag:            false,
 }
 
@@ -90,6 +100,8 @@ func TestRestartCheck(t *testing.T) {
 	assert.Equal(t, true, got)
 	got = listener.RestartCheck("job_restart_02", &timerInfo2)
 	assert.Equal(t, false, got)
+	got = listener.RestartCheck("job_restart_03", &infiniteTimerInfo)
+	assert.Equal(t, true, got)
 }
 
 func init() {

@@ -1,0 +1,29 @@
+version: v3
+Targets:
+   - gpdb:
+      Database: testdb
+      user: gpadmin
+      host: localhost
+      PORT: 15432
+      work_Schema: public
+      tables: 
+        - table: tbl_1_column_text
+          scHema: public
+          mode:
+            insert: {}
+sources:
+   - kafka:
+      topic: test1
+      brokers: localhost:9092
+      value_content:
+        csv:
+          columns: []
+      task:
+        batch_size:
+          max_count: 1
+        teardown_statement: update tbl_my_counter set value=value+1 where name='retry';
+option:
+  schedule:
+    running_duration: 10ms
+    auto_stop_restart_interval : 1ms
+    max_restart_times : -1

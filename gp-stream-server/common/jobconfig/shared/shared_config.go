@@ -568,7 +568,7 @@ func (cs *ConfigSchedule) Validate() error {
 		cs.runningDuration = d.GetDurationTime()
 	}
 
-	if cs.MaxRestartTimes <= -1 {
+	if cs.MaxRestartTimes < -1 {
 		return ErrInvalidMaxRestartTimes
 	}
 
