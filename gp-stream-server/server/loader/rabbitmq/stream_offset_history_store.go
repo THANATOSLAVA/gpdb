@@ -1,15 +1,17 @@
 package rabbitmqload
 
 import (
+	"errors"
 	"fmt"
+	"strconv"
+	"strings"
+
 	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
 	"github.com/pivotal/gp-stream-server/server/loader/common"
 	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pivotal/gp-stream-server/version"
-	"strconv"
-	"strings"
 )
 
 var _ common.OffsetHistoryStore = (*RabbitMQHistoryStore)(nil)
@@ -75,6 +77,11 @@ func (hs *RabbitMQHistoryStore) QueryOffset() ([]common.TableOffsets, error) {
 			offs[*v.Stream] = v.Offset
 		}
 		targetOffsets = append(targetOffsets, common.NewTableOffsets(offs, target))
+	}
+	// strong consistency requires all offsets are aligned, if not aligned, throw an error,
+	// so user knows something unexpected happened, they should process this case manually
+	if err := hs.assertOffsetsAligned(targetOffsets); err != nil {
+		return nil, err
 	}
 	return targetOffsets, nil
 }
@@ -213,6 +220,55 @@ func (hs *RabbitMQHistoryStore) Unlock() (err error) {
 		}
 		if len(unlocked) == 0 || len(unlocked) > 0 && !unlocked[0] {
 			hs.Warnf("you don't own %x lock", id)
+		}
+	}
+	return nil
+}
+
+// assertOffsetsAligned asserts all offsets are aligned, the offsets are aligned if:
+// 1. each stream is contained by every table
+// 2. each stream's offset in each table is same
+func (hs *RabbitMQHistoryStore) assertOffsetsAligned(tableOffsets []common.TableOffsets) (err error) {
+	defer func() {
+		if err != nil {
+			hs.Errorf("table offsets are not aligned: %v", tableOffsets)
+		}
+	}()
+	// e.g.
+	//	table: tbl-1
+	//	offsets:
+	//		- stream: test-0
+	//		  offset: 123
+	//		- stream: test-1
+	//		  offset: 456
+
+	//	table: tbl-2
+	//	offsets:
+	//		- stream: test-0
+	//		  offset: 123
+	//		- stream: test-1
+	//		  offset: 456
+	var (
+		streamOffsets        = make(map[string]int64)
+		streamCounts         = make(map[string]int)
+		errOffsetsNotAligned = errors.New("offsets are not aligned")
+	)
+	for _, tableOffset := range tableOffsets {
+		for stream, offset := range tableOffset.GetOffsets() {
+			if count, ok := streamCounts[stream]; ok {
+				streamCounts[stream] = count + 1
+				if expectedOffset, ok := streamOffsets[stream]; !ok || expectedOffset != offset {
+					return errOffsetsNotAligned
+				}
+			} else {
+				streamCounts[stream] = 1
+				streamOffsets[stream] = offset
+			}
+		}
+	}
+	for _, v := range streamCounts {
+		if v != len(tableOffsets) {
+			return errOffsetsNotAligned
 		}
 	}
 	return nil

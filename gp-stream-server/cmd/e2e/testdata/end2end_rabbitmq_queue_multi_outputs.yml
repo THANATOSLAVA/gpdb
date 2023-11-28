@@ -1,0 +1,48 @@
+DATABASE: testdb
+USER: gpadmin
+PASSWORD: password
+HOST: localhost
+PORT: 15432
+VERSION: 2
+RABBITMQ:
+  INPUT:
+    SOURCE:
+      SERVER: gpadmin:changeme@localhost:5672
+      VIRTUALHOST: vhost_gpss
+      QUEUE: test-queue
+    DATA:
+      COLUMNS:
+        - NAME: item
+          TYPE: json
+      FORMAT: json
+    META:
+      COLUMNS:
+        - NAME: meta
+          TYPE: json
+      FORMAT: json
+    ERROR_LIMIT: 25
+  OUTPUTS:
+    - TABLE: tbl_text_int_bigint
+      MODE: INSERT
+      MAPPING:
+        - NAME: item_name
+          EXPRESSION: (item->>'name')::text
+        - NAME: item_age
+          EXPRESSION: (item->>'age')::bigint
+        - NAME: queue
+          EXPRESSION: (meta->>'queue')::text
+        - NAME: correlation_id
+          EXPRESSION: (meta->>'correlationId')::text
+    - TABLE: tbl_text_int_bigint2
+      MODE: INSERT
+      MAPPING:
+        - NAME: item_name
+          EXPRESSION: (item->>'name')::text
+        - NAME: item_age
+          EXPRESSION: (item->>'age')::bigint
+        - NAME: queue
+          EXPRESSION: (meta->>'queue')::text
+        - NAME: correlation_id
+          EXPRESSION: (meta->>'correlationId')::text
+  PROPERTIES:
+    eof.when.idle: 2000

@@ -57,7 +57,7 @@ var _ = Describe("job test", func() {
 		delegatedJob.EXPECT().InitFormatContainer().Return(format.NewSingleFormatContainer(config.ForeignSourceRabbitMQ.Input.Data, 0))
 		delegatedJob.EXPECT().GetExternalTablePrefix().Times(2).Return("gprabbitmq")
 		delegatedJob.EXPECT().GetConfigKey().Return(config.ForeignSourceRabbitMQ.GetConfigKey())
-		delegatedJob.EXPECT().GetConfigCommonContainer().Return(config.ForeignSourceRabbitMQ)
+		delegatedJob.EXPECT().GetConfigCommonContainer().AnyTimes().Return(config.ForeignSourceRabbitMQ)
 		offsetHistoryStore := &common.DummyOffsetHistoryStore{}
 		delegatedJob.EXPECT().InitOffsetHistoryStore(gomock.Any()).Return(offsetHistoryStore, nil)
 		delegatedJob.EXPECT().GetBatchCommitOptions().Return(config.ForeignSourceRabbitMQ.Commit)
@@ -118,7 +118,7 @@ var _ = Describe("job test", func() {
 		delegatedJob.EXPECT().InitFormatContainer().Return(format.NewSingleFormatContainer(config.ForeignSourceRabbitMQ.Input.Data, 0))
 		delegatedJob.EXPECT().GetExternalTablePrefix().Times(2).Return("gprabbitmq")
 		delegatedJob.EXPECT().GetConfigKey().Return(config.ForeignSourceRabbitMQ.GetConfigKey())
-		delegatedJob.EXPECT().GetConfigCommonContainer().Return(config.ForeignSourceRabbitMQ)
+		delegatedJob.EXPECT().GetConfigCommonContainer().AnyTimes().Return(config.ForeignSourceRabbitMQ)
 		offsetHistoryStore := &common.DummyOffsetHistoryStore{}
 		delegatedJob.EXPECT().InitOffsetHistoryStore(gomock.Any()).Return(offsetHistoryStore, nil)
 		delegatedJob.EXPECT().GetBatchCommitOptions().Return(config.ForeignSourceRabbitMQ.Commit)
@@ -203,7 +203,7 @@ var _ = Describe("job test", func() {
 		delegatedJob.EXPECT().InitFormatContainer().Return(format.NewSingleFormatContainer(config.ForeignSourceRabbitMQ.Input.Data, 0))
 		delegatedJob.EXPECT().GetExternalTablePrefix().Times(3).Return("gprabbitmq")
 		delegatedJob.EXPECT().GetConfigKey().Return(config.ForeignSourceRabbitMQ.GetConfigKey())
-		delegatedJob.EXPECT().GetConfigCommonContainer().Return(config.ForeignSourceRabbitMQ)
+		delegatedJob.EXPECT().GetConfigCommonContainer().AnyTimes().Return(config.ForeignSourceRabbitMQ)
 		offsetHistoryStore := &common.DummyOffsetHistoryStore{}
 		delegatedJob.EXPECT().InitOffsetHistoryStore(gomock.Any()).Return(offsetHistoryStore, nil)
 		delegatedJob.EXPECT().GetBatchCommitOptions().Return(config.ForeignSourceRabbitMQ.Commit)

@@ -3,11 +3,14 @@ package rabbitmq_test
 import (
 	"context"
 	"fmt"
+	"log"
+	"time"
+
 	gpss "github.com/pivotal/gp-stream-server"
 	utils "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/db"
 	samqp "github.com/rabbitmq/rabbitmq-stream-go-client/pkg/amqp"
 	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/message"
-	"time"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -157,20 +160,20 @@ var _ = Describe("StreamTest", func() {
 		_, output, err := testutil.GpsscliLoad(ctx, configFile)
 		Expect(err).To(BeNil(), string(output))
 
-		result := []struct {
-			Item_name     string
-			Item_age      int64
-			Stream        string
-			Stream_offset int64
-		}{}
+		var result []struct {
+			ItemName     string `db:"item_name"`
+			ItemAge      int64  `db:"item_age"`
+			Stream       string `db:"stream"`
+			StreamOffset int64  `db:"stream_offset"`
+		}
 		err = testDB.Select(&result, "SELECT * from tbl_text_int_bigint order by item_age;")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(len(result)).To(Equal(count))
 		for i, r := range result {
-			Expect(r.Item_name).To(Equal(fmt.Sprintf("item-%d", i)))
-			Expect(r.Item_age).To(Equal(int64(i)))
+			Expect(r.ItemName).To(Equal(fmt.Sprintf("item-%d", i)))
+			Expect(r.ItemAge).To(Equal(int64(i)))
 			Expect(r.Stream).To(Equal(stream))
-			Expect(r.Stream_offset).To(Equal(int64(i)))
+			Expect(r.StreamOffset).To(Equal(int64(i)))
 		}
 	})
 
@@ -198,22 +201,22 @@ var _ = Describe("StreamTest", func() {
 		_, output, err := testutil.GpsscliLoad(ctx, configFile)
 		Expect(err).To(BeNil(), string(output))
 
-		result := []struct {
-			Item_name     string
-			Item_age      int64
-			Stream        string
-			Stream_offset int64
-		}{}
+		var result []struct {
+			ItemName     string `db:"item_name"`
+			ItemAge      int64  `db:"item_age"`
+			Stream       string `db:"stream"`
+			StreamOffset int64  `db:"stream_offset"`
+		}
 		err = testDB.Select(&result, "SELECT * from tbl_text_int_bigint order by item_age;")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(len(result)).To(Equal(count - 1 - end))
 
 		start := end + 1
 		for _, r := range result {
-			Expect(r.Item_name).To(Equal(fmt.Sprintf("item-%d", start)))
-			Expect(r.Item_age).To(Equal(int64(start)))
+			Expect(r.ItemName).To(Equal(fmt.Sprintf("item-%d", start)))
+			Expect(r.ItemAge).To(Equal(int64(start)))
 			Expect(r.Stream).To(Equal(stream))
-			Expect(r.Stream_offset).To(Equal(int64(start)))
+			Expect(r.StreamOffset).To(Equal(int64(start)))
 			start++
 		}
 	})
@@ -249,21 +252,21 @@ var _ = Describe("StreamTest", func() {
 		output, err := testutil.RunCliLoad(ctx, cmdarg)
 		Expect(err).To(BeNil(), string(output))
 
-		result := []struct {
-			Item_name     string
-			Item_age      int64
-			Stream        string
-			Stream_offset int64
-		}{}
+		var result []struct {
+			ItemName     string `db:"item_name"`
+			ItemAge      int64  `db:"item_age"`
+			Stream       string `db:"stream"`
+			StreamOffset int64  `db:"stream_offset"`
+		}
 		err = testDB.Select(&result, "SELECT * from tbl_text_int_bigint order by item_age;")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(len(result)).To(Equal(count))
 
 		for i, r := range result {
-			Expect(r.Item_name).To(Equal(fmt.Sprintf("item-%d", i)))
-			Expect(r.Item_age).To(Equal(int64(i)))
+			Expect(r.ItemName).To(Equal(fmt.Sprintf("item-%d", i)))
+			Expect(r.ItemAge).To(Equal(int64(i)))
 			Expect(r.Stream).To(Equal(stream))
-			Expect(r.Stream_offset).To(Equal(int64(i)))
+			Expect(r.StreamOffset).To(Equal(int64(i)))
 		}
 	})
 
@@ -300,12 +303,12 @@ var _ = Describe("StreamTest", func() {
 		gpss.Glogger.Println(string(output))
 		Expect(err).NotTo(HaveOccurred())
 
-		result := []struct {
-			Item_name     string
-			Item_age      int64
-			Stream        string
-			Stream_offset int64
-		}{}
+		var result []struct {
+			ItemName     string `db:"item_name"`
+			ItemAge      int64  `db:"item_age"`
+			Stream       string `db:"stream"`
+			StreamOffset int64  `db:"stream_offset"`
+		}
 		err = testDB.Select(&result, "SELECT * from tbl_text_int_bigint order by item_age;")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(len(result)).To(Equal(0))
@@ -376,20 +379,19 @@ var _ = Describe("StreamTest", func() {
 		output, err = testutil.RunCliWait(ctx, cmdarg)
 		Expect(err).To(BeNil(), string(output))
 
-		result := []struct {
-			Item_name     string
-			Item_age      int64
-			Stream        string
-			Stream_offset int64
-		}{}
-
+		var result []struct {
+			ItemName     string `db:"item_name"`
+			ItemAge      int64  `db:"item_age"`
+			Stream       string `db:"stream"`
+			StreamOffset int64  `db:"stream_offset"`
+		}
 		err = testDB.Select(&result, "SELECT * from tbl_text_int_bigint order by item_age;")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(len(result)).To(Equal(100))
 
 		for i, r := range result {
-			Expect(r.Item_name).To(Equal(fmt.Sprintf("item-%d", i)))
-			Expect(r.Item_age).To(Equal(int64(i)))
+			Expect(r.ItemName).To(Equal(fmt.Sprintf("item-%d", i)))
+			Expect(r.ItemAge).To(Equal(int64(i)))
 			Expect(r.Stream).To(Equal(stream))
 		}
 	})
@@ -419,12 +421,12 @@ var _ = Describe("StreamTest", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(result[0]).To(Equal(count))
 
-		histories := []struct {
+		var histories []struct {
 			BeginOffset int64
 			EndOffset   int64
 			Stream      string
 			SuperStream string
-		}{}
+		}
 
 		err = testDB.Select(&histories, fmt.Sprintf("SELECT beginoffset,endoffset,stream,superstream FROM %s order by starttime", historyTable))
 		Expect(err).NotTo(HaveOccurred())
@@ -463,12 +465,12 @@ var _ = Describe("StreamTest", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(result[0]).To(Equal(count))
 
-		histories := []struct {
+		var histories []struct {
 			BeginOffset int64
 			EndOffset   int64
 			Stream      string
 			SuperStream string
-		}{}
+		}
 
 		err = testDB.Select(&histories, fmt.Sprintf("SELECT beginoffset,endoffset,stream,superstream FROM %s order by starttime", historyTable))
 		Expect(err).NotTo(HaveOccurred())
@@ -701,5 +703,56 @@ var _ = Describe("StreamTest", func() {
 		gpss.Glogger.Println(string(output))
 		Expect(err).To(HaveOccurred())
 		Expect(string(output)).To(ContainSubstring("offset gap detected"))
+	})
+
+	It("simple rabbitmq stream test with multi outputs", func() {
+		table2 := "tbl_rabbitmq_stream_test2"
+		testhelper.AssertQueryRuns(testDB, "DROP TABLE IF EXISTS tbl_rabbitmq_stream_test2;")
+		testhelper.AssertQueryRuns(testDB, "CREATE TABLE tbl_rabbitmq_stream_test2(id INT, name TEXT, mobile TEXT);")
+		count := 40
+		err := testutil.RabbitMQProduceCSVToStream(streamEnvironment, stream, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_multi_outputs.yml")
+		historyTables, err := getHistoryTables(jobConfigFile)
+		Expect(err).NotTo(HaveOccurred())
+		log.Printf("history tables:%v", historyTables)
+		defer func() {
+			if historyTables != nil {
+				for _, historyTable := range historyTables {
+					log.Printf("drop history table %s\n", historyTable)
+					_, err := testDB.Exec(utils.GenDropTableSQL(historyTable))
+					Expect(err).NotTo(HaveOccurred())
+				}
+			}
+		}()
+
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		gpss.Glogger.Println(string(output))
+		Expect(err).NotTo(HaveOccurred())
+
+		for _, table := range []string{table, table2} {
+			result := make([]int, 0)
+			err = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", table))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result[0]).To(Equal(count))
+
+			var histories []struct {
+				BeginOffset int64
+				EndOffset   int64
+				Stream      string
+				SuperStream string
+			}
+			err = testDB.Select(&histories, fmt.Sprintf("SELECT beginoffset,endoffset,stream,superstream FROM %s order by starttime", historyTables[db.GetQuotedSchemaTable("public", table)]))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(len(histories)).To(Equal(2))
+			for i := 0; i < 2; i++ {
+				history := histories[i]
+				Expect(history.BeginOffset).To(Equal(int64(i * 20)))
+				Expect(history.EndOffset).To(Equal(int64((i + 1) * 20)))
+				Expect(history.Stream).To(Equal("test-stream"))
+				Expect(history.SuperStream).To(Equal("test-stream"))
+			}
+		}
 	})
 })

@@ -3,10 +3,11 @@ package rabbitmq_test
 import (
 	"context"
 	"fmt"
-	amqp "github.com/rabbitmq/amqp091-go"
 	"io/ioutil"
 	"os"
 	"time"
+
+	amqp "github.com/rabbitmq/amqp091-go"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -190,20 +191,20 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 		_, output, err := testutil.GpsscliLoad(ctx, configFile)
 		Expect(err).To(BeNil(), string(output))
 
-		result := []struct {
-			Item_name      string
-			Item_age       int64
-			Queue          string
-			Correlation_id string
-		}{}
+		var result []struct {
+			ItemName      string `db:"item_name"`
+			ItemAge       int64  `db:"item_age"`
+			Queue         string `db:"queue"`
+			CorrelationId string `db:"correlation_id"`
+		}
 		err = testDB.Select(&result, "SELECT * from tbl_text_int_bigint order by item_age;")
 		Expect(err).To(BeNil())
 		Expect(len(result)).To(Equal(count))
 		for i, r := range result {
-			Expect(r.Item_name).To(Equal(fmt.Sprintf("item-%d", i)))
-			Expect(r.Item_age).To(Equal(int64(i)))
+			Expect(r.ItemName).To(Equal(fmt.Sprintf("item-%d", i)))
+			Expect(r.ItemAge).To(Equal(int64(i)))
 			Expect(r.Queue).To(Equal(queue))
-			Expect(r.Correlation_id).To(Equal(fmt.Sprintf("correlationId-%d", i)))
+			Expect(r.CorrelationId).To(Equal(fmt.Sprintf("correlationId-%d", i)))
 		}
 	})
 
@@ -216,5 +217,55 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
 		Expect(err).NotTo(BeNil(), string(output))
 		Expect(output).To(ContainSubstring("consistency:strong is not supported for rabbitmq queue job"))
+	})
+
+	It("simple rabbitmq queue test,multi outputs", func() {
+		count := 101
+		ch, err := amqpConnection.Channel()
+		Expect(err).NotTo(HaveOccurred())
+		defer ch.Close()
+
+		for i := 0; i < count; i++ {
+			body := fmt.Sprintf(`{"name": "item-%d", "age": %d}`, i, i)
+			err = ch.Publish(
+				"",    // exchange
+				queue, // routing key
+				false, // mandatory
+				false, // immediate
+				amqp.Publishing{
+					ContentType:   "application/json",
+					Body:          []byte(body),
+					CorrelationId: fmt.Sprintf("correlationId-%d", i),
+				})
+			Expect(err).NotTo(HaveOccurred())
+		}
+
+		testutil.AssertQueryRuns(testDB, "DROP TABLE IF EXISTS tbl_text_int_bigint;")
+		testutil.AssertQueryRuns(testDB, "DROP TABLE IF EXISTS tbl_text_int_bigint2;")
+		testutil.AssertQueryRuns(testDB, "CREATE TABLE tbl_text_int_bigint(item_name text, item_age bigint, queue text, correlation_id text);")
+		testutil.AssertQueryRuns(testDB, "CREATE TABLE tbl_text_int_bigint2(item_name text, item_age bigint, queue text, correlation_id text);")
+		configFile := testutil.GetTestDataPath("end2end_rabbitmq_queue_multi_outputs.yml")
+
+		_, output, err := testutil.GpsscliLoad(ctx, configFile)
+		Expect(err).To(BeNil(), string(output))
+
+		for _, table := range []string{"tbl_text_int_bigint", "tbl_text_int_bigint2"} {
+			var result []struct {
+				ItemName      string `db:"item_name"`
+				ItemAge       int64  `db:"item_age"`
+				Queue         string `db:"queue"`
+				CorrelationId string `db:"correlation_id"`
+			}
+			sql := fmt.Sprintf("SELECT * from %s order by item_age;", table)
+			err = testDB.Select(&result, sql)
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(count))
+			for i, r := range result {
+				Expect(r.ItemName).To(Equal(fmt.Sprintf("item-%d", i)))
+				Expect(r.ItemAge).To(Equal(int64(i)))
+				Expect(r.Queue).To(Equal(queue))
+				Expect(r.CorrelationId).To(Equal(fmt.Sprintf("correlationId-%d", i)))
+			}
+		}
 	})
 })

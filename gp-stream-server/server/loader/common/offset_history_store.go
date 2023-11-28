@@ -9,6 +9,10 @@ func (t TableOffsets) GetOffset(stream string) int64 {
 	return t.offsets[stream]
 }
 
+func (t TableOffsets) GetOffsets() map[string]int64 {
+	return t.offsets
+}
+
 func NewTableOffsets(offsets map[string]int64, table string) TableOffsets {
 	return TableOffsets{offsets: offsets, table: table}
 }

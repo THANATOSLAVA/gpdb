@@ -550,7 +550,8 @@ func (job *ForeignSourceGreenplumTargetJob) initLoadEngine(formatContainer forma
 			ServerID:       job.serverConfig.GetServerID(),
 			JobInfo:        job,
 		},
-		Reuse: job.serverConfig.ReuseTables(),
+		Reuse:        job.serverConfig.ReuseTables(),
+		MultiOutputs: len(job.foreignSourceJob.GetConfigCommonContainer().GetGreenplumOutputs()) > 1,
 	}
 	loadEngine := ext.NewExternalTableEngine(job.databaseConnection, engineConfig)
 	loadEngine.SetLogger(job)

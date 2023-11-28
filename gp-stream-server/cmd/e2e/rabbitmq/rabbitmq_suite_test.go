@@ -5,15 +5,15 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
-	amqp "github.com/rabbitmq/amqp091-go"
-	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/stream"
-	"io/ioutil"
 	"os"
 	"os/exec"
 	"regexp"
 	"testing"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
+	amqp "github.com/rabbitmq/amqp091-go"
+	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/stream"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -157,7 +157,7 @@ func startJob(ctx context.Context, jobId string, quitAtEOF bool, skipExplain boo
 }
 
 func getHistoryTable(file string) (string, error) {
-	config, err := ioutil.ReadFile(file)
+	config, err := os.ReadFile(file)
 	if err != nil {
 		return "", err
 	}
@@ -166,6 +166,18 @@ func getHistoryTable(file string) (string, error) {
 		return "", err
 	}
 	return historyTableProvider.NewDefaultHistoryTableProvider().GetHistoryTable(), nil
+}
+
+func getHistoryTables(file string) (map[string]string, error) {
+	config, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	historyTableProvider, err := rabbitmqconfig.ParseConfig(config)
+	if err != nil {
+		return nil, err
+	}
+	return historyTableProvider.NewDefaultHistoryTableProvider().GetHistoryTables(), nil
 }
 
 func stopAllJobs(ctx context.Context) string {
