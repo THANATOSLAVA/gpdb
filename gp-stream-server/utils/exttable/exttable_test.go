@@ -3,12 +3,12 @@ package exttable_test
 import (
 	"context"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"math"
 	"net/url"
-	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -337,9 +337,10 @@ var _ = Describe("External table test suite", func() {
 	var (
 		testconn GPDBConnection
 	)
+	testutil.RecreateDatabase()
+
 	BeforeEach(func() {
 		var err error
-		testutil.RecreateDatabase()
 		testconn, err = OpenDBConnFromEnv("testdb")
 		if err != nil {
 			Fail(fmt.Sprintf("Could not connect to testdb: %v", err))
@@ -347,10 +348,6 @@ var _ = Describe("External table test suite", func() {
 	})
 	AfterEach(func() {
 		testconn.Close()
-		err := exec.Command("dropdb", "testdb").Run()
-		if err != nil {
-			fmt.Printf("Could not drop testdb: %v\n", err)
-		}
 	})
 
 	Describe("Test createExtTable", func() {

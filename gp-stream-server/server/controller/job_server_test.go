@@ -3,11 +3,12 @@ package controller
 import (
 	"context"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/common"
-	"github.com/pivotal/gp-stream-server/server/loader/jobs"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/server/loader/jobs"
 
 	"github.com/pivotal/gp-stream-server/services"
 
@@ -244,7 +245,7 @@ var _ = Describe("Test dryrun jobs", func() {
 			JobName:     name,
 		}
 		mockDryServer.EXPECT().Context().Return(context.Background())
-		mockDryServer.EXPECT().Send(gomock.Any()).AnyTimes().Return(nil)
+		mockDryServer.EXPECT().SendMsg(gomock.Any()).AnyTimes().Return(nil)
 
 		err := jobServer.Dryrun(req, mockDryServer)
 		Expect(err).NotTo(Succeed())

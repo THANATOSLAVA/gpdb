@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"math"
 	"os"
 	"os/exec"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/golang/mock/gomock"
 	"github.com/onsi/ginkgo/extensions/table"
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	mock "github.com/pivotal/gp-stream-server/mocks"
 
 	"time"
@@ -62,9 +62,8 @@ func printDBCloseFailedErr(err error) {
 }
 
 var _ = Describe("libpq test suite", func() {
+	testutil.RecreateDatabase()
 	It("setup", func() {
-		var err error
-		testutil.RecreateDatabase()
 		conn, err := db.OpenDBConnFromEnv("testdb")
 		if err != nil {
 			Fail(fmt.Sprintf("Could not open testdb: %v", err))
@@ -152,18 +151,11 @@ var _ = Describe("GPDB operation test suite", func() {
 	)
 	BeforeEach(func() {
 		var err error
-		testutil.RecreateDatabase()
 		testconn, err = db.OpenDBConnFromEnv("testdb")
 		if err != nil {
 			Fail(fmt.Sprintf("Could not connect to testdb: %v", err))
 		}
-	})
-	AfterEach(func() {
-		printDBCloseFailedErr(testconn.Close())
-		err := exec.Command("dropdb", "testdb").Run()
-		if err != nil {
-			fmt.Printf("Could not drop testdb: %v\n", err)
-		}
+		testhelper.AssertQueryRuns(testconn, "DROP TABLE IF EXISTS test_tbl;")
 	})
 
 	Describe("GPDBConnection test suite", func() {

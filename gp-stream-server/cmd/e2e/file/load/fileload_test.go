@@ -1718,9 +1718,9 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			dir := "/tmp/fileload_data/"
 			filename := "/tmp/fileload_data/bigfile.csv"
 			out, err := exec.Command("mkdir", "-p", dir).CombinedOutput()
-			Expect(err).To(BeNil(), out)
+			Expect(err).To(BeNil(), string(out))
 			out, err = exec.Command("touch", filename).CombinedOutput()
-			Expect(err).To(BeNil(), out)
+			Expect(err).To(BeNil(), string(out))
 			data := []string{"abcdefghijklmnopqrstuvwxyz", "abcdefghijklmnopqrstuvwxyz", "abcdefghijklmnopqrstuvwxyz"}
 			file, err := os.Create(filename)
 			Expect(err).To(BeNil())

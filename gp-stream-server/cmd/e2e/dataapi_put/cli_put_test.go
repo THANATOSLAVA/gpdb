@@ -3,7 +3,6 @@ package cli_put_test
 import (
 	"context"
 	"encoding/json"
-	"io/ioutil"
 	"os"
 	"time"
 
@@ -38,10 +37,10 @@ var _ = Describe("gpsscli put job tests", func() {
 		c.WriteParam.SplitFileOption.FilePath = csvFile
 		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confJson, 0644)
+		err = os.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
-		Expect(err).To(BeNil(), output)
+		Expect(err).To(BeNil(), string(output))
 	})
 	It("gpsscli put invalid gpdb host, cancel when timeout", func() {
 		ctx, cancelFunc = context.WithTimeout(context.Background(), 1*time.Minute)
@@ -75,10 +74,10 @@ var _ = Describe("gpsscli put job tests", func() {
 		c.WriteParam.SplitFileOption.FilePath = csvFile
 		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confJson, 0644)
+		err = os.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
-		Expect(err).To(BeNil(), output)
+		Expect(err).To(BeNil(), string(output))
 	})
 	It("gpsscli put small csv data file, with authentication enabled", func() {
 		ctx, cancelFunc = context.WithTimeout(context.Background(), 1*time.Minute)
@@ -96,7 +95,7 @@ var _ = Describe("gpsscli put job tests", func() {
 		c.WriteParam.SplitFileOption.FilePath = csvFile
 		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confJson, 0644)
+		err = os.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		// gpss server config json
 		testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
@@ -114,7 +113,7 @@ var _ = Describe("gpsscli put job tests", func() {
 		cliFlags = testutil.WithPassword(cliFlags, "666")
 		cliFlags = testutil.WithArgument(cliFlags, configFile)
 		output, err := testutil.RunCliPut(ctx, cliFlags)
-		Expect(err).To(BeNil(), output)
+		Expect(err).To(BeNil(), string(output))
 	})
 	It("gpsscli put large csv data file, error out when modify grpc message size smaller", func() {
 		ctx, cancelFunc = context.WithTimeout(context.Background(), 1*time.Minute)
@@ -132,7 +131,7 @@ var _ = Describe("gpsscli put job tests", func() {
 		c.WriteParam.SplitFileOption.FilePath = csvFile
 		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confJson, 0644)
+		err = os.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		//gpss server config json
 		testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
@@ -145,8 +144,9 @@ var _ = Describe("gpsscli put job tests", func() {
 		}
 		gpsscmd, err = testutil.StartGpssServerWithConfigNoOutput(totalCtx, sconfig)
 		Expect(err).To(BeNil())
-		output, _ := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
-		Expect(output).To(ContainSubstring("grpc: received message larger than max"))
+		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
+		Expect(err).NotTo(BeNil(), string(output))
+		Expect(string(output)).To(ContainSubstring("grpc: received message larger than max"))
 	})
 	It("gpsscli put small csv data file, with quoted filed", func() {
 		ctx, cancelFunc = context.WithTimeout(context.Background(), 1*time.Minute)
@@ -165,10 +165,10 @@ b2`}
 		c.WriteParam.SplitFileOption.FilePath = csvFile
 		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confJson, 0644)
+		err = os.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
-		Expect(err).To(BeNil(), output)
+		Expect(err).To(BeNil(), string(output))
 	})
 	It("gpsscli put small csv data file, with quoted filed and header", func() {
 		ctx, cancelFunc = context.WithTimeout(context.Background(), 1*time.Minute)
@@ -187,10 +187,10 @@ b2`}
 		c.WriteParam.SplitFileOption.FilePath = csvFile
 		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confJson, 0644)
+		err = os.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
-		Expect(err).To(BeNil(), output)
+		Expect(err).To(BeNil(), string(output))
 	})
 	It("gpsscli put small csv data file, newline is CRLF", func() {
 		ctx, cancelFunc = context.WithTimeout(context.Background(), 1*time.Minute)
@@ -210,10 +210,10 @@ b2`}
 		c.WriteParam.SplitFileOption.FilePath = csvFile
 		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confJson, 0644)
+		err = os.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
-		Expect(err).To(BeNil(), output)
+		Expect(err).To(BeNil(), string(output))
 	})
 	It("gpsscli put small delimited text file", func() {
 		ctx, cancelFunc = context.WithTimeout(context.Background(), 1*time.Minute)
@@ -231,10 +231,10 @@ b2`}
 		c.WriteParam.SplitFileOption.FilePath = textFile
 		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confJson, 0644)
+		err = os.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
-		Expect(err).To(BeNil(), output)
+		Expect(err).To(BeNil(), string(output))
 	})
 	It("gpsscli put large delimited text file", func() {
 		ctx, cancelFunc = context.WithTimeout(context.Background(), 1*time.Minute)
@@ -252,10 +252,10 @@ b2`}
 		c.WriteParam.SplitFileOption.FilePath = textFile
 		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confJson, 0644)
+		err = os.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
-		Expect(err).To(BeNil(), output)
+		Expect(err).To(BeNil(), string(output))
 	})
 	It("gpsscli put small delimited text file, server authentication set, but client not set", func() {
 		ctx, cancelFunc = context.WithTimeout(context.Background(), 1*time.Minute)
@@ -273,7 +273,7 @@ b2`}
 		c.WriteParam.SplitFileOption.FilePath = textFile
 		confJson, err := json.MarshalIndent(c, "", "    ")
 		Expect(err).To(BeNil())
-		err = ioutil.WriteFile(configFile, confJson, 0644)
+		err = os.WriteFile(configFile, confJson, 0644)
 		Expect(err).To(BeNil())
 		// gpss server config json
 		testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)
@@ -286,7 +286,8 @@ b2`}
 		}
 		gpsscmd, err = testutil.StartGpssServerWithConfigNoOutput(totalCtx, sconfig)
 		Expect(err).To(BeNil())
-		output, _ := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
-		Expect(output).To(ContainSubstring("Authentication not set from client"))
+		output, err := testutil.RunCliPut(ctx, testutil.WithArgument(testutil.EmptyFlag(), configFile))
+		Expect(err).NotTo(BeNil(), string(output))
+		Expect(string(output)).To(ContainSubstring("Authentication not set from client"))
 	})
 })
