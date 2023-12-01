@@ -131,7 +131,7 @@ typedef struct HostSegsEntry
  * to a flat file and then read configurations from that file.
  *
  * Upon successful return, set the number of total db entries (including
- * coordinator and segments) in *total_dbs. Optionally set whether this is a 
+ * coordinator and segments) in *total_dbs. Optionally set whether this is a
  * fully mirrored cluster (i.e. there's an equal number of primary and mirror
  * segments) in *fully_mirrored.
  */
@@ -231,7 +231,7 @@ writeGpSegConfigToFTSFiles(void)
 	if (!fd)
 		elog(ERROR, "could not create tmp file: %s: %m", GPSEGCONFIGDUMPFILETMP);
 
-	configs = readGpSegConfigFromCatalog(&total_dbs, NULL); 
+	configs = readGpSegConfigFromCatalog(&total_dbs, NULL);
 
 	for (idx = 0; idx < total_dbs; idx++)
 	{
@@ -258,7 +258,7 @@ writeGpSegConfigToFTSFiles(void)
  * Read the segment configuration from the gp_segment_configuration catalog.
  *
  * Upon successful return, set the number of total db entries (including
- * coordinator and segments) in *total_dbs. Optionally set whether this is a 
+ * coordinator and segments) in *total_dbs. Optionally set whether this is a
  * fully mirrored cluster (i.e. there's an equal number of primary and mirror
  * segments) in *fully_mirrored.
  */
@@ -424,7 +424,7 @@ getCdbComponentInfo(void)
 	 *
 	 * [primary seg0][mirror seg0][primary seg1][mirror seg1][primary seg2][mirror seg2]
 	 *
-	 * Note that, however, if the cluster is not fully mirrored (i.e. the number of 
+	 * Note that, however, if the cluster is not fully mirrored (i.e. the number of
 	 * primaries does not equal to the number of mirrors), we will ignore the mirrors
 	 * completely in segment_db_info. It will be like this:
 	 *
@@ -615,7 +615,7 @@ getCdbComponentInfo(void)
 	{
 		cdbInfo = &component_databases->segment_db_info[i];
 
-		if (cdbInfo->config->role != GP_SEGMENT_CONFIGURATION_ROLE_PRIMARY ||
+		if ((!IS_HOT_STANDBY_QD() && cdbInfo->config->role != GP_SEGMENT_CONFIGURATION_ROLE_PRIMARY) ||
 			(gp_count_host_segments_using_address &&
 			 (cdbInfo->config->hostip == NULL || strlen(cdbInfo->config->hostip) == 0)))
 			continue;
@@ -632,7 +632,7 @@ getCdbComponentInfo(void)
 	{
 		cdbInfo = &component_databases->entry_db_info[i];
 
-		if (cdbInfo->config->role != GP_SEGMENT_CONFIGURATION_ROLE_PRIMARY ||
+		if ((!IS_HOT_STANDBY_QD() && cdbInfo->config->role != GP_SEGMENT_CONFIGURATION_ROLE_PRIMARY) ||
 			(gp_count_host_segments_using_address &&
 			 (cdbInfo->config->hostip == NULL || strlen(cdbInfo->config->hostip) == 0)))
 			continue;
@@ -1084,7 +1084,15 @@ cdbcomponent_getComponentInfo(int contentId)
 	/* entry db */
 	if (contentId == -1)
 	{
-		cdbInfo = &cdbs->entry_db_info[0];
+		Assert(cdbs->total_entry_dbs == 1 || cdbs->total_entry_dbs == 2);
+		/*
+		 * For a standby QD, get the last entry db which can be the first (on
+		 * a replica cluster) or the second (on a mirrored cluster) entry.
+		 */
+		if (IS_HOT_STANDBY_QD())
+			cdbInfo = &cdbs->entry_db_info[cdbs->total_entry_dbs - 1];
+		else
+			cdbInfo = &cdbs->entry_db_info[0];
 		return cdbInfo;
 	}
 
@@ -1106,10 +1114,10 @@ cdbcomponent_getComponentInfo(int contentId)
 					 errhint("Cluster configuration is not mirrorless nor fully-mirrored.")));
 		cdbInfo = &cdbs->segment_db_info[2 * contentId];
 
-		if (!SEGMENT_IS_ACTIVE_PRIMARY(cdbInfo))
-		{
+		/* use the other segment if it is not what the QD wants */
+		if ((IS_HOT_STANDBY_QD() && SEGMENT_IS_ACTIVE_PRIMARY(cdbInfo))
+						|| (!IS_HOT_STANDBY_QD() && !SEGMENT_IS_ACTIVE_PRIMARY(cdbInfo)))
 			cdbInfo = &cdbs->segment_db_info[2 * contentId + 1];
-		}
 
 		return cdbInfo;
 	}
@@ -1203,10 +1211,21 @@ cdb_setup(void)
 	 *
 	 * Ignore background worker because bgworker_should_start_mpp() already did
 	 * the check.
+	 *
+	 * Ignore if we are the standby coordinator started in hot standby mode.
+	 * We don't expect dtx recovery to have finished, as dtx recovery is
+	 * performed at the end of startup. In hot standby, we are recovering
+	 * continuously and should allow queries much earlier. Since a hot standby
+	 * won't proceed dtx, it is not required to wait for recovery of the dtx
+	 * that has been prepared but not committed (i.e. to commit them); on the
+	 * other hand, the recovery of any in-doubt transactions (i.e. not prepared)
+	 * won't bother a hot standby either, just like they can be recovered in the
+	 * background when a primary instance is running.
 	 */
 	if (!IsBackgroundWorker &&
 		Gp_role == GP_ROLE_DISPATCH &&
-		!*shmDtmStarted)
+		!*shmDtmStarted &&
+		!IS_HOT_STANDBY_QD())
 	{
 		while (true)
 		{

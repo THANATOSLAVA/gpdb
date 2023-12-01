@@ -1,0 +1,9 @@
+-- reset the setup for hot standby tests
+!\retcode gpconfig -r wal_level --skipvalidation;
+(exited with code 0)
+!\retcode gpconfig -r hot_standby --skipvalidation;
+(exited with code 0)
+!\retcode gpconfig -r synchronous_commit --skipvalidation;
+(exited with code 0)
+!\retcode gpstop -ar;
+(exited with code 0)

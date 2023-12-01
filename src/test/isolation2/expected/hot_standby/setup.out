@@ -1,0 +1,13 @@
+-- setup for hot standby tests
+!\retcode gpconfig -c wal_level -v hot_standby --skipvalidation;
+(exited with code 0)
+-- restart so that the control file can be updated with the updated wal_level. We can't set hot_standby to 'on' without this
+!\retcode gpstop -ar;
+(exited with code 0)
+!\retcode gpconfig -c hot_standby -v on --skipvalidation;
+(exited with code 0)
+-- let primary wait for standby to apply changes, make test less flaky
+!\retcode gpconfig -c synchronous_commit -v remote_write --skipvalidation;
+(exited with code 0)
+!\retcode gpstop -ar;
+(exited with code 0)
