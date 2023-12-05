@@ -9,14 +9,12 @@ import (
 
 // Notifier notifies when job's status changes.
 type Notifier struct {
-	mu      sync.Mutex
 	forkers sync.Map
 }
 
 // NewNotifier creates a new Notifier.
 func NewNotifier() (*Notifier, error) {
 	return &Notifier{
-		mu:      sync.Mutex{},
 		forkers: sync.Map{},
 	}, nil
 }
@@ -32,7 +30,11 @@ func (n *Notifier) handle(e event.StatusEvent) error {
 	n.forkers.Range(func(key interface{}, value interface{}) bool {
 		ch := key.(chan event.StatusEvent)
 		go func() {
-			ch <- e
+			select {
+			case <-value.(chan struct{}):
+				return
+			case ch <- e:
+			}
 		}()
 		return true
 	})
@@ -40,13 +42,19 @@ func (n *Notifier) handle(e event.StatusEvent) error {
 }
 
 // Fork returns a listen channel
-func (n *Notifier) Fork() <-chan event.StatusEvent {
-	ch := make(chan event.StatusEvent)
-	n.forkers.Store(ch, true)
-	return ch
+func (n *Notifier) Fork() chan event.StatusEvent {
+	dataCh := make(chan event.StatusEvent)
+	stopCh := make(chan struct{})
+	n.forkers.Store(dataCh, stopCh)
+	return dataCh
 }
 
 // Unfork unregisters the channel
-func (n *Notifier) Unfork(ch <-chan event.StatusEvent) {
-	n.forkers.Delete(ch)
+func (n *Notifier) Unfork(ch chan event.StatusEvent) {
+	value, ok := n.forkers.LoadAndDelete(ch)
+	if !ok {
+		gpss.Glogger.Errorf("job Notifier Unfork failed, maybe cause some goroutine leak")
+	} else {
+		close(value.(chan struct{}))
+	}
 }

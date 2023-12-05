@@ -1,10 +1,11 @@
 package listener_test
 
 import (
-	"github.com/pivotal/gp-stream-server/listener"
 	"strconv"
 	"sync"
 	"testing"
+
+	"github.com/pivotal/gp-stream-server/listener"
 
 	"github.com/pivotal/gp-stream-server/event"
 	"github.com/stretchr/testify/assert"
@@ -40,12 +41,11 @@ func TestNotifier_Handle(t *testing.T) {
 
 	var nfork = 10
 	wg.Add(nfork)
-	var forkers = make([]<-chan event.StatusEvent, nfork)
+	var forkers = make([]chan event.StatusEvent, nfork)
 	for i := 0; i < nfork; i++ {
 		ch := notifier.Fork()
 		forkers[i] = ch
 		go consume(ch)
-		defer notifier.Unfork(ch)
 	}
 
 	for i, e := range events {
@@ -55,4 +55,7 @@ func TestNotifier_Handle(t *testing.T) {
 		})
 	}
 	wg.Wait()
+	for i := 0; i < nfork; i++ {
+		notifier.Unfork(forkers[i])
+	}
 }

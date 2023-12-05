@@ -577,7 +577,11 @@ func (m *Manager) Watch(ctx context.Context) ([]gpss.ListResponse, <-chan WatchR
 		for {
 			select {
 			case event := <-events:
-				delta <- WatchResponse{Event: event}
+				select {
+				case delta <- WatchResponse{Event: event}:
+				case <-ctx.Done():
+					return
+				}
 			case <-ctx.Done():
 				return
 			}
