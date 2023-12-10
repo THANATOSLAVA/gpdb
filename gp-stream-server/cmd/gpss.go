@@ -2,10 +2,14 @@ package cmd
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net"
 	"os"
+	"os/exec"
 	"runtime"
 	"sync"
+	"time"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
@@ -44,29 +48,6 @@ var gpssCmd = &cobra.Command{
 	Long: `gpss command starts a greenplum stream server that 
 include a gpfdist sever and a rpc server`,
 	Run: func(cmd *cobra.Command, args []string) {
-		if daemon {
-			var (
-				args []string
-				exe  string
-				err  error
-			)
-			for _, arg := range os.Args {
-				if arg == "-d" || arg == "--daemon" {
-					continue
-				}
-				args = append(args, arg)
-			}
-			if exe, err = os.Executable(); err != nil {
-				fmt.Printf("error get executable, err:%v\n", err)
-				return
-			}
-			if _, err = os.StartProcess(exe, args, &os.ProcAttr{}); err != nil {
-				fmt.Printf("error start daemon process, err:%v\n", err)
-				return
-			}
-			return
-		}
-
 		var configFile string
 
 		if "" != gpssConfig {
@@ -81,6 +62,11 @@ include a gpfdist sever and a rpc server`,
 		config, err := common.GetConfig(configFile)
 		checkErrAndLogExit(err, "config file is invalid")
 		config.SetLoggingDir(logDir) // set here, used for gpss server progress log later
+
+		if daemon {
+			daemonize(config)
+			return
+		}
 
 		// init logger
 		var frontendLogLevel string
@@ -249,6 +235,94 @@ func initGpssLogger(backendLevel, frontendLevel, rotatePolicy string) {
 	gpssLogger, err := services.NewLogger(logOption)
 	checkErrAndLogExit(err, "initGpssLogger failed")
 	gpss.InitGlobalLogger(gpssLogger)
+}
+
+// daemonize starts a child gpss process with following steps:
+// 1.ensure grpc address is not listened
+// 2.start child process and wait it
+// 3.check if grpc address becomes listened periodically
+// if 2 returns firstly, daemonize is failed
+// if 3 returns firstly, daemonize is successful
+func daemonize(config *common.Config) {
+	var (
+		args  []string
+		exe   string
+		valid bool
+		pid   int
+		err   error
+	)
+	defer func() {
+		if err != nil {
+			fmt.Printf("error start daemon process, err: %v\n", err)
+		} else {
+			fmt.Printf("daemon process started, pid: %d\n", pid)
+		}
+	}()
+	if valid, err = addressValid(config.GrpcAddress()); !valid {
+		return
+	}
+
+	for _, arg := range os.Args[1:] {
+		if arg == "-d" || arg == "--daemon" {
+			continue
+		}
+		args = append(args, arg)
+	}
+	if exe, err = os.Executable(); err != nil {
+		return
+	}
+
+	var (
+		cmd    = exec.Command(exe, args...)
+		result = make(chan error)
+	)
+
+	go func() {
+		output, err := cmd.CombinedOutput()
+		if len(output) > 0 {
+			fmt.Println(string(output))
+		}
+		if err != nil {
+			result <- err
+		} else {
+			result <- errors.New("error start daemon process, see log file for more details")
+		}
+	}()
+
+	// time constants, in milliseconds
+	const (
+		startDaemonTimeout           = 10000
+		checkAddressListenedInterval = 100
+	)
+
+	go func() {
+		// check if grpc address is listened, if listened, gpss has started successfully
+		for {
+			if valid, _ := addressValid(config.GrpcAddress()); !valid {
+				if cmd.Process != nil {
+					pid = cmd.Process.Pid
+				}
+				break
+			}
+			time.Sleep(checkAddressListenedInterval * time.Millisecond)
+		}
+		result <- nil
+	}()
+
+	select {
+	case err = <-result:
+	case <-time.After(startDaemonTimeout * time.Millisecond):
+		err = errors.New("timeout to wait daemon process started, see log file for more details")
+	}
+}
+
+func addressValid(address string) (bool, error) {
+	if listener, err := net.Listen("tcp", address); err != nil {
+		return false, err
+	} else {
+		listener.Close()
+		return true, nil
+	}
 }
 
 func init() {
