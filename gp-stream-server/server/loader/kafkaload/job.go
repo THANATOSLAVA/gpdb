@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -319,7 +320,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 		}
 	}()
 	var opts *gpss.JobInitOptions
-	if p == nil {
+	if p == nil || reflect.ValueOf(p).IsNil() {
 		opts = &gpss.JobInitOptions{}
 	} else {
 		opts = p.(*gpss.JobInitOptions)

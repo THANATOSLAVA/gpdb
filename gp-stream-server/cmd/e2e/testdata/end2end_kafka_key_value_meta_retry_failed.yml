@@ -1,0 +1,50 @@
+DATABASE: testdb
+USER: gpadmin
+PASSWORD: password
+HOST: 127.0.0.1
+PORT: 15432
+VERSION: 2
+KAFKA:
+  INPUT:
+    SOURCE:
+      BROKERS: localhost:9092
+      TOPIC: test3
+    KEY:
+      COLUMNS:
+        - NAME: key
+          TYPE: bytea
+      FORMAT: BINARY
+    VALUE:
+      COLUMNS:
+        - NAME: value
+          TYPE: jsonb
+      FORMAT: JSON
+    META:
+      COLUMNS:
+        - NAME: meta
+          TYPE: jsonb
+      FORMAT: json
+    ERROR_LIMIT: 25
+  COMMIT:
+    IDLE_DURATION: -1
+    MINIMAL_INTERVAL: 1000
+  TASK:
+    POST_BATCH_SQL : select version()
+    BATCH_INTERVAL : 1
+  OUTPUT:
+    TABLE: tbl_text_int_bigint
+    MODE: INSERT
+    MAPPING:
+      - NAME: k
+        EXPRESSION: encode(key, 'escape')
+      - NAME: v
+        EXPRESSION: (value->>'data')::text
+      - NAME: p
+        EXPRESSION: (meta->>'partition')::int
+      - NAME: o
+        EXPRESSION: (meta->>'offset')::bigint
+      - NAME: t
+        EXPRESSION: (meta->>'topic')::text
+SCHEDULE:
+  "RETRY_INTERVAL": "2s"
+  "MAX_RETRIES": 3

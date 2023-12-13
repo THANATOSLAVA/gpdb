@@ -440,6 +440,45 @@ echo 'check hang up 2nd' >> /home/gpadmin/output.txt`
 		)
 	})
 
+	Describe("retry test when retry will not succeed", func() {
+		// Fix issue https://github.com/pivotal/gp-stream-server/issues/869
+		table.DescribeTable("retry failing test", func(filename string) {
+			testutil.AssertQueryRuns(testdb, "drop table if exists tbl_text_int_bigint;")
+			configFile := testutil.GetTestDataPath(filename)
+			id := "retry_info_failing"
+			flags := testutil.EmptyFlag()
+			flags = testutil.WithArgument(flags, configFile)
+			flags = testutil.WithJobName(flags, id)
+			output, err := testutil.RunCliSubmit(context.Background(), flags)
+			if err != nil {
+				log.Print(string(output))
+			}
+			Expect(err).NotTo(HaveOccurred())
+
+			log.Printf("Test job retry_info_failing's start time: %v", time.Now())
+
+			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
+			output, err = testutil.RunCliStart(context.Background(), flags)
+			if err != nil {
+				log.Print(string(output))
+			}
+			Expect(err).To(HaveOccurred())
+
+			time.Sleep(4 * time.Second) // At least retry 1 time
+
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			err = testutil.WaitForAddress(ctx, "127.0.0.1:5000")
+			Expect(err).To(BeNil())
+
+			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
+			testutil.RunCliStop(context.Background(), flags)
+			testutil.RunCliRemove(context.Background(), flags)
+		},
+			table.Entry("retry info failed retry because of no target table", "end2end_kafka_key_value_meta_retry_failed.yml"),
+		)
+	})
+
 	Describe("retry test", func() {
 		table.DescribeTable("retry test", func(filename string) {
 			var (
