@@ -4,7 +4,7 @@
         "distro": "centos6",
         "distro_name": "rhel6",
         "arch": "x86_64",
-        "installer": "greenplum-db-6.2.1-rhel6-x86_64.rpm",
+        "installer": "greenplum-db-6.24.0-rhel6-x86_64.rpm",
         "images": ["centos6"]
     },
     {
@@ -12,7 +12,7 @@
         "distro": "centos7",
         "distro_name": "rhel7",
         "arch": "x86_64",
-        "installer": "greenplum-db-6.2.1-rhel7-x86_64.rpm",
+        "installer": "greenplum-db-6.24.0-rhel7-x86_64.rpm",
         "images": ["centos7", "oel7"]
     },
     {
@@ -20,7 +20,7 @@
         "distro": "ubuntu18",
         "distro_name": "ubuntu18.04",
         "arch": "amd64",
-        "installer": "greenplum-db-6.2.1-ubuntu18.04-amd64.deb",
+        "installer": "greenplum-db-6.24.0-ubuntu18.04-amd64.deb",
         "images": ["ubuntu18"]
     },
     {
@@ -28,7 +28,7 @@
         "distro": "rhel8",
         "distro_name": "rhel8",
         "arch": "x86_64",
-        "installer": "greenplum-db-6.18.1-rhel8-x86_64.rpm",
+        "installer": "greenplum-db-6.24.0-rhel8-x86_64.rpm",
         "images": ["rhel8"]
     },
     {

@@ -44,20 +44,20 @@ groups:
   - oel8
   - rocky9
   - oel9
-  - gpss-rhel9
-  - gpss-rocky9
   - gpss-oel9
-  - gpss-gpdb7-rhel8
-  - gpss-oel8
-  - gpss-oel7
-  - gpss-ubuntu18
-  - gpss-gpdb7-rocky9
   - gpss-centos7
-  - gpss-rhel8
-  - gpss-gpdb7-oel9
+  - gpss-oel8
   - gpss-centos6
+  - gpss-ubuntu18
+  - gpss-rhel8
+  - gpss-rhel9
+  - gpss-oel7
+  - gpss-rocky9
+  - gpss-gpdb7-rhel8
   - gpss-rocky8
   - gpss-gpdb7-rhel9
+  - gpss-gpdb7-rocky9
+  - gpss-gpdb7-oel9
   - bin_gpdb6_centos6
   - bin_gpdb6_centos7
   - bin_gpdb6_ubuntu18
@@ -308,60 +308,11 @@ resources:
     repository: gcr.io/data-gpdb-dev2/gpss-oel9-abi
     tag: latest
     username: _json_key
-- name: gpss-rhel9
-  type: docker-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-rhel9
-    tag: latest
-    username: _json_key
-- name: gpss-rocky9
-  type: docker-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-rocky9
-    tag: latest
-    username: _json_key
 - name: gpss-oel9
   type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-oel9
-    tag: latest
-    username: _json_key
-- name: gpss-gpdb7-rhel8
-  type: docker-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rhel8
-    tag: latest
-    username: _json_key
-- name: gpss-oel8
-  type: docker-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-oel8
-    tag: latest
-    username: _json_key
-- name: gpss-oel7
-  type: docker-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-oel7
-    tag: latest
-    username: _json_key
-- name: gpss-ubuntu18
-  type: docker-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18
-    tag: latest
-    username: _json_key
-- name: gpss-gpdb7-rocky9
-  type: docker-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rocky9
     tag: latest
     username: _json_key
 - name: gpss-centos7
@@ -371,18 +322,11 @@ resources:
     repository: gcr.io/data-gpdb-dev2/gpss-centos7
     tag: latest
     username: _json_key
-- name: gpss-rhel8
+- name: gpss-oel8
   type: docker-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-rhel8
-    tag: latest
-    username: _json_key
-- name: gpss-gpdb7-oel9
-  type: docker-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-oel9
+    repository: gcr.io/data-gpdb-dev2/gpss-oel8
     tag: latest
     username: _json_key
 - name: gpss-centos6
@@ -390,6 +334,48 @@ resources:
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-centos6
+    tag: latest
+    username: _json_key
+- name: gpss-ubuntu18
+  type: docker-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18
+    tag: latest
+    username: _json_key
+- name: gpss-rhel8
+  type: docker-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-rhel8
+    tag: latest
+    username: _json_key
+- name: gpss-rhel9
+  type: docker-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-rhel9
+    tag: latest
+    username: _json_key
+- name: gpss-oel7
+  type: docker-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-oel7
+    tag: latest
+    username: _json_key
+- name: gpss-rocky9
+  type: docker-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-rocky9
+    tag: latest
+    username: _json_key
+- name: gpss-gpdb7-rhel8
+  type: docker-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rhel8
     tag: latest
     username: _json_key
 - name: gpss-rocky8
@@ -404,6 +390,20 @@ resources:
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rhel9
+    tag: latest
+    username: _json_key
+- name: gpss-gpdb7-rocky9
+  type: docker-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rocky9
+    tag: latest
+    username: _json_key
+- name: gpss-gpdb7-oel9
+  type: docker-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-oel9
     tag: latest
     username: _json_key
 - name: bin_gpdb6_centos6
@@ -653,7 +653,7 @@ resources:
     bucket: ((dataflow/gpss-bucket-prod))
     region_name: ((dataflow/aws-region))
     secret_access_key: ((dataflow/bucket-secret-access-key))
-    versioned_file: installer/greenplum-db-6.2.1-rhel6-x86_64.rpm
+    versioned_file: installer/greenplum-db-6.24.0-rhel6-x86_64.rpm
 - name: gpdb_installer_gpdb6_centos7
   type: s3
   source:
@@ -661,7 +661,7 @@ resources:
     bucket: ((dataflow/gpss-bucket-prod))
     region_name: ((dataflow/aws-region))
     secret_access_key: ((dataflow/bucket-secret-access-key))
-    versioned_file: installer/greenplum-db-6.2.1-rhel7-x86_64.rpm
+    versioned_file: installer/greenplum-db-6.24.0-rhel7-x86_64.rpm
 - name: gpdb_installer_gpdb6_ubuntu18
   type: s3
   source:
@@ -669,7 +669,7 @@ resources:
     bucket: ((dataflow/gpss-bucket-prod))
     region_name: ((dataflow/aws-region))
     secret_access_key: ((dataflow/bucket-secret-access-key))
-    versioned_file: installer/greenplum-db-6.2.1-ubuntu18.04-amd64.deb
+    versioned_file: installer/greenplum-db-6.24.0-ubuntu18.04-amd64.deb
 - name: gpdb_installer_gpdb6_rhel8
   type: s3
   source:
@@ -677,7 +677,7 @@ resources:
     bucket: ((dataflow/gpss-bucket-prod))
     region_name: ((dataflow/aws-region))
     secret_access_key: ((dataflow/bucket-secret-access-key))
-    versioned_file: installer/greenplum-db-6.18.1-rhel8-x86_64.rpm
+    versioned_file: installer/greenplum-db-6.24.0-rhel8-x86_64.rpm
 - name: gpdb_installer_gpdb6_rhel9
   type: s3
   source:
