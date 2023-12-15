@@ -27,6 +27,8 @@ func AddShutdownHook(hook func()) {
 }
 
 func init() {
+	// ignore sigpipe signal to avoid crashing when write to closed pipe
+	signal.Ignore(syscall.SIGPIPE)
 	ch := make(chan os.Signal, 1)
 	signal.Notify(ch, syscall.SIGTERM, syscall.SIGINT)
 	go func() {

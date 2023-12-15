@@ -21,7 +21,7 @@ utils/gpfdist:87
 utils/util:61.3
 utils/trigger:100
 utils/exttable:78.4
-cmd:28.3
+cmd:28.2
 cmd/e2e/testutil:34
 services:85.3
 event:89.8

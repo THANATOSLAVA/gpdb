@@ -276,7 +276,8 @@ func daemonize(config *common.Config) {
 		cmd    = exec.Command(exe, args...)
 		result = make(chan error)
 	)
-
+	cmd.Env = os.Environ()
+	cmd.Env = append(cmd.Env, fmt.Sprintf("%s=%s", gpss.EnvDaemon, "true"))
 	go func() {
 		output, err := cmd.CombinedOutput()
 		if len(output) > 0 {

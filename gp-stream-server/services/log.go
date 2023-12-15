@@ -397,13 +397,16 @@ func NewLogger(option *LoggerOption) (_ gpss.Logger, err error) {
 	logger.SetLevel(bLevel)
 	logger.SetFormatter(newCSVFormatter(false, true, option.IncludeFields))
 
-	frontHook := newFrontEndHook(fLevel)
-	if !option.EnableFrontendCSVLog {
-		frontHook.SetFormatter(&prettyFormatter{
-			EnableColor: option.EnableFrontendLogColor, IncludeFields: option.IncludeFields,
-		})
+	// if gpss is running in daemon, don't enable frontend logs
+	if !gpss.RunAsDaemon() {
+		frontHook := newFrontEndHook(fLevel)
+		if !option.EnableFrontendCSVLog {
+			frontHook.SetFormatter(&prettyFormatter{
+				EnableColor: option.EnableFrontendLogColor, IncludeFields: option.IncludeFields,
+			})
+		}
+		logger.AddHook(frontHook)
 	}
-	logger.AddHook(frontHook)
 
 	// start background rotate task
 	if option.rotate() {

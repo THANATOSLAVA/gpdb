@@ -9,6 +9,7 @@ package gpss
 
 import (
 	"context"
+	"os"
 )
 
 // Program names
@@ -47,6 +48,10 @@ const (
 	DBTimeFormat           = "2006-01-02 15:04:05.999-07"
 )
 
+const (
+	EnvDaemon = "GPSS_DAEMON"
+)
+
 // IntelligenceService encrypts and decrypts using key
 type IntelligenceService interface {
 	Encrypt(ctx context.Context, keyAndText *KeyText) (ciphertext string, err error)
@@ -75,4 +80,9 @@ func (kt *KeyText) GetKey() string {
 // GetText returns the text
 func (kt *KeyText) GetText() string {
 	return kt.text
+}
+
+func RunAsDaemon() bool {
+	v, ok := os.LookupEnv(EnvDaemon)
+	return ok && v == "true"
 }
