@@ -3,12 +3,13 @@ package utils
 import (
 	"context"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"net"
 	"os"
 	"os/exec"
 	"path"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
@@ -161,7 +162,7 @@ func initLoader() {
 func killGpss() {
 	if GpssHost == "localhost" {
 		// ignore kill error because gpss may not exist
-		_ = exec.Command("pkill", "-SIGUSR1", GpssProgram).Run()
+		_ = exec.Command("pkill", "-SIGTERM", GpssProgram).Run()
 	} else {
 		// now remote gpss test directly use gpss, and gpss does not register SIGUSR1
 		_ = exec.Command("ssh", GpssHost, "pkill", GpssProgram).Run()

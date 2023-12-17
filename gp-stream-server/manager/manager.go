@@ -81,11 +81,6 @@ func NewManager(options ...managerOption) (*Manager, error) {
 	for _, option := range options {
 		option(m)
 	}
-	gpss.AddShutdownHook(func() {
-		gpss.Glogger.Infof("server is shutting down, try to stop all running jobs...")
-		m.StopAll(context.Background())
-		gpss.Glogger.Infof("all running jobs stopped")
-	})
 	return m, nil
 }
 

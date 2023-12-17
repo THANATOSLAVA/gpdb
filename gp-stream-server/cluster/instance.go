@@ -35,17 +35,20 @@ func (instance *Instance) Destroy() {
 	log.Infof("[cluster event] instance leaves, instance id:%s, cluster:%s", instance.Id, instance.ClusterId)
 	// when session is closed, the lease is revoked too, so the key created with lease will be deleted automatically, e.g. instance,
 	// so we don't need to delete them manually
+	log.Info("close instance session")
 	if session := instance.Session; session != nil {
 		session.Close()
 	}
 	// close etcd connection
 	if instance.Etcd != nil {
+		log.Info("close etcd connection")
 		if err := instance.Etcd.Close(); err != nil {
 			log.Errorf("error close instance etcd, err:%v", err)
 		}
 	}
 	// close grpc clients
 	if instance.ClientProxy != nil {
+		log.Info("close cluster internal grpc connections")
 		instance.ClientProxy.Close()
 	}
 }
@@ -236,4 +239,9 @@ func (r *InstanceAutoRegistry) Connected(session *concurrency.Session) (err erro
 		return
 	}
 	return
+}
+
+func (r *InstanceAutoRegistry) Disconnected(_ *concurrency.Session) error {
+	// nothing to do
+	return nil
 }

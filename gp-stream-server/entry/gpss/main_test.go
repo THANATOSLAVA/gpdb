@@ -7,9 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"os/signal"
 	"strings"
-	"syscall"
 	"testing"
 
 	"github.com/pivotal/gp-stream-server/cmd"
@@ -38,16 +36,5 @@ func init() {
 func TestGpss(t *testing.T) {
 	os.Args = []string{"gpss"}
 	os.Args = append(os.Args, configs...)
-	sigChannel := make(chan os.Signal, 1)
-	signal.Notify(sigChannel, syscall.SIGUSR1)
-	go func() {
-		sig := <-sigChannel
-		switch sig {
-		case syscall.SIGUSR1:
-			stopFunc := <-cmd.GpssStop
-			stopFunc()
-		default:
-		}
-	}()
-	cmd.ExecuteGpssCmd(true)
+	cmd.ExecuteGpssCmd()
 }

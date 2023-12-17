@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"sync"
 	"time"
 
 	gpss "github.com/pivotal/gp-stream-server"
@@ -22,19 +23,36 @@ import (
 )
 
 var _ api.ClusterServer = (*Worker)(nil)
+var _ SessionHandler = (*Worker)(nil)
 
 // Worker is grpc server to serve grpc requests from other instances
 type Worker struct {
-	etcd         *v3.Client
-	path         Path
-	local        manager.ManageInterface
-	coordinator  *Coordinator
-	server       *grpc.Server
-	serverConfig *common.Config
-	intelligence gpss.IntelligenceService
+	etcd                *v3.Client
+	path                Path
+	local               manager.ManageInterface
+	coordinator         *Coordinator
+	server              *grpc.Server
+	serverConfig        *common.Config
+	intelligence        gpss.IntelligenceService
+	jobLeaseSessionLock sync.Mutex
+	jobLeaseSessions    map[string]*concurrency.Session
 }
 
-func (s *Worker) Serve(port int32) error {
+func (worker *Worker) Connected(_ *concurrency.Session) error {
+	return nil
+}
+
+func (worker *Worker) Disconnected(_ *concurrency.Session) error {
+	// when session is disconnected, we should clear all local jobs, so even if it rejoins the cluster later,
+	// it will not affect jobs rescheduled to other instances
+	worker.clearLocalJobs()
+	return nil
+}
+
+func (worker *Worker) Serve(instance *Instance, port int32) error {
+	worker.etcd = instance.Etcd
+	worker.path = instance.Path
+	worker.coordinator = instance.Coordinator
 	const protocol = "tcp"
 	var (
 		listener net.Listener
@@ -43,13 +61,16 @@ func (s *Worker) Serve(port int32) error {
 	if listener, err = net.Listen(protocol, fmt.Sprintf(":%v", port)); err != nil {
 		return err
 	}
-	go s.server.Serve(listener)
+	go worker.server.Serve(listener)
+	gpss.AddShutdownHook(func() {
+		worker.Close()
+	})
 	return nil
 }
 
-func (s *Worker) StartWorkerJob(ctx context.Context, request *api.StartWorkerJobRequest) (response *api.StartWorkerJobResponse, err error) {
+func (worker *Worker) StartWorkerJob(ctx context.Context, request *api.StartWorkerJobRequest) (response *api.StartWorkerJobResponse, err error) {
 	response = &api.StartWorkerJobResponse{}
-	if err = s.validatePeerIsCoordinator(request); err != nil {
+	if err = worker.validatePeerIsCoordinator(request); err != nil {
 		return
 	}
 	var (
@@ -61,18 +82,24 @@ func (s *Worker) StartWorkerJob(ctx context.Context, request *api.StartWorkerJob
 		quitAtEOF   bool
 		skipExplain bool
 	)
-	if jobEntity, _, err = s.queryJobById(ctx, request.JobId); err != nil {
+	defer func() {
+		// if there's some error when starting job, then we should also close its job lease session
+		if err != nil && session != nil {
+			session.Close()
+		}
+	}()
+	if jobEntity, _, err = worker.queryJobById(ctx, request.JobId); err != nil {
 		return
 	}
 	if job, err = jobs.Create(jobEntity.Name, jobEntity.Content,
-		jobs.WithServerConfig(s.serverConfig),
+		jobs.WithServerConfig(worker.serverConfig),
 		jobs.WithGpfdistServer(gpfdist.Instance()),
-		jobs.WithIntelligence(s.intelligence),
+		jobs.WithIntelligence(worker.intelligence),
 	); err != nil {
 		return
 	}
 
-	if instanceId, lease, err = s.queryJobLease(ctx, request.JobId); err != nil {
+	if instanceId, lease, err = worker.queryJobLease(ctx, request.JobId); err != nil {
 		return
 	}
 	if instanceId == "" {
@@ -92,10 +119,10 @@ func (s *Worker) StartWorkerJob(ctx context.Context, request *api.StartWorkerJob
 		skipExplain = true
 	}
 
-	if session, err = concurrency.NewSession(s.etcd, concurrency.WithLease(v3.LeaseID(lease))); err != nil {
+	if session, err = concurrency.NewSession(worker.etcd, concurrency.WithLease(v3.LeaseID(lease))); err != nil {
 		return
 	}
-	if _, err = s.local.Upsert(ctx, job); err != nil {
+	if _, err = worker.local.Upsert(ctx, job); err != nil {
 		return
 	}
 
@@ -107,22 +134,23 @@ func (s *Worker) StartWorkerJob(ctx context.Context, request *api.StartWorkerJob
 		SkipExplain: skipExplain,
 		RunCtx:      sessionContext(session),
 	}
-	if _, err = s.local.Start(ctx, request.JobId, opts); err != nil {
+	if _, err = worker.local.Start(ctx, request.JobId, opts); err != nil {
 		return
 	}
+	worker.addJobLeaseSession(request.JobId, session)
 	return
 }
 
-func (s *Worker) ListWorkerJobs(ctx context.Context, request *api.ListWorkerJobsRequest) (response *api.ListWorkerJobsResponse, err error) {
+func (worker *Worker) ListWorkerJobs(ctx context.Context, request *api.ListWorkerJobsRequest) (response *api.ListWorkerJobsResponse, err error) {
 	response = &api.ListWorkerJobsResponse{}
-	if err = s.validatePeerIsCoordinator(request); err != nil {
+	if err = worker.validatePeerIsCoordinator(request); err != nil {
 		return
 	}
 	var (
 		responses []gpss.ListResponse
 		results   []*api.WorkerJob
 	)
-	if responses, err = s.local.ListBatch(ctx); err != nil {
+	if responses, err = worker.local.ListBatch(ctx); err != nil {
 		return
 	}
 	for _, response := range responses {
@@ -141,35 +169,34 @@ func (s *Worker) ListWorkerJobs(ctx context.Context, request *api.ListWorkerJobs
 	return
 }
 
-func (s *Worker) RemoveWorkerJob(ctx context.Context, request *api.RemoveWorkerJobRequest) (response *api.RemoveWorkerJobResponse, err error) {
+func (worker *Worker) RemoveWorkerJob(ctx context.Context, request *api.RemoveWorkerJobRequest) (response *api.RemoveWorkerJobResponse, err error) {
 	response = &api.RemoveWorkerJobResponse{}
-	if err = s.validatePeerIsCoordinator(request); err != nil {
+	if err = worker.validatePeerIsCoordinator(request); err != nil {
 		return
 	}
 	log.Infof("stop and remove job from local job manager, job:%s", request.JobId)
+	worker.removeJobLeaseSession(request.JobId)
 	// if job is already finished, this may return an error, but we don't care about this
-	s.local.Stop(ctx, request.JobId)
-	if _, err = s.local.Delete(ctx, request.JobId); err != nil {
+	worker.local.Stop(ctx, request.JobId)
+	if _, err = worker.local.Delete(ctx, request.JobId); err != nil {
 		return
 	}
-	err = s.revokeJobLease(ctx, request.JobId)
 	return
 }
 
-func (s *Worker) RemoveWorkerJobs(ctx context.Context, request *api.RemoveWorkerJobsRequest) (response *api.RemoveWorkerJobsResponse, err error) {
+func (worker *Worker) RemoveWorkerJobs(ctx context.Context, request *api.RemoveWorkerJobsRequest) (response *api.RemoveWorkerJobsResponse, err error) {
 	response = &api.RemoveWorkerJobsResponse{}
-	if err = s.validatePeerIsCoordinator(request); err != nil {
+	if err = worker.validatePeerIsCoordinator(request); err != nil {
 		return
 	}
 	log.Infof("stop and remove all jobs from local job manager")
 
-	var jobs []gpss.ListResponse
-	if jobs, err = s.local.ListBatch(ctx); err != nil {
-		return
-	}
+	// close all job lease sessions
+	worker.clearJobLeaseSessions()
+
 	// if job is already finished, this may return an error, but we don't care about this
-	s.local.StopAll(ctx)
-	if r := s.local.DeleteAll(ctx); len(r.FailList) > 0 {
+	worker.local.StopAll(ctx)
+	if r := worker.local.DeleteAll(ctx); len(r.FailList) > 0 {
 		sb := strings.Builder{}
 		for _, f := range r.FailList {
 			sb.WriteString(fmt.Sprintf("error delete job from local job manager, id:%s, name:%s, err:%s\n",
@@ -178,38 +205,86 @@ func (s *Worker) RemoveWorkerJobs(ctx context.Context, request *api.RemoveWorker
 		err = errors.New(sb.String())
 		return
 	}
-
-	// revoke all jobs leases
-	for _, job := range jobs {
-		if err = s.revokeJobLease(ctx, job.Job.GetInfo().ID); err != nil {
-			return
-		}
-	}
 	return
 }
 
-func (s *Worker) Close() error {
+func (worker *Worker) Close() error {
 	log.Infof("shutting down cluster worker grpc server")
 	gracefulFinished := make(chan struct{})
 	go func() {
 		defer close(gracefulFinished)
-		s.server.GracefulStop()
+		worker.server.GracefulStop()
 	}()
 	// try to graceful stop grpc server, but only wait at most 10 seconds
 	select {
 	case <-gracefulFinished:
 		log.Infof("cluster grpc server graceful stopped")
 	case <-time.After(10 * time.Second):
-		s.server.Stop()
+		worker.server.Stop()
 		log.Infof("cluster grpc server stopped")
 	}
+	worker.clearLocalJobs()
 	return nil
 }
 
-func (s *Worker) validatePeerIsCoordinator(request interface{ GetSourceInstanceId() string }) error {
+// clearLocalJobs will stop to renew all job leases and try to revoke them,
+// then stop and remove all runtime jobs running on current instance
+func (worker *Worker) clearLocalJobs() {
+	log.Info("[cluster event] clear all local jobs on current instance")
+	worker.clearJobLeaseSessions()
+	worker.local.StopAll(context.Background())
+	worker.local.DeleteAll(context.Background())
+}
+
+func (worker *Worker) addJobLeaseSession(jobId string, session *concurrency.Session) {
+	worker.jobLeaseSessionLock.Lock()
+	defer worker.jobLeaseSessionLock.Unlock()
+	worker.jobLeaseSessions[jobId] = session
+}
+
+func (worker *Worker) removeJobLeaseSession(jobId string) {
+	worker.jobLeaseSessionLock.Lock()
+	defer worker.jobLeaseSessionLock.Unlock()
+	if session, ok := worker.jobLeaseSessions[jobId]; ok {
+		err := session.Close()
+		if err == nil {
+			log.Infof("revoke job lease, job:%s, lease:%d", jobId, session.Lease())
+		} else {
+			log.Warnf("error revoke job lease, will be expired later after ttl, job:%s, lease:%d, err:%v",
+				jobId, session.Lease(), err)
+		}
+		delete(worker.jobLeaseSessions, jobId)
+	}
+}
+
+func (worker *Worker) clearJobLeaseSessions() {
+	worker.jobLeaseSessionLock.Lock()
+	defer worker.jobLeaseSessionLock.Unlock()
+	var wg sync.WaitGroup
+	for k, v := range worker.jobLeaseSessions {
+		wg.Add(1)
+		// session.Close() will stop sending keepalive request to etcd and try to revoke the lease.
+		// if current instance leaves the cluster, "revoke the lease" may cost a long time and failed finally,
+		// so it's better to close sessions concurrently
+		go func(jobId string, session *concurrency.Session) {
+			defer wg.Done()
+			err := session.Close()
+			if err == nil {
+				log.Infof("revoke job lease, job:%s, lease:%d", jobId, session.Lease())
+			} else {
+				log.Warnf("error revoke job lease, will be expired later after ttl, job:%s, lease:%d, err:%v",
+					jobId, session.Lease(), err)
+			}
+		}(k, v)
+		delete(worker.jobLeaseSessions, k)
+	}
+	wg.Wait()
+}
+
+func (worker *Worker) validatePeerIsCoordinator(request interface{ GetSourceInstanceId() string }) error {
 	var (
 		source      = request.GetSourceInstanceId()
-		coordinator = s.coordinator.CoordinatorId()
+		coordinator = worker.coordinator.CoordinatorId()
 	)
 	if source == coordinator {
 		return nil
@@ -217,13 +292,13 @@ func (s *Worker) validatePeerIsCoordinator(request interface{ GetSourceInstanceI
 	return errors.Errorf("reject request sent from %s, coordinator is %s", source, coordinator)
 }
 
-func (s *Worker) queryJobById(ctx context.Context, jobId string) (*JobEntity, int64, error) {
-	return queryJobById(ctx, s.etcd, s.path, jobId)
+func (worker *Worker) queryJobById(ctx context.Context, jobId string) (*JobEntity, int64, error) {
+	return queryJobById(ctx, worker.etcd, worker.path, jobId)
 }
 
-func (s *Worker) queryJobLease(ctx context.Context, jobId string) (instanceId string, lease int64, err error) {
+func (worker *Worker) queryJobLease(ctx context.Context, jobId string) (instanceId string, lease int64, err error) {
 	var getResponse *v3.GetResponse
-	if getResponse, err = s.etcd.Get(ctx, s.path.JobLease(jobId)); err != nil {
+	if getResponse, err = worker.etcd.Get(ctx, worker.path.JobLease(jobId)); err != nil {
 		log.Errorf("error query job lease of job %s, err: %v", jobId, err)
 		return
 	}
@@ -234,31 +309,12 @@ func (s *Worker) queryJobLease(ctx context.Context, jobId string) (instanceId st
 	return string(kv.Value), kv.Lease, nil
 }
 
-func (s *Worker) revokeJobLease(ctx context.Context, jobId string) error {
-	var (
-		instanceId string
-		lease      int64
-		err        error
-	)
-	if instanceId, lease, err = s.queryJobLease(ctx, jobId); err != nil {
-		return err
-	}
-	if instanceId == s.coordinator.instanceId {
-		if _, err = s.etcd.Revoke(ctx, v3.LeaseID(lease)); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func NewWorker(etcd *v3.Client, path Path, localJobManager manager.ManageInterface, coordinator *Coordinator, serverConfig *common.Config, intelligence gpss.IntelligenceService) *Worker {
+func NewWorker(localJobManager manager.ManageInterface, serverConfig *common.Config, intelligence gpss.IntelligenceService) *Worker {
 	worker := &Worker{
-		etcd:         etcd,
-		path:         path,
-		local:        localJobManager,
-		coordinator:  coordinator,
-		serverConfig: serverConfig,
-		intelligence: intelligence,
+		local:            localJobManager,
+		serverConfig:     serverConfig,
+		intelligence:     intelligence,
+		jobLeaseSessions: make(map[string]*concurrency.Session),
 	}
 	worker.server = grpc.NewServer()
 	api.RegisterClusterServer(worker.server, worker)

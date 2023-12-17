@@ -154,7 +154,7 @@ func (instance *ClusterInstance) Stop() (err error) {
 	}
 	// send a signal to stop process
 	if cmd := instance.cmd; cmd != nil {
-		if err = cmd.Process.Signal(syscall.SIGUSR1); err != nil {
+		if err = cmd.Process.Signal(syscall.SIGTERM); err != nil {
 			return err
 		}
 		cmd.Process.Wait()

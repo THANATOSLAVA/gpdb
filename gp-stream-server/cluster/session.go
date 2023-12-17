@@ -2,16 +2,20 @@ package cluster
 
 import (
 	"context"
-	v3 "go.etcd.io/etcd/client/v3"
-	"go.etcd.io/etcd/client/v3/concurrency"
 	"sync"
 	"time"
+
+	v3 "go.etcd.io/etcd/client/v3"
+	"go.etcd.io/etcd/client/v3/concurrency"
 )
 
 // SessionHandler is a handler to handle session connect/disconnect events
 type SessionHandler interface {
 	//Connected is invoked when session is connected
 	Connected(session *concurrency.Session) error
+
+	// Disconnected is invoked when session is disconnected
+	Disconnected(session *concurrency.Session) error
 }
 
 // AutoReconnectSession wraps concurrency.Session and add auto-reconnect feature
@@ -93,6 +97,12 @@ func (s *AutoReconnectSession) reconnect() {
 			session := s.session
 			s.session = nil
 			log.Warnf("session disconnected, lease:%d", session.Lease())
+			for _, handler := range s.handlers {
+				if err := handler.Disconnected(session); err != nil {
+					log.Errorf("error execute session disconnect handler, err:%v", err)
+					break
+				}
+			}
 		}
 	}
 }

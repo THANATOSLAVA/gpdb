@@ -203,10 +203,10 @@ func StartGpssServerWithConfigNoOutput(ctx context.Context, config *common.Confi
 	return
 }
 
-// ShutdownGpssAndSaveCoverageProfile sends SIGUSR1 to gpss.test to save
+// ShutdownGpssAndSaveCoverageProfile sends SIGTERM to gpss.test to save
 // coverage profile it generates. Wait until the cov file is created.
 func ShutdownGpssAndSaveCoverageProfile(gpsscmd *exec.Cmd) {
-	_ = gpsscmd.Process.Signal(syscall.SIGUSR1)
+	_ = gpsscmd.Process.Signal(syscall.SIGTERM)
 	_, _ = gpsscmd.Process.Wait()
 }
 
@@ -330,12 +330,4 @@ func fetchMatchValue(haystack string, needle string) (value string, ok bool) {
 		ok = true
 	}
 	return
-}
-
-// ForceStopGpssServer stop a running gpss server
-func ForceStopGpssServer() error {
-	// TODO
-	// there is no need to stop gpss server because of context attached
-	// fix this when stop remote gpss server
-	return nil
 }

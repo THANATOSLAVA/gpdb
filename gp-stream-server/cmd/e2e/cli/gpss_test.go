@@ -32,7 +32,7 @@ var _ = Describe("gpss command option behavior test", func() {
 		}()
 		time.Sleep(1 * time.Second)
 
-		_ = cmd.Process.Signal(syscall.SIGUSR1)
+		_ = cmd.Process.Signal(syscall.SIGTERM)
 		_, _ = cmd.Process.Wait()
 
 		Expect(buffer.String()).Should(ContainSubstring("this command line format would be deprecated soon. please use 'gpss -c gpss.json' instead"))

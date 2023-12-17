@@ -38,6 +38,11 @@ func (c *Coordinator) Connected(session *concurrency.Session) error {
 	return nil
 }
 
+func (c *Coordinator) Disconnected(_ *concurrency.Session) error {
+	// nothing to do
+	return nil
+}
+
 func (c *Coordinator) IsCoordinator() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -611,7 +616,7 @@ func (c *Coordinator) grantJobLease(ctx context.Context, job *JobEntity) (err er
 	}
 	if len(getResponse.Kvs) > 0 {
 		log.Infof("can't start job%s, job lease still exists", job)
-		return
+		return errors.Errorf("can't start job%s, job lease still exists", job)
 	}
 
 	ttl = c.configInformer.GetIntConfig(ConfigSchedulerJobLeaseTimeout)
@@ -619,6 +624,8 @@ func (c *Coordinator) grantJobLease(ctx context.Context, job *JobEntity) (err er
 		log.Errorf("error grant job lease of job%s, err: %v", job, err)
 		return
 	}
+	log.Infof("grant job lease to instance, job%s, instance:%s, lease:%d, ttl:%ds",
+		job, job.Schedule.Instance, grantResponse.ID, ttl)
 	_, err = c.etcd.Put(ctx, c.path.JobLease(job.Id), job.Schedule.Instance, v3.WithLease(grantResponse.ID))
 	return
 }
@@ -638,14 +645,16 @@ func (c *Coordinator) updateJobToStorage(ctx context.Context, job *JobEntity) (u
 	if value, err = json.Marshal(job); err != nil {
 		return
 	}
-	transaction, err = c.etcd.Txn(ctx).
+	if transaction, err = c.etcd.Txn(ctx).
 		If(
 			v3.Compare(v3.ModRevision(idKey), "=", job.Revision),
 		).
 		Then(
 			v3.OpPut(idKey, string(value)),
-		).Commit()
-	return transaction.Succeeded, err
+		).Commit(); err != nil {
+		return false, err
+	}
+	return transaction.Succeeded, nil
 }
 
 // buildRpcContext builds the context for rpc requests between instances,

@@ -82,7 +82,9 @@ func NewServerController(opts *Options) (sc *ServerController, err error) {
 	var (
 		localJobManager   manager.ManageInterface
 		clusterJobManager manager.ManageInterface
-		// jm is the job manager to process grpc requests
+		// jm is the job manager to process grpc requests from gpsscli,
+		// if gpss is not running with cluster mode, we use localJobManager to process grpc requests,
+		// if gpss is running with cluster mode, we use clusterJobManager to process grpc requests.
 		jm manager.ManageInterface
 	)
 
@@ -95,21 +97,20 @@ func NewServerController(opts *Options) (sc *ServerController, err error) {
 	if opts.Conf == nil || opts.Conf.Cluster == nil {
 		jm = localJobManager
 	} else {
-		clusterConfig := opts.Conf.Cluster
-		instance, err := cluster.NewInstance(clusterConfig)
-		if err != nil {
+		var (
+			// worker to serve cluster internal grpc requests
+			worker        = cluster.NewWorker(localJobManager, opts.Conf, opts.Intelligencer)
+			clusterConfig = opts.Conf.Cluster
+			instance      *cluster.Instance
+		)
+		if instance, err = cluster.NewInstance(clusterConfig, worker); err != nil {
 			return nil, err
 		}
 		clusterJobManager = cluster.NewManager(instance.Etcd, instance.Path)
-
-		worker := cluster.NewWorker(instance.Etcd, instance.Path, localJobManager, instance.Coordinator, opts.Conf, opts.Intelligencer)
-		if err := worker.Serve(clusterConfig.GetPort()); err != nil {
+		if err = worker.Serve(instance, clusterConfig.GetPort()); err != nil {
 			gpss.Glogger.Errorf("error start cluster internal grpc server, err:%v", err)
 			return nil, err
 		}
-		gpss.AddShutdownHook(func() {
-			worker.Close()
-		})
 		jm = clusterJobManager
 	}
 
