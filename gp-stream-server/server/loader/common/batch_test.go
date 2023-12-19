@@ -2,12 +2,13 @@ package common_test
 
 import (
 	"context"
+	"time"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/server/loader/common"
 	"github.com/pivotal/gp-stream-server/utils/flow"
-	"time"
 )
 
 type Counter struct {
@@ -27,7 +28,7 @@ var _ = Describe("batch test", func() {
 			upstream.Put(context.Background(), &flow.DefaultFlowData{})
 		}()
 		batch.LinkUpstream(upstream)
-		batch.Start()
+		batch.Start(context.Background())
 		go func() {
 			for {
 				if flowData := batch.Get(context.Background()); flowData == nil {
@@ -53,7 +54,7 @@ var _ = Describe("batch test", func() {
 			}
 		}()
 		batch.LinkUpstream(upstream)
-		batch.Start()
+		batch.Start(context.Background())
 		go func() {
 			for {
 				if flowData := batch.Get(context.Background()); flowData == nil {
@@ -81,7 +82,7 @@ var _ = Describe("batch test", func() {
 			upstream.Close()
 		}()
 		batch.LinkUpstream(upstream)
-		batch.Start()
+		batch.Start(context.Background())
 		go func() {
 			for {
 				if flowData := batch.Get(context.Background()); flowData == nil {
@@ -96,8 +97,30 @@ var _ = Describe("batch test", func() {
 		Expect(batch.IsDrained()).To(BeTrue())
 	})
 
-	It("batch task data sent to downstream callback", func() {
+	It("batch task quit with context canceled", func() {
+		upstream := flow.NewThrottle("test", 0)
+		batchSize := 100000
+		batch := common.NewBatch(int64(batchSize), 1000000)
+		produceDataCount := 200
+		go func() {
+			data := make([]*format.FData, 1)
+			for i := 0; i < produceDataCount; i++ {
+				if r := upstream.Put(context.Background(), &flow.DefaultFlowData{Data: data}); r < 0 {
+					return
+				}
+			}
+		}()
+		batch.LinkUpstream(upstream)
+		counter := &Counter{}
+		batch.AddListener(counter)
+		batchCtx, cancel := context.WithCancel(context.Background())
+		batch.Start(batchCtx)
+		cancel()
+		reason := batch.Wait()
+		Expect(reason).To(Equal(common.BatchQuitReasonCanceled))
+	})
 
+	It("batch task data sent to downstream callback", func() {
 		upstream := flow.NewThrottle("test", 0)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -116,7 +139,7 @@ var _ = Describe("batch test", func() {
 			upstream.Close()
 		}()
 		batch.LinkUpstream(upstream)
-		batch.Start()
+		batch.Start(context.Background())
 		go func() {
 			for {
 				if flowData := batch.Get(context.Background()); flowData == nil {
@@ -146,7 +169,7 @@ var _ = Describe("batch test", func() {
 		batch.LinkUpstream(upstream)
 		counter := &Counter{}
 		batch.AddListener(counter)
-		batch.Start()
+		batch.Start(context.Background())
 		go func() {
 			for {
 				if flowData := batch.Get(context.Background()); flowData == nil {
@@ -158,4 +181,5 @@ var _ = Describe("batch test", func() {
 		Expect(reason == common.BatchQuitReasonBatchSizeExceeded).To(BeTrue())
 		Expect(counter.Count == batchSize).To(BeTrue())
 	})
+
 })

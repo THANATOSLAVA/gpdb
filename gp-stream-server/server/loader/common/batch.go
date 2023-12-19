@@ -3,8 +3,9 @@ package common
 import (
 	"context"
 	"errors"
-	"github.com/pivotal/gp-stream-server/utils/flow"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/utils/flow"
 )
 
 // Batch controls data flows between source reader and gpfdist.
@@ -17,9 +18,10 @@ var _ flow.FlowData = (*StreamFlowData)(nil)
 var _ flow.FlowData = (*TupleFlowData)(nil)
 
 const (
-	BatchQuitReasonIntervalExceeded = iota + 1
+	BatchQuitReasonIntervalExceeded BatchQuitReason = iota + 1
 	BatchQuitReasonBatchSizeExceeded
 	BatchQuitReasonUpstreamClosed
+	BatchQuitReasonCanceled
 )
 
 // BatchListener is a callback to interact with batch
@@ -63,7 +65,7 @@ func NewTupleFlowData(tuples []Tuple) *TupleFlowData {
 	return &TupleFlowData{tuples: tuples}
 }
 
-var quitReasonStrings = []string{"unknown", "interval exceeded", "batch size exceeded", "upstream closed"}
+var quitReasonStrings = []string{"unknown", "interval exceeded", "batch size exceeded", "upstream closed", "canceled"}
 
 type BatchQuitReason int
 
@@ -93,12 +95,12 @@ func NewBatch(batchSize int64, interval time.Duration) *Batch {
 
 // Start fires the batch worker which pulls data from upstream and redirect to downstream
 // A paired Wait() must be called to wait for the batch finished, then the quit reason is returned and wait channel is drained
-func (batch *Batch) Start() {
+func (batch *Batch) Start(ctx context.Context) {
 	batch.Rows = 0
 	batch.downstream = make(chan flow.FlowData)
 
 	go func() {
-		reason := batch.execute()
+		reason := batch.execute(ctx)
 		batch.wait <- reason
 	}()
 }
@@ -132,19 +134,22 @@ func (batch *Batch) IsDrained() bool {
 	return batch.upstream.IsDrained()
 }
 
-func (batch *Batch) execute() (quitReason BatchQuitReason) {
-	var flowData flow.FlowData
-	var ctx context.Context
-	cancel := func() {}
+func (batch *Batch) execute(ctx context.Context) (quitReason BatchQuitReason) {
+	var (
+		flowData flow.FlowData
+		cancel   context.CancelFunc
+	)
 	if batch.interval > 0 {
-		ctx, cancel = context.WithTimeout(context.Background(), batch.interval)
+		ctx, cancel = context.WithTimeout(ctx, batch.interval)
 	} else {
-		ctx, cancel = context.WithCancel(context.Background())
+		ctx, cancel = context.WithCancel(ctx)
 	}
 	defer func() {
 		if quitReason == 0 {
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 				quitReason = BatchQuitReasonIntervalExceeded
+			} else if errors.Is(ctx.Err(), context.Canceled) {
+				quitReason = BatchQuitReasonCanceled
 			} else {
 				quitReason = BatchQuitReasonUpstreamClosed
 			}
@@ -158,14 +163,19 @@ func (batch *Batch) execute() (quitReason BatchQuitReason) {
 		if flowData = batch.upstream.Get(ctx); flowData == nil {
 			return
 		}
-		batch.downstream <- flowData
+
+		select {
+		case <-ctx.Done():
+			return
+		case batch.downstream <- flowData:
+		}
+
 		for _, listener := range batch.listeners {
 			listener.AfterSentToDownstream(flowData)
 		}
 		batch.Rows += int64(flowData.RowCount())
 		if batch.batchSize != 0 && batch.Rows >= batch.batchSize {
-			quitReason = BatchQuitReasonBatchSizeExceeded
-			return
+			return BatchQuitReasonBatchSizeExceeded
 		}
 	}
 }

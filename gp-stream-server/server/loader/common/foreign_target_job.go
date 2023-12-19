@@ -212,8 +212,10 @@ func (job *GreenplumSourceForeignTargetJob) Do(ctx context.Context) (err error) 
 
 func (job *GreenplumSourceForeignTargetJob) doJobBatch(ctx context.Context, batchNum int64) (rows int64, err error) {
 	job.Debugf("Start batch %v", batchNum)
-	job.batchFlow.Start()
+	batchCtx, cancel := context.WithCancel(ctx)
+	job.batchFlow.Start(batchCtx)
 	defer func() {
+		cancel()
 		reason := job.batchFlow.Wait()
 		job.Debugf("batch %v finished,reason:%v", batchNum, reason.String())
 	}()

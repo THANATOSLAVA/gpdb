@@ -265,7 +265,7 @@ func (job *ForeignSourceGreenplumTargetJob) Do(ctx context.Context) (err error) 
 
 	for {
 		job.batchOffsetRecorder.Reset()
-		if batchResult, err = job.doJobBatch(batchNum); err != nil {
+		if batchResult, err = job.doJobBatch(ctx, batchNum); err != nil {
 			return
 		}
 		for target, count := range batchResult {
@@ -308,10 +308,12 @@ func (job *ForeignSourceGreenplumTargetJob) Do(ctx context.Context) (err error) 
 	return
 }
 
-func (job *ForeignSourceGreenplumTargetJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err error) {
+func (job *ForeignSourceGreenplumTargetJob) doJobBatch(ctx context.Context, batchNum int64) (exeResult map[string]int64, err error) {
 	job.Debugf("Start batch %v", batchNum)
-	job.batchFlow.Start()
+	batchCtx, cancel := context.WithCancel(ctx)
+	job.batchFlow.Start(batchCtx)
 	defer func() {
+		cancel()
 		reason := job.batchFlow.Wait()
 		job.Debugf("batch %v finished,reason:%v", batchNum, reason.String())
 	}()
