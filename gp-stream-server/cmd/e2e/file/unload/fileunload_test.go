@@ -257,6 +257,28 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			os.Remove("/tmp/" + caseName + ".csv")
 		})
 
+		It("table to csv with column alias", func() {
+			var output testutil.CliOutput
+			caseName := "end2end_file_unload_single_table_alias_to_single_csv"
+			defer canl()
+			prepareRows(5)
+			configFile := testutil.GetTestDataPath(caseName + ".yml")
+			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+			flag = testutil.WithQeof(flag)
+			_, err := loader.Load(ctx, flag)
+			Expect(err).To(BeNil())
+			output, err = loader.Wait(ctx)
+			for _, l := range output {
+				fmt.Println(l)
+			}
+			Expect(err).To(BeNil())
+
+			same, err := testutil.SameFileIgnoreLineOrder(testutil.GetTestDataPath(caseName+".csv"), "/tmp/"+caseName+".csv", testutil.CsvLineEqual)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(same).To(BeTrue())
+			os.Remove("/tmp/" + caseName + ".csv")
+		})
+
 		It("table to json", func() {
 			var output testutil.CliOutput
 			caseName := "end2end_file_unload_single_table_to_single_json"

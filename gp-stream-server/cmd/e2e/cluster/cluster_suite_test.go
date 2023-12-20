@@ -354,20 +354,21 @@ func waitFailOver(ctx context.Context, jobName string) (<-chan struct{}, error) 
 		}
 		break
 	}
-	finished := make(chan struct{})
-	go func() {
-		currentInstance := string(res.Kvs[0].Value)
-		log.Printf("job %s is running on instance:%s", jobId, currentInstance)
 
-		ctx, cancel := context.WithCancel(ctx)
+	finished := make(chan struct{})
+	currentInstance := string(res.Kvs[0].Value)
+	log.Printf("job %s is running on instance:%s", jobId, currentInstance)
+	ctx, cancel := context.WithCancel(ctx)
+	ch := etcd.Watch(ctx, key)
+	go func() {
 		defer cancel()
-		ch := etcd.Watch(ctx, key)
 		for wr := range ch {
 			if wr.Err() != nil {
 				log.Printf("error watch job lease, err:%v", wr.Err())
 				return
 			}
 			for _, event := range wr.Events {
+				log.Printf("receive watch event:%v", event)
 				if event.Type == v3.EventTypeDelete {
 					continue
 				}

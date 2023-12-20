@@ -371,7 +371,7 @@ func (job *GreenplumSourceForeignTargetJob) initSourceReader() (err error) {
 					}
 				}
 			}
-			q := mapping.ToSelectQuery(db.NewTableExpression(input.Schema, input.Table), false, input.Filter, "")
+			q := mapping.ToSelectQuery(db.NewTableExpression(input.Schema, input.Table), true, input.Filter, "")
 			unionQuery.AppendQuery(q)
 		}
 	}
