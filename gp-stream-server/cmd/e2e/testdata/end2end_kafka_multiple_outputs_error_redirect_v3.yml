@@ -51,6 +51,8 @@ sources:
         column:
           name: meta
           type: JSON
+    poll:
+      time_out: 2000
     task:
       batch_size:
         max_count: 1000

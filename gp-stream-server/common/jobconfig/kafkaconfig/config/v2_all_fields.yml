@@ -30,6 +30,9 @@ KAFKA:
       SAVE_FAILING_BATCH: true
       RECOVER_FAILING_BATCH: true
       IDLE_DURATION: -1
+   POLL:
+      BATCHSIZE: 2000
+      TIMEOUT: 1000
    PROPERTIES:
       api.version.request: false
       broker.version.fallback: 0.8.2.1

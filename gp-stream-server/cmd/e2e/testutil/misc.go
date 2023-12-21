@@ -58,13 +58,16 @@ func convertConfigForHighLevel(configFile string) (tmpConfigFile string, err err
 		return "", errors.New("invalid kafka config file")
 	}
 	tmpConfigFile = path.Join("/tmp", path.Base(configFile))
-
 	if jc.ForeignSourceKafka.Properties == nil {
 		jc.ForeignSourceKafka.Properties = make(map[string]string)
 	}
 	jc.ForeignSourceKafka.Properties["group.id"] = "gpsse2e"
 	jc.ForeignSourceKafka.Properties["auto.commit.interval.ms"] = "1"
 
+	// Set poll timeout as at least 1s to avoid some flaky cases
+	if jc.ForeignSourceKafka.Poll.Timeout < 1000 {
+		jc.ForeignSourceKafka.Poll.Timeout = 1000
+	}
 	v3, err := parse.JobConfigToV3(jc)
 	if nil != err {
 		return

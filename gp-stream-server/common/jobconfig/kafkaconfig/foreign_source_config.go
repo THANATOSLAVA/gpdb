@@ -22,8 +22,8 @@ const (
 	CommonDelimiter              = "_"
 	DefaultLocalPort             = 8080
 	defaultIntervalMS            = 5000
-	defaultPollBatchSizeSeed     = 200
-	defaultPollTimeoutMsSeed     = 200
+	DefaultPollBatchSizeSeed     = 200
+	DefaultPollTimeoutMsSeed     = 200
 )
 
 const (
@@ -60,28 +60,25 @@ type ConfigPoll struct {
 	BatchSize int   `yaml:"BATCHSIZE" default:"200"`
 }
 
-// It will be reset to default value even though configured in yaml file.
-// BatchSize =  maxRow == 0 ? 100:min(100, maxRow)
-// Timeout = interval == 0 ? 1000:min(1000, interval)
+// BatchSize = min(BatchSize, maxRow)
+// Timeout = min(Timeout, interval)
 func (cp *ConfigPoll) reset(maxCount int64, intervalMs int64) {
 	cp.setBatchSize(int(maxCount))
 	cp.setTimeout(intervalMs)
 }
 
 func (cp *ConfigPoll) setBatchSize(maxCount int) {
-	if 0 < maxCount && maxCount < defaultPollBatchSizeSeed {
+	if 0 < maxCount && maxCount < cp.BatchSize {
 		cp.BatchSize = maxCount
-		return
 	}
-	cp.BatchSize = defaultPollBatchSizeSeed
+	return
 }
 
 func (cp *ConfigPoll) setTimeout(intervalMs int64) {
-	if 0 < intervalMs && intervalMs < defaultPollTimeoutMsSeed {
+	if 0 < intervalMs && intervalMs < cp.Timeout {
 		cp.Timeout = intervalMs
-		return
 	}
-	cp.Timeout = defaultPollTimeoutMsSeed
+	return
 }
 
 type ConfigKafkaCommit struct {

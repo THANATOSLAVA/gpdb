@@ -46,6 +46,7 @@ func TestParseYaml(t *testing.T) {
 		{"v3_complex_example", nil},
 		{"v3_with_csv_option", nil},
 		{"v3_source_kafka_with_csv_option", nil},
+		{"v2_source_kafka_with_poll", nil},
 	}
 	for _, c := range cases {
 		c.filename = "testdata/" + c.filename

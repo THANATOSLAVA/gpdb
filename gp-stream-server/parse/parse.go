@@ -463,6 +463,7 @@ func (b *V3) toForeignSourceKafkaConfig() (conf *kafkaconfig.ForeignSourceJobCon
 	if nil != err {
 		return nil, err
 	}
+
 	conf = &kafkaconfig.ForeignSourceJobConfig{
 		DBConnection: b.toGreenplumConnection(),
 		Source:       source,
@@ -471,11 +472,11 @@ func (b *V3) toForeignSourceKafkaConfig() (conf *kafkaconfig.ForeignSourceJobCon
 		Outputs:      outputs,
 		Commit:       commit,
 		Metadata:     metadata,
-		// no Poll here
-		Task:       task,
-		Properties: s.Kafka.RdkafkaProp,
-		Schedule:   schedule,
-		Alert:      alert,
+		Poll:         s.Kafka.toConfigKafkaPoll(),
+		Task:         task,
+		Properties:   s.Kafka.RdkafkaProp,
+		Schedule:     schedule,
+		Alert:        alert,
 	}
 	if err = conf.Validate(); err != nil {
 		return nil, err

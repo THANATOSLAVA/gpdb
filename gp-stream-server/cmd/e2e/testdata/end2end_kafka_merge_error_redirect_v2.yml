@@ -29,6 +29,8 @@ KAFKA:
       SAVE_FAILING_BATCH: true
       MAX_ROW: 1000
       MINIMAL_INTERVAL: 5000
+   POLL:
+      TIMEOUT: 2000
    OUTPUT:
       TABLE: tbl_int_int_bigint
       MODE: MERGE

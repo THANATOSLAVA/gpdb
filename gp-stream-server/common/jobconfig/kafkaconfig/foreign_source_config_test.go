@@ -239,6 +239,8 @@ var _ = Describe("config test", func() {
 			Expect(config.GetAlertCommand()).To(Equal("/tmp/alert.sh"))
 			Expect(config.GetAlertTimeout()).To(Equal("10s"))
 			Expect(config.GetAlertWorkdir()).To(Equal("/home/gpadmin/"))
+			Expect(config.GetReaderPollSize()).To(Equal(1000))
+			Expect(config.GetTimeout()).To(Equal(200))
 		})
 	})
 

@@ -3,7 +3,6 @@ package kafkaload_test
 import (
 	"context"
 	"fmt"
-	"io/ioutil"
 	"log"
 	"os"
 	"os/exec"
@@ -248,14 +247,14 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			flags = testutil.WithArgument(flags, configFile)
 			flags = testutil.WithJobName(flags, id)
 
-			_, err := testutil.RunCliSubmit(context.Background(), flags)
-			Expect(err).To(BeNil())
+			output, err := testutil.RunCliSubmit(context.Background(), flags)
+			Expect(err).To(BeNil(), string(output))
 			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
-			_, err = testutil.RunCliStart(context.Background(), flags)
-			Expect(err).To(BeNil())
+			output, err = testutil.RunCliStart(context.Background(), flags)
+			Expect(err).To(BeNil(), string(output))
 			time.Sleep(time.Second * 5)
 
-			content, err := ioutil.ReadFile("/home/gpadmin/output.txt")
+			content, err := os.ReadFile("/home/gpadmin/output.txt")
 			if err != nil {
 				fmt.Println(err)
 			}
@@ -285,7 +284,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			Expect(err).To(BeNil())
 			time.Sleep(time.Second * 5)
 
-			content, err := ioutil.ReadFile("/home/gpadmin/output.txt")
+			content, err := os.ReadFile("/home/gpadmin/output.txt")
 			if err != nil {
 				fmt.Println(err)
 			}
@@ -314,7 +313,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			Expect(err).To(BeNil())
 			time.Sleep(time.Second * 5)
 
-			content, err := ioutil.ReadFile("/home/gpadmin/output.txt")
+			content, err := os.ReadFile("/home/gpadmin/output.txt")
 			if err != nil {
 				fmt.Println(err)
 			}
@@ -373,14 +372,14 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 
 			time.Sleep(time.Second * 5)
 
-			content, err := ioutil.ReadFile("/home/gpadmin/output.txt")
+			content, err := os.ReadFile("/home/gpadmin/output.txt")
 			if err != nil {
 				fmt.Println(err)
 			}
 			strContent := string(content)
 			Expect(string(strContent)).To(ContainSubstring(("alert becomes JobStatusStopped because stop by user or schedule")))
 
-			content2, err := ioutil.ReadFile("/home/gpadmin/output2.txt")
+			content2, err := os.ReadFile("/home/gpadmin/output2.txt")
 			if err != nil {
 				fmt.Println(err)
 			}
@@ -427,7 +426,7 @@ echo 'check hang up 2nd' >> /home/gpadmin/output.txt`
 			Expect(err).To(BeNil())
 			time.Sleep(time.Second * 5)
 
-			content, err := ioutil.ReadFile("/home/gpadmin/output.txt")
+			content, err := os.ReadFile("/home/gpadmin/output.txt")
 			if err != nil {
 				fmt.Println(err)
 			}

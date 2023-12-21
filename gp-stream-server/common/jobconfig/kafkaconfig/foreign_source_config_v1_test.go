@@ -1,10 +1,11 @@
 package kafkaconfig
 
 import (
-	"github.com/pivotal/gp-stream-server/services"
 	"io/ioutil"
 	"os"
 	"path"
+
+	"github.com/pivotal/gp-stream-server/services"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -61,7 +62,7 @@ var _ = Describe("config test", func() {
 			Expect(config.Output.Schema).To(Equal("public"))
 			Expect(len(config.Output.Mapping)).To(Equal(0))
 			Expect(config.Metadata.Schema).To(Equal("public"))
-			Expect(config.Poll.BatchSize).To(Equal(defaultPollBatchSizeSeed))
+			Expect(config.Poll.BatchSize).To(Equal(DefaultPollBatchSizeSeed))
 			Expect(config.Poll.Timeout).To(Equal(int64(200))) //DefaultLocalPort is 1000, is more than 200
 			//check batch task
 			Expect(config.Task.BatchSQL).To(Equal(""))

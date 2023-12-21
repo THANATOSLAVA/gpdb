@@ -85,6 +85,15 @@ func (k *OmniKafkaSource) toConfigKafkaCommit() (kafkaconfig.ConfigKafkaCommit, 
 	return ckc, nil
 }
 
+func (k *OmniKafkaSource) toConfigKafkaPoll() kafkaconfig.ConfigPoll {
+	pollSize, pollTimeout := k.getPollFields()
+	ckp := kafkaconfig.ConfigPoll{
+		BatchSize: pollSize,
+		Timeout:   int64(pollTimeout),
+	}
+	return ckp
+}
+
 func (k *OmniKafkaSource) getBatchSize() *OmniBatchSize {
 	if nil != k.Task {
 		return k.Task.BatchSize
@@ -133,6 +142,24 @@ func (k *OmniKafkaSource) getTeardownStatement() (statement string) {
 		return ""
 	}
 	return w.TeardownStatement
+}
+
+func (k *OmniKafkaSource) getPollFields() (size int, timeout int) {
+	size = kafkaconfig.DefaultPollBatchSizeSeed
+	timeout = kafkaconfig.DefaultPollTimeoutMsSeed
+	p := k.Poll
+
+	if p == nil {
+		return
+	}
+	// reset invalid value to default
+	if p.ReaderPollSize <= 0 {
+		p.ReaderPollSize = size
+	}
+	if p.TimeOut <= 0 {
+		p.TimeOut = timeout
+	}
+	return p.ReaderPollSize, p.TimeOut
 }
 
 // OmniKafkaPoll is corresponding to Poll in proto
