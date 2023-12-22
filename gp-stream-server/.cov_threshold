@@ -25,6 +25,6 @@ cmd:28.2
 cmd/e2e/testutil:34
 services:85.3
 event:89.8
-listener:66.5
+listener:65.4
 manager:76.5
 cluster:66

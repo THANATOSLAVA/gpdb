@@ -65,7 +65,12 @@ func (c *JobScheduleListener) handle(e event.StatusEvent) error {
 			}
 			ScheduleChannel <- newItem
 			e.JobTimerInfo.Times++
-			gpss.Glogger.Debugf("JobName %s has retried %d times, remaining %d times", e.JobName, e.JobTimerInfo.Times, e.JobTimerInfo.MaxRestartTimes-e.JobTimerInfo.Times)
+			if e.JobTimerInfo.MaxRestartTimes != -1 {
+				gpss.Glogger.Debugf("JobName %s has retried %d times, remaining %d times", e.JobName, e.JobTimerInfo.Times, e.JobTimerInfo.MaxRestartTimes-e.JobTimerInfo.Times)
+			} else {
+				gpss.Glogger.Debugf("JobName %s has retried %d times, will infinitely restart due to MaxRestartTimes=%d", e.JobName, e.JobTimerInfo.Times, e.JobTimerInfo.MaxRestartTimes)
+			}
+
 		}
 	}
 	err1 := Alert(e)
@@ -99,9 +104,10 @@ func Alert(e event.StatusEvent) error {
 			cmd.Env = []string{envJobName, envJobStatus, envJobDetail}
 			err = cmd.Run()
 			if err != nil {
-				gpss.Glogger.Infof("the Running of alter program error, %v", err)
+				gpss.Glogger.Infof("the Running of ALERT program error, %v", err)
 				return err
 			}
+			gpss.Glogger.Info("ALERT program runs successfully.")
 		}
 	}
 	return err
