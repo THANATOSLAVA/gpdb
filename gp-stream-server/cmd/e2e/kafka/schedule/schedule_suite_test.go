@@ -197,13 +197,19 @@ var _ = Describe("kafka schedule end to end integration tests", func() {
 			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
 			_, err = testutil.RunCliStart(context.Background(), flags)
 			Expect(err).To(BeNil())
-			time.Sleep(time.Second * 5)
+			time.Sleep(time.Second * 2)
 			result := make([]int, 0)
 			_ = testdb.Select(&result, "SELECT value from tbl_my_counter where name='retry';")
 			restarts := result[0]
-			time.Sleep(time.Second * 5)
+			time.Sleep(time.Second * 3)
 			_ = testdb.Select(&result, "SELECT value from tbl_my_counter where name='retry';")
 			Expect(result[0]).ToNot(Equal(restarts))
+
+			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
+			// No need to check the returned error, because stop may fail if job is stopped
+			testutil.RunCliStop(context.Background(), flags)
+			// Todo: check the reason of alert test cases failure if we remove the job
+			//testutil.RunCliRemove(context.Background(), flags)
 		},
 			table.Entry("kafka schedule infinite restart config v3", "end2end_kafka_alive_restart_inf_v3.yml"),
 		)

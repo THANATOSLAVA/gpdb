@@ -24,6 +24,6 @@ sources:
         teardown_statement: update tbl_my_counter set value=value+1 where name='retry';
 option:
   schedule:
-    running_duration: 10ms
-    auto_stop_restart_interval : 1ms
+    running_duration: 500ms
+    auto_stop_restart_interval : 100ms
     max_restart_times : -1
