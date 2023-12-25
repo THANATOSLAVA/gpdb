@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"os/signal"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -31,19 +32,30 @@ func init() {
 	// ignore sigpipe signal to avoid crashing when write to closed pipe
 	signal.Ignore(syscall.SIGPIPE)
 	ch := make(chan os.Signal, 1)
-	signal.Notify(ch, syscall.SIGTERM, syscall.SIGINT)
+	signal.Notify(ch, syscall.SIGTERM, syscall.SIGINT, syscall.SIGQUIT)
 	go func() {
 		defer close(Shutdown)
-		s := <-ch
-		Glogger.Infof("received signal:%v", s)
-		cancelRootContext()
-		atomic.CompareAndSwapInt32(&isShuttingDown, 0, 1)
-		shutdownHooksMutex.Lock()
-		defer shutdownHooksMutex.Unlock()
-		// invoke shutdown hook in reverse order
-		for i := len(shutdownHooks) - 1; i >= 0; i-- {
-			shutdownHooks[i]()
+		for s := range ch {
+			Glogger.Infof("received signal:%v", s)
+			switch s {
+			case syscall.SIGQUIT:
+				// dump goroutines
+				buf := make([]byte, 1<<20 /*1mb*/)
+				runtime.Stack(buf, true)
+				Glogger.Infof("goroutine dump:\n%s", string(buf))
+			case syscall.SIGTERM, syscall.SIGINT:
+				// graceful shutdown
+				cancelRootContext()
+				atomic.CompareAndSwapInt32(&isShuttingDown, 0, 1)
+				shutdownHooksMutex.Lock()
+				// invoke shutdown hook in reverse order
+				for i := len(shutdownHooks) - 1; i >= 0; i-- {
+					shutdownHooks[i]()
+				}
+				shutdownHooksMutex.Unlock()
+				Glogger.Infof("all shutdown hook finished...")
+				return
+			}
 		}
-		Glogger.Infof("all shutdown hook finished...")
 	}()
 }
