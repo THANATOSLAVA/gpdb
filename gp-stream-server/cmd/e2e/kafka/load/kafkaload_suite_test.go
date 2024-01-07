@@ -5,7 +5,9 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io/ioutil"
+	"os"
 	"os/exec"
+	"path"
 	"regexp"
 	"testing"
 	"time"
@@ -2882,6 +2884,109 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			result = result[:0]
 			_ = testdb.Select(&result, fmt.Sprintf("SELECT count(*) from %s;", dataTable))
 			Expect(result[0]).To(Equal(transactions * 2 * (numLines - errorNum)))
+		})
+	})
+
+	Describe("test output with custom sql", func() {
+		var (
+			dataTable1      string
+			dataTable2      string
+			getTestDataPath = func(filename string) string {
+				gpsssrc, ok := os.LookupEnv("GPSS_SRC_PATH")
+				if !ok {
+					panic("GPSS_SRC_PATH environment variable not set")
+				}
+				return path.Join(gpsssrc, "cmd/e2e/testdata", filename)
+			}
+		)
+		BeforeEach(func() {
+			dataTable1 = "tbl_1_column_c1_c2"
+			dataTable2 = "tbl_2_column_c1_c2"
+			testutil.AssertQueryRuns(testdb, fmt.Sprintf("DROP TABLE IF EXISTS %s;", dataTable1))
+			testutil.AssertQueryRuns(testdb, fmt.Sprintf("DROP TABLE IF EXISTS %s;", dataTable2))
+			testutil.AssertQueryRuns(testdb, fmt.Sprintf("CREATE TABLE %s(c1 int, c2 int);", dataTable1))
+			testutil.AssertQueryRuns(testdb, fmt.Sprintf("CREATE TABLE %s(c1 int, c2 int);", dataTable2))
+			tutil.DropHistoryTables(testdb)
+		})
+
+		It("custom output with no columns", func() {
+			numLines := 11
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("%d,%d", i, i+1)
+			}
+			testutil.TruncateTopic(brokers, "test", []int32{0})
+			testutil.WriteToTopic(messages, brokers, "test", 0, 0, true)
+
+			configFile := getTestDataPath("end2end_kafka_custom_output_with_no_columns.yml")
+			_, _, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(Succeed())
+
+			var result []struct {
+				C1 int
+				C2 int
+			}
+			err = testdb.Select(&result, fmt.Sprintf("SELECT * from %s order by c1;", dataTable1))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(len(result)).To(Equal(numLines))
+			for i, row := range result {
+				Expect(row.C1).To(Equal(i))
+				Expect(row.C2).To(Equal(i + 1))
+			}
+		})
+
+		It("custom output with columns", func() {
+			numLines := 11
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("%d,%d", i, i+1)
+			}
+			testutil.TruncateTopic(brokers, "test", []int32{0})
+			testutil.WriteToTopic(messages, brokers, "test", 0, 0, true)
+
+			configFile := getTestDataPath("end2end_kafka_custom_output_with_columns.yml")
+			_, _, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(Succeed())
+
+			var result []struct {
+				C1 int
+				C2 int
+			}
+			err = testdb.Select(&result, fmt.Sprintf("SELECT * from %s order by c1;", dataTable1))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(len(result)).To(Equal(numLines))
+			for i, row := range result {
+				Expect(row.C1).To(Equal(i + 1))
+				Expect(row.C2).To(Equal(i + 2))
+			}
+		})
+
+		It("custom output with multi outputs", func() {
+			numLines := 11
+			messages := make([]string, numLines)
+			for i := 0; i < numLines; i++ {
+				messages[i] = fmt.Sprintf("%d,%d", i, i+1)
+			}
+			testutil.TruncateTopic(brokers, "test", []int32{0})
+			testutil.WriteToTopic(messages, brokers, "test", 0, 0, true)
+
+			configFile := getTestDataPath("end2end_kafka_multi_custom_outputs.yml")
+			_, _, err := testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(Succeed())
+
+			for _, dataTable := range []string{dataTable1, dataTable2} {
+				var result []struct {
+					C1 int
+					C2 int
+				}
+				err = testdb.Select(&result, fmt.Sprintf("SELECT * from %s order by c1;", dataTable))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(len(result)).To(Equal(numLines))
+				for i, row := range result {
+					Expect(row.C1).To(Equal(i))
+					Expect(row.C2).To(Equal(i + 1))
+				}
+			}
 		})
 	})
 })

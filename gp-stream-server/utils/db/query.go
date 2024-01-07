@@ -14,6 +14,16 @@ type SQLQuery interface {
 	IsDDL() bool
 }
 
+type SimpleQuery string
+
+func (q SimpleQuery) Construct() string {
+	return string(q)
+}
+
+func (q SimpleQuery) IsDDL() bool {
+	return false
+}
+
 // Expression is a generic interface that represents part of SQL query
 type Expression interface {
 	String() string

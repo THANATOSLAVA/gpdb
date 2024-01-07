@@ -85,7 +85,8 @@ var (
 	ErrStrongConsistencyInvalidForQueue = errors.New("consistency:strong is not supported for rabbitmq queue job")
 	ErrFallbackOffsetInvalid            = errors.New("invalid fallback reset offset option")
 
-	ErrMissingTableOrQuery = errors.New("missing table or query in gpdb source")
+	ErrMissingTableOrQuery    = errors.New("missing table or query in gpdb source")
+	ErrCustomOutputMissingSQL = errors.New("missing sql in OUTPUT.CUSTOM")
 )
 
 var MissItemAcceptableList = map[string]struct{}{
@@ -420,6 +421,7 @@ type ConfigGreenplumOutput struct {
 	DeleteCondition string                `yaml:"DELETE_CONDITION" default:"NULL"`
 	Mapping         ColumnMappings        `yaml:"MAPPING" default:"EMPTY"`
 	Transformer     *ConfigUDFTransformer `yaml:"TRANSFORMER"`
+	Custom          *ConfigCustom         `yaml:"CUSTOM"`
 	Filter          string                `yaml:"FILTER" default:"NULL"`
 }
 
@@ -491,6 +493,18 @@ type ConfigUDFTransformer struct {
 	Columns    []string          `yaml:"COLUMNS" default:"EMPTY"`
 }
 
+type ConfigCustom struct {
+	SQL     string   `yaml:"SQL"`
+	Columns []string `yaml:"COLUMNS" default:"EMPTY"`
+}
+
+func (custom *ConfigCustom) Validate() error {
+	if len(custom.SQL) == 0 {
+		return ErrCustomOutputMissingSQL
+	}
+	return nil
+}
+
 var (
 	// ErrInvalidRetryInterval is returned when ConfigSchedule.Validate
 	ErrInvalidRetryInterval = errors.Errorf("Invalid value for RETRY_INTERVAL")
@@ -536,6 +550,12 @@ func (output *ConfigGreenplumOutput) Validate() (err error) {
 		}
 	default:
 		err = ErrUnknownMode
+	}
+
+	if output.Custom != nil {
+		if err = output.Custom.Validate(); err != nil {
+			return
+		}
 	}
 	return
 }

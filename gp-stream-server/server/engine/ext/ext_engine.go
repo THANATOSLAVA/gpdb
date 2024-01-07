@@ -4,8 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/services"
 	"strings"
+
+	"github.com/pivotal/gp-stream-server/services"
 
 	"github.com/pivotal/gp-stream-server/server/engine"
 
@@ -333,17 +334,21 @@ func (e *ExternalTableEngine) initExecForOutput(tableSuffix string, mapping exec
 	}
 
 	var exec executor.Executor
-	switch output.Mode {
-	case shared.ModeInsert:
-		exec = executor.NewInsertExecutor(targetTable, sourceTable, mapping, filter, outputFilter)
-	case shared.ModeUpdate:
-		exec, err = executor.NewUpdateExecutor(e.conn, targetTable, sourceTable, mapping, filter, outputFilter,
-			output.MatchColumns, output.UpdateColumns, output.OrderColumns, output.UpdateCondition)
-	case shared.ModeMerge:
-		exec, err = executor.NewMergeExecutor(e.conn, targetTable, sourceTable, mapping, filter, outputFilter,
-			output.MatchColumns, output.UpdateColumns, output.OrderColumns, output.UpdateCondition, output.DeleteCondition)
-	default:
-		return fmt.Errorf(ErrInvalidMode, output.Mode)
+	if custom := output.Custom; custom != nil {
+		exec, err = executor.NewCustomExecutor(targetTable, sourceTable, custom.SQL, custom.Columns)
+	} else {
+		switch output.Mode {
+		case shared.ModeInsert:
+			exec = executor.NewInsertExecutor(targetTable, sourceTable, mapping, filter, outputFilter)
+		case shared.ModeUpdate:
+			exec, err = executor.NewUpdateExecutor(e.conn, targetTable, sourceTable, mapping, filter, outputFilter,
+				output.MatchColumns, output.UpdateColumns, output.OrderColumns, output.UpdateCondition)
+		case shared.ModeMerge:
+			exec, err = executor.NewMergeExecutor(e.conn, targetTable, sourceTable, mapping, filter, outputFilter,
+				output.MatchColumns, output.UpdateColumns, output.OrderColumns, output.UpdateCondition, output.DeleteCondition)
+		default:
+			return fmt.Errorf(ErrInvalidMode, output.Mode)
+		}
 	}
 	if err != nil {
 		return
