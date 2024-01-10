@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -29,6 +30,10 @@ func AddShutdownHook(hook func()) {
 }
 
 func init() {
+	exe, _ := os.Executable()
+	if filepath.Base(exe) == "gpsscli" {
+		return
+	}
 	// ignore sigpipe signal to avoid crashing when write to closed pipe
 	signal.Ignore(syscall.SIGPIPE)
 	ch := make(chan os.Signal, 1)
