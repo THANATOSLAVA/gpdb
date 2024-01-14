@@ -164,7 +164,7 @@ func (cl *RotatableLogger) Rotate(options RotateOptions) {
 						fmt.Printf("%s log file rotate, write header got error: %v\n", cl.name, err)
 					}
 				}
-				fmt.Printf("%s log file rotate at %s\n", cl.name, Now().Format(gpss.DateTimeFormat))
+				fmt.Printf("%s log file rotate at %s\n", cl.name, time.Now().Format(gpss.DateTimeFormat))
 			}
 		}
 	})
