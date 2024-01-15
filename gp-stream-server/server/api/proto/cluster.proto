@@ -2,7 +2,6 @@ syntax = "proto3";
 
 package api;
 import "google/protobuf/timestamp.proto";
-import "google/protobuf/empty.proto";
 
 // GPSS cluster RPC interfaces, which only be invoked among cluster instances
 service Cluster {
@@ -65,3 +64,35 @@ message RemoveWorkerJobsRequest {
 // there's nothing here now, but it's better to predefine a empty response type instead of return null
 message RemoveWorkerJobsResponse {
 }
+
+// GPSS cluster management RPC interfaces
+service ClusterManagement {
+  // ListInstances will list all cluster instances
+  rpc ListInstances(ListInstanceRequest) returns (ListInstanceResponse) {}
+}
+
+message ListInstanceRequest {
+
+}
+
+message ListInstanceResponse {
+  repeated Instance instances = 1;
+}
+
+message Instance {
+  string id = 1;
+  string cluster_id = 2;
+  string host = 3;
+  int32  port = 4;
+  int32  gpfdistPort = 5;
+  int32  clusterPort = 6;
+  int32  debugPort = 7;
+
+  // 0: coordinator; 1: worker
+  int32 role = 8;
+  // time in seconds since started
+  int64 age = 9;
+  // the count of jobs which are running on this instance right now
+  int32 job_count = 10;
+}
+

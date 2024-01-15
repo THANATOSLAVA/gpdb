@@ -85,7 +85,8 @@ func NewServerController(opts *Options) (sc *ServerController, err error) {
 		// jm is the job manager to process grpc requests from gpsscli,
 		// if gpss is not running with cluster mode, we use localJobManager to process grpc requests,
 		// if gpss is running with cluster mode, we use clusterJobManager to process grpc requests.
-		jm manager.ManageInterface
+		jm                      manager.ManageInterface
+		clusterManagementServer api.ClusterManagementServer = cluster.NewDummyManagementServer()
 	)
 
 	if localJobManager, err = manager.NewManager(manager.WithNotifier(notifier)); err != nil {
@@ -103,7 +104,7 @@ func NewServerController(opts *Options) (sc *ServerController, err error) {
 			clusterConfig = opts.Conf.Cluster
 			instance      *cluster.Instance
 		)
-		if instance, err = cluster.NewInstance(clusterConfig, worker); err != nil {
+		if instance, err = cluster.NewInstance(opts.Conf, worker); err != nil {
 			return nil, err
 		}
 		clusterJobManager = cluster.NewManager(instance.Etcd, instance.Path)
@@ -112,6 +113,8 @@ func NewServerController(opts *Options) (sc *ServerController, err error) {
 			return nil, err
 		}
 		jm = clusterJobManager
+
+		clusterManagementServer = cluster.NewManagementServer(instance.Etcd, instance.Path, instance.Coordinator)
 	}
 
 	jsOptions := &JobServerOptions{
@@ -127,12 +130,13 @@ func NewServerController(opts *Options) (sc *ServerController, err error) {
 	}
 
 	sc = &ServerController{
-		options:           opts,
-		js:                js,
-		collectorListener: collectorListener,
-		jobStoreListener:  jobStoreListener,
-		scheduleListener:  scheduleListener,
-		manageServer:      newManagement(),
+		options:                 opts,
+		js:                      js,
+		collectorListener:       collectorListener,
+		jobStoreListener:        jobStoreListener,
+		scheduleListener:        scheduleListener,
+		manageServer:            newManagement(),
+		clusterManagementServer: clusterManagementServer,
 	}
 	return
 }
@@ -143,9 +147,10 @@ type ServerController struct {
 	options *Options
 	js      *JobServer
 	// grpc server stuff
-	grpcServer   *grpc.Server
-	lis          net.Listener
-	manageServer *Management
+	grpcServer              *grpc.Server
+	lis                     net.Listener
+	manageServer            *Management
+	clusterManagementServer api.ClusterManagementServer
 
 	// listeners
 	collectorListener *listener.JobCollectorListener // used to collect job info
@@ -270,6 +275,7 @@ func (sc *ServerController) Prepare() {
 	api.RegisterPublicServer(sc.grpcServer, jobServer)
 	healthpb.RegisterHealthServer(sc.grpcServer, gpssServer)
 	api.RegisterManagementServiceServer(sc.grpcServer, sc.manageServer)
+	api.RegisterClusterManagementServer(sc.grpcServer, sc.clusterManagementServer)
 	reflection.Register(sc.grpcServer)
 
 	// register event listeners

@@ -111,7 +111,7 @@ var _ = Describe("cli command test", func() {
 		It("cli list extra args with flag", func() {
 			command := exec.Command(kafkaloaderPath, "list", "extraArg")
 			output, _ := command.CombinedOutput()
-			Expect(strings.Contains(string(output), "Invalid args for list command")).To(BeTrue())
+			Expect(strings.Contains(string(output), "invalid args for list command")).To(BeTrue())
 		})
 	})
 

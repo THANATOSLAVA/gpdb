@@ -123,7 +123,7 @@ func (c *ClientProxy) client(ctx context.Context, instanceId string) (api.Cluste
 		return nil, err
 	}
 
-	endpoint = fmt.Sprintf("%v:%v", instance.Host, instance.Port)
+	endpoint = fmt.Sprintf("%v:%v", instance.Host, instance.ClusterPort)
 	// it does not need any encryption or authentication because the rpc is inside cluster,
 	// the instances trust each other
 	if conn, err = grpc.Dial(endpoint, credential); err != nil {

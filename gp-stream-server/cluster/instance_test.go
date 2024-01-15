@@ -3,13 +3,14 @@ package cluster
 import (
 	"context"
 	"encoding/json"
+	"time"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common"
 	v3 "go.etcd.io/etcd/client/v3"
 	"go.etcd.io/etcd/client/v3/concurrency"
 	"google.golang.org/grpc"
-	"time"
 )
 
 var _ = Describe("ClusterInstanceTest", func() {
@@ -38,7 +39,8 @@ var _ = Describe("ClusterInstanceTest", func() {
 		connected := make(chan struct{})
 
 		client.Put(ctx, path.Config(ConfigSessionTimeout.String()), "1")
-		instance, err := NewInstance(&common.ClusterConfig{Id: "dev"}, &sessionStatusWatcher{connected: connected})
+		config := &common.Config{Cluster: &common.ClusterConfig{Id: "dev"}}
+		instance, err := NewInstance(config, &sessionStatusWatcher{connected: connected})
 		Expect(err).NotTo(HaveOccurred())
 
 		// wait instance register
@@ -72,7 +74,8 @@ var _ = Describe("ClusterInstanceTest", func() {
 		client.Put(ctx, path.Config(ConfigSessionTimeout.String()), "1")
 
 		// start instance1
-		instance1, err := NewInstance(&common.ClusterConfig{Id: "dev"})
+		config := &common.Config{Cluster: &common.ClusterConfig{Id: "dev"}}
+		instance1, err := NewInstance(config)
 		Expect(err).NotTo(HaveOccurred())
 
 		time.Sleep(200 * time.Millisecond)
@@ -84,7 +87,8 @@ var _ = Describe("ClusterInstanceTest", func() {
 		Expect(coordinator).To(Equal(instance1.Id))
 
 		// start instance2
-		instance2, err := NewInstance(&common.ClusterConfig{Id: "dev"})
+		config = &common.Config{Cluster: &common.ClusterConfig{Id: "dev"}}
+		instance2, err := NewInstance(config)
 
 		time.Sleep(200 * time.Millisecond)
 

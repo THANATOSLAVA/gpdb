@@ -41,18 +41,19 @@ func init() {
 
 // gpsscli subcmd name
 const (
-	cliSubcmdSubmit   = "submit"
-	cliSubcmdStart    = "start"
-	cliSubcmdStatus   = "status"
-	cliSubcmdList     = "list"
-	cliSubcmdStop     = "stop"
-	cliSubcmdRemove   = "remove"
-	cliSubcmdWait     = "wait"
-	cliSubcmdLoad     = "load"
-	cliSubcmdConvert  = "convert"
-	cliSubcmdPut      = "put"
-	cliSubcmdDryRun   = "dryrun"
-	cliSubcmdProgress = "progress"
+	cliSubcmdSubmit       = "submit"
+	cliSubcmdStart        = "start"
+	cliSubcmdStatus       = "status"
+	cliSubcmdList         = "list"
+	cliSubcmdListInstance = "instance"
+	cliSubcmdStop         = "stop"
+	cliSubcmdRemove       = "remove"
+	cliSubcmdWait         = "wait"
+	cliSubcmdLoad         = "load"
+	cliSubcmdConvert      = "convert"
+	cliSubcmdPut          = "put"
+	cliSubcmdDryRun       = "dryrun"
+	cliSubcmdProgress     = "progress"
 )
 
 var (
@@ -333,68 +334,73 @@ func (s *Separate) WhoAmI() string {
 func RunCliSubmit(ctx context.Context, flags Flager) (got []byte, err error) {
 	submitFlags := cmd.GetSubmitCmdFlagNames()
 	f := filterFlags(submitFlags, flags.Strings()) // filter flags, use only the subcmd defined, drop others.
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdSubmit, f)
+	return runCmd(ctx, GpsscliProgramForTest, []string{cliSubcmdSubmit}, f)
 }
 
 // RunCliProgress execute the gpsscli progress command
 func RunCliProgress(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdProgress, flags.Strings())
+	return runCmd(ctx, GpsscliProgramForTest, []string{cliSubcmdProgress}, flags.Strings())
 }
 
 // RunCliStart execute the gpsscli start command
 func RunCliStart(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdStart, flags.Strings())
+	return runCmd(ctx, GpsscliProgramForTest, []string{cliSubcmdStart}, flags.Strings())
 }
 
 // runCliStart execute the gpsscli start command with jobID
 func runCliStartWithJobID(ctx context.Context, jobID string, flags []string) (got []byte, err error) {
 	args := append([]string{jobID}, flags...)
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdStart, args)
+	return runCmd(ctx, GpsscliProgramForTest, []string{cliSubcmdStart}, args)
 }
 
 // RunCliList execute the gpsscli list command
 func RunCliList(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdList, flags.Strings())
+	return runCmd(ctx, GpsscliProgramForTest, []string{cliSubcmdList}, flags.Strings())
+}
+
+// RunCliListInstance execute the gpsscli list instance command
+func RunCliListInstance(ctx context.Context, flags Flager) (got []byte, err error) {
+	return runCmd(ctx, GpsscliProgramForTest, []string{cliSubcmdList, cliSubcmdListInstance}, flags.Strings())
 }
 
 // RunCliStatus execute the gpsscli status command
 func RunCliStatus(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdStatus, flags.Strings())
+	return runCmd(ctx, GpsscliProgramForTest, []string{cliSubcmdStatus}, flags.Strings())
 }
 
 // RunCliRemove execute the gpsscli remove command
 func RunCliRemove(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdRemove, flags.Strings())
+	return runCmd(ctx, GpsscliProgramForTest, []string{cliSubcmdRemove}, flags.Strings())
 }
 
 // RunCliStop execute the gpsscli stop command
 func RunCliStop(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdStop, flags.Strings())
+	return runCmd(ctx, GpsscliProgramForTest, []string{cliSubcmdStop}, flags.Strings())
 }
 
 // RunCliWait execute the gpsscli wait command
 func RunCliWait(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdWait, flags.Strings())
+	return runCmd(ctx, GpsscliProgramForTest, []string{cliSubcmdWait}, flags.Strings())
 }
 
 // RunCliLoad execute the gpsscli load command
 func RunCliLoad(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdLoad, flags.Strings())
+	return runCmd(ctx, GpsscliProgramForTest, []string{cliSubcmdLoad}, flags.Strings())
 }
 
 // RunCliConvert executes the gpsscli convert command
 func RunCliConvert(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdConvert, flags.Strings())
+	return runCmd(ctx, GpsscliProgramForTest, []string{cliSubcmdConvert}, flags.Strings())
 }
 
 // RunCliPut executes the gpsscli put command
 func RunCliPut(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdPut, flags.Strings())
+	return runCmd(ctx, GpsscliProgramForTest, []string{cliSubcmdPut}, flags.Strings())
 }
 
 // RunCliDryRun executes the gpsscli dryrun command
 func RunCliDryRun(ctx context.Context, flags Flager) (got []byte, err error) {
-	return runCmd(ctx, GpsscliProgramForTest, cliSubcmdDryRun, flags.Strings())
+	return runCmd(ctx, GpsscliProgramForTest, []string{cliSubcmdDryRun}, flags.Strings())
 }
 
 func insertArgumentBeforeFlags(name string, flags Flager) Flager {
@@ -404,8 +410,8 @@ func insertArgumentBeforeFlags(name string, flags Flager) Flager {
 	return CombineFlagers(WithArgument(EmptyFlag(), name), flags)
 }
 
-func runCmd(ctx context.Context, commandName string, subCommandName string, flags []string) (got []byte, err error) {
-	flags = append([]string{subCommandName}, flags...)
+func runCmd(ctx context.Context, commandName string, subCommandName []string, flags []string) (got []byte, err error) {
+	flags = append(subCommandName, flags...)
 	return exec.CommandContext(ctx, commandName, flags...).CombinedOutput()
 }
 

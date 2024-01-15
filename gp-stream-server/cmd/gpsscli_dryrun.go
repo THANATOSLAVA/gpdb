@@ -44,7 +44,7 @@ var dryrunCtx = context.Background()
 var dryrunCmd = &cobra.Command{
 	Use:   "dryrun",
 	Short: "dryrun a job by yaml file",
-	Long: `Prepare a batch of Kafka messages for the exteranl table without doing the any insert operation.
+	Long: `Prepare a batch of Kafka messages for the external table without doing the any insert operation.
 Then print SQLs that gpss will run.
 It is useful if user need to diagnose a failed job.`,
 	Args: func(cmd *cobra.Command, args []string) error {

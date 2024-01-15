@@ -60,19 +60,22 @@ func (instance *Instance) Destroy() {
 // 4. create a session associated with current instance to keepalive with etcd server
 // 5. register instance entity to etcd, so this instance can be discovered by other instances
 // 6. register Destroy() to gpss shutdown hook, so we can destroy instance immediately when gpss is shutdown gracefully
-func NewInstance(config *common.ClusterConfig, customHandlers ...SessionHandler) (instance *Instance, err error) {
+func NewInstance(config *common.Config, customHandlers ...SessionHandler) (instance *Instance, err error) {
 	if log == nil {
 		log = gpss.Glogger
 	}
-	id := generateInstanceId()
+	var (
+		id            = generateInstanceId()
+		clusterConfig = config.Cluster
+	)
 	instance = &Instance{
 		Id:        id,
-		ClusterId: config.Id,
-		Path:      Path{ClusterId: config.Id},
+		ClusterId: clusterConfig.Id,
+		Path:      Path{ClusterId: clusterConfig.Id},
 	}
 	// init etcd client
 	log.Infof("init instance, instance id:%s, cluster id:%s", id, instance.ClusterId)
-	if instance.Etcd, err = initEtcdClient(config.Etcd); err != nil {
+	if instance.Etcd, err = initEtcdClient(clusterConfig.Etcd); err != nil {
 		log.Errorf("error init etcd client, config:%v, err:%v", config, err)
 		return nil, err
 	}
@@ -88,7 +91,6 @@ func NewInstance(config *common.ClusterConfig, customHandlers ...SessionHandler)
 
 	var (
 		host                 string
-		port                 int32
 		instanceAutoRegistry *InstanceAutoRegistry
 		coordinator          *Coordinator
 		sessionTimeout       int
@@ -96,13 +98,14 @@ func NewInstance(config *common.ClusterConfig, customHandlers ...SessionHandler)
 		session              *AutoReconnectSession
 	)
 
-	if host, port, err = instanceHostAndPort(config); err != nil {
+	if host, err = instanceHost(clusterConfig); err != nil {
 		log.Errorf("error get cluster instance host and port, err:%v", err)
 		return nil, err
 	}
 
 	// init session handlers
-	instanceAutoRegistry = NewInstanceAutoRegistry(id, instance.Path, host, port)
+	instanceAutoRegistry = NewInstanceAutoRegistry(id, instance.Path, host,
+		config.ListenAddress.Port, config.Gpfdist.Port, clusterConfig.GetPort(), config.GetDebugPort())
 	coordinator = NewCoordinator(id, instance.Path, instance.ConfigInformer, instance.Etcd, instance.ClientProxy)
 	sessionHandlers = append(sessionHandlers, instanceAutoRegistry, coordinator)
 	sessionHandlers = append(sessionHandlers, customHandlers...)
@@ -161,8 +164,7 @@ func generateInstanceId() string {
 	return uuid.NewString()
 }
 
-func instanceHostAndPort(config *common.ClusterConfig) (host string, port int32, err error) {
-	port = config.GetPort()
+func instanceHost(config *common.ClusterConfig) (host string, err error) {
 	if InsideKubernetesCluster() {
 		// if instance is running inside a k8s cluster, then we should use pod ip directly,
 		// in this scenario, [Client.Host] in config file is meaningless actually,
@@ -206,22 +208,37 @@ func guessHost() (string, error) {
 
 // InstanceAutoRegistry is a session handler which will put instance to etcd when session is connected
 type InstanceAutoRegistry struct {
-	instanceId string
-	path       Path
-	host       string
-	port       int32
+	instanceId  string
+	path        Path
+	host        string
+	port        int32
+	gpfdistPort int32
+	clusterPort int32
+	debugPort   int32
 }
 
-func NewInstanceAutoRegistry(id string, path Path, host string, port int32) *InstanceAutoRegistry {
-	return &InstanceAutoRegistry{instanceId: id, path: path, host: host, port: port}
+func NewInstanceAutoRegistry(id string, path Path, host string,
+	port, gpfdistPort, clusterPort, debugPort int32) *InstanceAutoRegistry {
+	return &InstanceAutoRegistry{
+		instanceId:  id,
+		path:        path,
+		host:        host,
+		port:        port,
+		gpfdistPort: gpfdistPort,
+		clusterPort: clusterPort,
+		debugPort:   debugPort,
+	}
 }
 
 func (r *InstanceAutoRegistry) Connected(session *concurrency.Session) (err error) {
 	var (
 		entity = InstanceEntity{
-			Id:   r.instanceId,
-			Host: r.host,
-			Port: r.port,
+			Id:          r.instanceId,
+			Host:        r.host,
+			Port:        r.port,
+			GpfdistPort: r.gpfdistPort,
+			ClusterPort: r.clusterPort,
+			DebugPort:   r.debugPort,
 		}
 		bytes []byte
 		etcd  = session.Client()

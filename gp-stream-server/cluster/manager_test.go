@@ -3,13 +3,14 @@ package cluster
 import (
 	"context"
 	"errors"
+	"os"
+	"time"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"google.golang.org/grpc"
-	"os"
-	"time"
 )
 
 var _ = Describe("ClusterManagerTest", func() {
@@ -29,7 +30,8 @@ var _ = Describe("ClusterManagerTest", func() {
 		cancelFunc()
 	})
 	It("cluster manager test", func() {
-		instance, err := NewInstance(&common.ClusterConfig{Id: "dev"})
+		config := &common.Config{Cluster: &common.ClusterConfig{Id: "dev"}}
+		instance, err := NewInstance(config)
 		Expect(err).NotTo(HaveOccurred())
 		defer instance.Destroy()
 		manager := NewManager(instance.Etcd, instance.Path)

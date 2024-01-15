@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pivotal/gp-stream-server/cluster"
 	v3 "go.etcd.io/etcd/client/v3"
 	"google.golang.org/grpc"
 
@@ -28,6 +29,7 @@ var (
 	_testDB                       db.GPDBConnection
 	_basePort                     = 5010
 	_clusterId                    = "e2e"
+	_path                         = cluster.Path{ClusterId: _clusterId}
 	T                             *testing.T
 )
 
@@ -316,15 +318,15 @@ func queryCurrentRunningInstance(ctx context.Context, jobName string) (*ClusterI
 	}
 
 	var targetInstance struct {
-		Id   string
-		host string
-		Port int
+		Id          string
+		host        string
+		ClusterPort int
 	}
 	if err = json.Unmarshal(res.Kvs[0].Value, &targetInstance); err != nil {
 		return nil, err
 	}
 	for _, instance := range _instances {
-		if instance.clusterPort == targetInstance.Port {
+		if instance.clusterPort == targetInstance.ClusterPort {
 			return instance, nil
 		}
 	}
@@ -380,4 +382,14 @@ func waitFailOver(ctx context.Context, jobName string) (<-chan struct{}, error) 
 		}
 	}()
 	return finished, nil
+}
+func queryCoordinatorId(ctx context.Context) (string, error) {
+	gr, err := etcd.Get(suiteContext, _path.Coordinator(), v3.WithFirstCreate()...)
+	if err != nil {
+		return "", err
+	}
+	if len(gr.Kvs) != 1 {
+		return "", errors.New("coordinator not found")
+	}
+	return string(gr.Kvs[0].Value), nil
 }

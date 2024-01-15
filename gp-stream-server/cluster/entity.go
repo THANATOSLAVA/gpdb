@@ -4,11 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
+
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/manager"
 	"github.com/pkg/errors"
 	v3 "go.etcd.io/etcd/client/v3"
-	"time"
 )
 
 type Path struct {
@@ -55,11 +56,18 @@ func (p Path) JobLease(jobId string) string {
 	return fmt.Sprintf("/gpss/%s/jobs/lease/%s", p.ClusterId, jobId)
 }
 
+func (p Path) JobLeases() string {
+	return p.JobLease("")
+}
+
 // InstanceEntity is instance data stored in etcd with key: /gpss/<cluster-id>/instances/<instance-id>
 type InstanceEntity struct {
-	Id   string `json:"id,omitempty"`
-	Host string `json:"host,omitempty"`
-	Port int32  `json:"port,omitempty"`
+	Id          string `json:"id,omitempty"`
+	Host        string `json:"host,omitempty"`
+	Port        int32  `json:"port,omitempty"`
+	GpfdistPort int32  `json:"gpfdistPort,omitempty"`
+	ClusterPort int32  `json:"clusterPort,omitempty"`
+	DebugPort   int32  `json:"debugPort,omitempty"`
 
 	// Jobs are mainly used by scheduler and should be ignored when serialize json
 	Jobs      []*JobEntity `json:"-"`
