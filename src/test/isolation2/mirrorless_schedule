@@ -12,3 +12,6 @@ test: misc
 test: resource_queue_deadlock
 test: sync_guc
 test: upgrade_numsegments
+
+# fts tests
+test: fts_mirrorless
