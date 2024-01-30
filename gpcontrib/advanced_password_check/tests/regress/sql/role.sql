@@ -13,22 +13,19 @@ CREATE ROLE normal_user WITH login password 'aaa';
 SET ROLE normal_user;
 
 -- current_user should be normal_user
-SELECT SESSION_USER, CURRENT_USER;
-
--- current_user should be normal_user
-SELECT SESSION_USER, CURRENT_USER;
+SELECT CURRENT_USER;
 
 -- expect to succeed: user can change his own password
 ALTER ROLE normal_user WITH password 'bbb';
 
 -- current_user should be normal_user
-SELECT SESSION_USER, CURRENT_USER;
+SELECT CURRENT_USER;
 
 -- expect to fail: use the same password as the most recently used password
 ALTER ROLE normal_user WITH password 'bbb';
 
 -- current_user should be normal_user
-SELECT SESSION_USER, CURRENT_USER;
+SELECT CURRENT_USER;
 
 -- expect to succeed
 ALTER ROLE normal_user WITH password 'ccc';
@@ -37,7 +34,7 @@ ALTER ROLE normal_user WITH password 'ccc';
 ALTER ROLE normal_user WITH password 'bbb';
 
 -- current_user should be normal_user
-SELECT SESSION_USER, CURRENT_USER;
+SELECT CURRENT_USER;
 
 RESET ROLE;
 

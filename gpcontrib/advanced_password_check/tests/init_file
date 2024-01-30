@@ -32,4 +32,8 @@ s/^ +"ts": \d{4,},$/"ts": timestamp/
 # substitute SCRAM-SHA-256 hashed password
 m/SCRAM-SHA-256[^ ]+/
 s/SCRAM-SHA-256[^ ]+/SCRAM-SHA-256/
+
+# substitute line number
+m/\(advanced_password_check.c:\d+\)/
+s/\(advanced_password_check.c:\d+\)/\(advanced_password_check.c:line_no\)/
 -- end_matchsubs

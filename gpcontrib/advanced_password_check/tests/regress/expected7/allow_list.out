@@ -1,3 +1,5 @@
+-- The file tests/t/003_allow_list.pl with the same test cases is used
+-- for postgres and can also be ran with gpdb
 -- allow list for specific features are tested in other test files
 \i ./sql/common.sql
 -- common GUC settings used for several test file
@@ -10,93 +12,13 @@ SET advanced_password_check.restrict_special TO FALSE;
 SET advanced_password_check.password_max_age TO 0;
 SET advanced_password_check.password_reuse_history TO 1;
 CREATE ROLE dev_user WITH login password 'aaa';
--- Add 2 times to allow list for a user, remove once
-SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_history');
- manage_exception_list 
------------------------
-(0 rows)
-
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
-{
-    "password_reuse_days": [],
-    "password_login_attempts": [],
-    "password_reuse_history": [
-        33539
-    ]
-}
--- expect to succeed, but there will not add duplicate user to allow list
-SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_history');
- manage_exception_list 
------------------------
-(0 rows)
-
--- expect to be the same as above
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
-{
-    "password_reuse_days": [],
-    "password_login_attempts": [],
-    "password_reuse_history": [
-        33539
-    ]
-}
-SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'password_reuse_history');
- manage_exception_list 
------------------------
-(0 rows)
-
--- expect empty
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
-{
-    "password_reuse_days": [],
-    "password_login_attempts": [],
-    "password_reuse_history": []
-}
--- Add a user to allow list, remove twice
-SELECT advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_history');
- manage_exception_list 
------------------------
-(0 rows)
-
--- expect 1 role_id in allow list
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
-{
-    "password_reuse_days": [],
-    "password_login_attempts": [],
-    "password_reuse_history": [
-        33539
-    ]
-}
-SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'password_reuse_history');
- manage_exception_list 
------------------------
-(0 rows)
-
--- expect empty
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
-{
-    "password_reuse_days": [],
-    "password_login_attempts": [],
-    "password_reuse_history": []
-}
-SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'password_reuse_history');
- manage_exception_list 
------------------------
-(0 rows)
-
--- expect empty
-\! echo "$(cat $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json)"
-{
-    "password_reuse_days": [],
-    "password_login_attempts": [],
-    "password_reuse_history": []
-}
 -- expect feature_key not found error
 SELECT advanced_password_check.manage_exception_list('remove', 'dev_user', 'unknown');
 ERROR:  The specified value for restriction_type: 'unknown' is not found
 -- expect 0 row for dev_user
-select * from advanced_password_check.manage_exception_list('show', 'dev_user', 'password_reuse_history');
- role_id | role_name | exception_type 
----------+-----------+----------------
+select role_name, exception_type from advanced_password_check.manage_exception_list('show', 'dev_user', 'password_reuse_history');
+ role_name | exception_type 
+-----------+----------------
 (0 rows)
 
 select advanced_password_check.manage_exception_list('add', 'dev_user', 'password_reuse_history');
@@ -105,10 +27,10 @@ select advanced_password_check.manage_exception_list('add', 'dev_user', 'passwor
 (0 rows)
 
 -- expect 1 row for dev_user
-select * from advanced_password_check.manage_exception_list('show', 'dev_user', 'password_reuse_history');
- role_id | role_name |     exception_type     
----------+-----------+------------------------
-   33539 | dev_user  | password_reuse_history
+select role_name, exception_type from advanced_password_check.manage_exception_list('show', 'dev_user', 'password_reuse_history');
+ role_name |     exception_type     
+-----------+------------------------
+ dev_user  | password_reuse_history
 (1 row)
 
 select advanced_password_check.manage_exception_list('remove', 'dev_user', 'password_reuse_history');
@@ -127,11 +49,11 @@ select advanced_password_check.manage_exception_list('add', 'dev_user', 'passwor
 (0 rows)
 
 -- expect 2 rows for dev_user
-select * from advanced_password_check.manage_exception_list('show', 'dev_user', '');
- role_id | role_name |     exception_type     
----------+-----------+------------------------
-   33539 | dev_user  | password_reuse_days
-   33539 | dev_user  | password_reuse_history
+select role_name, exception_type from advanced_password_check.manage_exception_list('show', 'dev_user', '') order by exception_type;
+ role_name |     exception_type     
+-----------+------------------------
+ dev_user  | password_reuse_days
+ dev_user  | password_reuse_history
 (2 rows)
 
 -- create a new user
@@ -152,33 +74,33 @@ select advanced_password_check.manage_exception_list('add', 'dev_user2', 'passwo
 (0 rows)
 
 -- expect 2 rows for dev_user, 3 rows for dev_user2
-select * from advanced_password_check.manage_exception_list('show', '', '');
- role_id | role_name |     exception_type      
----------+-----------+-------------------------
-   33539 | dev_user  | password_reuse_days
-   33540 | dev_user2 | password_reuse_days
-   33540 | dev_user2 | password_login_attempts
-   33539 | dev_user  | password_reuse_history
-   33540 | dev_user2 | password_max_age
+select role_name, exception_type from advanced_password_check.manage_exception_list('show', '', '') order by role_name, exception_type;
+ role_name |     exception_type      
+-----------+-------------------------
+ dev_user  | password_reuse_days
+ dev_user  | password_reuse_history
+ dev_user2 | password_login_attempts
+ dev_user2 | password_max_age
+ dev_user2 | password_reuse_days
 (5 rows)
 
 -- expect 2 rows for dev_user, 3 rows for dev_user2
-select * from advanced_password_check.manage_exception_list('show', '', '');
- role_id | role_name |     exception_type      
----------+-----------+-------------------------
-   33539 | dev_user  | password_reuse_days
-   33540 | dev_user2 | password_reuse_days
-   33540 | dev_user2 | password_login_attempts
-   33539 | dev_user  | password_reuse_history
-   33540 | dev_user2 | password_max_age
+select role_name, exception_type from advanced_password_check.manage_exception_list('show', '', '') order by role_name, exception_type;
+ role_name |     exception_type      
+-----------+-------------------------
+ dev_user  | password_reuse_days
+ dev_user  | password_reuse_history
+ dev_user2 | password_login_attempts
+ dev_user2 | password_max_age
+ dev_user2 | password_reuse_days
 (5 rows)
 
 -- expect 1 row for each user
-select * from advanced_password_check.manage_exception_list('show', '', 'password_reuse_days');
- role_id | role_name |   exception_type    
----------+-----------+---------------------
-   33539 | dev_user  | password_reuse_days
-   33540 | dev_user2 | password_reuse_days
+select role_name, exception_type from advanced_password_check.manage_exception_list('show', '', 'password_reuse_days');
+ role_name |   exception_type    
+-----------+---------------------
+ dev_user  | password_reuse_days
+ dev_user2 | password_reuse_days
 (2 rows)
 
 -- expect error
@@ -190,8 +112,8 @@ ERROR:  rolename='' is only supported for 'show' action
 DROP ROLE if EXISTS dev_user;
 DROP ROLE if EXISTS dev_user2;
 -- expect empty
-select * from advanced_password_check.manage_exception_list('show', '', '');
- role_id | role_name | exception_type 
----------+-----------+----------------
+select role_name, exception_type from advanced_password_check.manage_exception_list('show', '', '');
+ role_name | exception_type 
+-----------+----------------
 (0 rows)
 

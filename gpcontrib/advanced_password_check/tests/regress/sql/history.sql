@@ -1,7 +1,7 @@
 \i ./sql/common.sql
 SET advanced_password_check.password_max_age TO 0;
 
-SET advanced_password_check.special_chars to "!@#$%^&*()_+{}|<>?= ,;";
+SET advanced_password_check.special_chars to "!@#$%^&*()_+{}|<>?= ;";
 SET advanced_password_check.password_reuse_history TO 1;
 SET advanced_password_check.password_reuse_days TO 10;
 

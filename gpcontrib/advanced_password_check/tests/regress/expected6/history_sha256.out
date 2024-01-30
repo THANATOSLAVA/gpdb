@@ -11,7 +11,7 @@ SET advanced_password_check.minimum_length TO 1;
 SET advanced_password_check.maximum_length TO 100;
 SET advanced_password_check.restrict_special TO FALSE;
 SET advanced_password_check.password_max_age TO 0;
-SET advanced_password_check.special_chars to "!@#$%^&*()_+{}|<>?= ,;";
+SET advanced_password_check.special_chars to "!@#$%^&*()_+{}|<>?= ;";
 SET advanced_password_check.password_reuse_history TO 1;
 SET advanced_password_check.password_reuse_days TO 10;
 ----------------------------------------------------------------------
@@ -128,7 +128,7 @@ select pg_file_write('gp_extensions/advanced_password_check/gp_password_allowlis
 
 -- expect failed since JSON file is corrupted
 SELECT advanced_password_check.manage_exception_list('show', '', '');
-psql:./sql/history.sql:110: ERROR:  advanced_password_check: There are some errors in file gp_password_allowlist.json (4): unexpected content after document (advanced_password_check.c:1959)
+psql:./sql/history.sql:110: ERROR:  advanced_password_check: There are some errors in file gp_password_allowlist.json (4): unexpected content after document (advanced_password_check.c:1982)
 -- clean file
 \! rm $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json 
 DROP ROLE if EXISTS dev_user;

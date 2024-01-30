@@ -1,3 +1,7 @@
+-- this file is only ran when testing gpdb
+-- The file tests/t/002_block_role.pl with the same test cases is used
+-- for postgres and can also be ran with gpdb
+
 -- block user only by rolename
 
 \i ./sql/common.sql
@@ -10,9 +14,10 @@ SET advanced_password_check.password_reuse_history TO 0;
 --start_ignore
 \! gpconfig -c advanced_password_check.password_login_attempts -v 3
 
-\! gpstop -au
+\! gpstop -a -u
 --end_ignore
 
+DROP ROLE IF EXISTS advanced_password_check_test_block_user;
 CREATE ROLE advanced_password_check_test_block_user WITH login password 'a';
 
 \! psql -X -c 'show advanced_password_check.password_login_attempts;' -d contrib_regression
@@ -39,7 +44,7 @@ SELECT advanced_password_check.manage_exception_list('remove', 'advanced_passwor
 -- turn off feature password_login_attempts
 --start_ignore
 \! gpconfig -c advanced_password_check.password_login_attempts -v 0
-\! gpstop -au
+\! gpstop -a -u
 --end_ignore
 
 -- expect to succeed. Because feature password_login_attempts is off
@@ -48,7 +53,7 @@ SELECT advanced_password_check.manage_exception_list('remove', 'advanced_passwor
 -- turn on feature password_login_attempts
 --start_ignore
 \! gpconfig -c advanced_password_check.password_login_attempts -v 3
-\! gpstop -au
+\! gpstop -a -u
 --end_ignore
 
 -- expect to fail. error message: user is blocked
@@ -72,7 +77,7 @@ SELECT advanced_password_check.unblock_account('advanced_password_check_test_blo
 -- test GUC lockout_duration
 --start_ignore
 \! gpconfig -c advanced_password_check.lockout_duration -v 1
-\! gpstop -au
+\! gpstop -a -u
 --end_ignore
 
 -- expect to fail
@@ -112,5 +117,5 @@ DROP ROLE if EXISTS advanced_password_check_test_block_user;
 \! gpconfig -r advanced_password_check.password_login_attempts
 \! gpconfig -r advanced_password_check.lockout_duration
 
-\! gpstop -au
+\! gpstop -a -u
 --end_ignore

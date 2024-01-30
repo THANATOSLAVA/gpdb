@@ -14,6 +14,10 @@
 #include "postgres.h"
 #include "yyjson.h"
 
+#ifdef GP_VERSION_NUM
+#define _IS_GREENPLUM
+#endif
+
 #include <ctype.h>
 
 #ifdef USE_CRACKLIB
@@ -24,12 +28,14 @@
 #include "commands/user.h"
 #include "catalog/pg_authid.h"
 #include "catalog/objectaccess.h"
+#ifdef _IS_GREENPLUM
 #include "cdb/cdbvars.h"
+#endif
 #include "executor/spi.h"
 #include "fmgr.h"
 #include "funcapi.h"
 
-#if GP_VERSION_NUM >= 70000
+#if GP_VERSION_NUM >= 70000 || PG_VERSION_NUM >= 120000
 #include "common/md5.h"
 #else
 #include "libpq/md5.h"
@@ -44,7 +50,11 @@
 #include "storage/lwlock.h"
 #include <unistd.h>
 #include "utils/builtins.h"
+
+#ifdef _IS_GREENPLUM
 #include "utils/faultinjector.h"
+#endif
+
 #include "utils/guc.h"
 #include "utils/syscache.h"
 #include "utils/timestamp.h"
@@ -73,19 +83,19 @@ static bool enable_password_login_attempts_role_only = true;
 static int lockout_duration = 0;
 
 /* JSON file names */
-static char             *password_json_dir     = "gp_extensions/advanced_password_check";
-static const char       *password_history_file = "gp_password_history.json";
-static LWLock           *password_history_lock;
+static char       *password_json_dir     = "gp_extensions/advanced_password_check";
+static const char *password_history_file = "gp_password_history.json";
+static LWLock     *password_history_lock;
 
-static const char       *password_expiration_file = "gp_password_expiration.json";
-static LWLock           *password_expiration_lock;
+static const char *password_expiration_file = "gp_password_expiration.json";
+static LWLock     *password_expiration_lock;
 
-static const char       *password_allowlist_file = "gp_password_allowlist.json";
-static LWLock           *password_allowlist_lock;
+static const char *password_allowlist_file = "gp_password_allowlist.json";
+static LWLock     *password_allowlist_lock;
 
-static const char       *login_events_file = "gp_failed_login_events.json";
-static const char       *block_list_file   = "gp_block_list.json";
-static LWLock           *login_block_lock;
+static const char *login_events_file = "gp_failed_login_events.json";
+static const char *block_list_file   = "gp_block_list.json";
+static LWLock     *login_block_lock;
 
 static const char *const feature_key_valid_until             = "password_max_age";
 static const char *const feature_key_history_n               = "password_reuse_history";
@@ -143,7 +153,7 @@ static void object_access_hook_authid(ObjectAccessType access, Oid classId, Oid 
 static void check_password_strength(const char *username, const char *password, PasswordType password_type);
 
 /* Utility functions */
-static void delete_roleid_json_file(Oid roleid, const char *file_path, password_check_err *err);
+static void  delete_roleid_json_file(Oid roleid, const char *file_path, password_check_err *err);
 static char *GetUserNameFromIdMisingOk(Oid roleid);
 
 /* password expiration */
@@ -309,7 +319,11 @@ check_password(const char *username, const char *password, PasswordType password
 		(*original_check_password_hook)(username, password, password_type, validuntil_time, validuntil_null);
 	}
 
-	if (!IsUnderPostmaster || Gp_role != GP_ROLE_DISPATCH) return;
+#ifdef _IS_GREENPLUM
+	if (!IsUnderPostmaster || (Gp_role != GP_ROLE_DISPATCH && Gp_role != GP_ROLE_UTILITY)) return;
+#else
+	if (!IsUnderPostmaster) return;
+#endif
 
 	check_password_strength(username, password, password_type);
 
@@ -317,7 +331,7 @@ check_password(const char *username, const char *password, PasswordType password
 	roleid         = get_role_oid(username, true);
 	at_create_role = (pcheck_saved){0};
 
-#if GP_VERSION_NUM >= 70000
+#if GP_VERSION_NUM >= 70000 || PG_VERSION_NUM >= 120000
 	shadow_pass = encrypt_password(Password_encryption, username, password);
 #else
 	shadow_pass = encrypt_password(password_hash_algorithm, username, password);
@@ -406,7 +420,9 @@ _PG_init(void)
 	/* Load library parameters */
 	passwordcheck_extra_load_params();
 
-	if (!IS_QUERY_DISPATCHER()) return;
+#ifdef _IS_GREENPLUM
+	if (!IS_QUERY_DISPATCHER() && Gp_role != GP_ROLE_UTILITY) return;
+#endif
 
 	/* activate password checks when the module is loaded */
 	original_check_password_hook = check_password_hook;
@@ -415,7 +431,7 @@ _PG_init(void)
 	original_object_access_hook = object_access_hook;
 	object_access_hook          = object_access_hook_authid;
 
-#if GP_VERSION_NUM >= 70000
+#if GP_VERSION_NUM >= 70000 || PG_VERSION_NUM >= 120000
 	RequestNamedLWLockTranche("AdvancedPasswordCheckLocks", 4);
 #else
 	RequestAddinLWLocks(4);
@@ -1054,7 +1070,7 @@ apc_shmem_startup(void)
 
 	LWLockAcquire(AddinShmemInitLock, LW_EXCLUSIVE);
 
-#if GP_VERSION_NUM >= 70000
+#if GP_VERSION_NUM >= 70000 || PG_VERSION_NUM >= 120000
 	LWLockPadded *lock_base  = GetNamedLWLockTranche("AdvancedPasswordCheckLocks");
 	password_history_lock    = &lock_base[0].lock;
 	password_expiration_lock = &lock_base[1].lock;
@@ -1088,7 +1104,11 @@ object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, in
 {
 	if (original_object_access_hook) (*original_object_access_hook)(access, classId, objectId, subId, arg);
 
-	if (classId != AuthIdRelationId || Gp_role != GP_ROLE_DISPATCH) return;
+#ifdef _IS_GREENPLUM
+	if (classId != AuthIdRelationId || (Gp_role != GP_ROLE_DISPATCH && Gp_role != GP_ROLE_UTILITY)) return;
+#else
+	if (classId != AuthIdRelationId) return;
+#endif
 
 #define _err_release_lock(_err, _filename, _reset, _lock)                                 \
 	do                                                                                    \
@@ -1126,7 +1146,9 @@ object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, in
 		/* Append to password history file */
 		LWLockAcquire(password_history_lock, LW_EXCLUSIVE);
 
+#ifdef _IS_GREENPLUM
 		SIMPLE_FAULT_INJECTOR("object_access_hook_authid");
+#endif
 
 		append_password_history_json(objectId, at_create_role.shadow_pass, at_create_role.created_at, &err);
 		_err_release_lock(err, password_history_file, true, password_history_lock);
@@ -1785,10 +1807,10 @@ show_allowlist_tuplestore(Oid role_id, const char *feature_key, Tuplestorestate 
 
 			MemSet(values, 0, sizeof(values));
 
-			values[0]            = ObjectIdGetDatum(roleid);
-			char *username       = GetUserNameFromIdMisingOk(roleid);
-			values[1]            = CStringGetTextDatum(username);
-			values[2] = CStringGetTextDatum(_feature_key);
+			values[0]      = ObjectIdGetDatum(roleid);
+			char *username = GetUserNameFromIdMisingOk(roleid);
+			values[1]      = CStringGetTextDatum(username);
+			values[2]      = CStringGetTextDatum(_feature_key);
 			pfree(username);
 
 			tuplestore_putvalues(tupstore, *tupdesc, values, nulls);
@@ -1835,14 +1857,14 @@ manage_exception_list(PG_FUNCTION_ARGS)
 	const char       *op          = NULL;
 	const char       *feature_key = NULL;
 	Oid               roleid      = InvalidOid;
-	const char       *add_op     = "add";
-	const char       *remove_op  = "remove";
-	const char       *show_op    = "show";
-	const char *const features[] = {feature_key_valid_until, feature_key_history_n, feature_key_password_reuse_days,
-	                                feature_key_password_login_attempts};
-	bool              found      = false;
-	size_t            len        = 0;
-	ReturnSetInfo    *rsinfo     = (ReturnSetInfo *)fcinfo->resultinfo;
+	const char       *add_op      = "add";
+	const char       *remove_op   = "remove";
+	const char       *show_op     = "show";
+	const char *const features[]  = {feature_key_valid_until, feature_key_history_n, feature_key_password_reuse_days,
+	                                 feature_key_password_login_attempts};
+	bool              found       = false;
+	size_t            len         = 0;
+	ReturnSetInfo    *rsinfo      = (ReturnSetInfo *)fcinfo->resultinfo;
 	TupleDesc         tupdesc;
 	Tuplestorestate  *tupstore;
 	MemoryContext     per_query_ctx;

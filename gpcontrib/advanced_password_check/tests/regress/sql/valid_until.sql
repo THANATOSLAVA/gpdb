@@ -1,9 +1,13 @@
+-- this file is only ran when testing gpdb
+-- The file tests/t/001_valid_until.pl with the same test cases is used
+-- for postgres and can also be ran with gpdb
+
 -- allow user to login with password locally
 \! ./scripts/change_hba.sh dev_user
 
 --start_ignore
 \! gpconfig -c advanced_password_check.password_max_age -v 192
-\! gpstop -au
+\! gpstop -a -u
 --end_ignore
 
 \i ./sql/common.sql
