@@ -15,7 +15,7 @@ function pkg() {
 
     pushd /home/gpadmin/advanced-password-check_src
     make clean
-    make install
+    make DESTDIR=tmp_install install
     popd
 
     mkdir -p "$TOP_DIR/bin_advanced-password-check"
@@ -24,21 +24,16 @@ function pkg() {
     local MAJOR_VERSION
     MAJOR_VERSION=$(grep GP_MAJORVERSION "$(pg_config --includedir-server)"/pg_config.h | grep -Eo '[0-9]+')
 
-    pushd "$GPHOME"
-
+    pushd /home/gpadmin/advanced-password-check_src/tmp_install/$GPHOME
     package_name="$TOP_DIR/bin_advanced-password-check/advanced-password-check-${CURRENT_VERSION}-gp${MAJOR_VERSION}-${OS_NAME}_x86_64.tar.gz"
+    
     # shellcheck disable=SC2016
     echo 'cp -r lib share $GPHOME || exit 1' >install_gpdb_component
     chmod a+x install_gpdb_component
 
     tar -czvf "$package_name" \
-        "lib/postgresql/advanced_password_check.so" \
-        "share/postgresql/extension/advanced_password_check.control" \
-        "share/postgresql/extension/advanced_password_check--1.0.sql" \
-        "share/postgresql/extension/advanced_password_check--1.1.sql" \
-        "share/postgresql/extension/advanced_password_check--1.2.sql" \
-        "share/postgresql/extension/advanced_password_check--1.0--1.2.sql" \
-        "share/postgresql/extension/advanced_password_check--1.1--1.2.sql" \
+        "lib" \
+        "share" \
         "install_gpdb_component"
 
     popd
