@@ -1,0 +1,58 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test1
+      VALUE:
+          COLUMNS:
+            - NAME: Value
+              TYPE: json
+          FORMAT: avro
+          AVRO_OPTION:
+            SCHEMA_REGISTRY_ADDR: http://localhost:8081
+      ERROR_LIMIT: 0
+   OUTPUT:
+       TABLE: employee
+       MODE: INSERT
+       MAPPING:
+         - NAME: empid
+           EXPRESSION: (Value->>'empid')::varchar
+         - NAME: lastname
+           EXPRESSION: (Value->>'lastname')::varchar
+         - NAME: firstname
+           EXPRESSION: (Value->>'firstname')::varchar
+         - NAME: commshonly
+           EXPRESSION: (Value->>'commshonly')::int
+         - NAME: salary
+           EXPRESSION: (Value->>'salary')::numeric
+         - NAME: salary0
+           EXPRESSION: (Value->'salaryArray'->>0)::numeric
+         - NAME: salary1
+           EXPRESSION: (Value->'salaryMap'->>'foo')::numeric
+         - NAME: rate
+           EXPRESSION: (Value->>'rate')::numeric
+         - NAME: hsalary
+           EXPRESSION: (Value->>'hsalary')::numeric
+         - NAME: op
+           EXPRESSION: (Value->'__op'->>'string')::varchar
+         - NAME: ts_ms
+           EXPRESSION: to_timestamp((Value->'__ts_ms'->>'long')::int8/1000)::timestamptz
+         - NAME: source_db
+           EXPRESSION: (Value->'__source_db'->>'string')::varchar
+         - NAME: source_name
+           EXPRESSION: (Value->'__source_name'->>'string')::varchar
+         - NAME: source_ts_ms
+           EXPRESSION: to_timestamp((Value->'__ts_ms'->>'long')::int8/1000)::timestamptz
+         - NAME: deleted
+           EXPRESSION: (Value->'__deleted'->>'string')::varchar
+         - NAME: dbport
+           EXPRESSION: (Value->'__dbport'->>'string')::varchar
+
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200

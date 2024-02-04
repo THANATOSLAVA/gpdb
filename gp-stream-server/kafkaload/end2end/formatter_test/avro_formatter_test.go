@@ -253,5 +253,70 @@ var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			Expect(result).To(HaveLen(2))
 		})
+
+		It("load a sample avro message with standalone schema, message contains decimal fields", func() {
+			createTableSQL := `create table employee(
+    			empid varchar, 
+    			lastname varchar,
+    			firstname varchar,
+    			commshonly int,
+    			salary decimal,
+    			salary0 decimal,
+    			salary1 decimal,
+    			rate decimal, 
+    			hsalary decimal,
+    			op varchar,
+    			ts_ms timestamptz,
+    			source_db varchar,
+    			source_name varchar,
+    			source_ts_ms timestamptz,
+    			deleted varchar,
+    			dbport varchar);`
+			testhelper.AssertQueryRuns(TestdbConn, createTableSQL)
+			defer testhelper.AssertQueryRuns(TestdbConn, "drop table if exists employee")
+
+			caseName := "end2end_test_avro_formatter_with_decimal"
+			schemaPath := GetConfigPath(fmt.Sprintf("%s.avsc", caseName))
+			schemaPath, err := filepath.Abs(schemaPath)
+			Expect(err).To(Succeed())
+			configFile := GetConfigPath(fmt.Sprintf("%s.yml", caseName))
+			Expect(err).To(Succeed())
+			config := ParseConfigForTestWithProperties(configFile, map[string]string{"schema_path": schemaPath})
+
+			source := &config.Source
+			TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+			dataFile := GetTestData(fmt.Sprintf("%s.avro", caseName))
+			data, err := os.ReadFile(dataFile)
+			Expect(err).To(Succeed())
+
+			// produce data
+			WriteBinaryToTopic([][]byte{data}, source.Brokers, source.Topic, 0, 0)
+
+			output, err := Loader.KafkaLoaderEndEOF(configFile, ConfigParams(fmt.Sprintf("schema_path=%s", schemaPath)))
+			Expect(err).To(Succeed(), output)
+
+			result := make([]struct {
+				EmpId     string
+				LastName  string
+				FirstName string
+				Salary    string
+				Salary0   string
+				Salary1   string
+				Rate      string
+				HSalary   string
+			}, 0)
+			err = TestdbConn.Select(&result, "SELECT empid,lastname,firstname,salary,salary0,salary1,rate,HSalary FROM employee")
+			Expect(err).To(BeNil())
+			Expect(result).To(HaveLen(1))
+			Expect(result[0].EmpId).To(Equal("emp"))
+			Expect(result[0].FirstName).To(Equal("first"))
+			Expect(result[0].LastName).To(Equal("last"))
+			Expect(result[0].Salary).To(Equal("2800.00"))
+			Expect(result[0].Rate).To(Equal("-12345678.00"))
+			Expect(result[0].HSalary).To(Equal("987654321.0000000000"))
+			Expect(result[0].Salary0).To(Equal("100.00"))
+			Expect(result[0].Salary1).To(Equal("-201.00"))
+		})
 	})
 })

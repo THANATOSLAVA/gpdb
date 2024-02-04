@@ -80,6 +80,54 @@ func WriteToTopic(messages []string, brokers string, topic string, partition int
 	WriteToTopicWithKey(messages, keys, brokers, topic, partition, offset)
 }
 
+func WriteBinaryToTopicWithKey(messages [][]byte, keys []string, brokers string, topic string, partition int32, offset kafka.Offset) {
+	p, err := kafka.NewProducer(&kafka.ConfigMap{"bootstrap.servers": brokers})
+	if err != nil {
+		Fail(fmt.Sprintf("Failed to new producer: %v\n", err))
+	}
+	defer p.Close()
+
+	topicPartition := &kafka.TopicPartition{
+		Topic:     &topic,
+		Partition: partition,
+		Offset:    offset,
+	}
+	for i := 0; i < len(messages); i++ {
+		err = p.Produce(&kafka.Message{
+			TopicPartition: *topicPartition,
+			Value:          messages[i],
+			Key:            []byte(keys[i]),
+			Headers:        nil},
+			nil)
+		if err != nil {
+			Fail(fmt.Sprintf("Failed to produce message to kafka %v\n", err))
+		}
+	}
+
+	for range messages {
+		e := <-p.Events()
+		var m *kafka.Message
+		switch event := e.(type) {
+		case *kafka.Message:
+			m = e.(*kafka.Message)
+		case kafka.Error:
+			Fail(fmt.Sprintf("%% Error: %v\n", event))
+		default:
+			Fail(fmt.Sprintf("%% Unhandled event %T ignored: %v\n", event, event))
+		}
+		if m.TopicPartition.Error != nil {
+			Fail(fmt.Sprintf("Delivery failed: %v\n", m.TopicPartition.Error))
+		}
+	}
+
+	p.Flush(2 * 1000)
+}
+
+func WriteBinaryToTopic(messages [][]byte, brokers string, topic string, partition int32, offset kafka.Offset) {
+	keys := make([]string, len(messages))
+	WriteBinaryToTopicWithKey(messages, keys, brokers, topic, partition, offset)
+}
+
 func WriteToTopicWithInterval(messages []string, brokers string, topic string, partition int32, offset kafka.Offset, interval time.Duration) {
 	p, err := kafka.NewProducer(&kafka.ConfigMap{"bootstrap.servers": brokers})
 	if err != nil {

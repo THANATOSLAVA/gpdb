@@ -202,6 +202,8 @@ unpack_confluent_avro(char *msgbuf, int msglen, confluent_avro_state *state){
                             errmsg("Deserialize avro data failed, got error from libserdes: %s", errstr)));
         }
 
+        resolve_decimal(&avro);
+
         // avro to json
         if (avro_value_to_json(&avro, 1, &json) != 0)
             ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),

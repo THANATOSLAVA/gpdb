@@ -4,6 +4,7 @@ list(APPEND gpfmt_gpss_SRC
     gpfmt_delimiter_impl.c
     gpfmt_text_impl.c
     gpfmt_json_impl.c
+    gpfmt_avro_common.c
     gpfmt_avro_impl.c
     gpfmt_binary_impl.c
     gpfmt_confluent_avro_impl.c
@@ -34,6 +35,7 @@ set_target_properties(gpfmt_gpss
     PREFIX ""
     C_STANDARD 99
     LINKER_LANGUAGE "CXX"
+    INSTALL_RPATH "$ORIGIN"
     )
 if (dep_AUTO_BUILD)
     add_dependencies(gpfmt_gpss libserdes)
@@ -43,6 +45,7 @@ target_link_libraries(gpfmt_gpss PRIVATE ${dep_LIB_DIR}/libavro.a)
 target_link_libraries(gpfmt_gpss PRIVATE ${dep_LIB_DIR}/libserdes.a)
 target_link_libraries(gpfmt_gpss PRIVATE ${dep_LIB_DIR}/libjansson.a)
 target_link_libraries(gpfmt_gpss PRIVATE ${dep_LIB_DIR}/libsnappy.a)
+target_link_libraries(gpfmt_gpss PRIVATE libgmp.so)
 if (APPLE)
     # FIXME: MAC doesn't support either '--version-script' nor '--exclude-libs'.
     #        So there is no easy way to solve the conflicts symbols problem on

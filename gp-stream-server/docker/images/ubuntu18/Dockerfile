@@ -44,6 +44,7 @@ RUN apt-get update && \
         slapd \
         ldap-utils \
         maven \
+        libgmp-dev \
         libsasl2-modules-gssapi-mit && \
         locale-gen en_US.utf8 && \
         apt-get clean && \

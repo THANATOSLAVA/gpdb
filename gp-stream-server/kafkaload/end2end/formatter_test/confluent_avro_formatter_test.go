@@ -3,7 +3,10 @@ package end2end
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
+	"net/http"
+	"os"
 	"path"
 	"path/filepath"
 	"strconv"
@@ -129,6 +132,37 @@ func produceAvroBytesData(source *kafkaconfig.ConfigKafkaSource, schemaURL strin
 	Expect(err).To(Succeed())
 
 	WriteToTopic([]string{string(msg)}, source.Brokers, source.Topic, 0, 0)
+}
+
+func registerSchema(schemaRegistryURL, schemaFile, topic string) int32 {
+	schema, err := os.ReadFile(schemaFile)
+	Expect(err).To(Succeed())
+	body := fmt.Sprintf("{\"schema\": %s}", strconv.Quote(string(schema)))
+	url := fmt.Sprintf("%s/subjects/%s/versions", schemaRegistryURL, topic)
+	req, err := http.NewRequest("POST", url, bytes.NewBuffer([]byte(body)))
+	Expect(err).To(Succeed())
+
+	client := &http.Client{}
+	res, err := client.Do(req)
+	Expect(err).To(Succeed())
+
+	defer res.Body.Close()
+
+	id := &struct{ Id int32 }{}
+	err = json.NewDecoder(res.Body).Decode(id)
+	Expect(err).To(Succeed())
+	return id.Id
+}
+
+func fitSchemaRegistry(schemaRegistryURL, schemaFile, topic string, source []byte) []byte {
+	id := registerSchema(schemaRegistryURL, schemaFile, topic)
+	fmt.Println("schema id:", id)
+	target := []byte{0}
+	buf := new(bytes.Buffer)
+	binary.Write(buf, binary.BigEndian, id)
+	target = append(target, buf.Bytes()...)
+	target = append(target, source...)
+	return target
 }
 
 func getCertPath(certFile string) string {
@@ -338,6 +372,73 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
 		Expect(err).To(BeNil())
 		Expect(result[0]).To(Equal(0))
+	})
+
+	It("load a sample avro message with schema registry, message contains decimal fields", func() {
+		createTableSQL := `create table employee(
+				empid varchar,
+				lastname varchar,
+				firstname varchar,
+				commshonly int,
+				salary decimal,
+				salary0 decimal,
+				salary1 decimal,
+				rate decimal,
+				hsalary decimal,
+				op varchar,
+				ts_ms timestamptz,
+				source_db varchar,
+				source_name varchar,
+				source_ts_ms timestamptz,
+				deleted varchar,
+				dbport varchar);`
+		testhelper.AssertQueryRuns(TestdbConn, createTableSQL)
+		defer testhelper.AssertQueryRuns(TestdbConn, "drop table if exists employee")
+
+		caseName := "end2end_test_confluent_avro_formatter_with_decimal"
+		schemaPath := GetConfigPath(fmt.Sprintf("%s.avsc", caseName))
+		schemaPath, err := filepath.Abs(schemaPath)
+		Expect(err).To(Succeed())
+		configFile := GetConfigPath(fmt.Sprintf("%s.yml", caseName))
+		Expect(err).To(Succeed())
+		config := ParseConfigForTest(configFile)
+
+		source := &config.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+		dataFile := GetTestData(fmt.Sprintf("%s.avro", caseName))
+		data, err := os.ReadFile(dataFile)
+		Expect(err).To(Succeed())
+
+		// produce data
+		schemaRegistry := "http://localhost:8081"
+		data = fitSchemaRegistry(schemaRegistry, schemaPath, source.Topic, data)
+		WriteBinaryToTopic([][]byte{data}, source.Brokers, source.Topic, 0, 0)
+
+		output, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(Succeed(), output)
+
+		result := make([]struct {
+			EmpId     string
+			FirstName string
+			LastName  string
+			Salary    string
+			Salary0   string
+			Salary1   string
+			Rate      string
+			HSalary   string
+		}, 0)
+		err = TestdbConn.Select(&result, "SELECT empid,lastname,firstname,salary,salary0,salary1,rate,HSalary FROM employee")
+		Expect(err).To(BeNil())
+		Expect(result).To(HaveLen(1))
+		Expect(result[0].EmpId).To(Equal("emp"))
+		Expect(result[0].FirstName).To(Equal("first"))
+		Expect(result[0].LastName).To(Equal("last"))
+		Expect(result[0].Salary).To(Equal("2800.00"))
+		Expect(result[0].Rate).To(Equal("-12345678.00"))
+		Expect(result[0].HSalary).To(Equal("987654321.0000000000"))
+		Expect(result[0].Salary0).To(Equal("100.00"))
+		Expect(result[0].Salary1).To(Equal("-201.00"))
 	})
 
 	Context("Avro record with bytes member", func() {

@@ -126,6 +126,9 @@ unpack_avro(format_avro_state* state)
 		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 		                errmsg("accessor->read(): %s", avro_strerror())));
 	}
+
+	resolve_decimal(&data);
+
 	char* json;
 	r = avro_value_to_json(&data, 1, &json);
 	avro_value_decref(&data);

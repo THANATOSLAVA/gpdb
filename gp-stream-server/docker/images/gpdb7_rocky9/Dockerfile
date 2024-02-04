@@ -2,7 +2,7 @@ FROM gcr.io/data-gpdb-public-images/gpdb6-rocky9-build:latest
 
 RUN dnf -y install epel-release && \
     dnf -y --enablerepo=crb install cyrus-sasl-gssapi patch iputils sudo hostname rpm-build libstdc++-static socat python3-pip \
-    openssh-clients openssh-server xz-devel net-tools iproute procps-ng glibc-langpack-en perl-Env openldap openldap-clients openldap-servers maven && \
+    openssh-clients openssh-server xz-devel net-tools iproute procps-ng glibc-langpack-en perl-Env openldap openldap-clients openldap-servers maven gmp-devel && \
     find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
     dnf clean all && \
     rm -rf /var/cache/dnf

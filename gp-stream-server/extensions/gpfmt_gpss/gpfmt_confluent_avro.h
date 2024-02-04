@@ -3,6 +3,7 @@
 
 #include "libserdes/serdes.h"
 #include "libserdes/serdes-avro.h"
+#include "gpfmt_avro_common.h"
 
 typedef struct {
     bool bytes_to_base64;

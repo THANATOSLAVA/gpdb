@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/csv"
 	"fmt"
-	"google.golang.org/grpc/credentials/insecure"
 	"io/ioutil"
 	"net"
 	"os/exec"
@@ -13,6 +12,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/parse"
@@ -157,6 +158,10 @@ func DropHistoryTables(conn db.GPDBConnection) {
 
 func GetConfigPath(configFile string) string {
 	return path.Join(ProjectPath, "kafkaload/config", configFile)
+}
+
+func GetTestData(datafile string) string {
+	return path.Join(ProjectPath, "kafkaload/end2end/testdata", datafile)
 }
 
 func GetCoveragePath(configFile string) string {

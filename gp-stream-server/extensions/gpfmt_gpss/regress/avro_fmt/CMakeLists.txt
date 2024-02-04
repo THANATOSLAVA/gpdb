@@ -4,7 +4,7 @@ add_executable(avro_dataconv
     avro_dataconv.c)
 add_dependencies(avro_dataconv avro)
 target_include_directories(avro_dataconv PRIVATE ${dep_INCLUDE_DIR})
-target_link_libraries(avro_dataconv PRIVATE "-L${dep_LIB_DIR} -lavro -lz -llzma -lsnappy -lstdc++ -ljansson")
+target_link_libraries(avro_dataconv PRIVATE "-L${dep_LIB_DIR} -lavro -lz -llzma -lsnappy -lstdc++ -ljansson -lm")
 set_target_properties(avro_dataconv
   PROPERTIES
   C_STANDARD 99)
@@ -17,7 +17,7 @@ target_include_directories(avro_datagen PRIVATE ${dep_INCLUDE_DIR})
 # Static link as much as possible. Mainly to solve the confusion between
 # /lib64/libstdc++.so and /opt/gcc/lib/libstdc++.so. That happens when calling
 # avro_datagen in go test avro_format_tester.
-target_link_libraries(avro_datagen PRIVATE "-L${dep_LIB_DIR} -Wl,-Bstatic -lavro -lsnappy -lstdc++ -ljansson -Wl,-Bdynamic -lz -llzma")
+target_link_libraries(avro_datagen PRIVATE "-L${dep_LIB_DIR} -Wl,-Bstatic -lavro -lsnappy -lstdc++ -ljansson -Wl,-Bdynamic -lz -llzma -lm")
 # TODO: This doesn't look good. the binary should always be put into the output dir.
 #       Compromise with the old data generator behaviour for now.
 set_target_properties(avro_datagen

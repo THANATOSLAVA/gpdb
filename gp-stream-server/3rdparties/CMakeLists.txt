@@ -8,6 +8,8 @@
 # extention build.
 
 cmake_minimum_required(VERSION 3.12)
+# https://cmake.org/cmake/help/latest/policy/CMP0097.html#policy:CMP0097
+cmake_policy(SET CMP0097 NEW)
 project(gpss_dep)
 
 if(NOT GPSS_DEP_BASE_DIR)
@@ -69,14 +71,16 @@ ExternalProject_Add(snappy
 # we add custom commands for that.
 ExternalProject_Add(avro
     GIT_REPOSITORY https://github.com/apache/avro.git
-    GIT_TAG cf2f3033
+    GIT_TAG 4e03a4c2
     # GIT_SHALLOW ON doesn't work with SHA1
     GIT_SHALLOW OFF
+    # don't checkout the submodules
+    GIT_SUBMODULES ""
     SOURCE_DIR ${PROJECT_SOURCE_DIR}/../3rdparties/avro
     SOURCE_SUBDIR lang/c
     INSTALL_DIR ${GPSS_DEP_BASE_DIR}
     PATCH_COMMAND
-    bash ${CMAKE_CURRENT_SOURCE_DIR}/patch/patch.sh ${CMAKE_CURRENT_SOURCE_DIR}/avro ${CMAKE_CURRENT_SOURCE_DIR}/patch/0001-Add-avro_file_reader_memory.patch
+    bash ${CMAKE_CURRENT_SOURCE_DIR}/patch/patch.sh ${CMAKE_CURRENT_SOURCE_DIR}/avro ${CMAKE_CURRENT_SOURCE_DIR}/patch/add_support_for_logical_types_add_JSON_ALLOW_NUL_flag_to_allow_decode__u0000_Add_avro_file.patch
     CMAKE_ARGS
     -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
     -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
