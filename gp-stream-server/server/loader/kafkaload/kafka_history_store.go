@@ -60,7 +60,7 @@ type KafkaHistoryStore struct {
 }
 
 // NewKafkaMetaStore returns a KafkaMetaStore instance
-func NewKafkaMetaStore(config *kafkaconfig.ForeignSourceJobConfig, conn db.GPDBConnection) (*KafkaHistoryStore, error) {
+func NewKafkaMetaStore(config *kafkaconfig.ForeignSourceJobConfig, conn db.GPDBConnection, dryrun bool) (*KafkaHistoryStore, error) {
 	store := &KafkaHistoryStore{
 		config:              config,
 		conn:                conn,
@@ -68,11 +68,13 @@ func NewKafkaMetaStore(config *kafkaconfig.ForeignSourceJobConfig, conn db.GPDBC
 		targetHistoryTables: make(map[string]string),
 	}
 	// TODO: if there is init functions inside New function, then the mocks in test should also enable these functions
-	err := store.migrateExistMeta()
-	if err != nil {
-		return nil, err
+	if !dryrun {
+		err := store.migrateExistMeta()
+		if err != nil {
+			return nil, err
+		}
 	}
-	err = store.createHistoryTable()
+	err := store.createHistoryTable()
 	if err != nil {
 		return nil, err
 	}

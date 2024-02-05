@@ -3,9 +3,10 @@ package kafkaload
 import (
 	"context"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"sync"
 	"testing"
+
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 
@@ -354,6 +355,8 @@ func TestDryrunDo(t *testing.T) {
 	// mockdb
 	mockdb := mock.NewMockGPDBConnection(ctrl)
 	mockdb.EXPECT().Close().Return(nil).AnyTimes()
+	// CheckTableExist in function NewKafkaMetaStore
+	mockdb.EXPECT().CheckTableExist(gomock.Any(), gomock.Any()).Return(true, nil)
 	sid := "124421564593376826"
 	sql := fmt.Sprintf("SELECT pg_try_advisory_lock(%s)", sid)
 	// lock history

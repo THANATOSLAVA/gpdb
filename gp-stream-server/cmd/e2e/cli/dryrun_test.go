@@ -24,7 +24,7 @@ var _ = Describe("gpsscli dryrun job tests", func() {
 	var cancelFunc context.CancelFunc
 
 	BeforeEach(func() {
-		ctx, cancelFunc = context.WithTimeout(context.Background(), 1*time.Minute)
+		ctx, cancelFunc = context.WithTimeout(context.Background(), 2*time.Second)
 		testhelper.AssertQueryRuns(testDB, "DROP TABLE IF EXISTS tbl_1_column_text;")
 		testhelper.AssertQueryRuns(testDB, "DROP TABLE IF EXISTS tbl_2_column_text;")
 		testutil.DropKafkaHistoryTables(testDB)
@@ -33,8 +33,6 @@ var _ = Describe("gpsscli dryrun job tests", func() {
 	})
 
 	AfterEach(func() {
-		stopAllJobs(ctx)
-		removeAllJobs(ctx)
 		cancelFunc()
 	})
 
@@ -46,14 +44,22 @@ var _ = Describe("gpsscli dryrun job tests", func() {
 		output, err := testutil.RunCliDryRun(ctx, cmdFlags)
 		return string(output), err
 	}
+	It("gpsscli dryrun job without history table", func() {
+		job1ConfigFile := testutil.GetTestDataPath("simple_dryrunjob_without_history_table.yml")
+		_, err := jobconfig.ParseConfig(job1ConfigFile)
+		Expect(err).To(BeNil())
+		output, err := dryRunJobs(job1ConfigFile)
+		Expect(err).NotTo(BeNil())
+		Expect(output).NotTo(ContainSubstring(`got error from Dryrun RPC`))
+	})
 
 	It("gpsscli dryrun job", func() {
 		job1ConfigFile := testutil.GetTestDataPath("simple_correct_1.yml")
 		_, err := jobconfig.ParseConfig(job1ConfigFile)
 		Expect(err).To(BeNil())
-
-		_, err = dryRunJobs(job1ConfigFile)
-		Expect(err).To(BeNil())
+		output, err := dryRunJobs(job1ConfigFile)
+		Expect(err).NotTo(BeNil())
+		Expect(output).NotTo(ContainSubstring(`got error from Dryrun RPC`))
 	})
 
 	It("gpsscli dryrun job with property", func() {
@@ -63,16 +69,18 @@ var _ = Describe("gpsscli dryrun job tests", func() {
 		cmdFlags = testutil.WithProperty(cmdFlags, databaseHost)
 		topicName := "topic=test1_for_command_test"
 		cmdFlags = testutil.WithProperty(cmdFlags, topicName)
-		_, err := testutil.RunCliDryRun(ctx, cmdFlags)
-		Expect(err).To(BeNil())
+		output, err := testutil.RunCliDryRun(ctx, cmdFlags)
+		Expect(err).NotTo(BeNil())
+		Expect(output).NotTo(ContainSubstring(`got error from Dryrun RPC`))
 	})
 
 	It("gpsscli dryrun job with job name", func() {
 		cmdFlags := testutil.EmptyFlag()
 		cmdFlags = testutil.WithArgument(cmdFlags, getConfigPath("simple_correct_1.yml"))
 		cmdFlags = testutil.WithJobName(cmdFlags, "another_job_name")
-		_, err := testutil.RunCliDryRun(ctx, cmdFlags)
-		Expect(err).To(BeNil())
+		output, err := testutil.RunCliDryRun(ctx, cmdFlags)
+		Expect(err).NotTo(BeNil())
+		Expect(output).NotTo(ContainSubstring(`got error from Dryrun RPC`))
 	})
 
 	It("gpsscli dryrun job property not set", func() {

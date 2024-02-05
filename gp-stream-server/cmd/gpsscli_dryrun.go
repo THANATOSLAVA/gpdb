@@ -69,10 +69,12 @@ It is useful if user need to diagnose a failed job.`,
 		client := api.NewJobServiceClient(conn)
 		stream, err := client.Dryrun(dryrunCtx, req)
 		checkErrAndLogExit(err, "get stream from server failed")
+		var resp *api.DryrunResponse
 		for {
-			resp, err := stream.Recv()
+			resp, err = stream.Recv()
 			if io.EOF == err {
 				// done
+				err = nil
 				break
 			}
 			if nil != err {

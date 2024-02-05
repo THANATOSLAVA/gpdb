@@ -236,6 +236,13 @@ func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
 		return err
 	}
 
+	// We need to create history table if needed, so use the internalDB
+	kj.historyStore, err = NewKafkaMetaStore(config, internalDB, true)
+	if err != nil {
+		return err
+	}
+	kj.historyStore.SetLogger(kj)
+
 	if err = Engine.Check(); err != nil {
 		return err
 	}
@@ -377,7 +384,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 		return
 	}
 
-	kj.historyStore, err = NewKafkaMetaStore(config, kj.DBConn)
+	kj.historyStore, err = NewKafkaMetaStore(config, kj.DBConn, false)
 	if err != nil {
 		return
 	}
@@ -1447,14 +1454,11 @@ func (kj *KafkaJob) initReaderForDryRun(ctx context.Context) (reader *KafkaReade
 	if err = reader.InitConsumers(); err != nil {
 		return nil, err
 	}
-	store := &KafkaHistoryStore{
-		config:              jcfg,
-		conn:                kj.DBConn,
-		targetOffsets:       make([]tableOffsets, 0),
-		targetHistoryTables: make(map[string]string),
+	kj.historyStore, err = NewKafkaMetaStore(jcfg, kj.DBConn, true)
+	if err != nil {
+		return nil, util.ErrWrap(err, "fail to create history store")
 	}
-	store.SetLogger(kj)
-	kj.historyStore = store
+	kj.historyStore.SetLogger(kj)
 
 	kj.setHistoryInDb()
 	var targetOffsets []tableOffsets
