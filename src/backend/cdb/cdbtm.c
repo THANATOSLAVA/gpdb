@@ -233,6 +233,22 @@ static void
 currentDtxActivate(void)
 {
 	/*
+	 * A hot standby transaction does not have a valid gxid, so can skip
+	 * most of the things in this function. We still explicitly set some
+	 * fields that are irrelevant to hot standby for cleanness.
+	 */
+	if (IS_HOT_STANDBY_QD())
+	{
+		/* standby QD will stay in this state until transaction completed */
+		setCurrentDtxState(DTX_STATE_ACTIVE_DISTRIBUTED);
+		MyTmGxact->sessionId = gp_session_id;
+		MyTmGxact->distribTimeStamp = 0;
+		MyTmGxact->gxid = InvalidDistributedTransactionId;
+		MyTmGxact->includeInCkpt = false;
+		return;
+	}
+
+	/*
 	 * Bump 'shmGIDSeq' and assign it to 'MyTmGxact->gxid', this needs to be atomic.
 	 * Otherwise, another transaction might start and commit in between, which will
 	 * bump 'ShmemVariableCache->latestCompletedDxid'.  If someone else take a
