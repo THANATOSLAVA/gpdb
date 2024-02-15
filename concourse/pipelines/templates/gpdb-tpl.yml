@@ -1801,7 +1801,7 @@ jobs:
       image: gpdb6-[[ os_type ]]-test
       params:
         MAKE_TEST_COMMAND: -k PGOPTIONS='-c optimizer=off'
-          BUILD_TYPE=((rc-build-type)) -C src/test/isolation2 installcheck-hot-standby
+          BUILD_TYPE=((rc-build-type)) installcheck-hot-standby
         TEST_OS: [[ test_os ]]
 
 - name: gpdb_pitr_[[ os_type ]]

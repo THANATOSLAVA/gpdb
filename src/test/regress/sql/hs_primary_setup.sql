@@ -22,4 +22,14 @@ insert into hs3 values (115);
 DROP sequence if exists hsseq;
 create sequence hsseq;
 
+-- start_ignore
 SELECT pg_switch_xlog();
+
+-- GPDB: enable hot_standby for this cluster
+\! gpconfig -c wal_level -v hot_standby --skipvalidation;
+-- restart so that the control file can be updated with the updated wal_level. We can't set hot_standby to 'on' without this
+\! gpstop -ar;
+\! gpconfig -c hot_standby -v on --skipvalidation;
+\! gpstop -ar;
+
+-- end_ignore
