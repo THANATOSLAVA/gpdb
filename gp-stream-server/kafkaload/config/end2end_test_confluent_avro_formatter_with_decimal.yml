@@ -52,7 +52,6 @@ KAFKA:
            EXPRESSION: (Value->'__deleted'->>'string')::varchar
          - NAME: dbport
            EXPRESSION: (Value->'__dbport'->>'string')::varchar
-
    COMMIT:
       MAX_ROW: 1000
       MINIMAL_INTERVAL: 200

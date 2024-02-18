@@ -23,18 +23,32 @@ resolve_decimal(avro_value_t *value)
 			logical_schema = avro_logical_schema(schema);
 			if (logical_schema && logical_schema->type == AVRO_DECIMAL)
 			{
-				void   *buf     = NULL;
-				size_t buf_size = 0;
-				avro_value_get_bytes(value, &buf, &buf_size);
+				// why do we use avro_raw_string_get here instead of avro_value_get_bytes?
+				// because if bytes_to_base64 is true, avro_value_get_bytes will return the base64 encoded string,
+				// avro_raw_string_get will always return the raw bytes we needed
+				const avro_raw_string_t
+					   *self    = (const avro_raw_string_t *) (value->self);
+				void   *buf     = avro_raw_string_get(self);
+				size_t buf_size = avro_raw_string_length(self);
+
 				char *s;
 				s = calculate_decimal_literal(buf,
 				                              buf_size, logical_schema->scale);
 				// clear and free the old value
 				avro_value_reset(value);
-				avro_value_set_bytes(value, s, strlen(s) + 1);
+				// because we treat the value as bytes, not string, so we shouldn't copy the \0
+				// if we copy \0 and bytes_to_base64 is true, \0 will be encoded to \x0000
+				avro_value_set_bytes(value, s, strlen(s));
 				// set bytes will copy s to value, so we can free s now
 				free(s);
 			}
+			return;
+		}
+		case AVRO_UNION:
+		{
+			avro_value_t branch;
+			avro_value_get_current_branch(value, &branch);
+			resolve_decimal(&branch);
 			return;
 		}
 		case AVRO_ARRAY:
@@ -42,13 +56,11 @@ resolve_decimal(avro_value_t *value)
 			resolve_complex_value(value);
 			return;
 		}
-
 		case AVRO_MAP:
 		{
 			resolve_complex_value(value);
 			return;
 		}
-
 		case AVRO_RECORD:
 		{
 			resolve_complex_value(value);
