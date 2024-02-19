@@ -258,14 +258,17 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
 			output, err = testutil.RunCliStart(context.Background(), flags)
 			Expect(err).To(BeNil(), string(output))
-			time.Sleep(time.Second * 5)
+			time.Sleep(time.Second * 20)
 
 			content, err := os.ReadFile("/home/gpadmin/output.txt")
 			if err != nil {
 				fmt.Println(err)
 			}
 			strContent := string(content)
-			Expect(string(strContent)).To(ContainSubstring(("scheduletest becomes JobStatusStopped because stop by user or schedule")))
+			// only repeate 3 times
+			Expect(string(strContent)).To(ContainSubstring(("scheduletest becomes JobStatusStopped because stop by user or schedule\nscheduletest becomes JobStatusStopped because stop by user or schedule\nscheduletest becomes JobStatusStopped because stop by user or schedule")))
+			// if 4 times, not fit
+			Expect(string(strContent)).NotTo(ContainSubstring(("scheduletest becomes JobStatusStopped because stop by user or schedule\nscheduletest becomes JobStatusStopped because stop by user or schedule\nscheduletest becomes JobStatusStopped because stop by user or schedule\nscheduletest becomes JobStatusStopped because stop by user or schedule")))
 		},
 			table.Entry("alert if job stops, simple demo, config v2", "end2end_kafka_alert_v2.yml"),
 			table.Entry("alert if job stops, simple demo, config v3", "end2end_kafka_alert_v3.yml"),

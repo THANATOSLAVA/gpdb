@@ -20,7 +20,9 @@ sources:
           columns: []
 option:
   schedule:
-    running_duration: 2s 
+    running_duration: 2s
+    auto_stop_restart_interval : 2s
+    max_restart_times : 2
   alert:
     command: "/home/gpadmin/alert_test.sh"
     workdir: "/home/gpadmin"

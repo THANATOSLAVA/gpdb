@@ -99,20 +99,6 @@ func (m *Manager) ManagerPrepare() {
 					desc.timerInfo.SetAutoStopFlag(true)
 					if _, err := m.Stop(context.Background(), jobItem.JobID); nil == err {
 						gpss.Glogger.Infof("Schedule: stop by schedule successfully, job id no is: %s ", jobItem.JobID)
-						eInfo := event.EmitEventInfo{
-							Caller:    "Manager.ManagerPrepare",
-							Name:      desc.getName(),
-							Id:        jobItem.JobID,
-							From:      gpss.JobStatusRunning,
-							To:        gpss.JobStatusSuccess,
-							Msg:       "stop by schedule successfully",
-							JobYaml:   desc.getYaml(),
-							Summary:   desc.getExecSummary(),
-							RetryInfo: desc.retryInfo,
-							TimerInfo: desc.timerInfo,
-							Alert:     desc.alert,
-						}
-						emitEvent(eInfo)
 					} else {
 						gpss.Glogger.Debugf("Schedule: failed to stop by schedule, job id no is: %s ", jobItem.JobID)
 					}
@@ -120,24 +106,6 @@ func (m *Manager) ManagerPrepare() {
 				} else if jobItem.Action == "start" {
 					if _, err := m.Start(context.Background(), jobItem.JobID, jobItem.Options); nil == err {
 						gpss.Glogger.Infof("Schedule: start by schedule successfully, job id no is: %s ", jobItem.JobID)
-						desc, err := m.getDesc(jobItem.JobID)
-						if nil != err {
-							return
-						}
-						eInfo := event.EmitEventInfo{
-							Caller:    "Manager.ManagerPrepare",
-							Name:      desc.getName(),
-							Id:        jobItem.JobID,
-							From:      gpss.JobStatusStopped,
-							To:        gpss.JobStatusRunning,
-							Msg:       "restart by schedule successfully",
-							JobYaml:   desc.getYaml(),
-							Summary:   desc.getExecSummary(),
-							RetryInfo: desc.retryInfo,
-							TimerInfo: desc.timerInfo,
-							Alert:     desc.alert,
-						}
-						emitEvent(eInfo)
 					} else {
 						gpss.Glogger.Debugf("Schedule: failed to start by schedule, job id no is: %s ", jobItem.JobID)
 					}

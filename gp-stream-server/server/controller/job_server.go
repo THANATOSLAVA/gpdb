@@ -268,7 +268,7 @@ func (s *JobServer) unshadow(ctx context.Context, kt *gpss.KeyText) (string, err
 	return s.intelligencer.Decrypt(ctx, kt)
 }
 
-// Resume resumes all stored jobs. It is supposed to be called before gpss starts serving.
+// Resume resumes all stored jobs. It is supposed to be called after gpss starts serving.
 // Errors won't stop the resuming process. Instead, it continues to resume the next job in the store.
 func (s *JobServer) resume(ctx context.Context) {
 	result, err := s.jobStore.List(ctx)

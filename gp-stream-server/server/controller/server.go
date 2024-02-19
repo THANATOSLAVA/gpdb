@@ -233,7 +233,6 @@ func (sc *ServerController) Prepare() {
 	gpfdist.SetInstance(s)
 	gpssServer := NewGpssServer(s, conf)
 	jobServer.gpfdistServer = s
-	jobServer.resume(ctx)
 	grpcaddr := conf.GrpcAddress()
 	/* create socket */
 	sc.lis, err = net.Listen("tcp", grpcaddr)
@@ -292,6 +291,7 @@ func (sc *ServerController) Prepare() {
 		gpss.Glogger.Fatalf("register retry collector listener failed: %v", err)
 	}
 	sc.scheduleListener.Prepare()
+	jobServer.resume(ctx)
 }
 
 // Serve the grpc request
