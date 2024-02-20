@@ -26,3 +26,5 @@ tests/regress/expected
 tests/regress/schedule
 results/
 tests/isolation2/sql_isolation_testcase.py
+
+.vscode

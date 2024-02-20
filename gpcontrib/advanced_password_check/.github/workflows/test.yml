@@ -1,0 +1,88 @@
+# copy from https://github.com/jnidzwetzki/pg-lock-tracer
+name: Basic Integration Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches:
+      - gpdb
+
+jobs:
+  config:
+    strategy:
+      fail-fast: false
+      matrix:
+        psql_version: ['12.13', '13.13', '14.10', '15.5', '16.1']
+
+    name: PostgreSQL ${{ matrix.psql_version }} integration test
+    runs-on: ubuntu-20.04
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v3
+
+      - name: Install needed tools
+        run: |
+          sudo apt-get update
+          sudo apt install systemtap-sdt-dev flex bison lcov build-essential libxml2-dev libssl-dev zlib1g-dev libreadline-dev
+          sudo apt-get install libipc-run-perl
+
+      - name: Cache PostgreSQL build ${{ matrix.psql_version }}
+        id: postgresql-cache
+        uses: actions/cache@v3
+        with:
+          path: ~/postgresql
+          key: postgresql-${{ matrix.psql_version }}-${{ hashFiles('.github/workflows/*') }}
+
+      - name: Build PostgreSQL
+        if: steps.postgresql-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/postgresql
+          mkdir -p ~/postgresql/src/${{ matrix.psql_version }}
+          mkdir -p ~/postgresql/bin/${{ matrix.psql_version }}
+
+          # Data dir is not part of the cache
+          mkdir -p ~/postgresql_data/${{ matrix.psql_version }}
+
+          cd ~/postgresql/src/${{ matrix.psql_version }}
+          wget -q -O postgresql.tar.bz2 https://ftp.postgresql.org/pub/source/v${{ matrix.psql_version }}/postgresql-${{ matrix.psql_version }}.tar.bz2
+          
+          tar jxf postgresql.tar.bz2 --strip-components 1 -C .
+
+          CFLAGS="-ggdb -Og -g3 -fno-omit-frame-pointer" ./configure --prefix=$HOME/postgresql/bin/${{ matrix.psql_version }} --with-openssl --with-libxml --enable-tap-tests
+          make -j 8
+
+      - name: Install PostgreSQL
+        run: | 
+          cd ~/postgresql/src/${{ matrix.psql_version }}
+
+          make install
+          export PATH=~/postgresql/bin/${{ matrix.psql_version }}/bin/:$PATH
+          export PGDATA=~/postgresql_data/${{ matrix.psql_version }}
+
+          initdb -D $PGDATA
+          pg_ctl -D $PGDATA start
+
+      - name: install advanced password check
+        run: |
+          export PATH=~/postgresql/bin/${{ matrix.psql_version }}/bin/:$PATH
+          export PGDATA=~/postgresql_data/${{ matrix.psql_version }}
+
+          make install
+
+          echo 'shared_preload_libraries = advanced_password_check' >> $PGDATA/postgresql.conf
+          pg_ctl restart
+
+      - name: Installcheck
+        run: |
+          export PATH=~/postgresql/bin/${{ matrix.psql_version }}/bin/:$PATH
+          make installcheck
+
+      - name: Print failure
+        if: ${{ failure() }}
+        run: |
+          if [ -f tests/regress/regression.diffs ]
+          then
+            cat tests/regress/regression.diffs
+          fi

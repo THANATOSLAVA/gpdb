@@ -50,6 +50,7 @@
 #include "storage/lwlock.h"
 #include <unistd.h>
 #include "utils/builtins.h"
+#include "utils/acl.h"
 
 #ifdef _IS_GREENPLUM
 #include "utils/faultinjector.h"
@@ -146,6 +147,10 @@ static check_password_hook_type       original_check_password_hook = NULL;
 static object_access_hook_type        original_object_access_hook  = NULL;
 static shmem_startup_hook_type        original_shmem_startup_hook  = NULL;
 static ClientAuthentication_hook_type original_client_auth_hook    = NULL;
+
+#if PG_VERSION_NUM >= 150000
+static shmem_request_hook_type prev_shmem_request_hook = NULL;
+#endif
 
 static void object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, int subId, void *arg);
 
@@ -334,7 +339,7 @@ check_password(const char *username, const char *password, PasswordType password
 #if GP_VERSION_NUM >= 70000 || PG_VERSION_NUM >= 120000
 	shadow_pass = encrypt_password(Password_encryption, username, password);
 #else
-	shadow_pass = encrypt_password(password_hash_algorithm, username, password);
+	shadow_pass             = encrypt_password(password_hash_algorithm, username, password);
 #endif
 
 	if (roleid == InvalidOid)
@@ -411,6 +416,19 @@ passwordcheck_extra_load_params(void)
 	                        "Default value set to 0.", &lockout_duration, 0, 0, 10000, PGC_SUSET, 0, NULL, NULL, NULL);
 }
 
+#if PG_VERSION_NUM >= 150000
+/*
+ * Request LWLock
+ */
+static void
+shmem_request_lwlock_hook(void)
+{
+	if (prev_shmem_request_hook) prev_shmem_request_hook();
+
+	RequestNamedLWLockTranche("AdvancedPasswordCheckLocks", 4);
+}
+#endif
+
 /*
  * Module initialization function
  */
@@ -431,10 +449,15 @@ _PG_init(void)
 	original_object_access_hook = object_access_hook;
 	object_access_hook          = object_access_hook_authid;
 
+#if PG_VERSION_NUM < 150000
 #if GP_VERSION_NUM >= 70000 || PG_VERSION_NUM >= 120000
 	RequestNamedLWLockTranche("AdvancedPasswordCheckLocks", 4);
 #else
 	RequestAddinLWLocks(4);
+#endif
+#else
+	prev_shmem_request_hook = shmem_request_hook;
+	shmem_request_hook      = shmem_request_lwlock_hook;
 #endif
 
 	original_shmem_startup_hook = shmem_startup_hook;
@@ -460,8 +483,7 @@ check_password_strength(const char *username, const char *password, PasswordType
 
 	switch (password_type)
 	{
-		case PASSWORD_TYPE_MD5:
-
+		case PASSWORD_TYPE_MD5: {
 			/*
 			 * Unfortunately we cannot perform exhaustive checks on encrypted
 			 * passwords - we are restricted to guessing. (Alternatively, we
@@ -470,11 +492,19 @@ check_password_strength(const char *username, const char *password, PasswordType
 			 *
 			 * We only check for username = password.
 			 */
-			if (!pg_md5_encrypt(username, username, namelen, encrypted)) elog(ERROR, "password encryption failed");
+#if PG_VERSION_NUM < 150000
+			if (!pg_md5_encrypt(username, username, namelen, encrypted))
+#else
+            const char *errstr = NULL;
+            if (!pg_md5_encrypt(username, username, namelen, encrypted, &errstr))
+#endif
+				elog(ERROR, "password encryption failed");
+
 			if (strcmp(password, encrypted) == 0)
 				ereport(ERROR,
 				        (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("password must not contain user name")));
-			break;
+		}
+		break;
 
 		case PASSWORD_TYPE_PLAINTEXT: {
 			StringInfoData buf;
@@ -1363,7 +1393,7 @@ check_last_n_password_json(const char *username, Oid roleid, const char *client_
 			const char *_password = yyjson_get_str(password);
 			char       *logdetail;
 
-			if (plain_crypt_verify(username, _password, client_pass, &logdetail) == STATUS_OK)
+			if (plain_crypt_verify(username, _password, client_pass, (const char **)&logdetail) == STATUS_OK)
 			{
 				ret = false;
 				break;
@@ -1424,7 +1454,7 @@ check_password_within_days_json(const char *username, Oid roleid, const char *cl
 		const char *_password = yyjson_get_str(password);
 		char       *logdetail;
 
-		if (plain_crypt_verify(username, _password, client_pass, &logdetail) == STATUS_OK)
+		if (plain_crypt_verify(username, _password, client_pass, (const char **)&logdetail) == STATUS_OK)
 		{
 			ret = false;
 			break;
@@ -1861,7 +1891,7 @@ manage_exception_list(PG_FUNCTION_ARGS)
 	const char       *remove_op   = "remove";
 	const char       *show_op     = "show";
 	const char *const features[]  = {feature_key_valid_until, feature_key_history_n, feature_key_password_reuse_days,
-	                                 feature_key_password_login_attempts};
+                                    feature_key_password_login_attempts};
 	bool              found       = false;
 	size_t            len         = 0;
 	ReturnSetInfo    *rsinfo      = (ReturnSetInfo *)fcinfo->resultinfo;
@@ -2134,12 +2164,11 @@ append_block_list(Oid roleid, char *remote_host, password_check_err *err)
 	else
 		yyjson_mut_obj_add_uint(doc, client_obj, "type", BLOCK_BY_ROLE_IP);
 
-	TimestampTz block_until_ts = 0;
-
 	if (lockout_duration > 0)
 	{
-		TimestampTz current_ts = GetCurrentTimestamp();
-		block_until_ts = TimestampTzPlusMilliseconds(current_ts, (int64)lockout_duration * SECS_PER_MINUTE * 1000);
+		current_ts = GetCurrentTimestamp();
+		TimestampTz block_until_ts =
+		        TimestampTzPlusMilliseconds(current_ts, (int64)lockout_duration * SECS_PER_MINUTE * 1000);
 		yyjson_mut_obj_add_uint(doc, client_obj, "until", block_until_ts);
 	}
 
@@ -2558,6 +2587,7 @@ update_block_list_until(Oid roleid, const char *remote_host, BlockUserType btype
 	if (!clients_arr || yyjson_mut_arr_size(clients_arr) == 0) return;
 
 	size_t          idx, idx_max;
+	yyjson_mut_val *key;
 	yyjson_mut_val *val;
 	bool            found = false;
 	size_t          update_idx;
@@ -2566,8 +2596,8 @@ update_block_list_until(Oid roleid, const char *remote_host, BlockUserType btype
 	{
 		yyjson_mut_val *block_obj = yyjson_mut_arr_get(clients_arr, 0);
 
-		yyjson_mut_val *key = yyjson_mut_str(doc, "until");
-		yyjson_mut_val *val = yyjson_mut_uint(doc, until_ts);
+		key = yyjson_mut_str(doc, "until");
+		val = yyjson_mut_uint(doc, until_ts);
 		yyjson_mut_obj_put(block_obj, key, val);
 
 		yyjson_mut_arr_replace(clients_arr, 0, block_obj);
@@ -2592,8 +2622,8 @@ update_block_list_until(Oid roleid, const char *remote_host, BlockUserType btype
 		{
 			yyjson_mut_val *block_obj = yyjson_mut_arr_get(clients_arr, update_idx);
 
-			yyjson_mut_val *key = yyjson_mut_str(doc, "until");
-			yyjson_mut_val *val = yyjson_mut_uint(doc, until_ts);
+			key = yyjson_mut_str(doc, "until");
+			val = yyjson_mut_uint(doc, until_ts);
 			yyjson_mut_obj_put(block_obj, key, val);
 
 			yyjson_mut_arr_replace(clients_arr, update_idx, block_obj);

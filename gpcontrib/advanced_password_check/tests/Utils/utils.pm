@@ -1,8 +1,23 @@
 use strict;
 use warnings;
-use PostgresNode;
-use TestLib;
 use Test::More;
+
+eval {
+    require PostgreSQL::Test::Cluster;
+    require PostgreSQL::Test::Utils;
+    PostgreSQL::Test::Cluster->import();
+    PostgreSQL::Test::Utils->import();
+    
+    sub get_new_node {
+        my $name = shift;
+        return PostgreSQL::Test::Cluster->new( $name );
+    }
+} or eval {
+    require PostgresNode;
+    require TestLib;
+    PostgresNode->import();
+    TestLib->import();
+};
 
 use Exporter qw(import);
 
@@ -37,6 +52,7 @@ sub reset_pg_hba {
     my $node       = shift;
     my $hba_method = shift;
     my $users      = shift;
+    my $cur_user = $ENV{USER};
 
     unlink( $node->data_dir . '/pg_hba.conf' );
 
@@ -45,10 +61,7 @@ sub reset_pg_hba {
         $node->append_conf( 'pg_hba.conf', "local all $users_lst $hba_method" );
     }
 
-    # always allow gpadmin
-    $node->append_conf( 'pg_hba.conf', "local all gpadmin trust" );
-    # always allow runner. This is used for github actions
-    $node->append_conf( 'pg_hba.conf', "local all runner trust" );
+    $node->append_conf( 'pg_hba.conf', "local all $cur_user trust" );
     $node->reload;
     return;
 }

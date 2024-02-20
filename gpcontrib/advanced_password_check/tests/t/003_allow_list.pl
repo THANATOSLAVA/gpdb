@@ -1,7 +1,5 @@
 use strict;
 use warnings;
-use PostgresNode;
-use TestLib;
 use Test::More;
 use Time::Piece;
 use Time::Seconds;
