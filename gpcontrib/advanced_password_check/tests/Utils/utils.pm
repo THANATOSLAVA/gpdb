@@ -402,7 +402,7 @@ sub test_allowlist_records_num {
     chomp($content);
 
     my $doc = decode_json $content;
-    my $arr = %$doc{"password_reuse_history"};
+    my $arr = $doc->{"password_reuse_history"};
     my $cnt = scalar @$arr;
 
     is( $cnt, $expected_num, $msg );

@@ -4,6 +4,7 @@ set -ex
 
 # shellcheck source=/dev/null
 source "$CI_REPO_DIR/common/entry_common.sh"
+install_perl_packages
 
 create_fake_gpdb_src
 start_gpdb
