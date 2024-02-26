@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        psql_version: ['12.13', '13.13', '14.10', '15.5', '16.1']
+        psql_version: ['12.18', '13.14', '14.11', '15.6', '16.2']
 
     name: PostgreSQL ${{ matrix.psql_version }} integration test
     runs-on: ubuntu-20.04
