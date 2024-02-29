@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/services"
 	"net"
 	"sync"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/services"
 
 	"github.com/greenplum-db/gp-stream-server-plugin/transformer"
 	"github.com/pivotal/gp-stream-server/plugin"
@@ -739,7 +740,7 @@ func (reader *KafkaReader) pollBatchOfAllPartitions(ctx context.Context, formatt
 			return nil, ctx.Err()
 		default:
 		}
-		time.Sleep(time.Second * 5)
+		time.Sleep(time.Second * 1)
 	}
 	return
 }

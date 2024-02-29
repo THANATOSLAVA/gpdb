@@ -34,6 +34,7 @@ var _ = Describe("gpsscli dryrun job tests", func() {
 
 	AfterEach(func() {
 		cancelFunc()
+		time.Sleep(2 * time.Second)
 	})
 
 	dryRunJobs := func(configFiles ...string) (string, error) {
@@ -71,7 +72,7 @@ var _ = Describe("gpsscli dryrun job tests", func() {
 		cmdFlags = testutil.WithProperty(cmdFlags, topicName)
 		output, err := testutil.RunCliDryRun(ctx, cmdFlags)
 		Expect(err).NotTo(BeNil())
-		Expect(output).NotTo(ContainSubstring(`got error from Dryrun RPC`))
+		Expect(string(output)).NotTo(ContainSubstring(`got error from Dryrun RPC`))
 	})
 
 	It("gpsscli dryrun job with job name", func() {
@@ -80,7 +81,7 @@ var _ = Describe("gpsscli dryrun job tests", func() {
 		cmdFlags = testutil.WithJobName(cmdFlags, "another_job_name")
 		output, err := testutil.RunCliDryRun(ctx, cmdFlags)
 		Expect(err).NotTo(BeNil())
-		Expect(output).NotTo(ContainSubstring(`got error from Dryrun RPC`))
+		Expect(string(output)).NotTo(ContainSubstring(`got error from Dryrun RPC`))
 	})
 
 	It("gpsscli dryrun job property not set", func() {
@@ -90,6 +91,17 @@ var _ = Describe("gpsscli dryrun job tests", func() {
 		cmdFlags = testutil.WithProperty(cmdFlags, databaseHost)
 		output, err := testutil.RunCliDryRun(ctx, cmdFlags)
 		Expect(err).NotTo(BeNil())
-		Expect(output).To(ContainSubstring(`parse config file failed: ../testdata/simple_correct_with_properties.yml: property {{topic}} is not set`))
+		Expect(string(output)).To(ContainSubstring(`parse config file failed: ../testdata/simple_correct_with_properties.yml: property {{topic}} is not set`))
+	})
+
+	It("gpsscli dryrun job with special characters", func() {
+		job1ConfigFile := testutil.GetTestDataPath("dryrun_avro_job.yml")
+		_, err := jobconfig.ParseConfig(job1ConfigFile)
+		Expect(err).To(BeNil())
+		output, err := dryRunJobs(job1ConfigFile)
+		Expect(err).NotTo(BeNil())
+		Expect(output).NotTo(ContainSubstring(`got error from Dryrun RPC`))
+		// The output should contain the correct password string
+		Expect(output).To(ContainSubstring(`!@#,$%^&*123`))
 	})
 })

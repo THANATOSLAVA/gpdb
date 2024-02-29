@@ -150,7 +150,7 @@ func (pc *PseudoConnection) DescribeTable(schemaName, tableName string) ([]Colum
 func (pc *PseudoConnection) CreateTable(tableName string, colDesc []ColumnDesc) (sql.Result, error) {
 	query := GenerateCreateTableSQL(tableName, colDesc)
 	if query != "" {
-		pc.Append(query)
+		pc.record = append(pc.record, query)
 		return &PseudoResult{}, nil
 	}
 	return nil, errors.New(invalidColumnDesc)
@@ -200,7 +200,7 @@ func (pc *PseudoConnection) Rollback() error {
 }
 
 func (pc *PseudoConnection) Exec(query string, _ ...interface{}) (sql.Result, error) {
-	pc.Append(query)
+	pc.record = append(pc.record, query)
 	return &PseudoResult{}, nil
 }
 
@@ -250,7 +250,7 @@ func (pc *PseudoConnection) Get(destination interface{}, query string, args ...i
 }
 
 func (pc *PseudoConnection) Query(query string, args ...interface{}) (*sql.Rows, error) {
-	pc.Append(query)
+	pc.record = append(pc.record, query)
 	return pc.connection.Query(query, args...)
 }
 
