@@ -2,8 +2,9 @@ package executor
 
 import (
 	"fmt"
-	"github.com/pivotal/gp-stream-server/utils/db"
 	"strings"
+
+	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
 const (
@@ -45,12 +46,12 @@ $$ IMMUTABLE LANGUAGE plpgsql;
 `
 
 // CreateExpressionTestUDF returns the SQL needed to create the UDF for recovery.
-func CreateExpressionTestUDF(name db.SimpleExpression, table *db.TableExpression, mapping Mapping, gpdbVersion int) string {
+func CreateExpressionTestUDF(name *db.TableExpression, table *db.TableExpression, mapping Mapping, gpdbVersion int) string {
 	expressions := db.JoinExpressions(mapping.ToSourceColumnExpressions(false), ",")
 	if gpdbVersion < 6 {
-		return fmt.Sprintf(udfTemplateForGPDB5, name, table, expressions)
+		return fmt.Sprintf(udfTemplateForGPDB5, name.String(), table, expressions)
 	}
-	return fmt.Sprintf(udfTemplateForGPDB6, name, table, expressions)
+	return fmt.Sprintf(udfTemplateForGPDB6, name.String(), table, expressions)
 }
 
 // ExpressionUDFCall returns the expression to call udf with external table row

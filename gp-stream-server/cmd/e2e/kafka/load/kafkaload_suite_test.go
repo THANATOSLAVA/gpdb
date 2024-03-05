@@ -57,6 +57,7 @@ var _ = BeforeSuite(func() {
 	Expect(err).NotTo(HaveOccurred())
 
 	testutil.AssertQueryRuns(testdb, gpformatterUDF)
+	testutil.AssertQueryRuns(testdb, "CREATE SCHEMA IF NOT EXISTS target_schema;")
 })
 
 var _ = AfterSuite(func() {
@@ -541,6 +542,8 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		BeforeEach(func() {
 			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_int_int_bigint;")
 			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_int_int_bigint(pk int, data int, key text, p int, o bigint);")
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS target_schema.tbl_int_int_bigint;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE target_schema.tbl_int_int_bigint(pk int, data int, key text, p int, o bigint);")
 			testutil.DropKafkaHistoryTables(testdb)
 			testutil.DropExternalTables(testdb)
 		})
@@ -686,9 +689,12 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 		table.DescribeTable("within error limit, has expression error, redirect valid json to backup table, auto recovery", func(filename string) {
 			configFile := testutil.GetTestDataPath(filename)
 			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			workSchema := conf.ForeignSourceKafka.GetMetaSchema()
+			targetSchema := conf.ForeignSourceKafka.GetKafkaOutputSchema()
 			backup := ext.GetBackupTableName(conf.ForeignSourceKafka.GetConfigKey())
-
-			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backup)
+			backupTable := db.GetQuotedSchemaTable(workSchema, backup)
+			targetTable := db.GetQuotedSchemaTable(targetSchema, "tbl_int_int_bigint")
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS "+backupTable)
 
 			Expect(err).To(BeNil())
 			config := conf.ForeignSourceKafka
@@ -713,7 +719,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			good := numLines*numPartitions*2 - bad
 
 			var count []int
-			err = testdb.Select(&count, "SELECT count(*) from tbl_int_int_bigint;")
+			err = testdb.Select(&count, fmt.Sprintf("SELECT count(*) from %s;", targetTable))
 			Expect(err).To(BeNil())
 			Expect(count[0]).To(Equal(good))
 
@@ -721,7 +727,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			Expect(err).To(BeNil())
 			if version.Major >= 6 {
 				var msg []string
-				err = testdb.Select(&msg, fmt.Sprintf("SELECT gpss_expression_error from %s;", backup))
+				err = testdb.Select(&msg, fmt.Sprintf("SELECT gpss_expression_error from %s;", backupTable))
 				Expect(err).To(BeNil())
 				Expect(len(msg)).To(Equal(bad))
 				m, err := regexp.MatchString("invalid input syntax for .*integer: \"aaa\"", msg[0])
@@ -729,7 +735,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 				Expect(err).To(Succeed())
 			} else {
 				count = count[:0]
-				err = testdb.Select(&count, fmt.Sprintf("SELECT count(*) from %s;", backup))
+				err = testdb.Select(&count, fmt.Sprintf("SELECT count(*) from %s;", backupTable))
 				Expect(err).To(BeNil())
 				Expect(count[0]).To(Equal(bad))
 			}
@@ -740,6 +746,8 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			table.Entry("config v2", "end2end_kafka_merge_error_redirect_recover_v2.yml"),
 			table.Entry("config v3 with at-least", "end2end_kafka_merge_error_redirect_recover_at_least.yml"),
 			table.Entry("config v2 with at-least", "end2end_kafka_merge_error_redirect_recover_v2_at_least.yml"),
+			table.Entry("config v3 with schema", "end2end_kafka_merge_error_redirect_recover_target_schema.yml"),
+			table.Entry("config v2 with schema", "end2end_kafka_merge_error_redirect_recover_target_schema_v2.yml"),
 		)
 
 		It("within error limit, has expression error, redirect all batch first load, recover second load", func() {

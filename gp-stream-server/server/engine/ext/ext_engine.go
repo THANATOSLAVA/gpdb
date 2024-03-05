@@ -192,12 +192,13 @@ func (e *ExternalTableEngine) initBackupExecutorForRecovery(columnMapping execut
 	}
 	// Create a UDF to test whether the expressions can be executed without error.
 	transformTest := db.SimpleExpression("gpss_expr_test_" + key)
-	createudf := executor.CreateExpressionTestUDF(transformTest, stagingTable, columnMapping, majorVersion)
+	// DestSchema in externalTable.Desc is the meta/work schema in config file
+	metaSchema := e.externalTable.Desc.DestSchema
+	udf := db.NewTableExpression(metaSchema, transformTest.String())
+	createudf := executor.CreateExpressionTestUDF(udf, stagingTable, columnMapping, majorVersion)
 	if _, err = e.conn.Exec(createudf); err != nil {
 		return
 	}
-	metaSchema := e.externalTable.Desc.DestSchema
-	udf := db.NewTableExpression(metaSchema, transformTest.String())
 	backupTableName := GetBackupTableName(key)
 
 	var dataColumnNames []string
