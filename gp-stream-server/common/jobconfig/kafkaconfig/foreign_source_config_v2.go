@@ -18,14 +18,15 @@ type ConfigV2 struct {
 	Version  string  `yaml:"VERSION"`
 	Kafka    struct {
 		Input struct {
-			Source      ConfigKafkaSource         `yaml:"SOURCE"`
-			Transformer *shared.ConfigTransformer `yaml:"TRANSFORMER"`
-			Key         *shared.ConfigInputOption `yaml:"KEY"`
-			Value       *shared.ConfigInputOption `yaml:"VALUE"`
-			Meta        *shared.Meta              `yaml:"META"`
-			Filter      string                    `yaml:"FILTER" default:"NULL"`
-			Encoding    string                    `yaml:"ENCODING" default:"UTF8"`
-			ErrorLimit  string                    `yaml:"ERROR_LIMIT"`
+			Source      ConfigKafkaSource               `yaml:"SOURCE"`
+			Transformer *shared.ConfigTransformer       `yaml:"TRANSFORMER"`
+			Key         *shared.ConfigInputOption       `yaml:"KEY"`
+			Value       *shared.ConfigInputOption       `yaml:"VALUE"`
+			Meta        *shared.Meta                    `yaml:"META"`
+			Header      *shared.ConfigHeaderInputOption `yaml:"HEADER"`
+			Filter      string                          `yaml:"FILTER" default:"NULL"`
+			Encoding    string                          `yaml:"ENCODING" default:"UTF8"`
+			ErrorLimit  string                          `yaml:"ERROR_LIMIT"`
 		} `yaml:"INPUT"`
 		Output     shared.ConfigGreenplumOutput    `yaml:"OUTPUT"`
 		OutPuts    []*shared.ConfigGreenplumOutput `yaml:"OUTPUTS" default:"EMPTY"`
@@ -78,6 +79,13 @@ func ParseConfigV2(data []byte) (*ConfigV2, error) {
 	if nil != meta {
 		err = meta.Verify()
 	}
+	header := config.Kafka.Input.Header
+	if header != nil {
+		if len(header.Columns) == 0 {
+			return nil, errors.Errorf("Columns definition for header is required in version 2")
+		}
+		header.Format = strings.ToUpper(header.Format)
+	}
 	return &config, err
 }
 
@@ -117,9 +125,13 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *ForeignSourceJobConfig, err error) {
 		return
 	}
 	input.Filter = v2.Kafka.Input.Filter
-	key := v2.Kafka.Input.Key
-	value := v2.Kafka.Input.Value
-	meta := v2.Kafka.Input.Meta
+
+	var (
+		key    = v2.Kafka.Input.Key
+		value  = v2.Kafka.Input.Value
+		meta   = v2.Kafka.Input.Meta
+		header = v2.Kafka.Input.Header
+	)
 
 	if key == nil && value == nil {
 		return nil, errors.Errorf("Must specify either Key or Value under KAFKA.INPUT")
@@ -130,22 +142,23 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *ForeignSourceJobConfig, err error) {
 		}
 	}
 
-	input.Key, err = shared.NewSourceDataFormatterFromConfigInputOption(key)
-	if err != nil {
+	if input.Key, err = shared.NewSourceDataFormatterFromConfigInputOption(key); err != nil {
 		return
 	}
-	input.Value, err = shared.NewSourceDataFormatterFromConfigInputOption(value)
-	if err != nil {
+	if input.Value, err = shared.NewSourceDataFormatterFromConfigInputOption(value); err != nil {
 		return
 	}
-	metaOption := (*shared.ConfigInputOption)(meta)
+	if input.Meta, err = shared.NewSourceDataFormatterFromConfigInputOption((*shared.ConfigInputOption)(meta)); err != nil {
+		return
+	}
+	if header != nil {
+		if input.Header, err = shared.NewSourceDataFormatterFromConfigInputOption(&header.ConfigInputOption); err != nil {
+			return
+		}
+		input.BinaryHeaders = header.BinaryHeaders
+	}
 
-	input.Meta, err = shared.NewSourceDataFormatterFromConfigInputOption(metaOption)
-	if err != nil {
-		return
-	}
 	input.Transformer = v2.Kafka.Input.Transformer
-
 	cc = c
 	return
 }

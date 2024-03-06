@@ -251,6 +251,11 @@ type ConfigInputOption struct {
 	} `yaml:"CUSTOM_OPTION" default:"EMPTY"`
 }
 
+type ConfigHeaderInputOption struct {
+	ConfigInputOption `yaml:",inline"`
+	BinaryHeaders     []string `yaml:"BINARY_HEADERS" default:"EMPTY"`
+}
+
 // NewErrorLimit create ErrorLimit from string
 func NewErrorLimit(errorLimit string) (ErrorLimit, error) {
 	if errorLimit == "1" {

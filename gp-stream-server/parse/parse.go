@@ -881,7 +881,10 @@ func (b *V3) toKafkaInput() (kafkaconfig.ConfigInput, error) {
 	input.Key = s.key2Format()
 	input.Value = s.value2Format()
 	input.Meta = s.meta2Format()
-
+	input.Header = s.header2Format()
+	if s.Header != nil {
+		input.BinaryHeaders = s.Header.BinaryHeaders
+	}
 	if s.Transformer != nil {
 		input.Transformer = &shared.ConfigTransformer{
 			Path:       s.Transformer.Path,

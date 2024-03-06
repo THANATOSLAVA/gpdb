@@ -15,6 +15,7 @@ type OmniKafkaSource struct {
 	ValueContent        *OmniForeignSourceDataFormat `yaml:"value_content,omitempty" mapstructure:"value_content"`
 	Transformer         *OmniTransformer             `yaml:"transformer,omitempty" mapstructure:"transformer"`
 	Meta                *OmniForeignSourceDataFormat `yaml:"meta,omitempty" mapstructure:"meta"`
+	Header              *OmniKafkaHeader             `yaml:"header,omitempty" mapstructure:"header"`
 	RdkafkaProp         map[string]string            `yaml:"rdkafka_prop,omitempty" mapstructure:"rdkafka_prop"`
 	Poll                *OmniKafkaPoll               `yaml:"poll,omitempty" mapstructure:"poll"`
 	Task                *OmniKafkaTask               `yaml:"task,omitempty" mapstructure:"task"`
@@ -38,6 +39,9 @@ func (k *OmniKafkaSource) check() (err error) {
 	if nil != k.Meta {
 		err = k.Meta.check()
 	}
+	if nil != k.Header {
+		err = k.Header.check()
+	}
 	return err
 }
 
@@ -60,6 +64,13 @@ func (k *OmniKafkaSource) meta2Format() shared.SourceDataFormatter {
 		return nil
 	}
 	return k.Meta.getReal()
+}
+
+func (k *OmniKafkaSource) header2Format() shared.SourceDataFormatter {
+	if nil == k.Header {
+		return nil
+	}
+	return k.Header.getReal()
 }
 
 func (k *OmniKafkaSource) toConfigKafkaSource() (kafkaconfig.ConfigKafkaSource, error) {
@@ -175,4 +186,10 @@ type OmniKafkaTask struct {
 	WindowStatement   string         `yaml:"window_statement,omitempty" mapstructure:"window_statement"`
 	PrepareStatement  string         `yaml:"prepare_statement,omitempty" mapstructure:"prepare_statement"`
 	TeardownStatement string         `yaml:"teardown_statement,omitempty" mapstructure:"teardown_statement"`
+}
+
+// OmniKafkaHeader is corresponding to Header in proto
+type OmniKafkaHeader struct {
+	OmniForeignSourceDataFormat `yaml:",inline" mapstructure:",squash"`
+	BinaryHeaders               []string `yaml:"binary_headers,omitempty" mapstructure:"binary_headers"`
 }

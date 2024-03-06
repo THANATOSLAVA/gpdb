@@ -36,6 +36,7 @@ func TestParseYaml(t *testing.T) {
 		{"v2_source_kafka_fallback_latest", nil},
 		{"v2_source_kafka_with_transformer", nil},
 		{"v2_source_kafka_with_udf_transformer", nil},
+		{"v2_source_kafka_with_header", nil},
 		{"v2_source_rabbitmq_with_udf_transformer", nil},
 		{"v2_with_properties", map[string]string{"max_row_int": "1000"}},
 		{"v2_with_csv_option", nil},

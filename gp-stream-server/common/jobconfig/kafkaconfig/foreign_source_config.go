@@ -166,13 +166,15 @@ type ConfigTask struct {
 }
 
 type ConfigInput struct {
-	Key         shared.SourceDataFormatter
-	Value       shared.SourceDataFormatter
-	Meta        shared.SourceDataFormatter
-	Transformer *shared.ConfigTransformer
-	Filter      string
-	Encoding    string
-	ErrorLimit  shared.ErrorLimit
+	Key           shared.SourceDataFormatter
+	Value         shared.SourceDataFormatter
+	Meta          shared.SourceDataFormatter
+	Header        shared.SourceDataFormatter
+	BinaryHeaders []string
+	Transformer   *shared.ConfigTransformer
+	Filter        string
+	Encoding      string
+	ErrorLimit    shared.ErrorLimit
 }
 
 type ForeignSourceJobConfig struct {

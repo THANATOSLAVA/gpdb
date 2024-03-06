@@ -2,13 +2,16 @@ package kafkaload
 
 import (
 	"fmt"
-	"github.com/pivotal/gp-stream-server/services"
 	"os"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/services"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
 )
+
+var _ kafkaConsumer = (*highLevelConsumer)(nil)
 
 type highLevelConsumer struct {
 	services.JobLogger
@@ -24,7 +27,6 @@ func newHighLevelConsumer(topic string, builder *KafkaConsumerBuilder) (*highLev
 	if err != nil {
 		return nil, err
 	}
-
 	return &highLevelConsumer{
 		consumer:   consumer,
 		topic:      topic,
@@ -37,13 +39,31 @@ func (hc *highLevelConsumer) Close() error {
 	return hc.consumer.Close()
 }
 
-func (hc *highLevelConsumer) handleEvent(ev kafka.Event) *rdkafka.Message {
+func (hc *highLevelConsumer) handleEvent(ev kafka.Event, options rdkafka.PollOptions) *rdkafka.Message {
 	message := &rdkafka.Message{}
 	switch e := ev.(type) {
 	case *kafka.Message:
 		message.Topic = e.TopicPartition.Topic
 		message.Key = e.Key
 		message.Value = e.Value
+		if options.WithHeader {
+			var (
+				headers       = make(map[string]any)
+				binaryHeaders = options.BinaryHeaders
+			)
+			for _, header := range e.Headers {
+				if _, ok := headers[header.Key]; ok {
+					hc.Warnf("duplicated header: %s will be ignored", header.Key)
+					continue
+				}
+				if _, ok := binaryHeaders[header.Key]; ok {
+					headers[header.Key] = header.Value
+				} else {
+					headers[header.Key] = string(header.Value)
+				}
+			}
+			message.Headers = headers
+		}
 		message.Partition = e.TopicPartition.Partition
 		message.Offset = int64(e.TopicPartition.Offset)
 		message.Ts = e.Timestamp.UnixMilli()
@@ -68,10 +88,12 @@ func (hc *highLevelConsumer) handleEvent(ev kafka.Event) *rdkafka.Message {
 	return message
 }
 
-func (hc *highLevelConsumer) pollEvents(timeout int, batchsize int) []rdkafka.Message {
-	messages := []rdkafka.Message{}
-	msgCount := 0
-	timer := time.NewTimer(time.Millisecond * time.Duration(timeout))
+func (hc *highLevelConsumer) pollEvents(options rdkafka.PollOptions) []rdkafka.Message {
+	var (
+		messages []rdkafka.Message
+		msgCount = 0
+		timer    = time.NewTimer(time.Millisecond * time.Duration(options.Timeout))
+	)
 	defer timer.Stop()
 
 	for {
@@ -80,7 +102,7 @@ func (hc *highLevelConsumer) pollEvents(timeout int, batchsize int) []rdkafka.Me
 			return messages
 
 		case ev := <-hc.consumer.Events():
-			message := hc.handleEvent(ev)
+			message := hc.handleEvent(ev, options)
 			if message != nil {
 				messages = append(messages, *message)
 				msgCount++
@@ -94,7 +116,7 @@ func (hc *highLevelConsumer) pollEvents(timeout int, batchsize int) []rdkafka.Me
 						}
 					}
 				}
-				if msgCount >= batchsize {
+				if msgCount >= options.BatchSize {
 					return messages
 				}
 			}
@@ -102,11 +124,11 @@ func (hc *highLevelConsumer) pollEvents(timeout int, batchsize int) []rdkafka.Me
 	}
 }
 
-func (hc *highLevelConsumer) PollBatch(partition int32, timeout int, batchsize int) []rdkafka.Message {
-	return hc.pollEvents(timeout, batchsize)
+func (hc *highLevelConsumer) PollBatch(options rdkafka.PollOptions) []rdkafka.Message {
+	return hc.pollEvents(options)
 }
 
-func (hc *highLevelConsumer) StartConsume(partition int32, offsets []int64, batchsize int) error {
+func (hc *highLevelConsumer) StartConsume(partition int32, offsets []int64, _ int) error {
 	hc.offs = offsets
 	topicPartition := kafka.TopicPartition{
 		Topic:     &hc.topic,
@@ -116,14 +138,11 @@ func (hc *highLevelConsumer) StartConsume(partition int32, offsets []int64, batc
 
 	// assign will replace the current assignment, so append new topicPartition firstly
 	hc.partitions = append(hc.partitions, topicPartition)
-	err := hc.consumer.Assign(hc.partitions)
-
-	return err
+	return hc.consumer.Assign(hc.partitions)
 }
 
-func (hc *highLevelConsumer) StopConsume(partition int32) {
-	err := hc.consumer.Unassign()
-	if err != nil {
+func (hc *highLevelConsumer) StopConsume(_ int32) {
+	if err := hc.consumer.Unassign(); err != nil {
 		hc.Errorln("fail to stop consume")
 	}
 }

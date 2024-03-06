@@ -12,19 +12,19 @@ import (
 var _ = Describe("key value formatter test", func() {
 	It("key value formatter empty key or value option", func() {
 		source := &shared.JSONSourceDataFormat{}
-		format, err := NewMultiFormatContainer(nil, nil, nil)
+		format, err := NewMultiFormatContainer(nil, nil, nil, nil)
 		Expect(format).To(BeNil())
 		Expect(err.Error()).Should(Equal(errInvalidKeyValueFmt.Error()))
 
-		format, err = NewMultiFormatContainer(nil, nil, source)
+		format, err = NewMultiFormatContainer(nil, nil, source, nil)
 		Expect(format).To(BeNil())
 		Expect(err.Error()).Should(Equal(errInvalidKeyValueFmt.Error()))
 
-		format, err = NewMultiFormatContainer(source, nil, nil)
+		format, err = NewMultiFormatContainer(source, nil, nil, nil)
 		Expect(format).To(BeNil())
 		Expect(err.Error()).Should(Equal(errInvalidKeyValueFmt.Error()))
 
-		format, err = NewMultiFormatContainer(nil, source, nil)
+		format, err = NewMultiFormatContainer(nil, source, nil, nil)
 		Expect(format).To(BeNil())
 		Expect(err.Error()).Should(Equal(errInvalidKeyValueFmt.Error()))
 	})
@@ -40,7 +40,7 @@ var _ = Describe("key value formatter test", func() {
 		Expect(err).To(BeNil())
 		meta, err := shared.NewJSONSourceDataFormat("m", "json", false, "")
 		Expect(err).To(BeNil())
-		format, err := NewMultiFormatContainer(key, value, meta)
+		format, err := NewMultiFormatContainer(key, value, meta, nil)
 		Expect(err).To(BeNil())
 		options := format.GetFormatOption()
 		Expect(len(options)).To(Equal(5))
@@ -65,7 +65,7 @@ var _ = Describe("key value formatter test", func() {
 				Type: "json",
 			},
 		}
-		format, err := NewMultiFormatContainer(keySource, valueSource, nil)
+		format, err := NewMultiFormatContainer(keySource, valueSource, nil, nil)
 		Expect(err).To(BeNil())
 
 		key := []byte(`{"key":1}`)
@@ -80,7 +80,7 @@ var _ = Describe("key value formatter test", func() {
 		}
 
 		fpool := NewFPool()
-		fdata, err := format.FormatData(fpool, key, value, nil, "")
+		fdata, err := format.FormatData(fpool, key, value, nil, nil, "")
 		Expect(err).To(BeNil())
 		defer fdata.Free()
 		data := fdata.Bytes()
@@ -109,7 +109,7 @@ var _ = Describe("key value formatter test", func() {
 				Type: "json",
 			},
 		}
-		format, err := NewMultiFormatContainer(nil, valueSource, metaSource)
+		format, err := NewMultiFormatContainer(nil, valueSource, metaSource, nil)
 		Expect(err).To(BeNil())
 
 		meta := []byte(`{"meta":1}`)
@@ -124,7 +124,7 @@ var _ = Describe("key value formatter test", func() {
 		}
 
 		fpool := NewFPool()
-		fdata, err := format.FormatData(fpool, nil, value, meta, "")
+		fdata, err := format.FormatData(fpool, nil, value, meta, nil, "")
 		Expect(err).To(BeNil())
 		defer fdata.Free()
 		data := fdata.Bytes()
@@ -159,7 +159,7 @@ var _ = Describe("key value formatter test", func() {
 				Type: "json",
 			},
 		}
-		format, err := NewMultiFormatContainer(keySource, valueSource, metaSource)
+		format, err := NewMultiFormatContainer(keySource, valueSource, metaSource, nil)
 		Expect(err).To(BeNil())
 
 		key := []byte(`{"key":1}`)
@@ -180,7 +180,7 @@ var _ = Describe("key value formatter test", func() {
 		}
 
 		fpool := NewFPool()
-		fdata, err := format.FormatData(fpool, key, value, meta, "")
+		fdata, err := format.FormatData(fpool, key, value, meta, nil, "")
 		Expect(err).To(BeNil())
 		defer fdata.Free()
 		data := fdata.Bytes()
@@ -198,6 +198,77 @@ var _ = Describe("key value formatter test", func() {
 		metaChecker.check(data[offset:])
 	})
 
+	It("key value meta header formatter FormatData", func() {
+		keySource := &shared.JSONSourceDataFormat{
+			Column: shared.Column{
+				Name: "c1",
+				Type: "json",
+			},
+		}
+		valueSource := &shared.JSONSourceDataFormat{
+			Column: shared.Column{
+				Name: "c2",
+				Type: "json",
+			},
+		}
+		metaSource := &shared.JSONSourceDataFormat{
+			Column: shared.Column{
+				Name: "c3",
+				Type: "json",
+			},
+		}
+		headerSource := &shared.JSONSourceDataFormat{
+			Column: shared.Column{
+				Name: "c4",
+				Type: "json",
+			},
+		}
+		format, err := NewMultiFormatContainer(keySource, valueSource, metaSource, headerSource)
+		Expect(err).To(BeNil())
+
+		key := []byte(`{"key":1}`)
+		value := []byte(`{"value":2}`)
+		meta := []byte(`{"meta":3}`)
+		header := []byte(`{"header":4}`)
+
+		keyChecker := singleFormatChecker{
+			magic: jsonMagic,
+			data:  key,
+		}
+		valueChecker := singleFormatChecker{
+			magic: jsonMagic,
+			data:  value,
+		}
+		metaChecker := singleFormatChecker{
+			magic: jsonMagic,
+			data:  meta,
+		}
+		headerChecker := singleFormatChecker{
+			magic: jsonMagic,
+			data:  header,
+		}
+
+		fpool := NewFPool()
+		fdata, err := format.FormatData(fpool, key, value, meta, header, "")
+		Expect(err).To(BeNil())
+		defer fdata.Free()
+		data := fdata.Bytes()
+
+		expectFlag := uint16(flagHasKey | flagHasValue | flagHasMeta | flagHasHeader)
+		expectLength := uint32(len(key) + len(value) + len(meta) + len(header) + 8*4)
+
+		checkMultiFormat(data, expectFlag, expectLength)
+
+		offset := 8
+		keyChecker.check(data[offset:])
+		offset += 8 + len(key)
+		valueChecker.check(data[offset:])
+		offset += 8 + len(value)
+		metaChecker.check(data[offset:])
+		offset += 8 + len(meta)
+		headerChecker.check(data[offset:])
+	})
+
 	It("Custom format in both key and value", func() {
 		source := &shared.CustomSourceDataFormat{
 			Columns: []shared.Column{
@@ -209,7 +280,7 @@ var _ = Describe("key value formatter test", func() {
 			Name:    "test_in",
 			Options: []string{`a="1"`, `b="2"`},
 		}
-		format, err := NewMultiFormatContainer(source, source, nil)
+		format, err := NewMultiFormatContainer(source, source, nil, nil)
 		Expect(err).To(Succeed())
 		options := GetFormatOptions(format)
 		Expect(options).To(Equal(`formatter='multi_container_in', key_columns='1',key_func_name="test_in",key_a="1",key_b="2",value_columns='1',value_func_name="test_in",value_a="1",value_b="2"`))

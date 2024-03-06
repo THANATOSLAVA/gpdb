@@ -104,7 +104,7 @@ func (reader *StreamSourceReader) handleMessage(ctx context.Context, lastReceive
 		}
 	}
 
-	formatData, err := reader.formatter.FormatData(pool, nil, data, metadata, string(metadata))
+	formatData, err := reader.formatter.FormatData(pool, nil, data, metadata, nil, string(metadata))
 	if err != nil {
 		reader.downstream.Close()
 		return

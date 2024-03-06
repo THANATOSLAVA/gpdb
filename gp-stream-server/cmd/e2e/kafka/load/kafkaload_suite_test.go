@@ -2,6 +2,7 @@ package kafkaload_test
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/binary"
 	"fmt"
 	"io/ioutil"
@@ -2997,6 +2998,70 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			}
 		})
 	})
+
+	table.DescribeTable("test load data with message header", func(configFileName string) {
+		dataTable1 := "tbl_1_column_c1_c2_c3"
+		testutil.AssertQueryRuns(testdb, fmt.Sprintf("DROP TABLE IF EXISTS %s;", dataTable1))
+		testutil.AssertQueryRuns(testdb, fmt.Sprintf("CREATE TABLE %s(c1 text, c2 text, c3 text);", dataTable1))
+		tutil.DropHistoryTables(testdb)
+		configFile := testutil.GetTestDataPath(configFileName)
+		conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+		Expect(err).To(Succeed())
+		withBinaryHeaders := false
+		if len(conf.ForeignSourceKafka.Input.BinaryHeaders) > 0 {
+			withBinaryHeaders = true
+		}
+
+		numLines := 5
+		messages := make([]string, numLines)
+		headers := make([][]kafka.Header, numLines)
+		for i := 0; i < numLines; i++ {
+			messages[i] = fmt.Sprintf("v-%d", i)
+			headers[i] = []kafka.Header{
+				{
+					Key:   "x-trace-id",
+					Value: []byte(fmt.Sprintf("trc-%d", i)),
+				},
+				{
+					Key:   "transaction-id",
+					Value: []byte(fmt.Sprintf("txn-%d", i)),
+				},
+			}
+		}
+		testutil.TruncateTopic(brokers, "test", []int32{0})
+		testutil.WriteToTopicWithHeader(messages, headers, brokers, "test", 0, 0, true)
+
+		_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
+		if err != nil {
+			fmt.Println(string(output))
+		}
+		Expect(err).To(Succeed())
+
+		var result []struct {
+			C1 string
+			C2 string
+			C3 string
+		}
+		err = testdb.Select(&result, fmt.Sprintf("SELECT * from %s order by c1;", dataTable1))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(len(result)).To(Equal(numLines))
+		for i, row := range result {
+			Expect(row.C1).To(Equal(fmt.Sprintf("v-%d", i)))
+			if withBinaryHeaders {
+				s := fmt.Sprintf("trc-%d", i)
+				encoded := base64.StdEncoding.EncodeToString([]byte(s))
+				Expect(row.C2).To(Equal(encoded))
+			} else {
+				Expect(row.C2).To(Equal(fmt.Sprintf("trc-%d", i)))
+			}
+			Expect(row.C3).To(Equal(fmt.Sprintf("txn-%d", i)))
+		}
+	},
+		table.Entry("message with header v2", "end2end_kafka_with_header.yml"),
+		table.Entry("message with header v2 legacy consumer", "end2end_kafka_with_header_legacy_consumer.yml"),
+		table.Entry("message with header v2 with binary headers", "end2end_kafka_with_header_as_binary.yml"),
+		table.Entry("message with header v2 with binary headers legacy consumer", "end2end_kafka_with_header_as_binary_legacy_consumer.yml"),
+	)
 })
 
 func produceBadJsonData(brokers, topic string, part int32, numLines int) {

@@ -137,7 +137,7 @@ func (reader *QueueSourceReader) run(ctx context.Context) {
 			}
 
 			var formatData *format.FData
-			formatData, err = reader.formatter.FormatData(pool, nil, data, metadata, string(metadata))
+			formatData, err = reader.formatter.FormatData(pool, nil, data, metadata, nil, string(metadata))
 			if err != nil {
 				reader.Errorf("error format data for queue:%s,error:%v", reader.queue, err)
 				return

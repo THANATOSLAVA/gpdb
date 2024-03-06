@@ -137,18 +137,58 @@ func WriteToTopicBinaryWithKey(messages [][]byte, keys [][]byte, brokers string,
 		Partition: partition,
 		Offset:    offset,
 	}
-	writeDataToTopic(p, topicPartition, messages, keys)
+	writeDataToTopic(p, topicPartition, messages, keys, nil)
 }
 
-func writeDataToTopic(p *kafka.Producer, tp *kafka.TopicPartition, values [][]byte, keys [][]byte) {
+// WriteToTopicWithHeader writes kafka message with header and value.
+func WriteToTopicWithHeader(messages []string, headers [][]kafka.Header, brokers string, topic string, partition int32, offset kafka.Offset, truncate bool) {
+	WriteToTopicBinaryWithHeader(toBinary(messages), headers, brokers, topic, partition, offset, truncate)
+}
+
+func WriteToTopicBinaryWithHeader(messages [][]byte, headers [][]kafka.Header, brokers string, topic string, partition int32, offset kafka.Offset, truncate bool) {
+	p, err := kafka.NewProducer(&kafka.ConfigMap{"bootstrap.servers": brokers})
+	if err != nil {
+		panic(fmt.Sprintf("Failed to new producer: %v\n", err))
+	}
+	defer p.Close()
+
+	if truncate {
+		metadata, err := p.GetMetadata(&topic, false, 1000)
+		if err != nil {
+			panic(fmt.Sprintf("Failed to get metadata: %v\n", err))
+		}
+		tp := metadata.Topics[topic]
+		partitions := make([]int32, len(tp.Partitions))
+		for i, p := range tp.Partitions {
+			partitions[i] = p.ID
+		}
+		TruncateTopic(brokers, topic, partitions)
+	}
+	topicPartition := &kafka.TopicPartition{
+		Topic:     &topic,
+		Partition: partition,
+		Offset:    offset,
+	}
+	writeDataToTopic(p, topicPartition, messages, nil, headers)
+}
+
+func writeDataToTopic(p *kafka.Producer, tp *kafka.TopicPartition, values [][]byte, keys [][]byte, headers [][]kafka.Header) {
+	var (
+		needKey    = len(values) == len(keys)
+		needHeader = len(values) == len(headers)
+	)
 	for i := 0; i < len(values); i++ {
-		err := p.Produce(&kafka.Message{
+		message := &kafka.Message{
 			TopicPartition: *tp,
 			Value:          values[i],
-			Key:            keys[i],
-			Headers:        nil},
-			nil)
-		if err != nil {
+		}
+		if needKey {
+			message.Key = keys[i]
+		}
+		if needHeader {
+			message.Headers = headers[i]
+		}
+		if err := p.Produce(message, nil); err != nil {
 			panic(fmt.Sprintf("Failed to produce message to kafka %v\n", err))
 		}
 	}
@@ -190,7 +230,7 @@ func WriteToTopicWithSaslOptions(messages []string, brokers string, topic string
 		Partition: partition,
 	}
 	keys := make([]string, len(messages))
-	writeDataToTopic(p, topicPartition, toBinary(messages), toBinary(keys))
+	writeDataToTopic(p, topicPartition, toBinary(messages), toBinary(keys), nil)
 }
 
 // WriteToTopic writes kafka messages with empty key

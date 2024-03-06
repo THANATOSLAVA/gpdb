@@ -3,6 +3,7 @@ package kafkaload
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"sync"
@@ -53,7 +54,7 @@ type kafkaConsumer interface {
 	Close() error
 	StartConsume(partition int32, offsets []int64, batchsize int) error
 	StopConsume(partition int32)
-	PollBatch(partition int32, timeout int, batchsize int) []rdkafka.Message
+	PollBatch(options rdkafka.PollOptions) []rdkafka.Message
 	OffsetCommit(offsets []kafka.TopicPartition) error
 	GetCommittedOffsets(partitions []kafka.TopicPartition, timeoutMs int) (offsets []kafka.TopicPartition, err error)
 }
@@ -88,6 +89,9 @@ type ReadWorker struct {
 
 	transformer           plugin.Transformer
 	transformerProperties map[string]string
+
+	useHeader     bool
+	binaryHeaders map[string]struct{}
 }
 
 type readWorkerStatus struct {
@@ -131,15 +135,25 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 		worker.Debugf("kafka reader %s worker %v stopped", worker.kafkaReader.id, worker.id)
 	}()
 	worker.Debugf("kafka reader %s worker %v started", worker.kafkaReader.id, worker.id)
-	fpool := format.NewFPool()
-	nextOffset, eof := worker.GetOffsetInfo()
-	metabuf := &bytes.Buffer{}
-	var metadata []byte
-	stop := worker.kafkaReader.stop
-	quitAtEOF := worker.kafkaReader.quitAtEOF
+	var (
+		fpool           = format.NewFPool()
+		nextOffset, eof = worker.GetOffsetInfo()
+		metaBuf         = &bytes.Buffer{}
+		metadata        []byte
+		header          []byte
+		stop            = worker.kafkaReader.stop
+		quitAtEOF       = worker.kafkaReader.quitAtEOF
+		pollOptions     = rdkafka.PollOptions{
+			Partition:     worker.partitionID,
+			Timeout:       worker.pollTimeout,
+			BatchSize:     worker.batchSize,
+			WithHeader:    worker.useHeader,
+			BinaryHeaders: worker.binaryHeaders,
+		}
+	)
 
 	for !(stop.Get() || (quitAtEOF.Get() && eof)) {
-		events := worker.consumer.PollBatch(worker.partitionID, worker.pollTimeout, worker.batchSize)
+		events := worker.consumer.PollBatch(pollOptions)
 		if len(events) == 0 {
 			continue
 		}
@@ -181,17 +195,19 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 				}
 
 				if worker.kafkaReader.useMeta {
-					metabuf.Reset()
-					fmt.Fprintf(metabuf, `{"partition": %v, "offset": %v, "topic": "%s", "timestamp": %v}`,
+					metaBuf.Reset()
+					fmt.Fprintf(metaBuf, `{"partition": %v, "offset": %v, "topic": "%s", "timestamp": %v}`,
 						ev.Partition, ev.Offset, *ev.Topic, ev.Ts)
-					metadata = metabuf.Bytes()
+					metadata = metaBuf.Bytes()
 				}
-
-				rows[messages], err = formater.FormatData(fpool, ev.Key, value, metadata, string(metadata))
-				if nil != err {
+				if worker.kafkaReader.useHeader {
+					if header, err = json.Marshal(ev.Headers); err != nil {
+						return
+					}
+				}
+				if rows[messages], err = formater.FormatData(fpool, ev.Key, value, metadata, header, string(metadata)); err != nil {
 					return
 				}
-
 				messages++
 				eof = false
 			case rdkafka.ErrPartitionEOF:
@@ -259,6 +275,8 @@ type KafkaReader struct {
 	closed           *trigger.Trigger
 	done             *trigger.Trigger
 	useMeta          bool
+	useHeader        bool
+	binaryHeaders    map[string]struct{}
 	aligned          bool
 
 	earliest, latest map[int32]int64
@@ -285,11 +303,15 @@ func (reader *KafkaReader) IsAligned() bool {
 	return true
 }
 
-func NewKafkaReader(config *kafkaconfig.ForeignSourceJobConfig, format format.Container, readerID string, useMeta bool,
-	builder *KafkaConsumerBuilder, transformer plugin.Transformer) *KafkaReader {
+func NewKafkaReader(config *kafkaconfig.ForeignSourceJobConfig, format format.Container, readerID string, useMeta, useHeader bool,
+	binaryHeaders []string, builder *KafkaConsumerBuilder, transformer plugin.Transformer) *KafkaReader {
 	var transformerProperties map[string]string
 	if config.Input.Transformer != nil {
 		transformerProperties = config.Input.Transformer.Properties
+	}
+	var binaryHeadersMap = make(map[string]struct{})
+	for _, header := range binaryHeaders {
+		binaryHeadersMap[header] = struct{}{}
 	}
 	return &KafkaReader{
 		id:                    readerID,
@@ -300,6 +322,8 @@ func NewKafkaReader(config *kafkaconfig.ForeignSourceJobConfig, format format.Co
 		PollTimeout:           int(config.Poll.Timeout),
 		format:                format,
 		useMeta:               useMeta,
+		useHeader:             useHeader,
+		binaryHeaders:         binaryHeadersMap,
 		builder:               builder,
 		transformer:           transformer,
 		transformerProperties: transformerProperties,
@@ -462,17 +486,18 @@ func (reader *KafkaReader) InitWorkers(partitionOffsets map[int32][]int64) (err 
 		}
 		//need initialize the offsets on starting or resuming
 		worker.SetOffsetInfo(offset, false)
-		worker.batchSize = reader.BatchSize
-		if worker.batchSize <= 0 {
+		if worker.batchSize = reader.BatchSize; worker.batchSize <= 0 {
 			return errors.New("initWorkers batchSize must > 0")
 		}
-		worker.pollTimeout = reader.PollTimeout
-		if worker.pollTimeout <= 0 {
+		if worker.pollTimeout = reader.PollTimeout; worker.pollTimeout <= 0 {
 			return errors.New("initWorkers pollTimeout must > 0")
 		}
 
 		worker.transformer = reader.transformer
 		worker.transformerProperties = reader.transformerProperties
+
+		worker.useHeader = reader.useHeader
+		worker.binaryHeaders = reader.binaryHeaders
 
 		// Choose the shared consumer according to index allocation in Init()
 		worker.consumer = reader.consumers[reader.consumerIndex[i]]
@@ -757,7 +782,14 @@ func (worker *ReadWorker) consumeOnce(formatter format.Container) (kdata *KafkaF
 }
 
 func (worker *ReadWorker) pollEvents() (events []rdkafka.Message) {
-	events = worker.consumer.PollBatch(worker.partitionID, worker.pollTimeout, worker.batchSize)
+	pollOptions := rdkafka.PollOptions{
+		Partition:     worker.partitionID,
+		Timeout:       worker.pollTimeout,
+		BatchSize:     worker.batchSize,
+		WithHeader:    worker.useHeader,
+		BinaryHeaders: worker.binaryHeaders,
+	}
+	events = worker.consumer.PollBatch(pollOptions)
 	return
 }
 
@@ -770,16 +802,31 @@ func (worker *ReadWorker) composeMetadata(e rdkafka.Message) []byte {
 		e.Partition, e.Offset, *e.Topic, e.Ts))
 }
 
+func (worker *ReadWorker) composeHeader(e rdkafka.Message) ([]byte, error) {
+	if !worker.kafkaReader.useHeader {
+		return nil, nil
+	}
+	return json.Marshal(e.Headers)
+}
+
 func (worker *ReadWorker) handleEvents(events []rdkafka.Message, formatter format.Container) (kdata *KafkaFlowData, err error) {
-	fpool := format.NewFPool()
-	rows := make([]*format.FData, len(events))
-	messages := 0
+	var (
+		fpool    = format.NewFPool()
+		rows     = make([]*format.FData, len(events))
+		messages = 0
+	)
 	for _, ev := range events {
 		switch ev.Err {
 		case rdkafka.NoError:
-			metadata := worker.composeMetadata(ev)
-			rows[messages], err = formatter.FormatData(fpool, ev.Key, ev.Value, metadata, string(metadata))
-			if nil != err {
+			var (
+				metadata []byte
+				header   []byte
+			)
+			metadata = worker.composeMetadata(ev)
+			if header, err = worker.composeHeader(ev); err != nil {
+				return
+			}
+			if rows[messages], err = formatter.FormatData(fpool, ev.Key, ev.Value, metadata, header, string(metadata)); err != nil {
 				return
 			}
 			messages++

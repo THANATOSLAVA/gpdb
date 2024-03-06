@@ -3,11 +3,12 @@ package parse
 import (
 	"bytes"
 	"flag"
-	gpss "github.com/pivotal/gp-stream-server"
-	"github.com/pivotal/gp-stream-server/services"
 	"io/ioutil"
 	"path/filepath"
 	"testing"
+
+	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/services"
 )
 
 var update = flag.Bool("update", false, "update .golden file")
@@ -35,6 +36,7 @@ func TestConvert(t *testing.T) {
 		{"v2_source_kafka_fallback_earliest"},
 		{"v2_source_kafka_fallback_latest"},
 		{"v2_source_kafka_with_csv_option"},
+		{"v2_source_kafka_with_header"},
 		{"v2_with_csv_option"},
 		{"v2_file_delimited"},
 		{"v2_rabbitmq"},

@@ -8,16 +8,20 @@ import (
 	"github.com/pkg/errors"
 )
 
+var _ Container = (*MultiFormatContainer)(nil)
+
 const (
 	keyValueMagic = "FK"
 
-	flagHasValue = 0x1 << 0
-	flagHasKey   = 0x1 << 1
-	flagHasMeta  = 0x1 << 2
+	flagHasValue  = 0x1 << 0
+	flagHasKey    = 0x1 << 1
+	flagHasMeta   = 0x1 << 2
+	flagHasHeader = 0x1 << 3
 
-	optionPrefixKey   = "key_"
-	optionPrefixValue = "value_"
-	optionPrefixMeta  = "meta_"
+	optionPrefixKey    = "key_"
+	optionPrefixValue  = "value_"
+	optionPrefixMeta   = "meta_"
+	optionPrefixHeader = "header_"
 )
 
 var (
@@ -62,39 +66,44 @@ func (sf *singleFormat) getOptions() []string {
 
 // MultiFormatContainer has multiple Format inside. It's derived from the previous KV format.
 type MultiFormatContainer struct {
-	key, value, meta *singleFormat
+	key, value, meta, header *singleFormat
 }
 
 // NewMultiFormatContainer creates MultiFormatContainer instance using key, value config.
-func NewMultiFormatContainer(key, value, meta shared.SourceDataFormatter) (*MultiFormatContainer, error) {
-	if meta != nil {
-		// If meta is present, one of key or value is required
-		if key == nil && value == nil {
-			return nil, errInvalidKeyValueFmt
-		}
-	} else {
-		// If meta is missing, both key and value are required
+func NewMultiFormatContainer(key, value, meta, header shared.SourceDataFormatter) (*MultiFormatContainer, error) {
+	if key == nil && value == nil {
+		return nil, errInvalidKeyValueFmt
+	}
+	if meta == nil && header == nil {
+		// if meta and header are nil, then key and value can't be nil
 		if key == nil || value == nil {
 			return nil, errInvalidKeyValueFmt
 		}
 	}
-
-	ks, err := newSingleFormat(key, optionPrefixKey)
-	if err != nil {
+	var (
+		keyFormat    *singleFormat
+		valueFormat  *singleFormat
+		metaFormat   *singleFormat
+		headerFormat *singleFormat
+		err          error
+	)
+	if keyFormat, err = newSingleFormat(key, optionPrefixKey); err != nil {
 		return nil, err
 	}
-	vs, err := newSingleFormat(value, optionPrefixValue)
-	if err != nil {
+	if valueFormat, err = newSingleFormat(value, optionPrefixValue); err != nil {
 		return nil, err
 	}
-	ms, err := newSingleFormat(meta, optionPrefixMeta)
-	if err != nil {
+	if metaFormat, err = newSingleFormat(meta, optionPrefixMeta); err != nil {
+		return nil, err
+	}
+	if headerFormat, err = newSingleFormat(header, optionPrefixHeader); err != nil {
 		return nil, err
 	}
 	return &MultiFormatContainer{
-		key:   ks,
-		value: vs,
-		meta:  ms,
+		key:    keyFormat,
+		value:  valueFormat,
+		meta:   metaFormat,
+		header: headerFormat,
 	}, nil
 }
 
@@ -126,7 +135,7 @@ func NewMultiFormatContainerFromSingleSource(key, value shared.SourceDataFormatt
 
 // GetColumns returns all columns of key, value, meta combined
 func (mfc *MultiFormatContainer) GetColumns() []shared.Column {
-	columns := []shared.Column{}
+	var columns []shared.Column
 	if mfc.key != nil {
 		columns = append(columns, mfc.key.columns...)
 	}
@@ -135,6 +144,9 @@ func (mfc *MultiFormatContainer) GetColumns() []shared.Column {
 	}
 	if mfc.meta != nil {
 		columns = append(columns, mfc.meta.columns...)
+	}
+	if mfc.header != nil {
+		columns = append(columns, mfc.header.columns...)
 	}
 	return columns
 }
@@ -153,16 +165,17 @@ func (mfc *MultiFormatContainer) GetFormatFunction() string {
 // GetFormatOption constructs the format option list.
 // It will go through option list of underlying key,value format and combined them together.
 func (mfc *MultiFormatContainer) GetFormatOption() []string {
-	options := []string{}
+	var options []string
 	options = append(options, mfc.key.getOptions()...)
 	options = append(options, mfc.value.getOptions()...)
 	options = append(options, mfc.meta.getOptions()...)
+	options = append(options, mfc.header.getOptions()...)
 	return options
 }
 
 // FormatData return a key-value fdata
-func (mfc *MultiFormatContainer) FormatData(fpool *FPool, key []byte, value []byte, meta []byte, info string) (fdata *FData, err error) {
-	if nil == fpool {
+func (mfc *MultiFormatContainer) FormatData(fpool *FPool, key, value, meta, header []byte, info string) (fdata *FData, err error) {
+	if fpool == nil {
 		return nil, errFPoolIsNil
 	}
 
@@ -170,13 +183,13 @@ func (mfc *MultiFormatContainer) FormatData(fpool *FPool, key []byte, value []by
 	fdata = fpool.Get()
 	fdata.Write(kvHeader) // [kvMagic][kvFlag][kvHeader]
 
-	var flag uint16
-	var part *FData
-
-	total := 0
+	var (
+		flag  uint16
+		part  *FData
+		total = 0
+	)
 	if mfc.key != nil && len(key) > 0 {
-		part, err = mfc.key.source.FormatData(mfc.key.pool, key)
-		if nil != err {
+		if part, err = mfc.key.source.FormatData(mfc.key.pool, key); err != nil {
 			return
 		}
 		total += part.Len()
@@ -185,8 +198,7 @@ func (mfc *MultiFormatContainer) FormatData(fpool *FPool, key []byte, value []by
 		part.Free()
 	}
 	if mfc.value != nil && len(value) > 0 {
-		part, err = mfc.value.source.FormatData(mfc.value.pool, value)
-		if nil != err {
+		if part, err = mfc.value.source.FormatData(mfc.value.pool, value); err != nil {
 			return
 		}
 		total += part.Len()
@@ -195,12 +207,20 @@ func (mfc *MultiFormatContainer) FormatData(fpool *FPool, key []byte, value []by
 		part.Free()
 	}
 	if mfc.meta != nil && len(meta) > 0 {
-		part, err = mfc.meta.source.FormatData(mfc.meta.pool, meta)
-		if nil != err {
+		if part, err = mfc.meta.source.FormatData(mfc.meta.pool, meta); err != nil {
 			return
 		}
 		total += part.Len()
 		flag |= flagHasMeta
+		fdata.Write(part.Bytes())
+		part.Free()
+	}
+	if mfc.header != nil && len(header) > 0 {
+		if part, err = mfc.header.source.FormatData(mfc.header.pool, header); err != nil {
+			return
+		}
+		total += part.Len()
+		flag |= flagHasHeader
 		fdata.Write(part.Bytes())
 		part.Free()
 	}

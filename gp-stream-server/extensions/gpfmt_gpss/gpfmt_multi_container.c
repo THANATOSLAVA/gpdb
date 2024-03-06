@@ -60,7 +60,8 @@ const component_info components[] =
 {
     { "key_", 4, 1 << 1 }, /* key using bit 1 */
     { "value_", 6, 1 << 0 }, /* value using bit 0 */
-    { "meta_", 5, 1 << 2 }
+    { "meta_", 5, 1 << 2 },
+    { "header_", 7, 1 << 3 }
 };
 
 const int num_components = sizeof(components) / sizeof(component_info);

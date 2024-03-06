@@ -5,6 +5,8 @@ import (
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
 )
 
+var _ kafkaConsumer = (*sharedConsumer)(nil)
+
 // sharedConsumer is a kafka consumer wrapper that can be shared by multiple
 // workers for different partitions. To achieve best performance, only share
 // between partitions that has no common leader broker.
@@ -37,11 +39,11 @@ func (sc *sharedConsumer) Close() error {
 }
 
 // PollBatch polls messages of a partition from consumer. Special EOF message is included.
-func (sc *sharedConsumer) PollBatch(partition int32, timeout int, batchsize int) []rdkafka.Message {
-	mc := sc.partitions[partition]
-	events := sc.consumer.PollBatch(partition, timeout, sc.partitions[partition])
+func (sc *sharedConsumer) PollBatch(options rdkafka.PollOptions) []rdkafka.Message {
+	mc := sc.partitions[options.Partition]
+	events := sc.consumer.PollBatch(options, mc)
 	mc.Putback()
-	batchSize := batchsize
+	batchSize := options.BatchSize
 	le := len(events)
 	lo := len(sc.offs)
 	// if the event offset is less than the last offs in history
@@ -51,8 +53,8 @@ func (sc *sharedConsumer) PollBatch(partition int32, timeout int, batchsize int)
 		for _, off := range sc.offs {
 			if lastEventOff+1 < off {
 				batchSize = int(off - 1 - lastEventOff)
-				if batchSize > batchsize {
-					batchSize = batchsize
+				if batchSize > options.BatchSize {
+					batchSize = options.BatchSize
 				}
 				break
 			}
@@ -92,6 +94,6 @@ func (sc *sharedConsumer) OffsetCommit(offsets []kafka.TopicPartition) error {
 	return nil
 }
 
-func (hc *sharedConsumer) GetCommittedOffsets(partitions []kafka.TopicPartition, timeoutMs int) (offsets []kafka.TopicPartition, err error) {
+func (sc *sharedConsumer) GetCommittedOffsets(partitions []kafka.TopicPartition, timeoutMs int) (offsets []kafka.TopicPartition, err error) {
 	return nil, nil
 }

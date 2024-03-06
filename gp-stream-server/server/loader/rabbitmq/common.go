@@ -78,7 +78,7 @@ func (job *RabbitMQBaseJob) InitFormatContainer() (jobFmt format.Container, err 
 	meta := job.jobConfig.Input.Meta
 	data := job.jobConfig.Input.Data
 	if meta != nil {
-		job.formatContainer, err = format.NewMultiFormatContainer(nil, data, meta)
+		job.formatContainer, err = format.NewMultiFormatContainer(nil, data, meta, nil)
 		return job.formatContainer, err
 	}
 	if _, ok := data.(*shared.CustomSourceDataFormat); ok {

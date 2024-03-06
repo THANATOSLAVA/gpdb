@@ -5,6 +5,8 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
 
+var _ Container = (*SingleFormatContainer)(nil)
+
 // SingleFormatContainer has only one Format, when only one data source is available.
 // For kafka, it's key or value, without meta. For file, it's content.
 type SingleFormatContainer struct {
@@ -54,7 +56,7 @@ func (sfc *SingleFormatContainer) GetFormatOption() []string {
 }
 
 // FormatData chooses the data source and let underlying format to handle.
-func (sfc *SingleFormatContainer) FormatData(fpool *FPool, key []byte, value []byte, meta []byte, info string) (data *FData, err error) {
+func (sfc *SingleFormatContainer) FormatData(fpool *FPool, key, value, _, _ []byte, info string) (data *FData, err error) {
 	if sfc.loc == kafkaconfig.DataLocationKey {
 		data, err = sfc.f.FormatData(fpool, key)
 	} else if sfc.loc == kafkaconfig.DataLocationValue {

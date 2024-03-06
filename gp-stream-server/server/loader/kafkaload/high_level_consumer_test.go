@@ -71,7 +71,7 @@ func TestHandleEvent(t *testing.T) {
 		},
 	}
 	for i, c := range cases {
-		got := consumer.handleEvent(c.event)
+		got := consumer.handleEvent(c.event, rdkafka.PollOptions{})
 		if !checkMessage(got, c.message) {
 			t.Errorf("case %d: got msg: %+v != want msg: %+v\n", i, got, c.message)
 		}

@@ -386,7 +386,7 @@ func TestDryrunDo(t *testing.T) {
 		{Topic: &topic, Key: []byte("key1"), Value: []byte("value1")},
 		{Topic: &topic, Key: []byte("key2"), Value: []byte("value2")},
 	}
-	consumer.EXPECT().PollBatch(gomock.Any(), gomock.Any(), gomock.Any()).Return(events).AnyTimes()
+	consumer.EXPECT().PollBatch(gomock.Any()).Return(events).AnyTimes()
 	consumer.EXPECT().Close().Return(nil).AnyTimes()
 
 	// mock engine

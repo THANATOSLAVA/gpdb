@@ -1,0 +1,49 @@
+version: v3
+targets:
+- gpdb:
+    host: localhost
+    port: 15432
+    user: gpadmin
+    database: testdb
+    work_schema: public
+    encoding: UTF8
+    error_limit: "25"
+    tables:
+    - table: tbl_1_column_c1_c2_c3
+      schema: public
+      mode:
+        insert: {}
+      mapping:
+        c1: value
+        c2: (header->>'x-trace-id')::text
+        c3: (header->>'transaction-id')::text
+sources:
+- kafka:
+    topic: test
+    brokers: localhost:9092
+    value_content:
+      delimited:
+        columns:
+        - name: value
+          type: text
+        delimiter: ;
+    header:
+      json:
+        column:
+          name: header
+          type: JSONB
+      binary_headers:
+      - x-trace-id
+    rdkafka_prop:
+      group.id: test-header
+    poll:
+      reader_poll_size: 200
+      time_out: 200
+    task:
+      batch_size:
+        max_count: 1000
+        interval_ms: 200
+    fallback_offset: earliest
+option:
+  schedule: {}
+  alert: {}

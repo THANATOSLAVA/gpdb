@@ -3,11 +3,12 @@ package controller
 import (
 	"bytes"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/utils/gpfdist"
-	"github.com/pivotal/gp-stream-server/utils/util"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
+	"github.com/pivotal/gp-stream-server/utils/util"
 
 	"google.golang.org/grpc/metadata"
 
@@ -236,7 +237,7 @@ func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*pro
 	rows := request.Rows
 	data := make([]*format.FData, len(rows))
 	for i, row := range rows {
-		data[i], err = task.formatter.FormatData(serverFPool, nil, row.Data, nil, "")
+		data[i], err = task.formatter.FormatData(serverFPool, nil, row.Data, nil, nil, "")
 		if err != nil {
 			return nil, status.Error(codes.Internal, err.Error())
 		}

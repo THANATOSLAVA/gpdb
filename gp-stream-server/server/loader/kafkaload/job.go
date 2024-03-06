@@ -67,16 +67,18 @@ var _ gpss.Job = (*KafkaJob)(nil)
 type KafkaJob struct {
 	services.JobLogger
 
-	mu              *sync.Mutex
-	info            *gpss.JobInfo
-	DBConn          db.GPDBConnection
-	CurrentBatch    *Batch
-	Reader          *KafkaReader
-	Engine          engine.LoadEngine
-	Format          format.Container
-	offset          *jobOffsetOptions
-	config          *kafkaconfig.ForeignSourceJobConfig
-	useMeta         bool
+	mu           *sync.Mutex
+	info         *gpss.JobInfo
+	DBConn       db.GPDBConnection
+	CurrentBatch *Batch
+	Reader       *KafkaReader
+	Engine       engine.LoadEngine
+	Format       format.Container
+	offset       *jobOffsetOptions
+	config       *kafkaconfig.ForeignSourceJobConfig
+	useMeta      bool
+	// whether we should extract kafka message headers
+	useHeader       bool
 	gpfdistServer   gpfdist.Server
 	historyStore    *KafkaHistoryStore
 	historyInDB     bool
@@ -130,13 +132,30 @@ func NewJob(options *JobOptions) (kj *KafkaJob, err error) {
 	config := options.Config
 	serverConfig := options.ServerConfig
 	gpfdistServer := options.GpfdistServer
-	var jobFmt format.Container
-	key := config.Input.Key
-	value := config.Input.Value
-	meta := config.Input.Meta
-	if meta != nil || (key != nil && value != nil) {
-		jobFmt, err = format.NewMultiFormatContainer(key, value, meta)
+	var (
+		jobFmt  format.Container
+		key     = config.Input.Key
+		value   = config.Input.Value
+		meta    = config.Input.Meta
+		header  = config.Input.Header
+		present = 0
+	)
+	if key != nil {
+		present++
+	}
+	if value != nil {
+		present++
+	}
+	if meta != nil {
+		present++
+	}
+	if header != nil {
+		present++
+	}
+	if present > 1 {
+		jobFmt, err = format.NewMultiFormatContainer(key, value, meta, header)
 	} else {
+		// present==1, must be key!=nil or value!=nil
 		if key != nil {
 			// CustomSourceDataFormat can only be handled by multi container
 			if _, ok := key.(*shared.CustomSourceDataFormat); ok {
@@ -152,9 +171,6 @@ func NewJob(options *JobOptions) (kj *KafkaJob, err error) {
 			}
 		}
 	}
-	if err != nil {
-		return
-	}
 	kj = &KafkaJob{
 		info:                        jobInfo,
 		Format:                      jobFmt,
@@ -162,6 +178,7 @@ func NewJob(options *JobOptions) (kj *KafkaJob, err error) {
 		serverConfig:                serverConfig,
 		gpfdistServer:               gpfdistServer,
 		useMeta:                     meta != nil,
+		useHeader:                   header != nil,
 		mu:                          &sync.Mutex{},
 		includeErrorProcessInDryrun: options.IncludeErrorProcessInDryRun,
 		DBConn:                      options.DB, // only used for dryrun, should be setupped in normal mode
@@ -400,7 +417,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 
 	// new & init reader
 	builder := NewKafkaConsumerBuilder(config.Source.Brokers, config.Properties, config.Commit.Consistency)
-	kj.Reader = NewKafkaReader(config, kj.Format, kj.getName(), kj.useMeta, builder, kj.transformer)
+	kj.Reader = NewKafkaReader(config, kj.Format, kj.getName(), kj.useMeta, kj.useHeader, config.Input.BinaryHeaders, builder, kj.transformer)
 	kj.Reader.SetLogger(kj)
 	if err = kj.Reader.Init(opts.QuitAtEOF); err != nil {
 		return
@@ -1438,7 +1455,7 @@ func (kj *KafkaJob) initReaderForDryRun(ctx context.Context) (reader *KafkaReade
 	delete(jcfg.Properties, kafkaPropertyGroupID) // unset kafka group_id, do not auto commit offset to kafka server
 
 	builder := NewKafkaConsumerBuilder(jcfg.Source.Brokers, jcfg.Properties, jcfg.Commit.Consistency)
-	reader = NewKafkaReader(jcfg, kj.Format, kj.getName(), kj.useMeta, builder, kj.transformer)
+	reader = NewKafkaReader(jcfg, kj.Format, kj.getName(), kj.useMeta, kj.useHeader, jcfg.Input.BinaryHeaders, builder, kj.transformer)
 	reader.SetLogger(kj)
 	kj.Reader = reader
 	kj.setDryrunMock() // set dryrun mocks

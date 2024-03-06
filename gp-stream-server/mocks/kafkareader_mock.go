@@ -5,36 +5,37 @@
 package mock
 
 import (
+	reflect "reflect"
+
 	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
 	gomock "github.com/golang/mock/gomock"
 	rdkafka "github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
-	reflect "reflect"
 )
 
-// MockkafkaConsumer is a mock of kafkaConsumer interface
+// MockkafkaConsumer is a mock of kafkaConsumer interface.
 type MockkafkaConsumer struct {
 	ctrl     *gomock.Controller
 	recorder *MockkafkaConsumerMockRecorder
 }
 
-// MockkafkaConsumerMockRecorder is the mock recorder for MockkafkaConsumer
+// MockkafkaConsumerMockRecorder is the mock recorder for MockkafkaConsumer.
 type MockkafkaConsumerMockRecorder struct {
 	mock *MockkafkaConsumer
 }
 
-// NewMockkafkaConsumer creates a new mock instance
+// NewMockkafkaConsumer creates a new mock instance.
 func NewMockkafkaConsumer(ctrl *gomock.Controller) *MockkafkaConsumer {
 	mock := &MockkafkaConsumer{ctrl: ctrl}
 	mock.recorder = &MockkafkaConsumerMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use
+// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockkafkaConsumer) EXPECT() *MockkafkaConsumerMockRecorder {
 	return m.recorder
 }
 
-// Close mocks base method
+// Close mocks base method.
 func (m *MockkafkaConsumer) Close() error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Close")
@@ -42,67 +43,13 @@ func (m *MockkafkaConsumer) Close() error {
 	return ret0
 }
 
-// Close indicates an expected call of Close
+// Close indicates an expected call of Close.
 func (mr *MockkafkaConsumerMockRecorder) Close() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Close", reflect.TypeOf((*MockkafkaConsumer)(nil).Close))
 }
 
-// StartConsume mocks base method
-func (m *MockkafkaConsumer) StartConsume(partition int32, offsets []int64, batchsize int) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "StartConsume", partition, offsets, batchsize)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// StartConsume indicates an expected call of StartConsume
-func (mr *MockkafkaConsumerMockRecorder) StartConsume(partition, offsets, batchsize interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StartConsume", reflect.TypeOf((*MockkafkaConsumer)(nil).StartConsume), partition, offsets, batchsize)
-}
-
-// StopConsume mocks base method
-func (m *MockkafkaConsumer) StopConsume(partition int32) {
-	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "StopConsume", partition)
-}
-
-// StopConsume indicates an expected call of StopConsume
-func (mr *MockkafkaConsumerMockRecorder) StopConsume(partition interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StopConsume", reflect.TypeOf((*MockkafkaConsumer)(nil).StopConsume), partition)
-}
-
-// PollBatch mocks base method
-func (m *MockkafkaConsumer) PollBatch(partition int32, timeout int, batchsize int) []rdkafka.Message {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "PollBatch", partition, timeout, batchsize)
-	ret0, _ := ret[0].([]rdkafka.Message)
-	return ret0
-}
-
-// PollBatch indicates an expected call of PollBatch
-func (mr *MockkafkaConsumerMockRecorder) PollBatch(partition, timeout, batchsize interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PollBatch", reflect.TypeOf((*MockkafkaConsumer)(nil).PollBatch), partition, timeout, batchsize)
-}
-
-// OffsetCommit mocks base method
-func (m *MockkafkaConsumer) OffsetCommit(offsets []kafka.TopicPartition) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "OffsetCommit", offsets)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// OffsetCommit indicates an expected call of OffsetCommit
-func (mr *MockkafkaConsumerMockRecorder) OffsetCommit(offsets interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OffsetCommit", reflect.TypeOf((*MockkafkaConsumer)(nil).OffsetCommit), offsets)
-}
-
-// GetCommittedOffsets mocks base method
+// GetCommittedOffsets mocks base method.
 func (m *MockkafkaConsumer) GetCommittedOffsets(partitions []kafka.TopicPartition, timeoutMs int) ([]kafka.TopicPartition, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetCommittedOffsets", partitions, timeoutMs)
@@ -111,36 +58,90 @@ func (m *MockkafkaConsumer) GetCommittedOffsets(partitions []kafka.TopicPartitio
 	return ret0, ret1
 }
 
-// GetCommittedOffsets indicates an expected call of GetCommittedOffsets
+// GetCommittedOffsets indicates an expected call of GetCommittedOffsets.
 func (mr *MockkafkaConsumerMockRecorder) GetCommittedOffsets(partitions, timeoutMs interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetCommittedOffsets", reflect.TypeOf((*MockkafkaConsumer)(nil).GetCommittedOffsets), partitions, timeoutMs)
 }
 
-// MockkafkaMetadataConsumer is a mock of kafkaMetadataConsumer interface
+// OffsetCommit mocks base method.
+func (m *MockkafkaConsumer) OffsetCommit(offsets []kafka.TopicPartition) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "OffsetCommit", offsets)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// OffsetCommit indicates an expected call of OffsetCommit.
+func (mr *MockkafkaConsumerMockRecorder) OffsetCommit(offsets interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OffsetCommit", reflect.TypeOf((*MockkafkaConsumer)(nil).OffsetCommit), offsets)
+}
+
+// PollBatch mocks base method.
+func (m *MockkafkaConsumer) PollBatch(options rdkafka.PollOptions) []rdkafka.Message {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PollBatch", options)
+	ret0, _ := ret[0].([]rdkafka.Message)
+	return ret0
+}
+
+// PollBatch indicates an expected call of PollBatch.
+func (mr *MockkafkaConsumerMockRecorder) PollBatch(options interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PollBatch", reflect.TypeOf((*MockkafkaConsumer)(nil).PollBatch), options)
+}
+
+// StartConsume mocks base method.
+func (m *MockkafkaConsumer) StartConsume(partition int32, offsets []int64, batchsize int) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "StartConsume", partition, offsets, batchsize)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// StartConsume indicates an expected call of StartConsume.
+func (mr *MockkafkaConsumerMockRecorder) StartConsume(partition, offsets, batchsize interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StartConsume", reflect.TypeOf((*MockkafkaConsumer)(nil).StartConsume), partition, offsets, batchsize)
+}
+
+// StopConsume mocks base method.
+func (m *MockkafkaConsumer) StopConsume(partition int32) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "StopConsume", partition)
+}
+
+// StopConsume indicates an expected call of StopConsume.
+func (mr *MockkafkaConsumerMockRecorder) StopConsume(partition interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StopConsume", reflect.TypeOf((*MockkafkaConsumer)(nil).StopConsume), partition)
+}
+
+// MockkafkaMetadataConsumer is a mock of kafkaMetadataConsumer interface.
 type MockkafkaMetadataConsumer struct {
 	ctrl     *gomock.Controller
 	recorder *MockkafkaMetadataConsumerMockRecorder
 }
 
-// MockkafkaMetadataConsumerMockRecorder is the mock recorder for MockkafkaMetadataConsumer
+// MockkafkaMetadataConsumerMockRecorder is the mock recorder for MockkafkaMetadataConsumer.
 type MockkafkaMetadataConsumerMockRecorder struct {
 	mock *MockkafkaMetadataConsumer
 }
 
-// NewMockkafkaMetadataConsumer creates a new mock instance
+// NewMockkafkaMetadataConsumer creates a new mock instance.
 func NewMockkafkaMetadataConsumer(ctrl *gomock.Controller) *MockkafkaMetadataConsumer {
 	mock := &MockkafkaMetadataConsumer{ctrl: ctrl}
 	mock.recorder = &MockkafkaMetadataConsumerMockRecorder{mock}
 	return mock
 }
 
-// EXPECT returns an object that allows the caller to indicate expected use
+// EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockkafkaMetadataConsumer) EXPECT() *MockkafkaMetadataConsumerMockRecorder {
 	return m.recorder
 }
 
-// Close mocks base method
+// Close mocks base method.
 func (m *MockkafkaMetadataConsumer) Close() error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Close")
@@ -148,13 +149,13 @@ func (m *MockkafkaMetadataConsumer) Close() error {
 	return ret0
 }
 
-// Close indicates an expected call of Close
+// Close indicates an expected call of Close.
 func (mr *MockkafkaMetadataConsumerMockRecorder) Close() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Close", reflect.TypeOf((*MockkafkaMetadataConsumer)(nil).Close))
 }
 
-// GetMetadata mocks base method
+// GetMetadata mocks base method.
 func (m *MockkafkaMetadataConsumer) GetMetadata(arg0 *string, arg1 bool, arg2 int) (*kafka.Metadata, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetMetadata", arg0, arg1, arg2)
@@ -163,13 +164,28 @@ func (m *MockkafkaMetadataConsumer) GetMetadata(arg0 *string, arg1 bool, arg2 in
 	return ret0, ret1
 }
 
-// GetMetadata indicates an expected call of GetMetadata
+// GetMetadata indicates an expected call of GetMetadata.
 func (mr *MockkafkaMetadataConsumerMockRecorder) GetMetadata(arg0, arg1, arg2 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetMetadata", reflect.TypeOf((*MockkafkaMetadataConsumer)(nil).GetMetadata), arg0, arg1, arg2)
 }
 
-// QueryWatermarkOffsets mocks base method
+// OffsetsForTimes mocks base method.
+func (m *MockkafkaMetadataConsumer) OffsetsForTimes(times []kafka.TopicPartition, timeoutMs int) ([]kafka.TopicPartition, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "OffsetsForTimes", times, timeoutMs)
+	ret0, _ := ret[0].([]kafka.TopicPartition)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// OffsetsForTimes indicates an expected call of OffsetsForTimes.
+func (mr *MockkafkaMetadataConsumerMockRecorder) OffsetsForTimes(times, timeoutMs interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OffsetsForTimes", reflect.TypeOf((*MockkafkaMetadataConsumer)(nil).OffsetsForTimes), times, timeoutMs)
+}
+
+// QueryWatermarkOffsets mocks base method.
 func (m *MockkafkaMetadataConsumer) QueryWatermarkOffsets(topic string, partition int32, timeoutMs int) (int64, int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "QueryWatermarkOffsets", topic, partition, timeoutMs)
@@ -179,23 +195,8 @@ func (m *MockkafkaMetadataConsumer) QueryWatermarkOffsets(topic string, partitio
 	return ret0, ret1, ret2
 }
 
-// QueryWatermarkOffsets indicates an expected call of QueryWatermarkOffsets
+// QueryWatermarkOffsets indicates an expected call of QueryWatermarkOffsets.
 func (mr *MockkafkaMetadataConsumerMockRecorder) QueryWatermarkOffsets(topic, partition, timeoutMs interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "QueryWatermarkOffsets", reflect.TypeOf((*MockkafkaMetadataConsumer)(nil).QueryWatermarkOffsets), topic, partition, timeoutMs)
-}
-
-// OffsetsForTimes mocks base method
-func (m *MockkafkaMetadataConsumer) OffsetsForTimes(times []kafka.TopicPartition, timeoutMs int) ([]kafka.TopicPartition, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "OffsetsForTimes", times, timeoutMs)
-	ret0, _ := ret[0].([]kafka.TopicPartition)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// OffsetsForTimes indicates an expected call of OffsetsForTimes
-func (mr *MockkafkaMetadataConsumerMockRecorder) OffsetsForTimes(times, timeoutMs interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OffsetsForTimes", reflect.TypeOf((*MockkafkaMetadataConsumer)(nil).OffsetsForTimes), times, timeoutMs)
 }

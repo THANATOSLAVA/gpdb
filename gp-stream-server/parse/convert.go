@@ -111,17 +111,23 @@ func kafka2TargetTables(kafka *kafkaconfig.ForeignSourceJobConfig) (tables []*Gp
 
 func kafka2Sources(kafka *kafkaconfig.ForeignSourceJobConfig) (sources []*OmniSource, err error) {
 	// format data
-	input := kafka.Input
-	key, err := formatConvert(input.Key)
-	if nil != err {
+	var (
+		input  = kafka.Input
+		key    *OmniForeignSourceDataFormat
+		value  *OmniForeignSourceDataFormat
+		meta   *OmniForeignSourceDataFormat
+		header *OmniForeignSourceDataFormat
+	)
+	if key, err = formatConvert(input.Key); err != nil {
 		return nil, err
 	}
-	value, err := formatConvert(input.Value)
-	if nil != err {
+	if value, err = formatConvert(input.Value); err != nil {
 		return nil, err
 	}
-	meta, err := formatConvert(input.Meta)
-	if nil != err {
+	if meta, err = formatConvert(input.Meta); err != nil {
+		return nil, err
+	}
+	if header, err = formatConvert(input.Header); err != nil {
 		return nil, err
 	}
 
@@ -170,6 +176,11 @@ func kafka2Sources(kafka *kafkaconfig.ForeignSourceJobConfig) (sources []*OmniSo
 		PrepareStatement:  prepareStatement,
 		TeardownStatement: teardownStatement,
 	}
+
+	var kafkaHeader *OmniKafkaHeader
+	if header != nil {
+		kafkaHeader = &OmniKafkaHeader{OmniForeignSourceDataFormat: *header, BinaryHeaders: input.BinaryHeaders}
+	}
 	kafkaSource := &OmniKafkaSource{
 		Topic:               topic,
 		Brokers:             brokers,
@@ -184,15 +195,14 @@ func kafka2Sources(kafka *kafkaconfig.ForeignSourceJobConfig) (sources []*OmniSo
 		KeyContent:          key,
 		ValueContent:        value,
 		Meta:                meta,
+		Header:              kafkaHeader,
 		Transformer:         transformer,
 	}
 	source := &OmniSource{Kafka: kafkaSource}
-	err = source.check()
-	if nil != err {
+	if err = source.check(); err != nil {
 		return nil, err
 	}
-	sources = []*OmniSource{source}
-	return sources, nil
+	return []*OmniSource{source}, nil
 }
 
 func kafka2JobOption(kafka *kafkaconfig.ForeignSourceJobConfig) (option *OmniJobOption, err error) {

@@ -6,12 +6,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/services"
 	"io"
 	"io/ioutil"
 	"os"
 	"os/exec"
 	"sync"
+
+	"github.com/pivotal/gp-stream-server/services"
 
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
@@ -95,7 +96,7 @@ func (fr *FileReader) ioworkerDefault(ctx context.Context, rd io.Reader, filenam
 		metadata = buf.Bytes()
 	}
 
-	fdata, err := fr.formatter.FormatData(fr.fpool, nil, data, metadata, string(metadata))
+	fdata, err := fr.formatter.FormatData(fr.fpool, nil, data, metadata, nil, string(metadata))
 	if err != nil {
 		return err
 	}
@@ -190,7 +191,7 @@ func (fr *FileReader) ioworkerChunk(ctx context.Context, rd io.Reader, filename 
 			fmt.Fprintf(&buf, `{"filename": "%s"}`, filename)
 			metadata = buf.Bytes()
 		}
-		fdata, err := fr.formatter.FormatData(fr.fpool, nil, block[:dataEnd], metadata, string(metadata))
+		fdata, err := fr.formatter.FormatData(fr.fpool, nil, block[:dataEnd], metadata, nil, string(metadata))
 		fr.Debugf("get data chunk length: %d", dataEnd)
 		if err != nil {
 			return err

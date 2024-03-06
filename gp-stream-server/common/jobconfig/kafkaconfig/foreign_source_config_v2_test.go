@@ -116,7 +116,16 @@ var _ = Describe("config test v2", func() {
 			Expect(config).To(BeNil())
 			Expect(err.Error()).To(ContainSubstring(errorMsg))
 		}()
+	})
 
+	It("header are configured, both should have columns definition", func() {
+		func() {
+			errorMsg := "Columns definition for header is required in version 2"
+			data := readConfig("config_test_v2_header_no_column.yml")
+			config, err := ParseConfig(data)
+			Expect(config).To(BeNil())
+			Expect(err.Error()).To(ContainSubstring(errorMsg))
+		}()
 	})
 
 	It("key value has different format", func() {
@@ -142,6 +151,14 @@ var _ = Describe("config test v2", func() {
 		config, err := ParseConfig(data)
 		Expect(err).To(BeNil())
 		_, ok := config.Input.Meta.(*shared.JSONSourceDataFormat)
+		Expect(ok).To(BeTrue())
+	})
+
+	It("with header correct", func() {
+		data := readConfig("config_test_v2_with_header_value.yml")
+		config, err := ParseConfig(data)
+		Expect(err).To(BeNil())
+		_, ok := config.Input.Header.(*shared.JSONSourceDataFormat)
 		Expect(ok).To(BeTrue())
 	})
 

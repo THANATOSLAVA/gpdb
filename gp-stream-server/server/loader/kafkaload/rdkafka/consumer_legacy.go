@@ -46,6 +46,12 @@ import (
 // 		rd_kafka_message_destroy(msgs[i]);
 // 	}
 // }
+//
+// rd_kafka_headers_t* get_message_headers(rd_kafka_message_t *message) {
+//    rd_kafka_headers_t *headers = NULL;
+//    rd_kafka_message_headers(message, &headers);
+//    return headers;
+// }
 import "C"
 
 const (
@@ -57,8 +63,6 @@ const (
 	InvalidTimestamp    = -1
 )
 
-var ERROR_TIME_NOT_AVAILABLE = errors.New("Timestamp of message is not available")
-
 func getLastErrorString() string {
 	return C.GoString(C.rd_kafka_err2str(C.rd_kafka_last_error()))
 }
@@ -69,9 +73,21 @@ func GetErrorStringFromCode(code errorCode) string {
 
 type errorCode int
 
+type PollOptions struct {
+	Partition  int32
+	Timeout    int
+	BatchSize  int
+	WithHeader bool
+	// BinaryHeaders provides a header name list contains binary header names
+	// kafka's header has string key and []byte value conceptually, however, most headers have string value
+	BinaryHeaders map[string]struct{}
+}
+
 type Message struct {
-	Key       []byte
-	Value     []byte
+	Key   []byte
+	Value []byte
+	// header value can be string or []byte, it is string in most cases
+	Headers   map[string]any
 	Partition int32
 	Offset    int64
 	Topic     *string
@@ -158,37 +174,35 @@ func (c *LegacyConsumer) ConsumeStop(partition int32) {
 // either enough of messages are collected or timeout reached.
 // Caller is responsible for calling Putback of MessageContainer before the
 // next call to PollBatch
-func (c *LegacyConsumer) PollBatch(partition int32, timemoutMs int, mc *MessageContainer) []Message {
-	if c.rkt == nil {
-		return nil
-	}
-
-	if mc.container.count <= 0 {
+func (c *LegacyConsumer) PollBatch(options PollOptions, mc *MessageContainer) []Message {
+	if c.rkt == nil || mc.container.count <= 0 {
 		return nil
 	}
 	C.rd_kafka_poll(c.rk, C.int(0))
 
-	count := C.consume_messages(c.rkt, C.int32_t(partition), C.int(timemoutMs), &mc.container)
-	mc.count = int(count)
-	if count > 0 {
-		msgs := mc.getMessage()
-		events := make([]Message, count)
-		for i := 0; i < int(count); i++ {
-			events[i] = c.buildMessage(msgs[i])
-		}
-		return events
+	var count = C.consume_messages(c.rkt, C.int32_t(options.Partition), C.int(options.Timeout), &mc.container)
+	if mc.count = int(count); mc.count <= 0 {
+		return nil
 	}
-	return nil
+
+	var (
+		messages = mc.getMessage()
+		events   = make([]Message, mc.count)
+	)
+	for i := 0; i < mc.count; i++ {
+		events[i] = c.buildMessage(messages[i], options)
+	}
+	return events
 }
 
 // buildMessage converts C kafka message to Go version.
-func (c *LegacyConsumer) buildMessage(cmsg *C.rd_kafka_message_t) Message {
-
-	msg := Message{}
-	msg.Topic = &c.topic
-	msg.Err = errorCode(cmsg.err)
-	msg.Partition = int32(cmsg.partition)
-	msg.Offset = int64(cmsg.offset)
+func (c *LegacyConsumer) buildMessage(cmsg *C.rd_kafka_message_t, options PollOptions) Message {
+	msg := Message{
+		Topic:     &c.topic,
+		Err:       errorCode(cmsg.err),
+		Partition: int32(cmsg.partition),
+		Offset:    int64(cmsg.offset),
+	}
 	msg.Ts = GetMsgTimestamp(cmsg)
 	if cmsg.err == 0 {
 		if cmsg.payload != nil {
@@ -197,8 +211,44 @@ func (c *LegacyConsumer) buildMessage(cmsg *C.rd_kafka_message_t) Message {
 		if cmsg.key != nil {
 			msg.Key = C.GoBytes(unsafe.Pointer(cmsg.key), C.int(cmsg.key_len))
 		}
+		if options.WithHeader {
+			msg.Headers = c.buildHeaders(cmsg, options.BinaryHeaders)
+		}
 	}
 	return msg
+}
+
+func (c *LegacyConsumer) buildHeaders(msg *C.rd_kafka_message_t, binaryHeaders map[string]struct{}) map[string]any {
+	var (
+		// headers are destroyed too when msg is destroyed,
+		// so we don't need to destroy them with C.rd_kafka_headers_destroy(headers) here
+		headers = C.get_message_headers(msg)
+		m       = make(map[string]any)
+	)
+	if headers == nil {
+		return m
+	}
+	if binaryHeaders == nil {
+		binaryHeaders = make(map[string]struct{})
+	}
+	for i := 0; i < int(C.rd_kafka_header_cnt(headers)); i++ {
+		var (
+			cKey      *C.char
+			cValue    *C.char
+			cValueLen C.size_t
+			key       string
+		)
+		C.rd_kafka_header_get_all(headers, C.size_t(i), &cKey, (*unsafe.Pointer)(unsafe.Pointer(&cValue)), &cValueLen)
+		key = C.GoString(cKey)
+		if _, ok := binaryHeaders[key]; ok {
+			// it's binary header, copy it to []byte
+			m[key] = C.GoBytes(unsafe.Pointer(cValue), C.int(cValueLen))
+		} else {
+			// it's string header, copy it to string
+			m[key] = C.GoStringN(cValue, C.int(cValueLen))
+		}
+	}
+	return m
 }
 
 func convertRdkafkaConfig(conf map[string]string) (c *C.rd_kafka_conf_t, err error) {

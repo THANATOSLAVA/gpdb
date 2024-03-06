@@ -208,7 +208,7 @@ var _ = Describe("job test", func() {
 		delegatedJob.EXPECT().InitOffsetHistoryStore(gomock.Any()).Return(offsetHistoryStore, nil)
 		delegatedJob.EXPECT().GetBatchCommitOptions().Return(config.ForeignSourceRabbitMQ.Commit)
 		delegatedJob.EXPECT().InitSourceReader(gomock.Any(), offsetHistoryStore).Return(sourceReader, nil)
-		delegatedJob.EXPECT().GetConsistency().Return(shared.ConsistencyAtLeast)
+		delegatedJob.EXPECT().GetConsistency().AnyTimes().Return(shared.ConsistencyAtLeast)
 
 		serverConfig := common2.NewDefaultConfig()
 		server := gpfdist.NewServer("127.0.0.1")

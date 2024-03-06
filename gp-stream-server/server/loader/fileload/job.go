@@ -126,7 +126,7 @@ func (fj *FileJob) Prepare(ctx context.Context, _ interface{}) (err error) {
 	var jobFormat format.Container
 	useMeta := config.Input.Meta != nil
 	if useMeta {
-		jobFormat, err = format.NewMultiFormatContainer(nil, config.Input.Content, config.Input.Meta)
+		jobFormat, err = format.NewMultiFormatContainer(nil, config.Input.Content, config.Input.Meta, nil)
 	} else {
 		if _, ok := config.Input.Content.(*shared.CustomSourceDataFormat); ok {
 			jobFormat, err = format.NewMultiFormatContainerFromSingleSource(nil, config.Input.Content)
@@ -416,7 +416,7 @@ func (fj *FileJob) dryRunPrepare(ctx context.Context, opt interface{}) (err erro
 	var jobFormat format.Container
 	useMeta := config.Input.Meta != nil
 	if useMeta {
-		jobFormat, err = format.NewMultiFormatContainer(nil, config.Input.Content, config.Input.Meta)
+		jobFormat, err = format.NewMultiFormatContainer(nil, config.Input.Content, config.Input.Meta, nil)
 	} else {
 		if _, ok := config.Input.Content.(*shared.CustomSourceDataFormat); ok {
 			jobFormat, err = format.NewMultiFormatContainerFromSingleSource(nil, config.Input.Content)

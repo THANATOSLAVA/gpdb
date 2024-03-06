@@ -24,7 +24,7 @@ var _ = Describe("kafkareader test", func() {
 	BeforeEach(func() {
 		ctrl = gomock.NewController(T)
 		mockContainer = mock.NewMockContainer(ctrl)
-		mockContainer.EXPECT().FormatData(gomock.Any(), gomock.Any(), gomock.Any(), nil, "").AnyTimes()
+		mockContainer.EXPECT().FormatData(gomock.Any(), gomock.Any(), gomock.Any(), nil, nil, "").AnyTimes()
 	})
 	AfterEach(func() {
 		ctrl.Finish()
@@ -52,7 +52,7 @@ var _ = Describe("kafkareader test", func() {
 				kafkaReader:      reader,
 			}
 
-			consumer.EXPECT().PollBatch(workerid, timeout, batchsize).Return(
+			consumer.EXPECT().PollBatch(rdkafka.PollOptions{Partition: workerid, Timeout: timeout, BatchSize: batchsize}).Return(
 				[]rdkafka.Message{
 					{
 						Err: -1,
@@ -88,8 +88,8 @@ var _ = Describe("kafkareader test", func() {
 				kafkaReader:      reader,
 			}
 			worker.kafkaReader.quitAtEOF = trigger.NewTrigger(true)
-			consumer.EXPECT().PollBatch(workerid, timeout, batchsize).Times(timeoutCnt).Return(nil)
-			consumer.EXPECT().PollBatch(workerid, timeout, batchsize).Return(
+			consumer.EXPECT().PollBatch(rdkafka.PollOptions{Partition: workerid, Timeout: timeout, BatchSize: batchsize}).Times(timeoutCnt).Return(nil)
+			consumer.EXPECT().PollBatch(rdkafka.PollOptions{Partition: workerid, Timeout: timeout, BatchSize: batchsize}).Return(
 				[]rdkafka.Message{
 					{
 						Err: rdkafka.ErrPartitionEOF,
@@ -127,7 +127,7 @@ var _ = Describe("kafkareader test", func() {
 				kafkaReader:      reader,
 			}
 			worker.kafkaReader.quitAtEOF = trigger.NewTrigger(true)
-			consumer.EXPECT().PollBatch(workerid, timeout, batchsize).Return(
+			consumer.EXPECT().PollBatch(rdkafka.PollOptions{Partition: workerid, Timeout: timeout, BatchSize: batchsize}).Return(
 				[]rdkafka.Message{
 					{
 						Err: rdkafka.ErrPartitionEOF,
@@ -173,7 +173,7 @@ var _ = Describe("kafkareader test", func() {
 			}
 
 			msgs[kafkaMsgCount].Err = rdkafka.ErrPartitionEOF
-			consumer.EXPECT().PollBatch(workerid, timeout, batchsize).Return(msgs)
+			consumer.EXPECT().PollBatch(rdkafka.PollOptions{Partition: workerid, Timeout: timeout, BatchSize: batchsize}).Return(msgs)
 			consumer.EXPECT().StopConsume(workerid)
 
 			// batch size should be bigger than message count
