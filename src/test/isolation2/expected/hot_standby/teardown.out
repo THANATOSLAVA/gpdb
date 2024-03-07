@@ -5,5 +5,7 @@
 (exited with code 0)
 !\retcode gpconfig -r synchronous_commit --skipvalidation;
 (exited with code 0)
+!\retcode gpconfig -r max_standby_streaming_delay --skipvalidation;
+(exited with code 0)
 !\retcode gpstop -ar;
 (exited with code 0)

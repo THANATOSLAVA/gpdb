@@ -1389,6 +1389,7 @@ OpenTemporaryFile(bool interXact, const char *filePrefix)
 		have_xact_temporary_files = true;
 	}
 
+	SIMPLE_FAULT_INJECTOR("after_open_temp_file");
 	return file;
 }
 

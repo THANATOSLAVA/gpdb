@@ -5,4 +5,8 @@
 !\retcode gpconfig -c hot_standby -v on --skipvalidation;
 -- let primary wait for standby to apply changes, make test less flaky
 !\retcode gpconfig -c synchronous_commit -v remote_apply --skipvalidation;
+-- make it faster to handle query conflict
+!\retcode gpconfig -c max_standby_streaming_delay -v 1000 --skipvalidation;
+-- disable autovacuum, to not affect the manual VACUUM in the tests
+!\retcode gpconfig -c autovacuum -v off --skipvalidation;
 !\retcode gpstop -ar;

@@ -213,3 +213,9 @@ create or replace function pg_controldata_redo_lsn(datadir text)
     cmd = 'pg_controldata %s | grep \"Latest checkpoint\'s REDO location\"' % datadir
     return subprocess.check_output(cmd, stderr=subprocess.STDOUT, shell=True).split(':')[1].strip()
 $$ language plpythonu;
+
+CREATE OR REPLACE VIEW gp_stat_database_conflicts AS
+SELECT gp_execution_segment() as gp_segment_id, * FROM
+gp_dist_random('pg_stat_database_conflicts')
+UNION ALL
+SELECT -1 as gp_segment_id, * from pg_stat_database_conflicts;
