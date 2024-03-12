@@ -991,6 +991,7 @@ CXformUtils::ImplementMergeJoin(CXformContext *pxfctxt, CXformResult *pxfres,
 	if (NULL != pdrgpexprOuter)
 	{
 		GPOS_ASSERT(NULL != pdrgpexprInner);
+		CRefCount::SafeRelease(join_opfamilies);
 		if (0 == pdrgpexprOuter->Size())
 		{
 			GPOS_ASSERT(0 == pdrgpexprInner->Size());
@@ -999,14 +1000,14 @@ CXformUtils::ImplementMergeJoin(CXformContext *pxfctxt, CXformResult *pxfres,
 			// no reason to try to do the same again
 			pdrgpexprOuter->Release();
 			pdrgpexprInner->Release();
-			CRefCount::SafeRelease(join_opfamilies);
 		}
 		else
 		{
 			// we have computed join keys on scalar child before, reuse them
-			AddHashOrMergeJoinAlternative<T>(
-				mp, pexpr, pdrgpexprOuter, pdrgpexprInner, join_opfamilies,
-				pxfres, true /*is_hash_join_null_aware*/);
+			AddHashOrMergeJoinAlternative<T>(mp, pexpr, pdrgpexprOuter,
+											 pdrgpexprInner,
+											 nullptr /* opfamilies */, pxfres,
+											 true /*is_hash_join_null_aware*/);
 		}
 
 		return;
@@ -1023,6 +1024,7 @@ CXformUtils::ImplementMergeJoin(CXformContext *pxfctxt, CXformResult *pxfres,
 
 	if (GPOS_FTRACE(EopttraceConsiderOpfamiliesForDistribution))
 	{
+		CRefCount::SafeRelease(join_opfamilies);
 		join_opfamilies = GPOS_NEW(mp) IMdIdArray(mp);
 	}
 
@@ -1087,8 +1089,8 @@ CXformUtils::ImplementMergeJoin(CXformContext *pxfctxt, CXformResult *pxfres,
 	if (0 != pdrgpexprOuter->Size())
 	{
 		AddHashOrMergeJoinAlternative<T>(
-			mp, pexprResult, pdrgpexprOuter, pdrgpexprInner, join_opfamilies,
-			pxfres, true /*is_hash_join_null_aware*/);
+			mp, pexprResult, pdrgpexprOuter, pdrgpexprInner,
+			nullptr /* opfamilies */, pxfres, true /*is_hash_join_null_aware*/);
 	}
 	else
 	{
