@@ -594,7 +594,7 @@ func (cd ColumnDesc) getNameWithType() string {
 
 // GenerateCreateTableSQL return create table sql by table name and column descriptions
 func GenerateCreateTableSQL(tableName string, colDesc []ColumnDesc) (sql string) {
-	if 0 == len(colDesc) {
+	if len(colDesc) == 0 {
 		return
 	}
 	var columnSlice, distributedColumnSlice []string
@@ -687,13 +687,13 @@ func IsDoingRecover(dbcon GPDBConnection) (err error) {
 		// we don't check gpdb5 currently
 		return
 	}
-	if isDoingRecover(dbcon) {
+	if isDoingRecover() {
 		err = ErrGPDBisDoingRecover
 	}
 	return
 }
 
-func isDoingRecover(dbcon GPDBConnection) bool {
+func isDoingRecover() bool {
 	// We didn't figure out if gpdb6 is doing recover currently.
 	// There seems no sql query can represent the recover status.
 	// after discussion, we return false here temporarily.
@@ -905,7 +905,7 @@ func (conn *GPDBConnectionImpl) GetTableStorage(schemaName, tableName string) (s
 	if err != nil {
 		return "", err
 	}
-	if b == false {
+	if !b {
 		return "", errors.New(fmt.Sprintf("GetTableStorage: There is no the table %s in gpdb", tableName))
 	}
 	if v.Major >= 7 {
@@ -980,7 +980,7 @@ AND n.nspname = $2)`
 		if len(resultsPartition) == 0 || len(resultsPartition) >= 2 {
 			return "", errors.New("checking patitioned table type error, the length of return value is zero or more than one")
 		}
-		if resultsPartition[0] == true {
+		if resultsPartition[0] {
 			return StoragePartitioned, nil
 		}
 		sql = `
@@ -1020,7 +1020,7 @@ func (conn *GPDBConnectionImpl) checkPrimaryOrUniqueKey(schemaName, tableName, c
 	if err != nil {
 		return false, err
 	}
-	if b == false {
+	if !b {
 		return false, errors.New(fmt.Sprintf("CheckPrimaryOrUniqueKey: There is no the table %s in gpdb", tableName))
 	}
 	sql := `
@@ -1074,7 +1074,7 @@ func (conn *GPDBConnectionImpl) checkCombinePrimaryOrUniqueKeys(schemaName, tabl
 	if err != nil {
 		return false, err
 	}
-	if b == false {
+	if !b {
 		return false, errors.New(fmt.Sprintf("CheckCombinePrimaryOrUniqueKeys: There is no the table %s in gpdb", tableName))
 	}
 	sql := `

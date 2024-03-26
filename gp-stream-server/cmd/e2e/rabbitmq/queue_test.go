@@ -127,7 +127,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_queue_simple_correct_csv_with_incomplete_config.yml")
 		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
 		Expect(err).NotTo(BeNil(), string(output))
-		Expect(string(output)).To(ContainSubstring("Certificate misconfiguration"))
+		Expect(string(output)).To(ContainSubstring("certificate misconfiguration"))
 	})
 
 	It("simple rabbitmq queue test server name not exist", func() {
@@ -149,7 +149,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_queue_simple_mistake_csv_with_ssl.yml")
 		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
 		Expect(err).NotTo(BeNil(), string(output))
-		Expect(string(output)).To(ContainSubstring("Loading certfile or keyfile failed"))
+		Expect(string(output)).To(ContainSubstring("loading certfile or keyfile failed"))
 	})
 
 	It("simple rabbitmq queue test username and password specified repeatedly", func() {
@@ -160,7 +160,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_queue_username_and_password_specified_repeatedly.yml")
 		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
 		Expect(err).NotTo(BeNil(), string(output))
-		Expect(string(output)).To(ContainSubstring("Username and password do not need to be specified"))
+		Expect(string(output)).To(ContainSubstring("username and password do not need to be specified"))
 	})
 
 	It("queue load value with metadata", func() {

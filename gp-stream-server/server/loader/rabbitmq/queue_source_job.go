@@ -85,14 +85,14 @@ func (job *QueueJob) InitSourceReader(initOptions gpss.JobInitOptions, _ common.
 
 			re := regexp.MustCompile("^.*:.*@.*:.*$")
 			if re.MatchString(job.jobConfig.Source.Server) {
-				return nil, errors.New("Username and password do not need to be specified")
+				return nil, errors.New("username and password do not need to be specified")
 			}
 
 			server := job.parseUris(amqpsUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)[0]
 			conn, err = amqp.DialTLS_ExternalAuth(server, tlsConf)
 
 			if err != nil {
-				return nil, errors.New("Connection failed")
+				return nil, errors.New("connection failed")
 			}
 		} else {
 			return nil, err

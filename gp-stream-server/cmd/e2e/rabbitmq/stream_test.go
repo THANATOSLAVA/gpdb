@@ -114,7 +114,7 @@ var _ = Describe("StreamTest", func() {
 
 		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
 		Expect(err).NotTo(BeNil(), string(output))
-		Expect(string(output)).To(ContainSubstring("Certificate misconfiguration"))
+		Expect(string(output)).To(ContainSubstring("certificate misconfiguration"))
 	})
 
 	It("simple rabbitmq stream test server name not exist", func() {
@@ -138,7 +138,7 @@ var _ = Describe("StreamTest", func() {
 
 		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
 		Expect(err).NotTo(BeNil(), string(output))
-		Expect(string(output)).To(ContainSubstring("Loading certfile or keyfile failed"))
+		Expect(string(output)).To(ContainSubstring("loading certfile or keyfile failed"))
 	})
 
 	It("stream load value with metadata", func() {

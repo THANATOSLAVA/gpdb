@@ -218,7 +218,7 @@ func (job *RabbitMQBaseJob) getSSLCertificate() (SSLCertificate, error) {
 	keyFile, keyFileExist := job.jobConfig.Properties[sslOptionsKeyfilePropertyName]
 
 	if !cacertFileExist || !certFileExist || !keyFileExist {
-		return certificate, errors.New("Certificate misconfiguration")
+		return certificate, errors.New("certificate misconfiguration")
 	}
 
 	certificate.KeyFile = keyFile
@@ -235,7 +235,7 @@ func (job *RabbitMQBaseJob) makeTLSConf(certificate SSLCertificate) (*tls.Config
 
 	cert, certerr := tls.LoadX509KeyPair(certificate.CertFile, certificate.KeyFile)
 	if certerr != nil {
-		return nil, errors.New("Loading certfile or keyfile failed")
+		return nil, errors.New("loading certfile or keyfile failed")
 	}
 
 	rootCAs := x509.NewCertPool()
