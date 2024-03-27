@@ -694,7 +694,7 @@ usedByConcurrentTransaction(AOSegfileStatus *segfilestat, int segno)
 	{
 		elog(LOG, "usedByConcurrentTransaction: current transaction id = %x, latestWriteXid that uses segno %d is %x",
 			 GetTopTransactionId(), segno, latestWriteXid);
-		if (snapshot->haveDistribSnapshot)
+		if (snapshot->gpSnapshotMode == GP_SNAPSHOT_MODE_DISTRIBUTED)
 			LogDistributedSnapshotInfo(snapshot, "Used snapshot: ");
 		else
 			elog(LOG,

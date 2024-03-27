@@ -30,6 +30,8 @@ SELECT pg_switch_xlog();
 -- restart so that the control file can be updated with the updated wal_level. We can't set hot_standby to 'on' without this
 \! gpstop -ar;
 \! gpconfig -c hot_standby -v on --skipvalidation;
+-- also, don't use restore point based snapshot isolation in these tests
+\! gpconfig -c gp_hot_standby_snapshot_mode -v inconsistent;
 \! gpstop -ar;
 
 -- end_ignore

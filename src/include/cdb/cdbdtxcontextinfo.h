@@ -15,18 +15,27 @@
 #define CDBDTXCONTEXTINFO_H
 #include "utils/tqual.h"
 
-#define DtxContextInfo_StaticInit {0,InvalidDistributedTransactionId,TmGid_Init,false,false,DistributedSnapshot_StaticInit,0,0,0,0}
+#include "access/xlog_internal.h" /* MAXFNAMELEN */
+#include "utils/snapshot.h"
+
+#define DtxContextInfo_StaticInit {0,InvalidDistributedTransactionId,TmGid_Init,false,GP_SNAPSHOT_MODE_LOCAL,.gpSnapshotInfo.distributedSnapshot=DistributedSnapshot_StaticInit,0,0,0,0}
 
 typedef struct DtxContextInfo
 {
 	DistributedTransactionTimeStamp	distributedTimeStamp;
-	
+
 	DistributedTransactionId 		distributedXid;
+	
 	char							distributedId[TMGIDSIZE];
-	bool							haveDistributedSnapshot;
 	bool							cursorContext;
 	
-	DistributedSnapshot		 		distributedSnapshot;
+	GpSnapshotMode						gpSnapshotMode;
+	union {
+		/* Distributed snapshot info, only for GP_SNAPSHOT_MODE_DISTRIBUTED*/
+		DistributedSnapshot		 		distributedSnapshot;
+		/* Restore point info, only for GP_SNAPSHOT_MODE_RESTOREPOINT */
+		char 						rpname[MAXFNAMELEN];
+	} gpSnapshotInfo;
 
 	int 							distributedTxnOptions;
 

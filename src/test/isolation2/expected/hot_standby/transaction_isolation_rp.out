@@ -1,0 +1,732 @@
+-- Tests for restore point (RP) based transaction isolation for hot standby
+include: helpers/server_helpers.sql;
+CREATE
+create extension if not exists gp_pitr;
+CREATE
+
+!\retcode gpconfig -c gp_hot_standby_snapshot_mode -v restorepoint;
+(exited with code 0)
+!\retcode gpconfig -c default_transaction_isolation -v "'repeatable read'";
+(exited with code 0)
+-- we will smoke testing the related logging under Debug_print_snapshot_dtm too
+!\retcode gpconfig -c debug_print_snapshot_dtm -v true --skipvalidation;
+(exited with code 0)
+-- turn off autostats since it causes unexpected conflicts on the standby by
+-- creating update/delete like xlog records for pg_statistic which are then
+-- "cleaned" using the clean record. This clean record causes the conflict
+!\retcode gpconfig -c gp_autostats_mode -v none;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+
+----------------------------------------------------------------
+-- Basic transaction isolation test
+----------------------------------------------------------------
+
+1: create table hs_rp_basic(a int, b text);
+CREATE
+
+-- in-progress transaction won't be visible
+2: begin;
+BEGIN
+2: insert into hs_rp_basic select i,'in_progress' from generate_series(1,5) i;
+INSERT 5
+-- transactions completed before the RP: all would be visible on standby, including 1PC and 2PC
+1: insert into hs_rp_basic select i,'complete_before_rp1_2pc' from generate_series(1,5) i;
+INSERT 5
+1: insert into hs_rp_basic values(1, 'complete_before_rp1_1pc');
+INSERT 1
+
+-- take the RP, ignore return value which includes LSN
+1: select gp_create_restore_point_and_wait('rp1', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+-- set the RP to use at system-level, this is what would typically be done in real life (e.g. in GPDR)
+!\retcode gpconfig -c gp_hot_standby_snapshot_restore_point_name -v rp1;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+
+-- transactions after the RP: won't be visible on standby
+1: insert into hs_rp_basic select i,'complete_after_rp1_2pc' from generate_series(1,5) i;
+INSERT 5
+1: insert into hs_rp_basic values(1, 'complete_after_rp1_1pc');
+INSERT 1
+
+-- standby sees expected result
+-1S: select * from hs_rp_basic;
+ a | b                       
+---+-------------------------
+ 5 | complete_before_rp1_2pc 
+ 1 | complete_before_rp1_2pc 
+ 1 | complete_before_rp1_1pc 
+ 2 | complete_before_rp1_2pc 
+ 3 | complete_before_rp1_2pc 
+ 4 | complete_before_rp1_2pc 
+(6 rows)
+
+-- more completed transactions, including completing the in-progress one
+1: insert into hs_rp_basic select i,'complete_after_rp1' from generate_series(1,5) i;
+INSERT 5
+2: update hs_rp_basic set b = 'in_progress_at_rp1_complete_after_rp1' where b = 'in_progress';
+UPDATE 5
+2: end;
+END
+-- still won't be seen on the standby
+-1S: select * from hs_rp_basic;
+ a | b                       
+---+-------------------------
+ 1 | complete_before_rp1_2pc 
+ 1 | complete_before_rp1_1pc 
+ 5 | complete_before_rp1_2pc 
+ 2 | complete_before_rp1_2pc 
+ 3 | complete_before_rp1_2pc 
+ 4 | complete_before_rp1_2pc 
+(6 rows)
+
+-- a new RP is created
+1: select gp_create_restore_point_and_wait('rp2', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+1: insert into hs_rp_basic select i,'complete_after_rp2_2pc' from generate_series(1,5) i;
+INSERT 5
+1: insert into hs_rp_basic select i,'complete_after_rp2_1pc' from generate_series(1,5) i;
+INSERT 5
+
+-- the standby uses it, and sees all that completed before 'rp2';
+-- also testing that we can set the GUC over the session.
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp2';
+SET
+-1S: select * from hs_rp_basic;
+ a | b                                     
+---+---------------------------------------
+ 5 | complete_before_rp1_2pc               
+ 5 | complete_after_rp1_2pc                
+ 5 | complete_after_rp1                    
+ 5 | in_progress_at_rp1_complete_after_rp1 
+ 2 | complete_before_rp1_2pc               
+ 3 | complete_before_rp1_2pc               
+ 4 | complete_before_rp1_2pc               
+ 2 | complete_after_rp1_2pc                
+ 3 | complete_after_rp1_2pc                
+ 4 | complete_after_rp1_2pc                
+ 2 | complete_after_rp1                    
+ 3 | complete_after_rp1                    
+ 4 | complete_after_rp1                    
+ 2 | in_progress_at_rp1_complete_after_rp1 
+ 3 | in_progress_at_rp1_complete_after_rp1 
+ 4 | in_progress_at_rp1_complete_after_rp1 
+ 1 | complete_before_rp1_2pc               
+ 1 | complete_before_rp1_1pc               
+ 1 | complete_after_rp1_2pc                
+ 1 | complete_after_rp1_1pc                
+ 1 | complete_after_rp1                    
+ 1 | in_progress_at_rp1_complete_after_rp1 
+(22 rows)
+
+-- using an earlier RP, and sees result according to that
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp1';
+SET
+-1S: select * from hs_rp_basic;
+ a | b                       
+---+-------------------------
+ 2 | complete_before_rp1_2pc 
+ 3 | complete_before_rp1_2pc 
+ 4 | complete_before_rp1_2pc 
+ 5 | complete_before_rp1_2pc 
+ 1 | complete_before_rp1_2pc 
+ 1 | complete_before_rp1_1pc 
+(6 rows)
+
+----------------------------------------------------------------
+-- Coverage for incorrect transaction isolation level
+----------------------------------------------------------------
+
+!\retcode gpconfig -c default_transaction_isolation -v "'read committed'";
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+
+-- error out
+-1S: select * from hs_rp_basic;
+ERROR:  restorepoint snapshot mode requires an isolation level of REPEATABLE READ
+HINT:  Consider setting default_transaction_isolation to 'REPEATABLE READ' cluster wide.
+
+!\retcode gpconfig -c default_transaction_isolation -v "'repeatable read'";
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+
+----------------------------------------------------------------
+-- Coverage for incorrect usage of the gp_hot_standby_snapshot_restore_point_name GUC
+----------------------------------------------------------------
+
+-- no RP name is given, should error out.
+!\retcode gpconfig -r gp_hot_standby_snapshot_restore_point_name;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+-1S: reset gp_hot_standby_snapshot_restore_point_name;
+RESET
+-1S: select * from hs_rp_basic;
+ERROR:  gp_hot_standby_snapshot_restore_point_name is not set
+HINT:  This hot standby server is under 'restorepoint' snapshot mode. To use the hot standby feature, create a restore point on primary coordinator using gp_create_restore_point, and set gp_hot_standby_snapshot_restore_point_name on the standby accordingly.
+Use 'inconsistent' snapshot mode only if there is no write activity on primary. Otherwise, the query results on hot standby might be inconsistent.
+
+-- standby uses an invalid RP name, should complain
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp-non-exist';
+SET
+-1S: select * from hs_rp_basic;
+ERROR:  cannot find snapshot to use for restore point "rp-non-exist"
+DETAIL:  The restore point does not exist or the corresponding snapshot has been invalidated.
+HINT:  Please create a new one on primary coordinator using gp_create_restore_point.
+
+-- primary creates a same-name RP, standby won't create snapshot for it,
+-- and still use the old snapshot
+1: select gp_create_restore_point_and_wait('rp1', '{}'::int[]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp1';
+SET
+-1S: select * from hs_rp_basic;
+ a | b                       
+---+-------------------------
+ 5 | complete_before_rp1_2pc 
+ 2 | complete_before_rp1_2pc 
+ 3 | complete_before_rp1_2pc 
+ 4 | complete_before_rp1_2pc 
+ 1 | complete_before_rp1_2pc 
+ 1 | complete_before_rp1_1pc 
+(6 rows)
+
+----------------------------------------------------------------
+-- Coverage for gp_max_restore_point_snapshots
+----------------------------------------------------------------
+
+1q: ... <quitting>
+2q: ... <quitting>
+-1Sq: ... <quitting>
+
+-- set the GUC to 1
+!\retcode gpconfig -c gp_max_restore_point_snapshots -v 1;
+(exited with code 0)
+!\retcode gpstop -ar -M fast;
+(exited with code 0)
+
+-- primary creates more RP, but standby won't create snapshot for it
+1: select gp_create_restore_point_and_wait('rp-good', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+1: select gp_create_restore_point_and_wait('rp-bad', '{}'::int[]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp-good';
+SET
+-1S: select * from hs_rp_basic;
+ a | b                                     
+---+---------------------------------------
+ 1 | complete_before_rp1_2pc               
+ 1 | complete_before_rp1_1pc               
+ 1 | complete_after_rp1_2pc                
+ 1 | complete_after_rp1_1pc                
+ 1 | complete_after_rp1                    
+ 1 | in_progress_at_rp1_complete_after_rp1 
+ 1 | complete_after_rp2_2pc                
+ 1 | complete_after_rp2_1pc                
+ 5 | complete_before_rp1_2pc               
+ 5 | complete_after_rp1_2pc                
+ 5 | complete_after_rp1                    
+ 5 | in_progress_at_rp1_complete_after_rp1 
+ 5 | complete_after_rp2_2pc                
+ 5 | complete_after_rp2_1pc                
+ 2 | complete_before_rp1_2pc               
+ 3 | complete_before_rp1_2pc               
+ 4 | complete_before_rp1_2pc               
+ 2 | complete_after_rp1_2pc                
+ 3 | complete_after_rp1_2pc                
+ 4 | complete_after_rp1_2pc                
+ 2 | complete_after_rp1                    
+ 3 | complete_after_rp1                    
+ 4 | complete_after_rp1                    
+ 2 | in_progress_at_rp1_complete_after_rp1 
+ 3 | in_progress_at_rp1_complete_after_rp1 
+ 4 | in_progress_at_rp1_complete_after_rp1 
+ 2 | complete_after_rp2_2pc                
+ 3 | complete_after_rp2_2pc                
+ 4 | complete_after_rp2_2pc                
+ 2 | complete_after_rp2_1pc                
+ 3 | complete_after_rp2_1pc                
+ 4 | complete_after_rp2_1pc                
+(32 rows)
+
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp-bad';
+SET
+-1S: select * from hs_rp_basic;
+ERROR:  cannot find snapshot to use for restore point "rp-bad"
+DETAIL:  The restore point does not exist or the corresponding snapshot has been invalidated.
+HINT:  Please increase gp_max_restore_point_snapshots and create a new one on primary coordinator using gp_create_restore_point.
+
+1q: ... <quitting>
+-1Sq: ... <quitting>
+
+!\retcode gpconfig -r gp_max_restore_point_snapshots;
+(exited with code 0)
+!\retcode gpstop -ar;
+(exited with code 0)
+
+----------------------------------------------------------------
+-- Tests that simulates out-of-sync WAL replays on standby coordinator and segments
+----------------------------------------------------------------
+-- syncrep needs to be turned off for these tests
+1: set synchronous_commit = off;
+SET
+
+1: select gp_create_restore_point_and_wait('rp3', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+!\retcode gpconfig -c gp_hot_standby_snapshot_restore_point_name -v rp3;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+
+--
+-- Case 1: standby coordinator WAL replay is delayed
+--
+-1S: select pg_xlog_replay_pause();
+ pg_xlog_replay_pause 
+----------------------
+                      
+(1 row)
+1: select gp_create_restore_point_and_wait('rp-qe-only', ARRAY[0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+
+-- This RP is only replayed on (some) QEs so far, so the query will fail.
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp-qe-only';
+SET
+-1S: select * from hs_rp_basic;
+ERROR:  cannot find snapshot to use for restore point "rp-qe-only"
+DETAIL:  The restore point does not exist or the corresponding snapshot has been invalidated.
+HINT:  Please create a new one on primary coordinator using gp_create_restore_point.
+-- And if we use 'rp3', it should work.
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp3';
+SET
+-1S: select * from hs_rp_basic;
+ a | b                                     
+---+---------------------------------------
+ 5 | complete_before_rp1_2pc               
+ 5 | complete_after_rp1_2pc                
+ 5 | complete_after_rp1                    
+ 5 | in_progress_at_rp1_complete_after_rp1 
+ 5 | complete_after_rp2_2pc                
+ 5 | complete_after_rp2_1pc                
+ 1 | complete_before_rp1_2pc               
+ 1 | complete_before_rp1_1pc               
+ 1 | complete_after_rp1_2pc                
+ 1 | complete_after_rp1_1pc                
+ 1 | complete_after_rp1                    
+ 1 | in_progress_at_rp1_complete_after_rp1 
+ 1 | complete_after_rp2_2pc                
+ 1 | complete_after_rp2_1pc                
+ 2 | complete_before_rp1_2pc               
+ 3 | complete_before_rp1_2pc               
+ 4 | complete_before_rp1_2pc               
+ 2 | complete_after_rp1_2pc                
+ 3 | complete_after_rp1_2pc                
+ 4 | complete_after_rp1_2pc                
+ 2 | complete_after_rp1                    
+ 3 | complete_after_rp1                    
+ 4 | complete_after_rp1                    
+ 2 | in_progress_at_rp1_complete_after_rp1 
+ 3 | in_progress_at_rp1_complete_after_rp1 
+ 4 | in_progress_at_rp1_complete_after_rp1 
+ 2 | complete_after_rp2_2pc                
+ 3 | complete_after_rp2_2pc                
+ 4 | complete_after_rp2_2pc                
+ 2 | complete_after_rp2_1pc                
+ 3 | complete_after_rp2_1pc                
+ 4 | complete_after_rp2_1pc                
+(32 rows)
+
+-- resume replay on QD
+-1S: select pg_xlog_replay_resume();
+ pg_xlog_replay_resume 
+-----------------------
+                       
+(1 row)
+
+--
+-- Case 2: standby segment WAL replay is delayed
+--
+-1S: select pg_xlog_replay_pause() from gp_dist_random('gp_id');
+ pg_xlog_replay_pause 
+----------------------
+                      
+                      
+                      
+(3 rows)
+1: select gp_create_restore_point_and_wait('rp-qd-only', ARRAY[-1]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+
+-- This RP is only replayed on QD so far, so the query will fail.
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp-qd-only';
+SET
+-1S: select * from hs_rp_basic;
+ERROR:  cannot find snapshot to use for restore point "rp-qd-only"  (seg0 slice1 127.0.1.1:7005 pid=30429)
+DETAIL:  The restore point does not exist or the corresponding snapshot has been invalidated.
+HINT:  Please create a new one on primary coordinator using gp_create_restore_point.
+-- And if we use 'rp3', it should work.
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp3';
+SET
+-1S: select * from hs_rp_basic;
+ a | b                                     
+---+---------------------------------------
+ 5 | complete_before_rp1_2pc               
+ 5 | complete_after_rp1_2pc                
+ 5 | complete_after_rp1                    
+ 5 | in_progress_at_rp1_complete_after_rp1 
+ 5 | complete_after_rp2_2pc                
+ 5 | complete_after_rp2_1pc                
+ 1 | complete_before_rp1_2pc               
+ 1 | complete_before_rp1_1pc               
+ 1 | complete_after_rp1_2pc                
+ 1 | complete_after_rp1_1pc                
+ 1 | complete_after_rp1                    
+ 1 | in_progress_at_rp1_complete_after_rp1 
+ 1 | complete_after_rp2_2pc                
+ 1 | complete_after_rp2_1pc                
+ 2 | complete_before_rp1_2pc               
+ 3 | complete_before_rp1_2pc               
+ 4 | complete_before_rp1_2pc               
+ 2 | complete_after_rp1_2pc                
+ 3 | complete_after_rp1_2pc                
+ 4 | complete_after_rp1_2pc                
+ 2 | complete_after_rp1                    
+ 3 | complete_after_rp1                    
+ 4 | complete_after_rp1                    
+ 2 | in_progress_at_rp1_complete_after_rp1 
+ 3 | in_progress_at_rp1_complete_after_rp1 
+ 4 | in_progress_at_rp1_complete_after_rp1 
+ 2 | complete_after_rp2_2pc                
+ 3 | complete_after_rp2_2pc                
+ 4 | complete_after_rp2_2pc                
+ 2 | complete_after_rp2_1pc                
+ 3 | complete_after_rp2_1pc                
+ 4 | complete_after_rp2_1pc                
+(32 rows)
+
+--resume
+-1S: select pg_xlog_replay_resume() from gp_dist_random('gp_id');
+ pg_xlog_replay_resume 
+-----------------------
+                       
+                       
+                       
+(3 rows)
+
+-- reset for the rest of tests
+1: reset synchronous_commit;
+RESET
+
+----------------------------------------------------------------
+-- Crash recovery test
+----------------------------------------------------------------
+
+1: create table hs_rp_crash(a int, b text);
+CREATE
+
+--
+-- Case 1: standby coordinator/segment restart, and replay from a checkpoint
+-- that's behind the RP which they are going to use.
+--
+
+-- completed tx before RP, will be seen
+1: insert into hs_rp_crash select i,'complete_before_rp' from generate_series(1,5)i;
+INSERT 5
+-- in-progress tx on RP, won't be seen
+2: begin;
+BEGIN
+2: insert into hs_rp_crash select i,'in_progress_at_rp' from generate_series(1,5)i;
+INSERT 5
+
+-- create RP, and set it at system-level (so we won't clean the snapshot up during restart)
+1: select gp_create_restore_point_and_wait('rptest_crash1', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+!\retcode gpconfig -c gp_hot_standby_snapshot_restore_point_name -v rptest_crash1;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+
+-- completed tx after RP, won't be seen
+1: insert into hs_rp_crash select i,'complete_after_rp' from generate_series(1,5)i;
+INSERT 5
+
+2: end;
+END
+
+-- make sure that after restart, standby replays from a point *after* the RP
+1: checkpoint;
+CHECKPOINT
+
+-- standby coordinator restarts
+1: SELECT pg_ctl(datadir, 'restart', 'immediate') FROM gp_segment_configuration WHERE role='m' AND content = -1;
+ pg_ctl 
+--------
+ OK     
+(1 row)
+-1Sq: ... <quitting>
+
+-- sees expected result corresponding to the RP
+-1S: select * from hs_rp_crash;
+ a | b                  
+---+--------------------
+ 2 | complete_before_rp 
+ 3 | complete_before_rp 
+ 4 | complete_before_rp 
+ 1 | complete_before_rp 
+ 5 | complete_before_rp 
+(5 rows)
+
+-- standby segment restarts, and still can use previous RP too
+
+-- seg0 restarts
+1: SELECT pg_ctl(datadir, 'restart', 'immediate') FROM gp_segment_configuration WHERE role='m' AND content = 0;
+ pg_ctl 
+--------
+ OK     
+(1 row)
+-1Sq: ... <quitting>
+
+-- sees expected result corresponding to the RP
+-1S: select * from hs_rp_crash;
+ a | b                  
+---+--------------------
+ 2 | complete_before_rp 
+ 3 | complete_before_rp 
+ 4 | complete_before_rp 
+ 1 | complete_before_rp 
+ 5 | complete_before_rp 
+(5 rows)
+
+--
+-- Case 2: standby coordinator/segment restart, and replay from a checkpoint
+-- that's behind the RP which they are going to use.
+-- The effect should be the same as Case 1.
+--
+
+1: truncate hs_rp_crash;
+TRUNCATE
+
+-- completed tx before RP, will be seen
+1: insert into hs_rp_crash select i,'complete_before_rp' from generate_series(1,5)i;
+INSERT 5
+-- in-progress tx on RP, won't be seen
+2: begin;
+BEGIN
+2: insert into hs_rp_crash select i,'in_progress_at_rp' from generate_series(1,5)i;
+INSERT 5
+
+-- make sure that after restart, standby replays from a point *before* the RP
+1: checkpoint;
+CHECKPOINT
+
+-- create RP, and set it at system-level (so we won't clean the snapshot up during restart)
+1: select gp_create_restore_point_and_wait('rptest_crash2', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+!\retcode gpconfig -c gp_hot_standby_snapshot_restore_point_name -v rptest_crash2;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+
+-- completed tx after RP, won't be seen
+1: insert into hs_rp_crash select i,'complete_after_rp' from generate_series(1,5)i;
+INSERT 5
+
+2: end;
+END
+2q: ... <quitting>
+
+-- standby coordinator restarts
+1: SELECT pg_ctl(datadir, 'restart', 'immediate') FROM gp_segment_configuration WHERE role='m' AND content = -1;
+ pg_ctl 
+--------
+ OK     
+(1 row)
+-1Sq: ... <quitting>
+
+-- sees expected result corresponding to the RP
+-1S: select * from hs_rp_crash;
+ a | b                  
+---+--------------------
+ 1 | complete_before_rp 
+ 2 | complete_before_rp 
+ 3 | complete_before_rp 
+ 4 | complete_before_rp 
+ 5 | complete_before_rp 
+(5 rows)
+
+-- standby segment restarts, and still can use previous RP too
+
+-- seg0 restarts
+1: SELECT pg_ctl(datadir, 'restart', 'immediate') FROM gp_segment_configuration WHERE role='m' AND content = 0;
+ pg_ctl 
+--------
+ OK     
+(1 row)
+-1Sq: ... <quitting>
+
+-- sees expected result corresponding to the RP
+-1S: select * from hs_rp_crash;
+ a | b                  
+---+--------------------
+ 5 | complete_before_rp 
+ 1 | complete_before_rp 
+ 2 | complete_before_rp 
+ 3 | complete_before_rp 
+ 4 | complete_before_rp 
+(5 rows)
+
+----------------------------------------------------------------
+-- Snapshot conflict test
+----------------------------------------------------------------
+
+1: create table hs_rp_conflict(a int);
+CREATE
+
+-- The primary inserts some rows, creates an RP, then deletes & vacuums all the rows.
+-- The standby query, using that RP, will conflict and be cancelled.
+1: insert into hs_rp_conflict select * from generate_series(1,10);
+INSERT 10
+1: select gp_create_restore_point_and_wait('rp_conflict', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp_conflict';
+SET
+1: delete from hs_rp_conflict;
+DELETE 10
+1: vacuum hs_rp_conflict;
+VACUUM
+1q: ... <quitting>
+
+-- The RP is invalidated and the snapshot deleted, the query will fail
+-1S: select count(*) from hs_rp_conflict;
+ERROR:  cannot find snapshot to use for restore point "rp_conflict"  (seg0 slice1 127.0.1.1:7005 pid=30698)
+DETAIL:  The restore point does not exist or the corresponding snapshot has been invalidated.
+HINT:  Please create a new one on primary coordinator using gp_create_restore_point.
+-1Sq: ... <quitting>
+
+-- Because the VACUUM invalidates the latest RP, it effectively also invalidated all
+-- RPs prior to that. So segments shouldn't have any snapshots left on disk.
+-- In order to run the pg_ls_dir, first set the snapshot mode to inconsistent (since all RPs/snapshots are gone).
+!\retcode gpconfig -c gp_hot_standby_snapshot_mode -v inconsistent;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+-1S: select gp_segment_id, pg_ls_dir('pg_snapshots') from gp_dist_random('gp_id');
+ gp_segment_id | pg_ls_dir 
+---------------+-----------
+(0 rows)
+-- coordinator still has it because snapshot conflict only happens on segments.
+-1S: select pg_ls_dir('pg_snapshots');
+ pg_ls_dir                                  
+--------------------------------------------
+ gp_snapshot_for_restorepoint_rp-qd-only    
+ gp_snapshot_for_restorepoint_rp-qe-only    
+ gp_snapshot_for_restorepoint_rp3           
+ gp_snapshot_for_restorepoint_rp_conflict   
+ gp_snapshot_for_restorepoint_rptest_crash1 
+ gp_snapshot_for_restorepoint_rptest_crash2 
+(6 rows)
+-1Sq: ... <quitting>
+-- restart it should clean up all snapshots on coordinator.
+!\retcode gpstop -ar;
+(exited with code 0)
+-1S: select pg_ls_dir('pg_snapshots');
+ pg_ls_dir 
+-----------
+(0 rows)
+-1Sq: ... <quitting>
+
+----------------------------------------------------------------
+-- gp_enable_gpperfmon on hot standby
+----------------------------------------------------------------
+!\retcode gpconfig -c gp_hot_standby_snapshot_mode -v restorepoint;
+(exited with code 0)
+!\retcode gpconfig -c gp_enable_gpperfmon -v on;
+(exited with code 0)
+!\retcode gpstop -ar;
+(exited with code 0)
+
+1: create table hs_rp_gpperfmon(i int);
+CREATE
+1: insert into hs_rp_gpperfmon select * from generate_series(1,5);
+INSERT 5
+1: select gp_create_restore_point_and_wait('rp_gpperfmon', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+-1S: show gp_enable_gpperfmon;
+ gp_enable_gpperfmon 
+---------------------
+ on                  
+(1 row)
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp_gpperfmon';
+SET
+-- even though the guc is turned on, queries shouldn't error out
+-1S: select * from hs_rp_gpperfmon;
+ i 
+---
+ 1 
+ 2 
+ 3 
+ 4 
+ 5 
+(5 rows)
+
+1q: ... <quitting>
+-1Sq: ... <quitting>
+!\retcode gpconfig -r gp_enable_gpperfmon;
+(exited with code 0)
+!\retcode gpconfig -c gp_hot_standby_snapshot_mode -v inconsistent;
+(exited with code 0)
+!\retcode gpstop -ar;
+(exited with code 0)
+
+!\retcode gpconfig -r default_transaction_isolation;
+(exited with code 0)
+!\retcode gpconfig -r debug_print_snapshot_dtm --skipvalidation;
+(exited with code 0)
+-- we can't simply reset gp_autostats_mode since it's default value(none) gets
+-- overwritten(on_no_stats) in the postgresql.conf sample file. So we explicitly
+-- set it to on_no_stats
+!\retcode gpconfig -c gp_autostats_mode -v on_no_stats;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)

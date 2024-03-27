@@ -219,3 +219,16 @@ SELECT gp_execution_segment() as gp_segment_id, * FROM
 gp_dist_random('pg_stat_database_conflicts')
 UNION ALL
 SELECT -1 as gp_segment_id, * from pg_stat_database_conflicts;
+
+-- Create a restore point and wait for replay of the restore point on standbys
+-- specified by `content_ids`. synchronous_commit='remote_apply' is not enough,
+-- as the act of creating a restore point does not generate a commit to wait on.
+create or replace function gp_create_restore_point_and_wait(rpname text, content_ids integer[])
+returns void as $$
+begin
+    perform gp_inject_fault('export_snapshot_completed', 'suspend', dbid) from gp_segment_configuration where content = any(content_ids) and role='m';
+    perform gp_create_restore_point(rpname);
+    perform gp_wait_until_triggered_fault('export_snapshot_completed', 1, dbid) from gp_segment_configuration where content = any(content_ids) and role='m';
+    perform gp_inject_fault('export_snapshot_completed', 'reset', dbid) from gp_segment_configuration where content = any(content_ids) and role='m';
+end;
+$$ language plpgsql;

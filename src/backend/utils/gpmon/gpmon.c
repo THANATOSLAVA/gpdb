@@ -159,9 +159,24 @@ void gpmon_record_update(int32 tmid, int32 ssid, int32 ccnt,
 
 void gpmon_gettmid(int32* tmid)
 {
-	if (QEDtxContextInfo.distributedSnapshot.distribTransactionTimeStamp > 0)
+	/*
+	 * In hot standby mode, distribTransactionTimeStamp in distributedSnapshot
+	 * may not be populated. For now, we aren't looking to support gpperfmon in
+	 * hot standby mode. So, prevent a bad memory access here and return early.
+	 * FIXME: Perhaps, we can make it so that this is never called in hot
+	 * standby mode, and the conditional below can be an assert. But that change
+	 * is complicated given the way we unconditionally invoke gpperfmon related
+	 * code in our codebase.
+	 */
+	if (gp_enable_gpperfmon && IS_HOT_STANDBY_BACKEND())
+	{
+		*tmid = 0;
+		return;
+	}
+
+	if (QEDtxContextInfo.gpSnapshotInfo.distributedSnapshot.distribTransactionTimeStamp > 0)
 		/* On QE */
-		*tmid = (int32)QEDtxContextInfo.distributedSnapshot.distribTransactionTimeStamp;
+		*tmid = (int32)QEDtxContextInfo.gpSnapshotInfo.distributedSnapshot.distribTransactionTimeStamp;
 	else
 		/* On QD */
 		*tmid = (int32)getDtxStartTime();

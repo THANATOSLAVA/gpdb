@@ -1439,6 +1439,23 @@ GetLocalOldestXmin(Relation rel, bool ignoreVacuum)
 	return result;
 }
 
+/* GPDB: provide a log header string describing the snapshot mode used in dtx context. */
+static char* gpSnapshotInfoMsgHeader(DtxContextInfo *dtxContext)
+{
+	static char msg[128];
+
+	if (dtxContext->gpSnapshotMode == GP_SNAPSHOT_MODE_DISTRIBUTED)
+		snprintf(msg, sizeof(msg), "[Distributed Snapshot #%u]",
+							dtxContext->gpSnapshotInfo.distributedSnapshot.distribSnapshotId);
+	else if (dtxContext->gpSnapshotMode == GP_SNAPSHOT_MODE_RESTOREPOINT)
+		snprintf(msg, sizeof(msg), "[Restore point snapshot %s]",
+							dtxContext->gpSnapshotInfo.rpname);
+	else
+		snprintf(msg, sizeof(msg), "[Local snapshot]");
+
+	return msg;
+}
+
 void
 updateSharedLocalSnapshot(DtxContextInfo *dtxContextInfo,
 						  DtxContext distributedTransactionContext,
@@ -1506,8 +1523,8 @@ updateSharedLocalSnapshot(DtxContextInfo *dtxContextInfo,
 		   SharedLocalSnapshotSlot->QDxid);
 
 	elogif(Debug_print_snapshot_dtm, LOG,
-		   "[Distributed Snapshot #%u] *Writer Set Shared* gxid %u, (gxid = %u, slot #%d, '%s', '%s')",
-		   QEDtxContextInfo.distributedSnapshot.distribSnapshotId,
+		   "%s *Writer Set Shared* gxid %u, (gxid = %u, slot #%d, '%s', '%s')",
+		   gpSnapshotInfoMsgHeader(&QEDtxContextInfo),
 		   SharedLocalSnapshotSlot->QDxid,
 		   getDistributedTransactionId(),
 		   SharedLocalSnapshotSlot->slotid,
@@ -1524,6 +1541,7 @@ GetDistributedSnapshotMaxCount(DtxContext distributedTransactionContext)
 	case DTX_CONTEXT_LOCAL_ONLY:
 	case DTX_CONTEXT_QD_RETRY_PHASE_2:
 	case DTX_CONTEXT_QE_FINISH_PREPARED:
+	case DTX_CONTEXT_CREATE_RP_SNAPSHOT:
 		return 0;
 
 	case DTX_CONTEXT_QD_DISTRIBUTED_CAPABLE:
@@ -1534,8 +1552,11 @@ GetDistributedSnapshotMaxCount(DtxContext distributedTransactionContext)
 	case DTX_CONTEXT_QE_AUTO_COMMIT_IMPLICIT:
 	case DTX_CONTEXT_QE_ENTRY_DB_SINGLETON:
 	case DTX_CONTEXT_QE_READER:
-		if (QEDtxContextInfo.distributedSnapshot.distribSnapshotId != 0)
-			return QEDtxContextInfo.distributedSnapshot.maxCount;
+		if (QEDtxContextInfo.gpSnapshotMode == GP_SNAPSHOT_MODE_DISTRIBUTED)
+		{
+			Assert(QEDtxContextInfo.gpSnapshotInfo.distributedSnapshot.distribSnapshotId > 0);
+			return QEDtxContextInfo.gpSnapshotInfo.distributedSnapshot.maxCount;
+		}
 		else
 			return max_prepared_xacts;		/* UNDONE: For now? */
 	
@@ -1543,7 +1564,6 @@ GetDistributedSnapshotMaxCount(DtxContext distributedTransactionContext)
 		elog(FATAL, "Unexpected segment distribute transaction context: '%s'",
 			 DtxContextToString(distributedTransactionContext));
 		break;
-	
 	default:
 		elog(FATAL, "Unrecognized DTX transaction context: %d",
 			(int) distributedTransactionContext);
@@ -1572,8 +1592,8 @@ FillInDistributedSnapshot(Snapshot snapshot, DtxContext distributedTransactionCo
 		/*
 		 * No distributed snapshot.
 		 */
-		snapshot->haveDistribSnapshot = false;
-		snapshot->distribSnapshotWithLocalMapping.ds.count = 0;
+		snapshot->gpSnapshotMode = GP_SNAPSHOT_MODE_LOCAL;
+		MemSet(&snapshot->gpSnapshotInfo.distribSnapshotWithLocalMapping.ds, 0, sizeof(snapshot->gpSnapshotInfo.distribSnapshotWithLocalMapping.ds));
 		break;
 
 	case DTX_CONTEXT_QD_DISTRIBUTED_CAPABLE:
@@ -1594,21 +1614,25 @@ FillInDistributedSnapshot(Snapshot snapshot, DtxContext distributedTransactionCo
 		 * Copy distributed snapshot from the one sent by the QD.
 		 */
 		{
-			DistributedSnapshot *ds = &QEDtxContextInfo.distributedSnapshot;
+			DistributedSnapshot *ds = &QEDtxContextInfo.gpSnapshotInfo.distributedSnapshot;
+			snapshot->gpSnapshotMode = QEDtxContextInfo.gpSnapshotMode;
 
-			if (ds->distribSnapshotId != 0)
+			if (snapshot->gpSnapshotMode == GP_SNAPSHOT_MODE_DISTRIBUTED)
 			{
-				snapshot->haveDistribSnapshot = true;
-
+				Assert(ds->distribSnapshotId > 0);
 				Assert(ds->xminAllDistributedSnapshots);
 				Assert(ds->xminAllDistributedSnapshots <= ds->xmin);
 
-				DistributedSnapshot_Copy(&snapshot->distribSnapshotWithLocalMapping.ds, ds);
+				DistributedSnapshot_Copy(&snapshot->gpSnapshotInfo.distribSnapshotWithLocalMapping.ds, ds);
+			}
+			else if (snapshot->gpSnapshotMode == GP_SNAPSHOT_MODE_RESTOREPOINT)
+			{
+				StrNCpy(snapshot->gpSnapshotInfo.rpname, QEDtxContextInfo.gpSnapshotInfo.rpname, MAXFNAMELEN);
 			}
 			else
 			{
-				snapshot->haveDistribSnapshot = false;
-				snapshot->distribSnapshotWithLocalMapping.ds.count = 0;
+				snapshot->gpSnapshotMode = GP_SNAPSHOT_MODE_LOCAL;
+				MemSet(&snapshot->gpSnapshotInfo.distribSnapshotWithLocalMapping.ds, 0, sizeof(snapshot->gpSnapshotInfo.distribSnapshotWithLocalMapping.ds));
 			}
 		}
 		break;
@@ -1616,6 +1640,10 @@ FillInDistributedSnapshot(Snapshot snapshot, DtxContext distributedTransactionCo
 	case DTX_CONTEXT_QE_PREPARED:
 		elog(FATAL, "Unexpected segment distribute transaction context: '%s'",
 			 DtxContextToString(distributedTransactionContext));
+		break;
+
+	case DTX_CONTEXT_CREATE_RP_SNAPSHOT:
+		Assert(AmStartupProcess());
 		break;
 
 	default:
@@ -1628,7 +1656,7 @@ FillInDistributedSnapshot(Snapshot snapshot, DtxContext distributedTransactionCo
 	 * Nice that we may have collected it, but turn it off...
 	 */
 	if (Debug_disable_distributed_snapshot)
-		snapshot->haveDistribSnapshot = false;
+		snapshot->gpSnapshotMode = GP_SNAPSHOT_MODE_LOCAL;
 }
 
 /*
@@ -1978,8 +2006,9 @@ GetSnapshotData(Snapshot snapshot, DtxContext distributedTransactionContext)
 	bool		suboverflowed = false;
 	volatile TransactionId replication_slot_xmin = InvalidTransactionId;
 	volatile TransactionId replication_slot_catalog_xmin = InvalidTransactionId;
-	DistributedSnapshotWithLocalMapping *dslm = &snapshot->distribSnapshotWithLocalMapping;
-	DistributedSnapshot *ds = &snapshot->distribSnapshotWithLocalMapping.ds;
+	DistributedSnapshotWithLocalMapping *dslm = &snapshot->gpSnapshotInfo.distribSnapshotWithLocalMapping;
+	/* This will only be used under GP_SNAPSHOT_MODE_DISTRIBUTED */
+	DistributedSnapshot *ds = &snapshot->gpSnapshotInfo.distribSnapshotWithLocalMapping.ds;
 
 	Assert(snapshot != NULL);
 
@@ -2037,6 +2066,7 @@ GetSnapshotData(Snapshot snapshot, DtxContext distributedTransactionContext)
 	if (ds->inProgressXidArray == NULL)
 	{
 		int maxCount = GetDistributedSnapshotMaxCount(distributedTransactionContext);
+
 		if (maxCount > 0)
 		{
 			ds->inProgressXidArray =
@@ -2115,7 +2145,7 @@ GetSnapshotData(Snapshot snapshot, DtxContext distributedTransactionContext)
 
 		elogif(Debug_print_snapshot_dtm, LOG,
 			   "[Distributed Snapshot #%u] *Start Reader Match* gxid = %u and currcid %d (%s)",
-			   QEDtxContextInfo.distributedSnapshot.distribSnapshotId,
+			   QEDtxContextInfo.gpSnapshotInfo.distributedSnapshot.distribSnapshotId,
 			   QEDtxContextInfo.distributedXid,
 			   QEDtxContextInfo.curcid,
 			   DtxContextToString(distributedTransactionContext));
@@ -2244,7 +2274,7 @@ GetSnapshotData(Snapshot snapshot, DtxContext distributedTransactionContext)
 					 */
 					elogif(Debug_print_snapshot_dtm, LOG,
 						   "[Distributed Snapshot #%u] *No Match* gxid %u = %u and currcid %d (%s)",
-						   QEDtxContextInfo.distributedSnapshot.distribSnapshotId,
+						   QEDtxContextInfo.gpSnapshotInfo.distributedSnapshot.distribSnapshotId,
 						   QEDtxContextInfo.distributedXid,
 						   SharedLocalSnapshotSlot->QDxid,
 						   QEDtxContextInfo.curcid,
@@ -2339,17 +2369,15 @@ GetSnapshotData(Snapshot snapshot, DtxContext distributedTransactionContext)
 	 */
 	if (!IS_HOT_STANDBY_QD() && distributedTransactionContext == DTX_CONTEXT_QD_DISTRIBUTED_CAPABLE)
 	{
-		snapshot->haveDistribSnapshot = CreateDistributedSnapshot(
-			ds,
-			distributedTransactionContext);
+		CreateDistributedSnapshot(ds, distributedTransactionContext);
+		snapshot->gpSnapshotMode = GP_SNAPSHOT_MODE_DISTRIBUTED;
 
 		elogif(Debug_print_full_dtm, LOG,
-			   "Got distributed snapshot from DistributedSnapshotWithLocalXids_Create = %s",
-			   (snapshot->haveDistribSnapshot ? "true" : "false"));
+				"Got distributed snapshot from CreateDistributedSnapshot");
 
 		/* Nice that we may have collected it, but turn it off... */
 		if (Debug_disable_distributed_snapshot)
-			snapshot->haveDistribSnapshot = false;
+			snapshot->gpSnapshotMode = GP_SNAPSHOT_MODE_LOCAL;
 	}
 
 	snapshot->takenDuringRecovery = RecoveryInProgress();
@@ -2534,7 +2562,7 @@ GetSnapshotData(Snapshot snapshot, DtxContext distributedTransactionContext)
 		 * In computing RecentGlobalXmin, also take distributed snapshots into
 		 * account.
 		 */
-		if (snapshot->haveDistribSnapshot)
+		if (snapshot->gpSnapshotMode == GP_SNAPSHOT_MODE_DISTRIBUTED)
 		{
 			globalxmin =
 				DistributedLog_AdvanceOldestXmin(globalxmin,
@@ -2593,7 +2621,7 @@ GetSnapshotData(Snapshot snapshot, DtxContext distributedTransactionContext)
 	 * DisribToLocalXact sorted lists.
 	 */
 	if (Gp_role == GP_ROLE_DISPATCH &&
-		snapshot->haveDistribSnapshot &&
+		snapshot->gpSnapshotMode == GP_SNAPSHOT_MODE_DISTRIBUTED &&
 		ds->count > 1)
 		qsort(ds->inProgressXidArray, ds->count,
 			  sizeof(DistributedTransactionId), DistributedSnapshotMappedEntry_Compare);
@@ -3158,8 +3186,8 @@ UpdateSerializableCommandId(CommandId curcid)
 		if (SharedLocalSnapshotSlot->QDxid != QEDtxContextInfo.distributedXid)
 		{
 			elogif(Debug_print_snapshot_dtm, LOG,
-				   "[Distributed Snapshot #%u] *Can't Update Serializable Command Id* QDxid = %u (gxid = %u, '%s')",
-				   QEDtxContextInfo.distributedSnapshot.distribSnapshotId,
+				   "%s *Can't Update Serializable Command Id* QDxid = %u (gxid = %u, '%s')",
+				   gpSnapshotInfoMsgHeader(&QEDtxContextInfo),
 				   SharedLocalSnapshotSlot->QDxid,
 				   getDistributedTransactionId(),
 				   DtxContextToString(DistributedTransactionContext));
@@ -3168,8 +3196,8 @@ UpdateSerializableCommandId(CommandId curcid)
 		}
 
 		elogif(Debug_print_snapshot_dtm, LOG,
-			   "[Distributed Snapshot #%u] *Update Serializable Command Id* segment currcid = %d, TransactionSnapshot currcid = %d, Shared currcid = %d (gxid = %u, '%s')",
-			   QEDtxContextInfo.distributedSnapshot.distribSnapshotId,
+			   "%s *Update Serializable Command Id* segment currcid = %d, TransactionSnapshot currcid = %d, Shared currcid = %d (gxid = %u, '%s')",
+			   gpSnapshotInfoMsgHeader(&QEDtxContextInfo),
 			   QEDtxContextInfo.curcid,
 			   curcid,
 			   SharedLocalSnapshotSlot->snapshot.curcid,

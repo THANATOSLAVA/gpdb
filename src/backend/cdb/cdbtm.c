@@ -1781,13 +1781,13 @@ setupQEDtxContext(DtxContextInfo *dtxContextInfo)
 	/*
 	 * DTX Context Info (even when empty) only comes in QE requests.
 	 */
-	distributedSnapshot = &dtxContextInfo->distributedSnapshot;
+	distributedSnapshot = &dtxContextInfo->gpSnapshotInfo.distributedSnapshot;
 	txnOptions = dtxContextInfo->distributedTxnOptions;
 
 	needDtx = isMppTxOptions_NeedDtx(txnOptions);
 	explicitBegin = isMppTxOptions_ExplicitBegin(txnOptions);
 
-	haveDistributedSnapshot = dtxContextInfo->haveDistributedSnapshot;
+	haveDistributedSnapshot = dtxContextInfo->gpSnapshotMode == GP_SNAPSHOT_MODE_DISTRIBUTED;
 	isSharedLocalSnapshotSlotPresent = (SharedLocalSnapshotSlot != NULL);
 
 	if (Debug_print_full_dtm)
@@ -2014,7 +2014,7 @@ setupQEDtxContext(DtxContextInfo *dtxContextInfo)
 	{
 		elogif(Debug_print_snapshot_dtm, LOG,
 			   "[Distributed Snapshot #%u] *Set QE* currcid = %d (gxid = %u, '%s')",
-			   dtxContextInfo->distributedSnapshot.distribSnapshotId,
+			   dtxContextInfo->gpSnapshotInfo.distributedSnapshot.distribSnapshotId,
 			   dtxContextInfo->curcid,
 			   getDistributedTransactionId(),
 			   DtxContextToString(DistributedTransactionContext));

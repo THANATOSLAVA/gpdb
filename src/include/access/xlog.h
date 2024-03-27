@@ -21,6 +21,7 @@
 #include "lib/stringinfo.h"
 #include "storage/buf.h"
 #include "storage/fd.h"
+#include "utils/hsearch.h" /* HTAB */
 #include "utils/pg_crc.h"
 #include "utils/relcache.h"
 #include "cdb/cdbpublic.h"
@@ -213,6 +214,24 @@ typedef enum WalLevel
 	WAL_LEVEL_LOGICAL
 } WalLevel;
 extern int	wal_level;
+
+/*
+ * Entry struct of the RestorePointSnapshotHash.
+ * Used for restore point snapshot mode on hot standby.
+ */
+typedef struct RestorePointHashInfoData
+{
+	char rpname[MAXFNAMELEN];
+	TransactionId xmin; /* for fast conflict check */
+} RestorePointHashInfoData;
+
+typedef RestorePointHashInfoData *RestorePointInfo;
+
+extern HTAB *RestorePointSnapshotHash;
+extern void InitRestorePointSnapshotHash(void);
+extern Size RestorePointSnapshotHashSize(void);
+
+extern MemoryContext RpSnapshotMemoryContext;
 
 #define XLogArchivingActive()	(XLogArchiveMode && wal_level >= WAL_LEVEL_ARCHIVE)
 #define XLogArchiveCommandSet() (XLogArchiveCommand[0] != '\0')

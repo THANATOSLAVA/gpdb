@@ -144,7 +144,8 @@ extern PGDLLIMPORT LWLockPadded *MainLWLockArray;
 #define TwophaseCommitLock			(&MainLWLockArray[PG_NUM_INDIVIDUAL_LWLOCKS + 12].lock)
 #define ParallelCursorEndpointLock	(&MainLWLockArray[PG_NUM_INDIVIDUAL_LWLOCKS + 13].lock)
 #define CommittedGxidArrayLock		(&MainLWLockArray[PG_NUM_INDIVIDUAL_LWLOCKS + 14].lock)
-#define GP_NUM_INDIVIDUAL_LWLOCKS		14
+#define RestorePointSnapshotHashLock (&MainLWLockArray[PG_NUM_INDIVIDUAL_LWLOCKS + 15].lock)
+#define GP_NUM_INDIVIDUAL_LWLOCKS		15
 
 /*
  * It would probably be better to allocate separate LWLock tranches

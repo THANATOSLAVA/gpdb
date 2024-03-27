@@ -1545,7 +1545,7 @@ XidInMVCCSnapshot(TransactionId xid, Snapshot snapshot,
 	 * In the QD, the distributed transactions become visible at the same time
 	 * as the corresponding local ones, so we can rely on the local XIDs.
 	 */
-	if (snapshot->haveDistribSnapshot && !distributedSnapshotIgnore &&
+	if (snapshot->gpSnapshotMode == GP_SNAPSHOT_MODE_DISTRIBUTED && !distributedSnapshotIgnore &&
 		!IS_QUERY_DISPATCHER())
 	{
 		DistributedSnapshotCommitted	distributedSnapshotCommitted;
@@ -1557,7 +1557,7 @@ XidInMVCCSnapshot(TransactionId xid, Snapshot snapshot,
 		 */
 		distributedSnapshotCommitted =
 			DistributedSnapshotWithLocalMapping_CommittedTest(
-				&snapshot->distribSnapshotWithLocalMapping,
+				&snapshot->gpSnapshotInfo.distribSnapshotWithLocalMapping,
 				xid, false);
 
 		switch (distributedSnapshotCommitted)

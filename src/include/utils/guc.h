@@ -589,6 +589,15 @@ extern char  *gp_auth_time_override_str;
 
 extern char  *gp_default_storage_options;
 
+/* Hot standby snapshot mode related settings */
+typedef enum {
+	HS_SNAPSHOT_INCONSISTENT = 0,
+	HS_SNAPSHOT_RESTOREPOINT = 1,
+} HotStandbySnapshotMode;
+extern int gp_hot_standby_snapshot_mode;
+extern char *gp_hot_standby_snapshot_restore_point_name;
+extern int gp_max_restore_point_snapshots;
+
 /* copy GUC */
 extern bool gp_enable_segment_copy_checking;
 
