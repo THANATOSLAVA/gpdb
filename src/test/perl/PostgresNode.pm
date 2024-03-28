@@ -815,24 +815,38 @@ sub restart
 
 =item $node->promote()
 
-Wrapper for pg_ctl promote
+Wrapper for pg_ctl promote that waits for the promotion to be successful
 
 =cut
 
 sub promote
 {
-	my ($self)  = @_;
-	my $port    = $self->port;
-	my $pgdata  = $self->data_dir;
-	my $logfile = $self->logfile;
-	my $name    = $self->name;
-	print "### Promoting node \"$name\"\n";
-	TestLib::system_or_bail('pg_ctl', '-D', $pgdata, '-l', $logfile,
-							'promote');
+    my ($self) = @_;
+	$self->promote_no_wait;
+
 	# GPDB: In 6X_STABLE, pg_ctl promote does not wait until promotion is finished
 	# so we need to manually check in a loop.
 	$self->poll_query_until('postgres', "SELECT NOT pg_is_in_recovery()")
 		or die "Timed out while waiting for standby to promote";
+}
+
+=pod
+
+=item $node->promote_no_wait()
+
+Wrapper for pg_ctl promote but does not wait for promotion to happen
+
+=cut
+
+sub promote_no_wait
+{
+    my ($self)  = @_;
+    my $pgdata  = $self->data_dir;
+    my $logfile = $self->logfile;
+    my $name    = $self->name;
+    print "### Promoting node \"$name\"\n";
+    TestLib::system_or_bail('pg_ctl', '-D', $pgdata, '-l', $logfile,
+        'promote');
 }
 
 # Internal routine to enable streaming replication on a standby node.
