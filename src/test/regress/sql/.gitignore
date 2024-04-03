@@ -52,4 +52,5 @@ createdb.sql
 /autovacuum-template0-segment.sql
 /default_tablespace.sql
 /gp_dispatch_keepalives.sql
+/gp_segment_configuration_file.sql
 /external_table_persistent_error_log.sql

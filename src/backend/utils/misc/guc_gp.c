@@ -5183,6 +5183,16 @@ struct config_string ConfigureNamesString_gp[] =
 		GP_VERSION,
 		NULL, NULL, NULL
 	},
+	{
+		{"gp_segment_configuration_file", PGC_SIGHUP, DEVELOPER_OPTIONS,
+			gettext_noop("Load gp_segment_configuration from a specified file instead of using the catalog."),
+			NULL,
+			GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE | GUC_SUPERUSER_ONLY
+		},
+		&gpSegmentConfigurationFile,
+		"",
+		NULL, NULL, NULL
+	},
 
 	{
 		{"gp_hot_standby_snapshot_restore_point_name", PGC_SUSET, CUSTOM_OPTIONS,

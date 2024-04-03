@@ -261,6 +261,7 @@
 		"gp_retrieve_conn",
 		"gp_role",
 		"gp_safefswritesize",
+		"gp_segment_configuration_file",
 		"gp_segment_connect_timeout",
 		"gp_segments_for_planner",
 		"gp_segworker_relative_priority",
