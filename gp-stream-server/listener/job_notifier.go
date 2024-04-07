@@ -34,6 +34,8 @@ func (n *Notifier) handle(e event.StatusEvent) error {
 			case <-value.(chan struct{}):
 				return
 			case ch <- e:
+			default:
+				gpss.Glogger.Warnf("Job %s fails to send a status event. Job id is %v. Current status code is %v.", e.JobName, e.JobID, e.To)
 			}
 		}()
 		return true
@@ -43,7 +45,7 @@ func (n *Notifier) handle(e event.StatusEvent) error {
 
 // Fork returns a listen channel
 func (n *Notifier) Fork() chan event.StatusEvent {
-	dataCh := make(chan event.StatusEvent)
+	dataCh := make(chan event.StatusEvent, 256)
 	stopCh := make(chan struct{})
 	n.forkers.Store(dataCh, stopCh)
 	return dataCh
