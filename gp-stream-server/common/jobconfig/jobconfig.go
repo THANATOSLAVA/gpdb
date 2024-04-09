@@ -2,7 +2,7 @@ package jobconfig
 
 import (
 	"errors"
-	"io/ioutil"
+	"os"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
@@ -177,7 +177,7 @@ func (detector ConfigDetectorForV1AndV2) validate() error {
 // ParseConfig reads config file then parse and validate the config.
 func ParseConfig(configFile string) (jc *JobConfig, err error) {
 	defer func() { err = util.ErrWrapf(err, msgParseConfigFailToReadFile+": \"%s\"", configFile) }()
-	data, err := ioutil.ReadFile(configFile)
+	data, err := os.ReadFile(configFile)
 	if err != nil {
 		return
 	}

@@ -1,7 +1,7 @@
 package kafkaconfig
 
 import (
-	"io/ioutil"
+	"io"
 	"os"
 	"path"
 
@@ -15,7 +15,7 @@ import (
 
 func readConfig(configFile string) []byte {
 	fullpath := path.Join("config", configFile)
-	data, err := ioutil.ReadFile(fullpath)
+	data, err := os.ReadFile(fullpath)
 	if err != nil {
 		Fail(err.Error())
 	}
@@ -165,7 +165,7 @@ var _ = Describe("config test", func() {
 		_, err := ParseConfig(data)
 		Expect(err).To(BeNil())
 		w.Close()
-		out, _ := ioutil.ReadAll(r)
+		out, _ := io.ReadAll(r)
 		logger.SetOutput(logOut)
 		Expect(string(out)).To(ContainSubstring(warningConfigV1Deprecated))
 	})

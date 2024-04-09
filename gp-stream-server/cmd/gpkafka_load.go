@@ -10,7 +10,6 @@ import (
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
-	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/controller"
@@ -119,15 +118,6 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 			os.Exit(jobError)
 		}
 	},
-}
-
-func parseJobConfig(filename string) (jconf *jobconfig.JobConfig, err error) {
-	jconf, err = parse.OmniParseFileToJobConfig(filename, properties)
-	if nil != err {
-		return
-	}
-	err = jconf.Validate()
-	return
 }
 
 // parseServerConfig parses flags to common config which can be used to initialize the gpfdist server

@@ -7,12 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	gpss "github.com/pivotal/gp-stream-server"
-	"google.golang.org/grpc/credentials/insecure"
-	"io/ioutil"
+	"os"
 	"path"
 	"path/filepath"
 	"time"
+
+	gpss "github.com/pivotal/gp-stream-server"
+	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"google.golang.org/grpc"
@@ -211,7 +212,7 @@ func (c *Config) validate() error {
 
 func GetConfig(file string) (*Config, error) {
 	c := &Config{}
-	content, err := ioutil.ReadFile(file)
+	content, err := os.ReadFile(file)
 	if err != nil {
 		return nil, err
 	}
@@ -244,7 +245,7 @@ func NewClient(c *Config, auth *Authentication) (api.GpssClient, error) {
 			gpss.Glogger.Error(fmt.Sprintf("could not load client TLS keys: %v", err.Error()))
 		}
 		certPool := x509.NewCertPool()
-		ca, err := ioutil.ReadFile(caF)
+		ca, err := os.ReadFile(caF)
 		if err != nil {
 			gpss.Glogger.Error(fmt.Sprintf("could not read client ca file: %v", err.Error()))
 		}

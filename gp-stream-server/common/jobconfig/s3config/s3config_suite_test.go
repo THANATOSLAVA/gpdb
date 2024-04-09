@@ -1,7 +1,7 @@
 package s3config_test
 
 import (
-	"io/ioutil"
+	"os"
 	"path"
 	"testing"
 
@@ -19,7 +19,7 @@ func TestS3config(t *testing.T) {
 
 func readTestConfig(configFile string) []byte {
 	fullpath := path.Join("v3config", configFile)
-	data, err := ioutil.ReadFile(fullpath)
+	data, err := os.ReadFile(fullpath)
 	if err != nil {
 		Fail(err.Error())
 	}

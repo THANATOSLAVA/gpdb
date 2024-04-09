@@ -2,7 +2,7 @@ package rabbitmqconfig
 
 import (
 	"fmt"
-	"io/ioutil"
+	"os"
 	"path"
 	"strings"
 
@@ -15,7 +15,7 @@ import (
 
 func readConfig(configFile string) []byte {
 	fullpath := path.Join("config", configFile)
-	data, err := ioutil.ReadFile(fullpath)
+	data, err := os.ReadFile(fullpath)
 	if err != nil {
 		Fail(err.Error())
 	}

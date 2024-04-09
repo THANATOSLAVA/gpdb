@@ -3,7 +3,6 @@ package pgbouncer_test
 import (
 	"context"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"os/exec"
 	"os/user"
@@ -107,7 +106,7 @@ KAFKA:
 			testutil.AssertQueryRuns(testdb, q)
 			configFile := fmt.Sprintf(configTemplate, broker, topic, i)
 			filename := fmt.Sprintf("/tmp/job%d.yml", i)
-			err = ioutil.WriteFile(filename, []byte(configFile), 0644)
+			err = os.WriteFile(filename, []byte(configFile), 0644)
 			Expect(err).To(BeNil())
 
 			flags := testutil.WithArgument(testutil.EmptyFlag(), filename)
@@ -226,7 +225,7 @@ KAFKA:
 			testutil.AssertQueryRuns(testdb, q)
 			configFile := fmt.Sprintf(configTemplate, broker, topic, i)
 			filename := fmt.Sprintf("/tmp/job%d.yml", i)
-			err = ioutil.WriteFile(filename, []byte(configFile), 0644)
+			err = os.WriteFile(filename, []byte(configFile), 0644)
 			Expect(err).To(BeNil())
 
 			flags := testutil.WithArgument(testutil.EmptyFlag(), filename)

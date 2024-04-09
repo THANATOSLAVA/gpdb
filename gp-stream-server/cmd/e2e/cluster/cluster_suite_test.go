@@ -159,7 +159,7 @@ func (instance *ClusterInstance) Stop() (err error) {
 		if err = cmd.Process.Signal(syscall.SIGTERM); err != nil {
 			return err
 		}
-		cmd.Process.Wait()
+		_, _ = cmd.Process.Wait()
 		instance.cmd = nil
 	}
 	instance.running = false
@@ -210,7 +210,7 @@ func (instance *ClusterInstance) generateConfigFile() error {
 // startCluster starts a gpss cluster with #instanceCount instances
 func StartCluster(instanceCount int) (err error) {
 	log.Printf("start cluster with %d instances", instanceCount)
-	_instances = make([]*ClusterInstance, instanceCount, instanceCount)
+	_instances = make([]*ClusterInstance, instanceCount)
 	for i := 0; i < instanceCount; i++ {
 		_instances[i] = NewClusterInstance(i)
 		if err = _instances[i].Start(); err != nil {
@@ -270,7 +270,7 @@ func stopEtcd() {
 		etcdCtxCancel()
 	}
 	if etcdCmd != nil {
-		etcdCmd.Wait()
+		_ = etcdCmd.Wait()
 	}
 }
 

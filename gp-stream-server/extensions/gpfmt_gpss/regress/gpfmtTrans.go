@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"path/filepath"
 )
@@ -30,7 +29,7 @@ var old_magic = []byte{'A', 'N', 'I', 'B'}
 var new_magic = []byte{'I', 'B'}
 
 func transJsonFile(fileName string) {
-	fileData, err := ioutil.ReadFile(fileName)
+	fileData, err := os.ReadFile(fileName)
 	check(err)
 	len := len(fileData)
 	for i := 0; i < len-8; {

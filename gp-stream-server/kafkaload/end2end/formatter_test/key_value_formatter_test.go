@@ -3,8 +3,8 @@ package end2end
 import (
 	"bytes"
 	"fmt"
-	"io/ioutil"
 	"math/rand"
+	"os"
 	"regexp"
 
 	"github.com/elodina/go-avro"
@@ -21,7 +21,7 @@ func genRandomString() string {
 }
 
 func genAvroWithSchamaPath(schemaStr string, data []interface{}) ([]*bytes.Buffer, string) {
-	file, err := ioutil.TempFile("", "*.asc")
+	file, err := os.CreateTemp("", "*.asc")
 	Expect(err).To(Succeed())
 	_, err = file.Write([]byte(schemaStr))
 	Expect(err).To(Succeed())

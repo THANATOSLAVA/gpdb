@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"os"
 	"os/exec"
 	"path"
@@ -76,7 +75,7 @@ func convertConfigForHighLevel(configFile string) (tmpConfigFile string, err err
 	if nil != err {
 		return
 	}
-	err = ioutil.WriteFile(tmpConfigFile, newContent, 0644)
+	err = os.WriteFile(tmpConfigFile, newContent, 0644)
 	return
 }
 
@@ -89,8 +88,8 @@ func RecreateDatabase() {
 }
 
 func queryActivity() string {
-	sqls := fmt.Sprintf("SELECT * from pg_stat_activity")
-	cmd := exec.Command("psql", "-h", "127.0.0.1", "-U", "gpadmin", "testdb", "-c", fmt.Sprintf("%s", sqls))
+	sqls := "SELECT * from pg_stat_activity"
+	cmd := exec.Command("psql", "-h", "127.0.0.1", "-U", "gpadmin", "testdb", "-c", sqls)
 	rows, err := cmd.CombinedOutput()
 	if err != nil {
 		return err.Error()
@@ -218,7 +217,7 @@ func NewGpssConfig(reuse bool) *common.Config {
 // ReplaceAndCreateNewFile replaces the string in the given file and saves to a new file in the temporary directory,
 // then returns the new file path.
 func ReplaceAndCreateNewFile(baseFilePath string, old string, new string) (string, error) {
-	input, err := ioutil.ReadFile(baseFilePath)
+	input, err := os.ReadFile(baseFilePath)
 	if err != nil {
 		return "", err
 	}
@@ -230,7 +229,7 @@ func ReplaceAndCreateNewFile(baseFilePath string, old string, new string) (strin
 	}
 	output := strings.Join(lines, "\n")
 	var f *os.File
-	f, err = ioutil.TempFile("", fmt.Sprintf("*%s", path.Ext(baseFilePath)))
+	f, err = os.CreateTemp("", fmt.Sprintf("*%s", path.Ext(baseFilePath)))
 	if err != nil {
 		return "", err
 	}
@@ -238,7 +237,7 @@ func ReplaceAndCreateNewFile(baseFilePath string, old string, new string) (strin
 	if err != nil {
 		return "", err
 	}
-	err = ioutil.WriteFile(f.Name(), []byte(output), 0644)
+	err = os.WriteFile(f.Name(), []byte(output), 0644)
 	if err != nil {
 		return "", err
 	}
@@ -383,7 +382,7 @@ func DetectSystemDistroName() SystemDistroName {
 		distroName = detectCentOSDistroName()
 	}
 	if FileExists(OSReleaseFile) {
-		content, err := ioutil.ReadFile(OSReleaseFile)
+		content, err := os.ReadFile(OSReleaseFile)
 		if err != nil {
 			return SystemDistroNameUnknown
 		}
@@ -403,7 +402,7 @@ func DetectSystemDistroName() SystemDistroName {
 
 // detectCentOSDistroName returns centos distro name
 func detectCentOSDistroName() SystemDistroName {
-	s, err := ioutil.ReadFile(RedHatReleaseFile)
+	s, err := os.ReadFile(RedHatReleaseFile)
 	if err != nil {
 		return SystemDistroNameUnknown
 	}
@@ -453,7 +452,7 @@ func SupportLDAP() bool {
 
 func Utf8ToGbk(s []byte) (string, error) {
 	reader := transform.NewReader(bytes.NewReader(s), simplifiedchinese.GBK.NewEncoder())
-	d, e := ioutil.ReadAll(reader)
+	d, e := io.ReadAll(reader)
 	if e != nil {
 		return "", e
 	}
@@ -495,8 +494,8 @@ func SameFileIgnoreLineOrder(file1, file2 string, sameLine func(string, string) 
 	if len(linesOfFile1) != len(linesOfFile2) {
 		return false, nil
 	}
-	sort.Sort(sort.StringSlice(linesOfFile1))
-	sort.Sort(sort.StringSlice(linesOfFile2))
+	sort.Strings(linesOfFile1)
+	sort.Strings(linesOfFile2)
 
 	for i := 0; i < len(linesOfFile1); i++ {
 		same, err := sameLine(linesOfFile1[i], linesOfFile2[i])

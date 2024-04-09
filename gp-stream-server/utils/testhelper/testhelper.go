@@ -8,7 +8,6 @@ import (
 	"database/sql"
 	"encoding/pem"
 	"fmt"
-	"io/ioutil"
 	"math/big"
 	"net"
 	"os"
@@ -97,7 +96,7 @@ func GenerateKeyPair(certfile, keyfile string) error {
 		return err
 	}
 	pemdata := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: data})
-	err = ioutil.WriteFile(certfile, pemdata, 0666)
+	err = os.WriteFile(certfile, pemdata, 0666)
 	if err != nil {
 		return err
 	}
@@ -106,5 +105,5 @@ func GenerateKeyPair(certfile, keyfile string) error {
 		return err
 	}
 	pemdata = pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: privBytes})
-	return ioutil.WriteFile(keyfile, pemdata, 0666)
+	return os.WriteFile(keyfile, pemdata, 0666)
 }

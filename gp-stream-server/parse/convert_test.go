@@ -3,7 +3,7 @@ package parse
 import (
 	"bytes"
 	"flag"
-	"io/ioutil"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -57,12 +57,12 @@ func runConvertTest(t *testing.T, filename string) {
 	//fmt.Printf("run case %s\n", filename)
 	in := filepath.Join("./testdata", filename+".yaml")
 	expectedFile := filepath.Join("./testdata", filename+".golden")
-	content, err := ioutil.ReadFile(in)
+	content, err := os.ReadFile(in)
 	if nil != err {
 		t.Errorf("case: %v failed, err: %v", filename, err)
 		return
 	}
-	expected, err := ioutil.ReadFile(expectedFile)
+	expected, err := os.ReadFile(expectedFile)
 	if nil != err {
 		t.Errorf("case: %v failed, err: %v", filename, err)
 		return
@@ -74,12 +74,12 @@ func runConvertTest(t *testing.T, filename string) {
 	}
 	if !bytes.Equal(expected, got) {
 		if *update {
-			if err := ioutil.WriteFile(expectedFile, got, 0644); err != nil {
+			if err := os.WriteFile(expectedFile, got, 0644); err != nil {
 				return
 			}
 		}
 		t.Errorf("(ConfigConvert got: %s.got) != want: %[1]s\n", expectedFile)
-		if err := ioutil.WriteFile(expectedFile+".got", got, 0644); err != nil {
+		if err := os.WriteFile(expectedFile+".got", got, 0644); err != nil {
 			t.Error(err)
 		}
 	}

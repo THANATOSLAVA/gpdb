@@ -79,8 +79,7 @@ func SetupCreateKafkaTopic(config *kafkaconfig.ForeignSourceJobConfig) {
 // Setup setup the evn for end2end tests. It's an intermediate function and should be replaced with cmd/e2e/testutil.
 func SetUp() {
 	SetupLogAndUserAndDBAndKillGpss()
-	var configFile string
-	configFile = GetConfigPath("simple_correct.yml")
+	var configFile = GetConfigPath("simple_correct.yml")
 	config := ParseConfigForTest(configFile)
 	SetupDBconn(config)
 	SetupCreateKafkaTopic(config)

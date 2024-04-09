@@ -2,7 +2,6 @@ package csv
 
 import (
 	"bufio"
-	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -70,7 +69,7 @@ func (w *Writer) Write(records []interface{}) error {
 		}
 		field, ok := record.(string)
 		if !ok {
-			return errors.New(fmt.Sprintf("record must be nil or string,illegal type:%T,illegal value:%v", record, record))
+			return fmt.Errorf("record must be nil or string, illegal type:%T, illegal value:%v", record, record)
 		}
 
 		// If we don't have to have a quoted field then just

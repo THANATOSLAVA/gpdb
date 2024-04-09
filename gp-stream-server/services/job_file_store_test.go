@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"io/ioutil"
 	"os"
 	"path"
 	"testing"
@@ -12,7 +11,7 @@ import (
 )
 
 func TestNewJobFileStore(t *testing.T) {
-	dir, err := ioutil.TempDir(os.TempDir(), "job_file_store_test")
+	dir, err := os.MkdirTemp(os.TempDir(), "job_file_store_test")
 	assert.NoError(t, err)
 	l := createLogger(t)
 	jobStore, err := NewJobFileStore(dir, l)
@@ -32,7 +31,7 @@ func TestNewJobFileStore(t *testing.T) {
 	assert.NotNil(t, jobStore)
 
 	// Should fail to create job file store on a invalid directory
-	tmpFile, err := ioutil.TempFile(os.TempDir(), "invalid_dir")
+	tmpFile, err := os.CreateTemp(os.TempDir(), "invalid_dir")
 	assert.NoError(t, err)
 	defer func() { _ = tmpFile.Close() }()
 	store, err := NewJobFileStore(tmpFile.Name(), l)
@@ -214,7 +213,7 @@ func TestPseudoJobStore(t *testing.T) {
 }
 
 func createTestFileStore(t *testing.T) *JobFileStore {
-	dir, err := ioutil.TempDir(os.TempDir(), "job_file_store_test")
+	dir, err := os.MkdirTemp(os.TempDir(), "job_file_store_test")
 	assert.NoError(t, err)
 	jobStore, err := NewJobFileStore(dir, createLogger(t))
 	assert.NoError(t, err)

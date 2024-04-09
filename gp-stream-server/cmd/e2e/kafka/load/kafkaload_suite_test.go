@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"os/exec"
 	"path"
@@ -108,7 +107,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			testutil.WriteToTopicInTransaction(messages, brokers, "test1", 0, true)
 
 			configFile := testutil.GetTestDataPath("simple_correct.yml")
-			configData, err := ioutil.ReadFile(configFile)
+			configData, err := os.ReadFile(configFile)
 			Expect(err).To(BeNil())
 			jc, err := parse.OmniParseToJobConfig(configData)
 			Expect(err).To(BeNil())
@@ -295,7 +294,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			_ = testdb.Select(&result, "SELECT count(*) from tbl_1_column_text;")
 			Expect(result[0]).To(Equal(numLines * 3))
 
-			configData, err := ioutil.ReadFile(configFile)
+			configData, err := os.ReadFile(configFile)
 			Expect(err).To(BeNil())
 			jc, err := parse.OmniParseToJobConfig(configData)
 			Expect(err).To(BeNil())
@@ -2616,7 +2615,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			_, err = testutil.RunCliStart(cliCtx, flags)
 			Expect(err).To(BeNil())
 			// wait job finished and all connections are released, in case to pass the connection leak detection
-			testutil.WaitJob(cliCtx, jobID1)
+			_, _ = testutil.WaitJob(cliCtx, jobID1)
 		})
 		It("load kafka data without skip-explain", func() {
 			configFile := testutil.GetTestDataPath("end2end_kafka_error_config.yml")
@@ -2638,7 +2637,7 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 			got, _ := testutil.RunCliStart(cliCtx, flags)
 			Expect(string(got)).To(ContainSubstring(`start job: WithoutSkipExplainJob failed, reason: ForeignSourceKafka job failed to prepare: pq: type "ind" does not exist`))
 			// wait job finished and all connections are released, in case to pass the connection leak detection
-			testutil.WaitJob(cliCtx, jobID2)
+			_, _ = testutil.WaitJob(cliCtx, jobID2)
 		})
 	})
 

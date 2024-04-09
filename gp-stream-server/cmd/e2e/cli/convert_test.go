@@ -2,7 +2,7 @@ package cli_test
 
 import (
 	"context"
-	"io/ioutil"
+	"os"
 	"time"
 
 	. "github.com/onsi/ginkgo"
@@ -26,7 +26,7 @@ var _ = Describe("gpsscli convert tests", func() {
 		flag = tutil.WithArgument(flag, filename)
 		got, err := tutil.RunCliConvert(eachCtx, flag)
 		Expect(err).To(BeNil())
-		expected, _ := ioutil.ReadFile(golden)
+		expected, _ := os.ReadFile(golden)
 		Expect(string(got)).To(ContainSubstring(string(expected)))
 		eachCanl()
 	},

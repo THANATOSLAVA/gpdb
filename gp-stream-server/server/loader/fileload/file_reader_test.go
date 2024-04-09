@@ -3,7 +3,7 @@ package fileload
 import (
 	"context"
 	"io"
-	"io/ioutil"
+	"os"
 	"testing"
 
 	"github.com/golang/mock/gomock"
@@ -52,7 +52,7 @@ func TestStartCloseFreader(t *testing.T) {
 	pf := mock.NewMockPutFlow(ctrl)
 	fr := newFileReader(t, pf, false)
 	filename := "/tmp/data.csv"
-	err := ioutil.WriteFile(filename, []byte("test"), 0644)
+	err := os.WriteFile(filename, []byte("test"), 0644)
 	assert.NoError(t, err)
 
 	for _, c := range cases {
@@ -74,7 +74,7 @@ func TestStartCloseFreader(t *testing.T) {
 
 func newFileReader(t *testing.T, pf flow.PutFlow, isFile bool) *FileReader {
 	filename := "/tmp/gen.dat"
-	err := ioutil.WriteFile(filename, []byte("test"), 0644)
+	err := os.WriteFile(filename, []byte("test"), 0644)
 	assert.NoError(t, err)
 
 	cf, err := shared.NewCustomSourceDataFormat(nil, "test", `a="1"`)

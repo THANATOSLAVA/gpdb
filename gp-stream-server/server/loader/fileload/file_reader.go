@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"os"
 	"os/exec"
 	"sync"
@@ -82,7 +81,7 @@ func (fr *FileReader) Close() {
 }
 
 func (fr *FileReader) ioworkerDefault(ctx context.Context, rd io.Reader, filename string) error {
-	data, err := ioutil.ReadAll(rd)
+	data, err := io.ReadAll(rd)
 	if err != nil {
 		return err
 	}

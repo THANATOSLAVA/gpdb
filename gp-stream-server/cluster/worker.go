@@ -61,7 +61,9 @@ func (worker *Worker) Serve(instance *Instance, port int32) error {
 	if listener, err = net.Listen(protocol, fmt.Sprintf(":%v", port)); err != nil {
 		return err
 	}
-	go worker.server.Serve(listener)
+	go func() {
+		_ = worker.server.Serve(listener)
+	}()
 	gpss.AddShutdownHook(func() {
 		worker.Close()
 	})
@@ -177,7 +179,7 @@ func (worker *Worker) RemoveWorkerJob(ctx context.Context, request *api.RemoveWo
 	log.Infof("stop and remove job from local job manager, job:%s", request.JobId)
 	worker.removeJobLeaseSession(request.JobId)
 	// if job is already finished, this may return an error, but we don't care about this
-	worker.local.Stop(ctx, request.JobId)
+	_, _ = worker.local.Stop(ctx, request.JobId)
 	if _, err = worker.local.Delete(ctx, request.JobId); err != nil {
 		return
 	}

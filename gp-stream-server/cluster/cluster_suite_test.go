@@ -2,12 +2,13 @@ package cluster
 
 import (
 	"context"
-	v3 "go.etcd.io/etcd/client/v3"
-	"google.golang.org/grpc"
 	"os"
 	"os/exec"
 	"path"
 	"testing"
+
+	v3 "go.etcd.io/etcd/client/v3"
+	"google.golang.org/grpc"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -74,7 +75,7 @@ func stopEtcd() {
 		etcdCtxCancel()
 	}
 	if etcdCmd != nil {
-		etcdCmd.Wait()
+		_ = etcdCmd.Wait()
 	}
 }
 

@@ -3,14 +3,15 @@ package services
 import (
 	"context"
 	"fmt"
-	gpss "github.com/pivotal/gp-stream-server"
-	"github.com/pkg/errors"
-	"io/ioutil"
+	"io/fs"
 	"os"
 	"os/user"
 	"path/filepath"
 	"strconv"
 	"syscall"
+
+	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pkg/errors"
 )
 
 // JobFileStore implements JobStoreService by storing information in the file system.
@@ -98,8 +99,8 @@ func (store *JobFileStore) Remove(
 	} else {
 		// remove all jobs
 		toRemove = make([]string, 0)
-		var items []os.FileInfo
-		items, err = ioutil.ReadDir(store.dir)
+		var items []fs.DirEntry
+		items, err = os.ReadDir(store.dir)
 		if err != nil {
 			return
 		}
@@ -133,7 +134,7 @@ func (store *JobFileStore) SetStatus(_ context.Context, req *gpss.JobStoreSetSta
 // JobEntity field will be empty. But the ID is guaranteed to be set in every JobEntity.
 func (store *JobFileStore) List(_ context.Context) (*gpss.JobStoreListResponse, error) {
 	ret := make([]gpss.JobEntity, 0)
-	items, err := ioutil.ReadDir(store.dir)
+	items, err := os.ReadDir(store.dir)
 	if err != nil {
 		return nil, err
 	}
@@ -268,7 +269,7 @@ func (store *JobFileStore) read(id string, fileName string) ([]byte, error) {
 
 func (store *JobFileStore) remove(id string) error {
 	dir := filepath.Join(store.dir, id)
-	files, err := ioutil.ReadDir(dir)
+	files, err := os.ReadDir(dir)
 	if os.IsNotExist(err) {
 		store.logger.Debugf("JobFileStore.Remove() is called on a non-existing directory '%s'", dir)
 		return nil

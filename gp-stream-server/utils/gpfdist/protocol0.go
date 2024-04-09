@@ -1,11 +1,12 @@
 package gpfdist
 
 import (
+	"strconv"
+
 	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pkg/errors"
 	"github.com/valyala/fasthttp"
-	"strconv"
 )
 
 // Protocol0 is used to process gpdb segment write(POST) requests
@@ -23,7 +24,7 @@ func (p *Protocol0) handle(session *WriteSession, ctx *fasthttp.RequestCtx) {
 		return
 	}
 
-	if writeRequest, err := p.readProtocolHeaders(ctx.Request.Header); err != nil {
+	if writeRequest, err := p.readProtocolHeaders(&ctx.Request.Header); err != nil {
 		session.Errorf("error read gpfdist protocol header, err:%v", err)
 		ctx.Error(err.Error(), fasthttp.StatusBadRequest)
 		return
@@ -53,7 +54,7 @@ func (p *Protocol0) handle(session *WriteSession, ctx *fasthttp.RequestCtx) {
 }
 
 // readProtocolHeaders reads protocol headers into writeRequest and validates them
-func (p *Protocol0) readProtocolHeaders(headers fasthttp.RequestHeader) (writeRequest, error) {
+func (p *Protocol0) readProtocolHeaders(headers *fasthttp.RequestHeader) (writeRequest, error) {
 	var err error
 	var writeRequest writeRequest
 	if writeRequest.done, err = p.getBooleanHeader(headers, HeaderWriteDone, false); err != nil {
@@ -90,7 +91,7 @@ func (p *Protocol0) readProtocolHeaders(headers fasthttp.RequestHeader) (writeRe
 }
 
 // getBooleanHeader get the header with headerName and parse it to bool
-func (p *Protocol0) getBooleanHeader(headers fasthttp.RequestHeader, headerName string, defaultValue bool) (bool, error) {
+func (p *Protocol0) getBooleanHeader(headers *fasthttp.RequestHeader, headerName string, defaultValue bool) (bool, error) {
 	headerValue := string(headers.Peek(headerName))
 	if headerValue == "" {
 		return defaultValue, nil
@@ -99,7 +100,7 @@ func (p *Protocol0) getBooleanHeader(headers fasthttp.RequestHeader, headerName 
 }
 
 // getInt64Header get the header with headerName and parse it to int64
-func (p *Protocol0) getInt64Header(headers fasthttp.RequestHeader, headerName string, defaultValue int64) (int64, error) {
+func (p *Protocol0) getInt64Header(headers *fasthttp.RequestHeader, headerName string, defaultValue int64) (int64, error) {
 	headerValue := string(headers.Peek(headerName))
 	if headerValue == "" {
 		return defaultValue, nil

@@ -72,11 +72,6 @@ func (s *OmniSource) isRabbitMQ() bool {
 	return sourceTypeRabbitMQ == s.sourceType
 }
 
-// must be called after check()
-func (s *OmniSource) isGpdb() bool {
-	return sourceTypeGPDB == s.sourceType
-}
-
 // GetTopicOrURL returns kafka.Topic or file.URL, it must be called after check()
 func (s *OmniSource) GetTopicOrURL() string {
 	switch {

@@ -162,7 +162,7 @@ func (progress *KafkaProgress) RecordProgressForBatch(pm *progressMessage) (err 
 }
 
 func (progress *KafkaProgress) Subscribe(ctx context.Context) (<-chan *BatchProgress, error) {
-	if progress.running == false {
+	if !progress.running {
 		// make a fake channel if job is stopped
 		var emptyCh = make(chan *BatchProgress)
 		close(emptyCh)

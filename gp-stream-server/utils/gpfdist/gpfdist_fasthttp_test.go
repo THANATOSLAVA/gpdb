@@ -5,11 +5,11 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	"io"
-	"io/ioutil"
 	"net/http"
 	"net/http/httptest"
+
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 
 	"time"
 
@@ -232,7 +232,7 @@ var _ = Describe("Gpfdist", func() {
 				Expect(err).To(BeNil())
 				Expect(resp.StatusCode).To(Equal(http.StatusOK))
 
-				body, _ := ioutil.ReadAll(resp.Body)
+				body, _ := io.ReadAll(resp.Body)
 				fmt.Println(string(body))
 				// Must close idle connections, otherwise server.Stop will hang
 				client.CloseIdleConnections()

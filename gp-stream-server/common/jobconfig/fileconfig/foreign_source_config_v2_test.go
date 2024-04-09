@@ -1,7 +1,7 @@
 package fileconfig
 
 import (
-	"io/ioutil"
+	"os"
 	"path"
 
 	. "github.com/onsi/ginkgo"
@@ -11,7 +11,7 @@ import (
 
 func readTestConfig(configFile string) []byte {
 	fullpath := path.Join("testdata", configFile)
-	data, err := ioutil.ReadFile(fullpath)
+	data, err := os.ReadFile(fullpath)
 	if err != nil {
 		Fail(err.Error())
 	}

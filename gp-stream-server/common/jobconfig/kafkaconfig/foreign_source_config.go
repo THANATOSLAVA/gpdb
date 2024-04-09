@@ -71,14 +71,12 @@ func (cp *ConfigPoll) setBatchSize(maxCount int) {
 	if 0 < maxCount && maxCount < cp.BatchSize {
 		cp.BatchSize = maxCount
 	}
-	return
 }
 
 func (cp *ConfigPoll) setTimeout(intervalMs int64) {
 	if 0 < intervalMs && intervalMs < cp.Timeout {
 		cp.Timeout = intervalMs
 	}
-	return
 }
 
 type ConfigKafkaCommit struct {

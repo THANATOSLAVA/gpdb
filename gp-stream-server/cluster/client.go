@@ -175,7 +175,7 @@ func (c *ClientProxy) tryCleanInactiveClient() {
 	defer c.mu.Unlock()
 	clients := c.clients
 	for instanceId, client := range clients {
-		if time.Now().Sub(client.activeTime) < _inactiveClientTimeout {
+		if time.Since(client.activeTime) < _inactiveClientTimeout {
 			continue
 		}
 		log.Infof("close grpc client connection to instance: %s, reason: inactive", instanceId)

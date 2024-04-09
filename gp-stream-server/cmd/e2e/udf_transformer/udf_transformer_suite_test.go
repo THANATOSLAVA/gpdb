@@ -3,16 +3,17 @@ package udf_transformer_test
 import (
 	"context"
 	"fmt"
+	"os"
+	"os/exec"
+	"testing"
+	"time"
+
 	"github.com/onsi/ginkgo/extensions/table"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 	amqp "github.com/rabbitmq/amqp091-go"
 	samqp "github.com/rabbitmq/rabbitmq-stream-go-client/pkg/amqp"
 	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/message"
 	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/stream"
-	"os"
-	"os/exec"
-	"testing"
-	"time"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -690,7 +691,8 @@ var _ = Describe("Udf Transformer Test", func() {
 			defer ch.Close()
 			for i := 0; i < count; i++ {
 				body := fmt.Sprintf("%d|%d|s%d", i, i+1, i)
-				err := ch.Publish(
+				err := ch.PublishWithContext(
+					suiteContext,
 					"",    // exchange
 					queue, // routing key
 					false, // mandatory

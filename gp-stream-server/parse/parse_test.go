@@ -1,7 +1,6 @@
 package parse
 
 import (
-	"io/ioutil"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -77,7 +76,7 @@ func TestParseYml(t *testing.T) {
 
 func TestParseS3(t *testing.T) {
 	filename := "testdata/v3_simple_correct_s3.yaml"
-	content, err := ioutil.ReadFile(filename)
+	content, err := os.ReadFile(filename)
 	assert.NoError(t, err)
 	rc, ok := OmniParseToS3(content)
 	assert.True(t, ok)
@@ -186,7 +185,7 @@ func TestOmniParseToV3(t *testing.T) {
 	}
 	for _, c := range cases {
 		filename := "testdata/" + c.filename + ".yaml"
-		content, err := ioutil.ReadFile(filename)
+		content, err := os.ReadFile(filename)
 		assert.NoError(t, err)
 		v3, err := OmniParseToV3(content)
 		assert.NoError(t, err)
@@ -214,7 +213,7 @@ func TestCleanPassword(t *testing.T) {
 
 func TestFileUnloadingConfig(t *testing.T) {
 	filename := "testdata/" + "fileunload_simple.yaml"
-	content, err := ioutil.ReadFile(filename)
+	content, err := os.ReadFile(filename)
 	assert.NoError(t, err)
 	assert.NoError(t, err)
 	v3, err := OmniParseToV3(content)

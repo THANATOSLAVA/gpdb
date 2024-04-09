@@ -3,12 +3,13 @@ package gpkafka_test
 import (
 	"context"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
-	"io/ioutil"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/greenplum-db/gp-common-go-libs/operating"
@@ -105,7 +106,7 @@ var _ = Describe("gpkafka load", func() {
 			defer canl()
 			cmdLoad, output := gpkafkaLoader(ctx, configFile)
 			_ = cmdLoad.Process.Signal(os.Interrupt) // ctrl+c by user
-			result, err := ioutil.ReadAll(output)
+			result, err := io.ReadAll(output)
 			fatalOnError(err)
 			Expect(string(result)).To(ContainSubstring(cmd.MessageGpkafkaStoppedByUser))
 			err = cmdLoad.Wait()

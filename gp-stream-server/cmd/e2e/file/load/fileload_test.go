@@ -8,7 +8,6 @@ import (
 	"encoding/csv"
 	"encoding/hex"
 	"fmt"
-	"io/ioutil"
 	"math/rand"
 	"os"
 	"os/exec"
@@ -1125,7 +1124,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
 			filepath := config.ForeignSourceFile.Source.GetFilePath()
-			err = ioutil.WriteFile(filepath, data, 0644)
+			err = os.WriteFile(filepath, data, 0644)
 			Expect(err).To(BeNil())
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -1169,9 +1168,9 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			configFile := testutil.GetTestDataPath("end2end_file_merge_avro_cond_filter.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
-			data, err := ioutil.ReadFile(datapath)
+			data, err := os.ReadFile(datapath)
 			Expect(err).To(BeNil())
-			err = ioutil.WriteFile(config.ForeignSourceFile.Source.GetFilePath(), data, 0666)
+			err = os.WriteFile(config.ForeignSourceFile.Source.GetFilePath(), data, 0666)
 			Expect(err).To(BeNil())
 
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
@@ -1312,7 +1311,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 						finalData[split] = data
 					}
 					content := fmt.Sprintf("%d,%d,%s", i%splits, seq[i], data)
-					err := ioutil.WriteFile(filename, []byte(content), 0644)
+					err := os.WriteFile(filename, []byte(content), 0644)
 					Expect(err).To(BeNil())
 				}
 				flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
@@ -1384,7 +1383,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				fmt.Fprintf(buf, "%d,%d,0,%s\n", i%splits, seq[i], data0)
 				fmt.Fprintf(buf, "%d,%d,1,%s", i%splits, seq[i], data1)
 
-				err := ioutil.WriteFile(filename, buf.Bytes(), 0644)
+				err := os.WriteFile(filename, buf.Bytes(), 0644)
 				Expect(err).To(BeNil())
 			}
 
@@ -1450,7 +1449,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				}
 				// delete condition is split = 0
 				content := fmt.Sprintf("%d,%d,%s,%d", i%splits, seq[i], data, split)
-				err := ioutil.WriteFile(filename, []byte(content), 0644)
+				err := os.WriteFile(filename, []byte(content), 0644)
 				Expect(err).To(BeNil())
 			}
 
@@ -1508,7 +1507,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				content = content + fmt.Sprintf("%d,%d,%s\n", i, i, "text")
 			}
 			datafilename := path.Join(dir, "test_key_upsert")
-			err := ioutil.WriteFile(datafilename, []byte(content), 0644)
+			err := os.WriteFile(datafilename, []byte(content), 0644)
 			Expect(err).To(BeNil())
 
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
@@ -1555,7 +1554,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				content = content + fmt.Sprintf("%d,%d,%s\n", i, i, "text")
 			}
 			datafilename := path.Join(dir, "test_combined_key_upsert")
-			err := ioutil.WriteFile(datafilename, []byte(content), 0644)
+			err := os.WriteFile(datafilename, []byte(content), 0644)
 			Expect(err).To(BeNil())
 
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
@@ -1687,7 +1686,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
 			filepath := config.ForeignSourceFile.Source.GetFilePath()
-			err = ioutil.WriteFile(filepath, data, 0644)
+			err = os.WriteFile(filepath, data, 0644)
 			Expect(err).To(BeNil())
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -1763,7 +1762,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				filenames[i] = fmt.Sprintf("%s/%d.csv", dir, i)
 				buf := bytes.Buffer{}
 				fmt.Fprintf(&buf, `{"data": %d}`, i)
-				err = ioutil.WriteFile(filenames[i], buf.Bytes(), 0644)
+				err = os.WriteFile(filenames[i], buf.Bytes(), 0644)
 				Expect(err).To(BeNil())
 			}
 
@@ -1803,7 +1802,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				filenames[i] = fmt.Sprintf("%s/%d.csv", dir, i)
 				buf := bytes.Buffer{}
 				fmt.Fprintf(&buf, `{"data": %d}`, i)
-				err = ioutil.WriteFile(filenames[i], buf.Bytes(), 0644)
+				err = os.WriteFile(filenames[i], buf.Bytes(), 0644)
 				Expect(err).To(BeNil())
 			}
 			err = exec.Command("chmod", "-r", "/tmp/fileload_data/3.csv").Run()
@@ -1844,7 +1843,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				filename := path.Join(folder, fmt.Sprintf("%d.bin", i))
 				data := make([]byte, filesize)
 				rand.Read(data)
-				_ = ioutil.WriteFile(filename, data, 0644)
+				_ = os.WriteFile(filename, data, 0644)
 
 				m := md5.New()
 				_, _ = m.Write(data)
@@ -1891,7 +1890,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 				// Record the latest value for c2
 				lastIndex[index] = i
 				fmt.Fprintf(&buf, `{"data": %d, "value": %d}`, index, i)
-				err = ioutil.WriteFile(filenames[i], buf.Bytes(), 0644)
+				err = os.WriteFile(filenames[i], buf.Bytes(), 0644)
 				Expect(err).To(BeNil())
 			}
 

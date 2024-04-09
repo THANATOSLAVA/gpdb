@@ -381,12 +381,12 @@ func TestInitLogger(t *testing.T) {
 		Yaml:         []byte(contentwithoutpasswd),
 	}
 	job, _ := NewJob(jobOptions)
-	job.initLogger()
+	_ = job.initLogger()
 	assert.Equal(t, job.GetLogger(), gpss.Glogger)
 
 	jobOptions.ServerConfig.Logging = &common.LoggingConfig{SplitByJob: common.SplitLogOptionStartTime}
 	job, _ = NewJob(jobOptions)
-	job.initLogger()
+	_ = job.initLogger()
 	assert.NotEqual(t, job.GetLogger(), gpss.Glogger)
 	job.CloseLogger()
 }

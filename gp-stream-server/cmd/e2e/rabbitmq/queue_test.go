@@ -3,7 +3,6 @@ package rabbitmq_test
 import (
 	"context"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"time"
 
@@ -92,7 +91,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 		Expect(result[0]).To(Equal(count))
 
 		time.Sleep(5 * time.Second)
-		content, err := ioutil.ReadFile("/home/gpadmin/output.txt")
+		content, err := os.ReadFile("/home/gpadmin/output.txt")
 		if err != nil {
 			fmt.Println(err)
 		}
@@ -171,7 +170,8 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 
 		for i := 0; i < count; i++ {
 			body := fmt.Sprintf(`{"name": "item-%d", "age": %d}`, i, i)
-			err = ch.Publish(
+			err = ch.PublishWithContext(
+				suiteContext,
 				"",    // exchange
 				queue, // routing key
 				false, // mandatory
@@ -227,7 +227,8 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 
 		for i := 0; i < count; i++ {
 			body := fmt.Sprintf(`{"name": "item-%d", "age": %d}`, i, i)
-			err = ch.Publish(
+			err = ch.PublishWithContext(
+				suiteContext,
 				"",    // exchange
 				queue, // routing key
 				false, // mandatory

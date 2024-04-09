@@ -3,12 +3,12 @@ package gpfdist_test
 import (
 	"crypto/tls"
 	"crypto/x509"
-	"github.com/pivotal/gp-stream-server/utils/gpfdist"
-	"io/ioutil"
 	"net/http"
 	"os"
 	"path"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 
 	"github.com/golang/mock/gomock"
 	. "github.com/onsi/ginkgo"
@@ -72,7 +72,7 @@ var _ = Describe("Gpfdist", func() {
 				var err error
 				hostName, err = os.Hostname()
 				Expect(err).To(Succeed())
-				certDir, err = ioutil.TempDir(os.TempDir(), "gpss_tls_test")
+				certDir, err = os.MkdirTemp(os.TempDir(), "gpss_tls_test")
 				Expect(err).To(Succeed())
 				certPath = path.Join(certDir, "test.crt")
 				caPath = certPath
@@ -99,7 +99,7 @@ var _ = Describe("Gpfdist", func() {
 				time.Sleep(time.Second)
 
 				certPool := x509.NewCertPool()
-				ca, err := ioutil.ReadFile(caPath)
+				ca, err := os.ReadFile(caPath)
 				Expect(err).To(Succeed(), "could not read ca file for gpfdist")
 				ok := certPool.AppendCertsFromPEM(ca)
 				Expect(ok).To(BeTrue(), "could not append ca for gpfdist")
@@ -140,7 +140,7 @@ var _ = Describe("Gpfdist", func() {
 				time.Sleep(time.Second)
 
 				certPool := x509.NewCertPool()
-				ca, err := ioutil.ReadFile(caPath)
+				ca, err := os.ReadFile(caPath)
 				Expect(err).To(Succeed())
 				ok := certPool.AppendCertsFromPEM(ca)
 				Expect(ok).To(BeTrue(), "could not append ca for gpfdist")

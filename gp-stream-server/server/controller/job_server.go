@@ -24,8 +24,8 @@ var (
 	errPasswordIsEmpty       = errors.New("password is empty")
 	errHashInShadowIsEmpty   = errors.New("hash string in shadow is empty")
 	errRawYamlContentIsEmpty = errors.New("raw yaml content is empty")
-	errBuildJob              = errors.New("build job instance failed, check the config")
-	errUnshadowPassword      = errors.New("fail to unshadow password")
+	// errBuildJob              = errors.New("build job instance failed, check the config")
+	errUnshadowPassword = errors.New("fail to unshadow password")
 )
 
 // JobServer serves the gpkafka RPC call

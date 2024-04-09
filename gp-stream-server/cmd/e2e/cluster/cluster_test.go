@@ -101,7 +101,7 @@ var _ = Describe("cluster test", func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		// stop instance 0 (which is coordinator now)
-		_instances[0].Stop()
+		_ = _instances[0].Stop()
 		testutil.WriteToTopic(messages, _brokers, _topic, 0, 0, false)
 
 		flags = testutil.EmptyFlag()
@@ -165,7 +165,7 @@ var _ = Describe("cluster test", func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		// stop instance 0 (which is coordinator now)
-		_instances[0].Stop()
+		_ = _instances[0].Stop()
 
 		// wait until job fail-over to another instance
 		log.Print("wait until job fail-over finished...")
@@ -228,7 +228,7 @@ var _ = Describe("cluster test", func() {
 
 		instance, err := queryCurrentRunningInstance(suiteContext, caseName)
 		Expect(err).NotTo(HaveOccurred())
-		instance.Stop()
+		_ = instance.Stop()
 
 		// wait until job fail-over to another instance
 		log.Print("wait until job fail-over finished...")

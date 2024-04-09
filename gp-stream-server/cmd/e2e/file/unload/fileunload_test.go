@@ -3,7 +3,6 @@ package fileload_test
 import (
 	"context"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"time"
 
@@ -81,7 +80,7 @@ var _ = Describe("file unload end to end integration tests", func() {
 			var output testutil.CliOutput
 			caseName := "end2end_file_unload_single_query_to_single_csv"
 			defer canl()
-			prepareRows(5)
+			_ = prepareRows(5)
 			configFile := testutil.GetTestDataPath(caseName + ".yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -114,7 +113,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			var output testutil.CliOutput
 			caseName := "end2end_file_unload_single_query_to_single_csv_alert"
 			defer canl()
-			prepareRows(5)
+			_ = prepareRows(5)
 			configFile := testutil.GetTestDataPath(caseName + ".yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -132,7 +131,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			os.Remove("/tmp/" + caseName + ".csv")
 
 			time.Sleep(5 * time.Second)
-			content, err := ioutil.ReadFile("/home/gpadmin/output.txt")
+			content, err := os.ReadFile("/home/gpadmin/output.txt")
 			if err != nil {
 				fmt.Println(err)
 			}
@@ -150,7 +149,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			var output testutil.CliOutput
 			caseName := "end2end_file_unload_single_query_to_single_csv_custom_delimiter"
 			defer canl()
-			prepareRows(5)
+			_ = prepareRows(5)
 			configFile := testutil.GetTestDataPath(caseName + ".yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -172,7 +171,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			var output testutil.CliOutput
 			caseName := "end2end_file_unload_single_query_to_single_csv_no_header"
 			defer canl()
-			prepareRows(5)
+			_ = prepareRows(5)
 			configFile := testutil.GetTestDataPath(caseName + ".yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -195,7 +194,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			caseName := "end2end_file_unload_single_query_to_single_csv_with_null"
 			defer canl()
 
-			prepareRows(5)
+			_ = prepareRows(5)
 			configFile := testutil.GetTestDataPath(caseName + ".yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -218,7 +217,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			caseName := "end2end_file_unload_single_query_to_single_json"
 			defer canl()
 			defer os.Remove("/tmp/" + caseName + ".json")
-			prepareRows(5)
+			_ = prepareRows(5)
 			configFile := testutil.GetTestDataPath(caseName + ".yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -239,7 +238,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			var output testutil.CliOutput
 			caseName := "end2end_file_unload_single_table_to_single_csv"
 			defer canl()
-			prepareRows(5)
+			_ = prepareRows(5)
 			configFile := testutil.GetTestDataPath(caseName + ".yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -261,7 +260,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			var output testutil.CliOutput
 			caseName := "end2end_file_unload_single_table_alias_to_single_csv"
 			defer canl()
-			prepareRows(5)
+			_ = prepareRows(5)
 			configFile := testutil.GetTestDataPath(caseName + ".yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -284,7 +283,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			caseName := "end2end_file_unload_single_table_to_single_json"
 			defer canl()
 			defer os.Remove("/tmp/" + caseName + ".json")
-			prepareRows(5)
+			_ = prepareRows(5)
 			configFile := testutil.GetTestDataPath(caseName + ".yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)
@@ -305,7 +304,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			var output testutil.CliOutput
 			caseName := "end2end_file_unload_tables_and_queries_to_multi_target"
 			defer canl()
-			prepareRows(5)
+			_ = prepareRows(5)
 			configFile := testutil.GetTestDataPath(caseName + ".yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)

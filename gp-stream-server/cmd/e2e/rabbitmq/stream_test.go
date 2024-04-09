@@ -718,12 +718,10 @@ var _ = Describe("StreamTest", func() {
 		Expect(err).NotTo(HaveOccurred())
 		log.Printf("history tables:%v", historyTables)
 		defer func() {
-			if historyTables != nil {
-				for _, historyTable := range historyTables {
-					log.Printf("drop history table %s\n", historyTable)
-					_, err := testDB.Exec(utils.GenDropTableSQL(historyTable))
-					Expect(err).NotTo(HaveOccurred())
-				}
+			for _, historyTable := range historyTables {
+				log.Printf("drop history table %s\n", historyTable)
+				_, err := testDB.Exec(utils.GenDropTableSQL(historyTable))
+				Expect(err).NotTo(HaveOccurred())
 			}
 		}()
 

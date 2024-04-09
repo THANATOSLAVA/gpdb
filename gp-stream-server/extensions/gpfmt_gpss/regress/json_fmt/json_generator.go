@@ -5,11 +5,11 @@ import (
 	"encoding/binary"
 	"flag"
 	"fmt"
+	"io"
+	"os"
+
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"golang.org/x/text/transform"
-	"io"
-	"io/ioutil"
-	"os"
 )
 
 const magic = "SJ"
@@ -30,7 +30,7 @@ func main() {
 	check(err)
 
 	for _, inputPath := range args[2:] {
-		json, err := ioutil.ReadFile(inputPath)
+		json, err := os.ReadFile(inputPath)
 		check(err)
 		if *isGBK {
 			err = writeJsonWithGBK(f, json)
@@ -73,7 +73,7 @@ func writeJson(writer io.Writer, jsonData []byte) (err error) {
 
 func Utf8ToGbk(s []byte) ([]byte, error) {
 	reader := transform.NewReader(bytes.NewReader(s), simplifiedchinese.GBK.NewEncoder())
-	d, e := ioutil.ReadAll(reader)
+	d, e := io.ReadAll(reader)
 	if e != nil {
 		return nil, e
 	}

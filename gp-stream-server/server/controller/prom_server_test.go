@@ -1,7 +1,7 @@
 package controller_test
 
 import (
-	"io/ioutil"
+	"io"
 	"net/http"
 	"runtime"
 	"testing"
@@ -62,7 +62,7 @@ func TestRunPrometheusServer(t *testing.T) {
 		rep, err := http.Get(controller.GetListenRoute(opts))
 		assert.NoError(t, err)
 		assert.Equal(t, rep.StatusCode, http.StatusOK)
-		b, _ := ioutil.ReadAll(rep.Body)
+		b, _ := io.ReadAll(rep.Body)
 		rep.Body.Close()
 		bstring := string(b)
 		assert.Contains(t, bstring, services.MetricNameTotalJobs)

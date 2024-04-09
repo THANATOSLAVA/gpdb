@@ -3,7 +3,6 @@ package resume_test
 import (
 	"context"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"os/exec"
 	"path"
@@ -35,7 +34,7 @@ var _ = Describe("Resume Jobs test", func() {
 	BeforeEach(func() {
 		var err error
 		ctx, cancelFunc = context.WithTimeout(context.Background(), 1*time.Minute)
-		jobStoreDir, err = ioutil.TempDir(os.TempDir(), "resume_job_test")
+		jobStoreDir, err = os.MkdirTemp(os.TempDir(), "resume_job_test")
 		jobStoreCnf = &common.JobStoreConfig{File: &common.JobFileStoreConfig{Directory: jobStoreDir}}
 		Expect(err).To(BeNil())
 		gpssCmd = startGpss(ctx, jobStoreCnf, false)
@@ -238,7 +237,7 @@ var _ = Describe("Resume Jobs test", func() {
 		testutil.WriteToTopic([]string{"1"}, broker, "test1", 0, kafka.OffsetEnd, true)
 		// Corrupt the submit request proto file
 		reqProtoPath := path.Join(jobStoreDir, kf1.GetID(), "config.yml")
-		err = ioutil.WriteFile(reqProtoPath, []byte("GotYou"), 0644)
+		err = os.WriteFile(reqProtoPath, []byte("GotYou"), 0644)
 		Expect(err).To(BeNil())
 		// Restart the gpss
 		gpssCmd = startGpss(ctx, jobStoreCnf, false)

@@ -159,7 +159,7 @@ func fitSchemaRegistry(schemaRegistryURL, schemaFile, topic string, source []byt
 	fmt.Println("schema id:", id)
 	target := []byte{0}
 	buf := new(bytes.Buffer)
-	binary.Write(buf, binary.BigEndian, id)
+	_ = binary.Write(buf, binary.BigEndian, id)
 	target = append(target, buf.Bytes()...)
 	target = append(target, source...)
 	return target

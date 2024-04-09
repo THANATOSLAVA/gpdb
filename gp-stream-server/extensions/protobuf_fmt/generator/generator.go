@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/binary"
 	"encoding/json"
-	"io/ioutil"
 	"math/rand"
 	"os"
 	"time"
@@ -11,9 +10,9 @@ import (
 	//nolint:staticcheck
 	"github.com/golang/protobuf/proto"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
-)
 
-import google_protobuf1 "github.com/golang/protobuf/ptypes/timestamp"
+	google_protobuf1 "github.com/golang/protobuf/ptypes/timestamp"
+)
 
 const (
 	MagicNumber = 0x12345678
@@ -46,7 +45,7 @@ var tsBoundary = [][2]int64{
 }
 
 func GetConfig(file string) (*Config, error) {
-	content, err := ioutil.ReadFile(file)
+	content, err := os.ReadFile(file)
 	if err != nil {
 		return nil, err
 	}

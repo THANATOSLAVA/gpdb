@@ -3,7 +3,6 @@ package s3_test
 import (
 	"context"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"os/exec"
 	"strings"
@@ -41,12 +40,12 @@ var _ = BeforeSuite(func() {
 	// replace s3param_accessid and  s3param_secret in yml
 	s3id := os.Getenv("S3-ACCESS-ID")
 	s3key := os.Getenv("S3-ACCESS-KEY")
-	configFileBytes, err := ioutil.ReadFile(src_config)
+	configFileBytes, err := os.ReadFile(src_config)
 	Expect(err).NotTo(HaveOccurred())
 	configFile := string(configFileBytes)
 	configFile = strings.Replace(configFile, "s3param_accessid", s3id, 1)
 	configFile = strings.Replace(configFile, "s3param_secret", s3key, 1)
-	err = ioutil.WriteFile(dst_config, []byte(configFile), 0666)
+	err = os.WriteFile(dst_config, []byte(configFile), 0666)
 	Expect(err).NotTo(HaveOccurred())
 	err = createS3Protocol(testdb)
 	Expect(err).NotTo(HaveOccurred())

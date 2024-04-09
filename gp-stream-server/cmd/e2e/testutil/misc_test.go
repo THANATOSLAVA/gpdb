@@ -2,12 +2,12 @@ package testutil_test
 
 import (
 	"fmt"
-	"github.com/stretchr/testify/assert"
-	"io/ioutil"
 	"os"
 	"path"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common"
@@ -89,7 +89,7 @@ func TestReplaceAndCreateNewFile(t *testing.T) {
 
 // checkReplaced check the replaced file, should include new string
 func checkReplaced(file, old, new string) (hasNewString bool) {
-	input, err := ioutil.ReadFile(file)
+	input, err := os.ReadFile(file)
 	if err != nil {
 		return
 	}
@@ -113,9 +113,9 @@ func TestWriteDataToFile(t *testing.T) {
 	}
 	testutil.WriteDataToFile(filename, messages)
 
-	b, err := ioutil.ReadFile(filename)
+	b, err := os.ReadFile(filename)
 	if err != nil {
-		t.Errorf("ioutil.ReadFile failed")
+		t.Errorf("os.ReadFile failed")
 	}
 
 	s := string(b)
@@ -147,9 +147,9 @@ func TestWriteDataToFileWithNewLine(t *testing.T) {
 	}
 	testutil.WriteDataToFileWithNewLine(filename, messages)
 
-	b, err := ioutil.ReadFile(filename)
+	b, err := os.ReadFile(filename)
 	if err != nil {
-		t.Errorf("ioutil.ReadFile failed")
+		t.Errorf("os.ReadFile failed")
 	}
 
 	s := string(b)

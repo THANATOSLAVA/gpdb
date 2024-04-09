@@ -3,7 +3,6 @@ package end2end
 import (
 	"encoding/base64"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -33,7 +32,7 @@ func generateAvroData(records int, standaloneSchema bool) (data []byte, schemaPa
 		Fail(fmt.Sprintf("avro_datagen failed: %v %s", err, string(o)))
 	}
 
-	data, err = ioutil.ReadFile(filepath)
+	data, err = os.ReadFile(filepath)
 	if err != nil {
 		Fail(fmt.Sprintf("read file failed: %v", err))
 	}

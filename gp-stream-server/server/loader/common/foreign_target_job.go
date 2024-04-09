@@ -310,14 +310,6 @@ func (job *GreenplumSourceForeignTargetJob) addTotalAffectedRows(rows int64) {
 	}
 }
 
-func (job *GreenplumSourceForeignTargetJob) addTotalRejectedRows(rows int64) {
-	if job.totalRejectedRows == gpss.UnknownRows {
-		job.totalRejectedRows = rows
-	} else {
-		job.totalRejectedRows += rows
-	}
-}
-
 // initDatabaseConnection
 // 1.establish a database connection
 // 2.check if database is doing recover
@@ -426,10 +418,18 @@ func (job *GreenplumSourceForeignTargetJob) createWritableExternalTable(unionQue
 		job.Info(createTempTable.Construct())
 		return nil, nil, err
 	}
-	defer job.databaseConnection.ExecSQLQuery(db.NewDropTableQuery(tmpTable, false))
+	defer func() {
+		_, _ = job.databaseConnection.ExecSQLQuery(db.NewDropTableQuery(tmpTable, false))
+	}()
 
 	currentTempSchema, err := job.databaseConnection.CurrentTempSchema()
+	if err != nil {
+		return nil, nil, err
+	}
 	columns, err := job.databaseConnection.DescribeTable(currentTempSchema, tmpTable.GetRawName())
+	if err != nil {
+		return nil, nil, err
+	}
 
 	// 2. create writable external table
 	externalTableConfig := exttable.ExternalTableConfig{

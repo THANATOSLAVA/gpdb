@@ -37,7 +37,7 @@ func DiffStrings(slice1, slice2 []string) []string {
 	}
 
 	for _, value := range slice1 {
-		times, _ := m[value]
+		times := m[value]
 		if times == 0 {
 			nn = append(nn, value)
 		}
@@ -54,7 +54,7 @@ func IntersectStrings(slice1, slice2 []string) []string {
 	}
 
 	for _, v := range slice2 {
-		times, _ := m[v]
+		times := m[v]
 		if times == 1 {
 			nn = append(nn, v)
 		}

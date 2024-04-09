@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/ioutil"
 	"net"
 	"os"
 	"os/exec"
@@ -87,7 +86,7 @@ func (sc *SSLConfig) GetTLSConfig() *tls.Config {
 		gpss.Glogger.Fatalf("could not load TLS keys: %v", err.Error())
 	}
 	certPool := x509.NewCertPool()
-	ca, err := ioutil.ReadFile(sc.CAFile)
+	ca, err := os.ReadFile(sc.CAFile)
 	if err != nil {
 		gpss.Glogger.Fatalf("could not read ca file: %v", err.Error())
 	}

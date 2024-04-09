@@ -38,7 +38,7 @@ var _ = Describe("ClusterInstanceTest", func() {
 
 		connected := make(chan struct{})
 
-		client.Put(ctx, path.Config(ConfigSessionTimeout.String()), "1")
+		_, _ = client.Put(ctx, path.Config(ConfigSessionTimeout.String()), "1")
 		config := &common.Config{Cluster: &common.ClusterConfig{Id: "dev"}}
 		instance, err := NewInstance(config, &sessionStatusWatcher{connected: connected})
 		Expect(err).NotTo(HaveOccurred())
@@ -71,7 +71,7 @@ var _ = Describe("ClusterInstanceTest", func() {
 			DialOptions: []grpc.DialOption{grpc.WithBlock()}})
 		Expect(err).NotTo(HaveOccurred())
 		defer client.Close()
-		client.Put(ctx, path.Config(ConfigSessionTimeout.String()), "1")
+		_, _ = client.Put(ctx, path.Config(ConfigSessionTimeout.String()), "1")
 
 		// start instance1
 		config := &common.Config{Cluster: &common.ClusterConfig{Id: "dev"}}

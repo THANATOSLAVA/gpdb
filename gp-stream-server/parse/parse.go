@@ -8,7 +8,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io/ioutil"
+	"os"
 	"reflect"
 	"regexp"
 	"strings"
@@ -78,7 +78,7 @@ func OmniParseToDryRunRequest(filename string, properties map[string]string) (re
 // process the properties in the config file, replace them with the value configured by --property
 func ProcessPropertyAndGetContent(configFile string, propertyAndValue map[string]string) (data []byte, err error) {
 	defer func() { err = util.ErrWrapf(err, "parse config file failed: %v", configFile) }()
-	content, err := ioutil.ReadFile(configFile)
+	content, err := os.ReadFile(configFile)
 	if nil != err {
 		return
 	}

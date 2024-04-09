@@ -3,8 +3,9 @@ package plugin_test
 import (
 	"context"
 	"fmt"
-	amqp "github.com/rabbitmq/amqp091-go"
 	"time"
+
+	amqp "github.com/rabbitmq/amqp091-go"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -58,7 +59,8 @@ var _ = Describe("RabbitmqTransformerTest", func() {
 		defer ch.Close()
 		for i := 0; i < count; i++ {
 			body := fmt.Sprintf(`{"A": %d, "B": %d}`, i, 10+i)
-			err := ch.Publish(
+			err := ch.PublishWithContext(
+				suiteContext,
 				"",    // exchange
 				queue, // routing key
 				false, // mandatory
@@ -99,7 +101,8 @@ var _ = Describe("RabbitmqTransformerTest", func() {
 		defer ch.Close()
 		for i := 0; i < count; i++ {
 			body := fmt.Sprintf(`{"A": %d, "B": %d}`, i, 10+i)
-			err := ch.Publish(
+			err := ch.PublishWithContext(
+				suiteContext,
 				"",    // exchange
 				queue, // routing key
 				false, // mandatory

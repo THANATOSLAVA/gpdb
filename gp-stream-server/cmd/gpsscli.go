@@ -5,17 +5,17 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
-	"google.golang.org/grpc/credentials/insecure"
-	"io/ioutil"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"google.golang.org/grpc/credentials/insecure"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/services"
-	"github.com/pivotal/gp-stream-server/utils/dataapi"
+	dataapiutil "github.com/pivotal/gp-stream-server/utils/dataapi"
 	"github.com/pivotal/gp-stream-server/version"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
@@ -163,7 +163,7 @@ func init() {
 // can we replace this function with the common.GetConfig?
 func getConfig(cfgFile string) (*common.Config, error) {
 	conf := &common.Config{}
-	content, err := ioutil.ReadFile(cfgFile)
+	content, err := os.ReadFile(cfgFile)
 	if err != nil {
 		return nil, errReadGpsscliConfig
 	}

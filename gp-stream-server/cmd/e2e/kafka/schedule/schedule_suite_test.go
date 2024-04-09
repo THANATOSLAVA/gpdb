@@ -207,7 +207,7 @@ var _ = Describe("kafka schedule end to end integration tests", func() {
 
 			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
 			// No need to check the returned error, because stop may fail if job is stopped
-			testutil.RunCliStop(context.Background(), flags)
+			_, _ = testutil.RunCliStop(context.Background(), flags)
 			// Todo: check the reason of alert test cases failure if we remove the job
 			//testutil.RunCliRemove(context.Background(), flags)
 		},
@@ -480,8 +480,8 @@ echo 'check hang up 2nd' >> /home/gpadmin/output.txt`
 			Expect(err).To(BeNil())
 
 			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
-			testutil.RunCliStop(context.Background(), flags)
-			testutil.RunCliRemove(context.Background(), flags)
+			_, _ = testutil.RunCliStop(context.Background(), flags)
+			_, _ = testutil.RunCliRemove(context.Background(), flags)
 		},
 			table.Entry("retry info failed retry because of no target table", "end2end_kafka_key_value_meta_retry_failed.yml"),
 		)

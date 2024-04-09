@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
@@ -23,10 +22,6 @@ func (cr ClusterRole) String() string {
 	}
 	return "unknown"
 }
-
-var (
-	listInstanceCmdFlagsInit sync.Once
-)
 
 var listInstanceCmd = &cobra.Command{
 	Use:     "instance",

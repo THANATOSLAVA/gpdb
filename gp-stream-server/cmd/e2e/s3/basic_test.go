@@ -3,7 +3,6 @@ package s3_test
 import (
 	"context"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"strings"
 	"time"
@@ -94,13 +93,13 @@ var _ = Describe("s3 end to end integration tests", func() {
 			s3id := os.Getenv("S3-ACCESS-ID")
 			s3key := os.Getenv("S3-ACCESS-KEY")
 			configFile := testutil.GetTestDataPath("v3_simple_correct_s3_with_params.yaml")
-			configFileBytes, err := ioutil.ReadFile(configFile)
+			configFileBytes, err := os.ReadFile(configFile)
 			Expect(err).NotTo(HaveOccurred())
 			configFileString := string(configFileBytes)
 			configFileString = strings.Replace(configFileString, "s3param_accessid", s3id, 1)
 			configFileString = strings.Replace(configFileString, "s3param_secret", s3key, 1)
 			s3ConfigPath := "/tmp/v3_simple_correct_s3_with_params.yaml"
-			err = ioutil.WriteFile(s3ConfigPath, []byte(configFileString), 0666)
+			err = os.WriteFile(s3ConfigPath, []byte(configFileString), 0666)
 			Expect(err).NotTo(HaveOccurred())
 			flag := testutil.WithArgument(testutil.EmptyFlag(), s3ConfigPath)
 			_, err = loader.Load(ctx, flag)

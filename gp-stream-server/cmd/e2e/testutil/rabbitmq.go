@@ -1,7 +1,9 @@
 package testutil
 
 import (
+	"context"
 	"fmt"
+
 	gpss "github.com/pivotal/gp-stream-server"
 	amqp "github.com/rabbitmq/amqp091-go"
 	samqp "github.com/rabbitmq/rabbitmq-stream-go-client/pkg/amqp"
@@ -129,7 +131,8 @@ func RabbitMQProduceCSVToQueue(connection *amqp.Connection, queueName string, co
 
 	for i := 0; i < count; i++ {
 		body := fmt.Sprintf("%d,name-%d,010-01010d-%d", i, i, i)
-		err = ch.Publish(
+		err = ch.PublishWithContext(
+			context.Background(),
 			"",        // exchange
 			queueName, // routing key
 			false,     // mandatory

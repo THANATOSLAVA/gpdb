@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"testing"
 	"time"
@@ -21,7 +20,7 @@ func TestIoworkerChunk(t *testing.T) {
 	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameGpkafkaE2e, Dir: "./"})
 	gpss.InitGlobalLogger(l)
 	filename := "/tmp/gen.csv"
-	err := ioutil.WriteFile(filename, []byte("test"), 0644)
+	err := os.WriteFile(filename, []byte("test"), 0644)
 	assert.NoError(t, err)
 	flow := flow.NewChannel()
 	flow.Open()

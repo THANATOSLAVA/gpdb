@@ -2,6 +2,7 @@ package controller
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"runtime"
 	"runtime/debug"
@@ -9,7 +10,6 @@ import (
 
 	"github.com/pivotal/gp-stream-server/cluster"
 
-	"io/ioutil"
 	"net"
 	"net/http"
 
@@ -371,7 +371,7 @@ func (sc *ServerController) ConvertYamlToV3(ctx context.Context, filename string
 	}
 
 	defer f.Close()
-	content, err := ioutil.ReadAll(f)
+	content, err := io.ReadAll(f)
 	if nil != err {
 		return
 	}

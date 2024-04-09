@@ -5,8 +5,8 @@ import (
 	"context"
 	"encoding/csv"
 	"fmt"
-	"io/ioutil"
 	"net"
+	"os"
 	"os/exec"
 	"path"
 	"regexp"
@@ -30,7 +30,7 @@ import (
 var ProjectPath = ""
 
 func ParseConfigForTest(configFile string) *kafkaconfig.ForeignSourceJobConfig {
-	data, err := ioutil.ReadFile(configFile)
+	data, err := os.ReadFile(configFile)
 	if err != nil {
 		Fail(err.Error())
 	}

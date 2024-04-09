@@ -59,7 +59,7 @@ func (ms *ManagementServer) ListInstances(ctx context.Context, _ *api.ListInstan
 			ClusterPort: instance.ClusterPort,
 			DebugPort:   instance.DebugPort,
 			Role:        role,
-			Age:         int64(time.Now().Sub(ms.startTime).Seconds()),
+			Age:         int64(time.Since(ms.startTime).Seconds()),
 			JobCount:    0,
 		}
 	}
