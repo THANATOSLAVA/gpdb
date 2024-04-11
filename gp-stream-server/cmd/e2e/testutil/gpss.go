@@ -276,7 +276,7 @@ func waitForMessageValue(ctx context.Context, from <-chan string, to chan<- stri
 		case msg, ok1 := <-from:
 			if ok1 {
 				to <- msg
-				if got, ok := fetchMatchValue(msg, cmd.MessageGpssListenAddressPrefix); ok {
+				if got, ok := fetchMatchValue(msg, matchMsg); ok {
 					return got, nil
 				}
 			}

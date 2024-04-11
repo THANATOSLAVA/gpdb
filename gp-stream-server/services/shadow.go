@@ -95,7 +95,7 @@ func (i *Intelligencer) decrypt(key []byte, ciphertext []byte) (text []byte, err
 
 func newBlock(key []byte) (block cipher.Block, err error) {
 	var key256 [32]byte
-	if 0 == len(key) {
+	if len(key) == 0 {
 		key256 = aesKey256
 	} else {
 		key256 = sha256.Sum256(key)

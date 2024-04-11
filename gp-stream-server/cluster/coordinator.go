@@ -143,7 +143,7 @@ func (c *Coordinator) periodicInspection(ctx context.Context) {
 
 		instanceEvents        v3.WatchChan
 		jobEvents             v3.WatchChan
-		watchCtx, cancelWatch = context.WithCancel(ctx)
+		watchCtx, cancelWatch = context.WithCancel(ctx) //nolint:all
 	)
 	defer cancelWatch()
 	for {
@@ -151,7 +151,6 @@ func (c *Coordinator) periodicInspection(ctx context.Context) {
 		// we met some error in prev loop, before we start next retrying, wait 1 second and reset err
 		if err != nil {
 			time.Sleep(time.Second)
-			err = nil
 		}
 		round++
 		if !c.IsCoordinator() {
@@ -459,7 +458,7 @@ func (c *Coordinator) processRunningJob(ctx context.Context, runtime, stored *Jo
 			stored.Status = runtime.Status
 			stored.StatusUpdateTime = runtime.StatusUpdateTime
 
-			var updated = false
+			var updated bool
 			if updated, err = c.updateJobToStorage(ctx, stored); err != nil {
 				return false, err
 			}

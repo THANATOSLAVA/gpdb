@@ -470,7 +470,7 @@ type LoggingConfig struct {
 
 // verify log level
 func verifyLogging(lc *LoggingConfig) error {
-	ok := true
+	var ok bool
 	if "" != lc.BackendLevel {
 		lc.BackendLevel, ok = gpss.CheckLogLevel(lc.BackendLevel)
 		if !ok {

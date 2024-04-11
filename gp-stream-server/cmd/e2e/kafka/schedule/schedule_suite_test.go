@@ -551,8 +551,8 @@ echo 'check hang up 2nd' >> /home/gpadmin/output.txt`
 			Expect(result[0] - 1).To(Equal(3))
 
 			flags = testutil.WithArgument(testutil.EmptyFlag(), id)
-			testutil.RunCliStop(context.Background(), flags)
-			testutil.RunCliRemove(context.Background(), flags)
+			_, _ = testutil.RunCliStop(context.Background(), flags)
+			_, _ = testutil.RunCliRemove(context.Background(), flags)
 		},
 			table.Entry("retry info lost regression", "end2end_retry_info_lost_regression.yml"),
 			table.Entry("retry info lost regression", "end2end_retry_info_lost_regression_v3.yml"),

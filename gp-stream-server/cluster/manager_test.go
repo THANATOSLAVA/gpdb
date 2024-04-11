@@ -42,6 +42,7 @@ var _ = Describe("ClusterManagerTest", func() {
 		Expect(len(jobs)).To(Equal(0))
 
 		bs1, err := os.ReadFile(getTestDataPath("simple_kafka_job_topic_t1.yml"))
+		Expect(err).NotTo(HaveOccurred())
 		bs2, err := os.ReadFile(getTestDataPath("simple_kafka_job_topic_t2.yml"))
 		Expect(err).NotTo(HaveOccurred())
 
@@ -105,7 +106,7 @@ var _ = Describe("ClusterManagerTest", func() {
 		Expect(jobs[0].Content).To(Equal(string(job2.Info.Yaml)))
 
 		// try to submit a job with conflict name
-		old, err = manager.Upsert(ctx, &testJob{Info: gpss.JobInfo{
+		_, err = manager.Upsert(ctx, &testJob{Info: gpss.JobInfo{
 			ID:   "conflict-job",
 			Name: "job-name-2",
 			Type: gpss.JobTypeForeignSourceS3,
@@ -116,7 +117,7 @@ var _ = Describe("ClusterManagerTest", func() {
 		Expect(err).To(Equal(errors.New("a job with same name already exists")))
 
 		// insert with another id
-		_, err = manager.Upsert(ctx, &testJob{Info: gpss.JobInfo{
+		_, _ = manager.Upsert(ctx, &testJob{Info: gpss.JobInfo{
 			ID:   "job-id-100",
 			Name: "job-name-100",
 			Type: gpss.JobTypeForeignSourceS3,

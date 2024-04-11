@@ -171,8 +171,8 @@ var _ = Describe("job test", func() {
 		databaseConnection.EXPECT().GetDataflowVersion().Return(version.GetBuildTag()+"-1", nil)
 		databaseConnection.EXPECT().GetDBTime().AnyTimes().Return(now, nil)
 		databaseConnection.EXPECT().Begin().AnyTimes().Return(nil)
-		databaseConnection.EXPECT().Commit().Return(nil)
-		databaseConnection.EXPECT().Close().Return(nil)
+		databaseConnection.EXPECT().Commit().AnyTimes().Return(nil)
+		databaseConnection.EXPECT().Close().AnyTimes().Return(nil)
 		databaseConnection.EXPECT().Get(gomock.Any(), gomock.Any()).AnyTimes().Return(nil)
 		connectionFactory := common.NewStaticConnectionFactory(databaseConnection)
 

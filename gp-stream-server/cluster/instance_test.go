@@ -88,7 +88,7 @@ var _ = Describe("ClusterInstanceTest", func() {
 
 		// start instance2
 		config = &common.Config{Cluster: &common.ClusterConfig{Id: "dev"}}
-		instance2, err := NewInstance(config)
+		instance2, _ := NewInstance(config)
 
 		time.Sleep(200 * time.Millisecond)
 

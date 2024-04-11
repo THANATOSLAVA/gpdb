@@ -333,7 +333,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			defer canl()
 
 			rows := 100000
-			prepareRandomRows(rows)
+			_ = prepareRandomRows(rows)
 			configFile := testutil.GetTestDataPath(caseName + ".yml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
 			flag = testutil.WithQeof(flag)

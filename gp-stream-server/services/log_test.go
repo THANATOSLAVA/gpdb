@@ -162,9 +162,6 @@ func TestRotateProgressLog(t *testing.T) {
 		return
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
 	// prepare
 	programName := "progress_rotate_test"
 

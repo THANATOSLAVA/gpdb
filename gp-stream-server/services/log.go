@@ -486,10 +486,10 @@ func NewJobLogger(option *LoggerOption) (_ gpss.Logger, err error) {
 }
 
 func getLogLevel(backendLevel string, frontendLevel string) (bLevel, fLevel logrus.Level, err error) {
-	if "" == backendLevel {
+	if backendLevel == "" {
 		backendLevel = defaultBackendLevel
 	}
-	if "" == frontendLevel {
+	if frontendLevel == "" {
 		frontendLevel = defaultFrontendLevel
 	}
 	if bLevel, err = logrus.ParseLevel(backendLevel); nil != err {
@@ -542,7 +542,7 @@ func createLogDirectory(dir string) string {
 }
 
 func getDir(dir string) string {
-	if "" == dir {
+	if dir == "" {
 		dir = getDefaultDirectory()
 	}
 	return dir
@@ -568,7 +568,7 @@ func getFullPath(programName string, dir string, dateSuffixFormat string) string
 // {programName}_{dateSuffix}.log
 func getLogName(programName string, dateSuffixFormat string) string {
 	date := Now().Format(dateSuffixFormat)
-	if "" == programName {
+	if programName == "" {
 		programName = defaultProgramName
 	}
 	return fmt.Sprintf("%s_%s.log", programName, date)

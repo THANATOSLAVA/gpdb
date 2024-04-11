@@ -151,7 +151,7 @@ type JobStatus int
 // JobStatus definition
 //
 // go: generate stringer -type JobStatus -output job_string.go
-// FIXME: need furtherly confirm the job status state machine, especial for new job 
+// FIXME: need furtherly confirm the job status state machine, especial for new job
 const (
 	JobStatusUnspecified JobStatus = iota // internal used, it means the job's status is not critical
 	JobStatusStopped                      // job is stopped by user

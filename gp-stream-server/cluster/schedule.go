@@ -112,7 +112,7 @@ func skew(workers []*InstanceEntity) float64 {
 	var (
 		length         = len(workers)
 		sum    float64 = 0
-		avg    float64 = 0
+		avg    float64
 	)
 	if length == 0 {
 		return 0

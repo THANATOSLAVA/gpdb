@@ -646,7 +646,7 @@ func TestCheckAndReset(t *testing.T) {
 		//New Kafka job
 		content, err := os.ReadFile(c.configFile)
 		assert.NoError(t, err)
-		jc, err := parse.OmniParseToJobConfig(content)
+		jc, _ := parse.OmniParseToJobConfig(content)
 		assert.Equal(t, true, jc.IsForeignSourceKafka())
 
 		jobServer, err := NewJobServer(&JobServerOptions{
