@@ -5,6 +5,7 @@ import (
 
 	gpss "github.com/pivotal/gp-stream-server"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	"github.com/pivotal/gp-stream-server/server/loader/common"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
@@ -112,7 +113,7 @@ func (s *JobServer) GetCurrentProgress(req *api.GetCurrentProgressRequest, serve
 
 // GetProgressStream return a stream channel for progress
 // TODO: internal used.
-func (s *JobServer) GetProgressStream(ctx context.Context, req *api.GetCurrentProgressRequest) (ch <-chan *kafkaload.BatchProgress, err error) {
+func (s *JobServer) GetProgressStream(ctx context.Context, req *api.GetCurrentProgressRequest) (ch <-chan *common.BatchProgress, err error) {
 	defer func() { err = util.ErrWrapf(err, "GetProgressStream failed") }()
 	nameOrID := pbToJobNameOrID(req.GetJobIdentifier())
 	listResp, err := s.jm.List(ctx, nameOrID) // make sure the job exists
@@ -128,7 +129,7 @@ func (s *JobServer) GetProgressStream(ctx context.Context, req *api.GetCurrentPr
 	}
 	// Return an empty channel for other job type,
 	// it will be closed when job is stopped.
-	var stream = make(chan *kafkaload.BatchProgress)
+	var stream = make(chan *common.BatchProgress)
 	go func() {
 		_, _ = s.jm.Wait(ctx, nameOrID)
 		close(stream)

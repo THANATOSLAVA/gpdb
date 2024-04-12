@@ -1,4 +1,4 @@
-package kafkaload
+package common
 
 import (
 	"context"
@@ -14,46 +14,78 @@ import (
 )
 
 const progressBufferSize = 50
+const PGTimestampFormat = "2006-01-02 15:04:05.999-07"
 
-// KafkaProgress provides kafka progress operation
-type KafkaProgress struct {
+type StreamProgress struct {
 	services.JobLogger
 
-	hs      *KafkaHistoryStore
-	buf     *recordBuffer
-	plogger gpss.Logger // maybe it will use another output
-	running bool        // initial to be true, set to false after EndProgress()
+	Hs      HistoryStore
+	Buf     *RecordBuffer
+	Plogger gpss.Logger // maybe it will use another output
+	Running bool        // initial to be true, set to false after EndProgress()
 }
 
-// NewKafkaProgress returns a new instance of KafkaProgress.
-func NewKafkaProgress(hs *KafkaHistoryStore, plogger gpss.Logger) *KafkaProgress {
-	p := &KafkaProgress{
-		hs:      hs,
-		buf:     newRecordBuffer(),
-		plogger: plogger,
-		running: true,
+// NewStreamProgress returns a new instance of StreamProgress.
+func NewStreamProgress(hs HistoryStore, plogger gpss.Logger) *StreamProgress {
+	p := &StreamProgress{
+		Hs:      hs,
+		Buf:     NewRecordBuffer(),
+		Plogger: plogger,
+		Running: true,
 	}
-	p.buf.goRun() // init buffer streaming
+	p.Buf.GoRun() // init buffer streaming
 	return p
 }
 
-type BatchOffset struct {
-	Beginning int64
-	Ending    int64
+func (progress *StreamProgress) Report() {
+	progress.Hs.Report(progress.Plogger)
 }
 
-type KafkaHistoryRecordV1 struct {
-	StartTime   time.Time
-	EndTime     time.Time
-	BeginOffset int64
-	EndOffset   int64
-	PartitionID int32
+func (progress *StreamProgress) Subscribe(ctx context.Context) (<-chan *BatchProgress, error) {
+	if !progress.Running {
+		// make a fake channel if job is stopped
+		var emptyCh = make(chan *BatchProgress)
+		close(emptyCh)
+		return emptyCh, nil
+	}
+	return progress.Buf.Subscribe(ctx)
 }
 
-type ProgressRecord struct {
-	KafkaHistoryRecordV1
-	MsgSize  int64
-	MsgCount int64
+func (progress *StreamProgress) EndProgress() {
+	progress.Buf.Close()
+	progress.Plogger.CloseLogger()
+	progress.Running = false
+}
+
+func (progress *StreamProgress) GetTransferred() int64 {
+	return progress.Hs.GetTotalMsgs()
+}
+
+func (progress *StreamProgress) getProgressRecords(start, end string) []ProgressRecord {
+	startTime, _ := time.Parse(PGTimestampFormat, start)
+	endTime, _ := time.Parse(PGTimestampFormat, end)
+	return progress.Hs.GetRecord(startTime, endTime)
+}
+
+// RecordProgressForBatch records progress message to log and buffer
+func (progress *StreamProgress) RecordProgressForBatch(pm *ProgressMessage) (err error) {
+	records := progress.getProgressRecords(pm.startTime, pm.endTime)
+	pm.records = records
+	progress.Plogger.Info(pm.String())
+	p := &BatchProgress{
+		Partitions:   records,
+		InsertedRows: pm.insertedRows,
+		RejectedRows: pm.rejectedRows,
+	}
+	progress.Buf.Write(p)
+	return
+}
+
+// The interface to get progress information.
+type HistoryStore interface {
+	GetRecord(startTime, endTime time.Time) []ProgressRecord
+	GetTotalMsgs() int64
+	Report(plogger gpss.Logger)
 }
 
 type BatchProgress struct {
@@ -62,39 +94,22 @@ type BatchProgress struct {
 	Partitions   []ProgressRecord
 }
 
-func (progress *KafkaProgress) getTransferred() int64 {
-	var total int64
-	for _, count := range progress.hs.partitionMsgCount {
-		total += count
-	}
-	return total
+type JobHistoryRecordV1 struct {
+	StartTime   time.Time
+	EndTime     time.Time
+	BeginOffset int64
+	EndOffset   int64
+	PartitionID int32 // Always zero for RabbitMQ Queue and Stream
 }
 
-func (progress *KafkaProgress) getProgressRecords(start, end string) []ProgressRecord {
-	records := make([]ProgressRecord, 0)
-	var offset BatchOffset
-	startTime, _ := time.Parse(PGTimestampFormat, start)
-	endTime, _ := time.Parse(PGTimestampFormat, end)
-	for partition, endOffset := range progress.hs.nextInsertOffset {
-		offset.Beginning = progress.hs.firstInsertOffset[partition]
-		offset.Ending = progress.hs.nextInsertOffset[partition]
-		if offset.Beginning <= endOffset {
-			records = append(records, ProgressRecord{
-				KafkaHistoryRecordV1: KafkaHistoryRecordV1{
-					StartTime:   startTime,
-					EndTime:     endTime,
-					BeginOffset: offset.Beginning,
-					EndOffset:   offset.Ending,
-					PartitionID: partition},
-				MsgSize:  progress.hs.partitionMsgSize[partition],
-				MsgCount: progress.hs.partitionMsgCount[partition]})
-		}
-	}
-	return records
+type ProgressRecord struct {
+	JobHistoryRecordV1
+	MsgSize  int64
+	MsgCount int64
 }
 
 // progressMessage is message for progress
-type progressMessage struct {
+type ProgressMessage struct {
 	batchID        int64
 	startTime      string
 	endTime        string
@@ -108,8 +123,8 @@ type progressMessage struct {
 	records []ProgressRecord // used to compute
 }
 
-func newProgressMessage(batchID int64, startTime, endTime string, totalReadCount, insertedRows, rejectedRows int64) *progressMessage {
-	pm := &progressMessage{
+func NewProgressMessage(batchID int64, startTime, endTime string, totalReadCount, insertedRows, rejectedRows int64) *ProgressMessage {
+	pm := &ProgressMessage{
 		batchID:        batchID,
 		startTime:      startTime,
 		endTime:        endTime,
@@ -120,12 +135,12 @@ func newProgressMessage(batchID int64, startTime, endTime string, totalReadCount
 	return pm
 }
 
-func (pm *progressMessage) string() string {
+func (pm *ProgressMessage) String() string {
 	pm.compute()
 	return fmt.Sprintf("%d,%s,%s,%d,%s/sec,%d,%d,%d,%d", pm.batchID, pm.startTime, pm.endTime, pm.totalByte, pm.speed, pm.totalReadCount, pm.insertedRows, pm.rejectedRows, pm.totalRows)
 }
 
-func (pm *progressMessage) compute() {
+func (pm *ProgressMessage) compute() {
 	for _, r := range pm.records {
 		pm.totalByte += r.MsgSize
 	}
@@ -147,56 +162,35 @@ func (pm *progressMessage) compute() {
 	pm.totalRows = pm.insertedRows + pm.rejectedRows
 }
 
-// RecordProgressForBatch records progress message to log and buffer
-func (progress *KafkaProgress) RecordProgressForBatch(pm *progressMessage) (err error) {
-	records := progress.getProgressRecords(pm.startTime, pm.endTime)
+func (pm *ProgressMessage) GetStartTime() string {
+	return pm.startTime
+}
+
+func (pm *ProgressMessage) GetEndTime() string {
+	return pm.endTime
+}
+func (pm *ProgressMessage) SetRecords(records []ProgressRecord) {
 	pm.records = records
-	progress.plogger.Info(pm.string())
-	p := &BatchProgress{
-		Partitions:   records,
-		InsertedRows: pm.insertedRows,
-		RejectedRows: pm.rejectedRows,
-	}
-	progress.buf.write(p)
-	return
 }
 
-func (progress *KafkaProgress) Subscribe(ctx context.Context) (<-chan *BatchProgress, error) {
-	if !progress.running {
-		// make a fake channel if job is stopped
-		var emptyCh = make(chan *BatchProgress)
-		close(emptyCh)
-		return emptyCh, nil
-	}
-	return progress.buf.subscribe(ctx)
+func (pm *ProgressMessage) GetInsertRows() int64 {
+	return pm.insertedRows
 }
 
-func (progress *KafkaProgress) EndProgress() {
-	progress.buf.close()
-	progress.plogger.CloseLogger()
-	progress.running = false
+func (pm *ProgressMessage) GetRejectedRows() int64 {
+	return pm.rejectedRows
 }
 
-func (progress *KafkaProgress) Report() {
-	topic := progress.hs.config.Source.Topic
-	broker := progress.hs.config.Source.Brokers
-	progress.Infof("Broker: %v", broker)
-	progress.Infof("Topic: %v", topic)
-	for partition, offset := range progress.hs.nextInsertOffset {
-		progress.Infof("Partition %v at offset %v", partition, offset-1)
-	}
-}
-
-// recordBuffer handles read and write operations of BatchProgress.
+// RecordBuffer handles read and write operations of BatchProgress.
 // It never blocks the write operation for a long time.
-type recordBuffer struct {
+type RecordBuffer struct {
 	in        chan *BatchProgress // write to this channel from outside
 	listeners map[*listener]bool
 	l         sync.Mutex
 }
 
-func newRecordBuffer() *recordBuffer {
-	return &recordBuffer{
+func NewRecordBuffer() *RecordBuffer {
+	return &RecordBuffer{
 		in:        make(chan *BatchProgress, progressBufferSize),
 		listeners: make(map[*listener]bool),
 		l:         sync.Mutex{},
@@ -204,7 +198,7 @@ func newRecordBuffer() *recordBuffer {
 }
 
 // goRun reads from in channel and broadcast the event.
-func (r *recordBuffer) goRun() {
+func (r *RecordBuffer) GoRun() {
 	go func() {
 		for v := range r.in {
 			r.broadcast(v)
@@ -213,15 +207,15 @@ func (r *recordBuffer) goRun() {
 	}()
 }
 
-func (r *recordBuffer) write(bp *BatchProgress) {
-	r.in <- bp
+func (r *RecordBuffer) unsubscribeAll() {
+	r.l.Lock()
+	defer r.l.Unlock()
+	for l := range r.listeners {
+		r.unsubscribe(l)
+	}
 }
 
-func (r *recordBuffer) close() {
-	close(r.in)
-}
-
-func (r *recordBuffer) subscribe(ctx context.Context) (<-chan *BatchProgress, error) {
+func (r *RecordBuffer) Subscribe(ctx context.Context) (<-chan *BatchProgress, error) {
 	l := newListener()
 	r.l.Lock()
 	r.listeners[l] = true
@@ -235,23 +229,15 @@ func (r *recordBuffer) subscribe(ctx context.Context) (<-chan *BatchProgress, er
 	return l.ch, nil
 }
 
-func (r *recordBuffer) unsubscribe(l *listener) {
+func (r *RecordBuffer) unsubscribe(l *listener) {
 	if _, ok := r.listeners[l]; ok {
 		close(l.ch)
 		delete(r.listeners, l)
 	}
 }
 
-func (r *recordBuffer) unsubscribeAll() {
-	r.l.Lock()
-	defer r.l.Unlock()
-	for l := range r.listeners {
-		r.unsubscribe(l)
-	}
-}
-
 // notify listeners
-func (r *recordBuffer) broadcast(record *BatchProgress) {
+func (r *RecordBuffer) broadcast(record *BatchProgress) {
 	r.l.Lock()
 	defer r.l.Unlock()
 	for l := range r.listeners {
@@ -259,6 +245,14 @@ func (r *recordBuffer) broadcast(record *BatchProgress) {
 			r.unsubscribe(l)
 		}
 	}
+}
+
+func (r *RecordBuffer) Write(bp *BatchProgress) {
+	r.in <- bp
+}
+
+func (r *RecordBuffer) Close() {
+	close(r.in)
 }
 
 type listener struct {
@@ -282,13 +276,18 @@ func (l *listener) update(record *BatchProgress) bool {
 	}
 }
 
+type BatchOffset struct {
+	Beginning int64
+	Ending    int64
+}
+
 // TODO:
 // codes below are only for testing
 // should be removed here
 
 // the kafka progressRecord now still reuse all historyRecord fields plus with its specific one
 // we need to solve the dependency problem when history record is no more adaptive
-func newKafkaHistoryRecordV1(record string) (*KafkaHistoryRecordV1, int64) {
+func newKafkaHistoryRecordV1(record string) (*JobHistoryRecordV1, int64) {
 	parts := strings.Fields(record)
 	//for compatibility
 	// 7 parts: PartitionID, startTime[1,2], endTime[3,4], BeginOffset, EndOffset
@@ -298,7 +297,7 @@ func newKafkaHistoryRecordV1(record string) (*KafkaHistoryRecordV1, int64) {
 		fmt.Printf("invalid record parts count: %d\n", len(parts))
 		return nil, -1
 	}
-	var r KafkaHistoryRecordV1
+	var r JobHistoryRecordV1
 
 	p, err := strconv.Atoi(parts[0])
 	if err != nil {
@@ -344,8 +343,8 @@ func NewKafkaProgressRecord(record string) *ProgressRecord {
 		return nil
 	}
 	return &ProgressRecord{
-		KafkaHistoryRecordV1: *historyRecordV1,
-		MsgSize:              msgSize,
+		JobHistoryRecordV1: *historyRecordV1,
+		MsgSize:            msgSize,
 	}
 }
 

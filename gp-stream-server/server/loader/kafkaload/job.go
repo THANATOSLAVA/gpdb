@@ -86,7 +86,7 @@ type KafkaJob struct {
 	serverConfig    *common.Config
 
 	// progress stuff
-	progress *KafkaProgress
+	progress *lc.StreamProgress
 	/*
 		progress logger
 		internal use
@@ -482,7 +482,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	if err = kj.initPlogger(); nil != err {
 		return
 	}
-	kj.progress = NewKafkaProgress(kj.historyStore, kj.plogger)
+	kj.progress = lc.NewStreamProgress(kj.historyStore, kj.plogger)
 	kj.progress.SetLogger(kj)
 	return
 }
@@ -783,7 +783,7 @@ func (kj *KafkaJob) setupDBConn(ctx context.Context) (conn db.GPDBConnection, er
 // Subscribe will return a channel which will receive the progress message.
 // The stream will be closed when context is done or the stream buffer is full.
 // Each time calling the function will get an independent stream.
-func (kj *KafkaJob) Subscribe(ctx context.Context) (stream <-chan *BatchProgress, err error) {
+func (kj *KafkaJob) Subscribe(ctx context.Context) (stream <-chan *lc.BatchProgress, err error) {
 	if nil == kj.progress {
 		return nil, errJobProgressIsNil
 	}
@@ -955,14 +955,14 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err 
 		return
 	}
 
-	transferred := kj.progress.getTransferred()
+	transferred := kj.progress.GetTransferred()
 
 	// record progress
 	for table, rowsInserted := range exeResult {
 		kj.Debugf("Batch result %v %v: transferred %v, inserted %v, rejected %v, table %v", kj.getName(),
 			batchNum, transferred, rowsInserted, rowsRejected, table)
 		kj.addTotalAffectedRows(rowsInserted)
-		progressMessage := newProgressMessage(batchNum, startTime, endTime, transferred, rowsInserted, rowsRejected)
+		progressMessage := lc.NewProgressMessage(batchNum, startTime, endTime, transferred, rowsInserted, rowsRejected)
 		err = kj.progress.RecordProgressForBatch(progressMessage)
 		if err != nil {
 			return

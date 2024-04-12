@@ -31,15 +31,17 @@ func TestEndToEnd(t *testing.T) {
 }
 
 var _ = BeforeSuite(func() {
-	configFiles := []string{
-		"simple_correct_1.yml",
-		"simple_correct_2.yml"}
+	configFiles := map[string]int{
+		"simple_correct_1.yml":       1,
+		"simple_correct_2.yml":       1,
+		"simple_correct_2_parts.yml": 2,
+	}
 
-	for _, configFilePath := range configFiles {
+	for configFilePath, nPartition := range configFiles {
 		configFile := testutil.GetTestDataPath(configFilePath)
 		config, err := jobconfig.ParseConfig(configFile)
 		Expect(err).NotTo(HaveOccurred())
-		testutil.CreateTopic(config.ForeignSourceKafka.Source.Topic, 1, config.ForeignSourceKafka.Source.Brokers)
+		testutil.CreateTopic(config.ForeignSourceKafka.Source.Topic, nPartition, config.ForeignSourceKafka.Source.Brokers)
 	}
 
 	testDB = testutil.OpenTestDbConnection()

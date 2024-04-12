@@ -29,7 +29,7 @@ var statusMapping = map[gpss.JobStatus]api.JobStatusCode{
 var errJobStatusMap = errors.New("job status mapping failed")
 
 // KafkaLoadBatchProgress2APIJobProgress converts kafka BatchProgress to RPC response
-func KafkaLoadBatchProgress2APIJobProgress(bp *kafkaload.BatchProgress) (*api.GetCurrentProgressResponse, error) {
+func KafkaLoadBatchProgress2APIJobProgress(bp *common2.BatchProgress) (*api.GetCurrentProgressResponse, error) {
 	progress := &api.GetCurrentProgressResponse{
 		InsertedRecordNum: bp.InsertedRows,
 		RejectedRecordNum: bp.RejectedRows,

@@ -1,6 +1,7 @@
 package testutil
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -10,8 +11,13 @@ import (
 	"github.com/IBM/sarama"
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
+
+const GpssHost = "127.0.0.1"
 
 // WriteToTopicInTransaction writes kafka message within transaction.
 // Control whether it's committed or aborted with "commit" parameter
@@ -338,4 +344,32 @@ func GetCommitted(brokers, group, topic string, partitions []int32) []kafka.Topi
 		panic(err)
 	}
 	return offsets
+}
+
+func WaitForKafkaPartitionEOF(jobid string, partid int, offset int64) error {
+	serverAddr := fmt.Sprintf("%s:5000", GpssHost)
+	return WaitForKafkaPartitionEOFByServer(jobid, partid, offset, serverAddr)
+}
+
+func WaitForKafkaPartitionEOFByServer(jobid string, partid int, offset int64, serverAddr string) error {
+	conn, err := grpc.Dial(serverAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return err
+	}
+	cli := api.NewJobServiceClient(conn)
+	for {
+		resp, err := cli.GetJobPartitionStatus(context.Background(), &api.GetJobPartitionStatusRequest{
+			JobId:       jobid,
+			PartitionId: int32(partid),
+		})
+		if err != nil {
+			return err
+		}
+
+		// TODO lack of checking status is nil or not
+		if resp.Eof && resp.Offset == offset {
+			return nil
+		}
+		time.Sleep(time.Millisecond * 100)
+	}
 }

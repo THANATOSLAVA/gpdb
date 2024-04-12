@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path"
@@ -491,4 +492,18 @@ func init() {
 	// used for ginkgo
 	flag.StringVar(&LoaderType, GinkgoFlagType, TypeLoad, "type is used to control loader type, valid value: load/separate")
 	flag.StringVar(&ConsumerType, GinkgoFlagConsumer, LegacyConsumer, "consumer is used to control kafka consumer type, valid value: legacy/highlevel")
+}
+
+func StreamProgress(jobID string, enablePartition bool) (*exec.Cmd, io.Reader, error) {
+	var command *exec.Cmd
+	if enablePartition {
+		command = exec.Command(GpsscliProgramForTest, "progress", "--partition", jobID)
+	} else {
+		command = exec.Command(GpsscliProgramForTest, "progress", jobID)
+	}
+	stdout, _ := command.StdoutPipe()
+	if err := command.Start(); err != nil {
+		return command, stdout, err
+	}
+	return command, stdout, nil
 }

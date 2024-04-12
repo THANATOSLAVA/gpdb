@@ -7,9 +7,12 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	kafka "github.com/confluentinc/confluent-kafka-go/kafka"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
+	"github.com/pivotal/gp-stream-server/server/loader/common"
 	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/util"
@@ -506,5 +509,44 @@ func (hs *KafkaHistoryStore) Reset() {
 	for partition := range hs.partitionMsgSize {
 		hs.partitionMsgSize[partition] = 0
 		hs.partitionMsgCount[partition] = 0
+	}
+}
+
+func (hs *KafkaHistoryStore) GetRecord(startTime, endTime time.Time) []common.ProgressRecord {
+	records := make([]common.ProgressRecord, 0)
+	var offset common.BatchOffset
+	for partition, endOffset := range hs.nextInsertOffset {
+		offset.Beginning = hs.firstInsertOffset[partition]
+		offset.Ending = hs.nextInsertOffset[partition]
+		if offset.Beginning <= endOffset {
+			records = append(records, common.ProgressRecord{
+				JobHistoryRecordV1: common.JobHistoryRecordV1{
+					StartTime:   startTime,
+					EndTime:     endTime,
+					BeginOffset: offset.Beginning,
+					EndOffset:   offset.Ending,
+					PartitionID: partition},
+				MsgSize:  hs.partitionMsgSize[partition],
+				MsgCount: hs.partitionMsgCount[partition]})
+		}
+	}
+	return records
+}
+
+func (hs *KafkaHistoryStore) GetTotalMsgs() int64 {
+	var total int64
+	for _, count := range hs.partitionMsgCount {
+		total += count
+	}
+	return total
+}
+
+func (hs *KafkaHistoryStore) Report(plogger gpss.Logger) {
+	topic := hs.config.Source.Topic
+	broker := hs.config.Source.Brokers
+	plogger.Infof("Broker: %v", broker)
+	plogger.Infof("Topic: %v", topic)
+	for partition, offset := range hs.nextInsertOffset {
+		plogger.Infof("Partition %v at offset %v", partition, offset-1)
 	}
 }

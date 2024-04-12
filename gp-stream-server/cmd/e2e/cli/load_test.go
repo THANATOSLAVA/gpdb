@@ -3,9 +3,10 @@ package cli_test
 import (
 	"context"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/common"
 	"strings"
 	"time"
+
+	"github.com/pivotal/gp-stream-server/common"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"

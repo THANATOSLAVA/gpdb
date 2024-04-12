@@ -1,4 +1,4 @@
-package kafkaload
+package common
 
 import (
 	"time"
@@ -79,7 +79,7 @@ var _ = Describe("offset_record test", func() {
 
 var _ = Describe("progress message test", func() {
 	It("log info is right", func() {
-		pm := newProgressMessage(0, "20220524 17:20:22.55", "20220528 18:10:22.6754", 2, 10, 2)
+		pm := NewProgressMessage(0, "20220524 17:20:22.55", "20220528 18:10:22.6754", 2, 10, 2)
 		pm.compute()
 		Expect(pm.totalRows).To(Equal(pm.insertedRows + pm.rejectedRows))
 	})
