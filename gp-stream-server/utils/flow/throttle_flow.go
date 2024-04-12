@@ -2,8 +2,9 @@ package flow
 
 import (
 	"context"
-	"github.com/pivotal/gp-stream-server/services"
 	"sync"
+
+	"github.com/pivotal/gp-stream-server/services"
 
 	"github.com/pivotal/gp-stream-server/utils/trigger"
 )

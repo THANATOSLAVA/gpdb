@@ -92,7 +92,7 @@ var _ = Describe("batch test", func() {
 		}()
 		reason := batch.Wait()
 		cancel()
-		Expect(reason == common.BatchQuitReasonUpstreamClosed).To(BeTrue())
+		Expect(reason == common.BatchQuitReasonCanceled).To(BeTrue())
 		Expect(upstream.IsDrained()).To(BeTrue())
 		Expect(batch.IsDrained()).To(BeTrue())
 	})
@@ -149,7 +149,7 @@ var _ = Describe("batch test", func() {
 		}()
 		reason := batch.Wait()
 		cancel()
-		Expect(reason == common.BatchQuitReasonUpstreamClosed).To(BeTrue())
+		Expect(reason == common.BatchQuitReasonCanceled).To(BeTrue())
 		Expect(counter.Count == produceDataCount).To(BeTrue())
 	})
 

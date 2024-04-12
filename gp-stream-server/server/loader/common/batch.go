@@ -139,11 +139,9 @@ func (batch *Batch) execute(ctx context.Context) (quitReason BatchQuitReason) {
 		flowData flow.FlowData
 		cancel   context.CancelFunc
 	)
-	if batch.interval > 0 {
-		ctx, cancel = context.WithTimeout(ctx, batch.interval)
-	} else {
-		ctx, cancel = context.WithCancel(ctx)
-	}
+
+	ctx, cancel = context.WithCancel(ctx)
+
 	defer func() {
 		if quitReason == 0 {
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
@@ -158,12 +156,17 @@ func (batch *Batch) execute(ctx context.Context) (quitReason BatchQuitReason) {
 		close(batch.downstream)
 	}()
 
-	for {
-		// pull data from upstream
-		if flowData = batch.upstream.Get(ctx); flowData == nil {
-			return
-		}
+	if flowData = batch.upstream.Get(ctx); flowData == nil {
+		return
+	}
 
+	// The interval countdown will not start until data arrives.
+	if batch.interval > 0 {
+		ctx, cancel = context.WithTimeout(ctx, batch.interval)
+		defer cancel()
+	}
+
+	for {
 		select {
 		case <-ctx.Done():
 			return
@@ -176,6 +179,11 @@ func (batch *Batch) execute(ctx context.Context) (quitReason BatchQuitReason) {
 		batch.Rows += int64(flowData.RowCount())
 		if batch.batchSize != 0 && batch.Rows >= batch.batchSize {
 			return BatchQuitReasonBatchSizeExceeded
+		}
+
+		// pull data from upstream
+		if flowData = batch.upstream.Get(ctx); flowData == nil {
+			return
 		}
 	}
 }
