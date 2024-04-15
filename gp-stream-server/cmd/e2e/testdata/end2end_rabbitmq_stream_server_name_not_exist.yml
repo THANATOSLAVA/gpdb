@@ -7,7 +7,7 @@ VERSION: 2
 RABBITMQ:
   INPUT:
     SOURCE:
-      SERVER: gpadmin:changeme@localhost:5551
+      SERVER: localhost:5551
       VIRTUALHOST: vhost_gpss
       STREAM: test-stream-ssl
     DATA:

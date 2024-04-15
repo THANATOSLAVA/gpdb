@@ -78,8 +78,9 @@ var _ = BeforeSuite(func() {
 	streamEnvironment = env
 
 	tlsEnv, tlsErr := stream.NewEnvironment(stream.NewEnvironmentOptions().
-		SetUri("rabbitmq-stream+tls://gpadmin:changeme@localhost:5551/vhost_gpss").
+		SetUri("rabbitmq-stream+tls://localhost:5551/vhost_gpss").
 		IsTLS(true).
+		SetSaslConfiguration(stream.SaslConfigurationExternal).
 		SetTLSConfig(tlsConf))
 	Expect(tlsErr).ShouldNot(HaveOccurred())
 	streamTlsEnvironment = tlsEnv

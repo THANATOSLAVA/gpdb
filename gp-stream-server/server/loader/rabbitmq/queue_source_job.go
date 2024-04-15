@@ -85,7 +85,7 @@ func (job *QueueJob) InitSourceReader(initOptions gpss.JobInitOptions, _ common.
 
 			re := regexp.MustCompile("^.*:.*@.*:.*$")
 			if re.MatchString(job.jobConfig.Source.Server) {
-				return nil, errors.New("username and password do not need to be specified")
+				return nil, errors.New("Username and password do not need to be specified for SSL connection")
 			}
 
 			server := job.parseUris(amqpsUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)[0]

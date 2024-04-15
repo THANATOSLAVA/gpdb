@@ -2,6 +2,7 @@ package rabbitmqload
 
 import (
 	"errors"
+	"regexp"
 
 	"strconv"
 	"sync/atomic"
@@ -105,8 +106,13 @@ func (job *StreamJob) InitSourceReader(initOptions gpss.JobInitOptions, offsetHi
 				return nil, err
 			}
 
+			re := regexp.MustCompile("^.*:.*@.*:.*$")
+			if re.MatchString(job.jobConfig.Source.Server) {
+				return nil, errors.New("Username and password do not need to be specified for SSL connection")
+			}
+
 			brokers := job.parseUris(streamTLSUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)
-			options = stream.NewEnvironmentOptions().SetUris(brokers).IsTLS(true).SetTLSConfig(tlsConf)
+			options = stream.NewEnvironmentOptions().SetUris(brokers).IsTLS(true).SetSaslConfiguration(stream.SaslConfigurationExternal).SetTLSConfig(tlsConf)
 		} else {
 			return nil, err
 		}
