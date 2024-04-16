@@ -159,7 +159,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_queue_username_and_password_specified_repeatedly.yml")
 		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
 		Expect(err).NotTo(BeNil(), string(output))
-		Expect(string(output)).To(ContainSubstring("username and password do not need to be specified"))
+		Expect(string(output)).To(ContainSubstring("Username and password do not need to be specified for SSL connection"))
 	})
 
 	It("queue load value with metadata", func() {

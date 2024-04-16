@@ -149,7 +149,7 @@ var _ = Describe("StreamTest", func() {
 		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_username_and_password_specified_repeatedly.yml")
 		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
 		Expect(err).NotTo(BeNil(), string(output))
-		Expect(string(output)).To(ContainSubstring("Username and password do not need to be specified"))
+		Expect(string(output)).To(ContainSubstring("Username and password do not need to be specified for SSL connection"))
 	})
 
 	It("stream load value with metadata", func() {
