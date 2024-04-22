@@ -6,4 +6,7 @@
 -- start_matchignore
 m/gpfmt_delimiter_impl\.c:\d+/
 s/gpfmt_delimiter_impl\.c:\d+/CODELINE/
+
+# Ignore creating zero-column table warning
+m/^WARNING:  creating a table with no columns./
 -- end_matchignore
