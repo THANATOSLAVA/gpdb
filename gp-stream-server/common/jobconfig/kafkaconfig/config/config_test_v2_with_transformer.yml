@@ -27,7 +27,7 @@ KAFKA:
       KEY:
         COLUMNS:
           - NAME: c1
-            TYPE: json
+            TYPE: JSON
         FORMAT: json
       META:
         COLUMNS:

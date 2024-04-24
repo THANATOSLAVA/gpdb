@@ -3,9 +3,10 @@ package shared
 import (
 	"bytes"
 	"fmt"
-	"github.com/pivotal/gp-stream-server/utils/util"
 	"strings"
 	"unicode"
+
+	"github.com/pivotal/gp-stream-server/utils/util"
 )
 
 var _ SourceDataFormatter = (*CustomSourceDataFormat)(nil)
@@ -15,6 +16,7 @@ type CustomSourceDataFormat struct {
 
 	Name    string
 	Options []string
+	Param   string
 }
 
 // GetColumns returns Columns list
@@ -112,5 +114,6 @@ func NewCustomSourceDataFormat(columns []Column, name, param string) (cf *Custom
 		Columns: columns,
 		Name:    name,
 		Options: options,
+		Param:   param,
 	}, nil
 }

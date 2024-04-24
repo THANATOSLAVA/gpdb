@@ -14,8 +14,8 @@ targets:
       mode:
         insert: {}
       mapping:
-        c1: md5(value)
-        c2: (meta->>'filename')::text
+      - c1: md5(value)
+      - c2: (meta->>'filename')::text
 sources:
 - file:
     uri:

@@ -7,11 +7,11 @@ package mock
 import (
 	context "context"
 	sql "database/sql"
-	"github.com/pivotal/gp-stream-server/utils/db"
 	reflect "reflect"
 
 	semver "github.com/blang/semver"
 	gomock "github.com/golang/mock/gomock"
+	"github.com/pivotal/gp-stream-server/utils/db"
 )
 
 // MockGPDBConnection is a mock of GPDBConnection interface.
@@ -51,6 +51,36 @@ func (mr *MockGPDBConnectionMockRecorder) Begin() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Begin", reflect.TypeOf((*MockGPDBConnection)(nil).Begin))
 }
 
+// CheckCombinePrimaryKeys mocks base method.
+func (m *MockGPDBConnection) CheckCombinePrimaryKeys(schemaName, tableName string, primaryColNames []string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckCombinePrimaryKeys", schemaName, tableName, primaryColNames)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CheckCombinePrimaryKeys indicates an expected call of CheckCombinePrimaryKeys.
+func (mr *MockGPDBConnectionMockRecorder) CheckCombinePrimaryKeys(schemaName, tableName, primaryColNames interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckCombinePrimaryKeys", reflect.TypeOf((*MockGPDBConnection)(nil).CheckCombinePrimaryKeys), schemaName, tableName, primaryColNames)
+}
+
+// CheckCombineUniqueKeys mocks base method.
+func (m *MockGPDBConnection) CheckCombineUniqueKeys(schemaName, tableName string, uniqueColNames []string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckCombineUniqueKeys", schemaName, tableName, uniqueColNames)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CheckCombineUniqueKeys indicates an expected call of CheckCombineUniqueKeys.
+func (mr *MockGPDBConnectionMockRecorder) CheckCombineUniqueKeys(schemaName, tableName, uniqueColNames interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckCombineUniqueKeys", reflect.TypeOf((*MockGPDBConnection)(nil).CheckCombineUniqueKeys), schemaName, tableName, uniqueColNames)
+}
+
 // CheckFunctionExist mocks base method.
 func (m *MockGPDBConnection) CheckFunctionExist(schemaName, funcName string, argTypes ...string) (bool, error) {
 	m.ctrl.T.Helper()
@@ -71,6 +101,21 @@ func (mr *MockGPDBConnectionMockRecorder) CheckFunctionExist(schemaName, funcNam
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckFunctionExist", reflect.TypeOf((*MockGPDBConnection)(nil).CheckFunctionExist), varargs...)
 }
 
+// CheckPrimaryKey mocks base method.
+func (m *MockGPDBConnection) CheckPrimaryKey(schemaName, tableName, primaryColName string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckPrimaryKey", schemaName, tableName, primaryColName)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CheckPrimaryKey indicates an expected call of CheckPrimaryKey.
+func (mr *MockGPDBConnectionMockRecorder) CheckPrimaryKey(schemaName, tableName, primaryColName interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckPrimaryKey", reflect.TypeOf((*MockGPDBConnection)(nil).CheckPrimaryKey), schemaName, tableName, primaryColName)
+}
+
 // CheckTableExist mocks base method.
 func (m *MockGPDBConnection) CheckTableExist(schemaName, tableName string) (bool, error) {
 	m.ctrl.T.Helper()
@@ -84,6 +129,21 @@ func (m *MockGPDBConnection) CheckTableExist(schemaName, tableName string) (bool
 func (mr *MockGPDBConnectionMockRecorder) CheckTableExist(schemaName, tableName interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckTableExist", reflect.TypeOf((*MockGPDBConnection)(nil).CheckTableExist), schemaName, tableName)
+}
+
+// CheckUniqueKey mocks base method.
+func (m *MockGPDBConnection) CheckUniqueKey(schemaName, tableName, uniqueColName string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckUniqueKey", schemaName, tableName, uniqueColName)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CheckUniqueKey indicates an expected call of CheckUniqueKey.
+func (mr *MockGPDBConnectionMockRecorder) CheckUniqueKey(schemaName, tableName, uniqueColName interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckUniqueKey", reflect.TypeOf((*MockGPDBConnection)(nil).CheckUniqueKey), schemaName, tableName, uniqueColName)
 }
 
 // Close mocks base method.
@@ -331,6 +391,21 @@ func (mr *MockGPDBConnectionMockRecorder) GetGpfmtVersion() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetGpfmtVersion", reflect.TypeOf((*MockGPDBConnection)(nil).GetGpfmtVersion))
 }
 
+// GetTableStorage mocks base method.
+func (m *MockGPDBConnection) GetTableStorage(schemaName, tableName string) (db.StorageType, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetTableStorage", schemaName, tableName)
+	ret0, _ := ret[0].(db.StorageType)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetTableStorage indicates an expected call of GetTableStorage.
+func (mr *MockGPDBConnectionMockRecorder) GetTableStorage(schemaName, tableName interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTableStorage", reflect.TypeOf((*MockGPDBConnection)(nil).GetTableStorage), schemaName, tableName)
+}
+
 // HasPersistentErrorLogSupport mocks base method.
 func (m *MockGPDBConnection) HasPersistentErrorLogSupport() (bool, error) {
 	m.ctrl.T.Helper()
@@ -409,6 +484,21 @@ func (mr *MockGPDBConnectionMockRecorder) Query(query interface{}, args ...inter
 	mr.mock.ctrl.T.Helper()
 	varargs := append([]interface{}{query}, args...)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Query", reflect.TypeOf((*MockGPDBConnection)(nil).Query), varargs...)
+}
+
+// ReadFile mocks base method.
+func (m *MockGPDBConnection) ReadFile(filePath string) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReadFile", filePath)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ReadFile indicates an expected call of ReadFile.
+func (mr *MockGPDBConnectionMockRecorder) ReadFile(filePath interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReadFile", reflect.TypeOf((*MockGPDBConnection)(nil).ReadFile), filePath)
 }
 
 // RenameTable mocks base method.
@@ -567,44 +657,4 @@ func (m *MockColumnType) Nullable() (bool, bool) {
 func (mr *MockColumnTypeMockRecorder) Nullable() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Nullable", reflect.TypeOf((*MockColumnType)(nil).Nullable))
-}
-
-func (m *MockGPDBConnection) GetTableStorage(schemaName, tableName string) (storageType db.StorageType, err error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetTableStorage", schemaName, tableName)
-	ret0, _ := ret[0].(db.StorageType)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-func (m *MockGPDBConnection) CheckUniqueKey(schemaName, tableName, uniqueColName string) (res bool, err error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CheckUniqueKey", schemaName, tableName, uniqueColName)
-	ret0, _ := ret[0].(bool)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-func (m *MockGPDBConnection) CheckPrimaryKey(schemaName, tableName, primaryColName string) (res bool, err error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CheckPrimaryKey", schemaName, tableName, primaryColName)
-	ret0, _ := ret[0].(bool)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-func (m *MockGPDBConnection) CheckCombineUniqueKeys(schemaName, tableName string, uniqueColNames []string) (res bool, err error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CheckCombineUniqueKeys", schemaName, tableName, uniqueColNames)
-	ret0, _ := ret[0].(bool)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-func (m *MockGPDBConnection) CheckCombinePrimaryKeys(schemaName, tableName string, primaryColNames []string) (res bool, err error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CheckCombinePrimaryKeys", schemaName, tableName, primaryColNames)
-	ret0, _ := ret[0].(bool)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
 }

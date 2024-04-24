@@ -45,6 +45,8 @@ service Public {
   rpc StopJob(StopJobRequest) returns (StopJobResponse) {}
   // Remove a job which is not running
   rpc RemoveJob(RemoveJobRequest) returns (RemoveJobResponse) {}
+  // Autofill the job yml config file, e.g. auto generate mapping expressions if there are many columns in target table
+  rpc AutofillJob(AutofillJobRequest) returns (AutofillJobResponse) {}
 }
 
 // empty request is enough 
@@ -177,4 +179,15 @@ message StopJobRequest {
 message StopJobResponse {
   repeated JobResponse success_jobs = 1;
   repeated JobResponse failed_jobs = 2;
+}
+
+message AutofillJobRequest {
+  // yaml_content is the yaml file content in the gpsscli.
+  // It's a compatibility for cli users using rpc.
+  // the yaml_content can be history gpsscli Config V1, V2 and new rpc style config.
+  string yaml_content = 1;
+}
+
+message AutofillJobResponse {
+  string yaml_content = 1;
 }

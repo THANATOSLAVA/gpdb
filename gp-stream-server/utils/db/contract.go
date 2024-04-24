@@ -41,6 +41,7 @@ type GPDBConnection interface {
 	CheckCombineUniqueKeys(schemaName, tableName string, uniqueColNames []string) (res bool, err error)
 	CheckCombinePrimaryKeys(schemaName, tableName string, primaryColNames []string) (res bool, err error)
 	CurrentTempSchema() (string, error)
+	ReadFile(filePath string) (string, error)
 }
 
 type ColumnType interface {

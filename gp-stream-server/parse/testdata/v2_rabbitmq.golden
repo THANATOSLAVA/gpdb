@@ -15,10 +15,10 @@ targets:
       mode:
         insert: {}
       mapping:
-        correlation_id: (meta->>'correlationId')::text
-        item_age: (item->>'age')::bigint
-        item_name: (item->>'name')::text
-        queue: (meta->>'queue')::text
+      - item_name: (item->>'name')::text
+      - item_age: (item->>'age')::bigint
+      - queue: (meta->>'queue')::text
+      - correlation_id: (meta->>'correlationId')::text
 sources:
 - rabbitmq:
     server: gpadmin:changeme@localhost:5672

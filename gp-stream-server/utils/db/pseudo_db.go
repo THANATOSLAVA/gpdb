@@ -305,6 +305,10 @@ func (pc *PseudoConnection) CurrentTempSchema() (string, error) {
 	return pc.connection.CurrentTempSchema()
 }
 
+func (pc *PseudoConnection) ReadFile(filePath string) (string, error) {
+	return pc.connection.ReadFile(filePath)
+}
+
 func (pc *PseudoConnection) ToString() string {
 	extensionQueries := make([]string, 0)
 	manualInputQueries := make([]string, 0)

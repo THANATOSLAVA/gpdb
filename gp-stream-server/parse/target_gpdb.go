@@ -108,7 +108,7 @@ type GpdbTargetTable struct {
 	Table       string                          `yaml:"table,omitempty" mapstructure:"table"`
 	Schema      string                          `yaml:"schema,omitempty" mapstructure:"schema"`
 	Mode        *OmniMode                       `yaml:"mode,omitempty" mapstructure:"mode"`
-	Mapping     shared.ColumnMappings           `yaml:"mapping,omitempty" mapstructure:"mapping"`
+	Mapping     ColumnMappings                  `yaml:"mapping,omitempty" mapstructure:"mapping"`
 	Transformer *UserDefinedFunctionTransformer `yaml:"transformer,omitempty" mapstructure:"transformer"`
 	Filter      string                          `yaml:"filter,omitempty" mapstructure:"filter"`
 }
@@ -148,7 +148,7 @@ func (t *GpdbTargetTable) toConfigOutput() (output *shared.ConfigGreenplumOutput
 		OrderColumns:    mode.getOrderColumns(),
 		UpdateCondition: mode.getUpdateCondition(),
 		DeleteCondition: mode.getDeleteCondition(),
-		Mapping:         t.Mapping,
+		Mapping:         shared.ColumnMappings(t.Mapping),
 		Filter:          t.getFilter(),
 	}
 	if t.Transformer != nil {

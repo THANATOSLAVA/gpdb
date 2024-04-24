@@ -56,8 +56,8 @@ type ConfigVersion struct {
 
 // ConfigPoll replace yaml parsing
 type ConfigPoll struct {
-	Timeout   int64 `yaml:"TIMEOUT" default:"200"`
-	BatchSize int   `yaml:"BATCHSIZE" default:"200"`
+	Timeout   int64 `yaml:"TIMEOUT,omitempty" default:"200"`
+	BatchSize int   `yaml:"BATCHSIZE,omitempty" default:"200"`
 }
 
 // BatchSize = min(BatchSize, maxRow)
@@ -80,19 +80,19 @@ func (cp *ConfigPoll) setTimeout(intervalMs int64) {
 }
 
 type ConfigKafkaCommit struct {
-	IdleDuration        int    `yaml:"IDLE_DURATION"`
-	MaxRow              int64  `yaml:"MAX_ROW"`
-	Interval            int64  `yaml:"MINIMAL_INTERVAL"`
-	SaveFailingBatch    bool   `yaml:"SAVE_FAILING_BATCH"`
-	RecoverFailingBatch bool   `yaml:"RECOVER_FAILING_BATCH"`
-	Consistency         string `yaml:"CONSISTENCY"`
+	IdleDuration        int    `yaml:"IDLE_DURATION,omitempty"`
+	MaxRow              int64  `yaml:"MAX_ROW,omitempty"`
+	Interval            int64  `yaml:"MINIMAL_INTERVAL,omitempty"`
+	SaveFailingBatch    bool   `yaml:"SAVE_FAILING_BATCH,omitempty"`
+	RecoverFailingBatch bool   `yaml:"RECOVER_FAILING_BATCH,omitempty"`
+	Consistency         string `yaml:"CONSISTENCY,omitempty"`
 }
 
 type ConfigKafkaSource struct {
-	Brokers        string `yaml:"BROKERS"`
-	Topic          string `yaml:"TOPIC"`
-	Partitions     string `yaml:"PARTITIONS"`
-	FallbackOffset string `yaml:"FALLBACK_OFFSET"`
+	Brokers        string `yaml:"BROKERS,omitempty"`
+	Topic          string `yaml:"TOPIC,omitempty"`
+	Partitions     string `yaml:"PARTITIONS,omitempty"`
+	FallbackOffset string `yaml:"FALLBACK_OFFSET,omitempty"`
 	partNums       []int
 }
 
@@ -157,10 +157,10 @@ func (cks *ConfigKafkaSource) GetPartitions() []int {
 }
 
 type ConfigTask struct {
-	BatchSQL      string `yaml:"POST_BATCH_SQL" default:"NULL"`
-	BatchInterval uint64 `yaml:"BATCH_INTERVAL"`
-	PrepareSQL    string `yaml:"PREPARE_SQL" default:"NULL"`
-	TeardownSQL   string `yaml:"TEARDOWN_SQL" default:"NULL"`
+	BatchSQL      string `yaml:"POST_BATCH_SQL,omitempty" default:"NULL"`
+	BatchInterval uint64 `yaml:"BATCH_INTERVAL,omitempty"`
+	PrepareSQL    string `yaml:"PREPARE_SQL,omitempty" default:"NULL"`
+	TeardownSQL   string `yaml:"TEARDOWN_SQL,omitempty" default:"NULL"`
 }
 
 type ConfigInput struct {

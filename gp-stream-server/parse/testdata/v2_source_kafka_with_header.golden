@@ -14,9 +14,9 @@ targets:
       mode:
         insert: {}
       mapping:
-        c1: value
-        c2: (header->>'x-trace-id')::text
-        c3: (header->>'transaction-id')::text
+      - c1: value
+      - c2: (header->>'x-trace-id')::text
+      - c3: (header->>'transaction-id')::text
 sources:
 - kafka:
     topic: test

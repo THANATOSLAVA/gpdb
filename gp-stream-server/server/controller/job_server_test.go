@@ -666,3 +666,38 @@ func TestCheckAndReset(t *testing.T) {
 		}
 	}
 }
+
+func TestAutofill(t *testing.T) {
+	cases := []struct {
+		configFile   string
+		expectedFile string
+	}{
+		{"../../parse/testdata/kafka_autofill_none_avro_v2.yaml", "../../parse/testdata/kafka_autofill_none_avro_v2.golden"},
+		{"../../parse/testdata/kafka_autofill_none_avro_v3.yaml", "../../parse/testdata/kafka_autofill_none_avro_v3.golden"},
+	}
+	jm, _ := manager.NewManager()
+	sconfig := common.NewDefaultConfig()
+	intelligencer, err := services.NewIntelligencer()
+	assert.NoError(t, err)
+
+	for _, c := range cases {
+		//New Kafka job
+		content, err := os.ReadFile(c.configFile)
+		assert.NoError(t, err)
+
+		jobServer, err := NewJobServer(&JobServerOptions{
+			JobManager:   jm,
+			ServerConfig: sconfig,
+			Ins:          intelligencer,
+		})
+		assert.NoError(t, err)
+		res, err := jobServer.AutofillJob(context.Background(), &api.AutofillJobRequest{
+			YamlContent: string(content),
+		})
+		assert.NoError(t, err)
+
+		expect, err := os.ReadFile(c.expectedFile)
+		assert.NoError(t, err)
+		assert.Equal(t, res.YamlContent, string(expect))
+	}
+}

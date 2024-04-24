@@ -2,6 +2,7 @@ package parse
 
 import (
 	"errors"
+
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
@@ -86,7 +87,7 @@ func (source *OmniGPDBSource) toConfigCommit() (shared.ConfigCommit, error) {
 type GpdbSourceTable struct {
 	Table       string                          `yaml:"table,omitempty" mapstructure:"table"`
 	Schema      string                          `yaml:"schema,omitempty" mapstructure:"schema"`
-	Mapping     shared.ColumnMappings           `yaml:"mapping,omitempty" mapstructure:"mapping"`
+	Mapping     ColumnMappings                  `yaml:"mapping,omitempty" mapstructure:"mapping"`
 	Transformer *UserDefinedFunctionTransformer `yaml:"transformer,omitempty" mapstructure:"transformer"`
 	Filter      string                          `yaml:"filter,omitempty" mapstructure:"filter"`
 }
@@ -114,7 +115,7 @@ func (t *GpdbSourceTable) toConfigInput() (input *shared.ConfigGreenplumInput, e
 	input = &shared.ConfigGreenplumInput{
 		Table:   t.GetTableName(),
 		Schema:  t.GetSchema(),
-		Mapping: t.Mapping,
+		Mapping: shared.ColumnMappings(t.Mapping),
 		Filter:  t.GetFilter(),
 	}
 	if t.Transformer != nil {

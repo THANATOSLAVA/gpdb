@@ -1,0 +1,24 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test
+      VALUE:
+        COLUMNS:
+          - NAME: Value
+            TYPE: json
+        FORMAT: avro
+        AVRO_OPTION:
+          SCHEMA_PATH_ON_GPDB: /tmp/end2end_autofill_avro_schema_on_gpdb_v2.avsc
+      ERROR_LIMIT: 0
+   OUTPUT:
+       TABLE: employee
+       MODE: INSERT
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 200

@@ -14,11 +14,11 @@ targets:
       mode:
         insert: {}
       mapping:
-        k: key
-        o: (meta->>'offset')::bigint
-        p: (meta->>'partition')::int
-        t: (meta->>'topic')::text
-        v: value
+      - k: key
+      - v: value
+      - p: (meta->>'partition')::int
+      - o: (meta->>'offset')::bigint
+      - t: (meta->>'topic')::text
 sources:
 - kafka:
     topic: test3

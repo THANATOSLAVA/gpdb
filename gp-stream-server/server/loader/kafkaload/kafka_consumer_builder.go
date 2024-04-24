@@ -31,7 +31,7 @@ func NewKafkaConsumerBuilder(brokers string, properties map[string]string, consi
 		properties["queued.max.messages.kbytes"] = "10240"
 	}
 
-	// configure or overide enable.auto.commit property
+	// configure or override enable.auto.commit property
 	if _, ok := properties["group.id"]; ok {
 		useHighLevelConsumer = true
 		switch consistency {

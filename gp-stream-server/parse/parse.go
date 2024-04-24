@@ -27,6 +27,8 @@ import (
 	"gopkg.in/yaml.v2"
 )
 
+var _ shared.Serializable = (*V3)(nil)
+
 const (
 	fileTypeYaml = "yaml"
 	versionV3    = "v3"
@@ -262,6 +264,29 @@ func parseContentByV3(fileContent []byte) (v3 *V3, err error) {
 	return
 }
 
+// ColumnMappings is an alias of shared.ColumnMappings
+// we redefine this type because we want to customize its yaml marshal and unmarshal behavior
+// v3 style config uses different frameworks for marshal and unmarshal
+// 1.marshal: https://gopkg.in/yaml.v2, we customize the marshal behavior by implementing interface Marshaler
+// 2.unmarshal: https://github.com/spf13/viper, we customize the unmarshal behavior by providing a DecodeHookFunc
+type ColumnMappings shared.ColumnMappings
+
+// MarshalYAML is a method defined in yaml.Marshaler, we implement this interface to custom yaml encode for ColumnMappings
+// It is mainly used in parse.V3
+//
+//	func (b *V3) Yaml() ([]byte, error) {
+//		return yaml.Marshal(b)
+//	}
+//
+// We make sure ColumnMappings to be encoded as a map to compatible old test
+func (c ColumnMappings) MarshalYAML() (interface{}, error) {
+	var m []map[string]string
+	for _, v := range c {
+		m = append(m, map[string]string{v.Name: v.Expression})
+	}
+	return m, nil
+}
+
 // decodeColumnMappings is used to decode table column mapping expression into ColumnMap
 // It can process the two following cases:
 //
@@ -275,10 +300,10 @@ func parseContentByV3(fileContent []byte) (v3 *V3, err error) {
 //     It'll be treated as a slice and the order is kept same as the config file after parsed to shared.ColumnMappings
 func decodeColumnMappings() mapstructure.DecodeHookFunc {
 	return func(f reflect.Type, t reflect.Type, data interface{}) (interface{}, error) {
-		if t.Kind() != reflect.Slice || t != reflect.TypeOf((shared.ColumnMappings)(nil)) {
+		if t.Kind() != reflect.Slice || t != reflect.TypeOf((ColumnMappings)(nil)) {
 			return data, nil
 		}
-		var mappings shared.ColumnMappings
+		var mappings ColumnMappings
 		switch d := data.(type) {
 		case map[string]interface{}:
 			for k, v := range d {
@@ -939,6 +964,14 @@ func (b *V3) getOptionAlert() (alert *OmniAlert) {
 // Yaml returns an yaml content
 func (b *V3) Yaml() ([]byte, error) {
 	return yaml.Marshal(b)
+}
+
+func (b *V3) Serialize() (string, error) {
+	bs, err := b.Yaml()
+	if err != nil {
+		return "", err
+	}
+	return string(bs), nil
 }
 
 // ClearGreenplumPassword will clear all greenplum passwords in sources and targets to prevent privacy leak

@@ -7,7 +7,33 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
+	"github.com/pkg/errors"
 )
+
+func Serialize(source *jobconfig.JobConfig, version shared.Version) (string, error) {
+	var (
+		target shared.Serializable
+		err    error
+	)
+	switch version {
+	case shared.Version2:
+		// for v2 style, only kafka job is supported now...
+		if source.IsForeignSourceKafka() {
+			if target, err = kafkaconfig.BuildV2FromConfig(source.ForeignSourceKafka); err != nil {
+				return "", err
+			}
+		} else {
+			return "", errors.New("can't parse job config to v2 for current job")
+		}
+	case shared.Version3:
+		if target, err = JobConfigToV3(source); err != nil {
+			return "", err
+		}
+	default:
+		return "", errors.Errorf("can't serialize config to version: %s style yaml string now", version)
+	}
+	return target.Serialize()
+}
 
 // ConfigConvert converts v1/v2 style config to new style config.
 // 1. parse to JobConfig
@@ -133,7 +159,7 @@ func kafka2Sources(kafka *kafkaconfig.ForeignSourceJobConfig) (sources []*OmniSo
 
 	// value transformer
 	var transformer *OmniTransformer
-	if nil != input.Transformer {
+	if input.Transformer != nil {
 		transformer = &OmniTransformer{
 			Path:       input.Transformer.Path,
 			OnInit:     input.Transformer.OnInit,
@@ -441,7 +467,7 @@ func sharedOutput2Table(output *shared.ConfigGreenplumOutput) (table *GpdbTarget
 		Filter: output.Filter,
 	}
 	if len(output.Mapping) != 0 {
-		table.Mapping = output.Mapping
+		table.Mapping = ColumnMappings(output.Mapping)
 	}
 	if output.Transformer != nil {
 		table.Transformer = newTransformerBySharedTransformer(output.Transformer)

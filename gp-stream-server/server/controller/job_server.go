@@ -6,6 +6,8 @@ import (
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
+	"github.com/pivotal/gp-stream-server/parse"
+	"github.com/pivotal/gp-stream-server/parse/autofill"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	gpss "github.com/pivotal/gp-stream-server"
@@ -203,6 +205,38 @@ func (s *JobServer) RemoveAllJobs(ctx context.Context, _ *api.RemoveAllJobReques
 		FailedJobs:  fList,
 	}
 	return resp, nil
+}
+
+// AutofillJob will autofill a job's yaml config file
+func (s *JobServer) AutofillJob(ctx context.Context, request *api.AutofillJobRequest) (startJobResponse *api.AutofillJobResponse, err error) {
+	defer func() {
+		if err != nil {
+			gpss.Glogger.Errorf("error autofill job, err: %+v", err)
+		}
+	}()
+	var (
+		config  *jobconfig.JobConfig
+		version shared.Version
+		result  string
+	)
+	if version, err = shared.DetectVersion(request.YamlContent); err != nil {
+		return nil, err
+	}
+	if version != shared.Version2 && version != shared.Version3 {
+		return nil, errors.New("only job config files with version 2 and 3 are supported for [gpsscli autofill]")
+	}
+
+	if config, err = parse.OmniParseToJobConfig([]byte(request.YamlContent)); err != nil {
+		return nil, err
+	}
+	if config, err = autofill.Process(ctx, s.conf, config); err != nil {
+		return nil, err
+	}
+
+	if result, err = parse.Serialize(config, version); err != nil {
+		return nil, err
+	}
+	return &api.AutofillJobResponse{YamlContent: result}, nil
 }
 
 func (s *JobServer) checkAndReset(jobConfig *jobconfig.JobConfig) (err error) {

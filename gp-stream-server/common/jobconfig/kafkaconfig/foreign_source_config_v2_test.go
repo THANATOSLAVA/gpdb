@@ -323,4 +323,31 @@ var _ = Describe("config test v2", func() {
 			Expect(transformer.Properties).To(BeNil())
 		})
 	})
+
+	Describe("test BuildV2FromConfig", func() {
+		It("test BuildV2FromConfig", func() {
+			files := []string{
+				"config_test_v2_with_transformer.yml",
+				"config_test_v2_consistent_at_least.yml",
+				"config_test_v2_key_avro.yml",
+			}
+			for _, file := range files {
+				data := readConfig(file)
+				expected, err := ParseConfigV2(data)
+				Expect(err).NotTo(HaveOccurred())
+				err = expected.Schedule.Validate()
+				Expect(err).NotTo(HaveOccurred())
+
+				err = expected.Alert.Validate()
+				Expect(err).NotTo(HaveOccurred())
+
+				config, err := ParseConfig(data)
+				Expect(err).NotTo(HaveOccurred())
+				got, err := BuildV2FromConfig(config)
+				Expect(err).NotTo(HaveOccurred())
+
+				Expect(expected).To(Equal(got))
+			}
+		})
+	})
 })

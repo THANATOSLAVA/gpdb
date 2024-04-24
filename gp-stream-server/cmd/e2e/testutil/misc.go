@@ -48,6 +48,14 @@ func GetTestDataPath(filename string) string {
 	return configFile
 }
 
+func GetPath(filename string) string {
+	gpsssrc, ok := os.LookupEnv("GPSS_SRC_PATH")
+	if !ok {
+		panic("GPSS_SRC_PATH environment variable not set")
+	}
+	return path.Join(gpsssrc, filename)
+}
+
 func convertConfigForHighLevel(configFile string) (tmpConfigFile string, err error) {
 	jc, err := parse.OmniParseFileToJobConfig(configFile, nil)
 	if nil != err {
@@ -343,6 +351,7 @@ func WriteDataToFileWithNewLine(filepath string, messages []string) {
 
 // CopyFile copies a file from srcName to dstName
 func CopyFile(srcName, dstName string) error {
+	fmt.Println("copy file:", srcName, " -> ", dstName)
 	src, err := os.Open(srcName)
 	if err != nil {
 		return errors.New("Cannot open src File Name:" + srcName)

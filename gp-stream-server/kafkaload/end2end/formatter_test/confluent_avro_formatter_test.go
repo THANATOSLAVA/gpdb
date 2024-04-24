@@ -2,10 +2,9 @@ package end2end
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
-	"encoding/json"
 	"fmt"
-	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -19,6 +18,7 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/schemaregistry"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
@@ -134,24 +134,12 @@ func produceAvroBytesData(source *kafkaconfig.ConfigKafkaSource, schemaURL strin
 	WriteToTopic([]string{string(msg)}, source.Brokers, source.Topic, 0, 0)
 }
 
-func registerSchema(schemaRegistryURL, schemaFile, topic string) int32 {
-	schema, err := os.ReadFile(schemaFile)
+func registerSchema(schemaRegistryURL, schemaFile, topic string) uint32 {
+	sr, err := schemaregistry.New(schemaRegistryURL)
 	Expect(err).To(Succeed())
-	body := fmt.Sprintf("{\"schema\": %s}", strconv.Quote(string(schema)))
-	url := fmt.Sprintf("%s/subjects/%s/versions", schemaRegistryURL, topic)
-	req, err := http.NewRequest("POST", url, bytes.NewBuffer([]byte(body)))
+	id, err := sr.RegisterSchemaFile(context.Background(), topic, schemaFile)
 	Expect(err).To(Succeed())
-
-	client := &http.Client{}
-	res, err := client.Do(req)
-	Expect(err).To(Succeed())
-
-	defer res.Body.Close()
-
-	id := &struct{ Id int32 }{}
-	err = json.NewDecoder(res.Body).Decode(id)
-	Expect(err).To(Succeed())
-	return id.Id
+	return id
 }
 
 func fitSchemaRegistry(schemaRegistryURL, schemaFile, topic string, source []byte) []byte {

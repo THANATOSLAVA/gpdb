@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/pivotal/gp-stream-server/services"
 
 	"github.com/blang/semver"
@@ -483,6 +484,7 @@ func (conn *GPDBConnectionImpl) DescribeTable(schemaName, tableName string) ([]C
 
 	types := make([]ColumnType, len(columns))
 	for i, t := range columns {
+		t.ColumnName = strings.ToLower(t.ColumnName)
 		types[i] = t
 	}
 	return types, nil
@@ -1139,6 +1141,30 @@ func (conn *GPDBConnectionImpl) CurrentTempSchema() (string, error) {
 		return "", errors.New("no temp schema found for current session")
 	}
 	return *(results[0].Schema), nil
+}
+
+// ReadFile will read a text file from absolute filePath on gpdb segment,
+// if there are multi segments, ReadFile will assume there is a copy of filePath on every segment,
+// so ReadFile will only pick a random segment and read the file from that segment,
+// the connection user should have read permission to filePath
+func (conn *GPDBConnectionImpl) ReadFile(filePath string) (string, error) {
+	var (
+		createTable = "create external web temp table %s (line text) execute 'cat %s' ON segment 1 format 'text' (DELIMITER 'OFF')"
+		table       = fmt.Sprintf("tbl_%s", strings.ReplaceAll(uuid.New().String(), "-", ""))
+		err         error
+	)
+	if _, err = conn.Exec(fmt.Sprintf(createTable, table, filePath)); err != nil {
+		return "", err
+	}
+	defer func() {
+		_, _ = conn.Exec(fmt.Sprintf("drop external table %s", table))
+	}()
+
+	var results = make([]string, 0)
+	if err = conn.Select(&results, fmt.Sprintf("select line from %s", table)); err != nil {
+		return "", err
+	}
+	return strings.Join(results, "\n"), nil
 }
 
 func FormatColumnsToString(columns []ColumnType, withType bool) string {

@@ -103,6 +103,10 @@ var MissItemAcceptableList = map[string]struct{}{
 	"OnInit":         {},
 }
 
+type Serializable interface {
+	Serialize() (string, error)
+}
+
 // GreenplumConnection represents gpdb connection information
 type GreenplumConnection struct {
 	Database string `yaml:"DATABASE"`
@@ -163,9 +167,9 @@ const (
 
 // Column describes a db column
 type Column struct {
-	Name  string `yaml:"NAME"`
-	Type  string `yaml:"TYPE"`
-	Alias string `yaml:"ALIAS"`
+	Name  string `yaml:"NAME,omitempty"`
+	Type  string `yaml:"TYPE,omitempty"`
+	Alias string `yaml:"ALIAS,omitempty"`
 }
 
 func IgnoredColumnCount(columns []Column) int {
@@ -212,48 +216,48 @@ func FormatColumnsToString(inputColumns []Column) string {
 
 // ConfigInputOption describes various options of input data
 type ConfigInputOption struct {
-	Columns []Column `yaml:"COLUMNS" default:"EMPTY"`
+	Columns []Column `yaml:"COLUMNS,omitempty" default:"EMPTY"`
 	//Format is only used for V1
-	Format      string `yaml:"FORMAT"`
+	Format      string `yaml:"FORMAT,omitempty"`
 	JSONLOption struct {
-		NewLine string `yaml:"NEWLINE" default:"\n"`
-	} `yaml:"JSONL_OPTION" default:"EMPTY"`
+		NewLine string `yaml:"NEWLINE,omitempty" default:"\n"`
+	} `yaml:"JSONL_OPTION,omitempty" default:"EMPTY"`
 	DelimitedOption struct {
-		Delimiter string `yaml:"DELIMITER"`
-		EolPrefix string `yaml:"EOL_PREFIX"`
-		Quote     string `yaml:"QUOTE"`
-		Escape    string `yaml:"ESCAPE"`
-	} `yaml:"DELIMITED_OPTION" default:"EMPTY"`
+		Delimiter string `yaml:"DELIMITER,omitempty"`
+		EolPrefix string `yaml:"EOL_PREFIX,omitempty"`
+		Quote     string `yaml:"QUOTE,omitempty"`
+		Escape    string `yaml:"ESCAPE,omitempty"`
+	} `yaml:"DELIMITED_OPTION,omitempty" default:"EMPTY"`
 	CSVOption struct {
-		Delimiter         string `yaml:"DELIMITER" default:","`
-		Quote             string `yaml:"QUOTE" default:"EMPTY"`
-		Null              string `yaml:"NULL_STRING" default:"EMPTY_STRING"`
-		Escape            string `yaml:"ESCAPE" default:"EMPTY"`
-		ForceNotNull      string `yaml:"FORCE_NOT_NULL" default:"EMPTY"`
-		NewLine           string `yaml:"NEWLINE" default:"EMPTY"`
-		FillMissingFields bool   `yaml:"FILL_MISSING_FIELDS"`
-		Header            bool   `yaml:"HEADER"`
+		Delimiter         string `yaml:"DELIMITER,omitempty" default:","`
+		Quote             string `yaml:"QUOTE,omitempty" default:"EMPTY"`
+		Null              string `yaml:"NULL_STRING,omitempty" default:"EMPTY_STRING"`
+		Escape            string `yaml:"ESCAPE,omitempty" default:"EMPTY"`
+		ForceNotNull      string `yaml:"FORCE_NOT_NULL,omitempty" default:"EMPTY"`
+		NewLine           string `yaml:"NEWLINE,omitempty" default:"EMPTY"`
+		FillMissingFields bool   `yaml:"FILL_MISSING_FIELDS,omitempty"`
+		Header            bool   `yaml:"HEADER,omitempty"`
 		FormatJob         string
-	} `yaml:"CSV_OPTION" default:"EMPTY"`
+	} `yaml:"CSV_OPTION,omitempty" default:"EMPTY"`
 	AvroOption struct {
-		SchemaURL              string `yaml:"SCHEMA_REGISTRY_ADDR"`
-		BytesToBase64          bool   `yaml:"BYTES_TO_BASE64"`
-		IgnoreDeserializeError bool   `yaml:"IGNORE_DESERIALIZE_ERROR"`
-		SchemaPathOnGpdb       string `yaml:"SCHEMA_PATH_ON_GPDB"`
-		SchemaCaOnGpdb         string `yaml:"SCHEMA_CA_ON_GPDB"`
-		SchemaCertOnGpdb       string `yaml:"SCHEMA_CERT_ON_GPDB"`
-		SchemaKeyOnGpdb        string `yaml:"SCHEMA_KEY_ON_GPDB"`
-		SchemaMinTlsVersion    string `yaml:"SCHEMA_MIN_TLS_VERSION"`
-	} `yaml:"AVRO_OPTION" default:"EMPTY"`
+		SchemaURL              string `yaml:"SCHEMA_REGISTRY_ADDR,omitempty"`
+		BytesToBase64          bool   `yaml:"BYTES_TO_BASE64,omitempty"`
+		IgnoreDeserializeError bool   `yaml:"IGNORE_DESERIALIZE_ERROR,omitempty"`
+		SchemaPathOnGpdb       string `yaml:"SCHEMA_PATH_ON_GPDB,omitempty"`
+		SchemaCaOnGpdb         string `yaml:"SCHEMA_CA_ON_GPDB,omitempty"`
+		SchemaCertOnGpdb       string `yaml:"SCHEMA_CERT_ON_GPDB,omitempty"`
+		SchemaKeyOnGpdb        string `yaml:"SCHEMA_KEY_ON_GPDB,omitempty"`
+		SchemaMinTlsVersion    string `yaml:"SCHEMA_MIN_TLS_VERSION,omitempty"`
+	} `yaml:"AVRO_OPTION,omitempty" default:"EMPTY"`
 	CustomOption struct {
-		Name     string `yaml:"NAME"`
-		ParamStr string `yaml:"PARAMSTR"`
-	} `yaml:"CUSTOM_OPTION" default:"EMPTY"`
+		Name     string `yaml:"NAME,omitempty"`
+		ParamStr string `yaml:"PARAMSTR,omitempty"`
+	} `yaml:"CUSTOM_OPTION,omitempty" default:"EMPTY"`
 }
 
 type ConfigHeaderInputOption struct {
 	ConfigInputOption `yaml:",inline"`
-	BinaryHeaders     []string `yaml:"BINARY_HEADERS" default:"EMPTY"`
+	BinaryHeaders     []string `yaml:"BINARY_HEADERS,omitempty" default:"EMPTY"`
 }
 
 // NewErrorLimit create ErrorLimit from string
@@ -315,22 +319,6 @@ type ColumnMap struct {
 
 // ColumnMappings represents a slice of ColumnMap
 type ColumnMappings []ColumnMap
-
-// MarshalYAML is a method defined in yaml.Marshaler, we implement this interface to custom yaml encode for ColumnMappings
-// It is mainly used in parse.V3
-//
-//	func (b *V3) Yaml() ([]byte, error) {
-//		return yaml.Marshal(b)
-//	}
-//
-// We make sure ColumnMappings to be encoded as a map to compatible old test
-func (c ColumnMappings) MarshalYAML() (interface{}, error) {
-	m := map[string]string{}
-	for _, v := range c {
-		m[v.Name] = v.Expression
-	}
-	return m, nil
-}
 
 // UnmarshalYAML is a method defined in yaml.Unmarshaler, we implement this interface to custom decode for yaml
 // We customize this func, so we can process the 3 following MAPPING style:
@@ -416,23 +404,23 @@ type ConfigGreenplumInput struct {
 
 // ConfigGreenplumOutput describes output information of a foreign source job
 type ConfigGreenplumOutput struct {
-	Table           string                `yaml:"TABLE"`
-	Schema          string                `yaml:"SCHEMA" default:"public"`
-	Mode            string                `yaml:"MODE" default:"insert"`
-	MatchColumns    []string              `yaml:"MATCH_COLUMNS" default:"EMPTY"`
-	UpdateColumns   []string              `yaml:"UPDATE_COLUMNS" default:"EMPTY"`
-	OrderColumns    []string              `yaml:"ORDER_COLUMNS" default:"NULL"`
-	UpdateCondition string                `yaml:"UPDATE_CONDITION" default:"NULL"`
-	DeleteCondition string                `yaml:"DELETE_CONDITION" default:"NULL"`
-	Mapping         ColumnMappings        `yaml:"MAPPING" default:"EMPTY"`
-	Transformer     *ConfigUDFTransformer `yaml:"TRANSFORMER"`
-	Custom          *ConfigCustom         `yaml:"CUSTOM"`
-	Filter          string                `yaml:"FILTER" default:"NULL"`
+	Table           string                `yaml:"TABLE,omitempty"`
+	Schema          string                `yaml:"SCHEMA,omitempty" default:"public"`
+	Mode            string                `yaml:"MODE,omitempty" default:"insert"`
+	MatchColumns    []string              `yaml:"MATCH_COLUMNS,omitempty" default:"EMPTY"`
+	UpdateColumns   []string              `yaml:"UPDATE_COLUMNS,omitempty" default:"EMPTY"`
+	OrderColumns    []string              `yaml:"ORDER_COLUMNS,omitempty" default:"NULL"`
+	UpdateCondition string                `yaml:"UPDATE_CONDITION,omitempty" default:"NULL"`
+	DeleteCondition string                `yaml:"DELETE_CONDITION,omitempty" default:"NULL"`
+	Mapping         ColumnMappings        `yaml:"MAPPING,omitempty" default:"EMPTY"`
+	Transformer     *ConfigUDFTransformer `yaml:"TRANSFORMER,omitempty"`
+	Custom          *ConfigCustom         `yaml:"CUSTOM,omitempty"`
+	Filter          string                `yaml:"FILTER,omitempty" default:"NULL"`
 }
 
 // ConfigMetadata describes job metadata
 type ConfigMetadata struct {
-	Schema string `yaml:"SCHEMA" default:"$Output.Schema"`
+	Schema string `yaml:"SCHEMA,omitempty" default:"$Output.Schema"`
 }
 
 // NewConfigMetadata returns a ConfigMetadata object
@@ -448,15 +436,15 @@ func NewConfigMetadata(sche string) ConfigMetadata {
 
 // ConfigSchedule describes job schedule
 type ConfigSchedule struct {
-	RetryInterval           string `yaml:"RETRY_INTERVAL" default:"5m"`
-	MaxRetries              int    `yaml:"MAX_RETRIES"`
-	RunningDuration         string `yaml:"RUNNING_DURATION" default:"-1s"`
-	AutoStopRestartInterval string `yaml:"AUTO_STOP_RESTART_INTERVAL" default:"-1s"`
+	RetryInterval           string `yaml:"RETRY_INTERVAL,omitempty" default:"5m"`
+	MaxRetries              int    `yaml:"MAX_RETRIES,omitempty"`
+	RunningDuration         string `yaml:"RUNNING_DURATION,omitempty" default:"-1s"`
+	AutoStopRestartInterval string `yaml:"AUTO_STOP_RESTART_INTERVAL,omitempty" default:"-1s"`
 	interval                time.Duration
 	runningDuration         time.Duration
 	autoStopRestartInterval time.Duration
-	MaxRestartTimes         int    `yaml:"MAX_RESTART_TIMES" default:"0"`
-	QuitAtEOFAfter          string `yaml:"QUIT_AT_EOF_AFTER" default:"NULL"`
+	MaxRestartTimes         int    `yaml:"MAX_RESTART_TIMES,omitempty" default:"0"`
+	QuitAtEOFAfter          string `yaml:"QUIT_AT_EOF_AFTER,omitempty" default:"NULL"`
 }
 
 // ConfigAlert describes alert action when job status changes
@@ -485,10 +473,10 @@ type ConfigTask struct {
 
 // ConfigTransformer describes transformer config
 type ConfigTransformer struct {
-	Path       string            `yaml:"PATH" default:""`
-	OnInit     string            `yaml:"ON_INIT" default:""`
-	Transform  string            `yaml:"TRANSFORM" default:"Transform"`
-	Properties map[string]string `yaml:"PROPERTIES" default:"NULL"`
+	Path       string            `yaml:"PATH,omitempty" default:""`
+	OnInit     string            `yaml:"ON_INIT,omitempty" default:""`
+	Transform  string            `yaml:"TRANSFORM,omitempty" default:"Transform"`
+	Properties map[string]string `yaml:"PROPERTIES,omitempty" default:"NULL"`
 }
 
 // ConfigUDFTransformer describes udf based transformer config

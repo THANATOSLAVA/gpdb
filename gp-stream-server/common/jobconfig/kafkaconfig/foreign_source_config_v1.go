@@ -25,22 +25,22 @@ type ConfigV1 struct {
 			Columns         []shared.Column   `yaml:"COLUMNS" default:"EMPTY"`
 			Format          string            `yaml:"FORMAT"`
 			DelimitedOption struct {
-				Delimiter string `yaml:"DELIMITER"`
-				EolPrefix string `yaml:"EOL_PREFIX"`
-				Quote     string `yaml:"QUOTE"`
-				Escape    string `yaml:"ESCAPE"`
-			} `yaml:"DELIMITED_OPTION" default:"EMPTY"`
+				Delimiter string `yaml:"DELIMITER,omitempty"`
+				EolPrefix string `yaml:"EOL_PREFIX,omitempty"`
+				Quote     string `yaml:"QUOTE,omitempty"`
+				Escape    string `yaml:"ESCAPE,omitempty"`
+			} `yaml:"DELIMITED_OPTION,omitempty" default:"EMPTY"`
 			AvroOption struct {
-				SchemaURL string `yaml:"SCHEMA_REGISTRY_ADDR"`
-			} `yaml:"AVRO_OPTION" default:"EMPTY"`
+				SchemaURL string `yaml:"SCHEMA_REGISTRY_ADDR,omitempty"`
+			} `yaml:"AVRO_OPTION,omitempty" default:"EMPTY"`
 			CustomOption struct {
-				Name     string `yaml:"NAME"`
-				ParamStr string `yaml:"PARAMSTR"`
-			} `yaml:"CUSTOM_OPTION" default:"EMPTY"`
-			Filter     string `yaml:"FILTER" default:"NULL"`
-			Encoding   string `yaml:"ENCODING" default:"UTF8"`
-			ErrorLimit string `yaml:"ERROR_LIMIT"`
-		} `yaml:"INPUT"`
+				Name     string `yaml:"NAME,omitempty"`
+				ParamStr string `yaml:"PARAMSTR,omitempty"`
+			} `yaml:"CUSTOM_OPTION,omitempty" default:"EMPTY"`
+			Filter     string `yaml:"FILTER,omitempty" default:"NULL"`
+			Encoding   string `yaml:"ENCODING,omitempty" default:"UTF8"`
+			ErrorLimit string `yaml:"ERROR_LIMIT,omitempty"`
+		} `yaml:"INPUT,omitempty"`
 		Output     shared.ConfigGreenplumOutput `yaml:"OUTPUT"`
 		Commit     ConfigKafkaCommit            `yaml:"COMMIT"`
 		Metadata   shared.ConfigMetadata        `yaml:"METADATA"`

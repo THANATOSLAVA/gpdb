@@ -55,6 +55,7 @@ const (
 	cliSubcmdPut          = "put"
 	cliSubcmdDryRun       = "dryrun"
 	cliSubcmdProgress     = "progress"
+	cliSubcmdAutofill     = "autofill"
 )
 
 var (
@@ -402,6 +403,11 @@ func RunCliPut(ctx context.Context, flags Flager) (got []byte, err error) {
 // RunCliDryRun executes the gpsscli dryrun command
 func RunCliDryRun(ctx context.Context, flags Flager) (got []byte, err error) {
 	return runCmd(ctx, GpsscliProgramForTest, []string{cliSubcmdDryRun}, flags.Strings())
+}
+
+// RunCliAutofill executes the gpsscli autofill command
+func RunCliAutofill(ctx context.Context, flags Flager) (got []byte, err error) {
+	return runCmd(ctx, GpsscliProgramForTest, []string{cliSubcmdAutofill}, flags.Strings())
 }
 
 func insertArgumentBeforeFlags(name string, flags Flager) Flager {
