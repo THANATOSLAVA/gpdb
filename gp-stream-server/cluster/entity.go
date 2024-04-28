@@ -68,6 +68,7 @@ type InstanceEntity struct {
 	GpfdistPort int32  `json:"gpfdistPort,omitempty"`
 	ClusterPort int32  `json:"clusterPort,omitempty"`
 	DebugPort   int32  `json:"debugPort,omitempty"`
+	CreateTime  int64  `json:"createTime,omitempty"`
 
 	// Jobs are mainly used by scheduler and should be ignored when serialize json
 	Jobs      []*JobEntity `json:"-"`

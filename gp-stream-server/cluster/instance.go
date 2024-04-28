@@ -239,6 +239,7 @@ func (r *InstanceAutoRegistry) Connected(session *concurrency.Session) (err erro
 			GpfdistPort: r.gpfdistPort,
 			ClusterPort: r.clusterPort,
 			DebugPort:   r.debugPort,
+			CreateTime:  time.Now().UnixMilli(),
 		}
 		bytes []byte
 		etcd  = session.Client()

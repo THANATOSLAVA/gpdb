@@ -22,7 +22,6 @@ type ManagementServer struct {
 	etcd        *v3.Client
 	path        Path
 	coordinator *Coordinator
-	startTime   time.Time
 }
 
 func (ms *ManagementServer) ListInstances(ctx context.Context, _ *api.ListInstanceRequest) (res *api.ListInstanceResponse, err error) {
@@ -59,7 +58,7 @@ func (ms *ManagementServer) ListInstances(ctx context.Context, _ *api.ListInstan
 			ClusterPort: instance.ClusterPort,
 			DebugPort:   instance.DebugPort,
 			Role:        role,
-			Age:         int64(time.Since(ms.startTime).Seconds()),
+			Age:         int64(time.Since(time.UnixMilli(instance.CreateTime)).Seconds()),
 			JobCount:    0,
 		}
 	}
@@ -101,7 +100,6 @@ func NewManagementServer(etcd *v3.Client, path Path, coordinator *Coordinator) *
 		etcd:        etcd,
 		path:        path,
 		coordinator: coordinator,
-		startTime:   time.Now(),
 	}
 }
 
