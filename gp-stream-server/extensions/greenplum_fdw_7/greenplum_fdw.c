@@ -6922,10 +6922,31 @@ get_endpoints_info(PGconn *conn,
 	char			*foreign_username = NULL;
 	char			*endpoint_name = NULL;
 	char			*auth_token;
+	bool			can_get_ipaddr = false;
 
+	/* Firstly, checking whether function get_ipaddr_by_hostname() exists or not. */
 	initStringInfo(&sql_buf);
 	appendStringInfo(&sql_buf,
-					 "SELECT hostname, port, auth_token, username, endpointname  FROM pg_catalog.gp_endpoints "
+					 "SELECT 1 FROM pg_proc INNER JOIN pg_namespace ON pg_proc.pronamespace = pg_namespace.oid "
+					 "WHERE pg_proc.proname = 'get_ipaddr_by_hostname' and pg_namespace.nspname = 'public'");
+
+	res = pgfdw_exec_query(conn, sql_buf.data);
+
+	if (PQresultStatus(res) != PGRES_TUPLES_OK)
+		pgfdw_report_error(ERROR, res, conn, false, sql_buf.data);
+
+	if (PQntuples(res) == 1)
+		can_get_ipaddr = true;
+	PQclear(res);
+
+	/* Secondly, getting endpoints information. */
+	resetStringInfo(&sql_buf);
+	if (can_get_ipaddr)
+		appendStringInfo(&sql_buf, "SELECT public.get_ipaddr_by_hostname(text(hostname), port), ");
+	else
+		appendStringInfo(&sql_buf, "SELECT hostname, ");
+	appendStringInfo(&sql_buf,
+					 "port, auth_token, username, endpointname FROM pg_catalog.gp_endpoints "
 					 "WHERE sessionid=%d AND cursorname = 'c%d'",
 					 session_id, cursor_number);
 
@@ -7010,4 +7031,17 @@ set_optimizer_off(ForeignServer* server, UserMapping *user)
 	PGresult *res = pgfdw_exec_query(conn, "SET optimizer=off");
 	PQclear(res);
 	ReleaseConnection(conn);
+}
+
+/* Utility fuction get_ipaddr_by_hostname() */
+PG_FUNCTION_INFO_V1(get_ipaddr_by_hostname);
+Datum
+get_ipaddr_by_hostname(PG_FUNCTION_ARGS)
+{
+	char *hostname = text_to_cstring(PG_GETARG_TEXT_P(0));
+	int  port = PG_GETARG_INT32(1);
+	/* According to hostname and port, get ip address. */
+	char *ipaddr = getDnsAddress(hostname, port, ERROR);
+
+	PG_RETURN_TEXT_P(cstring_to_text(ipaddr));
 }

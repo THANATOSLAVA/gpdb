@@ -451,3 +451,23 @@ DROP USER MAPPING FOR CURRENT_USER SERVER loopback;
 CREATE USER MAPPING FOR CURRENT_USER SERVER loopback OPTIONS(user 'ssltestuser');
 SELECT COUNT(*) from ft1;
 DROP ROLE IF EXISTS "ssltestuser";
+
+-- ===================================================================
+-- test greenplum_fdw utility function
+-- ===================================================================
+CREATE TABLE l_tbl_validate_ipaddr (c1 int, c2 int) DISTRIBUTED BY (c1);
+INSERT INTO l_tbl_validate_ipaddr values (1, 1), (2, 2), (3, 3), (4, 4), (5, 5);
+BEGIN;
+DECLARE c1 PARALLEL RETRIEVE CURSOR FOR SELECT * FROM l_tbl_validate_ipaddr;
+CREATE VIEW public.endpoints_info AS SELECT hostname, port, public.get_ipaddr_by_hostname(text(hostname), port) as ipaddr
+FROM pg_catalog.gp_endpoints
+WHERE (cursorname = 'c1');
+-- Validate all ip address
+SELECT
+(SELECT count(*) FROM public.endpoints_info)
+ = 
+(SELECT count(*)
+ FROM public.endpoints_info
+ WHERE pg_catalog.family(inet(ipaddr)) = 4 or pg_catalog.family(inet(ipaddr)) = 6) as all_ipaddr_are_valid;
+ABORT;
+DROP TABLE l_tbl_validate_ipaddr;

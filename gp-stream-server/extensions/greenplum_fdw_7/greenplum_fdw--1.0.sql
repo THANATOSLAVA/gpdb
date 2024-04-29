@@ -3,6 +3,11 @@
 -- complain if script is sourced in psql, rather than via CREATE EXTENSION
 \echo Use "CREATE EXTENSION greenplum_fdw" to load this file. \quit
 
+CREATE FUNCTION public.get_ipaddr_by_hostname(hostname text, port integer)
+RETURNS TABLE (ipaddr text)
+AS 'MODULE_PATHNAME'
+LANGUAGE C VOLATILE STRICT NO SQL;
+
 CREATE FUNCTION greenplum_fdw_handler()
 RETURNS fdw_handler
 AS 'MODULE_PATHNAME'
