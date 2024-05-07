@@ -11,23 +11,17 @@ type UpsertQuery struct {
 	columns    []Expression
 	from       *SelectQuery
 	set        []string
-	mapping    map[string]string
 	constraint []string
 }
 
 // NewUpsertQuery creates UpsertQuery
 // INSERT INTO tbl SELECT * FROM tbl_tmp ON CONFLICT (a) DO UPDATE SET b = EXCLUDED.b;
 func NewUpsertQuery(into *TableExpression, columns []Expression, from *SelectQuery, set []string, constraint []string) *UpsertQuery {
-	mapping := map[string]string{}
-	for _, s := range set {
-		mapping[s] = s
-	}
 	return &UpsertQuery{
 		into:       into,
 		columns:    columns,
 		from:       from,
 		set:        set,
-		mapping:    mapping,
 		constraint: constraint,
 	}
 }
@@ -46,8 +40,7 @@ func (uq *UpsertQuery) Construct() string {
 	}
 	updateSub := make([]Expression, len(uq.set))
 	for i, s := range uq.set {
-		expr := SimpleExpression(uq.mapping[s])
-		right := NewPrefixNameExpression(expr, "EXCLUDED")
+		right := NewPrefixNameExpression(SimpleExpression(s), "EXCLUDED")
 		updateSub[i] = NewEqualExpression(NameExpression(s), right)
 	}
 	updateQuery := JoinExpressions(updateSub, ",")

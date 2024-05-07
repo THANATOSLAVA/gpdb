@@ -1,0 +1,30 @@
+DATABASE: testdb
+USER: gpadmin
+PASSWORD: password
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test3
+      VALUE:
+        COLUMNS:
+          - NAME: c1
+            TYPE: int
+          - NAME: c2
+            TYPE: int
+          - NAME: c3
+            TYPE: text
+        FORMAT: CSV
+      ERROR_LIMIT: 25
+   COMMIT:
+      MAX_ROW: 1000
+      MINIMAL_INTERVAL: 5000
+   OUTPUT:
+      TABLE: tbl_with_key
+      MODE: MERGE
+      DELETE_CONDITION: c2 = 2
+      MATCH_COLUMNS:
+      - c1
