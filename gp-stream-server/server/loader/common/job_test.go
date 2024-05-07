@@ -187,7 +187,7 @@ var _ = Describe("job test", func() {
 			}()
 			return nil
 		})
-		sourceReader.EXPECT().Commit().Return(nil)
+		sourceReader.EXPECT().Commit().AnyTimes().Return(nil)
 		sourceReader.EXPECT().Close().Return()
 
 		file := "../../../cmd/e2e/testdata/end2end_rabbitmq_queue_csv.yml"

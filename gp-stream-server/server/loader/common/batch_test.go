@@ -19,6 +19,14 @@ func (c *Counter) AfterSentToDownstream(data flow.FlowData) {
 	c.Count++
 }
 
+type RowCounter struct {
+	Count int
+}
+
+func (c *RowCounter) AfterSentToDownstream(data flow.FlowData) {
+	c.Count += data.RowCount()
+}
+
 var _ = Describe("batch test", func() {
 	It("batch task quit with interval exceeded", func() {
 		upstream := flow.NewThrottle("test", 0)
@@ -92,7 +100,7 @@ var _ = Describe("batch test", func() {
 		}()
 		reason := batch.Wait()
 		cancel()
-		Expect(reason == common.BatchQuitReasonCanceled).To(BeTrue())
+		Expect(reason).To(Equal(common.BatchQuitReasonUpstreamClosed))
 		Expect(upstream.IsDrained()).To(BeTrue())
 		Expect(batch.IsDrained()).To(BeTrue())
 	})
@@ -149,7 +157,7 @@ var _ = Describe("batch test", func() {
 		}()
 		reason := batch.Wait()
 		cancel()
-		Expect(reason == common.BatchQuitReasonCanceled).To(BeTrue())
+		Expect(reason).To(Equal(common.BatchQuitReasonUpstreamClosed))
 		Expect(counter.Count == produceDataCount).To(BeTrue())
 	})
 
@@ -182,4 +190,37 @@ var _ = Describe("batch test", func() {
 		Expect(counter.Count == batchSize).To(BeTrue())
 	})
 
+	It("batch task data loss regression", func() {
+		upstream := flow.NewThrottle("test", 0)
+		batchSize := 10000
+		batch := common.NewBatch(int64(batchSize), 5*time.Millisecond)
+		produceDataCount := 100000
+		go func() {
+			data := make([]*format.FData, 1)
+			for i := 0; i < produceDataCount; i++ {
+				if r := upstream.Put(context.Background(), &flow.DefaultFlowData{Data: data}); r < 0 {
+					return
+				}
+			}
+			upstream.Close()
+		}()
+		batch.LinkUpstream(upstream)
+		counter := &RowCounter{}
+		batch.AddListener(counter)
+		for !batch.IsDrained() {
+			batch.Start(context.Background())
+			readDone := make(chan struct{})
+			go func() {
+				defer close(readDone)
+				for {
+					if flowData := batch.Get(context.Background()); flowData == nil {
+						return
+					}
+				}
+			}()
+			_ = batch.Wait()
+			<-readDone
+		}
+		Expect(counter.Count).To(Equal(produceDataCount))
+	})
 })

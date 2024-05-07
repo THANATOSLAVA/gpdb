@@ -134,41 +134,40 @@ func (batch *Batch) IsDrained() bool {
 	return batch.upstream.IsDrained()
 }
 
-func (batch *Batch) execute(ctx context.Context) (quitReason BatchQuitReason) {
+func (batch *Batch) execute(batchCtx context.Context) (quitReason BatchQuitReason) {
 	var (
 		flowData flow.FlowData
-		cancel   context.CancelFunc
+		// pullCtx is the context used when pulling data from upstream
+		pullCtx, pullCancel = context.WithCancel(batchCtx)
 	)
-
-	ctx, cancel = context.WithCancel(ctx)
-
 	defer func() {
 		if quitReason == 0 {
-			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				quitReason = BatchQuitReasonIntervalExceeded
-			} else if errors.Is(ctx.Err(), context.Canceled) {
+			if errors.Is(batchCtx.Err(), context.Canceled) {
 				quitReason = BatchQuitReasonCanceled
+			} else if errors.Is(pullCtx.Err(), context.DeadlineExceeded) {
+				quitReason = BatchQuitReasonIntervalExceeded
 			} else {
 				quitReason = BatchQuitReasonUpstreamClosed
 			}
 		}
-		cancel()
+		pullCancel()
 		close(batch.downstream)
 	}()
 
-	if flowData = batch.upstream.Get(ctx); flowData == nil {
+	if flowData = batch.upstream.Get(pullCtx); flowData == nil {
 		return
 	}
 
 	// The interval countdown will not start until data arrives.
 	if batch.interval > 0 {
-		ctx, cancel = context.WithTimeout(ctx, batch.interval)
-		defer cancel()
+		pullCtx, pullCancel = context.WithTimeout(pullCtx, batch.interval)
+		defer pullCancel()
 	}
 
 	for {
+		// flowData must not be nil here, we must ensure flowData is sent to downstream except when batch is canceled
 		select {
-		case <-ctx.Done():
+		case <-batchCtx.Done():
 			return
 		case batch.downstream <- flowData:
 		}
@@ -182,7 +181,7 @@ func (batch *Batch) execute(ctx context.Context) (quitReason BatchQuitReason) {
 		}
 
 		// pull data from upstream
-		if flowData = batch.upstream.Get(ctx); flowData == nil {
+		if flowData = batch.upstream.Get(pullCtx); flowData == nil {
 			return
 		}
 	}
