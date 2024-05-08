@@ -29,6 +29,8 @@
 #include "rewrite/rewriteHandler.h"
 #include "utils/array.h"
 #include "utils/builtins.h"
+#include "utils/lsyscache.h"
+#include "utils/syscache.h"
 
 /* THIS IS USED ONLY FOR PG >= 9.0 */
 
@@ -39,6 +41,22 @@ PG_MODULE_MAGIC;
 extern PGDLLIMPORT Oid binary_upgrade_next_toast_pg_type_oid;
 
 extern PGDLLIMPORT Oid binary_upgrade_next_toast_pg_class_oid;
+
+typedef struct
+{
+	Oid reloid;
+	int attnum;
+} RemovedColumnStatic;
+
+typedef struct
+{
+	const char *relname;
+	int attnum;
+} RemovedColumnDynamic;
+
+typedef struct {
+	List *rtableStack;
+} RemovedColumnsWalkerContext;
 
 #define GET_STR(textp) DatumGetCString(DirectFunctionCall1(textout, PointerGetDatum(textp)))
 
@@ -66,6 +84,7 @@ PG_FUNCTION_INFO_V1(view_has_removed_operators);
 PG_FUNCTION_INFO_V1(view_has_removed_functions);
 PG_FUNCTION_INFO_V1(view_has_removed_types);
 PG_FUNCTION_INFO_V1(view_has_changed_function_signatures);
+PG_FUNCTION_INFO_V1(view_has_removed_columns);
 
 static bool check_node_anyarray_walker(Node *node, void *context);
 static bool check_node_unknown_walker(Node *node, void *context);
@@ -73,6 +92,7 @@ static bool check_node_removed_operators_walker(Node *node, void *context);
 static bool check_node_removed_functions_walker(Node *node, void *context);
 static bool check_node_removed_types_walker(Node *node, void *context);
 static bool check_node_changed_function_signatures_walker(Node *node, void *context);
+static bool check_node_removed_columns_walker(Node *node, RemovedColumnsWalkerContext *context);
 
 Datum
 set_next_pg_type_oid(PG_FUNCTION_ARGS)
@@ -822,4 +842,205 @@ check_node_changed_function_signatures_walker(Node *node, void *context)
 	}
 
 	return expression_tree_walker(node, check_node_changed_function_signatures_walker, context);
+}
+
+/*
+ * Note: We exclude columns from removed tables in this list as references to
+ * removed tables are covered by the removed tables check. It is
+ * impossible to make a column reference without referring to a table.
+ */
+static const RemovedColumnStatic removed_columns_static[] = {
+	{  1255,  8 }, // pg_catalog.pg_proc.protransform
+	{  1255,  9 }, // pg_catalog.pg_proc.proisagg
+	{  1255, 10 }, // pg_catalog.pg_proc.proiswindow
+	{  1255, 28 }, // pg_catalog.pg_proc.prodataaccess
+	{  1259, 17 }, // pg_catalog.pg_class.relstorage
+	{  1259, 20 }, // pg_catalog.pg_class.relhasoids
+	{  1259, 21 }, // pg_catalog.pg_class.relhaspkey
+	{  1260,  6 }, // pg_catalog.pg_authid.rolcatupdate
+	{  2601,  2 }, // pg_catalog.pg_am.amstrategies
+	{  2601,  3 }, // pg_catalog.pg_am.amsupport
+	{  2601,  4 }, // pg_catalog.pg_am.amcanorder
+	{  2601,  5 }, // pg_catalog.pg_am.amcanorderbyop
+	{  2601,  6 }, // pg_catalog.pg_am.amcanbackward
+	{  2601,  7 }, // pg_catalog.pg_am.amcanunique
+	{  2601,  8 }, // pg_catalog.pg_am.amcanmulticol
+	{  2601,  9 }, // pg_catalog.pg_am.amoptionalkey
+	{  2601, 10 }, // pg_catalog.pg_am.amsearcharray
+	{  2601, 11 }, // pg_catalog.pg_am.amsearchnulls
+	{  2601, 12 }, // pg_catalog.pg_am.amstorage
+	{  2601, 13 }, // pg_catalog.pg_am.amclusterable
+	{  2601, 14 }, // pg_catalog.pg_am.ampredlocks
+	{  2601, 15 }, // pg_catalog.pg_am.amkeytype
+	{  2601, 16 }, // pg_catalog.pg_am.aminsert
+	{  2601, 17 }, // pg_catalog.pg_am.ambeginscan
+	{  2601, 18 }, // pg_catalog.pg_am.amgettuple
+	{  2601, 19 }, // pg_catalog.pg_am.amgetbitmap
+	{  2601, 20 }, // pg_catalog.pg_am.amrescan
+	{  2601, 21 }, // pg_catalog.pg_am.amendscan
+	{  2601, 22 }, // pg_catalog.pg_am.ammarkpos
+	{  2601, 23 }, // pg_catalog.pg_am.amrestrpos
+	{  2601, 24 }, // pg_catalog.pg_am.ambuild
+	{  2601, 25 }, // pg_catalog.pg_am.ambuildempty
+	{  2601, 26 }, // pg_catalog.pg_am.ambulkdelete
+	{  2601, 27 }, // pg_catalog.pg_am.amvacuumcleanup
+	{  2601, 28 }, // pg_catalog.pg_am.amcanreturn
+	{  2601, 29 }, // pg_catalog.pg_am.amcostestimate
+	{  2601, 30 }, // pg_catalog.pg_am.amoptions
+	{  2604,  4 }, // pg_catalog.pg_attrdef.adsrc
+	{  2606, 24 }, // pg_catalog.pg_constraint.consrc
+	{  5006,  3 }, // pg_catalog.gp_configuration_history.desc
+	{  6105,  2 }, // pg_catalog.pg_appendonly.blocksize
+	{  6105,  3 }, // pg_catalog.pg_appendonly.safefswritesize
+	{  6105,  4 }, // pg_catalog.pg_appendonly.compresslevel
+	{  6105,  5 }, // pg_catalog.pg_appendonly.checksum
+	{  6105,  6 }, // pg_catalog.pg_appendonly.compresstype
+	{  6105,  7 }, // pg_catalog.pg_appendonly.columnstore
+	{  6105, 10 }, // pg_catalog.pg_appendonly.blkdiridxid
+	{  6105, 12 }, // pg_catalog.pg_appendonly.visimapidxid
+	{ 11636,  6 }, // pg_catalog.pg_roles.rolcatupdate
+	{ 11639,  5 }, // pg_catalog.pg_shadow.usecatupd
+	{ 11645,  5 }, // pg_catalog.pg_user.usecatupd
+	{ 11755, 15 }, // pg_catalog.pg_stat_activity.waiting
+	{ 11755, 20 }, // pg_catalog.pg_stat_activity.waiting_reason
+	{ 11755, 23 }, // pg_catalog.pg_stat_activity.rsgqueueduration
+	{ 11758, 11 }, // pg_catalog.pg_stat_replication.sent_location
+	{ 11758, 12 }, // pg_catalog.pg_stat_replication.write_location
+	{ 11758, 13 }, // pg_catalog.pg_stat_replication.flush_location
+	{ 11758, 14 }, // pg_catalog.pg_stat_replication.replay_location
+	{ 11764, 12 }, // pg_catalog.gp_stat_replication.sent_location
+	{ 11764, 13 }, // pg_catalog.gp_stat_replication.write_location
+	{ 11764, 14 }, // pg_catalog.gp_stat_replication.flush_location
+	{ 11764, 15 }, // pg_catalog.gp_stat_replication.replay_location
+	{ 12191, 43 }, // information_schema.routines.sql_data_access
+	{ 12191, 65 }, // information_schema.routines.result_cast_character_set_name
+	{ 12339,  2 }, // pg_catalog.gp_distributed_xacts.distributed_id
+	{ 12345,  4 }, // pg_catalog.gp_distributed_log.distributed_id
+};
+static const int num_removed_columns_static = sizeof(removed_columns_static) / sizeof(RemovedColumnStatic);
+
+/*
+ * gp_toolkit's oids are not static because GPDB6 uses a hack to make them look
+ * like catalog tables. They are not actually protected and can be dropped and
+ * recreated with different oids. Instead we pull the oids of gp_toolkit's
+ * relations at the time the support function is used.
+ */
+static const RemovedColumnDynamic removed_columns_dynamic[] = {
+	{ "__gp_user_data_tables_readable", 9 },  // 12368, gp_toolkit.__gp_user_data_tables_readable.autrelstorage
+	{ "__gp_user_tables", 9 },                // 12362, gp_toolkit.__gp_user_tables.autrelstorage
+	{ "gp_locks_on_resqueue", 9 },            // 12444, gp_toolkit.gp_locks_on_resqueue.lorwaiting
+	{ "gp_resgroup_config", 4 },              // 12486, gp_toolkit.gp_resgroup_config.cpu_rate_limit
+	{ "gp_resgroup_config", 5 },              // 12486, gp_toolkit.gp_resgroup_config.memory_limit
+	{ "gp_resgroup_config", 6 },              // 12486, gp_toolkit.gp_resgroup_config.memory_shared_quota
+	{ "gp_resgroup_config", 7 },              // 12486, gp_toolkit.gp_resgroup_config.memory_spill_ratio
+	{ "gp_resgroup_config", 8 },              // 12486, gp_toolkit.gp_resgroup_config.memory_auditor
+	{ "gp_resgroup_status", 1 },              // 12489, gp_toolkit.gp_resgroup_status.rsgname
+	{ "gp_resgroup_status", 8 },              // 12489, gp_toolkit.gp_resgroup_status.cpu_usage
+	{ "gp_resgroup_status", 9 },              // 12489, gp_toolkit.gp_resgroup_status.memory_usage
+	{ "gp_resgroup_status_per_host",  1 },    // 12492, gp_toolkit.gp_resgroup_status_per_host.rsgname
+	{ "gp_resgroup_status_per_host",  4 },    // 12492, gp_toolkit.gp_resgroup_status_per_host.cpu
+	{ "gp_resgroup_status_per_host",  5 },    // 12492, gp_toolkit.gp_resgroup_status_per_host.memory_used
+	{ "gp_resgroup_status_per_host",  6 },    // 12492, gp_toolkit.gp_resgroup_status_per_host.memory_available
+	{ "gp_resgroup_status_per_host",  7 },    // 12492, gp_toolkit.gp_resgroup_status_per_host.memory_quota_used
+	{ "gp_resgroup_status_per_host",  8 },    // 12492, gp_toolkit.gp_resgroup_status_per_host.memory_quota_available
+	{ "gp_resgroup_status_per_host",  9 },    // 12492, gp_toolkit.gp_resgroup_status_per_host.memory_shared_used
+	{ "gp_resgroup_status_per_host", 10 },    // 12492, gp_toolkit.gp_resgroup_status_per_host.memory_shared_available
+	{ "gp_resgroup_status_per_segment",  1 }, // 12495, gp_toolkit.gp_resgroup_status_per_segment.rsgname
+	{ "gp_resgroup_status_per_segment",  3 }, // 12495, gp_toolkit.gp_resgroup_status_per_segment.hostname
+	{ "gp_resgroup_status_per_segment",  5 }, // 12495, gp_toolkit.gp_resgroup_status_per_segment.cpu
+	{ "gp_resgroup_status_per_segment",  6 }, // 12495, gp_toolkit.gp_resgroup_status_per_segment.memory_used
+	{ "gp_resgroup_status_per_segment",  7 }, // 12495, gp_toolkit.gp_resgroup_status_per_segment.memory_available
+	{ "gp_resgroup_status_per_segment",  8 }, // 12495, gp_toolkit.gp_resgroup_status_per_segment.memory_quota_used
+	{ "gp_resgroup_status_per_segment",  9 }, // 12495, gp_toolkit.gp_resgroup_status_per_segment.memory_quota_available
+	{ "gp_resgroup_status_per_segment", 10 }, // 12495, gp_toolkit.gp_resgroup_status_per_segment.memory_shared_used
+	{ "gp_resgroup_status_per_segment", 11 }, // 12495, gp_toolkit.gp_resgroup_status_per_segment.memory_shared_available
+};
+static const int num_removed_columns_dynamic = sizeof(removed_columns_dynamic) / sizeof(RemovedColumnDynamic);
+
+Datum
+view_has_removed_columns(PG_FUNCTION_ARGS)
+{
+	Oid			view_oid = PG_GETARG_OID(0);
+	Relation 	rel = try_relation_open(view_oid, AccessShareLock, false);
+	Query		*viewquery;
+	bool		found;
+	RemovedColumnsWalkerContext context;
+
+	if (!RelationIsValid(rel))
+		elog(ERROR, "Could not open relation file for relation oid %u", view_oid);
+
+	if(rel->rd_rel->relkind == RELKIND_VIEW)
+	{
+		viewquery = get_view_query(rel);
+		context.rtableStack = NIL;
+		found = check_node_removed_columns_walker((Node *) viewquery, &context);
+	}
+	else
+		found = false;
+
+	relation_close(rel, AccessShareLock);
+
+	PG_RETURN_BOOL(found);
+}
+
+static bool
+check_node_removed_columns_walker(Node *node, RemovedColumnsWalkerContext *context)
+{
+	Assert(context != NULL);
+
+	if (node == NULL)
+		return false;
+
+	if (IsA(node, Var))
+	{
+		Var * var = (Var *) node;
+		List *rtable = (List *) list_nth(context->rtableStack, var->varlevelsup);
+		RangeTblEntry *rte = (RangeTblEntry *) list_nth(rtable, var->varno - 1);
+		Oid gp_toolkit_oid;
+
+		for (int i = 0; i < num_removed_columns_static; i++)
+		{
+			if (rte->relid == removed_columns_static[i].reloid &&
+				var->varattno == removed_columns_static[i].attnum)
+				return true;
+		}
+
+		gp_toolkit_oid = GetSysCacheOid(NAMESPACENAME,
+				CStringGetDatum("gp_toolkit"), 0, 0, 0);
+		if (OidIsValid(gp_toolkit_oid))
+		{
+			for (int i = 0; i < num_removed_columns_dynamic; i++)
+			{
+				if (rte->relid == get_relname_relid(removed_columns_dynamic[i].relname, gp_toolkit_oid) &&
+					var->varattno == removed_columns_dynamic[i].attnum)
+					return true;
+			}
+		}
+		return false;
+	}
+	else if (IsA(node, Query))
+	{
+		/*
+		 * Recurse into (sub)queries to search for removed columns.
+		 * Pass QTW_IGNORE_JOINALIASES to avoid unnecessarily recursing into a
+		 * join RTE's joinaliasvars, since we already recurse into the query's
+		 * jointree expression. This is sufficient to handle joins with
+		 * removed columns in the ON/USING clauses, along with NATURAL JOINs.
+		 */
+		bool	retval;
+		Query	*query = (Query *) node;
+		context->rtableStack = lcons(query->rtable, context->rtableStack);
+		retval = query_tree_walker(query,
+								   check_node_removed_columns_walker,
+								   context,
+								   QTW_IGNORE_JOINALIASES);
+		context->rtableStack = list_delete_first(context->rtableStack);
+		return retval;
+	}
+
+	/*
+	 * This ensures we look at all expressions, including entities that contain
+	 * subqueries (such as CTEs and sublinks)
+	 */
+	return expression_tree_walker(node, check_node_removed_columns_walker, context);
 }
