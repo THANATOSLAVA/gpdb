@@ -290,7 +290,7 @@ func TruncateTopic(brokers string, topic string, partitions []int32) {
 		panic(fmt.Sprintf("Cannot find 'kafka-delete-records': %v", err))
 	}
 
-	parts := []string{}
+	var parts []string
 	for _, p := range partitions {
 		s := fmt.Sprintf(`{"topic": "%s", "partition": %v, "offset": -1}`, topic, p)
 		parts = append(parts, s)

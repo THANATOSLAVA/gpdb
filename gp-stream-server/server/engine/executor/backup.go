@@ -47,7 +47,7 @@ $$ IMMUTABLE LANGUAGE plpgsql;
 
 // CreateExpressionTestUDF returns the SQL needed to create the UDF for recovery.
 func CreateExpressionTestUDF(name *db.TableExpression, table *db.TableExpression, mapping Mapping, gpdbVersion int) string {
-	expressions := db.JoinExpressions(mapping.ToSourceColumnExpressions(false), ",")
+	expressions := db.JoinExpressions(mapping.ToSourceExpressions(false, false), ",")
 	if gpdbVersion < 6 {
 		return fmt.Sprintf(udfTemplateForGPDB5, name.String(), table, expressions)
 	}

@@ -141,8 +141,7 @@ func (e *ExternalTableEngine) findColumn(tableName, columnName string) bool {
 
 func (e *ExternalTableEngine) getColumnNames(schema, table string) (colNames []string, err error) {
 	var columns []db.ColumnType
-	columns, err = e.conn.DescribeTable(schema, table)
-	if err != nil {
+	if columns, err = e.conn.DescribeTable(schema, table); err != nil {
 		return
 	}
 	colNames = make([]string, len(columns))
@@ -503,15 +502,28 @@ func PrepareExternalTable(ctx context.Context, conn db.GPDBConnection, schema st
 
 // createMapping creates a mapping according to mapping/transformer config
 func (e *ExternalTableEngine) createMapping(schema string, inputColumns []shared.Column, output *shared.ConfigGreenplumOutput) (executor.Mapping, error) {
-	if mapping, err := executor.CreateMapping(e.conn, schema, output.Mapping, output.Transformer, output.MatchColumns, output.UpdateColumns, output.OrderColumns); err != nil {
+	var (
+		mapping            executor.Mapping
+		targetTableColumns []string
+		err                error
+
+		appendColumns = func(mapping executor.Mapping, columns []string) {
+			for _, column := range columns {
+				mapping.AddMapping(column, column)
+			}
+		}
+	)
+
+	if targetTableColumns, err = e.getColumnNames(output.Schema, output.Table); err != nil {
 		return nil, err
-	} else if mapping != nil {
-		return mapping, nil
 	}
 
-	// len(output.Mapping) == 0 && output.Transformer == nil
-	mapping := executor.NewSimpleExpressionMapping()
-	if len(inputColumns) > 0 {
+	if len(output.Mapping) == 0 && output.Transformer == nil {
+		mapping = executor.NewSimpleExpressionMapping()
+		if len(inputColumns) == 0 {
+			appendColumns(mapping, targetTableColumns)
+			return mapping, nil
+		}
 		for _, column := range inputColumns {
 			if column.Name != shared.KeywordIgnored {
 				mapping.AddMapping(column.Name, column.Name)
@@ -520,13 +532,29 @@ func (e *ExternalTableEngine) createMapping(schema string, inputColumns []shared
 		return mapping, nil
 	}
 
-	// len(output.Mapping) == 0 && output.Transformer == nil && len(inputColumns) == 0
-	if columns, err := e.getColumnNames(output.Schema, output.Table); err != nil {
+	if mapping, err = executor.CreateMapping(e.conn, schema, output.Mapping, output.Transformer); err != nil {
 		return nil, err
-	} else {
-		mapping.Append(columns)
-		return mapping, nil
 	}
+
+	appendColumns(mapping, output.MatchColumns)
+	appendColumns(mapping, output.UpdateColumns)
+
+	set := make(map[string]struct{})
+	for _, column := range targetTableColumns {
+		set[strings.ToLower(column)] = struct{}{}
+	}
+	for _, orderExpression := range output.OrderColumns {
+		if _, ok := set[strings.ToLower(orderExpression)]; ok {
+			// orderExpression is just a column, e.g. order by j
+			// there is a real target column mapping the orderExpression
+			mapping.AddMapping(orderExpression, orderExpression)
+		} else {
+			// orderExpression is an expression, e.g. order by (j->>'offset')::int
+			// there is not a real target column mapping the orderExpression
+			mapping.AddMapping("", orderExpression)
+		}
+	}
+	return mapping, nil
 }
 
 // GetRejected returns rejected row number
@@ -752,14 +780,18 @@ func (e *ExternalTableEngine) GetStageTable() string {
 }
 
 func (e *ExternalTableEngine) createMappingForBackup(schema, name string) executor.Mapping {
-	if columns, err := e.getColumnNames(schema, name); err != nil {
+	var (
+		columns []string
+		mapping *executor.SimpleExpressionMapping
+		err     error
+	)
+	if columns, err = e.getColumnNames(schema, name); err != nil {
 		return nil
-	} else {
-		mapping := executor.NewSimpleExpressionMapping()
-		mapping.AddMapping(TimestampColumn, "now()")
-		mapping.Append(columns)
-		return mapping
 	}
+	mapping = executor.NewSimpleExpressionMapping()
+	mapping.AddMapping(TimestampColumn, "now()")
+	mapping.Append(columns)
+	return mapping
 }
 
 func (e *ExternalTableEngine) addTimeStampColumn(backupColumns []string, backupTable *db.TableExpression) (string, error) {

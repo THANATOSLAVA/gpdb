@@ -97,7 +97,7 @@ func NewMergeExecutor(conn db.GPDBConnection, targetTable, sourceTable *db.Table
 
 	// note: targetColumns contains columns of target table, it doesn't contain column gpss_delete_condition
 	// gpss_delete_condition is a column of temp table
-	targetColumns := mapping.ToTargetColumnExpressions("")
+	targetColumns := mapping.ToTargetColumns("")
 	if deleteCondition != "" {
 		condition := db.NewColumnExpression(_deleteConditionColumn, "boolean")
 		if _, err := conn.ExecSQLQuery(db.NewAddColumnQuery(tempTable, condition)); err != nil {
@@ -120,7 +120,7 @@ func NewMergeExecutor(conn db.GPDBConnection, targetTable, sourceTable *db.Table
 			set[c] = struct{}{}
 		}
 		for _, c := range order {
-			if _, ok := set[c]; !ok {
+			if _, ok := set[c]; !ok && mapping.IsTargetMapped(c) {
 				set[c] = struct{}{}
 				update = append(update, c)
 			}
@@ -157,7 +157,7 @@ func NewMergeExecutor(conn db.GPDBConnection, targetTable, sourceTable *db.Table
 			// if len(update) is 0, we should get all columns from mapping,
 			// but the columns from mapping may contain _deleteConditionColumn, we shouldn't add it to update columns
 			// because _deleteConditionColumn doesn't exist in target table
-			for _, expression := range mapping.ToTargetColumnExpressions("") {
+			for _, expression := range mapping.ToTargetColumns("") {
 				if s := expression.String(); s != _deleteConditionColumn {
 					update = append(update, s)
 				}
@@ -195,18 +195,34 @@ func NewMergeExecutor(conn db.GPDBConnection, targetTable, sourceTable *db.Table
 // SELECT columns, row_number() OVER (PARTITION BY match ORDER BY order) AS gpss_rank
 // FROM (SELECT mapping FROM source AS ext WHERE filter) ext
 // ) ext WHERE ext.gpss_rank = 1
-func createIntoTempQuery(sourceTable, tempTable *db.TableExpression, mapping Mapping, match, order []string, inputFilter string, outputFilter string) *db.InsertQuery {
+func createIntoTempQuery(sourceTable, tempTable *db.TableExpression, mapping Mapping, match, orderExpressions []string, inputFilter string, outputFilter string) *db.InsertQuery {
 	const sourceAlias, rankAlias, rowNumberFunc = "ext", "gpss_rank", "row_number"
 	// ext.gpss_rank = 1
 	rankFilterExpression := db.SimpleExpression(fmt.Sprintf("%s.%s = 1", sourceAlias, rankAlias))
-	columnsWithAlias := mapping.ToTargetColumnExpressions(sourceAlias)
-	columnsWithoutAlias := mapping.ToTargetColumnExpressions("")
+	columnsWithAlias := mapping.ToTargetColumns(sourceAlias)
+	columnsWithoutAlias := mapping.ToTargetColumns("")
 
-	selectSource := mapping.ToSelectQuery(sourceTable, true, inputFilter, outputFilter).WithAlias(sourceAlias)
-	rankColumn := db.NewAliasExpression(NewWindowFunctionExpression(rowNumberFunc, db.ToNames(match), db.ToNames(order)), rankAlias)
+	orderColumns := parseOrderExpressionsToOrderColumns(mapping, orderExpressions)
+
+	selectSource := mapping.ToSelectQuery(sourceTable, true, true, inputFilter, outputFilter).WithAlias(sourceAlias)
+	rankColumn := db.NewAliasExpression(NewWindowFunctionExpression(rowNumberFunc, db.ToNames(match), db.ToNames(orderColumns)), rankAlias)
 	selectRank := db.NewSelectQueryFromSubQuery(append(columnsWithAlias, rankColumn), selectSource).WithAlias(sourceAlias)
 	selectFiltered := db.NewSelectQueryFromSubQuery(columnsWithAlias, selectRank, rankFilterExpression)
 	return db.NewInsertQuery(tempTable, columnsWithoutAlias, selectFiltered)
+}
+
+func parseOrderExpressionsToOrderColumns(mapping Mapping, orderExpressions []string) []string {
+	var orderColumns = make([]string, 0, len(orderExpressions))
+	for _, orderExpression := range orderExpressions {
+		if mapping.IsTargetMapped(orderExpression) {
+			// the expression is a single column
+			orderColumns = append(orderColumns, orderExpression)
+		} else {
+			// the expression is not a column, we should find the temp column it maps to
+			orderColumns = append(orderColumns, TempColumn(orderExpression))
+		}
+	}
+	return orderColumns
 }
 
 // Generate SQL for DELETE step of merge mode.

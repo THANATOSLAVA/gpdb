@@ -338,43 +338,44 @@ func (job *GreenplumSourceForeignTargetJob) initDatabaseConnection(ctx context.C
 }
 
 func (job *GreenplumSourceForeignTargetJob) initSourceReader() (err error) {
-	conn := job.databaseConnection
-	var mapping executor.Mapping
-
-	unionQuery := db.NewUnionQuery()
-	container := job.foreignTargetJob.GetConfigCommonContainer()
-	inputs := container.GetGreenplumInputs()
-
+	var (
+		columns    []db.ColumnType
+		mapping    executor.Mapping
+		conn       = job.databaseConnection
+		unionQuery = db.NewUnionQuery()
+		container  = job.foreignTargetJob.GetConfigCommonContainer()
+		inputs     = container.GetGreenplumInputs()
+	)
 	for _, input := range inputs {
 		if input.IsCustomQuery() {
 			unionQuery.Append(input.Query)
-		} else {
-			mapping, err = executor.CreateMapping(conn, input.Schema, input.Mapping, input.Transformer, nil, nil, nil)
-			if err != nil {
+			continue
+		}
+		if len(input.Mapping) == 0 && input.Transformer == nil {
+			if columns, err = conn.DescribeTable(input.Schema, input.Table); err != nil {
 				return err
 			}
-			if mapping == nil {
-				if columns, err := conn.DescribeTable(input.Schema, input.Table); err != nil {
-					return err
-				} else {
-					mapping = executor.NewSimpleExpressionMapping()
-					for _, column := range columns {
-						mapping.AddMapping(column.Name(), column.Name())
-					}
-				}
+			mapping = executor.NewSimpleExpressionMapping()
+			for _, column := range columns {
+				mapping.AddMapping(column.Name(), column.Name())
 			}
-			q := mapping.ToSelectQuery(db.NewTableExpression(input.Schema, input.Table), true, input.Filter, "")
-			unionQuery.AppendQuery(q)
+		} else {
+			if mapping, err = executor.CreateMapping(conn, input.Schema, input.Mapping, input.Transformer); err != nil {
+				return err
+			}
 		}
+		q := mapping.ToSelectQuery(db.NewTableExpression(input.Schema, input.Table), true, false, input.Filter)
+		unionQuery.AppendQuery(q)
 	}
 
-	var columns []db.ColumnType
-	job.writableExternalTable, columns, err = job.createWritableExternalTable(unionQuery)
-	if err != nil {
+	if job.writableExternalTable, columns, err = job.createWritableExternalTable(unionQuery); err != nil {
 		return err
 	}
-	e := db.NewInsertQuery(job.writableExternalTable, nil, unionQuery)
-	exec := executor.NewSimpleExecutor(e)
+
+	var (
+		e    = db.NewInsertQuery(job.writableExternalTable, nil, unionQuery)
+		exec = executor.NewSimpleExecutor(e)
+	)
 
 	if !job.initOptions.SkipExplain {
 		if err = exec.Check(conn); err != nil {

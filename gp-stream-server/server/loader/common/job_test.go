@@ -34,6 +34,7 @@ var _ = Describe("job test", func() {
 		databaseConnection.EXPECT().GetGPDBVersion().Return(&semver.Version{
 			Major: 6,
 		}, nil)
+		databaseConnection.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).AnyTimes().Return(nil, nil)
 		databaseConnection.EXPECT().CreateExtensions().Return(nil)
 		databaseConnection.EXPECT().GetExtTableInfo("public", gomock.Any()).Return(nil, nil)
 		databaseConnection.EXPECT().ExecSQLQuery(gomock.Any()).Return(nil, nil)
@@ -96,6 +97,7 @@ var _ = Describe("job test", func() {
 		databaseConnection.EXPECT().GetGPDBVersion().Return(&semver.Version{
 			Major: 6,
 		}, nil)
+		databaseConnection.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).AnyTimes().Return(nil, nil)
 		databaseConnection.EXPECT().CreateExtensions().Return(nil)
 		databaseConnection.EXPECT().GetExtTableInfo("public", gomock.Any()).Return(nil, nil)
 		databaseConnection.EXPECT().ExecSQLQuery(gomock.Any()).Return(nil, nil)
@@ -163,6 +165,7 @@ var _ = Describe("job test", func() {
 		databaseConnection.EXPECT().GetGPDBVersion().Return(&semver.Version{
 			Major: 6,
 		}, nil)
+		databaseConnection.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).AnyTimes().Return(nil, nil)
 		databaseConnection.EXPECT().CreateExtensions().Return(nil)
 		databaseConnection.EXPECT().GetExtTableInfo("public", gomock.Any()).Return(nil, nil)
 		databaseConnection.EXPECT().ExecSQLQuery(gomock.Any()).AnyTimes().Return(driver.RowsAffected(1), nil)

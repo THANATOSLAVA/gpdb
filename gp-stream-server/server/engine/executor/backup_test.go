@@ -1,8 +1,9 @@
 package executor
 
 import (
-	"github.com/pivotal/gp-stream-server/utils/db"
 	"testing"
+
+	"github.com/pivotal/gp-stream-server/utils/db"
 
 	"github.com/stretchr/testify/assert"
 )

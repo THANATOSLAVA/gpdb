@@ -24,7 +24,7 @@ func NewInsertExecutor(targetTable, sourceTable *db.TableExpression, mapping Map
 	// 		INSERT INTO "public"."tbl_2_column_from_json"(c1, c2,c0)
 	//			SELECT (parse_json_tbl(value)).*,(parse_json_tbl(value)).x+1
 	//			FROM "public"."gpkafkaloadext_e9eb0bbda43e446ab7dd5c502594bb11";
-	s := mapping.ToSelectQuery(sourceTable, false, filter, outputFilter)
-	e := db.NewInsertQuery(targetTable, mapping.ToTargetColumnExpressions(""), s)
+	s := mapping.ToSelectQuery(sourceTable, false, false, filter, outputFilter)
+	e := db.NewInsertQuery(targetTable, mapping.ToTargetColumns(""), s)
 	return NewSimpleExecutor(e)
 }

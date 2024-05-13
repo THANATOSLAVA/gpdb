@@ -4,8 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	. "github.com/pivotal/gp-stream-server/server/engine/ext"
 	"math/rand"
+
+	. "github.com/pivotal/gp-stream-server/server/engine/ext"
 
 	"github.com/blang/semver"
 	"github.com/golang/mock/gomock"
@@ -49,8 +50,12 @@ var _ = Describe("external table engine test", func() {
 				{Name: "a", Type: "int"},
 				{Name: "b", Type: "int"},
 			}
+			ctrl := gomock.NewController(T)
+			defer ctrl.Finish()
+			mockConn := mock.NewMockGPDBConnection(ctrl)
+			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(nil, nil)
 			output := &shared.ConfigGreenplumOutput{}
-			e := NewExternalTableEngineForTest(nil,
+			e := NewExternalTableEngineForTest(mockConn,
 				&ExternalTableEngineConfig{},
 				nil, nil, nil, nil, nil)
 
@@ -71,7 +76,11 @@ var _ = Describe("external table engine test", func() {
 				{Name: "__IGNORED__", Type: "int"},
 			}
 			output := &shared.ConfigGreenplumOutput{}
-			e := NewExternalTableEngineForTest(nil,
+			ctrl := gomock.NewController(T)
+			defer ctrl.Finish()
+			mockConn := mock.NewMockGPDBConnection(ctrl)
+			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(nil, nil)
+			e := NewExternalTableEngineForTest(mockConn,
 				&ExternalTableEngineConfig{},
 				nil, nil, nil, nil, nil)
 
@@ -92,7 +101,11 @@ var _ = Describe("external table engine test", func() {
 					{Name: "b", Expression: "b*2"},
 				},
 			}
-			e := NewExternalTableEngineForTest(nil,
+			ctrl := gomock.NewController(T)
+			defer ctrl.Finish()
+			mockConn := mock.NewMockGPDBConnection(ctrl)
+			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(nil, nil)
+			e := NewExternalTableEngineForTest(mockConn,
 				&ExternalTableEngineConfig{},
 				nil, nil, nil, nil, nil)
 			mapping, err := TestFuncCreateMapping(e, "", nil, output)
@@ -117,7 +130,11 @@ var _ = Describe("external table engine test", func() {
 					{Name: "b", Expression: "b*2"},
 				},
 			}
-			e := NewExternalTableEngineForTest(nil,
+			ctrl := gomock.NewController(T)
+			defer ctrl.Finish()
+			mockConn := mock.NewMockGPDBConnection(ctrl)
+			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(nil, nil)
+			e := NewExternalTableEngineForTest(mockConn,
 				&ExternalTableEngineConfig{},
 				nil, nil, nil, nil, nil)
 			mapping, err := TestFuncCreateMapping(e, "", columns, output)
@@ -143,7 +160,11 @@ var _ = Describe("external table engine test", func() {
 				},
 				Transformer: &shared.ConfigUDFTransformer{},
 			}
-			e := NewExternalTableEngineForTest(nil,
+			ctrl := gomock.NewController(T)
+			defer ctrl.Finish()
+			mockConn := mock.NewMockGPDBConnection(ctrl)
+			mockConn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(nil, nil)
+			e := NewExternalTableEngineForTest(mockConn,
 				&ExternalTableEngineConfig{},
 				nil, nil, nil, nil, nil)
 			_, err := TestFuncCreateMapping(e, "", columns, output)
@@ -161,14 +182,15 @@ var _ = Describe("external table engine test", func() {
 			ctrl := gomock.NewController(T)
 			conn := mock.NewMockGPDBConnection(ctrl)
 			defer ctrl.Finish()
+			conn.EXPECT().DescribeTable(gomock.Any(), gomock.Any()).Return(nil, nil)
 			conn.EXPECT().GetGPDBVersion().Return(&semver.Version{Major: 6}, nil)
 			e := NewExternalTableEngineForTest(conn,
 				&ExternalTableEngineConfig{},
 				nil, nil, nil, nil, nil)
 			mapping, err := TestFuncCreateMapping(e, "", nil, output)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(mapping.TargetColumnAlreadyMapped("a")).To(BeTrue())
-			Expect(mapping.TargetColumnAlreadyMapped("b")).To(BeTrue())
+			Expect(mapping.IsTargetMapped("a")).To(BeTrue())
+			Expect(mapping.IsTargetMapped("b")).To(BeTrue())
 			_, isComplexMapping := mapping.(*executor.ComplexMapping)
 			Expect(isComplexMapping).To(BeTrue())
 		})
@@ -524,7 +546,7 @@ var _ = Describe("external table engine test", func() {
 			colDest := mock.NewMockColumnType(ctrl)
 			colDest.EXPECT().Name().AnyTimes().Return("gpss_expression_error")
 
-			conn.EXPECT().DescribeTable("schema", "gpssbackup_86db1b565a5a281f31e400dd129f2867").Return([]db.ColumnType{colDest}, nil).AnyTimes()
+			conn.EXPECT().DescribeTable("schema", gomock.Any()).Return([]db.ColumnType{colDest}, nil).AnyTimes()
 			err := e.Init(&cfg, format)
 			Expect(err.Error()).To(Equal(ErrRecoverDisabled))
 		})

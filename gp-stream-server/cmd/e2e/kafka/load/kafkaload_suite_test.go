@@ -537,6 +537,43 @@ var _ = Describe("kafkaload end to end integration tests", func() {
 				Expect(r.T < endTime && r.T > beginTime).To(Equal(true))
 			}
 		})
+
+		table.DescribeTable("merge mode, using none-column expression as order column", func(file string) {
+			testutil.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_order_by;")
+			testutil.AssertQueryRuns(testdb, "CREATE TABLE tbl_order_by(id bigint, c1 bigint);")
+			testutil.AssertQueryRuns(testdb, "insert into tbl_order_by values(1,1),(2,2);")
+			configFile := testutil.GetTestDataPath(file)
+			conf, err := parse.OmniParseFileToJobConfig(configFile, nil)
+			Expect(err).To(BeNil())
+			config := conf.ForeignSourceKafka
+			source := &config.Source
+			testutil.TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+			var messages []string
+			messages = append(messages, fmt.Sprintf("%d,%d,%s", 1, 10, "abcd"))
+			messages = append(messages, fmt.Sprintf("%d,%d,%s", 1, 11, "abcdef"))
+			messages = append(messages, fmt.Sprintf("%d,%d,%s", 2, 10, "abcdef"))
+			messages = append(messages, fmt.Sprintf("%d,%d,%s", 2, 11, "abcd"))
+			testutil.WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning, false)
+			_, _, err = testutil.GpsscliLoad(context.Background(), configFile)
+			Expect(err).To(BeNil())
+			var result []struct {
+				Id int
+				C1 int
+			}
+			err = testdb.Select(&result, "SELECT * from tbl_order_by order by id;")
+			Expect(err).To(BeNil())
+			Expect(len(result)).To(Equal(2))
+			for _, r := range result {
+				if r.Id == 1 {
+					Expect(r.C1).To(Equal(11))
+				} else {
+					Expect(r.C1).To(Equal(10))
+				}
+			}
+		},
+			table.Entry("config v2", "end2end_kafka_merge_order_by_none_column_expression.yml"),
+		)
 	})
 	Describe("staging table and expression error recover", func() {
 		BeforeEach(func() {
