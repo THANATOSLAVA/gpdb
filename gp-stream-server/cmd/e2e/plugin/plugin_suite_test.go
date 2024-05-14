@@ -3,13 +3,14 @@ package plugin_test
 import (
 	"context"
 	"fmt"
-	amqp "github.com/rabbitmq/amqp091-go"
-	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/stream"
 	"os"
 	"os/exec"
 	"path"
 	"testing"
 	"time"
+
+	amqp "github.com/rabbitmq/amqp091-go"
+	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/stream"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"

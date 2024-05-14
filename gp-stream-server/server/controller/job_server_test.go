@@ -23,6 +23,7 @@ import (
 	mock "github.com/pivotal/gp-stream-server/mocks"
 	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	lc "github.com/pivotal/gp-stream-server/server/loader/common"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
@@ -626,6 +627,46 @@ func TestMonitorJob(t *testing.T) {
 	}()
 	got = js.MonitorJob(req, mockSender)
 	assert.NoError(t, got)
+}
+
+func TestProgressJob(t *testing.T) {
+	// mock
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+	mockManager := mock.NewMockManageInterface(ctrl)
+	js, err := NewJobServer(&JobServerOptions{JobManager: mockManager})
+	assert.NoError(t, err)
+	mockSender := &mockSender{}
+	req := &api.GetCurrentProgressRequest{}
+
+	cases := []struct {
+		jobName    string
+		configFile string
+	}{
+		{"kJob", "../../cmd/e2e/testdata/simple_correct_2.yml"},
+		{"rJob", "../../cmd/e2e/testdata/end2end_rabbitmq_stream_csv.yml"},
+	}
+	for _, c := range cases {
+		name := c.jobName
+		file := c.configFile
+		content, err := os.ReadFile(file)
+		assert.NoError(t, err)
+		_, err = parse.OmniParseToJobConfig(content)
+		assert.Nil(t, err)
+		job, err := jobs.Create(name, string(content))
+		assert.NoError(t, err)
+
+		switch sjob := job.(type) {
+		case *kafkaload.KafkaJob:
+			sjob.SetProgress(lc.NewStreamProgress(nil, nil))
+		case *lc.ForeignSourceGreenplumTargetJob:
+			sjob.SetProgress(lc.NewStreamProgress(nil, nil))
+		}
+		resp := gpss.ListResponse{Job: job}
+		mockManager.EXPECT().List(gomock.Any(), gomock.Any()).Return(resp, nil)
+		_, got := js.GetProgressStream(mockSender.Context(), req)
+		assert.NoError(t, got)
+	}
 }
 
 func TestCheckAndReset(t *testing.T) {

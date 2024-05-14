@@ -3,8 +3,9 @@ package plugin_test
 import (
 	"context"
 	"fmt"
-	samqp "github.com/rabbitmq/rabbitmq-stream-go-client/pkg/amqp"
 	"time"
+
+	samqp "github.com/rabbitmq/rabbitmq-stream-go-client/pkg/amqp"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
@@ -49,6 +50,10 @@ var _ = Describe("RabbitmqTransformerTest", func() {
 
 	AfterEach(func() {
 		testutil.ShutdownGpssWithoutTest(gpssCommand)
+		fmt.Println("start to delete test stream")
+		err := testutil.RabbitMQDeleteStream(streamEnvironment, stream)
+		Expect(err).ShouldNot(HaveOccurred())
+		fmt.Println("delete test stream success")
 		cancelFunc()
 	})
 

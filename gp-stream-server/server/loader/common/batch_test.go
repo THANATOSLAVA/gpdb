@@ -30,7 +30,7 @@ func (c *RowCounter) AfterSentToDownstream(data flow.FlowData) {
 var _ = Describe("batch test", func() {
 	It("batch task quit with interval exceeded", func() {
 		upstream := flow.NewThrottle("test", 0)
-		batch := common.NewBatch(20, time.Millisecond*200)
+		batch := common.NewBatch(20, nil, time.Millisecond*200)
 		go func() {
 			time.Sleep(300 * time.Millisecond)
 			upstream.Put(context.Background(), &flow.DefaultFlowData{})
@@ -52,7 +52,7 @@ var _ = Describe("batch test", func() {
 		upstream := flow.NewThrottle("test", 0)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		batch := common.NewBatch(20, time.Millisecond*200)
+		batch := common.NewBatch(20, nil, time.Millisecond*200)
 		go func() {
 			data := make([]*format.FData, 1)
 			for i := 0; i < 30; i++ {
@@ -79,7 +79,7 @@ var _ = Describe("batch test", func() {
 		upstream := flow.NewThrottle("test", 0)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		batch := common.NewBatch(20, time.Millisecond*200)
+		batch := common.NewBatch(20, nil, time.Millisecond*200)
 		go func() {
 			data := make([]*format.FData, 1)
 			for i := 0; i < 1; i++ {
@@ -108,7 +108,7 @@ var _ = Describe("batch test", func() {
 	It("batch task quit with context canceled", func() {
 		upstream := flow.NewThrottle("test", 0)
 		batchSize := 100000
-		batch := common.NewBatch(int64(batchSize), 1000000)
+		batch := common.NewBatch(int64(batchSize), nil, 1000000)
 		produceDataCount := 200
 		go func() {
 			data := make([]*format.FData, 1)
@@ -132,7 +132,7 @@ var _ = Describe("batch test", func() {
 		upstream := flow.NewThrottle("test", 0)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		batch := common.NewBatch(40, time.Millisecond*200)
+		batch := common.NewBatch(40, nil, time.Millisecond*200)
 		counter := &Counter{}
 		batch.AddListener(counter)
 
@@ -164,7 +164,7 @@ var _ = Describe("batch test", func() {
 	It("batch task with interval 0", func() {
 		upstream := flow.NewThrottle("test", 0)
 		batchSize := 100
-		batch := common.NewBatch(int64(batchSize), 0)
+		batch := common.NewBatch(int64(batchSize), nil, 0)
 		produceDataCount := 200
 		go func() {
 			data := make([]*format.FData, 1)
@@ -193,7 +193,7 @@ var _ = Describe("batch test", func() {
 	It("batch task data loss regression", func() {
 		upstream := flow.NewThrottle("test", 0)
 		batchSize := 10000
-		batch := common.NewBatch(int64(batchSize), 5*time.Millisecond)
+		batch := common.NewBatch(int64(batchSize), nil, 5*time.Millisecond)
 		produceDataCount := 100000
 		go func() {
 			data := make([]*format.FData, 1)

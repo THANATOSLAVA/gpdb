@@ -124,8 +124,12 @@ func (s *JobServer) GetProgressStream(ctx context.Context, req *api.GetCurrentPr
 	if isForeignSourceKafkaJob(job) {
 		job.(*kafkaload.KafkaJob).Lock()
 		defer job.(*kafkaload.KafkaJob).Unlock()
-		// only kafka job has this feature
 		return job.(*kafkaload.KafkaJob).Subscribe(ctx)
+	}
+	if isForeignSourceRabbitMQJob(job) {
+		job.(*common.ForeignSourceGreenplumTargetJob).Lock()
+		defer job.(*common.ForeignSourceGreenplumTargetJob).Unlock()
+		return job.(*common.ForeignSourceGreenplumTargetJob).Subscribe(ctx)
 	}
 	// Return an empty channel for other job type,
 	// it will be closed when job is stopped.

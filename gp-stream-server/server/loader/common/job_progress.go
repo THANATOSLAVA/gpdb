@@ -41,6 +41,10 @@ func (progress *StreamProgress) Report() {
 	progress.Hs.Report(progress.Plogger)
 }
 
+func (progress *StreamProgress) ResetHistoryRecord() {
+	progress.Hs.Reset()
+}
+
 func (progress *StreamProgress) Subscribe(ctx context.Context) (<-chan *BatchProgress, error) {
 	if !progress.Running {
 		// make a fake channel if job is stopped
@@ -71,7 +75,7 @@ func (progress *StreamProgress) getProgressRecords(start, end string) []Progress
 func (progress *StreamProgress) RecordProgressForBatch(pm *ProgressMessage) (err error) {
 	records := progress.getProgressRecords(pm.startTime, pm.endTime)
 	pm.records = records
-	progress.Plogger.Info(pm.String())
+	progress.Plogger.Debug(pm.String())
 	p := &BatchProgress{
 		Partitions:   records,
 		InsertedRows: pm.insertedRows,
@@ -86,6 +90,7 @@ type HistoryStore interface {
 	GetRecord(startTime, endTime time.Time) []ProgressRecord
 	GetTotalMsgs() int64
 	Report(plogger gpss.Logger)
+	Reset()
 }
 
 type BatchProgress struct {
@@ -179,6 +184,12 @@ func (pm *ProgressMessage) GetInsertRows() int64 {
 
 func (pm *ProgressMessage) GetRejectedRows() int64 {
 	return pm.rejectedRows
+}
+
+// KReporter is an interface which has a Report method for kafka.
+// the name Reporter has been occupied by Ginkgo :(
+type KReporter interface {
+	Report()
 }
 
 // RecordBuffer handles read and write operations of BatchProgress.
@@ -279,6 +290,35 @@ func (l *listener) update(record *BatchProgress) bool {
 type BatchOffset struct {
 	Beginning int64
 	Ending    int64
+}
+
+// progress log name related
+const (
+	ProgressLogPrefix = "progress"
+	JobIdRuneLen      = 8
+	UnknownName       = "jobname"
+	UnknownID         = "jobID"
+)
+
+func ComposeProgressName(jobName, jobID string) string {
+	if "" == jobName {
+		jobName = UnknownName
+	}
+	if "" == jobID {
+		jobID = UnknownID
+	}
+	var plogName = make([]string, 0)
+
+	rid := []rune(jobID)
+	idLen := JobIdRuneLen
+	if len(rid) < JobIdRuneLen {
+		idLen = len(rid)
+	}
+	id := string(rid[:idLen])
+	plogName = append(plogName, ProgressLogPrefix)
+	plogName = append(plogName, jobName)
+	plogName = append(plogName, id)
+	return strings.Join(plogName, "_")
 }
 
 // TODO:

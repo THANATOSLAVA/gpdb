@@ -46,6 +46,11 @@ func (data *StreamFlowData) GetOffset() int64 {
 type QueueFlowData struct {
 	flow.DefaultFlowData
 	DeliveryTag uint64
+	Queue       string
+}
+
+func (data *QueueFlowData) GetQueue() string {
+	return data.Queue
 }
 
 type TupleFlowData struct {
@@ -80,15 +85,18 @@ type Batch struct {
 	batchSize  int64
 	interval   time.Duration
 	listeners  []BatchListener
-	Rows       int64
+
+	processHistory func(flow.FlowData)
+	Rows           int64
 }
 
 // NewBatch returns a Batch
-func NewBatch(batchSize int64, interval time.Duration) *Batch {
+func NewBatch(batchSize int64, processHistory func(flow.FlowData), interval time.Duration) *Batch {
 	batch := &Batch{
-		batchSize: batchSize,
-		interval:  interval,
-		wait:      make(chan BatchQuitReason),
+		batchSize:      batchSize,
+		interval:       interval,
+		processHistory: processHistory,
+		wait:           make(chan BatchQuitReason),
 	}
 	return batch
 }
@@ -170,6 +178,10 @@ func (batch *Batch) execute(batchCtx context.Context) (quitReason BatchQuitReaso
 		case <-batchCtx.Done():
 			return
 		case batch.downstream <- flowData:
+		}
+
+		if batch.processHistory != nil {
+			batch.processHistory(flowData)
 		}
 
 		for _, listener := range batch.listeners {

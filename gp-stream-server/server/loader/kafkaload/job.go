@@ -1226,7 +1226,7 @@ func (kj *KafkaJob) initPlogger() (err error) {
 // progress_{jobname}_{jobid}
 // the legnth of jobid is 8 characters at most
 func (kj *KafkaJob) getProgressLogNameByJob() string {
-	return composeProgressName(kj.getName(), kj.getID())
+	return lc.ComposeProgressName(kj.getName(), kj.getID())
 }
 
 func (kj *KafkaJob) EstimateLoad() (int, error) {
@@ -1274,35 +1274,6 @@ func (kj *KafkaJob) countTransformers() int {
 		return 0
 	}
 	return 1
-}
-
-// progress log name related
-const (
-	progressLogPrefix = "progress"
-	jobIdRuneLen      = 8
-	unknownName       = "jobname"
-	unknownID         = "jobID"
-)
-
-func composeProgressName(jobName, jobID string) string {
-	if "" == jobName {
-		jobName = unknownName
-	}
-	if "" == jobID {
-		jobID = unknownID
-	}
-	var plogName = make([]string, 0)
-
-	rid := []rune(jobID)
-	idLen := jobIdRuneLen
-	if len(rid) < jobIdRuneLen {
-		idLen = len(rid)
-	}
-	id := string(rid[:idLen])
-	plogName = append(plogName, progressLogPrefix)
-	plogName = append(plogName, jobName)
-	plogName = append(plogName, id)
-	return strings.Join(plogName, "_")
 }
 
 func newJobInfo(options *JobOptions) (info *gpss.JobInfo) {
@@ -1638,4 +1609,9 @@ func (kj *KafkaJob) initLogger() (err error) {
 	}
 	kj.SetLogger(split)
 	return nil
+}
+
+// Only for test
+func (kj *KafkaJob) SetProgress(p *lc.StreamProgress) {
+	kj.progress = p
 }

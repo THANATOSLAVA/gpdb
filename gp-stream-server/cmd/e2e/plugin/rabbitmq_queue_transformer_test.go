@@ -49,6 +49,10 @@ var _ = Describe("RabbitmqTransformerTest", func() {
 
 	AfterEach(func() {
 		testutil.ShutdownGpssWithoutTest(gpssCommand)
+		fmt.Println("start to delete test queue")
+		err := testutil.RabbitMQDeleteQueue(amqpConnection, queue)
+		Expect(err).ShouldNot(HaveOccurred())
+		fmt.Println("delete test queue success")
 		cancelFunc()
 	})
 

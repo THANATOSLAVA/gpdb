@@ -134,30 +134,6 @@ func TestSetOffsetWithoutForce(t *testing.T) {
 	}
 }
 
-func TestComposeProgressName(t *testing.T) {
-	cases := []struct {
-		name string
-		id   string
-		want string
-	}{
-		{"", "", progressLogPrefix + "_" + unknownName + "_" + unknownID},
-		{"", "id", progressLogPrefix + "_" + unknownName + "_id"},
-		{"name", "", progressLogPrefix + "_name_" + unknownID},
-		{"xmen", "001", progressLogPrefix + "_xmen_001"},
-		{"supermen", "002", progressLogPrefix + "_supermen_002"},
-		{"batmen", "003", progressLogPrefix + "_batmen_003"},
-		{"longjobnamecharacters", "123456789", progressLogPrefix + "_longjobnamecharacters_12345678"},
-		{"中文字符", "中文ID", progressLogPrefix + "_中文字符_中文ID"},
-		{"中文字符长度大于8", "中文ID长度大于8", progressLogPrefix + "_中文字符长度大于8_中文ID长度大于"},
-	}
-	for i, c := range cases {
-		got := composeProgressName(c.name, c.id)
-		if got != c.want {
-			t.Errorf("case %v got: %v != want: %v\n", i, got, c.want)
-		}
-	}
-}
-
 func TestGetJobKey(t *testing.T) {
 	cases := []struct {
 		jobKey string
@@ -194,6 +170,32 @@ func TestInitPlogger(t *testing.T) {
 	err = job.initPlogger()
 	assert.NoError(t, err)
 	assert.Equal(t, job.plogger, first)
+}
+
+func TestInitPloggerForJob(t *testing.T) {
+	job := &KafkaJob{
+		info: &gpss.JobInfo{Name: "job0", ID: "job0"},
+		serverConfig: &common.Config{
+			Logging: &common.LoggingConfig{SplitByJob: "_"},
+		},
+		config: &kafkaconfig.ForeignSourceJobConfig{},
+	}
+	err := job.initLogger()
+	assert.NoError(t, err)
+	assert.NotNil(t, job.GetLogger())
+	id := job.GetLoggerJobId()
+	assert.Equal(t, id, "job0")
+
+	job = &KafkaJob{
+		info:         &gpss.JobInfo{Name: "job1", ID: "job1"},
+		serverConfig: common.NewDefaultConfig(),
+		config:       &kafkaconfig.ForeignSourceJobConfig{},
+	}
+	err = job.initLogger()
+	assert.NoError(t, err)
+	assert.NotNil(t, job.GetLogger())
+	id = job.GetLoggerJobId()
+	assert.Equal(t, id, "job1")
 }
 
 func TestNewJob(t *testing.T) {

@@ -1,11 +1,14 @@
 package common
 
 import (
+	"testing"
 	"time"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/common"
+	"github.com/stretchr/testify/assert"
 )
 
 var _ = Describe("offset_record test", func() {
@@ -84,3 +87,45 @@ var _ = Describe("progress message test", func() {
 		Expect(pm.totalRows).To(Equal(pm.insertedRows + pm.rejectedRows))
 	})
 })
+
+func TestInitPlogger(t *testing.T) {
+	job := &ForeignSourceGreenplumTargetJob{
+		info:         &gpss.JobInfo{Name: "job0"},
+		serverConfig: common.NewDefaultConfig(),
+	}
+	err := job.initPlogger()
+	assert.NoError(t, err)
+	first := job.plogger
+	assert.NotNil(t, first)
+	// init multiple times, got the same object
+	err = job.initPlogger()
+	assert.NoError(t, err)
+	assert.NotNil(t, job.plogger)
+	err = job.initPlogger()
+	assert.NoError(t, err)
+	assert.Equal(t, job.plogger, first)
+}
+
+func TestComposeProgressName(t *testing.T) {
+	cases := []struct {
+		name string
+		id   string
+		want string
+	}{
+		{"", "", ProgressLogPrefix + "_" + UnknownName + "_" + UnknownID},
+		{"", "id", ProgressLogPrefix + "_" + UnknownName + "_id"},
+		{"name", "", ProgressLogPrefix + "_name_" + UnknownID},
+		{"xmen", "001", ProgressLogPrefix + "_xmen_001"},
+		{"supermen", "002", ProgressLogPrefix + "_supermen_002"},
+		{"batmen", "003", ProgressLogPrefix + "_batmen_003"},
+		{"longjobnamecharacters", "123456789", ProgressLogPrefix + "_longjobnamecharacters_12345678"},
+		{"中文字符", "中文ID", ProgressLogPrefix + "_中文字符_中文ID"},
+		{"中文字符长度大于8", "中文ID长度大于8", ProgressLogPrefix + "_中文字符长度大于8_中文ID长度大于"},
+	}
+	for i, c := range cases {
+		got := ComposeProgressName(c.name, c.id)
+		if got != c.want {
+			t.Errorf("case %v got: %v != want: %v\n", i, got, c.want)
+		}
+	}
+}

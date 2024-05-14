@@ -30,8 +30,6 @@ cmake --build . --target install_test -j
 export PKG_CONFIG_PATH=${GPSS_SRC_PATH}/build/3rdparties/lib/pkgconfig/
 export LD_LIBRARY_PATH=${GPSS_SRC_PATH}/build/3rdparties/lib:$LD_LIBRARY_PATH
 
-# Run gpkafka tests
-
 tags=$(make help)
 res=$(echo "$tags" | grep -E "e2etest_rabbitmq_job.*") || true
 if [ "$res" != "" ]; then
@@ -40,6 +38,7 @@ fi
 popd
 
 make cmde2e
+# Run gpkafka tests
 make gpkafkatest
 # Run client tests
 make dbtest

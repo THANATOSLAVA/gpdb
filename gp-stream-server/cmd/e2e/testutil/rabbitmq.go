@@ -42,6 +42,7 @@ func RabbitMQProduceCSVToStream(env *stream.Environment, streamName string, coun
 			return err
 		}
 	}
+	producer.FlushUnConfirmedMessages()
 	return nil
 }
 

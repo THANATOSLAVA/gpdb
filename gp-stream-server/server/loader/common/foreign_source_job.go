@@ -2,6 +2,7 @@ package common
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -88,6 +89,8 @@ type ForeignSourceGreenplumTargetJob struct {
 	offsetHistoryStore  OffsetHistoryStore
 	totalAffectedRows   int64
 	totalRejectedRows   int64
+	progress            *StreamProgress
+	plogger             gpss.Logger // The logger for printing progress information
 
 	foreignSourceJob ForeignSourceJob
 }
@@ -108,6 +111,10 @@ func NewGPTargetJob(info *gpss.JobInfo, serverConfig *common.Config, gpfdistServ
 
 func (job *ForeignSourceGreenplumTargetJob) GetInfo() gpss.JobInfo {
 	return *job.info
+}
+
+func (job *ForeignSourceGreenplumTargetJob) GetName() string {
+	return job.info.Name
 }
 
 func (job *ForeignSourceGreenplumTargetJob) Prepare(ctx context.Context, p interface{}) (err error) {
@@ -206,6 +213,13 @@ func (job *ForeignSourceGreenplumTargetJob) Prepare(ctx context.Context, p inter
 	session.SetLogger(job)
 	session.SetInput(job.batchFlow)
 	job.gpfdistServer.SessionAttach(session)
+
+	if err = job.initPlogger(); nil != err {
+		return
+	}
+
+	job.progress = NewStreamProgress(job.batchOffsetRecorder, job.plogger)
+	job.progress.SetLogger(job)
 	return
 }
 
@@ -301,6 +315,10 @@ func (job *ForeignSourceGreenplumTargetJob) Do(ctx context.Context) (err error) 
 		job.Infof("total rejected:%d", rejected)
 		return
 	}
+
+	for table, rowsInserted := range totalLoaded {
+		job.Report(table, rowsInserted, rejected, job.progress)
+	}
 	// check if there's error during reader running
 	if readerErr := job.sourceReader.Err(); readerErr != nil {
 		err = readerErr
@@ -311,6 +329,7 @@ func (job *ForeignSourceGreenplumTargetJob) Do(ctx context.Context) (err error) 
 func (job *ForeignSourceGreenplumTargetJob) doJobBatch(ctx context.Context, batchNum int64) (exeResult map[string]int64, err error) {
 	job.Debugf("Start batch %v", batchNum)
 	batchCtx, cancel := context.WithCancel(ctx)
+	job.progress.ResetHistoryRecord()
 	job.batchFlow.Start(batchCtx)
 	defer func() {
 		cancel()
@@ -392,9 +411,17 @@ func (job *ForeignSourceGreenplumTargetJob) doJobBatch(ctx context.Context, batc
 		}
 	}
 
-	// TODO record and report job progress
-	for _, rowsInserted := range exeResult {
+	// Record and report job progress
+	transferred := job.progress.GetTransferred()
+	for table, rowsInserted := range exeResult {
+		job.Debugf("Batch result %v %v: transferred %v, inserted %v, rejected %v, table %v", job.GetName(),
+			batchNum, transferred, rowsInserted, rowsRejected, table)
 		job.addTotalAffectedRows(rowsInserted)
+		progressMessage := NewProgressMessage(batchNum, startTime, endTime, transferred, rowsInserted, rowsRejected)
+		err = job.progress.RecordProgressForBatch(progressMessage)
+		if err != nil {
+			return
+		}
 	}
 	if err = job.emitBatchFinishedEvent(); err != nil {
 		return
@@ -460,6 +487,9 @@ func (job *ForeignSourceGreenplumTargetJob) clean() {
 		if err := job.databaseConnection.Close(); err != nil {
 			job.Errorf("job failed to clean db connection, reason: %v", err)
 		}
+	}
+	if job.progress != nil && job.progress.Running {
+		job.progress.EndProgress()
 	}
 	job.CloseLogger()
 }
@@ -574,7 +604,7 @@ func (job *ForeignSourceGreenplumTargetJob) initBatchFlow(upstream flow.GetFlow)
 	commitOptions := job.foreignSourceJob.GetBatchCommitOptions()
 	// init batch flow and link throttleFlow -> batch flow
 	interval := time.Duration(commitOptions.Interval) * time.Millisecond
-	job.batchFlow = NewBatch(commitOptions.MaxRow, interval)
+	job.batchFlow = NewBatch(commitOptions.MaxRow, job.batchOffsetRecorder.RecordDataflow, interval)
 	job.batchFlow.LinkUpstream(upstream)
 }
 
@@ -619,4 +649,66 @@ func (job *ForeignSourceGreenplumTargetJob) printFinalStatus(err error) {
 				job.info.ID, job.info.Name, gpss.JobStatusError, err)
 		}
 	}
+}
+
+func (job *ForeignSourceGreenplumTargetJob) Report(targetTable string, rowsInserted, rowsRejected int64, r KReporter) {
+	job.Infof("Target table: %v", targetTable)
+	job.Infof("Inserted %v rows", rowsInserted)
+	job.Infof("Rejected %v rows", rowsRejected)
+	r.Report()
+}
+
+func (job *ForeignSourceGreenplumTargetJob) Lock() {
+	job.mu.Lock()
+}
+
+func (job *ForeignSourceGreenplumTargetJob) Unlock() {
+	job.mu.Unlock()
+}
+
+// Subscribe will return a channel which will receive the progress message.
+// The stream will be closed when context is done or the stream buffer is full.
+// Each time calling the function will get an independent stream.
+func (job *ForeignSourceGreenplumTargetJob) Subscribe(ctx context.Context) (stream <-chan *BatchProgress, err error) {
+	if nil == job.progress {
+		return nil, errors.New("job progress is nil")
+	}
+	stream, err = job.progress.Subscribe(ctx)
+	return
+}
+
+// initPlogger inits job.plogger.
+// if the job.plogger has already been inited, it will be resused
+// else it will new a plogger.
+func (job *ForeignSourceGreenplumTargetJob) initPlogger() (err error) {
+	if nil != job.plogger {
+		return nil
+	}
+	logName := job.getProgressLogNameByJob()
+	pdir := job.serverConfig.GetLoggingDir()
+	plogger, err := services.NewProgressLogger(&services.LoggerOption{ProgramName: logName, Dir: pdir})
+	if nil != err {
+		return
+	}
+	job.plogger = plogger
+	return
+}
+
+// progress_{jobname}_{jobid}
+// the legnth of jobid is 8 characters at most
+func (job *ForeignSourceGreenplumTargetJob) getProgressLogNameByJob() string {
+	return ComposeProgressName(job.getName(), job.getID())
+}
+
+func (job *ForeignSourceGreenplumTargetJob) getName() string {
+	return job.info.Name
+}
+
+func (job *ForeignSourceGreenplumTargetJob) getID() string {
+	return job.info.ID
+}
+
+// Only for test
+func (job *ForeignSourceGreenplumTargetJob) SetProgress(p *StreamProgress) {
+	job.progress = p
 }

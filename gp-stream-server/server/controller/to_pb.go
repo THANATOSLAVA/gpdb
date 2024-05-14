@@ -129,6 +129,10 @@ func isForeignSourceKafkaJob(job gpss.Job) bool {
 	return job.GetInfo().Type == gpss.JobTypeForeignSourceKafka
 }
 
+func isForeignSourceRabbitMQJob(job gpss.Job) bool {
+	return job.GetInfo().Type == gpss.JobTypeForeignSourceRabbitMQ
+}
+
 func toStatusPB(sd gpss.StatusDesc) (*api.JobStatus, error) {
 	code, ok := statusMapping[sd.Status]
 	if !ok {

@@ -22,7 +22,7 @@ const (
 	noParDataLineFormat   = "%v\t%v\t\t%-10v\t%-15v\t%-10v\t%-10v\t%v/sec"
 
 	withParHeaderLineFormat = "PartitionID\tStartTime\t\t\tEndTime\t\t\t\tBeginOffset\tEndOffset\tMsgSize\t\tSpeed"
-	withParDataLineFormat   = "%-5v\t\t%v\t%v\t%-12v\t%-12v\t%-15v\t%v/sec"
+	withParDataLineFormat   = "%-5v\t\t%v\t\t%v\t\t%-12v\t%-12v\t%-15v\t%v/sec"
 )
 
 var (
@@ -136,6 +136,12 @@ func printProgressByPartition(jp *api.GetCurrentProgressResponse) {
 }
 
 func printProgressStatistics(jp *api.GetCurrentProgressResponse) {
+	// For stopped rabbitmq jobs, client will recieve several empty records.
+	// We should ignore them to avoid panic errors in following codes.
+	if len(jp.PartitionRecords) == 0 {
+		return
+	}
+
 	var totalMsgNum, totalMsgSize int64
 	for _, partition := range jp.PartitionRecords {
 		if partition.Record.BeginOffset < partition.Record.EndOffset {

@@ -145,6 +145,7 @@ func (reader *QueueSourceReader) run(ctx context.Context) {
 			flowData := &common.QueueFlowData{
 				DefaultFlowData: flow.DefaultFlowData{Data: []*format.FData{formatData}},
 				DeliveryTag:     d.DeliveryTag,
+				Queue:           reader.queue,
 			}
 			if r := reader.downstream.Put(ctx, flowData); r < 0 {
 				return
