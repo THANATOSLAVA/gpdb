@@ -2553,6 +2553,7 @@ vacuum_rel(Relation onerel, Oid relid, VacuumStmt *vacstmt, LOCKMODE lmode,
 		 (vacstmt->appendonly_relation_empty &&
 		  vacstmt->appendonly_phase == AOVAC_PREPARE))
 	{
+		SIMPLE_FAULT_INJECTOR("before_ao_aux_truncate");
 		VacuumStmt *vacstmt_ao_aux = makeNode(VacuumStmt);
 		vacstmt_ao_aux->options = vacstmt->options;
 		vacstmt_ao_aux->freeze_min_age = vacstmt->freeze_min_age;

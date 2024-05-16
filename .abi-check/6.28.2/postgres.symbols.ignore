@@ -12,3 +12,5 @@ ProcArrayInstallImportedXmin
 SnapshotToastData
 GetCurrentDistributedSnapshotWithLocalMapping
 DeleteAllExportedSnapshotFiles
+AOCSCollectDeadSegments
+AppendOnlyCollectDeadSegments

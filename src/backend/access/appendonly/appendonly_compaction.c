@@ -505,43 +505,97 @@ HasLockForSegmentFileDrop(Relation aorel)
 }
 
 /*
- * Performs dead segments collection for an ao_row relation.
+ * Collect AWAITING_DROP segments.
+ *
+ * Acquire AccessShareLock to scan and collect dead segments.
+ *
+ * Upon return, latestToBeRemovedXid is set to the highest among all aoseg rows
+ * in the AWAITING_DROP state, if there are any (InvalidTransactionId otherwise).
  */
 Bitmapset *
-AppendOnlyCollectDeadSegments(Relation aorel, List *compaction_segno)
+AppendOptimizedCollectDeadSegments(Relation aorel, TransactionId *latestToBeRemovedXid)
 {
-	int total_segfiles;
-	FileSegInfo **segfile_array;
+	Relation	pg_aoseg_rel;
+	TupleDesc	pg_aoseg_dsc;
+	HeapScanDesc aoscan;
+	HeapTuple	tuple = NULL;
 	Snapshot appendOnlyMetaDataSnapshot = SnapshotSelf;
-	Bitmapset *dead_segs = NULL;
+	Bitmapset	*dead_segs = NULL;
 
-
+	Assert(latestToBeRemovedXid);
 	Assert(Gp_role == GP_ROLE_EXECUTE || Gp_role == GP_ROLE_UTILITY);
-	Assert(RelationIsAoRows(aorel));
+	Assert(RelationIsAppendOptimized(aorel));
+
+	*latestToBeRemovedXid = InvalidTransactionId;
 
 	elogif(Debug_appendonly_print_compaction, LOG,
 		   "Collect AO relation %s", RelationGetRelationName(aorel));
 
-	/* Get information about all the file segments we need to scan */
-	segfile_array = GetAllFileSegInfo(aorel, appendOnlyMetaDataSnapshot, &total_segfiles);
+	pg_aoseg_rel = heap_open(aorel->rd_appendonly->segrelid, AccessShareLock);
+	pg_aoseg_dsc = RelationGetDescr(pg_aoseg_rel);
 
-	for (int i = 0; i < total_segfiles; i++)
+	/* Do heap scan on pg_aoseg relation */
+	aoscan = heap_beginscan(pg_aoseg_rel, appendOnlyMetaDataSnapshot, 0, NULL);
+	while ((tuple = heap_getnext(aoscan, ForwardScanDirection)) != NULL)
 	{
-		int segno = segfile_array[i]->segno;
+		int			segno;
+		int16		state;
+		bool		isNull;
+		TransactionId xmin;
+		if (RelationIsAoRows(aorel))
+		{
+			segno = DatumGetInt32(fastgetattr(tuple,
+											  Anum_pg_aoseg_segno,
+											  pg_aoseg_dsc, &isNull));
+			if (isNull)
+				ereport(ERROR,
+						(errcode(ERRCODE_UNDEFINED_OBJECT),
+								errmsg("got invalid segno value NULL for tid %s",
+									   ItemPointerToString(&tuple->t_self))));
 
-		FileSegInfo *fsinfo = GetFileSegInfo(aorel, appendOnlyMetaDataSnapshot, segno);
-		if (fsinfo->state == AOSEG_STATE_AWAITING_DROP)
-			dead_segs = bms_add_member(dead_segs, segno);
+			state = DatumGetInt16(fastgetattr(tuple,
+											  Anum_pg_aoseg_state,
+											  pg_aoseg_dsc, &isNull));
+			if (isNull)
+				ereport(ERROR,
+						(errcode(ERRCODE_UNDEFINED_OBJECT),
+								errmsg("got invalid state value NULL for tid %s",
+									   ItemPointerToString(&tuple->t_self))));
+		}
+		else
+		{
+			segno = DatumGetInt32(fastgetattr(tuple,
+											  Anum_pg_aocs_segno,
+											  pg_aoseg_dsc, &isNull));
+			if (isNull)
+				ereport(ERROR,
+						(errcode(ERRCODE_UNDEFINED_OBJECT),
+								errmsg("got invalid segno value NULL for tid %s",
+									   ItemPointerToString(&tuple->t_self))));
 
-		pfree(fsinfo);
+			state = DatumGetInt16(fastgetattr(tuple,
+											  Anum_pg_aocs_state,
+											  pg_aoseg_dsc, &isNull));
+			if (isNull)
+				ereport(ERROR,
+						(errcode(ERRCODE_UNDEFINED_OBJECT),
+								errmsg("got invalid state value NULL for tid %s",
+									   ItemPointerToString(&tuple->t_self))));
+		}
+
+		if (state != AOSEG_STATE_AWAITING_DROP)
+			continue;
+
+		xmin = HeapTupleHeaderGetXmin(tuple->t_data);
+		if (*latestToBeRemovedXid == InvalidTransactionId || TransactionIdPrecedes(*latestToBeRemovedXid, xmin))
+			*latestToBeRemovedXid = xmin;
+
+		/* collect dead segnos for dropping */
+		dead_segs = bms_add_member(dead_segs, segno);
 	}
 
-	if (segfile_array)
-	{
-		FreeAllSegFileInfo(segfile_array, total_segfiles);
-		pfree(segfile_array);
-	}
-
+	heap_endscan(aoscan);
+	heap_close(pg_aoseg_rel, AccessShareLock);
 	return dead_segs;
 }
 

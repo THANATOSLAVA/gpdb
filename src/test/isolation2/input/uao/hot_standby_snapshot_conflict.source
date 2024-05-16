@@ -1,0 +1,184 @@
+---------------------------------------------------------------------
+-- Test for snapshot conflict that involve AO/CO tables on hot standby.
+---------------------------------------------------------------------
+
+-- Our mechanism for AO/CO snapshot conflict is to make sure we emit latestRemovedXid before
+-- we actually vacuum AO/CO segfiles (see ao_vacuum_rel_recycle_dead_segments). The AO/CO
+-- truncate WAL or the index vacuum WAL has no latestRemovedXid information. So it is key
+-- to test that the standby conflicts with the expected WAL.
+-- So during this test, we'll ensure that the snapshot conflict that we expect from VACUUM
+-- on the append-optimized table, is due to the XLOG_HEAP2_CLEAN emitted during 
+-- append-optimized vacuum (and not by a different heap record, indavertently).
+
+-- FATAL/DETAIL/HINT messages do not get emitted sometimes, so ignore them.
+-- start_matchsubs
+-- m/FATAL:  terminating connection due to conflict with recovery\n/
+-- s/FATAL:  terminating connection due to conflict with recovery\n//
+-- m/DETAIL:  User was holding a relation lock for too long.\n/
+-- s/DETAIL:  User was holding a relation lock for too long.\n//
+-- m/HINT:  In a moment you should be able to reconnect to the database and repeat your command.\n/
+-- s/HINT:  In a moment you should be able to reconnect to the database and repeat your command.\n//
+-- end_matchsubs
+
+-- Helper function to inject fault in the snapshot conflict resolution path for the relfilenode
+-- of our test table. We will only create conflict on seg0.
+create or replace function inject_resolve_snapshot_fault(p_relname text) returns void as $$
+declare
+    v_relfilenode oid;	/* in func */
+begin	/* in func */
+    select relfilenode into v_relfilenode from gp_dist_random('pg_class') where relname = p_relname and gp_segment_id = 0;	/* in func */
+    perform gp_inject_fault('resolve_snapshot_conflict', 'skip', '', '', v_relfilenode::regclass::text, 1, -1, 0, dbid, -1)	/* in func */
+      from gp_segment_configuration	/* in func */
+      where content = 0 and role = 'm';	/* in func */
+end;	/* in func */
+$$ language plpgsql;
+
+-- A VACUUM includes updating pg_stat_last_operation for metadata tracking on QD.
+-- Such updates may involve pruning the heap pages which might also emit latestRemovedXid.
+-- Unless specified, in this test we want to test the snapshot conflict happening on QE.
+-- So skip the metadata tracking in order to not affect this test.
+select gp_inject_fault_infinite('skip_meta_track_update', 'skip',dbid) from gp_segment_configuration where content = -1 and role = 'p';
+
+-- the test starts with no defer in vacuum (GUC being 0)
+show vacuum_defer_cleanup_age;
+-- the test assumes we have remote_apply, otherwise the test result is totally unpredictable.
+show synchronous_commit;
+
+create table hs_qc_@orientation@(a int) with (appendonly=true, orientation=@orientation@);
+create index on hs_qc_@orientation@(a);
+
+---------------------------------------------------------------------
+-- Basic case: vacuum conflicts with standby query
+---------------------------------------------------------------------
+1: insert into hs_qc_@orientation@ select * from generate_series(1,10);
+
+-- take the snapshot on the standby first
+-1S: begin transaction isolation level repeatable read;
+-1S: select count(*) from hs_qc_@orientation@;
+
+-- delete & vacuum rows on the primary
+1: delete from hs_qc_@orientation@ where a = 2;
+1: vacuum hs_qc_@orientation@;
+
+-- The standby query should have conflict and is cancelled
+-1S: select count(*) from hs_qc_@orientation@;
+-1Sq:
+
+1: truncate hs_qc_@orientation@;
+
+---------------------------------------------------------------------
+-- Primary's initial vacuum does not truncate the AO segfile due to 
+-- concurrent query on the primary. The standby won't get conflict in
+-- that vacuum, but will do in future vacuum that truncates the segfile.
+---------------------------------------------------------------------
+1: insert into hs_qc_@orientation@ select * from generate_series(1,10);
+2: begin transaction isolation level repeatable read;
+2: select count(*) from hs_qc_@orientation@;
+
+-1S: begin transaction isolation level repeatable read;
+-1S: select count(*) from hs_qc_@orientation@;
+
+-- the initial vacuum won't truncate the segfile
+1: delete from hs_qc_@orientation@ where a = 2;
+1: vacuum hs_qc_@orientation@;
+
+-- the standby query is fine
+-1S: select count(*) from hs_qc_@orientation@;
+
+-- now w/o the concurrent query, the vacuum would go through
+2: end;
+1: vacuum hs_qc_@orientation@;
+
+-- and the standby query gets cancelled
+-1S: select count(*) from hs_qc_@orientation@;
+-1Sq:
+
+1: truncate hs_qc_@orientation@;
+
+---------------------------------------------------------------------
+-- VACUUM of a table that standby is NOT accessing can still cause conflict,
+-- since the query conflict is based on snapshot, w/o regard to specific relations.
+-- This might seem like overkill but this covers the scenario where the user might
+-- access the VACUUMed table in the future under the same transaction.
+-- In this scenario, the VACUUM replay will truncate the underlying segfile and
+-- if we don't conflict earlier, a future select on the VACUUMed table can cause
+-- an EOF error. Note that this EOF error will only happen if the select happens
+-- before replaying the ao aux truncate record(since we will replay an AE lock
+-- which will cause a lock conflict)
+---------------------------------------------------------------------
+1: select gp_inject_fault('before_ao_aux_truncate', 'suspend', dbid) from gp_segment_configuration where content > -1 and role = 'p';
+1: select inject_resolve_snapshot_fault('hs_qc_@orientation@');
+
+1: insert into hs_qc_@orientation@ select * from generate_series(1,10);
+1: create table hs_qc_other(a int);
+
+-- begin a transaction and dispatch a query to the segments so that we take a
+-- snapshot for the duration of the transaction
+-1S: begin transaction isolation level repeatable read;
+-1S: select count(*) from gp_dist_random('gp_id');
+
+1: delete from hs_qc_@orientation@;
+1&: vacuum hs_qc_@orientation@;
+
+2: select gp_wait_until_triggered_fault('before_ao_aux_truncate', 1, dbid) from gp_segment_configuration where content > -1 and role = 'p';
+
+-- querying the vacuumed table should error out with a snapshot conflict
+-1S: select count(*) from hs_qc_@orientation@;
+-1S: end;
+
+-- there should be 1 hit
+2: select gp_wait_until_triggered_fault('resolve_snapshot_conflict', 1, dbid) from gp_segment_configuration where content = 0 and role = 'm';
+2: select gp_inject_fault('resolve_snapshot_conflict', 'reset', dbid) from gp_segment_configuration where content = 0 and role = 'm';
+2: select gp_inject_fault('before_ao_aux_truncate', 'reset', dbid) from gp_segment_configuration where content > -1 and role = 'p';
+1<:
+
+1: truncate hs_qc_@orientation@;
+1: drop table hs_qc_other;
+
+---------------------------------------------------------------------
+-- VACUUM in a different database won't cause conflict.
+---------------------------------------------------------------------
+1: create database a_different_db;
+1q:
+1:@db_name a_different_db: create table a_different_t(a int) with (appendonly=true, orientation=@orientation@);
+1:@db_name a_different_db: insert into a_different_t select * from generate_series(1,10);
+
+-1S: begin transaction isolation level repeatable read;
+-1S: select count(*) from hs_qc_@orientation@;
+
+1:@db_name a_different_db: delete from a_different_t;
+1:@db_name a_different_db: vacuum a_different_t;
+
+-- won't conflict
+-1S: select count(*) from hs_qc_@orientation@;
+
+1q:
+-1Sq:
+1: drop database a_different_db;
+
+---------------------------------------------------------------------
+-- Test that the vacuum_defer_cleanup_age GUC is NOT respected
+-- for aoco vacuum
+---------------------------------------------------------------------
+!\retcode gpconfig -c vacuum_defer_cleanup_age -v 100 --skipvalidation;
+!\retcode gpstop -u;
+
+1: insert into hs_qc_@orientation@ select * from generate_series(1,10);
+
+-- Begin a transaction and acquire an AccessShareLock on the table.
+-1S: begin transaction isolation level repeatable read;
+-1S: select count(*) from hs_qc_@orientation@;
+
+-- VACUUM will cleanup this table even though the DELETE is within vacuum_defer_cleanup_age
+1: delete from hs_qc_@orientation@;
+1: vacuum hs_qc_@orientation@;
+
+-- And our erstwhile AccessShareLock will conflict with the AccessExclusive lock taken by VACUUM
+-1S: select count(*) from hs_qc_@orientation@;
+-1Sq:
+
+!\retcode gpconfig -r vacuum_defer_cleanup_age --skipvalidation;
+!\retcode gpstop -u;
+
+-- reset faults
+select gp_inject_fault('skip_meta_track_update', 'reset', dbid) from gp_segment_configuration where content = -1 and role = 'p';
