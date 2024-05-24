@@ -333,7 +333,7 @@ jobs:
     - get: gpdb_src
       resource: gpdb_main_src
       params:
-        depth: 200
+        submodules: none
     - get: gp_workloads
       params:
         disable_git_lfs: true
@@ -425,6 +425,8 @@ jobs:
       trigger: true
     - get: gpdb_src
       resource: gpdb_main_src
+      params:
+        submodules: none
     - get: gp_workloads
       params:
         disable_git_lfs: true
@@ -516,6 +518,8 @@ jobs:
       trigger: true
     - get: gpdb_src
       resource: gpdb_main_src
+      params:
+        submodules: none
     - get: gp_workloads
       params:
         disable_git_lfs: true
@@ -607,6 +611,8 @@ jobs:
       trigger: true
     - get: gpdb_src
       resource: gpdb_main_src
+      params:
+        submodules: none
     - get: gp_workloads
       params:
         disable_git_lfs: true
@@ -698,6 +704,8 @@ jobs:
       trigger: true
     - get: gpdb_src
       resource: gpdb_main_src
+      params:
+        submodules: none
     - get: gp_workloads
       params:
         disable_git_lfs: true
@@ -789,6 +797,8 @@ jobs:
       trigger: true
     - get: gpdb_src
       resource: gpdb_main_src
+      params:
+        submodules: none
     - get: gp_workloads
       params:
         disable_git_lfs: true
