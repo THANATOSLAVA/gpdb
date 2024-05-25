@@ -457,7 +457,7 @@ vacuum_assign_compaction_segno(Relation onerel,
 							   int *insert_segno)
 {
 	List *new_compaction_list;
-	bool is_drop;
+	CompactionDecision decision;
 
 	Assert(Gp_role != GP_ROLE_EXECUTE);
 	Assert(RelationIsValid(onerel));
@@ -481,37 +481,49 @@ vacuum_assign_compaction_segno(Relation onerel,
 	}
 
 	new_compaction_list = SetSegnoForCompaction(onerel,
-			compactedSegmentFileList, insertedSegmentFileList, &is_drop);
-	if (new_compaction_list)
+			compactedSegmentFileList, insertedSegmentFileList, &decision);
+
+	*compactNowList = new_compaction_list;
+
+	switch(decision)
 	{
-		if (!is_drop)
-		{
+		case COMPACT_NONE:
+			Assert(!new_compaction_list);
+			elogif(Debug_appendonly_print_compaction, LOG,
+				   "No valid compact segno for relation %s (%d)",
+				   RelationGetRelationName(onerel),
+				   RelationGetRelid(onerel));
+			return false;
+
+		case COMPACT_REGULAR:
+			Assert(new_compaction_list);
 			*insert_segno = SetSegnoForCompactionInsert(onerel,
 														new_compaction_list,
 														compactedSegmentFileList);
-		}
-		else
-		{
+			elogif(Debug_appendonly_print_compaction, LOG,
+				   "Schedule compaction on AO table: "
+				   "compact segno list length %d, insert segno %d",
+				   list_length(new_compaction_list), *insert_segno);
+			return true;
+
+		case COMPACT_DROP:
 			/*
 			 * If we continue an aborted drop phase, we do not assign a real
 			 * insert segment file.
+			 * As a result, a "pseudo" compaction phase is set up, where
+			 * ao_vacuum_rel_compact() becomes a no-op.
 			 */
+			Assert(new_compaction_list);
 			*insert_segno = APPENDONLY_COMPACTION_SEGNO_INVALID;
-		}
-		*compactNowList = new_compaction_list;
 
-		elogif(Debug_appendonly_print_compaction, LOG,
-				"Schedule compaction on AO table: "
-				"compact segno list length %d, insert segno %d",
-				list_length(new_compaction_list), *insert_segno);
-		return true;
-	}
-	else
-	{
-		elog(DEBUG3, "No valid compact segno for relation %s (%d)",
-				RelationGetRelationName(onerel),
-				RelationGetRelid(onerel));
-		return false;
+			elogif(Debug_appendonly_print_compaction, LOG,
+				   "Schedule pseudo compaction on AO table for drop: "
+				   "compact segno list length %d, insert segno %d",
+				   list_length(new_compaction_list), *insert_segno);
+			return true;
+
+		default:
+			pg_unreachable();
 	}
 }
 
@@ -916,8 +928,8 @@ vacuumStatement_Relation(VacuumStmt *vacstmt, Oid relid,
 			 * Skipping when we are not able to upgrade to AccessExclusivelock
 			 * can be an issue though because it is possible to accumulate a
 			 * large amount of segfiles marked AOSEG_STATE_AWAITING_DROP.
-			 * However, we do not expect this to happen too frequently such
-			 * that all segfiles are marked.
+			 * gp_compaction_segfile_limit offers protection against too many
+			 * segfiles being left in this state.
 			 */
 			SIMPLE_FAULT_INJECTOR("vacuum_relation_open_relation_during_drop_phase");
 			onerel = try_relation_open(relid, AccessExclusiveLock, true /* dontwait */);

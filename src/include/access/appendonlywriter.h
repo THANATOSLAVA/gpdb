@@ -117,6 +117,19 @@ typedef enum AOSegfileState
 } AOSegfileState;
 
 /*
+ * Types of compaction decisions SetSegnoForCompaction() can take.
+ */
+typedef enum CompactionDecision
+{
+	/* no segnos chosen for compaction */
+	COMPACT_NONE,
+	/* found a segno (or multiple in utility mode) for compaction */
+	COMPACT_REGULAR,
+	/* found a segno (or multiple in utility mode) pending drop */
+	COMPACT_DROP
+} CompactionDecision;
+
+/*
  * Describes the status of a particular file segment number accross an entire
  * AO relation.
  *
@@ -219,7 +232,7 @@ extern int	SetSegnoForWrite(Relation rel, int existingsegno);
 extern void RegisterSegnoForCompactionDrop(Oid relid, List *compactedSegmentFileList);
 extern void DeregisterSegnoForCompactionDrop(Oid relid, List *compactedSegmentFileList);
 extern List *SetSegnoForCompaction(Relation rel, List *compactedSegmentFileList,
-					  List *insertedSegmentFileList, bool *isdrop);
+					  List *insertedSegmentFileList, CompactionDecision *decision);
 extern int SetSegnoForCompactionInsert(Relation rel, List *compacted_segno,
 							List *compactedSegmentFileList);
 extern List *assignPerRelSegno(List *all_rels);

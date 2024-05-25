@@ -141,6 +141,7 @@ bool		gp_appendonly_verify_block_checksums = true;
 bool		gp_appendonly_verify_write_block = false;
 bool		gp_appendonly_compaction = true;
 int			gp_appendonly_compaction_threshold = 0;
+int 		gp_appendonly_compaction_segfile_limit = 0;
 bool		gp_heap_require_relhasoids_match = true;
 bool		gp_local_distributed_cache_stats = false;
 bool		debug_xlog_record_read = false;
@@ -3588,6 +3589,17 @@ struct config_int ConfigureNamesInt_gp[] =
 		},
 		&gp_appendonly_compaction_threshold,
 		10, 0, 100,
+		NULL, NULL, NULL
+	},
+
+	{
+		{"gp_appendonly_compaction_segfile_limit", PGC_USERSET, DEVELOPER_OPTIONS,
+		 gettext_noop("Sets the minimum number of segfiles that must always be available for inserts"),
+		 gettext_noop("If the number of available segfiles for insert falls below this limit, "
+					  "compaction will be avoided, to avoid too many segments going into AWAITING_DROP.")
+		},
+		&gp_appendonly_compaction_segfile_limit,
+		0, 0, 127,
 		NULL, NULL, NULL
 	},
 

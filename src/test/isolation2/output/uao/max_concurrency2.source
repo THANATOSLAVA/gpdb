@@ -1,6 +1,7 @@
 -- @Description Insert into a ao relation with 128 concurrent transactions.
--- The 128th transaction is expected to fail.
---
+-- The 128th transaction is expected to fail. After that, test VACUUM in the
+-- presence of an old snapshot and ensure that it respects
+-- gp_appendonly_compaction_segfile_limit.
 --
 -- start_matchsubs
 -- m/could not find segment file to use for inserting into relation ao .*/
@@ -1046,6 +1047,303 @@ SELECT * FROM gp_ao_or_aocs_seg('ao') ORDER BY segno;
  126   | 1        | 1        | 3             | 1     
  127   | 1        | 1        | 3             | 1     
 (127 rows)
+
+-- Test VACUUM compaction behavior, when we have gp_appendonly_compaction_segfile_limit
+-- set and we have a concurrent lock holder on the append-optimized table.
+SET gp_appendonly_compaction_segfile_limit TO 10;
+SET
+
+DELETE FROM ao;
+DELETE 127
+
+-- Establish a lock on the AO table.
+1: BEGIN;
+BEGIN
+1: SELECT * FROM ao;
+ a | b 
+---+---
+(0 rows)
+
+-- Since there is a lock on the AO table, even though VACUUM will find
+-- that all segments are eligible to be compacted, it will compact them sans
+-- gp_appendonly_compaction_segfile_limit number of segments. The compacted segments
+-- will be left in COMPACTED_AWAITING_DROP due to the locker.
+VACUUM ao;
+VACUUM
+SELECT segno, total_tupcount, state FROM gp_toolkit.__gp_get_ao_entry_from_cache('ao'::regclass) ORDER BY state, segno;
+ segno | total_tupcount | state 
+-------+----------------+-------
+ 0     | 0              | 1     
+ 2     | 1              | 1     
+ 119   | 1              | 1     
+ 120   | 1              | 1     
+ 121   | 1              | 1     
+ 122   | 1              | 1     
+ 123   | 1              | 1     
+ 124   | 1              | 1     
+ 125   | 1              | 1     
+ 126   | 1              | 1     
+ 127   | 1              | 1     
+ 1     | 1              | 6     
+ 3     | 1              | 6     
+ 4     | 1              | 6     
+ 5     | 1              | 6     
+ 6     | 1              | 6     
+ 7     | 1              | 6     
+ 8     | 1              | 6     
+ 9     | 1              | 6     
+ 10    | 1              | 6     
+ 11    | 1              | 6     
+ 12    | 1              | 6     
+ 13    | 1              | 6     
+ 14    | 1              | 6     
+ 15    | 1              | 6     
+ 16    | 1              | 6     
+ 17    | 1              | 6     
+ 18    | 1              | 6     
+ 19    | 1              | 6     
+ 20    | 1              | 6     
+ 21    | 1              | 6     
+ 22    | 1              | 6     
+ 23    | 1              | 6     
+ 24    | 1              | 6     
+ 25    | 1              | 6     
+ 26    | 1              | 6     
+ 27    | 1              | 6     
+ 28    | 1              | 6     
+ 29    | 1              | 6     
+ 30    | 1              | 6     
+ 31    | 1              | 6     
+ 32    | 1              | 6     
+ 33    | 1              | 6     
+ 34    | 1              | 6     
+ 35    | 1              | 6     
+ 36    | 1              | 6     
+ 37    | 1              | 6     
+ 38    | 1              | 6     
+ 39    | 1              | 6     
+ 40    | 1              | 6     
+ 41    | 1              | 6     
+ 42    | 1              | 6     
+ 43    | 1              | 6     
+ 44    | 1              | 6     
+ 45    | 1              | 6     
+ 46    | 1              | 6     
+ 47    | 1              | 6     
+ 48    | 1              | 6     
+ 49    | 1              | 6     
+ 50    | 1              | 6     
+ 51    | 1              | 6     
+ 52    | 1              | 6     
+ 53    | 1              | 6     
+ 54    | 1              | 6     
+ 55    | 1              | 6     
+ 56    | 1              | 6     
+ 57    | 1              | 6     
+ 58    | 1              | 6     
+ 59    | 1              | 6     
+ 60    | 1              | 6     
+ 61    | 1              | 6     
+ 62    | 1              | 6     
+ 63    | 1              | 6     
+ 64    | 1              | 6     
+ 65    | 1              | 6     
+ 66    | 1              | 6     
+ 67    | 1              | 6     
+ 68    | 1              | 6     
+ 69    | 1              | 6     
+ 70    | 1              | 6     
+ 71    | 1              | 6     
+ 72    | 1              | 6     
+ 73    | 1              | 6     
+ 74    | 1              | 6     
+ 75    | 1              | 6     
+ 76    | 1              | 6     
+ 77    | 1              | 6     
+ 78    | 1              | 6     
+ 79    | 1              | 6     
+ 80    | 1              | 6     
+ 81    | 1              | 6     
+ 82    | 1              | 6     
+ 83    | 1              | 6     
+ 84    | 1              | 6     
+ 85    | 1              | 6     
+ 86    | 1              | 6     
+ 87    | 1              | 6     
+ 88    | 1              | 6     
+ 89    | 1              | 6     
+ 90    | 1              | 6     
+ 91    | 1              | 6     
+ 92    | 1              | 6     
+ 93    | 1              | 6     
+ 94    | 1              | 6     
+ 95    | 1              | 6     
+ 96    | 1              | 6     
+ 97    | 1              | 6     
+ 98    | 1              | 6     
+ 99    | 1              | 6     
+ 100   | 1              | 6     
+ 101   | 1              | 6     
+ 102   | 1              | 6     
+ 103   | 1              | 6     
+ 104   | 1              | 6     
+ 105   | 1              | 6     
+ 106   | 1              | 6     
+ 107   | 1              | 6     
+ 108   | 1              | 6     
+ 109   | 1              | 6     
+ 110   | 1              | 6     
+ 111   | 1              | 6     
+ 112   | 1              | 6     
+ 113   | 1              | 6     
+ 114   | 1              | 6     
+ 115   | 1              | 6     
+ 116   | 1              | 6     
+ 117   | 1              | 6     
+ 118   | 1              | 6     
+(128 rows)
+
+-- Terminate the locker.
+1: END;
+END
+
+-- Now VACUUM will be able to compact the segments that were skipped and also be
+-- be able to drop the segments that were left in COMPACTED_AWAITING_DROP by
+-- the previous run.
+VACUUM ao;
+VACUUM
+SELECT segno, total_tupcount, state FROM gp_toolkit.__gp_get_ao_entry_from_cache('ao'::regclass) ORDER BY state, segno;
+ segno | total_tupcount | state 
+-------+----------------+-------
+ 0     | 0              | 1     
+ 1     | 0              | 1     
+ 2     | 0              | 1     
+ 3     | 0              | 1     
+ 4     | 0              | 1     
+ 5     | 0              | 1     
+ 6     | 0              | 1     
+ 7     | 0              | 1     
+ 8     | 0              | 1     
+ 9     | 0              | 1     
+ 10    | 0              | 1     
+ 11    | 0              | 1     
+ 12    | 0              | 1     
+ 13    | 0              | 1     
+ 14    | 0              | 1     
+ 15    | 0              | 1     
+ 16    | 0              | 1     
+ 17    | 0              | 1     
+ 18    | 0              | 1     
+ 19    | 0              | 1     
+ 20    | 0              | 1     
+ 21    | 0              | 1     
+ 22    | 0              | 1     
+ 23    | 0              | 1     
+ 24    | 0              | 1     
+ 25    | 0              | 1     
+ 26    | 0              | 1     
+ 27    | 0              | 1     
+ 28    | 0              | 1     
+ 29    | 0              | 1     
+ 30    | 0              | 1     
+ 31    | 0              | 1     
+ 32    | 0              | 1     
+ 33    | 0              | 1     
+ 34    | 0              | 1     
+ 35    | 0              | 1     
+ 36    | 0              | 1     
+ 37    | 0              | 1     
+ 38    | 0              | 1     
+ 39    | 0              | 1     
+ 40    | 0              | 1     
+ 41    | 0              | 1     
+ 42    | 0              | 1     
+ 43    | 0              | 1     
+ 44    | 0              | 1     
+ 45    | 0              | 1     
+ 46    | 0              | 1     
+ 47    | 0              | 1     
+ 48    | 0              | 1     
+ 49    | 0              | 1     
+ 50    | 0              | 1     
+ 51    | 0              | 1     
+ 52    | 0              | 1     
+ 53    | 0              | 1     
+ 54    | 0              | 1     
+ 55    | 0              | 1     
+ 56    | 0              | 1     
+ 57    | 0              | 1     
+ 58    | 0              | 1     
+ 59    | 0              | 1     
+ 60    | 0              | 1     
+ 61    | 0              | 1     
+ 62    | 0              | 1     
+ 63    | 0              | 1     
+ 64    | 0              | 1     
+ 65    | 0              | 1     
+ 66    | 0              | 1     
+ 67    | 0              | 1     
+ 68    | 0              | 1     
+ 69    | 0              | 1     
+ 70    | 0              | 1     
+ 71    | 0              | 1     
+ 72    | 0              | 1     
+ 73    | 0              | 1     
+ 74    | 0              | 1     
+ 75    | 0              | 1     
+ 76    | 0              | 1     
+ 77    | 0              | 1     
+ 78    | 0              | 1     
+ 79    | 0              | 1     
+ 80    | 0              | 1     
+ 81    | 0              | 1     
+ 82    | 0              | 1     
+ 83    | 0              | 1     
+ 84    | 0              | 1     
+ 85    | 0              | 1     
+ 86    | 0              | 1     
+ 87    | 0              | 1     
+ 88    | 0              | 1     
+ 89    | 0              | 1     
+ 90    | 0              | 1     
+ 91    | 0              | 1     
+ 92    | 0              | 1     
+ 93    | 0              | 1     
+ 94    | 0              | 1     
+ 95    | 0              | 1     
+ 96    | 0              | 1     
+ 97    | 0              | 1     
+ 98    | 0              | 1     
+ 99    | 0              | 1     
+ 100   | 0              | 1     
+ 101   | 0              | 1     
+ 102   | 0              | 1     
+ 103   | 0              | 1     
+ 104   | 0              | 1     
+ 105   | 0              | 1     
+ 106   | 0              | 1     
+ 107   | 0              | 1     
+ 108   | 0              | 1     
+ 109   | 0              | 1     
+ 110   | 0              | 1     
+ 111   | 0              | 1     
+ 112   | 0              | 1     
+ 113   | 0              | 1     
+ 114   | 0              | 1     
+ 115   | 0              | 1     
+ 116   | 0              | 1     
+ 117   | 0              | 1     
+ 118   | 0              | 1     
+ 119   | 1              | 1     
+ 120   | 1              | 1     
+ 121   | 1              | 1     
+ 122   | 1              | 1     
+ 123   | 1              | 1     
+ 124   | 1              | 1     
+ 125   | 1              | 1     
+ 126   | 1              | 1     
+ 127   | 1              | 1     
+(128 rows)
 
 -- Since all transactions have completed, we should be able to evict the AO cache entry.
 SELECT state, count(state) FROM gp_toolkit.__gp_get_ao_entry_from_cache('ao'::regclass) GROUP BY state;

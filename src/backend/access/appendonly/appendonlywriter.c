@@ -831,11 +831,16 @@ RegisterSegnoForCompactionDrop(Oid relid, List *compactedSegmentFileList)
  * This function determines which segment to use for the next
  * compaction run.
  *
+ * 'decision' records the type of compaction run that we decided upon, after
+ * inspecting the segfile states.
+ *
  * If a list with more than one entry is returned, all these segments should be
  * compacted. This is only returned in utility mode as the usual ways to
  * determine a segment for compaction are not available.
+ *
  * If NIL is returned, no segment should be compacted. This usually
- * means that all segments are clean or empty.
+ * means that all segments are clean or empty. Alternatively, this can also
+ * arise if gp_compaction_segfile_limit has already been reached.
  *
  * Should only be called in DISPATCH and UTILITY mode.
  */
@@ -843,7 +848,7 @@ List *
 SetSegnoForCompaction(Relation rel,
 					  List *compactedSegmentFileList,
 					  List *insertedSegmentFileList,
-					  bool *is_drop)
+					  CompactionDecision *decision)
 {
 	TransactionId CurrentXid = GetTopTransactionId();
 	int			usesegno;
@@ -852,8 +857,10 @@ SetSegnoForCompaction(Relation rel,
 	int64		segzero_tupcount = 0;
 
 	Assert(Gp_role != GP_ROLE_EXECUTE);
-	Assert(is_drop);
-	*is_drop = false;
+	Assert(decision);
+
+	*decision = COMPACT_NONE;
+
 	if (Gp_role == GP_ROLE_UTILITY)
 	{
 		if (compactedSegmentFileList)
@@ -864,6 +871,8 @@ SetSegnoForCompaction(Relation rel,
 		{
 			/* Compact all segments */
 			List	   *compaction_segno_list = NIL;
+
+			*decision = COMPACT_REGULAR;
 
 			for (int i = 1; i < MAX_AOREL_CONCURRENCY; i++)
 			{
@@ -933,9 +942,46 @@ SetSegnoForCompaction(Relation rel,
 					  (errmsg("Found segment awaiting drop for append-only relation \"%s\" (%d)",
 							  RelationGetRelationName(rel), RelationGetRelid(rel))));
 
-			*is_drop = true;
+			*decision = COMPACT_DROP;
 			usesegno = i;
 			break;
+		}
+	}
+
+	if (*decision != COMPACT_DROP)
+	{
+		/*
+		 * Check to see if we still have enough segfiles that can be inserted
+		 * into, before choosing the next segment to be compacted.
+		 *
+		 * Otherwise, we might put too many segments into AWAITING_DROP_READY or
+		 * COMPACTED_AWAITING_DROP, and a concurrent lock holder can prevent us
+		 * from running the drop phase (see comment in "Drop phase" in
+		 * vacuumStatement_Relation()). The effect is disastrous as we would
+		 * then run out of segnos that can see writes, post vacuum.
+		 */
+		int		num_available = 0;
+
+		for (int i = 0; i < MAX_AOREL_CONCURRENCY; i++)
+		{
+			AOSegfileStatus *segfilestat = &aoentry->relsegfiles[i];
+
+			if (i != RESERVED_SEGNO && !segfilestat->isfull &&
+				segfilestat->state == AVAILABLE &&
+				!usedByConcurrentTransaction(segfilestat, i) &&
+				!list_member_int(compactedSegmentFileList, i) &&
+				!list_member_int(insertedSegmentFileList, i))
+				num_available++;
+		}
+
+		if (num_available < gp_appendonly_compaction_segfile_limit)
+		{
+			ereportif(Debug_appendonly_print_segfile_choice, LOG,
+					  (errmsg("number of available segfiles '%d' is below gp_appendonly_compaction_segfile_limit '%d'",
+							  num_available, gp_appendonly_compaction_segfile_limit)));
+			usesegno = APPENDONLY_COMPACTION_SEGNO_INVALID;
+			*decision = COMPACT_NONE;
+			goto cleanup;
 		}
 	}
 
@@ -966,6 +1012,7 @@ SetSegnoForCompaction(Relation rel,
 				!in_inserted_list)
 			{
 				usesegno = i;
+				*decision = COMPACT_REGULAR;
 				break;
 			}
 		}
@@ -978,7 +1025,7 @@ SetSegnoForCompaction(Relation rel,
 		{
 			aoentry->txns_using_rel++;
 		}
-		if (*is_drop)
+		if (*decision == COMPACT_DROP)
 		{
 			aoentry->relsegfiles[usesegno].state = PSEUDO_COMPACTION_USE;
 		}
@@ -1002,16 +1049,17 @@ SetSegnoForCompaction(Relation rel,
 		ereportif(Debug_appendonly_print_segfile_choice, LOG,
 				  (errmsg("No compaction segment chosen for append-only relation \"%s\" (%d)",
 						  RelationGetRelationName(rel), RelationGetRelid(rel))));
+		*decision = COMPACT_NONE;
 	}
 
+cleanup:
 	release_lightweight_lock();
 
 	Assert(usesegno >= 0 || usesegno == APPENDONLY_COMPACTION_SEGNO_INVALID);
 
-	if (usesegno == APPENDONLY_COMPACTION_SEGNO_INVALID)
-	{
+	if (*decision == COMPACT_NONE)
 		return NIL;
-	}
+
 	return lappend_int(NIL, usesegno);
 }
 

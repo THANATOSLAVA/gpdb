@@ -1,6 +1,7 @@
 -- @Description Insert into a ao relation with 128 concurrent transactions.
--- The 128th transaction is expected to fail.
---
+-- The 128th transaction is expected to fail. After that, test VACUUM in the
+-- presence of an old snapshot and ensure that it respects
+-- gp_appendonly_compaction_segfile_limit.
 --
 -- start_matchsubs
 -- m/could not find segment file to use for inserting into relation ao .*/
@@ -398,6 +399,32 @@ ALTER RESOURCE GROUP admin_group SET CONCURRENCY 130;
 128: ROLLBACK;
 SELECT * FROM ao;
 SELECT * FROM gp_ao_or_aocs_seg('ao') ORDER BY segno;
+
+-- Test VACUUM compaction behavior, when we have gp_appendonly_compaction_segfile_limit
+-- set and we have a concurrent lock holder on the append-optimized table.
+SET gp_appendonly_compaction_segfile_limit TO 10;
+
+DELETE FROM ao;
+
+-- Establish a lock on the AO table.
+1: BEGIN;
+1: SELECT * FROM ao;
+
+-- Since there is a lock on the AO table, even though VACUUM will find
+-- that all segments are eligible to be compacted, it will compact them sans
+-- gp_appendonly_compaction_segfile_limit number of segments. The compacted segments
+-- will be left in COMPACTED_AWAITING_DROP due to the locker.
+VACUUM ao;
+SELECT segno, total_tupcount, state FROM gp_toolkit.__gp_get_ao_entry_from_cache('ao'::regclass) ORDER BY state, segno;
+
+-- Terminate the locker.
+1: END;
+
+-- Now VACUUM will be able to compact the segments that were skipped and also be
+-- be able to drop the segments that were left in COMPACTED_AWAITING_DROP by
+-- the previous run.
+VACUUM ao;
+SELECT segno, total_tupcount, state FROM gp_toolkit.__gp_get_ao_entry_from_cache('ao'::regclass) ORDER BY state, segno;
 
 -- Since all transactions have completed, we should be able to evict the AO cache entry.
 SELECT state, count(state) FROM gp_toolkit.__gp_get_ao_entry_from_cache('ao'::regclass) GROUP BY state;
