@@ -23,7 +23,7 @@ madlib-ci-git-remote: git@github.com:Pivotal-DataFabric/madlib-ci.git
 madlib-ci-tag-filter: rel/v1*
 # Originally from gp-continuous-integration/secrets/gpdb_6X_STABLE-ci-secrets.prod.yml
 gpdb-git-branch: 6X_STABLE
-gpdb-git-remote: https://github.com/greenplum-db/gpdb.git
+gpdb-git-remote: git@github.com:greenplum-db/gpdb.git
 rc-build-type: debug
 rc-build-type-gcs: ".debug"
 reduced-frequency-trigger-start-rhel8: 0:00 AM
