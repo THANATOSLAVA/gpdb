@@ -4194,7 +4194,112 @@ cross join lateral
  (select * from t2 where (t1.b).x = (t2.b).y
   union
   select a+1, b from t1 where a+1 < 10) x;
-ERROR:  Passing parameters across motion is not supported. (cdbmutate.c:3701)
+ERROR:  Passing parameters across motion is not supported. (cdbmutate.c:3698)
+drop table t1;
+drop table t2;
+drop table t3;
+-- start_ignore
+create extension if not exists gp_inject_fault;
+NOTICE:  extension "gp_inject_fault" already exists, skipping
+-- end_ignore
+create table t1(a text, b text, c text) distributed by (a);
+create table t2(a text, b text, c text) distributed by (a);
+create table t3(a text, b text, c text) distributed by (a);
+insert into t1 select i::text, i::text, i::text from generate_series(1, 1)i;
+insert into t2 select i::text, i::text, i::text from generate_series(1, 30000)i;
+insert into t3 select i::text, i::text, i::text from generate_series(1, 1)i;
+alter table t2 set with(reorganize=false) distributed randomly;
+analyze;
+create index idx on t2(a);
+set enable_nestloop = on;
+set join_collapse_limit = 1;
+set from_collapse_limit = 1;
+select public.gp_inject_fault_infinite('cdb_add_join_path_tuning', 'skip', dbid)
+from gp_segment_configuration where role = 'p' and content = -1;
+ gp_inject_fault_infinite 
+--------------------------
+ Success:
+(1 row)
+
+-- The following case is to verify we don't generate plan that pass params cross
+-- motion. Given t2 has an index on column a, it might choose a plan that Nestloop
+-- index join for t1.a = t2.a; the all sublinks will be pulled up into SEMI-JOIN,
+-- if we tune the above xxx_collapse_limit GUC, the join order is t1 (t2, t3.1, t3.2).
+-- With the help of FaultInject cdb_add_join_path_tuning, the buggy version will
+-- generate a plan like:
+--   NestLoop
+--     \__ t1
+--     |__ Unique
+--       \__ Motion
+--            \__ Join
+--                  \__ Index Scan on t1 (a = a)
+--                    |_ Join
+--                          ....
+-- After fix, Postgres-based planner don't generate param-cross-motion plan for
+-- unique rowid path.
+explain
+select count(1) from t1
+where t1.a in (
+    select t2.a from t2
+    where t2.b not in (select t3.b from t3) and
+          t2.c in (select t3.c from t3)
+);
+                                                                       QUERY PLAN                                                                       
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=538.43..538.44 rows=1 width=8)
+   ->  Gather Motion 3:1  (slice6; segments: 3)  (cost=538.37..538.42 rows=1 width=8)
+         ->  Aggregate  (cost=538.37..538.38 rows=1 width=8)
+               ->  HashAggregate  (cost=538.33..538.36 rows=2 width=10)
+                     Group Key: t1.ctid, t1.gp_segment_id
+                     ->  Redistribute Motion 3:3  (slice5; segments: 3)  (cost=538.20..538.31 rows=2 width=10)
+                           Hash Key: t1.ctid
+                           ->  Merge Join  (cost=538.20..538.25 rows=2 width=10)
+                                 Merge Cond: (t1.a = t2.a)
+                                 ->  Sort  (cost=1.07..1.08 rows=1 width=12)
+                                       Sort Key: t1.a
+                                       ->  Broadcast Motion 3:3  (slice1; segments: 3)  (cost=0.00..1.05 rows=1 width=12)
+                                             ->  Seq Scan on t1  (cost=0.00..1.01 rows=1 width=12)
+                                 ->  Sort  (cost=537.14..537.15 rows=2 width=52)
+                                       Sort Key: t2.a
+                                       ->  HashAggregate  (cost=537.07..537.10 rows=2 width=52)
+                                             Group Key: t2.ctid, t3.ctid, t2.gp_segment_id, t3.gp_segment_id
+                                             ->  Redistribute Motion 3:3  (slice4; segments: 3)  (cost=2.18..537.03 rows=2 width=25)
+                                                   Hash Key: t2.ctid, t3.ctid
+                                                   ->  Hash Join  (cost=2.18..536.96 rows=2 width=25)
+                                                         Hash Cond: (t2.c = t3_1.c)
+                                                         ->  Hash Left Anti Semi (Not-In) Join  (cost=1.09..535.74 rows=5 width=30)
+                                                               Hash Cond: (t2.b = t3.b)
+                                                               ->  Seq Scan on t2  (cost=0.00..347.00 rows=10000 width=25)
+                                                               ->  Hash  (cost=1.05..1.05 rows=1 width=12)
+                                                                     ->  Broadcast Motion 3:3  (slice2; segments: 3)  (cost=0.00..1.05 rows=1 width=12)
+                                                                           ->  Seq Scan on t3  (cost=0.00..1.01 rows=1 width=12)
+                                                         ->  Hash  (cost=1.05..1.05 rows=1 width=2)
+                                                               ->  Broadcast Motion 3:3  (slice3; segments: 3)  (cost=0.00..1.05 rows=1 width=2)
+                                                                     ->  Seq Scan on t3 t3_1  (cost=0.00..1.01 rows=1 width=2)
+ Optimizer: Postgres query optimizer
+(31 rows)
+
+select count(1) from t1
+where t1.a in (
+    select t2.a from t2
+    where t2.b not in (select t3.b from t3) and
+          t2.c in (select t3.c from t3)
+);
+ count 
+-------
+     0
+(1 row)
+
+select public.gp_inject_fault_infinite('cdb_add_join_path_tuning', 'reset', dbid)
+from gp_segment_configuration where role = 'p' and content = -1;
+ gp_inject_fault_infinite 
+--------------------------
+ Success:
+(1 row)
+
+drop table t1;
+drop table t2;
+drop table t3;
 -- Clean up. None of the objects we create are very interesting to keep around.
 reset search_path;
 set client_min_messages='warning';

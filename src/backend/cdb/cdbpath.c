@@ -368,6 +368,9 @@ cdbpath_create_motion_path(PlannerInfo *root,
 	if (IsA(subpath, MaterialPath))
 		subpath = ((MaterialPath *) subpath)->subpath;
 
+	if (!bms_is_empty(PATH_REQ_OUTER(subpath)))
+		return NULL;
+
 	/*
 	 * MPP-3300: materialize *before* motion can never help us, motion pushes
 	 * data. other nodes pull. We relieve motion deadlocks by adding

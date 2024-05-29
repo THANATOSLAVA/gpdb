@@ -645,6 +645,72 @@ cross join lateral
   union
   select a+1, b from t1 where a+1 < 10) x;
 
+drop table t1;
+drop table t2;
+drop table t3;
+
+-- start_ignore
+create extension if not exists gp_inject_fault;
+-- end_ignore
+create table t1(a text, b text, c text) distributed by (a);
+create table t2(a text, b text, c text) distributed by (a);
+create table t3(a text, b text, c text) distributed by (a);
+
+insert into t1 select i::text, i::text, i::text from generate_series(1, 1)i;
+insert into t2 select i::text, i::text, i::text from generate_series(1, 30000)i;
+insert into t3 select i::text, i::text, i::text from generate_series(1, 1)i;
+
+alter table t2 set with(reorganize=false) distributed randomly;
+
+analyze;
+
+create index idx on t2(a);
+
+set enable_nestloop = on;
+set join_collapse_limit = 1;
+set from_collapse_limit = 1;
+
+select public.gp_inject_fault_infinite('cdb_add_join_path_tuning', 'skip', dbid)
+from gp_segment_configuration where role = 'p' and content = -1;
+
+-- The following case is to verify we don't generate plan that pass params cross
+-- motion. Given t2 has an index on column a, it might choose a plan that Nestloop
+-- index join for t1.a = t2.a; the all sublinks will be pulled up into SEMI-JOIN,
+-- if we tune the above xxx_collapse_limit GUC, the join order is t1 (t2, t3.1, t3.2).
+-- With the help of FaultInject cdb_add_join_path_tuning, the buggy version will
+-- generate a plan like:
+--   NestLoop
+--     \__ t1
+--     |__ Unique
+--       \__ Motion
+--            \__ Join
+--                  \__ Index Scan on t1 (a = a)
+--                    |_ Join
+--                          ....
+-- After fix, Postgres-based planner don't generate param-cross-motion plan for
+-- unique rowid path.
+explain
+select count(1) from t1
+where t1.a in (
+    select t2.a from t2
+    where t2.b not in (select t3.b from t3) and
+          t2.c in (select t3.c from t3)
+);
+
+select count(1) from t1
+where t1.a in (
+    select t2.a from t2
+    where t2.b not in (select t3.b from t3) and
+          t2.c in (select t3.c from t3)
+);
+
+select public.gp_inject_fault_infinite('cdb_add_join_path_tuning', 'reset', dbid)
+from gp_segment_configuration where role = 'p' and content = -1;
+
+drop table t1;
+drop table t2;
+drop table t3;
+
 -- Clean up. None of the objects we create are very interesting to keep around.
 reset search_path;
 set client_min_messages='warning';

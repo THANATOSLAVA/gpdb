@@ -795,6 +795,40 @@ add_path(RelOptInfo *parent_rel, Path *new_path)
 	}
 }                               /* add_path */
 
+#ifdef FAULT_INJECTOR
+/*
+ * cdb_check_join_pattern
+ *   Only useful for testing Postgres-based planner. Return true
+ *   when detecting it is the pattern that we are not interested.
+ *
+ * The SQL is
+ *   select * from t1
+ *   where t1.a in (
+ *   select t2.a from t2
+ *   where t2.b not in (select t3.b from t3) and
+ *         t2.c in (select t3.c from t3))
+ * Under Planner, all sublinks should be pulled up,
+ * then with join_collapse_limit and from_collapse_limit both
+ * set to 1, the join order must be: t1 JOIN (t2 JOIN t3.1 JOIN t3.2).
+ * We want
+ *  - all normal SEMI JOINs implemented using unique rowid way, and
+ *  - t1's join need to be a nestloop index join
+ */
+static bool
+cdb_check_join_pattern(JoinType jt, JoinPath *path, RelOptInfo *rel)
+{
+	if (jt == JOIN_SEMI && path->jointype == JOIN_SEMI)
+		return true;
+
+	if (jt == JOIN_UNIQUE_OUTER || jt == JOIN_UNIQUE_INNER)
+		return true;
+
+	if (IsA(path, HashPath) && bms_num_members(rel->relids) == 4)
+		return true;
+
+	return false;
+}
+#endif
 
 /*
  * Wrapper around add_path(), for join paths.
@@ -811,6 +845,16 @@ cdb_add_join_path(PlannerInfo *root, RelOptInfo *parent_rel, JoinType orig_joint
 
 	if (!new_path)
 		return;
+
+	/* CDB: Tuning Plan under FaultInject */
+#ifdef FAULT_INJECTOR
+	if (SIMPLE_FAULT_INJECTOR("cdb_add_join_path_tuning") == FaultInjectorTypeSkip)
+	{
+		/* See comments in cdb_check_join_pattern() */
+		if (cdb_check_join_pattern(orig_jointype, new_path, parent_rel))
+			return;
+	}
+#endif
 
 	if (orig_jointype == JOIN_DEDUP_SEMI)
 	{
@@ -1910,6 +1954,8 @@ create_unique_path(PlannerInfo *root, RelOptInfo *rel, Path *subpath,
 
 		locus = cdbpathlocus_from_exprs(root, uniq_exprs, opfamilies, numsegments);
         subpath = cdbpath_create_motion_path(root, subpath, NIL, false, locus);
+		if (!subpath)
+			goto no_unique_path;
 		/*
 		 * We probably add agg/sort node above the added motion node, but it is
 		 * possible to add an agg/sort node below this motion node also,
@@ -2337,6 +2383,9 @@ create_unique_rowid_path(PlannerInfo *root,
     {
         CdbMotionPath   motionpath;     /* dummy for cost estimate */
         Cost            repartition_cost;
+
+        if (!bms_is_empty(PATH_REQ_OUTER(subpath)))
+            return NULL;
 
         /* Tell create_unique_plan() to insert Motion operator atop subpath. */
         pathnode->must_repartition = true;
