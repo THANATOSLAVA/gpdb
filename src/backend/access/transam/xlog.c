@@ -8736,6 +8736,19 @@ GetLastSegSwitchTime(void)
 }
 
 /*
+ * GetLastCompletedCheckpointLocations -- Get the LSN of the last checkpoint XLOG
+ * record inserted and its redo location.
+ */
+void
+GetLastCompletedCheckpointLocations(XLogRecPtr *chkpt, XLogRecPtr *redo)
+{
+	LWLockAcquire(ControlFileLock, LW_SHARED);
+	*chkpt = ControlFile->checkPoint;
+	*redo = ControlFile->checkPointCopy.redo;
+	LWLockRelease(ControlFileLock);
+}
+
+/*
  * GetNextXidAndEpoch - get the current nextXid value and associated epoch
  *
  * This is exported for use by code that would like to have 64-bit XIDs.

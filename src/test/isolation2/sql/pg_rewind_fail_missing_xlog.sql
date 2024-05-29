@@ -254,7 +254,13 @@ INSERT INTO tst_missing_tbl values(2),(1),(5);
 -- Create an unlogged table on the primary that remembers replication slot's last restart_lsn and number of WAL files.
 1U: CREATE UNLOGGED TABLE unlogged_wal_retention_test(restart_lsn_before pg_lsn, wal_count_before int);
 1U: INSERT INTO unlogged_wal_retention_test SELECT (select restart_lsn FROM pg_replication_slots WHERE slot_name = 'internal_wal_replication_slot') as restart_lsn_before, (select count(*) from pg_ls_dir('./pg_xlog')) as wal_count_before;
+5: SELECT gp_inject_fault('restart_lsn_advanced', 'skip', dbid)
+   FROM gp_segment_configuration WHERE role = 'p' AND content = 1;
 5: CHECKPOINT;
+5: SELECT gp_wait_until_triggered_fault('restart_lsn_advanced', 1, dbid)
+   FROM gp_segment_configuration WHERE role = 'p' AND content = 1;
+5: SELECT gp_inject_fault('restart_lsn_advanced', 'reset', dbid)
+   FROM gp_segment_configuration WHERE role = 'p' AND content = 1;
 -- Replication slot's restart_lsn should advance to the checkpoint's redo location.
 1U: SELECT pg_xlog_location_diff(restart_lsn, restart_lsn_before) > 0 from pg_replication_slots, unlogged_wal_retention_test WHERE slot_name = 'internal_wal_replication_slot';
 1U: SELECT pg_xlog_location_diff(restart_lsn, (select pg_controldata_redo_lsn(setting) FROM pg_settings WHERE name = 'data_directory')) = 0 from pg_replication_slots WHERE slot_name = 'internal_wal_replication_slot';
@@ -274,23 +280,110 @@ INSERT INTO tst_missing_tbl values(2),(1),(5);
 5: SELECT gp_inject_fault('wal_sender_loop', 'suspend', dbid) FROM gp_segment_configuration WHERE role='p' AND content = 1;
 -- Perform checkpoint. This is to mimic walreciver's confirmed received lsn is behind the redo lsn.
 1U: CHECKPOINT;
-
 -- Replication slot's restart_lsn should NOT change regardless a new checkpoints was performed.
 1U: select pg_xlog_location_diff(restart_lsn, restart_lsn_before) = 0 FROM pg_replication_slots, unlogged_wal_retention_test WHERE slot_name = 'internal_wal_replication_slot';
 -- Replication slot's restart_lsn should be smaller than the checkpoint's redo location.
 1U: SELECT pg_xlog_location_diff(restart_lsn, (select pg_controldata_redo_lsn(setting) FROM pg_settings WHERE name = 'data_directory')) < 0 from pg_replication_slots WHERE slot_name = 'internal_wal_replication_slot';
 
--- Resume walsender.
+5: SELECT gp_inject_fault('restart_lsn_advanced', 'skip', dbid)
+   FROM gp_segment_configuration WHERE role = 'p' AND content = 1;
+-- Resume walsender now.
 5: SELECT gp_inject_fault('wal_sender_loop', 'reset', dbid) FROM gp_segment_configuration WHERE role='p' AND content = 1;
 -- Perform transaction to make sure wals are in sync.
 5: INSERT INTO tst_missing_tbl values(2),(1),(5);
 -- Replication slot's restart_lsn should now advance to the checkpoint's redo location..
 1U: SELECT pg_xlog_location_diff(restart_lsn, restart_lsn_before) > 0 from pg_replication_slots, unlogged_wal_retention_test WHERE slot_name = 'internal_wal_replication_slot';
+5: SELECT gp_wait_until_triggered_fault('restart_lsn_advanced', 1, dbid)
+   FROM gp_segment_configuration WHERE role = 'p' AND content = 1;
+5: SELECT gp_inject_fault('restart_lsn_advanced', 'reset', dbid)
+   FROM gp_segment_configuration WHERE role = 'p' AND content = 1;
 -- Trigger old WAL removal.
 1U: CHECKPOINT;
 -- And the WAL file(s) older than the redo lsn that we previously kept should now be removed.
 1U: select ((select count(*)::int from pg_ls_dir('./pg_xlog')) - wal_count_before) < 0 FROM unlogged_wal_retention_test;
 1U: SELECT pg_xlog_location_diff(restart_lsn, (select pg_controldata_redo_lsn(setting) FROM pg_settings WHERE name = 'data_directory')) = 0 from pg_replication_slots WHERE slot_name = 'internal_wal_replication_slot';
+
+-- Test 6: Verify pg_rewind doesn't fail with missing WAL file:
+--
+-- Imagine the following hypothetical scenario:
+--
+-- > Current checkpoint's LSN is 120, and checkpoint's redo LSN 90.
+--   Last checkpoint synced to mirror is 60, redo LSN is 50.
+--   So ControlFile->checkPoint is updated to 120 together with checkPointCopy.redo 90.
+--
+-- > Walsender processes mirror's reply msg, the received LSN is 100.
+--
+-- > Earlier, we were updating the restart_lsn to 90 (checkPointCopy.redo).
+--
+-- > This meant that when failover happened, the last common checkpoint LSN is
+--   60 (with redo as 50).
+--
+-- > Now, lets say that the erstwhile primary, which is still alive, performs
+--   another CHECKPOINT. Since restart_lsn was advanced to 90, we clean up the
+--   WAL up to that point.
+--
+-- > Now, let's say we attempt a pg_rewind -> the last common checkpoint LSN is
+--   determined to be 60 (with redo = 50). It will be found missing in the
+--   erstwhile primary.
+--
+--  We currently mitigate the above by ensuring that we don't update the LSN to
+--  90, but to 50, which is the last synced checkpoint's redo location.
+
+-- Ensure the cluster is in balance.
+1q:
+!\retcode gprecoverseg -ar;
+1: SELECT wait_until_all_segments_synchronized();
+1: CREATE TABLE pg_rewind_miss_xlog_tbl (a int);
+1: INSERT INTO pg_rewind_miss_xlog_tbl values(2),(1),(5);
+-- This will be the last common checkpoint.
+1: CHECKPOINT;
+
+0U: SELECT pg_switch_xlog is not null FROM pg_switch_xlog();
+1: INSERT INTO pg_rewind_miss_xlog_tbl values(2),(1),(5);
+-- Should be not needed mostly but let's 100% ensure since pg_switch_xlog()
+-- won't switch if it has been on the boundary (seldom though).
+0U: SELECT pg_switch_xlog is not null FROM pg_switch_xlog();
+1: INSERT INTO pg_rewind_miss_xlog_tbl values(2),(1),(5);
+0Uq:
+
+-- Kick off a checkpoint that is suspended after setting the redo ptr.
+1: SELECT gp_inject_fault_infinite('before_wait_VirtualXIDsDelayingChkpt', 'suspend', dbid) FROM gp_segment_configuration WHERE content = 0 AND role = 'p';
+0U&: CHECKPOINT;
+1: SELECT gp_wait_until_triggered_fault('before_wait_VirtualXIDsDelayingChkpt', 1, dbid) FROM gp_segment_configuration WHERE content = 0 AND role = 'p';
+-- Force the walsender to receive an update past this redo pointer, by writing new wal.
+-- We should not be advancing the restart_lsn.
+1: SELECT gp_inject_fault('no_new_checkpoint_so_skip', 'skip', dbid) FROM
+    gp_segment_configuration WHERE content = 0 AND role = 'p';
+1: CREATE TABLE temp_rewind_missing_xlog(c1 int, c2 int);
+1: DROP TABLE temp_rewind_missing_xlog;
+1: SELECT gp_wait_until_triggered_fault('no_new_checkpoint_so_skip', 1, dbid) FROM
+    gp_segment_configuration WHERE content = 0 AND role = 'p';
+1: SELECT gp_inject_fault('no_new_checkpoint_so_skip', 'reset', dbid) FROM
+    gp_segment_configuration WHERE content = 0 AND role = 'p';
+-- Mark down the primary with content 0 via fts fault injection.
+1: SELECT gp_inject_fault_infinite('fts_handle_message', 'error', dbid) FROM gp_segment_configuration WHERE content = 0 AND role = 'p';
+-- Trigger failover and double check.
+1: SELECT gp_request_fts_probe_scan();
+1: SELECT dbid, content, role, preferred_role, mode, status FROM gp_segment_configuration WHERE content = 0;
+
+-- Let the hung checkpoint complete on the erstwhile primary.
+1: SELECT gp_inject_fault_infinite('before_wait_VirtualXIDsDelayingChkpt', 'reset', dbid) FROM gp_segment_configuration WHERE content = 0 AND role = 'm';
+0U<:
+0Uq:
+
+-- Clean shutdown. Clean shutdown performs CHECKPOINT
+1: SELECT pg_ctl(datadir, 'stop', 'fast') from gp_segment_configuration where role = 'm' and content = 0;
+1: SELECT dbid, content, role, preferred_role, mode, status FROM gp_segment_configuration WHERE content = 0;
+
+-- Ensure that pg_rewind succeeds. Previously it could fail since the divergence
+-- LSN wal file is missing.
+!\retcode gprecoverseg -av;
+-- In case it fails it should not affect subsequent testing.
+!\retcode gprecoverseg -aF;
+!\retcode gprecoverseg -ar;
+1: SELECT wait_until_all_segments_synchronized();
+1: DROP TABLE pg_rewind_miss_xlog_tbl;
+1q:
 
 -- Cleanup
 1U: DROP TABLE unlogged_wal_retention_test;

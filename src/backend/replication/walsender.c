@@ -1620,17 +1620,21 @@ ProcessStandbyMessage(void)
 
 /*
  * Remember that a walreceiver just confirmed receipt of lsn `lsn`.
- * Greenplum variation: we remember the confirmed receipt of lsn `lsn` iff the
- * confirmed receipt location is behind the last checkpoint, otherwise we
- * remember the checkpoint prior to the received lsn instead. Greenplum diverges
- * from upstream this way because it helps pg_rewind to find all the WALs up
- * until the last common checkpoint prior to the diverge point between source
- * and target. Without this divergence gprecoverseg (internally uses pg_rewind)
- * could hit issues of missing wal files. Upstream Postgres does face the same
- * problem. However, upstream does not enforce replication slots whereas
- * Greenplum always creates internal replication slots for primary/mirror pairs
- * used by gprecoveseg, so having restart_lsn set properly to serve pg_rewind
- * is more crucial for Greenplum.
+ *
+ * GPDB: we remember the confirmed receipt of lsn `lsn` iff the confirmed
+ * receipt location succeeds the last synced checkpoint's physical recptr. The
+ * last synced checkpoint is one that has completed on the primary AND has been
+ * synced to the mirror.
+ *
+ * By being conservative about moving restart_lsn forward this way, helps ensure that
+ * pg_rewind can always find the common checkpoint record preceding the point of
+ * divergence, and that all WAL upto this checkpoint's redoptr is available.
+ * See findLastCheckpoint().
+ *
+ * Upstream Postgres does face the same problem. However, upstream does not enforce
+ * replication slots whereas Greenplum always creates internal replication slots for
+ * primary/mirror pairs used by gprecoverseg. So, having restart_lsn set properly to
+ * serve pg_rewind is more crucial for Greenplum.
  */
 static void
 PhysicalConfirmReceivedLocation(XLogRecPtr lsn)
@@ -1640,21 +1644,70 @@ PhysicalConfirmReceivedLocation(XLogRecPtr lsn)
 	/* use volatile pointer to prevent code rearrangement */
 	volatile ReplicationSlot *slot = MyReplicationSlot;
 	/*
-	 * GPDB: we have to retrieve the redo point from shared memory because the
-	 * walsender's local copy of RedoRecPtr doesn't get updated after the
-	 * process starts. For most cases in Greenplum each segment should only have
-	 * one (internally created) replication slot, so this should not introduce
-	 * much contention on acquiring the spin lock.
+	 * Declare these as static, so that we don't have a "moving" target.
 	 */
-	XLogRecPtr	last_chkpt = GetRedoRecPtr();
+	static XLogRecPtr target_chkpt_redo = InvalidXLogRecPtr;
+	static XLogRecPtr target_chkpt = InvalidXLogRecPtr;
 
 	Assert(lsn != InvalidXLogRecPtr);
+
 	SpinLockAcquire(&slot->mutex);
-	if (slot->data.restart_lsn != lsn && slot->data.restart_lsn < last_chkpt)
+
+	if (lsn <= slot->data.restart_lsn)
 	{
-		changed = true;
-		slot->data.restart_lsn = last_chkpt < lsn ? last_chkpt : lsn;
+		/* Nothing new to advance to, nothing to do. */
+		goto release;
 	}
+
+	if (target_chkpt_redo == InvalidXLogRecPtr)
+	{
+		/*
+		 * We had reached our earlier checkpoint target, or it's our first
+		 * time through. Set up the next checkpoint to advance to.
+		 */
+		GetLastCompletedCheckpointLocations(&target_chkpt, &target_chkpt_redo);
+
+		if (target_chkpt_redo == slot->data.restart_lsn)
+		{
+			/* No new checkpoint since our last advance, reset for next round. */
+			target_chkpt_redo = InvalidXLogRecPtr;
+			SIMPLE_FAULT_INJECTOR("no_new_checkpoint_so_skip");
+			goto release;
+		}
+	}
+
+	/*
+	 * We now know that there is a NEW target checkpoint to advance our
+	 * slot's restart_lsn to.
+	 */
+	Assert(target_chkpt_redo > slot->data.restart_lsn);
+
+	if (lsn > target_chkpt)
+	{
+		/*
+		 * Since the reported 'lsn' is higher than the target checkpoint's
+		 * recptr, we can safely conclude that the target checkpoint has been
+		 * safely synced to the mirror. So, it is safe to advance restart_lsn.
+		 */
+		changed = true;
+		slot->data.restart_lsn = target_chkpt_redo;
+		/* Reset for the next round */
+		target_chkpt_redo = InvalidXLogRecPtr;
+		SIMPLE_FAULT_INJECTOR("restart_lsn_advanced");
+	}
+	else
+	{
+		/*
+		 * The target checkpoint hasn't been synced yet. If the mirror
+		 * is promoted now, then the last checkpoint record preceding
+		 * the resulting point of divergence would be target_chkpt. If
+		 * we were to advance the restart_lsn past target_chkpt, and a
+		 * future checkpoint were to happen on this server, then we
+		 * could wipe the WAL containing target_chkpt. So, don't advance.
+		 */
+	}
+
+release:
 	SpinLockRelease(&slot->mutex);
 
 	if (changed)
