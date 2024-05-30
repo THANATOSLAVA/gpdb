@@ -487,7 +487,9 @@ def get_gucs_from_files(guc):
 def _set_gparray():
     try:
         global gp_array
-        gp_array = GpArray.initFromCatalog(dbconn.DbURL(), utility=True)
+        gp_segment_config_file = get_gpsegmentconfigurationfile()
+        gp_array = GpArray.initFromGpSegmentFileOrCatalog(dbconn.DbURL(), gp_segment_config_file, utility=True)
+
     except DatabaseError as ex:
         LOGGER.error(ex.__str__())
         msg = 'Failed to connect to database, exiting without action. ' \

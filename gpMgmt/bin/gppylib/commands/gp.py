@@ -1204,6 +1204,32 @@ def get_masterdatadir():
 def get_masterport(datadir):
     return pgconf.readfile(os.path.join(datadir, 'postgresql.conf')).int('port')
 
+######
+# This function fetches the value of gp_segment_configuration_file guc
+# in the master - it simply extracts the value
+# from postgresql.conf in the master data directory.
+# It is known that the value is contained within single quotes,
+# so using regex, only extract the value and ignore everything else.
+def get_gpsegmentconfigurationfile():
+    master_data_dir = get_masterdatadir()
+    cmd = GpConfigHelper("get gp_segment_configuration_file parameter on master", master_data_dir, "gp_segment_configuration_file", getParameter=True)
+    cmd.run()
+
+    raw_value = cmd.get_value()
+    if not raw_value:
+        return None
+
+    match = re.search(r"'(.*?)'", raw_value)
+    if match:
+        guc_val = match.group(1)
+        # Trim whitespaces
+        guc_val = guc_val.strip()
+        # It is possible for the file path to contain "\",
+        # remove all "\" characters if present.
+        guc_val = guc_val.replace("\\", "")
+        return guc_val
+    else:
+        return None
 
 ######
 def check_permissions(username):

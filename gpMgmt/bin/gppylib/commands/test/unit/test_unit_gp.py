@@ -5,8 +5,9 @@
 
 from gppylib.commands.base import CommandResult
 from mock import patch, mock_open
+import pickle, base64
 
-from gppylib.commands.gp import is_pid_postmaster, get_postmaster_pid_locally, get_postgres_segment_processes, is_gprecoverseg_running
+from gppylib.commands.gp import is_pid_postmaster, get_postmaster_pid_locally, get_postgres_segment_processes, is_gprecoverseg_running, get_gpsegmentconfigurationfile
 from test.unit.gp_unittest import GpTestCase, run_tests
 
 
@@ -199,6 +200,12 @@ class GpCommandTestCase(GpTestCase):
         self.assertFalse(result)
         self.assertFalse(mock2.called)
 
+    raw_guc_value = base64.urlsafe_b64encode(pickle.dumps("'\/usr\/local\/gpdb\/gp_segment_configuration' # some comment "))
+    @patch('gppylib.commands.gp.Command.run')
+    @patch('gppylib.commands.gp.Command.get_results', return_value=CommandResult(0, raw_guc_value, b"", True, False))
+    def test_get_gpsegmentconfigurationfile(self, mock1, mock2):
+        expected_value = "/usr/local/gpdb/gp_segment_configuration"
+        self.assertEqual(get_gpsegmentconfigurationfile(), expected_value)
 
 if __name__ == '__main__':
     run_tests()

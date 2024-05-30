@@ -10,7 +10,7 @@ AS '@abs_srcdir@/regress.so', 'cleanupAllGangs' LANGUAGE C;
 COPY (SELECT dbid, content, role, preferred_role, mode, status, 99999, 'invalid', 'invalid', datadir FROM gp_segment_configuration WHERE role = 'p')
     TO '/tmp/test_gp_seg_conf_file' DELIMITER ' ';
 -- create valid gp_segment_configuration file
-COPY (SELECT * FROM gp_segment_configuration WHERE role = 'p') TO '/tmp/test_gp_seg_conf_file_valid' DELIMITER ' ';
+COPY (SELECT * FROM gp_segment_configuration) TO '/tmp/test_gp_seg_conf_file_valid' DELIMITER ' ';
 -- create table, insert some data
 CREATE TABLE test_gp_seg_conf_file AS SELECT generate_series(1,10);
 -- set the guc to invalid file and reload

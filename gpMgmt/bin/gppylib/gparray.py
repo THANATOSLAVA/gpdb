@@ -228,6 +228,47 @@ class Segment:
         # Return the completed segment
         return gpdb
 
+    # --------------------------------------------------------------------
+    @staticmethod
+    def initFromGpSegmentString(s):
+        """
+        Factory method, initializes a Segment object from string representation.
+          - Used when importing from file format.
+          - Should be compatible with the following formatting:
+            %d %d %s %s %s %s %d %s %s %s
+        Example of a tup:
+        1 -1 p p n u 7000 host addr /data1
+        """
+        tup = s.strip().split(' ')
+
+        if len(tup) != 10:
+            raise Exception("Expected 10 entries, but found: {}".format(s))
+
+        # This describes the gp_segment_configuration catalog
+        dbid            = int(tup[0])
+        content         = int(tup[1])
+        role            = tup[2]
+        preferred_role  = tup[3]
+        mode            = tup[4]
+        status          = tup[5]
+        port            = int(tup[6])
+        hostname        = tup[7]
+        address         = tup[8]
+        datadir         = tup[9]  # from the gp_segment_config table
+
+        gpdb = Segment(content         = content,
+                    preferred_role  = preferred_role,
+                    dbid            = dbid,
+                    role            = role,
+                    mode            = mode,
+                    status          = status,
+                    hostname        = hostname,
+                    address         = address,
+                    port            = port,
+                    datadir         = datadir)
+
+        # Return the completed segment
+        return gpdb
 
     # --------------------------------------------------------------------
     @staticmethod
@@ -1021,6 +1062,42 @@ class GpArray:
         fp.close()
 
         return GpArray(segdbs)
+
+    # --------------------------------------------------------------------
+    @staticmethod
+    def initFromGpSegmentFile(filename):
+        """
+        Factory method: creates a GpArray from the gp_segment_configuration file
+        provided.
+        Note: This is currently used only to run gpconfig in offline mode.
+        """
+        logger.info("Detected gp_segment_configuration_file GUC set to '%s'. This file will be used instead of querying the catalog.", filename)
+        if not os.path.exists(filename):
+            raise Exception("Unable to find file '{}' specified in the 'gp_segment_configuration_file' guc".format(filename))
+
+        segdbs=[]
+        try:
+            with open(filename, 'r') as fp:
+                for line in fp:
+                    segdbs.append(Segment.initFromGpSegmentString(line))
+        except Exception as e:
+            raise Exception("Invalid format in file '{}' specified in the 'gp_segment_configuration_file' guc. {}".format(filename, str(e)))
+
+        return GpArray(segdbs)
+
+    # --------------------------------------------------------------------
+    @staticmethod
+    def initFromGpSegmentFileOrCatalog(dbURL, gp_segment_config_file, utility=False):
+        """
+        This function is used to initialize gparray
+        It first checks for gp_segment_configuration_file guc
+        If the guc is present, it initializes gparray from the segment config file
+        else gparray is built from the catalog.
+        """
+        if gp_segment_config_file:
+            return GpArray.initFromGpSegmentFile(gp_segment_config_file)
+        else:
+            return GpArray.initFromCatalog(dbURL, utility)
 
     # --------------------------------------------------------------------
     def is_array_valid(self):

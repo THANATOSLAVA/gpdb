@@ -12,6 +12,7 @@ import os
 from gppylib.gparray import GpArray, Segment, createSegmentRows, get_gparray_from_config
 from gppylib import gplog
 from gp_unittest import *
+from io import BytesIO
 from mock import patch, Mock
 from gppylib.system.configurationInterface import GpConfigurationProvider
 
@@ -346,6 +347,55 @@ class GpArrayTestCase(GpTestCase):
         self.gpArray.segmentPairs = []
         with self.assertRaisesRegexp(Exception, 'No mirror ports found in array.'):
             GpArray.get_mirror_port_list(self.gpArray)
+
+    def test_initFromGpSegmentString(self):
+        expected = Segment(content = -1,
+                    preferred_role = 'p',
+                    dbid = 1,
+                    role = 'p',
+                    mode = 's',
+                    status = 'u',
+                    hostname = 'cdw',
+                    address = 'cdw',
+                    port = 6432,
+                    datadir = '/data/master')
+
+        # Positive test case
+        result = Segment.initFromGpSegmentString("1 -1 p p s u 6432 cdw cdw /data/master")
+        self.assertEqual(expected, result)
+
+        # Negative test case to test invalid format
+        with self.assertRaises(Exception) as e:
+            result = Segment.initFromGpSegmentString("-1 p p s u 6432 cdw cdw /data/master")
+            self.assertEqual("Expected 10 entries, but found: -1 p p s u 6432 cdw cdw /data/master", str(e.exception))
+
+    def test_initFromGpSegmentFile(self):
+        expected = self._createBalancedGpArrayWith2Primary2Mirrors()
+        file_contents = "1 -1 p p s u 6432 cdw cdw /data/coordinator\n\
+        2 0 p p s u 6000 sdw1 sdw1 /data/primary0\n\
+        3 1 p p s u 6001 sdw2 sdw2 /data/primary1\n\
+        4 0 m m s u 7000 sdw2 sdw2 /data/mirror0\n\
+        5 1 m m s u 7001 sdw1 sdw1 /data/mirror1\n\
+        6 -1 m m s u 6432 sdw3 sdw3 /data/standby"
+
+        # Positive test case
+        with patch("__builtin__.open", return_value=BytesIO(file_contents)), patch("os.path.exists") as mock_exists:
+            mock_exists.return_value = True
+            result = GpArray.initFromGpSegmentFile("gp_segment_configuration_file")
+        self.assertEqual(str(expected), str(result))
+
+        # Negative test case to test invalid format in the file
+        file_contents = "-1 p p s u 6432 cdw cdw /data/coordinator"
+        with patch("__builtin__.open", return_value=BytesIO(file_contents)), patch("os.path.exists") as mock_exists, self.assertRaises(Exception) as e:
+            mock_exists.return_value = True
+            result = GpArray.initFromGpSegmentFile("gp_segment_configuration_file")
+        self.assertEquals("Invalid format in file 'gp_segment_configuration_file' specified in the 'gp_segment_configuration_file' guc. Expected 10 entries, but found: -1 p p s u 6432 cdw cdw /data/coordinator", str(e.exception))
+
+        # Negative test case to error out when file doesn't exist
+        with patch("__builtin__.open", return_value=BytesIO(file_contents)), self.assertRaises(Exception) as e:
+            result = GpArray.initFromGpSegmentFile("gp_segment_configuration_file")
+        self.assertEquals("Unable to find file 'gp_segment_configuration_file' specified in the 'gp_segment_configuration_file' guc", str(e.exception))
+
 
     def _createBalancedGpArrayWith2Primary2Mirrors(self):
         self.coordinator = Segment.initFromString(
