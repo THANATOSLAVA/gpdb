@@ -87,6 +87,8 @@ jobs:
   - do:
     - task: init gpdb_src
       image: gpdb6-centos7-build
+      params:
+        GIT_SSH_KEY: ((server/gpdb-deploy-key))
       config:
         platform: linux
         run:
@@ -94,11 +96,15 @@ jobs:
           args:
           - -c
           - |
+            mkdir -p ~/.ssh
+            ssh-keyscan github.com > ~/.ssh/known_hosts
+            echo "${GIT_SSH_KEY}" > ~/.ssh/id_rsa
+            chmod 600 ~/.ssh/id_rsa
             BRANCH=$(cut -d, -f1 gporca-commits-to-test/gpdb_remote_info.txt)
             REMOTE=$(cut -d, -f2 gporca-commits-to-test/gpdb_remote_info.txt)
             git clone -b $BRANCH --single-branch $REMOTE gpdb_src &&
             cd gpdb_src &&
-            git fetch https://github.com/greenplum-db/gpdb.git --tags &&
+            git fetch git@github.com:greenplum-db/gpdb.git --tags &&
             git submodule update --init --recursive
         inputs: [{ name: gporca-commits-to-test }]
         outputs: [{ name: gpdb_src }]
