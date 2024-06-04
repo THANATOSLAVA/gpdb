@@ -11,6 +11,13 @@
 -- 4. compute the ratio of two operator memorys
 -- 5. these two ratios should be the same.
 
+-- test rely compare with pure QD query not running in bypassed group,
+-- disable 'gp_resource_group_bypass_catalog_query' for the test
+-- start_ignore
+! gpconfig -c gp_resource_group_bypass_catalog_query -v off;
+! gpstop -rai;
+-- end_ignore
+
 create extension if not exists gp_inject_fault;
 create or replace language plpythonu;
 
