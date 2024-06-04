@@ -234,6 +234,8 @@ test: vacuum_after_vacuum_skip_drop_column
 
 test: segwalrep/die_commit_pending_replication
 
+test: copy_program_errors
+
 # Tests for FTS
 test: fts_errors
 test: segwalrep/replication_keeps_crash

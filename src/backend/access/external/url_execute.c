@@ -820,13 +820,17 @@ pclose_with_stderr(int pid, int *pipes, StringInfo sinfo)
 
 	close(pipes[EXEC_ERR_P]);
 
-	if (kill(pid, 0) == 0) /* process exists */
+	/*
+	 * Reap the child shell, as pclose() would have.
+	 * See https://pubs.opengroup.org/onlinepubs/9699919799/functions/pclose.html
+	 */
+	while (waitpid(pid, &status, 0) == (pid_t) -1)
 	{
-	#ifndef WIN32
-		waitpid(pid, &status, 0);
-	#else
-		status = -1;
-	#endif
+		if (errno != EINTR)
+		{
+			status = -1;
+			break;
+		}
 	}
 
 	return status;

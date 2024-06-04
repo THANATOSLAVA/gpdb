@@ -1,0 +1,250 @@
+-- ######################################################
+-- Test COPY PROGRAM under error conditions
+-- ######################################################
+
+1:CREATE TABLE non_zero_exit_in_child(i int);
+CREATE
+
+-- Take stock of pipes before operations, we will repeat this query to ensure
+-- that we don't leak fds. We should see the same output after each test case.
+1:SELECT count_child_pipes(pg_backend_pid(), -1);
+ count_child_pipes 
+-------------------
+ 5                 
+(1 row)
+
+--
+-- Test copying from/to program, when the child exits with a non-zero exit code. We
+-- should print the exit code, along with stderr.
+--
+1:COPY non_zero_exit_in_child FROM PROGRAM 'cat /file/does/not/exist';
+ERROR:  child process exited with exit code 1
+DETAIL:  command error message: cat: /file/does/not/exist: No such file or directory
+-- Child PROGRAM (and any intermediate shell) should be gone
+1:SELECT get_descendant_process_info(pg_backend_pid());
+ get_descendant_process_info 
+-----------------------------
+(0 rows)
+-- Pipe fds linking parent backend with PROGRAM (and any intermediate shell) should be gone.
+1:SELECT count_child_pipes(pg_backend_pid(), -1);
+ count_child_pipes 
+-------------------
+ 5                 
+(1 row)
+
+1:COPY non_zero_exit_in_child TO PROGRAM 'cat /file/does/not/exist';
+ERROR:  child process exited with exit code 1
+DETAIL:  command error message: cat: /file/does/not/exist: No such file or directory
+-- Child PROGRAM (and any intermediate shell) should be gone
+1:SELECT get_descendant_process_info(pg_backend_pid());
+ get_descendant_process_info 
+-----------------------------
+(0 rows)
+-- Pipe fds linking parent backend with PROGRAM (and any intermediate shell) should be gone.
+1:SELECT count_child_pipes(pg_backend_pid(), -1);
+ count_child_pipes 
+-------------------
+ 5                 
+(1 row)
+
+--
+-- Test copying from/to program, when the child process is terminated by a signal.
+-- We should report termination (of either the intermediate shell OR the
+-- PROGRAM, depending on the platform)
+--
+1&:COPY non_zero_exit_in_child FROM PROGRAM 'sleep 8';  <waiting ...>
+SELECT kill_children(pid, /* TERM */ 15) FROM pg_stat_activity WHERE query LIKE '%sleep 8%' AND query NOT LIKE '%pg_stat_activity%' AND state = 'active';
+ kill_children 
+---------------
+               
+(1 row)
+--start_ignore
+1<:  <... completed>
+ERROR:  child process was terminated by signal 15
+DETAIL:  command error message:
+--end_ignore
+-- Child PROGRAM (and any intermediate shell) should be gone
+1:SELECT get_descendant_process_info(pg_backend_pid());
+ get_descendant_process_info 
+-----------------------------
+(0 rows)
+-- Pipe fds linking parent backend with PROGRAM (and any intermediate shell) should be gone.
+1:SELECT count_child_pipes(pg_backend_pid(), -1);
+ count_child_pipes 
+-------------------
+ 5                 
+(1 row)
+
+1&:COPY non_zero_exit_in_child TO PROGRAM 'sleep 8';  <waiting ...>
+SELECT kill_children(pid, /* TERM */ 15) FROM pg_stat_activity WHERE query LIKE '%sleep 8%' AND query NOT LIKE '%pg_stat_activity%' AND state = 'active';
+ kill_children 
+---------------
+               
+(1 row)
+--start_ignore
+1<:  <... completed>
+ERROR:  child process was terminated by signal 15
+DETAIL:  command error message:
+--end_ignore
+-- Child PROGRAM (and any intermediate shell) should be gone
+1:SELECT get_descendant_process_info(pg_backend_pid());
+ get_descendant_process_info 
+-----------------------------
+(0 rows)
+-- Pipe fds linking parent backend with PROGRAM (and any intermediate shell) should be gone.
+1:SELECT count_child_pipes(pg_backend_pid(), -1);
+ count_child_pipes 
+-------------------
+ 5                 
+(1 row)
+
+-- Now do SIGPIPE. Since we do SIG_DFL for descendants of the Postgres backend,
+-- the Postgres backend should report that the child was terminated.
+
+1&:COPY non_zero_exit_in_child FROM PROGRAM 'sleep 8';  <waiting ...>
+SELECT kill_children(pid, /* PIPE */ 13) FROM pg_stat_activity WHERE query LIKE '%sleep 8%' AND query NOT LIKE '%pg_stat_activity%' AND state = 'active';
+ kill_children 
+---------------
+               
+(1 row)
+--start_ignore
+1<:  <... completed>
+ERROR:  child process was terminated by signal 13
+DETAIL:  command error message:
+--end_ignore
+-- Child PROGRAM (and any intermediate shell) should be gone
+1:SELECT get_descendant_process_info(pg_backend_pid());
+ get_descendant_process_info 
+-----------------------------
+(0 rows)
+-- Pipe fds linking parent backend with PROGRAM (and any intermediate shell) should be gone.
+1:SELECT count_child_pipes(pg_backend_pid(), -1);
+ count_child_pipes 
+-------------------
+ 5                 
+(1 row)
+
+1&:COPY non_zero_exit_in_child TO PROGRAM 'sleep 9';  <waiting ...>
+SELECT kill_children(pid, /* PIPE */ 13) FROM pg_stat_activity WHERE query LIKE '%sleep 9%' AND query NOT LIKE '%pg_stat_activity%' AND state = 'active';
+ kill_children 
+---------------
+               
+(1 row)
+--start_ignore
+1<:  <... completed>
+ERROR:  child process was terminated by signal 13
+DETAIL:  command error message:
+--end_ignore
+-- Child PROGRAM (and any intermediate shell) should be gone
+1:SELECT get_descendant_process_info(pg_backend_pid());
+ get_descendant_process_info 
+-----------------------------
+(0 rows)
+-- Pipe fds linking parent backend with PROGRAM (and any intermediate shell) should be gone.
+1:SELECT count_child_pipes(pg_backend_pid(), -1);
+ count_child_pipes 
+-------------------
+ 5                 
+(1 row)
+
+--
+-- Test copying from program, in the face of data loading errors. Check for fd leaks
+-- and zombies. Sample output of a zombie:
+-- postgres=# COPY data_load_error FROM PROGRAM 'cat /tmp/data_load_error_fifo';
+-- ERROR:  new row for relation "data_load_error" violates check constraint "data_load_error_i_check"
+-- DETAIL:  Failing row contains (10).
+-- CONTEXT:  COPY data_load_error, line 10: "10"
+-- postgres=# select get_descendant_process_info(pg_backend_pid());
+--  content  | pg_backend_pid |                              descendant_proc
+-- ----------+----------------+----------------------------------------------------------------------------
+--        -1 |         743075 | psutil.Process(pid=743159, name='sh', status='zombie', started='14:36:37')
+-- (1 row)
+--
+!\retcode mkfifo /tmp/data_load_error_fifo;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+1U:CREATE TABLE data_load_error(i int CHECK (i < 10));
+CREATE
+1U&:COPY data_load_error FROM PROGRAM 'cat /tmp/data_load_error_fifo';  <waiting ...>
+-- Violate the check constraint by writing to one of the named pipes.
+!\retcode seq 1 10 > /tmp/data_load_error_fifo;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+1U<:  <... completed>
+ERROR:  new row for relation "data_load_error" violates check constraint "data_load_error_i_check"
+DETAIL:  Failing row contains (10).
+CONTEXT:  COPY data_load_error, line 10: "10"
+-- Child PROGRAM (and any intermediate shell) should be gone
+1U:SELECT get_descendant_process_info(pg_backend_pid());
+ get_descendant_process_info 
+-----------------------------
+(0 rows)
+-- Pipe fds linking parent backend with PROGRAM (and any intermediate shell) should be gone.
+1U:SELECT count_child_pipes(pg_backend_pid(), -1);
+ count_child_pipes 
+-------------------
+ 5                 
+(1 row)
+!\retcode rm /tmp/data_load_error_fifo;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+1U:DROP TABLE data_load_error;
+DROP
+--
+-- Test copying from program, in the face of data loading errors with more data.
+-- This is different from the previous case, as with enough data, the child
+-- shell and PROGRAM would keep running, even though the COPY errored out. Our
+-- code now ensures that such a situation doesn't arise. Example bad output:
+-- postgres=# COPY data_load_error FROM PROGRAM 'cat /tmp/data_load_error_fifo';
+-- ERROR:  new row for relation "data_load_error" violates check constraint "data_load_error_i_check"
+-- DETAIL:  Failing row contains (100000).
+
+-- postgres=# SELECT get_descendant_process_info(pg_backend_pid());
+--  content  | pg_backend_pid |                                descendant_proc
+-- ----------+----------------+-------------------------------------------------------------------------------
+--        -1 |         742816 | psutil.Process(pid=742824, name='sh', status='sleeping', started='14:34:23')
+--        -1 |         742816 | psutil.Process(pid=742825, name='cat', status='sleeping', started='14:34:23')
+-- (2 rows)
+--
+!\retcode mkfifo /tmp/data_load_error_fifo;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+1U:CREATE TABLE data_load_error1(i int CHECK (i < 100000));
+CREATE
+1U&:COPY data_load_error1 FROM PROGRAM 'cat /tmp/data_load_error_fifo';  <waiting ...>
+-- Violate the check constraint by writing to one of the named pipes.
+!\retcode seq 1 100000 > /tmp/data_load_error_fifo;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+1U<:  <... completed>
+ERROR:  new row for relation "data_load_error1" violates check constraint "data_load_error1_i_check"
+DETAIL:  Failing row contains (100000).
+CONTEXT:  COPY data_load_error1, line 100000: "100000"
+-- Child PROGRAM (and any intermediate shell) should be gone
+1U:SELECT get_descendant_process_info(pg_backend_pid());
+ get_descendant_process_info 
+-----------------------------
+(0 rows)
+-- Pipe fds linking parent backend with PROGRAM (and any intermediate shell) should be gone.
+1U:SELECT count_child_pipes(pg_backend_pid(), -1);
+ count_child_pipes 
+-------------------
+ 5                 
+(1 row)
+!\retcode rm /tmp/data_load_error_fifo;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+1U:DROP TABLE data_load_error1;
+DROP
