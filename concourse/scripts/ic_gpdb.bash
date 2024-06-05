@@ -53,6 +53,10 @@ function move_postgres_for_fdw() {
     fi
 }
 
+function install_packages {
+    yum install -y lsof
+}
+
 function _main() {
     if [ -z "${MAKE_TEST_COMMAND}" ]; then
         echo "FATAL: MAKE_TEST_COMMAND is not set"
@@ -73,6 +77,7 @@ function _main() {
       ;;
     esac
 
+    time install_packages
     time install_and_configure_gpdb
     time setup_gpadmin_user
     time make_cluster
