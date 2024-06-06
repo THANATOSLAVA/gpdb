@@ -661,8 +661,9 @@ Feature: gpcheckcat tests
         And the user runs "psql hashops_db -f test/behave/mgmt_utils/steps/data/gpcheckcat/create_non_legacy_hashops_tables.sql"
         Then psql should return a return code of 0
         When the user runs "gpcheckcat -R mix_distribution_policy hashops_db "
-        And gpcheckcat should print "Found tables created using both legacy and non legacy hashops in distribution policy." to stdout
-        And gpcheckcat should print "Please run the gpcheckcat.distpolicy.sql file to list the tables." to stdout
+        And gpcheckcat should print "Found both type tables \(legacy or modern opclass as its distribution policy\) in the same database." to stdout
+        And gpcheckcat should print "Please run the gpcheckcat.distpolicy.sql file to list two types of tables." to stdout
+        And gpcheckcat should return a return code of 3
         And the user runs "dropdb hashops_db"
 
     Scenario: Validate if gpcheckcat succeeds and there are no tables
@@ -685,6 +686,7 @@ Feature: gpcheckcat tests
         And gpcheckcat should print "all newly created tables will use legacy hash ops by default for hash distributed table," to stdout
         And gpcheckcat should print "but there are tables using non-legacy hash ops in the cluster." to stdout
         And gpcheckcat should print "Please run the gpcheckcat.distpolicy.sql file to list the tables." to stdout
+        And gpcheckcat should return a return code of 3
         And the user runs "dropdb hashops_db"
 
       Scenario: Validate if gpcheckcat succeeds when GUC gp_use_legacy_hashops is on and there are legacy tables
@@ -698,6 +700,7 @@ Feature: gpcheckcat tests
         And the user runs "gpstart -a"
         When the user runs "gpcheckcat -R mix_distribution_policy hashops_db"
          And gpcheckcat should print "Found no catalog issue" to stdout
+         And gpcheckcat should return a return code of 0
         And the user runs "dropdb hashops_db"
 
     Scenario: Validate if gpcheckcat throws error when GUC gp_use_legacy_hashops is off and there are legacy tables
@@ -713,6 +716,7 @@ Feature: gpcheckcat tests
         And gpcheckcat should print "all newly created tables will use non legacy hash ops by default for hash distributed table," to stdout
         And gpcheckcat should print "but there are tables using legacy hash ops in the cluster." to stdout
         And gpcheckcat should print "Please run the gpcheckcat.distpolicy.sql file to list the tables." to stdout
+        And gpcheckcat should return a return code of 3
         And the user runs "dropdb hashops_db"
 
     Scenario: Validate if gpcheckcat succeeds when GUC gp_use_legacy_hashops is off and there are non legacy tables
@@ -741,8 +745,9 @@ Feature: gpcheckcat tests
         And the user runs "psql hashops_db2 -f test/behave/mgmt_utils/steps/data/gpcheckcat/create_non_legacy_hashops_tables.sql"
         Then psql should return a return code of 0
         When the user runs "gpcheckcat -A -R mix_distribution_policy"
-        And gpcheckcat should print "Found tables created using both legacy and non legacy hashops in distribution policy." to stdout
-        And gpcheckcat should print "Please run the gpcheckcat.distpolicy.sql file to list the tables." to stdout
+        And gpcheckcat should print "Found both type tables \(legacy or modern opclass as its distribution policy\) in the same database." to stdout
+        And gpcheckcat should print "Please run the gpcheckcat.distpolicy.sql file to list two types of tables." to stdout
+        And gpcheckcat should return a return code of 3
         Then gpcheckcat should print "Completed 1 test(s) on database 'hashops_db'" to logfile with latest timestamp
         Then gpcheckcat should print "Completed 1 test(s) on database 'hashops_db2'" to logfile with latest timestamp
         And the user runs "dropdb hashops_db"
