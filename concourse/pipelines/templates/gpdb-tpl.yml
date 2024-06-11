@@ -462,11 +462,7 @@ resources:
   type: git
   source:
     branch: ((gpdb-git-branch))
-{% if directed_release %}
-    private_key: ((gpdb-staging-deploy-key))
-{% else %}
     private_key: ((server/gpdb-deploy-key))
-{% endif %}
     uri: ((gpdb-git-remote))
     ignore_paths:
     - gpdb-doc/*
