@@ -1,19 +1,19 @@
 //---------------------------------------------------------------------------
 //	Greenplum Database
-//	Copyright (C) 2011 EMC Corp.
+//	Copyright (C) 2024 VMware by Broadcom
 //
 //	@filename:
-//		CXformJoinCommutativity.h
+//		CXformFullOuterJoin2HashJoin.h
 //
 //	@doc:
-//		Transform join by commutativity
+//		Transform logical full join to full hash join
 //---------------------------------------------------------------------------
-#ifndef GPOPT_CXformJoinCommutativity_H
-#define GPOPT_CXformJoinCommutativity_H
+#ifndef GPOPT_CXformFullOuterJoin2HashJoin_H
+#define GPOPT_CXformFullOuterJoin2HashJoin_H
 
 #include "gpos/base.h"
 
-#include "gpopt/xforms/CXformExploration.h"
+#include "gpopt/xforms/CXformImplementation.h"
 
 namespace gpopt
 {
@@ -21,24 +21,24 @@ using namespace gpos;
 
 //---------------------------------------------------------------------------
 //	@class:
-//		CXformJoinCommutativity
+//		CXformFullOuterJoin2HashJoin
 //
 //	@doc:
-//		Commutative transformation of join
+//		Transform logical full join to full hash join
 //
 //---------------------------------------------------------------------------
-class CXformJoinCommutativity : public CXformExploration
+class CXformFullOuterJoin2HashJoin : public CXformImplementation
 {
 private:
 	// private copy ctor
-	CXformJoinCommutativity(const CXformJoinCommutativity &);
+	CXformFullOuterJoin2HashJoin(const CXformFullOuterJoin2HashJoin &);
 
 public:
 	// ctor
-	explicit CXformJoinCommutativity(CMemoryPool *mp);
+	explicit CXformFullOuterJoin2HashJoin(CMemoryPool *mp);
 
 	// dtor
-	virtual ~CXformJoinCommutativity()
+	virtual ~CXformFullOuterJoin2HashJoin()
 	{
 	}
 
@@ -46,36 +46,29 @@ public:
 	virtual EXformId
 	Exfid() const
 	{
-		return ExfJoinCommutativity;
+		return ExfFullOuterJoin2HashJoin;
 	}
 
 	// return a string for xform name
 	virtual const CHAR *
 	SzId() const
 	{
-		return "CXformJoinCommutativity";
+		return "CXformFullOuterJoin2HashJoin";
 	}
-
-	// compatibility function
-	BOOL FCompatible(CXform::EXformId exfid);
 
 	// compute xform promise for a given expression handle
-	virtual EXformPromise
-	Exfp(CExpressionHandle &  // exprhdl
-	) const
-	{
-		return CXform::ExfpHigh;
-	}
+	virtual EXformPromise Exfp(CExpressionHandle &exprhdl) const;
+
 
 	// actual transform
 	void Transform(CXformContext *pxfctxt, CXformResult *pxfres,
 				   CExpression *pexpr) const;
 
-};	// class CXformJoinCommutativity
+};	// class CXformFullOuterJoin2HashJoin
 
 }  // namespace gpopt
 
 
-#endif	// !GPOPT_CXformJoinCommutativity_H
+#endif	// !GPOPT_CXformFullOuterJoin2HashJoin_H
 
 // EOF

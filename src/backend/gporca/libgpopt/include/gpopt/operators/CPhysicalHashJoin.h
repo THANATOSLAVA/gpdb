@@ -173,6 +173,9 @@ public:
 								   CDrvdPropArray *pdrgpdpCtxt,
 								   ULONG ulDistrReq);
 
+	CEnfdDistribution *PedRightOrFullJoin(
+		CMemoryPool *mp, CExpressionHandle &exprhdl, CReqdPropPlan *prppInput,
+		ULONG child_index, CDrvdPropArray *pdrgpdpCtxt, ULONG ulOptReq);
 	//-------------------------------------------------------------------------------------
 	// Derived Plan Properties
 	//-------------------------------------------------------------------------------------

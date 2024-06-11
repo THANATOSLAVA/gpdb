@@ -360,6 +360,7 @@ bool		optimizer_enable_dml_triggers;
 bool		optimizer_enable_dml_constraints;
 bool		optimizer_enable_master_only_queries;
 bool		optimizer_enable_hashjoin;
+bool		optimizer_enable_fullhashjoin;
 bool		optimizer_enable_dynamictablescan;
 bool		optimizer_enable_dynamicindexscan;
 bool		optimizer_enable_dynamicbitmapscan;
@@ -2498,6 +2499,17 @@ struct config_bool ConfigureNamesBool_gp[] =
 		&optimizer_enable_hashjoin,
 		true,
 		NULL, NULL, NULL
+	},
+
+	{
+			{"optimizer_enable_fullhashjoin", PGC_USERSET, DEVELOPER_OPTIONS,
+			 gettext_noop("Enables the optimizer's use of full hash join plans."),
+			 NULL,
+			 GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+			},
+			&optimizer_enable_fullhashjoin,
+			false,
+			NULL, NULL, NULL
 	},
 
 	{

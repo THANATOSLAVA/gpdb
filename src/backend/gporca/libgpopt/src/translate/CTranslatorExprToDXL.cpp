@@ -277,6 +277,8 @@ CTranslatorExprToDXL::InitPhysicalTranslators()
 		 &gpopt::CTranslatorExprToDXL::PdxlnHashJoin},
 		{COperator::EopPhysicalLeftAntiSemiHashJoinNotIn,
 		 &gpopt::CTranslatorExprToDXL::PdxlnHashJoin},
+		{COperator::EopPhysicalFullHashJoin,
+		 &gpopt::CTranslatorExprToDXL::PdxlnHashJoin},
 		{COperator::EopPhysicalRightOuterHashJoin,
 		 &gpopt::CTranslatorExprToDXL::PdxlnHashJoin},
 		{COperator::EopPhysicalMotionGather,
@@ -4267,6 +4269,9 @@ CTranslatorExprToDXL::EdxljtHashJoin(CPhysicalHashJoin *popHJ)
 
 		case COperator::EopPhysicalLeftAntiSemiHashJoinNotIn:
 			return EdxljtLeftAntiSemijoinNotIn;
+
+		case COperator::EopPhysicalFullHashJoin:
+			return EdxljtFull;
 
 		default:
 			GPOS_ASSERT(!"Invalid join type");

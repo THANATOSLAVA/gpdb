@@ -137,7 +137,7 @@ public:
 		ExfImplementDML,
 		ExfImplementRowTrigger,
 		ExfImplementSplit,
-		ExfJoinCommutativity,
+		ExfInnerJoinCommutativity,
 		ExfJoinAssociativity,
 		ExfSemiJoinSemiJoinSwap,
 		ExfSemiJoinAntiSemiJoinSwap,
@@ -224,6 +224,8 @@ public:
 		ExfLeftJoin2RightJoin,
 		ExfRightOuterJoin2HashJoin,
 		ExfImplementInnerJoin,
+		ExfFullOuterJoin2HashJoin,
+		ExfFullJoinCommutativity,
 		ExfInvalid,
 		ExfSentinel = ExfInvalid
 	};
@@ -326,6 +328,8 @@ public:
 	// returns a set containing all xforms that generate a plan with a hash join
 	// caller takes ownership of the returned set
 	static CBitSet *PbsHashJoinXforms(CMemoryPool *mp);
+
+	static CBitSet *PbsFullHashJoinXforms(CMemoryPool *mp);
 
 	// returns a set containing xforms to use only the join order as available
 	// in the query

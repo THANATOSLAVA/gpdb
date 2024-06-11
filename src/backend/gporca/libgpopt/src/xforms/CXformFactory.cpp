@@ -217,7 +217,7 @@ CXformFactory::Instantiate()
 	Add(GPOS_NEW(m_mp) CXformImplementDML(m_mp));
 	Add(GPOS_NEW(m_mp) CXformImplementRowTrigger(m_mp));
 	Add(GPOS_NEW(m_mp) CXformImplementSplit(m_mp));
-	Add(GPOS_NEW(m_mp) CXformJoinCommutativity(m_mp));
+	Add(GPOS_NEW(m_mp) CXformInnerJoinCommutativity(m_mp));
 	Add(GPOS_NEW(m_mp) CXformJoinAssociativity(m_mp));
 	Add(GPOS_NEW(m_mp) CXformSemiJoinSemiJoinSwap(m_mp));
 	Add(GPOS_NEW(m_mp) CXformSemiJoinAntiSemiJoinSwap(m_mp));
@@ -296,7 +296,8 @@ CXformFactory::Instantiate()
 	Add(GPOS_NEW(m_mp) CXformLeftJoin2RightJoin(m_mp));
 	Add(GPOS_NEW(m_mp) CXformRightOuterJoin2HashJoin(m_mp));
 	Add(GPOS_NEW(m_mp) CXformImplementInnerJoin(m_mp));
-
+	Add(GPOS_NEW(m_mp) CXformFullOuterJoin2HashJoin(m_mp));
+	Add(GPOS_NEW(m_mp) CXformFullJoinCommutativity(m_mp));
 	GPOS_ASSERT(NULL != m_rgpxf[CXform::ExfSentinel - 1] &&
 				"Not all xforms have been instantiated");
 }

@@ -224,6 +224,19 @@ CXform::PbsHashJoinXforms(CMemoryPool *mp)
 }
 
 CBitSet *
+CXform::PbsFullHashJoinXforms(CMemoryPool *mp)
+{
+	CBitSet *pbs = GPOS_NEW(mp) CBitSet(mp, EopttraceSentinel);
+
+	(void) pbs->ExchangeSet(
+		GPOPT_DISABLE_XFORM_TF(CXform::ExfFullOuterJoin2HashJoin));
+	// Full join commutativity transform is introduced for full hash join,
+	// so disable this too
+	(void) pbs->ExchangeSet(
+		GPOPT_DISABLE_XFORM_TF(CXform::ExfFullJoinCommutativity));
+	return pbs;
+}
+CBitSet *
 CXform::PbsJoinOrderInQueryXforms(CMemoryPool *mp)
 {
 	CBitSet *pbs = GPOS_NEW(mp) CBitSet(mp, EopttraceSentinel);
@@ -237,7 +250,7 @@ CXform::PbsJoinOrderInQueryXforms(CMemoryPool *mp)
 	(void) pbs->ExchangeSet(
 		GPOPT_DISABLE_XFORM_TF(CXform::ExfJoinAssociativity));
 	(void) pbs->ExchangeSet(
-		GPOPT_DISABLE_XFORM_TF(CXform::ExfJoinCommutativity));
+		GPOPT_DISABLE_XFORM_TF(CXform::ExfInnerJoinCommutativity));
 	(void) pbs->ExchangeSet(
 		GPOPT_DISABLE_XFORM_TF(CXform::ExfExpandNAryJoinGreedy));
 
@@ -256,7 +269,7 @@ CXform::PbsJoinOrderOnGreedyXforms(CMemoryPool *mp)
 	(void) pbs->ExchangeSet(
 		GPOPT_DISABLE_XFORM_TF(CXform::ExfJoinAssociativity));
 	(void) pbs->ExchangeSet(
-		GPOPT_DISABLE_XFORM_TF(CXform::ExfJoinCommutativity));
+		GPOPT_DISABLE_XFORM_TF(CXform::ExfInnerJoinCommutativity));
 
 	return pbs;
 }

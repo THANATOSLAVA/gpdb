@@ -409,9 +409,16 @@ CConfigParamMapping::PackConfigParamInBitset(
 	if (!optimizer_enable_hashjoin)
 	{
 		// disable hash-join if the corresponding GUC is turned off
-		CBitSet *hash_join_bitste = CXform::PbsHashJoinXforms(mp);
-		traceflag_bitset->Union(hash_join_bitste);
-		hash_join_bitste->Release();
+		CBitSet *hash_join_bitset = CXform::PbsHashJoinXforms(mp);
+		traceflag_bitset->Union(hash_join_bitset);
+		hash_join_bitset->Release();
+	}
+
+	if (!optimizer_enable_fullhashjoin)
+	{
+		CBitSet *full_hash_join_bitset = CXform::PbsFullHashJoinXforms(mp);
+		traceflag_bitset->Union(full_hash_join_bitset);
+		full_hash_join_bitset->Release();
 	}
 
 	if (!optimizer_enable_dynamictablescan)

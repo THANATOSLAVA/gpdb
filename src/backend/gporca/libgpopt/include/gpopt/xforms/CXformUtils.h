@@ -1006,7 +1006,7 @@ CXformUtils::ImplementMergeJoin(CXformContext *pxfctxt, CXformResult *pxfres,
 			// we have computed join keys on scalar child before, reuse them
 			AddHashOrMergeJoinAlternative<T>(mp, pexpr, pdrgpexprOuter,
 											 pdrgpexprInner,
-											 nullptr /* opfamilies */, pxfres,
+											 NULL /* opfamilies */, pxfres,
 											 true /*is_hash_join_null_aware*/);
 		}
 
@@ -1090,7 +1090,7 @@ CXformUtils::ImplementMergeJoin(CXformContext *pxfctxt, CXformResult *pxfres,
 	{
 		AddHashOrMergeJoinAlternative<T>(
 			mp, pexprResult, pdrgpexprOuter, pdrgpexprInner,
-			nullptr /* opfamilies */, pxfres, true /*is_hash_join_null_aware*/);
+			NULL /* opfamilies */, pxfres, true /*is_hash_join_null_aware*/);
 	}
 	else
 	{
