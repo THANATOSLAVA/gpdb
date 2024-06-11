@@ -3627,28 +3627,57 @@ CTranslatorDXLToPlStmt::TranslateDXLCTEProducerToSharedScan(
 			&(materialize_plan->startup_cost), &(materialize_plan->total_cost),
 			&(materialize_plan->plan_rows), &(materialize_plan->plan_width));
 
-		// create a target list for the newly added materialize from the child's target list
-		// materialize does not project, so it must use the child's target list
+		// create a target list for the newly added materialize
 		ListCell *lc_target_entry = NULL;
 		materialize_plan->targetlist = NIL;
-		ForEach(lc_target_entry, child_plan->targetlist)
+		ForEach(lc_target_entry, plan->targetlist)
 		{
-			TargetEntry *te = (TargetEntry *) lfirst(lc_target_entry);
-			Var *var_new = gpdb::MakeVar(
-				OUTER_VAR, te->resno, gpdb::ExprType((Node *) te->expr),
-				gpdb::ExprTypeMod((Node *) te->expr), 0 /* varlevelsup */);
+			TargetEntry *target_entry = (TargetEntry *) lfirst(lc_target_entry);
+			Expr *expr = target_entry->expr;
+			GPOS_ASSERT(IsA(expr, Var));
 
-			TargetEntry *te_new =
-				gpdb::MakeTargetEntry((Expr *) var_new, te->resno, /* resno */
-									  te->resname, te->resjunk);
+			Var *var = (Var *) expr;
+			Var *var_new = gpdb::MakeVar(OUTER_VAR, var->varattno, var->vartype,
+										 var->vartypmod, 0 /* varlevelsup */);
+			var_new->varnoold = var->varnoold;
+			var_new->varoattno = var->varoattno;
+
+			TargetEntry *te_new = gpdb::MakeTargetEntry(
+				(Expr *) var_new, var->varattno, PStrDup(target_entry->resname),
+				target_entry->resjunk);
 			materialize_plan->targetlist =
 				gpdb::LAppend(materialize_plan->targetlist, te_new);
 		}
 
-		materialize_plan->lefttree = child_plan;
-		materialize_plan->nMotionNodes = child_plan->nMotionNodes;
+		if (gpdb::ListLength(plan->targetlist) !=
+			gpdb::ListLength(child_plan->targetlist))
+		{
+			// Materialize does not project. If the output columns doesn't
+			// match the child's projected columns, then add a result node in
+			// between so that the correct columns are projected.
+			Result *result = MakeNode(Result);
+			Plan *result_plan = &(result->plan);
+			result_plan->plan_node_id =
+				m_dxl_to_plstmt_context->GetNextPlanId();
+			result_plan->nMotionNodes = child_plan->nMotionNodes;
+			result_plan->lefttree = child_plan;
 
-		child_plan = materialize_plan;
+			result_plan->targetlist = materialize_plan->targetlist;
+			SetParamIds(result_plan);
+
+			materialize_plan->lefttree = result_plan;
+			materialize_plan->nMotionNodes = result_plan->nMotionNodes;
+
+			child_plan = materialize_plan;
+		}
+		else
+		{
+			// Materialize does not project. If the output columns already
+			// matches the child's projected columns, then we're done.
+			materialize_plan->lefttree = child_plan;
+			materialize_plan->nMotionNodes = child_plan->nMotionNodes;
+			child_plan = materialize_plan;
+		}
 	}
 
 	InitializeSpoolingInfo(child_plan, cte_id);

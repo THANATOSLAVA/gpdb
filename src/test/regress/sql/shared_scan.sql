@@ -137,3 +137,26 @@ select case when ten < 5 then ten else ten * 2 end, count(distinct two), count(d
 select gp_inject_fault('inject_many_fds_for_shareinputscan', 'reset', dbid) from gp_segment_configuration where role = 'p' and content = 0;
 
 \! rm -rf /tmp/_gpdb_fault_inject_tmp_dir/
+
+
+-- Test that producers/consumers of shared scan have matching columns
+CREATE TABLE zoit(id text, json_data json);
+INSERT INTO zoit VALUES (12345, '[{"id" : "12345", "extra_col" : "1999-12-31T23:59:59-00:00"}]');
+
+-- view projects "id" and "extra_col"
+CREATE VIEW view_zoit AS SELECT id, ((json_array_elements(json_data) ->> 'extra_col'::text))::date AS extra_col FROM zoit;
+
+-- CTE with multiple auxiliary statements where one (temp) references the other
+-- (view_cte and cte). The shared scans will create materialize nodes which do
+-- not project. In order to ensure the producer/consumer columns match we
+-- should create a matching result node below the materialize.
+EXPLAIN (costs off, verbose)
+WITH view_cte AS (SELECT id FROM view_zoit),
+     cte AS (SELECT id FROM zoit),
+     temp AS (SELECT t1.id AS id FROM view_cte AS t1 FULL JOIN cte AS t2 ON t1.id = t2.id)
+SELECT * FROM temp t1 LEFT JOIN view_cte AS t2 ON t1.id = t2.id;
+
+WITH view_cte AS (SELECT id FROM view_zoit),
+     cte AS (SELECT id FROM zoit),
+     temp AS (SELECT t1.id AS id FROM view_cte AS t1 FULL JOIN cte AS t2 ON t1.id = t2.id)
+SELECT * FROM temp t1 LEFT JOIN view_cte AS t2 ON t1.id = t2.id;
