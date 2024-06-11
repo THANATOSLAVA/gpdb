@@ -7745,6 +7745,19 @@ StartupXLOG(void)
 			!reachedRecoveryTarget)
 			ereport(FATAL,
 					(errmsg("recovery ended before configured recovery target was reached")));
+
+		/*
+		 * GPDB: Also fail if continuous recovery target was not reached
+		 * when gp_pause_on_restore_point_replay has been set - this can
+		 * happen when the value of gp_pause_on_restore_point_replay
+		 * is invalid or a WAL segment file is missing from the archive.
+		 */
+		if (gp_pause_on_restore_point_replay &&
+			strcmp(gp_pause_on_restore_point_replay, "") != 0 &&
+			!reachedContinuousRecoveryTarget)
+			ereport(FATAL,
+					(errmsg("recovery ended before configured restore point pause target \"%s\" was reached",
+						gp_pause_on_restore_point_replay)));
 	}
 	else
 	{

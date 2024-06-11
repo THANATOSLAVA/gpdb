@@ -7,7 +7,8 @@ use warnings;
 
 use PostgresNode;
 use TestLib;
-use Test::More tests => 7;
+use Test::More tests => 8;
+use Time::HiRes qw(usleep);
 
 my $node_primary;
 # Mirror standby
@@ -63,7 +64,7 @@ $node_primary->wait_for_catchup($node_standby, 'replay', $node_primary->lsn('wri
 
 # Create a new standby with restore enabled, based off the original backup
 $node_standby_dr = get_new_node("standby_dr");
-$node_standby_dr->init_from_backup($node_primary, 'my_backup', has_restoring => 1);
+$node_standby_dr->init_from_backup($node_primary, 'my_backup', has_restoring => 1, standby => 0);
 
 # Set recovery_target_timeline to "latest" since it's not the default
 $node_standby_dr->append_conf('recovery.conf', qq(recovery_target_timeline = 'latest'));
@@ -111,7 +112,33 @@ $node_standby_dr->safe_psql('postgres', "SELECT pg_xlog_replay_resume();");
 # become blocked waiting for new WAL on the old timeline
 test_pause_in_recovery('rp_standby', $lsn_standby, 2000);
 
+# Set the value of gp_pause_on_restore_point_replay to a non-existent restore point
+# to show that subsequently resuming WAL replay will result in a FATAL error because
+# WAL replay will stop without the restore point being reached.
+$node_standby_dr->append_conf('postgresql.conf', qq(gp_pause_on_restore_point_replay = 'rp_invalid'));
+
+$node_standby_dr->reload;
+$node_standby_dr->safe_psql('postgres', "SELECT pg_xlog_replay_resume();");
+
+# At this point standby_dr should have failed,
+# wait up to 60 seconds for standby_dr to terminate
+foreach my $i (0..6000)
+{
+	last if ! -f $node_standby_dr->data_dir . '/postmaster.pid';
+	usleep(100_000);
+}
+
+# Check if the standby_dr has indeed been terminated.
+my $stderr;
+my $ret = $node_standby_dr->psql('postgres', 'select 1', stderr => \$stderr);
+isnt($ret, 0, "check if standby_dr is down");
+ok($stderr =~ qr/could not connect to server/, 'standby_dr should be down');
+
+my $logfile = slurp_file($node_standby_dr->logfile());
+ok($logfile =~ qr/FATAL:  recovery ended before configured restore point pause target "rp_invalid" was reached/,
+	'recovery end before target reached is a fatal error');
+
+$node_standby_dr->_update_pid(0);
+
 $node_primary->teardown_node;
 $node_standby->teardown_node;
-$node_standby_dr->teardown_node;
-
