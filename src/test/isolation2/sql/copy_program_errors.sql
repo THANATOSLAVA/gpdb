@@ -129,3 +129,36 @@ WHERE query LIKE '%sleep 9%' AND query NOT LIKE '%pg_stat_activity%' AND state =
 1U:SELECT count_child_pipes(pg_backend_pid(), -1);
 !\retcode rm /tmp/data_load_error_fifo;
 1U:DROP TABLE data_load_error1;
+--
+-- Test copying from program, in the face of data loading errors with even more
+-- data. This is the same as the earlier case, except the writer has more work
+-- to do, even after the constraint violation is encountered. Since this is
+-- something that the server causes, we shouldn't report the child process'
+-- resultant exit (and report the check constraint violation instead).
+!\retcode mkfifo /tmp/data_load_error_fifo;
+1U:CREATE TABLE data_load_error2(i int CHECK (i < 100000));
+1U&:COPY data_load_error2 FROM PROGRAM 'cat /tmp/data_load_error_fifo';
+-- Violate the check constraint by writing to one of the named pipes.
+!\retcode seq 1 200000 > /tmp/data_load_error_fifo;
+1U<:
+-- Child PROGRAM (and any intermediate shell) should be gone
+1U:SELECT get_descendant_process_info(pg_backend_pid());
+-- Pipe fds linking parent backend with PROGRAM (and any intermediate shell) should be gone.
+1U:SELECT count_child_pipes(pg_backend_pid(), -1);
+!\retcode rm /tmp/data_load_error_fifo;
+1U:DROP TABLE data_load_error2;
+--
+-- Test copying from program on segment, in the face of data loading errors with even
+-- more data. We do not have gp_backend_info() in GP6 to help examine child process pipes
+-- and processes on the segments. However, we can check if we are bubbling up errors
+-- correctly from the QEs to the QD.
+!\retcode mkfifo /tmp/data_load_error_fifo0;
+!\retcode mkfifo /tmp/data_load_error_fifo1;
+!\retcode mkfifo /tmp/data_load_error_fifo2;
+1:CREATE TABLE data_load_error3(i int CHECK (i < 100000)) DISTRIBUTED REPLICATED;
+1&:COPY data_load_error3 FROM PROGRAM 'cat /tmp/data_load_error_fifo<SEGID>' ON SEGMENT;
+-- Violate the check constraint by writing to one of the named pipes.
+!\retcode seq 1 200000 > /tmp/data_load_error_fifo0;
+1<:
+1:DROP TABLE data_load_error3;
+!\retcode rm /tmp/data_load_error_fifo*;

@@ -490,5 +490,6 @@ extern char *escape_single_quotes_ascii(const char *src);
 
 /* common/wait_error.c */
 extern char *wait_result_to_str(int exit_status);
+extern bool wait_result_is_signal(int exit_status, int signum);
 
 #endif   /* PG_PORT_H */

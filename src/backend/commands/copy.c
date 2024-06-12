@@ -1247,6 +1247,7 @@ ProcessCopyOptions(CopyState cstate,
 	if (cstate == NULL)
 		cstate = (CopyStateData *) palloc0(sizeof(CopyStateData));
 
+	cstate->is_copy_from = is_from;
 	cstate->escape_off = false;
 	cstate->delim_off = false;
 	cstate->file_encoding = -1;
@@ -8048,6 +8049,15 @@ close_program_pipes(CopyState cstate)
 	}
 	else
 	{
+		/*
+		 * If we ended a COPY FROM PROGRAM before reaching EOF, then it's
+		 * expectable for the called program to fail with SIGPIPE, and we
+		 * should not report that as an error.  Otherwise, SIGPIPE indicates a
+		 * problem.
+		 */
+		if (cstate->is_copy_from && !cstate->fe_eof &&
+			wait_result_is_signal(ret, SIGPIPE))
+			return;
 		ereport(ERROR,
 				(errcode(ERRCODE_EXTERNAL_ROUTINE_EXCEPTION),
 				 errmsg("%s", wait_result_to_str(ret)),

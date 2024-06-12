@@ -248,3 +248,85 @@ CONTEXT:  COPY data_load_error1, line 100000: "100000"
 (exited with code 0)
 1U:DROP TABLE data_load_error1;
 DROP
+--
+-- Test copying from program, in the face of data loading errors with even more
+-- data. This is the same as the earlier case, except the writer has more work
+-- to do, even after the constraint violation is encountered. Since this is
+-- something that the server causes, we shouldn't report the child process'
+-- resultant exit (and report the check constraint violation instead).
+!\retcode mkfifo /tmp/data_load_error_fifo;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+1U:CREATE TABLE data_load_error2(i int CHECK (i < 100000));
+CREATE
+1U&:COPY data_load_error2 FROM PROGRAM 'cat /tmp/data_load_error_fifo';  <waiting ...>
+-- Violate the check constraint by writing to one of the named pipes.
+!\retcode seq 1 200000 > /tmp/data_load_error_fifo;
+-- start_ignore
+
+-- end_ignore
+(exited with code 141)
+1U<:  <... completed>
+ERROR:  new row for relation "data_load_error2" violates check constraint "data_load_error2_i_check"
+DETAIL:  Failing row contains (100000).
+CONTEXT:  COPY data_load_error2, line 100000: "100000"
+-- Child PROGRAM (and any intermediate shell) should be gone
+1U:SELECT get_descendant_process_info(pg_backend_pid());
+ get_descendant_process_info 
+-----------------------------
+(0 rows)
+-- Pipe fds linking parent backend with PROGRAM (and any intermediate shell) should be gone.
+1U:SELECT count_child_pipes(pg_backend_pid(), -1);
+ count_child_pipes 
+-------------------
+ 5                 
+(1 row)
+!\retcode rm /tmp/data_load_error_fifo;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+1U:DROP TABLE data_load_error2;
+DROP
+--
+-- Test copying from program on segment, in the face of data loading errors with even
+-- more data. We do not have gp_backend_info() in GP6 to help examine child process pipes
+-- and processes on the segments. However, we can check if we are bubbling up errors
+-- correctly from the QEs to the QD.
+!\retcode mkfifo /tmp/data_load_error_fifo0;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+!\retcode mkfifo /tmp/data_load_error_fifo1;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+!\retcode mkfifo /tmp/data_load_error_fifo2;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+1:CREATE TABLE data_load_error3(i int CHECK (i < 100000)) DISTRIBUTED REPLICATED;
+CREATE
+1&:COPY data_load_error3 FROM PROGRAM 'cat /tmp/data_load_error_fifo<SEGID>' ON SEGMENT;  <waiting ...>
+-- Violate the check constraint by writing to one of the named pipes.
+!\retcode seq 1 200000 > /tmp/data_load_error_fifo0;
+-- start_ignore
+
+-- end_ignore
+(exited with code 141)
+1<:  <... completed>
+ERROR:  new row for relation "data_load_error3" violates check constraint "data_load_error3_i_check"  (seg0 127.0.0.1:6002 pid=82850)
+DETAIL:  Failing row contains (100000).
+CONTEXT:  COPY data_load_error3, line 100000: "100000"
+1:DROP TABLE data_load_error3;
+DROP
+!\retcode rm /tmp/data_load_error_fifo*;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)

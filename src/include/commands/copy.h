@@ -258,6 +258,8 @@ typedef struct CopyStateData
 
 	bool		delim_off;		/* delimiter is set to OFF? */
 
+	bool		is_copy_from;	/* COPY TO, or COPY FROM? */
+
 /* end Greenplum Database specific variables */
 } CopyStateData;
 
