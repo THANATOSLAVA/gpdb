@@ -177,7 +177,7 @@ OPTIONS
 --max_connections=<number> | -m <number>
 
  Sets the maximum number of client connections allowed to the master. 
- The default is 25.
+ The default is 250.
 
 
 -O output_configuration_file
