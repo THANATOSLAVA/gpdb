@@ -434,11 +434,11 @@ get_db_infos(ClusterInfo *cluster)
 /*
  * get_rel_infos()
  *
- * gets the relinfos for all the user tables of the database referred
- * by "db".
+ * gets the relinfos for all the user tables and indexes of the database
+ * referred to by "dbinfo".
  *
- * NOTE: we assume that relations/entities with oids greater than
- * FirstNormalObjectId belongs to the user
+ * Note: the resulting RelInfo array is assumed to be sorted by OID.
+ * This allows later processing to match up old and new databases efficiently.
  */
 static void
 get_rel_infos(ClusterInfo *cluster, DbInfo *dbinfo)
@@ -487,70 +487,83 @@ get_rel_infos(ClusterInfo *cluster, DbInfo *dbinfo)
 	int			i_relkind = -1;
 	Oid tablespace_oid;
 
+	query[0] = '\0';			/* initialize query string to empty */
+
 	/*
+	 * Create a CTE that collects OIDs of regular user tables, including
+	 * matviews and sequences, but excluding toast tables and indexes.  We
+	 * assume that relations with OIDs >= FirstNormalObjectId belong to the
+	 * user.  (That's probably redundant with the namespace-name exclusions,
+	 * but let's be safe.)
+	 *
 	 * pg_largeobject contains user data that does not appear in pg_dump
-	 * --schema-only output, so we have to copy that system table heap and
-	 * index.  We could grab the pg_largeobject oids from template1, but it is
-	 * easy to treat it as a normal table. Order by oid so we can join old/new
-	 * structures efficiently.
+	 * output, so we have to copy that system table.  It's easiest to do that
+	 * by treating it as a user table.
 	 */
 
-	snprintf(query, sizeof(query),
-			 "CREATE TEMPORARY TABLE info_rels (reloid, indtable, toastheap) AS "
-			 "SELECT c.oid, i.indrelid, 0::oid "
-			 "FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n "
-			 "	   ON c.relnamespace = n.oid "
-			 "LEFT OUTER JOIN pg_catalog.pg_index i "
-			 "	   ON c.oid = i.indexrelid "
-			 "WHERE relkind IN ('r', 'o', 'b', 'i'%s%s) AND "
-	/*
-	 * pg_dump only dumps valid indexes;  testing indisready is necessary in
-	 * 9.2, and harmless in earlier/later versions.
-	 */
-			 " i.indisvalid IS DISTINCT FROM false AND "
-			 " i.indisready IS DISTINCT FROM false AND "
+	snprintf(query + strlen(query), sizeof(query) - strlen(query),
+			 "WITH regular_heap (reloid, indtable, toastheap) AS ( "
+			 "  SELECT c.oid, 0::oid, 0::oid "
+			 "  FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n "
+			 "         ON c.relnamespace = n.oid "
+			 "  WHERE relkind IN (" CppAsString2(RELKIND_RELATION) ","
+			 CppAsString2(RELKIND_AOSEGMENTS) ", "
+			 CppAsString2(RELKIND_AOBLOCKDIR) ", "
+			 CppAsString2(RELKIND_AOVISIMAP) " "
+			 "%s%s%s) AND "
 			 " relname NOT IN ('__gp_localid', '__gp_masterid', "
-			"'__gp_log_segment_ext', '__gp_log_master_ext', 'gp_disk_free') AND"
+			 "'__gp_log_segment_ext', '__gp_log_master_ext', 'gp_disk_free') AND"
 	/* exclude possible orphaned temp tables */
 			 "  ((n.nspname !~ '^pg_temp_' AND "
 			 "    n.nspname !~ '^pg_toast_temp_' AND "
-	/* skip pg_toast because toast index have relkind == 'i', not 't' */
 			 "    n.nspname NOT IN ('pg_catalog', 'information_schema', "
-			 "						'binary_upgrade', 'pg_toast') AND "
-			 "    n.nspname NOT IN ('gp_toolkit', 'pg_bitmapindex') AND "
-			 "	  c.oid >= %u) "
+			 "						'binary_upgrade', 'pg_toast', 'gp_toolkit', 'pg_bitmapindex') AND "
+			 "	  c.oid >= %u::pg_catalog.oid) "
 			 "  OR (n.nspname = 'pg_catalog' AND "
-	"    relname IN ('pg_largeobject', 'pg_largeobject_loid_pn_index'%s, "
-	"                'gp_fastsequence', 'gp_fastsequence_objid_objmod_index') ));",
+			 "  relname IN ('pg_largeobject', 'pg_largeobject_loid_pn_index'%s, "
+			 " 'gp_fastsequence', 'gp_fastsequence_objid_objmod_index') ))),",
 	/* Greenplum 5X use 'm' as aovisimap which is now matview in 6X and above. */
 			 (GET_MAJOR_VERSION(cluster->major_version) == 803) ?
 			 ", 'm'" : ", 'M'",
 	/* see the comment at the top of old_8_3_create_sequence_script() */
 			 (GET_MAJOR_VERSION(old_cluster.major_version) == 803) ?
 			 "" : ", 'S'",
+	/* Include matviews if dumping from 6X and above */
+			 (GET_MAJOR_VERSION(cluster->major_version) > 803) ?
+			 ", 'm'" : "",
 			 FirstNormalObjectId,
 	/* does pg_largeobject_metadata need to be migrated? */
 			 (GET_MAJOR_VERSION(old_cluster.major_version) <= 804) ?
-	"" : ", 'pg_largeobject_metadata', 'pg_largeobject_metadata_oid_index'");
-
-	PQclear(executeQueryOrDie(conn, "%s", query));
+			 "" : ", 'pg_largeobject_metadata', 'pg_largeobject_metadata_oid_index'");
 
 	/*
-	 * Get TOAST tables and indexes;  we have to gather the TOAST tables in
-	 * later steps because we can't schema-qualify TOAST tables.
+	 * Add a CTE that collects OIDs of toast tables belonging to the tables
+	 * selected by the regular_heap CTE.  (We have to do this separately
+	 * because the namespace-name rules above don't work for toast tables.)
 	 */
-	PQclear(executeQueryOrDie(conn,
-							  "INSERT INTO info_rels "
-							  "SELECT reltoastrelid, 0::oid, c.oid "
-							  "FROM info_rels i JOIN pg_catalog.pg_class c "
-							  "		ON i.reloid = c.oid "
-						  "		AND c.reltoastrelid != %u", InvalidOid));
-	PQclear(executeQueryOrDie(conn,
-							  "INSERT INTO info_rels "
-							  "SELECT indexrelid, ind.indrelid, 0::oid "
-							  "FROM info_rels i JOIN pg_catalog.pg_index ind "
-							  "     ON ind.indrelid = i.reloid "
-							  "WHERE indisvalid AND i.toastheap != %u", InvalidOid));
+	snprintf(query + strlen(query), sizeof(query) - strlen(query),
+			 "  toast_heap (reloid, indtable, toastheap) AS ( "
+			 "  SELECT c.reltoastrelid, 0::oid, c.oid "
+			 "  FROM regular_heap JOIN pg_catalog.pg_class c "
+			 "      ON regular_heap.reloid = c.oid "
+			 "  WHERE c.reltoastrelid != 0 AND c.relstorage <> 'c'), ");
+
+	/*
+	 * Add a CTE that collects OIDs of all valid indexes on the previously
+	 * selected tables.  We can ignore invalid indexes since pg_dump does.
+	 * Testing indisready is necessary in 9.2, and harmless in earlier/later
+	 * versions.
+	 */
+
+	snprintf(query + strlen(query), sizeof(query) - strlen(query),
+			 "  all_index (reloid, indtable, toastheap) AS ( "
+			 "  SELECT indexrelid, indrelid, 0::oid "
+			 "  FROM pg_catalog.pg_index "
+			 "  WHERE indisvalid AND indisready "
+			 "    AND indrelid IN "
+			 "        (SELECT reloid FROM regular_heap "
+			 "         UNION ALL "
+			 "         SELECT reloid FROM toast_heap)), ");
 
 	/*
 	 * Resolve the edge case where an aoblkdir and its index exists, but the AO
@@ -563,33 +576,42 @@ get_rel_infos(ClusterInfo *cluster, DbInfo *dbinfo)
 	 * the new cluster. Filtering them out here also prevents their relfilenodes
 	 * from being transfered.
 	 */
-	PQclear(executeQueryOrDie(conn,
-				"DELETE FROM info_rels WHERE reloid IN ("
-				"SELECT c.oid "
-				"FROM pg_class c "
-				"JOIN pg_appendonly a ON c.oid IN (a.blkdirrelid, a.blkdiridxid) "
-				"LEFT JOIN pg_index i ON i.indrelid = a.relid "
-				"WHERE i.indexrelid IS NULL);"));
+	snprintf(query + strlen(query), sizeof(query) - strlen(query),
+			 "  ao_noidx_blkdirs as (SELECT c.oid "
+			 "  FROM pg_class c "
+			 "  JOIN pg_appendonly a ON c.oid IN (a.blkdirrelid, a.blkdiridxid) "
+			 "  LEFT JOIN pg_index i ON i.indrelid = a.relid "
+			 "  WHERE i.indexrelid IS NULL) ");
 
-	snprintf(query, sizeof(query),
-			 "SELECT i.*, n.nspname, c.relname, "
+	/*
+	 * And now we can write the query that retrieves the data we want for each
+	 * heap and index relation.  Make sure result is sorted by OID.
+	 */
+	snprintf(query + strlen(query), sizeof(query) - strlen(query),
+			 "SELECT all_rels.*, n.nspname, c.relname, "
 			 "  c.relstorage, c.relkind, "
-			 "	c.relfilenode, c.reltablespace, %s "
-			 "FROM info_rels i JOIN pg_catalog.pg_class c "
-			 "		ON i.reloid = c.oid "
+			 "  c.relfilenode, c.reltablespace, "
+			 "  %s "
+			 "FROM (SELECT * FROM regular_heap "
+			 "      UNION ALL "
+			 "      SELECT * FROM toast_heap "
+			 "      UNION ALL "
+			 "      SELECT * FROM all_index) all_rels "
+			 "  JOIN pg_catalog.pg_class c "
+			 "      ON all_rels.reloid = c.oid "
 			 "  JOIN pg_catalog.pg_namespace n "
-			 "	   ON c.relnamespace = n.oid "
+			 "     ON c.relnamespace = n.oid "
 			 "  LEFT OUTER JOIN pg_catalog.pg_tablespace t "
-			 "	   ON c.reltablespace = t.oid "
-	/* we preserve pg_class.oid so we sort by it to match old/new */
+			 "     ON c.reltablespace = t.oid "
+			 "WHERE NOT EXISTS (SELECT 1 FROM ao_noidx_blkdirs WHERE all_rels.reloid = ao_noidx_blkdirs.oid)"
 			 "ORDER BY 1;",
+
 	/*
 	 * 9.2 removed the spclocation column in upstream postgres, in GPDB it was
 	 * removed in 6.0.0 during the 8.4 merge
 	 */
-		(GET_MAJOR_VERSION(cluster->major_version) == 803) ?
+			 (GET_MAJOR_VERSION(cluster->major_version) == 803) ?
 			 "t.spclocation" : "pg_catalog.pg_tablespace_location(t.oid) AS spclocation");
-
 
 	res = executeQueryOrDie(conn, "%s", query);
 
