@@ -4369,6 +4369,9 @@ l2:
 	bms_free(key_attrs);
 	bms_free(id_attrs);
 
+	if (RelationNeedsWAL(relation))
+		wait_to_avoid_large_repl_lag();
+
 	return HeapTupleMayBeUpdated;
 }
 
