@@ -54,7 +54,21 @@ function move_postgres_for_fdw() {
 }
 
 function install_packages {
-    yum install -y lsof
+    case "$TEST_OS" in
+    centos)
+      yum install -y lsof
+      ;;
+    ubuntu)
+      apt-get update
+      apt-get install -y lsof
+      ;;
+    esac
+
+    # Link to /usr/bin/lsof as plpython functions relying on lsof might not have
+    # /usr/sbin in their path on certain platforms.
+    if [ -f /usr/sbin/lsof ]; then
+        ln -sf /usr/sbin/lsof /usr/bin/lsof
+    fi
 }
 
 function _main() {
