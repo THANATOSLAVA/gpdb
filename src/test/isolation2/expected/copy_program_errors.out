@@ -262,12 +262,17 @@ DROP
 1U:CREATE TABLE data_load_error2(i int CHECK (i < 100000));
 CREATE
 1U&:COPY data_load_error2 FROM PROGRAM 'cat /tmp/data_load_error_fifo';  <waiting ...>
+-- Use an ignore matcher, as depending on who wins the race (SIGPIPE
+-- being delivered to seq or seq's write() returning with EPIPE), the exit
+-- code can vary.
+-- start_matchignore
+-- m/\(exited with code 1\d*\)/
+-- end_matchignore
 -- Violate the check constraint by writing to one of the named pipes.
 !\retcode seq 1 200000 > /tmp/data_load_error_fifo;
 -- start_ignore
 
 -- end_ignore
-(exited with code 141)
 1U<:  <... completed>
 ERROR:  new row for relation "data_load_error2" violates check constraint "data_load_error2_i_check"
 DETAIL:  Failing row contains (100000).
@@ -318,7 +323,6 @@ CREATE
 -- start_ignore
 
 -- end_ignore
-(exited with code 141)
 1<:  <... completed>
 ERROR:  new row for relation "data_load_error3" violates check constraint "data_load_error3_i_check"  (seg0 127.0.0.1:6002 pid=82850)
 DETAIL:  Failing row contains (100000).

@@ -138,6 +138,12 @@ WHERE query LIKE '%sleep 9%' AND query NOT LIKE '%pg_stat_activity%' AND state =
 !\retcode mkfifo /tmp/data_load_error_fifo;
 1U:CREATE TABLE data_load_error2(i int CHECK (i < 100000));
 1U&:COPY data_load_error2 FROM PROGRAM 'cat /tmp/data_load_error_fifo';
+-- Use an ignore matcher, as depending on who wins the race (SIGPIPE
+-- being delivered to seq or seq's write() returning with EPIPE), the exit
+-- code can vary.
+-- start_matchignore
+-- m/\(exited with code 1\d*\)/
+-- end_matchignore
 -- Violate the check constraint by writing to one of the named pipes.
 !\retcode seq 1 200000 > /tmp/data_load_error_fifo;
 1U<:
