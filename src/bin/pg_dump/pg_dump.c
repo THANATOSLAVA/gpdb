@@ -1619,6 +1619,9 @@ selectDumpableType(TypeInfo *tyinfo)
 static void
 selectDumpableFunction(FuncInfo *finfo)
 {
+	if (checkExtensionMembership(&finfo->dobj))
+		return;					/* extension membership overrides all else */
+
 	/*
 	 * If specific functions are being dumped, dump just those functions; else, dump
 	 * according to the parent namespace's dump flag if parent namespace is not null;
@@ -1640,6 +1643,9 @@ selectDumpableFunction(FuncInfo *finfo)
 static void
 selectDumpableAggregate(AggInfo *agginfo)
 {
+	if (checkExtensionMembership(&agginfo->aggfn.dobj))
+		return;					/* extension membership overrides all else */
+
 	/*
 	 * If specific aggregates are being dumped, dump just those aggregates; else, dump
 	 * according to the parent namespace's dump flag if parent namespace is not null;
