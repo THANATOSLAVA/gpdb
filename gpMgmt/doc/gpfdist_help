@@ -9,7 +9,8 @@ SYNOPSIS
 
 gpfdist [-d <directory>] [-p <http_port>] [-l <log_file>] [-t <timeout>] 
 [-S] [-w <time>] [-v | -V] [-m <max_length>] [--ssl <certificate_path>]
-[-k <seconds>] [--compress] [--multi_thread <number_of_threads>]
+[--ssl_min_protocol_version <ssl_version>] [-k <seconds>] [--compress]
+[--multi_thread <number_of_threads>]
 
 gpfdist [-? | --help] | --version
 
@@ -146,6 +147,10 @@ OPTIONS
 
  The root directory (/) cannot be specified as certificate_path. 
 
+ --ssl_min_protocol_version <ssl_version>
+
+ Control the minimum SSL/TLS protocol version that gpfdist permits.
+ Valid values for this option are TLSv1.2 or TLSv1.3. Default is TLSv1.2.
 
 --compress
 
