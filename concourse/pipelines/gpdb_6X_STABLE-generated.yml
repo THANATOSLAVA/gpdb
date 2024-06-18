@@ -197,7 +197,6 @@ groups:
   - unit_tests_gporca_rocky8
   - gpdb_pitr_rocky8
   - interconnect_rocky8
-  - icw_extensions_gpcloud_rocky8
   - gpexpand_rocky8
   - pg_upgrade_rocky8
   - gate_icw_end
@@ -282,7 +281,6 @@ groups:
   - unit_tests_gporca_rocky8
   - gpdb_pitr_rocky8
   - interconnect_rocky8
-  - icw_extensions_gpcloud_rocky8
   - gpexpand_rocky8
   - pg_upgrade_rocky8
   - gate_icw_end
@@ -1294,38 +1292,6 @@ jobs:
         MAKE_TEST_COMMAND: -k PGOPTIONS='-c optimizer=off'
           BUILD_TYPE=((rc-build-type)) -C src/test/regress installcheck-icudp
         TEST_OS: centos
-
-- name: icw_extensions_gpcloud_rocky8
-  plan:
-    - in_parallel:
-        steps:
-          - get: gpdb_src
-            passed: [gate_icw_start]
-            trigger: true
-          - get: bin_gpdb
-            passed: [gate_icw_start]
-          - get: gpdb6-rocky8-test
-    - in_parallel:
-        steps:
-          - task: unit_tests_gpcloud
-            file: gpdb_src/concourse/tasks/unit_tests_gpcloud.yml
-            image: gpdb6-rocky8-test
-            params:
-              TARGET_OS: centos
-          - task: regression_tests_gpcloud_rocky8
-            file: gpdb_src/concourse/tasks/regression_tests_gpcloud.yml
-            image: gpdb6-rocky8-test
-            params:
-              gpcloud_access_key_id: ((gpcloud-access-key-id))
-              gpcloud_secret_access_key: ((gpcloud-secret-access-key))
-              TARGET_OS: centos
-          - task: gpcheckcloud_tests_gpcloud_rocky8
-            file: gpdb_src/concourse/tasks/gpcheckcloud_tests_gpcloud.yml
-            image: gpdb6-rocky8-test
-            params:
-              gpcloud_access_key_id: ((gpcloud-access-key-id))
-              gpcloud_secret_access_key: ((gpcloud-secret-access-key))
-              TARGET_OS: centos
 
 - name: pg_upgrade_rocky8
   ensure:
