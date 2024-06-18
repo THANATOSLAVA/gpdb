@@ -686,6 +686,8 @@ OidFollowsNextOid(Oid id)
 {
 	int32		diff;
 
+	Assert(LWLockHeldByMe(OidGenLock));
+
 	diff = (int32) (id - ShmemVariableCache->nextOid);
 	return (diff > 0);
 }

@@ -150,6 +150,11 @@ should_acquire_and_release_oid_gen_lock()
 	expect_value(LWLockAcquire, mode, LW_EXCLUSIVE);
 	will_be_called(LWLockAcquire);
 
+#ifdef USE_ASSERT_CHECKING
+	expect_value(LWLockHeldByMe, l, OidGenLock);
+	will_return(LWLockHeldByMe, true);
+#endif
+
 	expect_value(LWLockRelease, l, OidGenLock);
 	will_be_called(LWLockRelease);
 }

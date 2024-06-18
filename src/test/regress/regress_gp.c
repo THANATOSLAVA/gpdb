@@ -2126,7 +2126,13 @@ PG_FUNCTION_INFO_V1(gp_get_next_oid);
 Datum
 gp_get_next_oid(PG_FUNCTION_ARGS)
 {
-	PG_RETURN_OID(ShmemVariableCache->nextOid);
+	Oid result;
+
+	LWLockAcquire(OidGenLock, LW_SHARED);
+	result = ShmemVariableCache->nextOid;
+	LWLockRelease(OidGenLock);
+
+	PG_RETURN_OID(result);
 }
 
 /*

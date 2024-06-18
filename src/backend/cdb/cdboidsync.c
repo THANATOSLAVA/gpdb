@@ -95,12 +95,8 @@ get_max_oid_from_segDBs(void)
 Datum
 pg_highest_oid(PG_FUNCTION_ARGS __attribute__((unused)))
 {
-	Oid			result;
+	Oid			result = InvalidOid; /* for compiler warning */
 	Oid			max_from_segdbs;
-
-	LWLockAcquire(OidGenLock, LW_SHARED);
-	result = ShmemVariableCache->nextOid;
-	LWLockRelease(OidGenLock);
 
 	if (Gp_role == GP_ROLE_DISPATCH)
 	{
@@ -112,8 +108,18 @@ pg_highest_oid(PG_FUNCTION_ARGS __attribute__((unused)))
 		 * because the primaries can be in a wide range of Oids... but this is
 		 * good enough for the majority of production clusters.
 		 */
+		LWLockAcquire(OidGenLock, LW_SHARED);
 		if (OidFollowsNextOid(max_from_segdbs))
 			result = max_from_segdbs;
+		else
+			result = ShmemVariableCache->nextOid;
+		LWLockRelease(OidGenLock);
+	}
+	else
+	{
+		LWLockAcquire(OidGenLock, LW_SHARED);
+		result = ShmemVariableCache->nextOid;
+		LWLockRelease(OidGenLock);
 	}
 
 	PG_RETURN_OID(result);
