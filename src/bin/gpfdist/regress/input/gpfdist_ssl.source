@@ -84,7 +84,7 @@ SELECT * FROM tbl_on_heap ORDER BY s1;
 -- test tls1.2
 CREATE EXTERNAL WEB TABLE curl_with_tls12 (x text)
 execute E'
-curl --help | grep tls-max >/dev/null 2>&1;ret=$?;if [ $ret -eq 0 ];then max_tls="--tls-max 1.2";fi;
+curl --help tls | grep tls-max >/dev/null 2>&1;ret=$?;if [ $ret -eq 0 ];then max_tls="--tls-max 1.2";fi;
 curl -H "X-GP-PROTO: 1" https://127.0.0.1:7070/gpfdist_ssl/tbl2.tbl -vk --cert @abs_srcdir@/data/gpfdist_ssl/certs_matching/client.crt --key @abs_srcdir@/data/gpfdist_ssl/certs_matching/client.key --tlsv1.2 $max_tls >/dev/null 2>&1;ret=$?;
 if [ $ret -eq 0 ];then
     echo "success";
