@@ -109,7 +109,9 @@ begin /* in func */
 end; /* in func */
 $$ language plpgsql;
 
+/* check at most 'iterations' times in 1 second interval */
 CREATE OR REPLACE FUNCTION is_query_waiting_for_syncrep(iterations int, check_query text) RETURNS bool AS $$
+    import time
     for i in range(iterations):
         results = plpy.execute("SELECT * FROM\
                                 (SELECT gp_execution_segment() AS gp_segment_id, query, waiting_reason\
@@ -117,6 +119,7 @@ CREATE OR REPLACE FUNCTION is_query_waiting_for_syncrep(iterations int, check_qu
                                 WHERE gp_segment_id = 1 AND\
                                 query = '%s' AND\
                                 waiting_reason = 'replication'" % check_query )
+        time.sleep(1)
         if results:
             return True
     return False
