@@ -159,6 +159,15 @@ PostgreSQL documentation
       </listitem>
      </varlistentry>
 
+      <varlistentry>
+        <term><option>--last-valid-wal=<replaceable>timeline</replaceable></option></term>
+        <listitem>
+        <para>
+        Output last valid wal segment for given timeline.
+        </para>
+        </listitem>
+      </varlistentry>
+
      <varlistentry>
        <term><option>-V</></term>
        <term><option>--version</></term>
