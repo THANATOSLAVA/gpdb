@@ -7,7 +7,7 @@ resource_types:
   type: registry-image
   source:
     repository: teliaoss/github-pr-resource
-    tag: v0.21.0
+    tag: v0.23.0
 - name: gcs
   type: registry-image
   source:
@@ -53,20 +53,27 @@ jobs:
     - get: gpdb_pr
       trigger: true
       version: every
+      params:
+        submodules: true
+        fetch_tags: true
     - get: postgres_for_fdw
       params:
         unpack: true
     - get: gpdb6-rocky8-build
     - get: gpdb6-rocky8-test
 
-  - put: gpdb_pr
+  - put: report_pr_pending
+    resource: gpdb_pr
     params:
       base_context: compile_and_test_gpdb
       path: gpdb_pr
       status: pending
+    get_params:
+      skip_download: true
   - # "do" the remaining steps with these hooks:
     on_failure:
-      put: gpdb_pr
+      put: report_pr_failure
+      resource: gpdb_pr
       params:
         base_context: compile_and_test_gpdb
         path: gpdb_pr
@@ -79,26 +86,15 @@ jobs:
         path: gpdb_pr
         status: success
     do:
-    - task: init gpdb_src  # Fetch tags and submodules, because the PR resource doesn't.
-      image: gpdb6-rocky8-build
-      config:
-        platform: linux
-        run:
-          path: bash
-          args:
-          - -c
-          - |
-            git clone gpdb_pr gpdb_src &&
-            cd gpdb_src &&
-            git fetch https://github.com/greenplum-db/gpdb.git --tags &&
-            git submodule update --init --recursive
-        inputs: [{ name: gpdb_pr }]
-        outputs: [{ name: gpdb_src }]
     - task: check_format
-      file: gpdb_src/concourse/tasks/check_format.yml
+      file: gpdb_pr/concourse/tasks/check_format.yml
+      input_mapping:
+        gpdb_src: gpdb_pr
     - task: compile_gpdb_rocky8
       file: gpdb_pr/concourse/tasks/compile_gpdb.yml
       image: gpdb6-rocky8-build
+      input_mapping:
+        gpdb_src: gpdb_pr
       params:
         CONFIGURE_FLAGS: "--enable-cassert --enable-debug-extensions"
         BLD_TARGETS: "clients loaders"
@@ -145,20 +141,27 @@ jobs:
     - get: gpdb_pr
       trigger: true
       version: every
+      params:
+        submodules: true
+        fetch_tags: true
     - get: postgres_for_fdw
       params:
         unpack: true
     - get: gpdb6-rocky8-build
     - get: gpdb6-rocky8-test
 
-  - put: gpdb_pr
+  - put: report_pr_pending
+    resource: gpdb_pr
     params:
       base_context: compile_and_test_gpdb_without_assert
       path: gpdb_pr
       status: pending
+    get_params:
+      skip_download: true
   - # "do" the remaining steps with these hooks:
     on_failure:
-      put: gpdb_pr
+      put: report_pr_failure
+      resource: gpdb_pr
       params:
         base_context: compile_and_test_gpdb_without_assert
         path: gpdb_pr
@@ -171,24 +174,11 @@ jobs:
         path: gpdb_pr
         status: success
     do:
-    - task: init gpdb_src  # Fetch tags and submodules, because the PR resource doesn't.
-      image: gpdb6-rocky8-build
-      config:
-        platform: linux
-        run:
-          path: bash
-          args:
-          - -c
-          - |
-            git clone gpdb_pr gpdb_src &&
-            cd gpdb_src &&
-            git fetch https://github.com/greenplum-db/gpdb.git --tags &&
-            git submodule update --init --recursive
-        inputs: [{ name: gpdb_pr }]
-        outputs: [{ name: gpdb_src }]
     - task: compile_gpdb_rocky8
       file: gpdb_pr/concourse/tasks/compile_gpdb.yml
       image: gpdb6-rocky8-build
+      input_mapping:
+        gpdb_src: gpdb_pr
       params:
         CONFIGURE_FLAGS: "--disable-cassert --enable-debug-extensions"
         BLD_TARGETS: "clients loaders"
