@@ -498,11 +498,11 @@ resources:
     versioned_file: gpdb-package-testing/rpm_gpdb_rocky9/gpdb6/greenplum-db-6-rhel9-x86_64.rpm
 {% else %}
 - name: previous_gpdb
-  type: pivnet
+  type: gcs
   source:
-    api_token: ((pivotal-gpdb-pivnet-api-token))
-    product_slug: pivotal-gpdb
-    product_version: ((pivotal-gpdb-pivnet-product-version))
+    bucket: pivotal-gpdb-concourse-resources-prod
+    json_key: ((concourse-gcs-resources-service-account-key))
+    regexp: server/released/gpdb6/greenplum-db-(((binswap-test-gpdb-version)))-[[ dist ]]-x86_64.rpm
 {% endif %}
 
 {% if os_type != compile_platform  %}

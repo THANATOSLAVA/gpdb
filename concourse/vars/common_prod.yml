@@ -54,4 +54,4 @@ remote_win_port_build: 22
 remote_win_user_test: buildbot
 remote_win_port_test: 22
 test-binary-swap: true
-pivotal-gpdb-pivnet-product-version: ^6\.20\.0$
+binswap-test-gpdb-version: 6.20.0
