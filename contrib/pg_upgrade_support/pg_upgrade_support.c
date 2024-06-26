@@ -85,6 +85,7 @@ PG_FUNCTION_INFO_V1(view_has_removed_functions);
 PG_FUNCTION_INFO_V1(view_has_removed_types);
 PG_FUNCTION_INFO_V1(view_has_changed_function_signatures);
 PG_FUNCTION_INFO_V1(view_has_removed_columns);
+PG_FUNCTION_INFO_V1(view_has_removed_tables);
 
 static bool check_node_anyarray_walker(Node *node, void *context);
 static bool check_node_unknown_walker(Node *node, void *context);
@@ -93,6 +94,7 @@ static bool check_node_removed_functions_walker(Node *node, void *context);
 static bool check_node_removed_types_walker(Node *node, void *context);
 static bool check_node_changed_function_signatures_walker(Node *node, void *context);
 static bool check_node_removed_columns_walker(Node *node, RemovedColumnsWalkerContext *context);
+static bool check_node_removed_tables_walker(Node *node, void *context);
 
 Datum
 set_next_pg_type_oid(PG_FUNCTION_ARGS)
@@ -1043,4 +1045,67 @@ check_node_removed_columns_walker(Node *node, RemovedColumnsWalkerContext *conte
 	 * subqueries (such as CTEs and sublinks)
 	 */
 	return expression_tree_walker(node, check_node_removed_columns_walker, context);
+}
+
+Datum
+view_has_removed_tables(PG_FUNCTION_ARGS)
+{
+	Oid		  view_oid = PG_GETARG_OID(0);
+	Relation  rel = try_relation_open(view_oid, AccessShareLock, false);
+	Query	 *viewquery;
+	bool	  found;
+
+	if (!RelationIsValid(rel))
+		elog(ERROR, "Could not open relation file for relation oid %u", view_oid);
+
+	if(rel->rd_rel->relkind == RELKIND_VIEW)
+	{
+		viewquery = get_view_query(rel);
+		found = check_node_removed_tables_walker((Node *) viewquery, NULL);
+	}
+	else
+		found = false;
+
+	relation_close(rel, AccessShareLock);
+
+	PG_RETURN_BOOL(found);
+}
+
+/* Checks for removed tables, views, and materialized views */
+static bool
+check_node_removed_tables_walker(Node *node, void *context)
+{
+	Assert(context == NULL);
+
+	if (node == NULL)
+		return false;
+
+	if (IsA(node, RangeTblEntry))
+	{
+		RangeTblEntry *rte = (RangeTblEntry *) node;
+		Oid rel_oid = rte->relid;
+		if (rel_oid ==  5010 || // pg_catalog.pg_partition
+			rel_oid ==  5011 || // pg_catalog.pg_partition_rule
+			rel_oid ==  9903 || // pg_catalog.pg_partition_encoding
+			rel_oid == 11782 || // pg_catalog.pg_partitions
+			rel_oid == 11786 || // pg_catalog.pg_partition_columns
+			rel_oid == 11789 || // pg_catalog.pg_partition_templates
+			rel_oid == 11796 || // pg_catalog.pg_stat_partition_operations
+			rel_oid == 12365 || // gp_toolkit.__gp_user_data_tables
+			rel_oid == 12474 )  // gp_toolkit.gp_size_of_partition_and_indexes_disk
+			return true;
+
+		return false;
+	}
+
+	else if(IsA(node, Query))
+	{
+		/* Recurse into (sub)queries to look for removed tables. */
+		return query_tree_walker((Query *) node,
+								 check_node_removed_tables_walker,
+								 NULL,
+								 QTW_EXAMINE_RTES);
+	}
+
+	return expression_tree_walker(node, check_node_removed_tables_walker, context);
 }
