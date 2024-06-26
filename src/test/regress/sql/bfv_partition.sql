@@ -1772,12 +1772,43 @@ SELECT COUNT(*) FROM (
 ) tf, t_multilist
 WHERE t_multilist.b1 = tf.b1 AND t_multilist.b2 = tf.b2;
 
--- Cleanup
+-- Test for complex partition Cleanup
+create table part_table
+(
+    ts                 timestamp with time zone not null,
+    log_e               bigint,
+    log_s               text,
+    log_n              bigint,
+    user_log        text
+)
+    with (appendonly = true, orientation = column, compresstype = zstd, checksum = false, compresslevel = 3)
+    distributed randomly
+    partition by range (ts)
+        subpartition by range (log_s)
+            subpartition template (default subpartition other, subpartition "10005" start ('10005'::text) end ('10006'::text), subpartition "10006" start ('10006'::text) end ('10007'::text))
+        subpartition by list (log_s, log_e, log_n)
+            subpartition template (default subpartition id)
+        (partition "2024_04_23" start ('2024-04-23 00:00:00+03'::timestamp with time zone) end ('2024-04-24 00:00:00+03'::timestamp with time zone),
+        partition "2024_04_24" start ('2024-04-24 00:00:00+03'::timestamp with time zone) end ('2024-04-25 00:00:00+03'::timestamp with time zone));
+
+
+select md5(generate_series(101 ,120)::text) as user_log
+into user_log_test;
+
+explain (costs off)
+select user_log
+from part_table
+where (ts >= '2024-04-23'::timestamptz and ts < '2024-04-24'::timestamptz)
+and user_log not in (select user_log from user_log_test);
+
+-- join
 DROP TABLE t_list;
 DROP TABLE t_range;
 DROP TABLE t_multilist;
 DROP TABLE t_inner_to_join;
 DROP TABLE t_inner_to_multijoin;
+DROP TABLE user_log_test;
+DROP TABLE part_table;
 RESET optimizer;
 
 

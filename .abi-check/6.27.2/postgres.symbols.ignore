@@ -1,3 +1,4 @@
 ConfigureNamesBool_gp
 SetSegnoForCompaction
 ConfigureNamesInt_gp
+rel_partition_keys_attrs_with_parclass
