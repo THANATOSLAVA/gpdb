@@ -1821,8 +1821,8 @@ CreateAndExportRestorePointSnapshot(const char *rpname)
 		ereport(WARNING,
 				(errmsg("cannot create snapshot for \"%s\", gp_max_restore_point_snapshots reached", hashkey),
 				errhint("Consider increasing gp_max_restore_point_snapshots.")));
-		LWLockRelease(RestorePointSnapshotHashLock);
-		return;
+
+		goto cleanup;
 	}
 
 	rp = hash_search(RestorePointSnapshotHash, hashkey, HASH_ENTER, &found);
@@ -1837,8 +1837,8 @@ CreateAndExportRestorePointSnapshot(const char *rpname)
 		ereport(WARNING,
 				(errmsg("skipping snapshot export for duplicate restore point \"%s\"", hashkey),
 				errhint("Create restore points with unique names.")));
-		LWLockRelease(RestorePointSnapshotHashLock);
-		return;
+
+		goto cleanup;
 	}
 
 	/* Temporarily set the dtx context for creating snapshot. */
@@ -1852,14 +1852,16 @@ CreateAndExportRestorePointSnapshot(const char *rpname)
 	DistributedTransactionContext = oldDtxCxt;
 
 	rp->xmin = snapshot->xmin;
-	LWLockRelease(RestorePointSnapshotHashLock);
-
-	MemoryContextSwitchTo(oldcxt);
-	MemoryContextReset(RpSnapshotMemoryContext);
 
 	ereport((Debug_print_full_dtm ? LOG : DEBUG5),
 			(errmsg("created and exported snapshot \"%s\"for restore point \"%s\"",
 				snapshotname, hashkey)));
+
+cleanup:
+	LWLockRelease(RestorePointSnapshotHashLock);
+
+	MemoryContextSwitchTo(oldcxt);
+	MemoryContextReset(RpSnapshotMemoryContext);
 }
 
 /*
@@ -1899,13 +1901,13 @@ ScanAndRememberRpSnapshot(void)
 	MemoryContext 		oldcxt;
 	bool 			found = false;
 
-	Assert(RpSnapshotMemoryContext);
-
-	oldcxt = MemoryContextSwitchTo(RpSnapshotMemoryContext);
-
 	/* no need if no restore point is in use */
 	if (!gp_hot_standby_snapshot_restore_point_name)
 		return;
+
+	Assert(RpSnapshotMemoryContext);
+
+	oldcxt = MemoryContextSwitchTo(RpSnapshotMemoryContext);
 
 	RpSnapshotFileName(rp_snapshot_in_use, gp_hot_standby_snapshot_restore_point_name);
 
