@@ -208,7 +208,6 @@
 		"gp_hashagg_streambottom",
 		"gp_heap_require_relhasoids_match",
 		"gp_ignore_window_exclude",
-		"gp_hot_standby_snapshot_mode",
 		"gp_hot_standby_snapshot_restore_point_name",
 		"gp_instrument_shmem_size",
 		"gp_interconnect_cache_future_packets",

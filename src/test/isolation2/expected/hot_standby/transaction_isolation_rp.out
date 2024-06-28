@@ -142,6 +142,72 @@ SET
  1 | complete_before_rp1_1pc 
 (6 rows)
 
+-- session snapshot mode 'inconsistent' should work with multi-slice
+-- planned queries (represented here with a motion join and a cursor)
+1: create table hs_rp_multi_slice1(a int, b int);
+CREATE
+1: create table hs_rp_multi_slice2(a int, b int);
+CREATE
+1: insert into hs_rp_multi_slice1 select i, i+1 from generate_series(1,5)i;
+INSERT 5
+1: insert into hs_rp_multi_slice2 select i, i+2 from generate_series(1,5)i;
+INSERT 5
+-1S: set gp_hot_standby_snapshot_mode = 'inconsistent';
+SET
+-1S: select s1.a, s1.b, s2.a from hs_rp_multi_slice1 s1, hs_rp_multi_slice2 s2 where s1.a = s2.b;
+ a | b | a 
+---+---+---
+ 4 | 5 | 2 
+ 3 | 4 | 1 
+ 5 | 6 | 3 
+(3 rows)
+-1S: begin;
+BEGIN
+-1S: declare hs_curs1 cursor for select * from hs_rp_basic;
+DECLARE
+-1S: fetch all from hs_curs1;
+ a | b                                     
+---+---------------------------------------
+ 2 | complete_before_rp1_2pc               
+ 3 | complete_before_rp1_2pc               
+ 4 | complete_before_rp1_2pc               
+ 2 | complete_after_rp1_2pc                
+ 3 | complete_after_rp1_2pc                
+ 4 | complete_after_rp1_2pc                
+ 2 | complete_after_rp1                    
+ 3 | complete_after_rp1                    
+ 4 | complete_after_rp1                    
+ 2 | in_progress_at_rp1_complete_after_rp1 
+ 3 | in_progress_at_rp1_complete_after_rp1 
+ 4 | in_progress_at_rp1_complete_after_rp1 
+ 2 | complete_after_rp2_2pc                
+ 3 | complete_after_rp2_2pc                
+ 4 | complete_after_rp2_2pc                
+ 2 | complete_after_rp2_1pc                
+ 3 | complete_after_rp2_1pc                
+ 4 | complete_after_rp2_1pc                
+ 1 | complete_before_rp1_2pc               
+ 1 | complete_before_rp1_1pc               
+ 1 | complete_after_rp1_2pc                
+ 1 | complete_after_rp1_1pc                
+ 1 | complete_after_rp1                    
+ 1 | in_progress_at_rp1_complete_after_rp1 
+ 1 | complete_after_rp2_2pc                
+ 1 | complete_after_rp2_1pc                
+ 5 | complete_before_rp1_2pc               
+ 5 | complete_after_rp1_2pc                
+ 5 | complete_after_rp1                    
+ 5 | in_progress_at_rp1_complete_after_rp1 
+ 5 | complete_after_rp2_2pc                
+ 5 | complete_after_rp2_1pc                
+(32 rows)
+-1S: close hs_curs1;
+CLOSE
+-1S: end;
+END
+-1S: set gp_hot_standby_snapshot_mode = 'restorepoint';
+SET
+
 ----------------------------------------------------------------
 -- Coverage for incorrect transaction isolation level
 ----------------------------------------------------------------

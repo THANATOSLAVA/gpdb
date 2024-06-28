@@ -15,5 +15,8 @@
 -- disable autovacuum, to not affect the manual VACUUM in the tests
 !\retcode gpconfig -c autovacuum -v off --skipvalidation;
 (exited with code 0)
+-- disable default restore point snapshot mode so that most of the tests can run
+!\retcode gpconfig -c gp_hot_standby_snapshot_mode -v inconsistent;
+(exited with code 0)
 !\retcode gpstop -ar;
 (exited with code 0)

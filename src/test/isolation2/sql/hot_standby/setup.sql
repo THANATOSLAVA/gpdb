@@ -9,4 +9,6 @@
 !\retcode gpconfig -c max_standby_streaming_delay -v 1000 --skipvalidation;
 -- disable autovacuum, to not affect the manual VACUUM in the tests
 !\retcode gpconfig -c autovacuum -v off --skipvalidation;
+-- disable default restore point snapshot mode so that most of the tests can run
+!\retcode gpconfig -c gp_hot_standby_snapshot_mode -v inconsistent;
 !\retcode gpstop -ar;

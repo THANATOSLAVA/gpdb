@@ -59,6 +59,21 @@ create extension if not exists gp_pitr;
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp1';
 -1S: select * from hs_rp_basic;
 
+-- session snapshot mode 'inconsistent' should work with multi-slice
+-- planned queries (represented here with a motion join and a cursor)
+1: create table hs_rp_multi_slice1(a int, b int);
+1: create table hs_rp_multi_slice2(a int, b int);
+1: insert into hs_rp_multi_slice1 select i, i+1 from generate_series(1,5)i;
+1: insert into hs_rp_multi_slice2 select i, i+2 from generate_series(1,5)i;
+-1S: set gp_hot_standby_snapshot_mode = 'inconsistent';
+-1S: select s1.a, s1.b, s2.a from hs_rp_multi_slice1 s1, hs_rp_multi_slice2 s2 where s1.a = s2.b;
+-1S: begin;
+-1S: declare hs_curs1 cursor for select * from hs_rp_basic;
+-1S: fetch all from hs_curs1;
+-1S: close hs_curs1;
+-1S: end;
+-1S: set gp_hot_standby_snapshot_mode = 'restorepoint';
+
 ----------------------------------------------------------------
 -- Coverage for incorrect transaction isolation level
 ----------------------------------------------------------------

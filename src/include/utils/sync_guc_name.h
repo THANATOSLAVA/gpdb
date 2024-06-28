@@ -30,6 +30,7 @@
 		"gp_hashagg_default_nbatches",
 		"gp_hashagg_groups_per_bucket",
 		"gp_hashjoin_tuples_per_bucket",
+		"gp_hot_standby_snapshot_mode",
 		"gp_ignore_error_table",
 		"gp_indexcheck_insert",
 		"gp_indexcheck_vacuum",
