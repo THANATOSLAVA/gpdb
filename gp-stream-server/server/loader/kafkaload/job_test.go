@@ -153,26 +153,21 @@ func TestGetJobKey(t *testing.T) {
 	}
 }
 
-func TestInitPlogger(t *testing.T) {
+func TestInitProgressLogger(t *testing.T) {
 	job := &KafkaJob{
 		info:         &gpss.JobInfo{Name: "job0"},
 		serverConfig: common.NewDefaultConfig(),
 		config:       &kafkaconfig.ForeignSourceJobConfig{},
 	}
-	err := job.initPlogger()
+	err := job.initProgressLogger()
 	assert.NoError(t, err)
-	first := job.plogger
-	assert.NotNil(t, first)
-	// init multiple times, got the same object
-	err = job.initPlogger()
+	assert.NotNil(t, job.progressLogger)
+	err = job.initProgressLogger()
 	assert.NoError(t, err)
-	assert.NotNil(t, job.plogger)
-	err = job.initPlogger()
-	assert.NoError(t, err)
-	assert.Equal(t, job.plogger, first)
+	assert.NotNil(t, job.progressLogger)
 }
 
-func TestInitPloggerForJob(t *testing.T) {
+func TestInitLoggerForJob(t *testing.T) {
 	job := &KafkaJob{
 		info: &gpss.JobInfo{Name: "job0", ID: "job0"},
 		serverConfig: &common.Config{

@@ -90,9 +90,8 @@ type KafkaJob struct {
 	/*
 		progress logger
 		internal use
-		reused when Init func are called multi times
 	*/
-	plogger gpss.Logger
+	progressLogger gpss.Logger
 
 	totalAffectedRows int64
 	totalRejectedRows int64
@@ -200,7 +199,7 @@ func (kj *KafkaJob) GetJobExecSummary() gpss.JobExecSummary {
 	}
 }
 
-func (kj *KafkaJob) dryrunPrepare(ctx context.Context, p interface{}) error {
+func (kj *KafkaJob) dryrunPrepare(ctx context.Context, _ interface{}) error {
 	// TODO:
 	// get all SQL paths, when return, print all SQLs outside
 	// inject mockdb into engine
@@ -479,10 +478,10 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	session.SetInput(kj.CurrentBatch)
 	kj.gpfdistServer.SessionAttach(session)
 
-	if err = kj.initPlogger(); nil != err {
+	if err = kj.initProgressLogger(); nil != err {
 		return
 	}
-	kj.progress = lc.NewStreamProgress(kj.historyStore, kj.plogger)
+	kj.progress = lc.NewStreamProgress(kj.historyStore, kj.progressLogger)
 	kj.progress.SetLogger(kj)
 	return
 }
@@ -562,15 +561,19 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 	// bind logger to current context
 	ctx = kj.NewContextWithLogger(ctx)
 
-	var startTime, endTime string
-	var isCtxDone = new(uint32)
+	var (
+		isCtxDone   = new(uint32)
+		startTime   string
+		endTime     string
+		prepareSQL  string
+		teardownSQL string
+	)
 	*isCtxDone = 0
-	var pre_sql, td_sql string
-	if nil != kj.config {
-		pre_sql = kj.config.Task.PrepareSQL
-		td_sql = kj.config.Task.TeardownSQL
+	if kj.config != nil {
+		prepareSQL = kj.config.Task.PrepareSQL
+		teardownSQL = kj.config.Task.TeardownSQL
 	}
-	prepareTeardownTask := db.NewPrepareTeardownTask(pre_sql, td_sql, kj.DBConn)
+	prepareTeardownTask := db.NewPrepareTeardownTask(prepareSQL, teardownSQL, kj.DBConn)
 
 	defer func() {
 		if err == nil {
@@ -638,7 +641,7 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 	var totalInserted, batchResult map[string]int64
 	totalInserted = make(map[string]int64)
 
-	// trigger EOF atter "QuitAtEOFAfter"
+	// trigger EOF after "QuitAtEOFAfter"
 	if kj.config.Schedule.QuitAtEOFAfter != "" {
 		go triggerEOF(ctx, kj)
 	}
@@ -650,7 +653,7 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 		if err != nil {
 			return
 		}
-		// If kj.doJobBatch succeed, reset job kj's used retry times to 0.
+		// If kj.doJobBatch succeed, reset job's used retry times to 0.
 		kj.info.NeedResetRetryTimes = true
 		if kj.CurrentBatch.empty && kj.config.Commit.IdleDuration > 0 {
 			running = false
@@ -866,7 +869,7 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err 
 	kj.historyStore.Reset()
 	ready, infoCh := kj.CurrentBatch.Start()
 	if kj.config.Commit.IdleDuration == 0 {
-		// By default we will start the batch SQL eagerly.
+		// By default, we will start the batch SQL eagerly.
 		// Catch the ready signal in another goroutine.
 		go func() { <-ready }()
 	} else {
@@ -1029,7 +1032,7 @@ func (kj *KafkaJob) offsetIsNil() (err error) {
 }
 
 // setOffsetWithPriority set kj.reader offset with priority by params order
-// set offset by current param, if find a new offset which doesn't exist in previous level, then use it
+// set offset by current param, if a new offset which doesn't exist in previous level is found, then use it
 func (kj *KafkaJob) setOffsetWithPriority(offsets ...map[int32]int64) (resultMap map[int32]int64, err error) {
 	defer func() { err = util.ErrWrap(err, "setOffsetWithPriority") }()
 	count := len(offsets)
@@ -1160,7 +1163,7 @@ func (kj *KafkaJob) offsetValue2TimestampOffset() (timestampOffsets map[int32]in
 //     1.1 if JobOffsetTypeFromEarliest is set, then use the earliest offset
 //     1.2 JobOffsetTypeFromLatest is same with 1.1
 //     1.3 if JobOffsetTypeFromTimestamp is set
-//     1.3.1 use timesatmp to find the next nearest offset:
+//     1.3.1 use timestamp to find the next nearest offset:
 //     which is the first offset later than the input timestamp
 //     1.3.2 if can not find the next nearest offset:
 //     that means you want to read from future, and we will return the last offset of every partition
@@ -1206,25 +1209,27 @@ func (kj *KafkaJob) initKafkaReaderOffsets(targetOffsets []tableOffsets) (err er
 	return
 }
 
-// initPlogger inits kj.plogger.
-// if the kj.plogger has already been inited, it will be resused
-// else it will new a plogger.
-func (kj *KafkaJob) initPlogger() (err error) {
-	if nil != kj.plogger {
-		return nil
+// initProgressLogger inits kj.progressLogger
+func (kj *KafkaJob) initProgressLogger() error {
+	var (
+		logName = kj.getProgressLogNameByJob()
+		logDir  = kj.serverConfig.GetLoggingDir()
+		options = &services.LoggerOption{
+			ProgramName: logName,
+			Dir:         logDir,
+		}
+		progressLogger gpss.Logger
+		err            error
+	)
+	if progressLogger, err = services.NewProgressLogger(options); err != nil {
+		return err
 	}
-	logName := kj.getProgressLogNameByJob()
-	pdir := kj.serverConfig.GetLoggingDir()
-	plogger, err := services.NewProgressLogger(&services.LoggerOption{ProgramName: logName, Dir: pdir})
-	if nil != err {
-		return
-	}
-	kj.plogger = plogger
-	return
+	kj.progressLogger = progressLogger
+	return nil
 }
 
-// progress_{jobname}_{jobid}
-// the legnth of jobid is 8 characters at most
+// progress_{jobName}_{jobId}
+// the length of jobId is 8 characters at most
 func (kj *KafkaJob) getProgressLogNameByJob() string {
 	return lc.ComposeProgressName(kj.getName(), kj.getID())
 }

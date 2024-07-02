@@ -85,7 +85,7 @@ func (progress *StreamProgress) RecordProgressForBatch(pm *ProgressMessage) (err
 	return
 }
 
-// The interface to get progress information.
+// HistoryStore is the interface to get progress information.
 type HistoryStore interface {
 	GetRecord(startTime, endTime time.Time) []ProgressRecord
 	GetTotalMsgs() int64
@@ -113,7 +113,7 @@ type ProgressRecord struct {
 	MsgCount int64
 }
 
-// progressMessage is message for progress
+// ProgressMessage is the message for progress
 type ProgressMessage struct {
 	batchID        int64
 	startTime      string
@@ -208,7 +208,7 @@ func NewRecordBuffer() *RecordBuffer {
 	}
 }
 
-// goRun reads from in channel and broadcast the event.
+// GoRun reads from in channel and broadcast the event.
 func (r *RecordBuffer) GoRun() {
 	go func() {
 		for v := range r.in {
