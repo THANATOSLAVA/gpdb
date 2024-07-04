@@ -7,6 +7,7 @@ import (
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/pkg/errors"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestNewHighLevelConsumer(t *testing.T) {
@@ -137,4 +138,16 @@ func checkMessage(msg1, msg2 *rdkafka.Message) bool {
 		}
 	}
 	return true
+}
+
+func TestMultiCloseHighLevelConsumer(t *testing.T) {
+	properties := map[string]string{}
+	properties["group.id"] = "x"
+	builder := NewKafkaConsumerBuilder("localhost", properties, "")
+	consumer, err := newHighLevelConsumer("test", builder)
+	if err != nil {
+		panic(err)
+	}
+	consumer.Close()
+	assert.NotPanics(t, func() { consumer.Close() }, "multi close panic")
 }

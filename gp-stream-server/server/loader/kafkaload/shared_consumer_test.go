@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/pivotal/gp-stream-server/utils/util"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestNewSharedConsumer(t *testing.T) {
@@ -31,4 +32,16 @@ func TestNewSharedConsumer(t *testing.T) {
 			t.Errorf("case %d: got err: %+v != want err: %+v\n", i, err, c.err)
 		}
 	}
+}
+
+func TestMultiCloseSharedConsumer(t *testing.T) {
+	properties := map[string]string{}
+	properties["group.id"] = "x"
+	builder := NewKafkaConsumerBuilder("broker", properties, "")
+	consumer, err := newSharedConsumer("test", builder)
+	if err != nil {
+		panic(err)
+	}
+	consumer.Close()
+	assert.NotPanics(t, func() { consumer.Close() }, "multi close panic")
 }

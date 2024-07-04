@@ -124,7 +124,7 @@ func (worker *ReadWorker) SetOffsetInfo(offset int64, eof bool) {
 	worker.nextInsertOffset, worker.eof = offset, eof
 }
 
-func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, statusChan chan readWorkerStatus, formater format.Container) {
+func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, statusChan chan readWorkerStatus, formatter format.Container) {
 	var err error
 	defer func() {
 		if r := recover(); r != nil {
@@ -205,7 +205,7 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 						return
 					}
 				}
-				if rows[messages], err = formater.FormatData(fpool, ev.Key, value, metadata, header, string(metadata)); err != nil {
+				if rows[messages], err = formatter.FormatData(fpool, ev.Key, value, metadata, header, string(metadata)); err != nil {
 					return
 				}
 				messages++
@@ -217,8 +217,8 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 				nextOffset = ev.Offset + 1
 				hasControlMessage = true
 			default:
-				errstr := rdkafka.GetErrorStringFromCode(ev.Err)
-				err = fmt.Errorf("kafka read worker %d got error: %s", worker.id, errstr)
+				errStr := rdkafka.GetErrorStringFromCode(ev.Err)
+				err = fmt.Errorf("kafka read worker %d got error: %s", worker.id, errStr)
 				return
 			}
 		}
@@ -293,7 +293,7 @@ func (reader *KafkaReader) IsDone() bool {
 	return reader.FinishedWorkers == len(reader.Workers)
 }
 
-// IsAligned returns true when all workers's offsets are aligned
+// IsAligned returns true when all workers' offsets are aligned
 func (reader *KafkaReader) IsAligned() bool {
 	for i := range reader.Workers {
 		if !reader.Workers[i].aligned {

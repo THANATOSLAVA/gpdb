@@ -1250,7 +1250,7 @@ func (kj *KafkaJob) countPartitions() (int, error) {
 	var (
 		config   = kj.config
 		builder  *KafkaConsumerBuilder
-		consumer *kafka.Consumer
+		consumer *metadataConsumer
 		err      error
 	)
 	builder = NewKafkaConsumerBuilder(

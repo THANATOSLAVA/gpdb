@@ -1,6 +1,8 @@
 package kafkaload
 
 import (
+	"sync"
+
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload/rdkafka"
 )
@@ -11,6 +13,8 @@ var _ kafkaConsumer = (*sharedConsumer)(nil)
 // workers for different partitions. To achieve best performance, only share
 // between partitions that has no common leader broker.
 type sharedConsumer struct {
+	mu         sync.Mutex
+	closed     bool
 	consumer   *rdkafka.LegacyConsumer
 	partitions map[int32]*rdkafka.MessageContainer
 	offs       []int64
@@ -23,6 +27,7 @@ func newSharedConsumer(topic string, builder *KafkaConsumerBuilder) (*sharedCons
 		return nil, err
 	}
 	return &sharedConsumer{
+		closed:     false,
 		consumer:   consumer,
 		partitions: make(map[int32]*rdkafka.MessageContainer),
 	}, nil
@@ -31,6 +36,12 @@ func newSharedConsumer(topic string, builder *KafkaConsumerBuilder) (*sharedCons
 // Close releases all related C resources.
 // Must be called after StopConsume for every partition, or it will hang.
 func (sc *sharedConsumer) Close() error {
+	sc.mu.Lock()
+	defer sc.mu.Unlock()
+	if sc.closed {
+		return nil
+	}
+	sc.closed = true
 	for _, mc := range sc.partitions {
 		mc.Destroy()
 	}

@@ -3,6 +3,7 @@ package kafkaload
 import (
 	"fmt"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/pivotal/gp-stream-server/services"
@@ -16,6 +17,8 @@ var _ kafkaConsumer = (*highLevelConsumer)(nil)
 type highLevelConsumer struct {
 	services.JobLogger
 
+	mu         sync.Mutex
+	closed     bool
 	consumer   *kafka.Consumer
 	topic      string
 	partitions kafka.TopicPartitions
@@ -28,6 +31,7 @@ func newHighLevelConsumer(topic string, builder *KafkaConsumerBuilder) (*highLev
 		return nil, err
 	}
 	return &highLevelConsumer{
+		closed:     false,
 		consumer:   consumer,
 		topic:      topic,
 		partitions: make([]kafka.TopicPartition, 0),
@@ -36,6 +40,12 @@ func newHighLevelConsumer(topic string, builder *KafkaConsumerBuilder) (*highLev
 
 // Close the consumer
 func (hc *highLevelConsumer) Close() error {
+	hc.mu.Lock()
+	defer hc.mu.Unlock()
+	if hc.closed {
+		return nil
+	}
+	hc.closed = true
 	return hc.consumer.Close()
 }
 

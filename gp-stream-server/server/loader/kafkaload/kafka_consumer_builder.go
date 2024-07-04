@@ -55,7 +55,7 @@ func NewKafkaConsumerBuilder(brokers string, properties map[string]string, consi
 	}
 }
 
-func (kcb *KafkaConsumerBuilder) NewMetadataConsumer() (*kafka.Consumer, error) {
+func (kcb *KafkaConsumerBuilder) NewMetadataConsumer() (*metadataConsumer, error) {
 	configMap := &kafka.ConfigMap{
 		"group.id":           10003,
 		"session.timeout.ms": 2000,
@@ -66,8 +66,14 @@ func (kcb *KafkaConsumerBuilder) NewMetadataConsumer() (*kafka.Consumer, error) 
 			return nil, errors.Wrap(err, "failed to set kafka properties.")
 		}
 	}
-
-	return kafka.NewConsumer(configMap)
+	consumer, err := kafka.NewConsumer(configMap)
+	if err != nil {
+		return nil, err
+	}
+	return &metadataConsumer{
+		closed:   false,
+		consumer: consumer,
+	}, nil
 }
 
 func (kcb *KafkaConsumerBuilder) NewBatchConsumer(topic string) (*rdkafka.LegacyConsumer, error) {
