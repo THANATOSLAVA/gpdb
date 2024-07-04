@@ -139,6 +139,7 @@ static void describeDumpableObject(DumpableObject *obj,
 					   char *buf, int bufsize);
 
 static int	DOSizeCompare(const void *p1, const void *p2);
+static int	DOPartitionIndexStatusCompare(const void *p1, const void *p2);
 
 static int
 findFirstEqualType(DumpableObjectType type, DumpableObject **objs, int numObjs)
@@ -201,6 +202,54 @@ sortDataAndIndexObjectsBySize(DumpableObject **objs, int numObjs)
 			  DOSizeCompare);
 	}
 }
+
+void
+sortIndexesByPartitionStatus(DumpableObject **objs, int numObjs)
+{
+	int			startIdx,
+				endIdx;
+	void	   *startPtr;
+
+	if (numObjs <= 1)
+		return;
+
+	startIdx = findFirstEqualType(DO_INDEX, objs, numObjs);
+	if (startIdx >= 0)
+	{
+		endIdx = findFirstDifferentType(DO_INDEX, objs, numObjs, startIdx);
+		startPtr = objs + startIdx;
+		qsort(startPtr, endIdx - startIdx, sizeof(DumpableObject *),
+			  DOPartitionIndexStatusCompare);
+	}
+}
+
+/*
+ * Partitioned index sort priority:
+ * 1. LEAF
+ * 2. INTERMEDIATE
+ * 3. ROOT
+ */
+static int
+DOPartitionIndexStatusCompare(const void *p1, const void *p2)
+{
+	DumpableObject *obj1 = *(DumpableObject **) p1;
+	DumpableObject *obj2 = *(DumpableObject **) p2;
+	int obj1_status = -1;
+	int obj2_status = -1;
+
+	if (obj1->objType == DO_INDEX)
+		obj1_status = ((IndxInfo *) obj1)->indextable->partition_status;
+	if (obj2->objType == DO_INDEX)
+		obj2_status = ((IndxInfo *) obj2)->indextable->partition_status;
+
+	if (obj2_status > obj1_status)
+		return 1;
+	if (obj1_status > obj2_status)
+		return -1;
+
+	return 0;
+}
+
 
 static int
 DOSizeCompare(const void *p1, const void *p2)

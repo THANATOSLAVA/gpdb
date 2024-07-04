@@ -938,6 +938,14 @@ main(int argc, char **argv)
 	if (archiveFormat == archDirectory && numWorkers > 1)
 		sortDataAndIndexObjectsBySize(dobjs, numObjs);
 
+	/*
+	 * GPDB: In binary upgrade mode, we want to sort and dump partition
+	 * indexes by their partition status such that the indexes are built
+	 * from the leaf partitions to the root partition.
+	 */
+	if (binary_upgrade)
+		sortIndexesByPartitionStatus(dobjs, numObjs);
+
 	sortDumpableObjects(dobjs, numObjs,
 						boundaryObjs[0].dumpId, boundaryObjs[1].dumpId);
 
@@ -4708,6 +4716,7 @@ getTables(Archive *fout, int *numTables)
 	int			i_toast_type_oid;
 	int			i_toast_index_oid;
 	int			i_distclause;
+	int			i_partition_status;
 
 	/*
 	 * Find all the tables and table-like objects.
@@ -4742,7 +4751,12 @@ getTables(Archive *fout, int *numTables)
 						"tc.oid AS toid, "
 						"c.relstorage, "
 						"p.parrelid as parrelid, "
-						"pl.parlevel as parlevel, ");
+						"pl.parlevel as parlevel, "
+						"CASE WHEN pl.parlevel = 0 THEN 1 "
+						"WHEN p.parrelid != 0 AND c.relhassubclass='t' THEN 2 "
+						"WHEN p.parrelid != 0 AND c.relhassubclass='f' THEN 3 "
+						"ELSE 0 END AS partition_status, "
+						);
 
 	if (binary_upgrade)
 		appendPQExpBufferStr(query,
@@ -4941,6 +4955,7 @@ getTables(Archive *fout, int *numTables)
 	i_toast_index_oid = PQfnumber(res, "toast_index_oid");
 	i_reltype = PQfnumber(res, "reltype");
 	i_distclause = PQfnumber(res, "distclause");
+	i_partition_status = PQfnumber(res, "partition_status");
 
 	if (lockWaitTimeout)
 	{
@@ -5017,12 +5032,6 @@ getTables(Archive *fout, int *numTables)
 		else
 			tblinfo[i].parlevel = atoi(PQgetvalue(res, i, i_parlevel));
 
-		if (tblinfo[i].parlevel == 0)
-			tblinfo[i].parparent = true;
-		else
-			tblinfo[i].parparent = false;
-
-
 		if (tblinfo[i].parrelid != 0 && tblinfo[i].relstorage == 'x')
 		{
 			/*
@@ -5044,6 +5053,7 @@ getTables(Archive *fout, int *numTables)
 		}
 	
 		tblinfo[i].distclause = pg_strdup(PQgetvalue(res, i, i_distclause));
+		tblinfo[i].partition_status = atoi(PQgetvalue(res, i, i_partition_status));
 
 		if (binary_upgrade)
 		{
@@ -5368,7 +5378,7 @@ getPartitionDefs(Archive *fout, TableInfo tblinfo[], int numTables)
 		TableInfo  *tbinfo = &tblinfo[i];
 
 		/* We're only interested in dumping the partition definition for parent partitions */
-		if (!tbinfo->parparent)
+		if (!(tbinfo->partition_status == PART_STATUS_ROOT))
 			continue;
 
 		/*
@@ -5468,14 +5478,18 @@ getIndexes(Archive *fout, TableInfo tblinfo[], int numTables)
 		if (!tbinfo->hasindex)
 			continue;
 
-		/* Ignore indexes of tables not to be dumped */
-		if (!tbinfo->dobj.dump)
-			continue;
-
 		/*
-		 * We can ignore indexes of uninteresting tables.
+		 * During binary upgrade, we must dump indexes on child partition tables
+		 * to accurately recreate the index hierarchy of partition tables. However,
+		 * we don't actually want to dump the CREATE TABLE clause for the child partitions,
+		 * just the CREATE INDEX. To do so, mark child partition tables as interesting but
+		 * don't set the table's dump flag.
 		 */
-		if (!tbinfo->interesting)
+		if (binary_upgrade && tbinfo->partition_status > PART_STATUS_NONE)
+			tbinfo->interesting = true;
+
+		/* Ignore indexes of tables not to be dumped */
+		if (!tbinfo->interesting && !tbinfo->dobj.dump)
 			continue;
 
 		/* OK, we need info for this table */
@@ -5489,6 +5503,7 @@ getIndexes(Archive *fout, TableInfo tblinfo[], int numTables)
 
 	appendPQExpBuffer(query,
 					  "SELECT t.tableoid, t.oid, i.indrelid, "
+					  "case when p.parrelid is null then 0 else p.parrelid end as parrelid, "
 					  "t.relname AS indexname, "
 					  "pg_catalog.pg_get_indexdef(i.indexrelid) AS indexdef, "
 					  "t.relnatts AS indnkeys, "
@@ -5511,7 +5526,10 @@ getIndexes(Archive *fout, TableInfo tblinfo[], int numTables)
 	appendPQExpBuffer(query,
 							"FROM unnest('%s'::pg_catalog.oid[]) AS src(tbloid)\n"
 							"JOIN pg_catalog.pg_index i ON (src.tbloid = i.indrelid) "
-							"JOIN pg_catalog.pg_class t ON (t.oid = i.indexrelid) ",
+							"JOIN pg_catalog.pg_class t ON (t.oid = i.indexrelid) "
+							"LEFT JOIN pg_partition_rule pr ON src.tbloid = pr.parchildrelid "
+							"LEFT JOIN pg_partition p ON pr.paroid = p.oid "
+							"LEFT JOIN pg_partition pl ON (src.tbloid = pl.parrelid AND pl.parlevel = 0) ",
 							tbloids->data);
 	/*
 	 * The point of the messy-looking outer join is to find a constraint that
@@ -6780,7 +6798,7 @@ getTableAttrs(Archive *fout, TableInfo *tblinfo, int numTables)
 			 * GPDB: If root partition table has dropped column, we must do an
 			 * extra check later.
 			 */
-			if (binary_upgrade && tbinfo->parparent && tbinfo->attisdropped[j])
+			if (binary_upgrade && tbinfo->partition_status == PART_STATUS_ROOT && tbinfo->attisdropped[j])
 				rootPartHasDroppedAttr = true;
 		}
 
@@ -13630,7 +13648,7 @@ dumpTableSchema(Archive *fout, TableInfo *tbinfo)
 			 * If this is a partition hierarchy parent, dump the Oid
 			 * preassignments for each partition member individually.
 			 */
-			if (tbinfo->parparent)
+			if (tbinfo->partition_status == PART_STATUS_ROOT)
 			{
 				PQExpBuffer 	partquery = createPQExpBuffer();
 				PGresult	   *partres;
@@ -13883,7 +13901,7 @@ dumpTableSchema(Archive *fout, TableInfo *tbinfo)
 		/*
 		 * Add the GPDB partitioning constraints to the table definition.
 		 */
-		if (tbinfo->parparent)
+		if (tbinfo->partition_status == PART_STATUS_ROOT)
 		{
 			PQExpBuffer query = createPQExpBuffer();
 			PGresult   *res;
@@ -14446,7 +14464,7 @@ dumpTableSchema(Archive *fout, TableInfo *tbinfo)
 		 * Dump ALTER statements for child tables set to a schema that is
 		 * different than the parent.
 		 */
-		if (tbinfo->parparent)
+		if (tbinfo->partition_status == PART_STATUS_ROOT)
 		{
 			int ntups = 0;
 			int i = 0;
@@ -14603,7 +14621,7 @@ dumpAttrDef(Archive *fout, AttrDefInfo *adinfo)
 	 * constraint must be applied to all children as well.
 	 */
 	appendPQExpBuffer(q, "ALTER TABLE %s %s ",
-					  tbinfo->parparent ? "" : "ONLY",
+					  tbinfo->partition_status == PART_STATUS_ROOT ? "" : "ONLY",
 					  qualrelname);
 	appendPQExpBuffer(q, "ALTER COLUMN %s SET DEFAULT %s;\n",
 					  fmtId(tbinfo->attnames[adnum - 1]),

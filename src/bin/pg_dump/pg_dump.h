@@ -120,6 +120,14 @@ typedef enum
 	DO_BINARY_UPGRADE
 } DumpableObjectType;
 
+typedef enum
+{
+	PART_STATUS_NONE,	/* a regular table */
+	PART_STATUS_ROOT,	/* a partitioned table */
+	PART_STATUS_INTERIOR,	/* a non-leaf part of a partitioned table */
+	PART_STATUS_LEAF	/* a leaf part of a partitioned table */
+} PartStatus;
+
 typedef struct _dumpableObject
 {
 	DumpableObjectType objType;
@@ -327,7 +335,6 @@ typedef struct _tableInfo
 	struct _tableInfo **parents;	/* TableInfos of immediate parents */
 	struct _tableDataInfo *dataObj;		/* TableDataInfo, if dumping its data */
 	Oid			parrelid;			/* partition's parent oid */
-	bool		parparent;		/* true if the table is partition parent */
 	int			parlevel;			/* partition level */
 	int			numTriggers;	/* number of triggers for table */
 	struct _triggerInfo *triggers;		/* array of TriggerInfo structs */
@@ -341,6 +348,8 @@ typedef struct _tableInfo
 	char	*distclause; /* distributed by clause */
 	char	*partclause;	/* partition definition, if table is partition parent */
 	char	*parttemplate;	/* subpartition template */
+	PartStatus	partition_status;
+
 } TableInfo;
 
 /* AO auxilliary table metadata */
@@ -618,6 +627,7 @@ extern void sortDumpableObjects(DumpableObject **objs, int numObjs,
 					DumpId preBoundaryId, DumpId postBoundaryId);
 extern void sortDumpableObjectsByTypeName(DumpableObject **objs, int numObjs);
 extern void sortDataAndIndexObjectsBySize(DumpableObject **objs, int numObjs);
+extern void sortIndexesByPartitionStatus(DumpableObject **objs, int numObjs);
 
 /*
  * version specific routines

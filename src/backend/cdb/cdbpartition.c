@@ -771,7 +771,7 @@ rel_is_leaf_partition(Oid relid)
 PartStatus
 rel_part_status(Oid relid)
 {
-	if (Gp_role != GP_ROLE_DISPATCH)
+	if (!IS_QUERY_DISPATCHER())
 	{
 		ereport(DEBUG1,
 				(errmsg("requesting part status outside dispatch - returning none")));
