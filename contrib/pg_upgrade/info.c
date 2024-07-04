@@ -17,10 +17,6 @@
 #include "greenplum/old_tablespace_file_gp.h"
 #include "greenplum/pg_upgrade_greenplum.h"
 
-/* needs to be kept in sync with pg_class.h */
-#define RELSTORAGE_AOROWS      'a'
-#define RELSTORAGE_AOCOLS      'c'
-
 static void create_rel_filename_map(const char *old_data, const char *new_data,
 						const DbInfo *old_db, const DbInfo *new_db,
 						const RelInfo *old_rel, const RelInfo *new_rel,
@@ -343,10 +339,12 @@ get_db_and_rel_infos(ClusterInfo *cluster)
 	get_db_infos(cluster);
 
 	/*
-	 * Reset the index state on the new cluster only.
-	 */
-	if (!is_greenplum_dispatcher_mode() && !user_opts.check && cluster == &new_cluster)
-		reset_invalid_indexes();
+	* GPDB5: We shouldn't have any invalid indexes because GPDB5 does not support
+	* CREATE INDEX CONCURRENTLY. To be sure, we first check for invalid indexes on
+	* the QD and bail out if any are found.
+	*/
+	if (is_greenplum_dispatcher_mode())
+		check_invalid_indexes(cluster);
 
 	for (dbnum = 0; dbnum < cluster->dbarr.ndbs; dbnum++)
 		get_rel_infos(cluster, &cluster->dbarr.dbs[dbnum]);
@@ -549,21 +547,19 @@ get_rel_infos(ClusterInfo *cluster, DbInfo *dbinfo)
 			 "  WHERE c.reltoastrelid != 0 AND c.relstorage <> 'c'), ");
 
 	/*
-	 * Add a CTE that collects OIDs of all valid indexes on the previously
-	 * selected tables.  We can ignore invalid indexes since pg_dump does.
-	 * Testing indisready is necessary in 9.2, and harmless in earlier/later
-	 * versions.
+	 * Add a CTE that collects OIDs of all indexes on the previously
+	 * selected tables. Testing indisready is necessary in 9.2, and
+	 * harmless in earlier/later versions.
 	 */
 
 	snprintf(query + strlen(query), sizeof(query) - strlen(query),
 			 "  all_index (reloid, indtable, toastheap) AS ( "
 			 "  SELECT indexrelid, indrelid, 0::oid "
 			 "  FROM pg_catalog.pg_index "
-			 "  WHERE indisvalid AND indisready "
-			 "    AND indrelid IN "
-			 "        (SELECT reloid FROM regular_heap "
-			 "         UNION ALL "
-			 "         SELECT reloid FROM toast_heap)), ");
+			 "  WHERE indisvalid AND indisready AND indrelid IN "
+			 "  (SELECT reloid FROM regular_heap "
+			 "   UNION ALL "
+			 "   SELECT reloid FROM toast_heap)), ");
 
 	/*
 	 * Resolve the edge case where an aoblkdir and its index exists, but the AO
@@ -581,7 +577,61 @@ get_rel_infos(ClusterInfo *cluster, DbInfo *dbinfo)
 			 "  FROM pg_class c "
 			 "  JOIN pg_appendonly a ON c.oid IN (a.blkdirrelid, a.blkdiridxid) "
 			 "  LEFT JOIN pg_index i ON i.indrelid = a.relid "
-			 "  WHERE i.indexrelid IS NULL) ");
+			 "  WHERE i.indexrelid IS NULL), ");
+
+	/*
+	 * GPDB: On the new QEs, incompatible indexes will have been marked as invalid,
+	 * because the QD's datadir was copied to the QEs to bootstrap the segment upgrade.
+	 * However, the old QEs will still have the indexes marked as valid at this point.
+	 * We need to exclude these indexes from the list of indexes to be transferred.
+	 * There is no benefit to transferring them, because they must be rebuilt via
+	 * REINDEX on the new QEs.
+	 */
+	snprintf(query + strlen(query), sizeof(query) - strlen(query),
+			  "bpchar_pattern_ops_indexes as ("
+			  "SELECT	c.oid, n.nspname, c.relname "
+			  "FROM	pg_catalog.pg_class c, "
+			  "pg_catalog.pg_namespace n, "
+			  "pg_index i "
+			  "WHERE i.indexrelid = c.oid AND "
+			  "c.relnamespace = n.oid AND "
+			  "( "
+			  "  SELECT	o.oid "
+			  "  FROM	pg_catalog.pg_opclass o, "
+			  "  pg_catalog.pg_am a"
+			  "  WHERE a.amname NOT IN ('hash', 'gin', 'bitmap') AND "
+			  "  a.oid = o.opcmethod AND "
+			  "  o.opcname = 'bpchar_pattern_ops' "
+			  ") = ANY (i.indclass) AND "
+			  SKIP_TSVECTOR_TABLES 
+			  "), ");
+
+	snprintf(query + strlen(query), sizeof(query) - strlen(query),
+			  "bitmap_indexes as ("
+			  "SELECT c.oid, n.nspname, c.relname "
+			  "FROM pg_catalog.pg_class c, "
+				"pg_catalog.pg_index i, "
+			  "pg_catalog.pg_namespace n, "
+			  "pg_catalog.pg_am a "
+			  "WHERE i.indexrelid = c.oid AND "
+			  "n.oid = c.relnamespace AND "
+			  "a.oid=c.relam AND "
+			  "a.amname = 'bitmap' AND "
+			  SKIP_TSVECTOR_TABLES
+			  "), ");
+
+	snprintf(query + strlen(query), sizeof(query) - strlen(query),
+			  "ao_indexes as (" 
+			  "SELECT c.oid, n.nspname, c.relname "
+			  "FROM pg_catalog.pg_class c "
+			  "JOIN pg_index i on i.indexrelid=c.oid "
+			  "JOIN pg_class c2 on c2.oid=i.indrelid "
+			  "JOIN pg_namespace n on n.oid=c.relnamespace "
+			  "WHERE c2.relstorage IN ("
+			  CppAsString2(RELSTORAGE_AOROWS) ","
+			  CppAsString2(RELSTORAGE_AOCOLS) ") AND "
+			  SKIP_TSVECTOR_TABLES
+			  ")");
 
 	/*
 	 * And now we can write the query that retrieves the data we want for each
@@ -603,7 +653,14 @@ get_rel_infos(ClusterInfo *cluster, DbInfo *dbinfo)
 			 "     ON c.relnamespace = n.oid "
 			 "  LEFT OUTER JOIN pg_catalog.pg_tablespace t "
 			 "     ON c.reltablespace = t.oid "
-			 "WHERE NOT EXISTS (SELECT 1 FROM ao_noidx_blkdirs WHERE all_rels.reloid = ao_noidx_blkdirs.oid)"
+			 "WHERE NOT EXISTS "
+			 " (SELECT 1 FROM ao_noidx_blkdirs WHERE all_rels.reloid = ao_noidx_blkdirs.oid) "
+			 "AND NOT EXISTS "
+			 " (SELECT 1 FROM bpchar_pattern_ops_indexes WHERE all_rels.reloid = bpchar_pattern_ops_indexes.oid) "
+			 "AND NOT EXISTS "
+			 " (SELECT 1 FROM bitmap_indexes WHERE all_rels.reloid = bitmap_indexes.oid) "
+			 "AND NOT EXISTS "
+			 " (SELECT 1 FROM ao_indexes WHERE all_rels.reloid = ao_indexes.oid) "
 			 "ORDER BY 1;",
 
 	/*

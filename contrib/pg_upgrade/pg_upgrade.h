@@ -44,7 +44,82 @@
 #define UTILITY_LOG_FILE	"pg_upgrade_utility.log"
 #define INTERNAL_LOG_FILE	"pg_upgrade_internal.log"
 
+/* needs to be kept in sync with pg_class.h */
+#define RELSTORAGE_AOROWS      'a'
+#define RELSTORAGE_AOCOLS      'c'
+
 extern char *output_files[];
+
+/*
+ *	This macro is used below to avoid reindexing indexes already rebuilt
+ *	because of tsvector columns.
+ */
+#define SKIP_TSVECTOR_TABLES \
+								"i.indrelid NOT IN ( "					\
+								"SELECT DISTINCT c.oid "				\
+								"FROM	pg_catalog.pg_class c, "		\
+								"		pg_catalog.pg_namespace n, "	\
+								"		pg_catalog.pg_attribute a "		\
+		/* materialized views didn't exist in 8.3, so no need to check 'm' */ \
+								"WHERE	c.relkind = 'r' AND "			\
+								"		c.oid = a.attrelid AND "		\
+								"		NOT a.attisdropped AND "		\
+		/* child attribute changes are processed by the parent */		\
+								"		a.attinhcount = 0 AND "			\
+								"		a.atttypid = 'pg_catalog.tsvector'::pg_catalog.regtype AND " \
+								"		c.relnamespace = n.oid AND "	\
+								"       n.nspname !~ '^pg_' AND "		\
+								"		n.nspname != 'information_schema') "
+
+/* GPDB: The below macros are used to gather the indexes that must be
+ * reindexed in the new cluster. 
+ */
+#define BPCHAR_PATTERN_OPS_INDEXES \
+								"SELECT c.oid, n.nspname, c.relname " \
+								"FROM	pg_catalog.pg_index i, " \
+								"		pg_catalog.pg_class c, " \
+								"		pg_catalog.pg_namespace n " \
+								"WHERE	indexrelid = c.oid AND " \
+								"indexrelid >= " \
+								CppAsString2(FirstNormalObjectId) " AND" \
+								"		c.relnamespace = n.oid AND " \
+								"		( " \
+								"			SELECT	o.oid " \
+								"			FROM	pg_catalog.pg_opclass o, " \
+								"					pg_catalog.pg_am a" \
+								"			WHERE	a.amname NOT IN ('hash', 'gin', 'bitmap') AND " \
+								"					a.oid = o.opcmethod AND " \
+								"					o.opcname = 'bpchar_pattern_ops') " \
+								"		= ANY (i.indclass) AND " \
+								SKIP_TSVECTOR_TABLES
+
+#define BITMAP_HEAP_INDEXES \
+								"SELECT c1.oid, n.nspname, c1.relname " \
+								"FROM pg_catalog.pg_class c1 " \
+								"		JOIN pg_index i on i.indexrelid=c1.oid " \
+								"		JOIN pg_class c2 on c2.oid=i.indrelid " \
+								"		JOIN pg_namespace n on n.oid=c1.relnamespace " \
+								"		JOIN pg_am a on a.oid=c1.relam " \
+								"WHERE indexrelid >= " \
+								CppAsString2(FirstNormalObjectId) \
+								" AND a.amname = 'bitmap' " \
+								" AND c2.relstorage NOT IN (" \
+								CppAsString2(RELSTORAGE_AOROWS) "," \
+								CppAsString2(RELSTORAGE_AOCOLS) ") AND " \
+								SKIP_TSVECTOR_TABLES
+
+#define AO_INDEXES \
+								"SELECT c1.oid, n.nspname, c1.relname " \
+								"FROM pg_catalog.pg_class c1 " \
+								"		JOIN pg_index i on i.indexrelid=c1.oid " \
+								"		JOIN pg_class c2 on c2.oid=i.indrelid " \
+								"		JOIN pg_namespace n on n.oid=c1.relnamespace " \
+								"WHERE indexrelid >= " \
+								CppAsString2(FirstNormalObjectId) \
+								"AND c2.relstorage IN (" \
+									CppAsString2(RELSTORAGE_AOROWS) "," \
+									CppAsString2(RELSTORAGE_AOCOLS) ") AND " \
+								SKIP_TSVECTOR_TABLES
 
 /*
  * WIN32 files do not accept writes from multiple processes
@@ -514,10 +589,15 @@ void old_9_3_check_for_line_data_type_usage(ClusterInfo *cluster);
 void		old_8_3_check_for_tsquery_usage(ClusterInfo *cluster);
 void		old_8_3_check_ltree_usage(ClusterInfo *cluster);
 void		old_8_3_rebuild_tsvector_tables(ClusterInfo *cluster, bool check_mode);
-void		old_8_3_invalidate_hash_gin_indexes(ClusterInfo *cluster, bool check_mode);
 void old_8_3_invalidate_bpchar_pattern_ops_indexes(ClusterInfo *cluster,
 											  bool check_mode);
 char	   *old_8_3_create_sequence_script(ClusterInfo *cluster);
+/* GPDB */
+void old_8_3_invalidate_bitmap_indexes(ClusterInfo *cluster,
+											  bool check_mode);
+void old_8_3_invalidate_ao_indexes(ClusterInfo *cluster,
+											  bool check_mode);
+void check_invalid_indexes(ClusterInfo *cluster);
 
 /* parallel.c */
 void

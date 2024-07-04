@@ -227,8 +227,6 @@ main(int argc, char **argv)
 		set_frozenxids(false);
 	}
 
-	invalidate_indexes();
-
 	/*
 	 * Since freeze_master_data() was executed on the copied master, the xmin of
 	 * the tuples (yet to be copied/linked) for the user created tables can be

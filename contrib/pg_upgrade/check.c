@@ -143,8 +143,10 @@ dump_old_cluster: /* GPDB: Don't skip checks that output scripts. */
 		if (user_opts.check)
 		{
 			old_8_3_rebuild_tsvector_tables(&old_cluster, true);
-			old_8_3_invalidate_hash_gin_indexes(&old_cluster, true);
 			old_8_3_invalidate_bpchar_pattern_ops_indexes(&old_cluster, true);
+			old_8_3_invalidate_bitmap_indexes(&old_cluster, true);
+			old_8_3_invalidate_ao_indexes(&old_cluster, true);
+
 		}
 		else
 		{
@@ -279,8 +281,9 @@ issue_warnings_and_set_wal_level(char *sequence_script_file_name)
 		}
 
 		old_8_3_rebuild_tsvector_tables(&new_cluster, false);
-		old_8_3_invalidate_hash_gin_indexes(&new_cluster, false);
 		old_8_3_invalidate_bpchar_pattern_ops_indexes(&new_cluster, false);
+		old_8_3_invalidate_bitmap_indexes(&new_cluster, false);
+		old_8_3_invalidate_ao_indexes(&new_cluster, false);
 	}
 
 #if 0

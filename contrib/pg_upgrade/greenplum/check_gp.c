@@ -24,7 +24,6 @@ typedef void (*check_function)(void);
 
 static void check_covering_aoindex(void);
 static void check_parent_partitions_with_seg_entries(void);
-static void check_partition_indexes(void);
 static void check_orphaned_toastrels(void);
 static void check_online_expansion(void);
 static void check_gphdfs_external_tables(void);
@@ -32,7 +31,6 @@ static void check_gphdfs_user_roles(void);
 static void check_unique_primary_constraint(void);
 static void check_for_array_of_partition_table_types(void);
 static void check_large_objects(void);
-static void check_invalid_indexes(void);
 static void check_foreign_key_constraints_on_root_partition(void);
 static void check_distributed_on_duplicate_columns(void);
 static void check_views_with_unsupported_lag_lead_function(void);
@@ -60,7 +58,6 @@ check_greenplum(void)
 		check_covering_aoindex,
 		check_parent_partitions_with_seg_entries,
 		check_heterogeneous_partition,
-		check_partition_indexes,
 		check_foreign_key_constraints_on_root_partition,
 		check_orphaned_toastrels,
 		check_gphdfs_external_tables,
@@ -68,7 +65,6 @@ check_greenplum(void)
 		check_unique_primary_constraint,
 		check_for_array_of_partition_table_types,
 		check_large_objects,
-		check_invalid_indexes,
 		check_distributed_on_duplicate_columns,
 		check_views_with_unsupported_lag_lead_function,
 		check_views_with_fabricated_anyarray_casts,
@@ -623,101 +619,6 @@ check_heterogeneous_partition(void)
 		parallel_check_ok(check_name);
 }
 
-/*
- *	check_partition_indexes
- *
- *	There are numerous pitfalls surrounding indexes on partition hierarchies,
- *	so rather than trying to cover all the cornercases we disallow indexes on
- *	partitioned tables altogether during the upgrade.  Since we in any case
- *	invalidate the indexes forcing a REINDEX, there is little to be gained by
- *	handling them for the end-user.
- */
-static void
-check_partition_indexes(void)
-{
-	char		   *check_name = "Checking for indexes on partitioned tables";
-	int				dbnum;
-	FILE		   *script = NULL;
-	bool			found = false;
-	char			output_path[MAXPGPATH];
-
-	start_parallel_check(check_name);
-
-	snprintf(output_path, sizeof(output_path), "partitioned_tables_indexes.txt");
-
-	for (dbnum = 0; dbnum < old_cluster.dbarr.ndbs; dbnum++)
-	{
-		PGresult   *res;
-		bool		db_used = false;
-		int			ntups;
-		int			rowno;
-		int			i_nspname;
-		int			i_relname;
-		int			i_indexes;
-		DbInfo	   *active_db = &old_cluster.dbarr.dbs[dbnum];
-		PGconn	   *conn = connectToServer(&old_cluster, active_db->db_name);
-
-		res = executeQueryOrDie(conn,
-								"WITH partitions AS ("
-								"    SELECT DISTINCT n.nspname, "
-								"           c.relname "
-								"    FROM pg_catalog.pg_partition p "
-								"         JOIN pg_catalog.pg_class c ON (p.parrelid = c.oid) "
-								"         JOIN pg_catalog.pg_namespace n ON (n.oid = c.relnamespace) "
-								"    UNION "
-								"    SELECT n.nspname, "
-								"           partitiontablename AS relname "
-								"    FROM pg_catalog.pg_partitions p "
-								"         JOIN pg_catalog.pg_class c ON (p.partitiontablename = c.relname) "
-								"         JOIN pg_catalog.pg_namespace n ON (n.oid = c.relnamespace) "
-								") "
-								"SELECT nspname, "
-								"       relname, "
-								"       count(indexname) AS indexes "
-								"FROM partitions "
-								"     JOIN pg_catalog.pg_indexes ON (relname = tablename AND "
-								"                                    nspname = schemaname) "
-								"GROUP BY nspname, relname "
-								"ORDER BY relname");
-
-		ntups = PQntuples(res);
-		i_nspname = PQfnumber(res, "nspname");
-		i_relname = PQfnumber(res, "relname");
-		i_indexes = PQfnumber(res, "indexes");
-		for (rowno = 0; rowno < ntups; rowno++)
-		{
-			found = true;
-			if (script == NULL && (script = fopen(output_path, "w")) == NULL)
-				pg_log(PG_FATAL, "Could not create necessary file:  %s\n", output_path);
-			if (!db_used)
-			{
-				fprintf(script, "Database:  %s\n", active_db->db_name);
-				db_used = true;
-			}
-			fprintf(script, "  %s.%s has %s index(es)\n",
-					PQgetvalue(res, rowno, i_nspname),
-					PQgetvalue(res, rowno, i_relname),
-					PQgetvalue(res, rowno, i_indexes));
-		}
-
-		PQclear(res);
-		PQfinish(conn);
-	}
-
-	if (found)
-	{
-		fclose(script);
-		parallel_gp_fatal_log(
-				check_name,
-				"| Your installation contains partitioned tables with\n"
-				"| indexes defined on them.  Indexes on partition parents,\n"
-				"| as well as children, must be dropped before upgrade.\n"
-				"| A list of the problem tables is in the file:\n"
-				"| \t%s\n\n", output_path);
-	}
-	else
-		parallel_check_ok(check_name);
-}
 
 /*
  * check_gphdfs_external_tables
@@ -1005,18 +906,18 @@ check_large_objects(void)
  * check_invalid_indexes
  *
  * Check if there are any invalid indexes and let the users know that.
- * In greenplum, upgrade for bitmap and bpchar_pattern_ops indexes is not supported,
- * these indexes are marked invalid during the upgrade of the master database, and are reset
- * to valid state at the start of segment upgrade. Since, there is no way to identify what
- * indexes are marked invalid by pg_upgrade vs what were already invalid in the source cluster,
- * there is an expectation that the old cluster does not have any invalid index.
+ * In Greenplum, upgrade of bitmap, bpchar_pattern_ops and AO indexes are not supported.
+ * These indexes are marked invalid on the new QD after the QD upgrade and need to be
+ * rebuilt via REINDEX commands. Since the QE upgrades are bootstrapped by copying the
+ * QD's data directory to the new QE, the indexes are already marked invalid on the new QE.
+ * As a result, this check is only executed on the QD.
  *
  * Note: Indexes are marked invalid with CREATE INDEX CONCURRENTLY statement, however, its
  * not supported in Greenplum, so we shouldn't have any invalid indexes in the source cluster
  * to start with.
  */
-static void
-check_invalid_indexes(void)
+void
+check_invalid_indexes(ClusterInfo *cluster)
 {
 	char	   *check_name = "Checking for invalid indexes";
 	char		output_path[MAXPGPATH];
@@ -1030,16 +931,16 @@ check_invalid_indexes(void)
 
 	snprintf(output_path, sizeof(output_path), "invalid_indexes.txt");
 
-	for (dbnum = 0; dbnum < old_cluster.dbarr.ndbs; dbnum++)
+	for (dbnum = 0; dbnum < cluster->dbarr.ndbs; dbnum++)
 	{
 		PGresult   *res;
 		int			ntups;
 		int			rowno;
-		DbInfo	   *active_db = &old_cluster.dbarr.dbs[dbnum];
+		DbInfo	   *active_db = &cluster->dbarr.dbs[dbnum];
 		PGconn	   *conn;
 		bool		db_used = false;
 
-		conn = connectToServer(&old_cluster, active_db->db_name);
+		conn = connectToServer(cluster, active_db->db_name);
 		res = executeQueryOrDie(conn,
 								"SELECT indexrelid::pg_catalog.regclass indexname, indrelid::pg_catalog.regclass relname "
 								"FROM pg_catalog.pg_index i "

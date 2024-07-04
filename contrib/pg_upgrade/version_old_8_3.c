@@ -242,27 +242,6 @@ old_8_3_rebuild_tsvector_tables(ClusterInfo *cluster, bool check_mode)
 						 "		n.nspname !~ '^pg_toast_temp_' AND "
 								"		n.nspname NOT IN ('pg_catalog', 'information_schema')");
 
-/*
- *	This macro is used below to avoid reindexing indexes already rebuilt
- *	because of tsvector columns.
- */
-#define SKIP_TSVECTOR_TABLES \
-								"i.indrelid NOT IN ( "					\
-								"SELECT DISTINCT c.oid "				\
-								"FROM	pg_catalog.pg_class c, "		\
-								"		pg_catalog.pg_namespace n, "	\
-								"		pg_catalog.pg_attribute a "		\
-		/* materialized views didn't exist in 8.3, so no need to check 'm' */ \
-								"WHERE	c.relkind = 'r' AND "			\
-								"		c.oid = a.attrelid AND "		\
-								"		NOT a.attisdropped AND "		\
-		/* child attribute changes are processed by the parent */		\
-								"		a.attinhcount = 0 AND "			\
-								"		a.atttypid = 'pg_catalog.tsvector'::pg_catalog.regtype AND " \
-								"		c.relnamespace = n.oid AND "	\
-								"       n.nspname !~ '^pg_' AND "		\
-								"		n.nspname != 'information_schema') "
-
 		ntups = PQntuples(res);
 		i_nspname = PQfnumber(res, "nspname");
 		i_relname = PQfnumber(res, "relname");
@@ -343,119 +322,6 @@ old_8_3_rebuild_tsvector_tables(ClusterInfo *cluster, bool check_mode)
 		check_ok();
 }
 
-
-/*
- * old_8_3_invalidate_hash_gin_indexes()
- *	8.3 -> 8.4
- *	Hash and GIN index binary format changed from 8.3->8.4
- */
-void
-old_8_3_invalidate_hash_gin_indexes(ClusterInfo *cluster, bool check_mode)
-{
-	int			dbnum;
-	FILE	   *script = NULL;
-	bool		found = false;
-	char		output_path[MAXPGPATH];
-
-	prep_status("Checking for hash and GIN indexes");
-
-	snprintf(output_path, sizeof(output_path), "reindex_hash_and_gin.sql");
-
-	for (dbnum = 0; dbnum < cluster->dbarr.ndbs; dbnum++)
-	{
-		PGresult   *res;
-		bool		db_used = false;
-		int			ntups;
-		int			rowno;
-		int			i_nspname,
-					i_relname;
-		DbInfo	   *active_db = &cluster->dbarr.dbs[dbnum];
-		PGconn	   *conn = connectToServer(cluster, active_db->db_name);
-
-		/* find hash and gin indexes */
-		res = executeQueryOrDie(conn,
-								"SELECT n.nspname, c.relname "
-								"FROM	pg_catalog.pg_class c, "
-								"		pg_catalog.pg_index i, "
-								"		pg_catalog.pg_am a, "
-								"		pg_catalog.pg_namespace n "
-								"WHERE	i.indexrelid = c.oid AND "
-								"		c.relam = a.oid AND "
-								"		c.relnamespace = n.oid AND "
-							"		a.amname IN ('hash', 'gin') AND "
-								SKIP_TSVECTOR_TABLES);
-
-		ntups = PQntuples(res);
-		i_nspname = PQfnumber(res, "nspname");
-		i_relname = PQfnumber(res, "relname");
-		for (rowno = 0; rowno < ntups; rowno++)
-		{
-			found = true;
-			if (!check_mode)
-			{
-				if (script == NULL && (script = fopen_priv(output_path, "w")) == NULL)
-					pg_fatal("could not open file \"%s\": %s\n", output_path, getErrorText());
-				if (!db_used)
-				{
-					PQExpBufferData connectbuf;
-
-					initPQExpBuffer(&connectbuf);
-					appendPsqlMetaConnect(&connectbuf, active_db->db_name);
-					fputs(connectbuf.data, script);
-					termPQExpBuffer(&connectbuf);
-					db_used = true;
-				}
-				fprintf(script, "REINDEX INDEX %s.%s;\n",
-						quote_identifier(PQgetvalue(res, rowno, i_nspname)),
-						quote_identifier(PQgetvalue(res, rowno, i_relname)));
-			}
-		}
-
-		PQclear(res);
-
-		if (!check_mode && found)
-			/* mark hash and gin indexes as invalid */
-			PQclear(executeQueryOrDie(conn,
-									  "UPDATE pg_catalog.pg_index i "
-									  "SET	indisvalid = false "
-									  "FROM	pg_catalog.pg_class c, "
-									  "		pg_catalog.pg_am a, "
-									  "		pg_catalog.pg_namespace n "
-									  "WHERE	i.indexrelid = c.oid AND "
-									  "		c.relam = a.oid AND "
-									  "		c.relnamespace = n.oid AND "
-									"		a.amname IN ('hash', 'gin')"));
-
-		PQfinish(conn);
-	}
-
-	if (script)
-		fclose(script);
-
-	if (found)
-	{
-		report_status(PG_WARNING, "warning");
-		if (check_mode)
-			pg_log(PG_WARNING, "\n"
-				   "Your installation contains hash and/or GIN indexes.  These indexes have\n"
-				   "different internal formats between your old and new clusters, so they\n"
-				   "must be reindexed with the REINDEX command.  After upgrading, you will\n"
-				   "be given REINDEX instructions.\n\n");
-		else
-			pg_log(PG_WARNING, "\n"
-				   "Your installation contains hash and/or GIN indexes.  These indexes have\n"
-				   "different internal formats between your old and new clusters, so they\n"
-				   "must be reindexed with the REINDEX command.  The file:\n"
-				   "    %s\n"
-				   "when executed by psql by the database superuser will recreate all invalid\n"
-			  "indexes; until then, none of these indexes will be used.\n\n",
-				   output_path);
-	}
-	else
-		check_ok();
-}
-
-
 /*
  * old_8_3_invalidate_bpchar_pattern_ops_indexes()
  *	8.3 -> 8.4
@@ -488,25 +354,25 @@ old_8_3_invalidate_bpchar_pattern_ops_indexes(ClusterInfo *cluster,
 		/* find bpchar_pattern_ops indexes */
 
 		/*
-		 * Do only non-hash, non-gin and non-bitmap indexes; we already 
+		 * Do only non-hash, non-gin and non-bitmap indexes; we already
 		 * invalidated them above; no need to reindex twice
 		 */
 		res = executeQueryOrDie(conn,
-								"SELECT n.nspname, c.relname "
-								"FROM	pg_catalog.pg_index i, "
-								"		pg_catalog.pg_class c, "
-								"		pg_catalog.pg_namespace n "
-								"WHERE	indexrelid = c.oid AND "
-								"		c.relnamespace = n.oid AND "
-								"		( "
-								"			SELECT	o.oid "
-								"			FROM	pg_catalog.pg_opclass o, "
-								"					pg_catalog.pg_am a"
-								"			WHERE	a.amname NOT IN ('hash', 'gin', 'bitmap') AND "
-								"					a.oid = o.opcmethod AND "
-								"					o.opcname = 'bpchar_pattern_ops') "
-								"		= ANY (i.indclass) AND "
-								SKIP_TSVECTOR_TABLES);
+							 	"SELECT	n.nspname, c.relname "
+							  "FROM	pg_catalog.pg_class c, "
+							  "pg_catalog.pg_namespace n, "
+								"pg_index i "
+							  "WHERE i.indexrelid = c.oid AND "
+							  "c.relnamespace = n.oid AND "
+							  "( "
+							  "  SELECT	o.oid "
+							  "  FROM	pg_catalog.pg_opclass o, "
+							  "  pg_catalog.pg_am a"
+							  "  WHERE a.amname NOT IN ('hash', 'gin', 'bitmap') AND "
+							  "  a.oid = o.opcmethod AND "
+							  "  o.opcname = 'bpchar_pattern_ops' "
+							  ") = ANY (i.indclass) AND "
+							  SKIP_TSVECTOR_TABLES);
 
 		ntups = PQntuples(res);
 		i_nspname = PQfnumber(res, "nspname");
@@ -549,20 +415,21 @@ old_8_3_invalidate_bpchar_pattern_ops_indexes(ClusterInfo *cluster,
 			PQclear(executeQueryOrDie(conn, "SET allow_system_table_mods=true"));
 
 			PQclear(executeQueryOrDie(conn,
-									  "UPDATE pg_catalog.pg_index i "
-									  "SET	indisvalid = false "
-									  "FROM	pg_catalog.pg_class c, "
-									  "		pg_catalog.pg_namespace n "
-									  "WHERE	indexrelid = c.oid AND "
-									  "		c.relnamespace = n.oid AND "
-									  "		( "
-									  "			SELECT	o.oid "
-									  "			FROM	pg_catalog.pg_opclass o, "
-									  "					pg_catalog.pg_am a"
-									  "			WHERE	a.amname NOT IN ('hash', 'gin', 'bitmap') AND "
-									  "					a.oid = o.opcmethod AND "
-									  "					o.opcname = 'bpchar_pattern_ops') "
-									  "		= ANY (i.indclass)"));
+							  "UPDATE pg_catalog.pg_index i "
+							  "SET indisvalid = false "
+							  "FROM	pg_catalog.pg_class c, "
+							  "pg_catalog.pg_namespace n "
+							  "WHERE i.indexrelid = c.oid AND "
+							  "c.relnamespace = n.oid AND "
+							  "( "
+							  "  SELECT	o.oid "
+							  "  FROM	pg_catalog.pg_opclass o, "
+							  "  pg_catalog.pg_am a"
+							  "  WHERE a.amname NOT IN ('hash', 'gin', 'bitmap') AND "
+							  "  a.oid = o.opcmethod AND "
+							    "o.opcname = 'bpchar_pattern_ops' "
+							  " ) = ANY (i.indclass) AND "
+							  SKIP_TSVECTOR_TABLES));
 		}
 
 		PQfinish(conn);
@@ -577,9 +444,9 @@ old_8_3_invalidate_bpchar_pattern_ops_indexes(ClusterInfo *cluster,
 		report_status(PG_WARNING, "warning");
 		if (check_mode)
 			pg_log(PG_WARNING, "\n"
-				   "Your installation contains indexes using \"bpchar_pattern_ops\".  These\n"
+				   "Your installation contains indexes using \"bpchar_pattern_ops\". These\n"
 				   "indexes have different internal formats between your old and new clusters\n"
-				   "so they must be reindexed with the REINDEX command.  After upgrading, you\n"
+				   "so they must be reindexed with the REINDEX command. After upgrading, you\n"
 				   "will be given REINDEX instructions.\n\n");
 		else
 			pg_log(PG_WARNING, "\n"
@@ -595,6 +462,245 @@ old_8_3_invalidate_bpchar_pattern_ops_indexes(ClusterInfo *cluster,
 		check_ok();
 }
 
+/*
+ * old_8_3_invalidate_ao_indexes()
+ *
+ * The following commits changed the aotid on disk format from GPDB5 to GPDB6,
+ * which means AO indexes must be invalidated in the new cluster.
+ * https://github.com/greenplum-db/gpdb/commit/c249ac7a36d9da3d25b6c419fbd07e2c9cfe954f
+ * https://github.com/greenplum-db/gpdb/commit/fa1e76c3d72316bdcb34dd3d3b34736cd03e840f
+ *
+ */
+void
+old_8_3_invalidate_ao_indexes(ClusterInfo *cluster, bool check_mode)
+{
+	int			dbnum;
+	FILE	   *script = NULL;
+	bool		found = false;
+	char		output_path[MAXPGPATH];
+
+	prep_status("Checking for AO indexes");
+
+	snprintf(output_path, sizeof(output_path), "reindex_ao.sql");
+
+	for (dbnum = 0; dbnum < cluster->dbarr.ndbs; dbnum++)
+	{
+		PGresult   *res;
+		bool		db_used = false;
+		int			ntups;
+		int			rowno;
+		int			i_nspname,
+					i_relname;
+		DbInfo	   *active_db = &cluster->dbarr.dbs[dbnum];
+		PGconn	   *conn = connectToServer(cluster, active_db->db_name);
+
+		res = executeQueryOrDie(conn, 
+							  "SELECT n.nspname, c.relname "
+							  "FROM pg_catalog.pg_class c "
+							  "JOIN pg_index i on i.indexrelid=c.oid "
+							  "JOIN pg_class c2 on c2.oid=i.indrelid "
+							  "JOIN pg_namespace n on n.oid=c.relnamespace "
+							  "WHERE c2.relstorage IN ("
+							  CppAsString2(RELSTORAGE_AOROWS) ","
+							  CppAsString2(RELSTORAGE_AOCOLS) ") AND "
+							  SKIP_TSVECTOR_TABLES
+		);
+
+		ntups = PQntuples(res);
+		i_nspname = PQfnumber(res, "nspname");
+		i_relname = PQfnumber(res, "relname");
+		for (rowno = 0; rowno < ntups; rowno++)
+		{
+			found = true;
+			if (!check_mode)
+			{
+				if (script == NULL && (script = fopen_priv(output_path, "w")) == NULL)
+					pg_fatal("could not open file \"%s\": %s\n", output_path, getErrorText());
+				if (!db_used)
+				{
+					PQExpBufferData connectbuf;
+
+					initPQExpBuffer(&connectbuf);
+					appendPsqlMetaConnect(&connectbuf, active_db->db_name);
+					fputs(connectbuf.data, script);
+					termPQExpBuffer(&connectbuf);
+					db_used = true;
+				}
+				fprintf(script, "REINDEX INDEX %s.%s;\n",
+						quote_identifier(PQgetvalue(res, rowno, i_nspname)),
+						quote_identifier(PQgetvalue(res, rowno, i_relname)));
+			}
+		}
+		PQclear(res);
+
+		if (!check_mode && found)
+		{
+			/*
+			 * mark AO indexes as invalid.
+			 */
+			PQclear(executeQueryOrDie(conn, "SET allow_system_table_mods=true"));
+
+			PQclear(executeQueryOrDie(conn,
+							  "UPDATE pg_catalog.pg_index i "
+							  "SET indisvalid = false "
+							  "FROM pg_catalog.pg_class c, "
+							  "pg_catalog.pg_namespace n "
+							  "WHERE i.indrelid=c.oid AND "
+							  "c.relnamespace = n.oid AND "
+							  "c.relstorage IN ("
+							  CppAsString2(RELSTORAGE_AOROWS) ","
+							  CppAsString2(RELSTORAGE_AOCOLS) ") AND "
+							  SKIP_TSVECTOR_TABLES));
+		}
+
+		PQfinish(conn);
+
+	}
+
+	if (script)
+		fclose(script);
+
+	if (found)
+	{
+		report_status(PG_WARNING, "warning");
+		if (check_mode)
+			pg_log(PG_WARNING, "\n"
+				   "Your installation contains indexes on AO/AOCO tables. These\n"
+				   "indexes have different internal formats between your old and new clusters\n"
+				   "so they must be reindexed with the REINDEX command. After upgrading, you\n"
+				   "will be given REINDEX instructions.\n\n");
+		else
+			pg_log(PG_WARNING, "\n"
+				   "Your installation contains indexes on AO/AOCO tables. These\n"
+				   "indexes have different internal formats between your old and new clusters\n"
+			"so they must be reindexed with the REINDEX command. The file:\n"
+				   "    %s\n"
+				   "when executed by psql by the database superuser will recreate all invalid\n"
+			  "indexes; until then, none of these indexes will be used.\n\n",
+				   output_path);
+	}
+	else
+		check_ok();
+
+}
+
+/*
+ * old_8_3_invalidate_bitmap_indexes()
+ *
+ * The following commit introduced a breaking change for bitmap indexes when
+ * upgrading from GPDB5 to GPDB6, so they must be invalidated in the new cluster.
+ * https://github.com/greenplum-db/gpdb/commit/c249ac7a36d9da3d25b6c419fbd07e2c9cfe954f
+ */
+void
+old_8_3_invalidate_bitmap_indexes(ClusterInfo *cluster, bool check_mode)
+{
+	int			dbnum;
+	FILE	   *script = NULL;
+	bool		found = false;
+	char		output_path[MAXPGPATH];
+
+	prep_status("Checking for bitmap indexes");
+
+	snprintf(output_path, sizeof(output_path), "reindex_bitmap.sql");
+
+	for (dbnum = 0; dbnum < cluster->dbarr.ndbs; dbnum++)
+	{
+		PGresult   *res;
+		bool		db_used = false;
+		int			ntups;
+		int			rowno;
+		int			i_nspname,
+					i_relname;
+		DbInfo	   *active_db = &cluster->dbarr.dbs[dbnum];
+		PGconn	   *conn = connectToServer(cluster, active_db->db_name);
+
+		res = executeQueryOrDie(conn, 
+							  "SELECT n.nspname, c.relname "
+							  "FROM pg_catalog.pg_class c, "
+								"pg_catalog.pg_index i, "
+							  "pg_catalog.pg_namespace n, "
+							  "pg_catalog.pg_am a "
+							  "WHERE i.indexrelid = c.oid AND "
+							  "n.oid = c.relnamespace AND "
+							  "a.oid=c.relam AND "
+							  "a.amname = 'bitmap' AND "
+							  SKIP_TSVECTOR_TABLES);
+
+
+		ntups = PQntuples(res);
+		i_nspname = PQfnumber(res, "nspname");
+		i_relname = PQfnumber(res, "relname");
+		for (rowno = 0; rowno < ntups; rowno++)
+		{
+			found = true;
+			if (!check_mode)
+			{
+				if (script == NULL && (script = fopen_priv(output_path, "w")) == NULL)
+					pg_fatal("could not open file \"%s\": %s\n", output_path, getErrorText());
+				if (!db_used)
+				{
+					PQExpBufferData connectbuf;
+
+					initPQExpBuffer(&connectbuf);
+					appendPsqlMetaConnect(&connectbuf, active_db->db_name);
+					fputs(connectbuf.data, script);
+					termPQExpBuffer(&connectbuf);
+					db_used = true;
+				}
+				fprintf(script, "REINDEX INDEX %s.%s;\n",
+						quote_identifier(PQgetvalue(res, rowno, i_nspname)),
+						quote_identifier(PQgetvalue(res, rowno, i_relname)));
+			}
+		}
+
+		if (!check_mode && found)
+		{			
+			/*
+			 * mark bitmap indexes as invalid
+			 */
+			PQclear(executeQueryOrDie(conn, "SET allow_system_table_mods=true"));
+
+			PQclear(executeQueryOrDie(conn,
+							  "UPDATE pg_catalog.pg_index i "
+							  "SET indisvalid = false "
+							  "FROM pg_catalog.pg_class c, "
+							  "pg_catalog.pg_namespace n, "
+							  "pg_catalog.pg_am a "
+							  "WHERE i.indexrelid = c.oid AND "
+							  "n.oid = c.relnamespace AND "
+							  "a.oid=c.relam AND "
+							  "a.amname = 'bitmap' AND "
+							  SKIP_TSVECTOR_TABLES));
+		}
+		PQfinish(conn);
+
+
+	}
+	if (script)
+		fclose(script);
+
+	if (found)
+	{
+		report_status(PG_WARNING, "warning");
+		if (check_mode)
+			pg_log(PG_WARNING, "\n"
+				   "Your installation contains bitmap indexes. These\n"
+				   "indexes have different internal formats between your old and new clusters\n"
+				   "so they must be reindexed with the REINDEX command. After upgrading, you\n"
+				   "will be given REINDEX instructions.\n\n");
+		else
+			pg_log(PG_WARNING, "\n"
+				   "Your installation contains bitmap indexes. These\n"
+				   "indexes have different internal formats between your old and new clusters\n"
+			"so they must be reindexed with the REINDEX command. The file:\n"
+				   "    %s\n"
+				   "when executed by psql by the database superuser will recreate all invalid\n"
+			  "indexes; until then, none of these indexes will be used.\n\n",
+				   output_path);
+	}
+	else
+		check_ok();
+}
 
 /*
  * old_8_3_create_sequence_script()
