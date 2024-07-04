@@ -77,6 +77,41 @@
 -1U: DROP TABLE ao_foo;
 -1U: DROP TABLE aoco_foo;
 
+--
+-- Verify no "segment too big" error is reported on AO during table rewrite.
+-- There used to be a code path invoking Heap AM (heap_sync -> mdnblocks)
+-- when rewriting AO table in WALless case, resulted in "segment too big"
+-- error when the AO segfile size exceeded 1GB.
+--
+-- The test is to insert faults to ensure both AO and TOAST immediate syncs
+-- are not missed, plus generating > 1GB segfile to guard no 1GB size limit
+-- check on AO in other places.
+-- 
+-- No need to test for CO (as CO doesn't actually store datums in toast tables).
+--
+-1U: CREATE TABLE ao_over_1gb (a INT, b TEXT) WITH (appendonly=true);
+-- generate > 1GB size segfile
+-1U: INSERT INTO ao_over_1gb SELECT i, repeat('a', 1024) FROM generate_series(1, 1048576)i;
+-- generate TOAST data
+-1U: INSERT INTO ao_over_1gb values (1025, repeat('a', 1024 * 1024));
+
+-1U: SELECT pg_relation_size('ao_over_1gb') > 1024 * 1024 * 1024 AS over_1gb;
+
+-1U: SELECT gp_inject_fault('AppendOnlyStorageWrite_FlushAndCloseFile', 'skip', current_setting('gp_dbid')::smallint);
+-1U: SELECT gp_inject_fault('toast_immedsync', 'skip', current_setting('gp_dbid')::smallint);
+
+-- perform table rewrite
+-1U: ALTER TABLE ao_over_1gb ADD c VARCHAR(40) NULL;
+
+-- verify immediate sync happened for both AO and TOAST data
+-1U: SELECT gp_wait_until_triggered_fault('AppendOnlyStorageWrite_FlushAndCloseFile', 1, current_setting('gp_dbid')::smallint);
+-1U: SELECT gp_wait_until_triggered_fault('toast_immedsync', 1, current_setting('gp_dbid')::smallint);
+
+-1U: SELECT gp_inject_fault('AppendOnlyStorageWrite_FlushAndCloseFile', 'reset', current_setting('gp_dbid')::smallint);
+-1U: SELECT gp_inject_fault('toast_immedsync', 'reset', current_setting('gp_dbid')::smallint);
+
+-1U: DROP TABLE ao_over_1gb;
+
 -- Reset wal_level
 !\retcode gpconfig -r wal_level --masteronly --skipvalidation;
 -- Reset max_wal_senders

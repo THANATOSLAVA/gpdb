@@ -9284,6 +9284,9 @@ bool heap_getrelfilenode(
  * That behavior might change someday, but in any case it's likely that
  * any fsync decisions required would be per-index and hence not appropriate
  * to be done here.)
+ * 
+ * GPDB: We call this for both append-optimized tables and heap tables. We only
+ * sync the toast relations for AO_ROW tables in this function.
  */
 void
 heap_sync(Relation rel)
@@ -9292,17 +9295,33 @@ heap_sync(Relation rel)
 	if (!RelationNeedsWAL(rel))
 		return;
 
-	/* main heap */
-	FlushRelationBuffers(rel);
-	/* FlushRelationBuffers will have opened rd_smgr */
-	smgrimmedsync(rel->rd_smgr, MAIN_FORKNUM);
+	if (RelationIsHeap(rel))
+	{
+		/* main heap */
+		FlushRelationBuffers(rel);
+		/* FlushRelationBuffers will have opened rd_smgr */
+		smgrimmedsync(rel->rd_smgr, MAIN_FORKNUM);
 
-	/* FSM is not critical, don't bother syncing it */
+		/* FSM is not critical, don't bother syncing it */
+	}
+	else
+	{
+		/*
+		 * GPDB: Do nothing for append-optimized tables, we sync those during
+		 * end of insert (see AppendOnlyStorageWrite_FlushAndCloseFile()).
+		 * 
+		 * Skip toast sync for CO tables as they don't store any toast datum.
+		 */
+		if (RelationIsAoCols(rel))
+			return;
+	}
 
 	/* toast heap, if any */
 	if (OidIsValid(rel->rd_rel->reltoastrelid))
 	{
 		Relation	toastrel;
+
+		SIMPLE_FAULT_INJECTOR("toast_immedsync");
 
 		toastrel = heap_open(rel->rd_rel->reltoastrelid, AccessShareLock);
 		FlushRelationBuffers(toastrel);

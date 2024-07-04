@@ -497,6 +497,8 @@ AppendOnlyStorageWrite_FlushAndCloseFile(
 							   fileLen_uncompressed,
 							   storageWrite->needsWAL);
 
+	SIMPLE_FAULT_INJECTOR("AppendOnlyStorageWrite_FlushAndCloseFile");
+
 	/*
 	 * We must take care of fsynching to disk ourselves since a fsync request
 	 * is not enqueued for an AO segment file that is written to disk on
