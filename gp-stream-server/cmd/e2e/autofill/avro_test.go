@@ -127,8 +127,8 @@ var _ = Describe("autofill kafka job config file test", func() {
 				}
 				Expect(string(got)).To(Equal(string(target)))
 			},
-			table.Entry("schema registry no message v2", "end2end_autofill_avro_schema_registry_no_message_v2", "http://localhost:8081", false),
-			table.Entry("schema registry with message v2", "end2end_autofill_avro_schema_registry_with_message_v2", "http://localhost:8081", true),
+			table.Entry("schema registry no message v2", "end2end_autofill_avro_schema_registry_no_message_v2", "http://gpadmin:changeme@localhost:8081", false),
+			table.Entry("schema registry with message v2", "end2end_autofill_avro_schema_registry_with_message_v2", "http://gpadmin:changeme@localhost:8081", true),
 			table.Entry("schema on gpdb v2", "end2end_autofill_avro_schema_on_gpdb_v2", "", false),
 			table.Entry("schema on gpdb v3", "end2end_autofill_avro_schema_on_gpdb_v3", "", false),
 			table.Entry("schema registry with ca v2", "end2end_autofill_avro_schema_registry_ca_v2", "https://localhost:8082", false),

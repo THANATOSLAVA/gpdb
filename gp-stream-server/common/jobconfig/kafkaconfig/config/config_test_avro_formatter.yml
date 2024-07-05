@@ -9,7 +9,7 @@ KAFKA:
         TOPIC: test
       FORMAT: AVRO
       AVRO_OPTION:
-        SCHEMA_REGISTRY_ADDR: http://localhost:8081
+        SCHEMA_REGISTRY_ADDR: http://gpadmin:changeme@localhost:8081
       ERROR_LIMIT: 25
    OUTPUT:
       TABLE: tbl_1_column_text

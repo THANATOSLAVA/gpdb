@@ -175,7 +175,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 
 		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
-		url := "http://localhost:8081"
+		url := "http://gpadmin:changeme@localhost:8081"
 		records := 1000
 		produceAvroData(schema, records, source, url, true)
 
@@ -199,7 +199,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 
 		errorLimit, _ := strconv.Atoi(config.Input.ErrorLimit.String())
 		records := 100
-		url := "http://localhost:8081"
+		url := "http://gpadmin:changeme@localhost:8081"
 		produceAvroData(schema, records, source, url, true)
 		produceInvalidAvroData(errorLimit-1, config)
 		_, err := Loader.KafkaLoaderEndEOF(configFile)
@@ -239,7 +239,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 
 		errorLimit, _ := strconv.Atoi(config.Input.ErrorLimit.String())
 		records := 100
-		url := "http://localhost:8081"
+		url := "http://gpadmin:changeme@localhost:8081"
 		produceAvroData(schema, records, source, url, true)
 
 		produceInvalidAvroData(errorLimit, config)
@@ -260,7 +260,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 
 		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
-		url := "http://localhost:8081"
+		url := "http://gpadmin:changeme@localhost:8081"
 		records := 100
 		produceAvroData(schema, records, source, url, true)
 		produceAvroData(schema1, records, source, url, false)
@@ -285,7 +285,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 		records := 100
-		url := "http://localhost:8081"
+		url := "http://gpadmin:changeme@localhost:8081"
 		produceAvroData(schema, records, source, url, true)
 
 		_, err := Loader.KafkaLoaderEndEOF(configFile)
@@ -307,7 +307,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 		records := 100
-		url := "http://localhost:8081"
+		url := "http://gpadmin:changeme@localhost:8081"
 		produceAvroData(schema, records, source, url, true)
 
 		_, err := Loader.KafkaLoaderEndEOF(configFile)
@@ -325,7 +325,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		config := ParseConfigForTest(configFile)
 		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
-		url := "http://localhost:8081"
+		url := "http://gpadmin:changeme@localhost:8081"
 		err := produceBuggyBytes(source, url, `{"id": 1}`)
 		Expect(err).To(Succeed())
 
@@ -347,7 +347,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 
 		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
-		url := "http://localhost:8081"
+		url := "http://gpadmin:changeme@localhost:8081"
 		records := 100
 		produceAvroData(schema, records, source, url, true)
 		WriteToTopic([]string{"dirty avro message"}, config.Source.Brokers,
@@ -399,7 +399,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		Expect(err).To(Succeed())
 
 		// produce data
-		schemaRegistry := "http://localhost:8081"
+		schemaRegistry := "http://gpadmin:changeme@localhost:8081"
 		data = fitSchemaRegistry(schemaRegistry, schemaPath, source.Topic, data)
 		WriteBinaryToTopic([][]byte{data}, source.Brokers, source.Topic, 0, 0)
 
@@ -436,7 +436,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
-			url := "http://localhost:8081"
+			url := "http://gpadmin:changeme@localhost:8081"
 			produceAvroBytesData(source, url, int64(1), []byte{'a', 'b', 'c', 'd'}, []byte{'a', 'b', 0, 'd'})
 
 			o, err := Loader.KafkaLoaderEndEOF(configFile)
@@ -527,7 +527,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 
 		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
-		url := "http://localhost:8081"
+		url := "http://gpadmin:changeme@localhost:8081"
 		records := 100
 		produceAvroData(schemaa, records, source, url, true)
 
@@ -537,7 +537,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		output, err = Loader.KafkaLoaderEndEOF(configFile, ConfigParams("schema_url=///"))
 		Expect(err).NotTo(BeNil(), output)
 
-		output, err = Loader.KafkaLoaderEndEOF(configFile, ConfigParams("schema_url=http://localhost:8081/"))
+		output, err = Loader.KafkaLoaderEndEOF(configFile, ConfigParams("schema_url=http://gpadmin:changeme@localhost:8081/"))
 		Expect(err).Should(BeNil(), output)
 		result := make([]int, 0)
 		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
@@ -545,7 +545,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		Expect(result[0]).To(Equal(100))
 
 		produceAvroData(schemab, records, source, url, false)
-		output, err = Loader.KafkaLoaderEndEOF(configFile, ConfigParams("schema_url=http://localhost:8081///"))
+		output, err = Loader.KafkaLoaderEndEOF(configFile, ConfigParams("schema_url=http://gpadmin:changeme@localhost:8081///"))
 		Expect(err).Should(BeNil(), output)
 		result = make([]int, 0)
 		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
@@ -580,7 +580,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 			})
 			source := &config.Source
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
-			url := "http://localhost:8081"
+			url := "http://gpadmin:changeme@localhost:8081"
 			produceAvroData(schema, records, source, url, true)
 
 			regAddrArg := fmt.Sprintf("registry_addr=%s", schemaUrl)

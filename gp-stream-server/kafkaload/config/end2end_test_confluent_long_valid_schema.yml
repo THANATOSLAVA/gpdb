@@ -9,7 +9,7 @@ KAFKA:
         TOPIC: test1
       FORMAT: avro
       AVRO_OPTION:
-        SCHEMA_REGISTRY_ADDR: http://abc-xyz-hosts01:8181,http://abc-xyz-hosts01:8281,http://abc-xyz-hosts01:8381,http://abc-xyz-hosts01:8481,http://abc-xyz-hosts01:8581,http://abc-xyz-hosts01:8681,http://abc-xyz-hosts01:8781,http://localhost:4444,http://localhost:4444,http://localhost:4444,http://localhost:4444,http://localhost:4444,http://localhost:8081,http://localhost:4444
+        SCHEMA_REGISTRY_ADDR: http://abc-xyz-hosts01:8181,http://abc-xyz-hosts01:8281,http://abc-xyz-hosts01:8381,http://abc-xyz-hosts01:8481,http://abc-xyz-hosts01:8581,http://abc-xyz-hosts01:8681,http://abc-xyz-hosts01:8781,http://localhost:4444,http://localhost:4444,http://localhost:4444,http://localhost:4444,http://localhost:4444,http://gpadmin:changeme@localhost:8081,http://localhost:4444
       ERROR_LIMIT: 10
    OUTPUT:
       TABLE: tbl_confluent_avro_long_schema

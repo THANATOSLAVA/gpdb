@@ -20,7 +20,7 @@ sources:
     value_content:
       avro:
         source_column_name: c1
-        schema_url: http://localhost:8081
+        schema_url: http://gpadmin:changeme@localhost:8081
         bytes_to_base64: true
     task:
       batch_size:

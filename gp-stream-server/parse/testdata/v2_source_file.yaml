@@ -11,7 +11,7 @@ FILE:
       VALUE:
         FORMAT: avro
         AVRO_OPTION:
-          SCHEMA_REGISTRY_ADDR: http://localhost:8081
+          SCHEMA_REGISTRY_ADDR: http://gpadmin:changeme@localhost:8081
       ENCODING: UTF8
       ERROR_LIMIT: 25
    OUTPUT:

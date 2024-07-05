@@ -100,6 +100,17 @@ function _start_confluent() {
     echo "sasl.kerberos.service.name=kafka" >>  etc/kafka/server.properties
     export KAFKA_OPTS='-Djava.security.krb5.conf=/etc/krb5.conf -Djava.security.auth.login.config=/etc/kafka/kafka_server_jaas.conf'
 
+    # Connect kafka HTTP using username and password
+    echo "gpadmin:changeme,admin,developer,user,sr-user" >> /tmp/schema-registry-password-file
+
+    echo "SchemaRegistry-Props {
+    org.eclipse.jetty.jaas.spi.PropertyFileLoginModule required
+    file=\"/tmp/schema-registry-password-file\"
+    debug="false";
+    };" >> /tmp/schema-registry-jaas-config.conf
+
+    export SCHEMA_REGISTRY_OPTS=-Djava.security.auth.login.config=/tmp/schema-registry-jaas-config.conf
+
     # uncomment the following 3 lines if you need to address kafka broker problems
     # sed -i "s@log4j.logger.kafka.request.logger=WARN, requestAppender@log4j.logger.kafka.request.logger=TRACE, requestAppender@g" etc/kafka/log4j.properties
     # sed -i "s@log4j.logger.kafka=INFO@log4j.logger.kafka=TRACE@g" etc/kafka/log4j.properties

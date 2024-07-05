@@ -15,7 +15,7 @@ KAFKA:
           FORMAT: avro
           # commets with {{no_a_value}}
           AVRO_OPTION:
-            SCHEMA_REGISTRY_ADDR: http://localhost:8081
+            SCHEMA_REGISTRY_ADDR: http://gpadmin:changeme@localhost:8081
             BYTES_TO_BASE64: true
       ENCODING: UTF8
       ERROR_LIMIT: 0

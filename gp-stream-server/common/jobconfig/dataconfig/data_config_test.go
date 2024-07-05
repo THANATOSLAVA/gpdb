@@ -204,7 +204,7 @@ var _ = Describe("data config test", func() {
 				Format: &api.OpenRequest_Avro{
 					Avro: &api.FormatAvro{
 						SourceColumnName: "c1",
-						SchemaUrl:        "http://localhost:8081",
+						SchemaUrl:        "http://gpadmin:changeme@localhost:8081",
 					},
 				},
 			}
@@ -221,7 +221,7 @@ var _ = Describe("data config test", func() {
 				},
 				Format: &api.OpenRequest_Avro{
 					Avro: &api.FormatAvro{
-						SchemaUrl: "http://localhost:8081",
+						SchemaUrl: "http://gpadmin:changeme@localhost:8081",
 					},
 				},
 			}

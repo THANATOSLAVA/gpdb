@@ -14,7 +14,7 @@ var _ = Describe("confluent avro formatter test", func() {
 	Describe("confluent avro formatter test", func() {
 		It("confluent avro formatter test", func() {
 			format, err := NewFormat(&shared.AvroSourceDataFormat{
-				SchemaURL:              "http://localhost:8081",
+				SchemaURL:              "http://gpadmin:changeme@localhost:8081",
 				BytesToBase64:          true,
 				IgnoreDeserializeError: true,
 				SchemaCaOnGpdb:         "/path/to/ca",
@@ -28,7 +28,7 @@ var _ = Describe("confluent avro formatter test", func() {
 			Expect(format.GetFormatFunction()).To(Equal("confluent_avro_in"))
 			formatOptions := format.GetFormatOption()
 			Expect(len(formatOptions)).To(Equal(7))
-			Expect(formatOptions[0]).To(Equal("schema_url_0='http://localhost:8081'"))
+			Expect(formatOptions[0]).To(Equal("schema_url_0='http://gpadmin:changeme@localhost:8081'"))
 			Expect(formatOptions[1]).To(Equal("bytes_to_base64='1'"))
 			Expect(formatOptions[3]).To(Equal("schema_ca_path='/path/to/ca'"))
 			Expect(formatOptions[4]).To(Equal("schema_cert_path='/path/to/cert'"))

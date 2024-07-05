@@ -61,24 +61,24 @@ var _ = Describe("format test", func() {
 
 	It("GetFormatOptions avro test", func() {
 		source := &shared.AvroSourceDataFormat{
-			SchemaURL: "http://localhost:8081",
+			SchemaURL: "http://gpadmin:changeme@localhost:8081",
 		}
 		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
 		options := GetFormatOptions(format)
-		Expect(options).To(Equal("formatter='confluent_avro_in', schema_url_0='http://localhost:8081'"))
+		Expect(options).To(Equal("formatter='confluent_avro_in', schema_url_0='http://gpadmin:changeme@localhost:8081'"))
 	})
 
 	It("BytesToBase64 set with SchemaURL", func() {
 		source := &shared.AvroSourceDataFormat{
-			SchemaURL:     "http://localhost:8081",
+			SchemaURL:     "http://gpadmin:changeme@localhost:8081",
 			BytesToBase64: true,
 		}
 		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(Succeed())
 		options := GetFormatOptions(format)
 		Expect(options).To(
-			Equal("formatter='confluent_avro_in', schema_url_0='http://localhost:8081',bytes_to_base64='1'"))
+			Equal("formatter='confluent_avro_in', schema_url_0='http://gpadmin:changeme@localhost:8081',bytes_to_base64='1'"))
 	})
 
 	It("BytesToBase64 set without SchemaURL", func() {

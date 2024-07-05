@@ -456,7 +456,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			TruncateTopic(source.Brokers, source.Topic, []int32{0})
 
 			records := 1000
-			schemaURL := "http://localhost:8081"
+			schemaURL := "http://gpadmin:changeme@localhost:8081"
 			keys := encodeAvroData(schema, records, schemaURL, true)
 			values := encodeAvroData(schema, records, schemaURL, true)
 			WriteToTopicWithKey(values, keys, source.Brokers, source.Topic, 0, 0)
@@ -482,7 +482,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 			message += "    \"a\": 1,\n"
 			message += "    \"b\": \"abc\"\n"
 			message += "}\n"
-			url := "http://localhost:8081"
+			url := "http://gpadmin:changeme@localhost:8081"
 			values := encodeAvroData(schema, records, url, true)
 			WriteToTopicWithKey(values, []string{message, message, message}, source.Brokers, source.Topic, 0, 0)
 
@@ -504,7 +504,7 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			records := 3
 			message := "2"
-			url := "http://localhost:8081"
+			url := "http://gpadmin:changeme@localhost:8081"
 			values := encodeAvroData(schema, records, url, true)
 			WriteToTopicWithKey(values, []string{message, message, message}, source.Brokers, source.Topic, 0, 0)
 

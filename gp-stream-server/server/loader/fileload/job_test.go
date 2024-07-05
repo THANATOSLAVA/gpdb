@@ -155,7 +155,7 @@ sources:
     - file:///tmp/data.csv
     content:
       avro:
-        schema_url: http://localhost:8081
+        schema_url: http://gpadmin:changeme@localhost:8081
 `
 
 const contentWithoutPassword = `version: v3
@@ -178,7 +178,7 @@ sources:
     - file:///tmp/data.csv
     content:
       avro:
-        schema_url: http://localhost:8081
+        schema_url: http://gpadmin:changeme@localhost:8081
 `
 
 func TestPBInfo(t *testing.T) {

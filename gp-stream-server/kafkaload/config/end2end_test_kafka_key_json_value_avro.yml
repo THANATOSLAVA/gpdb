@@ -14,14 +14,14 @@ KAFKA:
             TYPE: json
         FORMAT: avro
         AVRO_OPTION:
-          SCHEMA_REGISTRY_ADDR: http://localhost:8081
+          SCHEMA_REGISTRY_ADDR: http://gpadmin:changeme@localhost:8081
       KEY:
         COLUMNS:
           - NAME: c2
             TYPE: json
         FORMAT: json
         AVRO_OPTION:
-          SCHEMA_REGISTRY_ADDR: http://localhost:8081
+          SCHEMA_REGISTRY_ADDR: http://gpadmin:changeme@localhost:8081
       ERROR_LIMIT: 0
    OUTPUT:
       TABLE: tbl_kafka_key_json_value_avro

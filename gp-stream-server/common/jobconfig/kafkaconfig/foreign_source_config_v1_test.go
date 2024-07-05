@@ -208,7 +208,7 @@ var _ = Describe("config test", func() {
 			Expect(err).To(BeNil())
 			avro, ok := config.Input.Value.(*shared.AvroSourceDataFormat)
 			Expect(ok).To(BeTrue())
-			Expect(avro.SchemaURL).To(Equal("http://localhost:8081"))
+			Expect(avro.SchemaURL).To(Equal("http://gpadmin:changeme@localhost:8081"))
 			Expect(avro.BytesToBase64).To(BeFalse())
 		})
 

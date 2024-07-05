@@ -7,7 +7,7 @@
         "Format": {
             "FormatType": "AVRO",
             "AvroOption": {
-                "SchemaURL": "http://localhost:8081"
+                "SchemaURL": "http://gpadmin:changeme@localhost:8081"
             }
         }
      },  
