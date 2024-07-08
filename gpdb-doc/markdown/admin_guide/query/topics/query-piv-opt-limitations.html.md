@@ -21,10 +21,8 @@ Feature not supported by the Greenplum Query Optimizer: UTILITY command
 
 These features are unsupported when GPORCA is enabled \(the default\):
 
--   Prepared statements that have parameterized values.
 -   Indexed expressions \(an index defined as expression based on one or more columns of the table\)
 -   SP-GiST indexing method. GPORCA supports only B-tree, bitmap, GIN, and GiST indexes. GPORCA ignores indexes created with unsupported methods.
--   External parameters
 -   These types of partitioned tables:
     -   Non-uniform partitioned tables.
     -   Partitioned tables that have been altered to use an external table as a leaf child partition.
