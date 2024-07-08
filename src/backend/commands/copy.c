@@ -1195,6 +1195,10 @@ DoCopy(const CopyStmt *stmt, const char *queryString, uint64 *processed)
 				/* should shutdown the mpp stuff such as interconnect and dispatch thread */
 				mppExecutorCleanup(glob_cstate->queryDesc);
 			}
+
+			if (glob_cstate && glob_cstate->is_program)
+				close_program_pipes(glob_cstate);
+
 			PG_RE_THROW();
 		}
 		PG_END_TRY();

@@ -182,6 +182,7 @@ SetNextFileSegForRead(AppendOnlyScanDesc scan)
 	Assert(!scan->aos_done_all_segfiles);	/* don't call me if I told you to
 											 * stop */
 
+	SIMPLE_FAULT_INJECTOR("SetNextFileSegForRead");
 
 	if (!scan->initedStorageRoutines)
 	{

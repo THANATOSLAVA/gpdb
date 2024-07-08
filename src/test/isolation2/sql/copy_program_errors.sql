@@ -168,3 +168,40 @@ WHERE query LIKE '%sleep 9%' AND query NOT LIKE '%pg_stat_activity%' AND state =
 1<:
 1:DROP TABLE data_load_error3;
 !\retcode rm /tmp/data_load_error_fifo*;
+
+--
+-- Test copying from program, in the face of errors encountered while reading
+-- data. Check for fd leaks and zombies.
+--
+1U:CREATE TABLE scan_error1(i int) WITH (appendonly=true);
+1U:INSERT INTO scan_error1 SELECT generate_series(1, 10);
+-- Inject a random fault in the scan path.
+SELECT gp_inject_fault('SetNextFileSegForRead', 'error', dbid)
+    FROM gp_segment_configuration WHERE content = 1 AND role = 'p';
+
+1U:COPY scan_error1 TO PROGRAM 'cat - > /tmp/scan_error1';
+
+SELECT gp_inject_fault('SetNextFileSegForRead', 'reset', dbid)
+  FROM gp_segment_configuration WHERE content = 1 AND role = 'p';
+-- Child shell and grandchild PROGRAM should be gone
+1U:SELECT get_descendant_process_info(pg_backend_pid());
+-- Pipe fds linking parent backend with shell and PROGRAM should be gone.
+1U:SELECT count_child_pipes(pg_backend_pid(), -1);
+1U:DROP TABLE scan_error1;
+!\retcode rm /tmp/scan_error1;
+
+--
+-- Test copying to program on segment, in the face of data read errors. We do
+-- not have gp_backend_info() in GP6 to help examine child process pipes and
+-- processes on the segments. However, we can check if we are bubbling up errors
+-- correctly from the QEs to the QD.
+--
+1:CREATE TABLE scan_error2(i int) WITH (appendonly=true);
+1:INSERT INTO scan_error2 SELECT generate_series(1, 10);
+-- Inject a random fault in the scan path on one of the QEs.
+1:SELECT gp_inject_fault('SetNextFileSegForRead', 'error', dbid)
+   FROM gp_segment_configuration WHERE content = 1 AND role = 'p';
+1:COPY scan_error2 TO PROGRAM 'cat - > /tmp/scan_error2_<SEGID>' ON SEGMENT;
+1:SELECT gp_inject_fault('SetNextFileSegForRead', 'reset', dbid)
+  FROM gp_segment_configuration WHERE content = 1 AND role = 'p';
+!\retcode rm /tmp/scan_error2_*;
