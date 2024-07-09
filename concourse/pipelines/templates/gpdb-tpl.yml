@@ -2066,12 +2066,8 @@ jobs:
           output_mapping:
             cluster_env_files: cluster_2
     - task: exchange_keys
+      image: alpine-docker
       config:
-        image_resource:
-          type: registry-image
-          source:
-            repository: centos
-            tag: 7
         platform: linux
         inputs:
           - name: cluster_1
@@ -2081,8 +2077,9 @@ jobs:
           args:
             - -exc
             - |
-              yum install --quiet -y openssh-clients
-              opts="-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -i cluster_1/private_key.pem"
+              apk add --update --no-progress openssh-client
+
+              opts="-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -i cluster_1/private_key.pem"
               while read -r ip host extra; do
                   scp $opts cluster_2/.ssh/*private_key.pem gpadmin@"$ip":~/.ssh/
                   ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/config && chmod 0600 ~/.ssh/config" < cluster_2/.ssh/config
@@ -2090,7 +2087,7 @@ jobs:
                   ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/known_hosts" < cluster_2/.ssh/known_hosts
               done < cluster_1/etc_hostfile
 
-              opts="-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -i cluster_2/private_key.pem"
+              opts="-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -i cluster_2/private_key.pem"
               while read -r ip host extra; do
                   scp $opts cluster_1/.ssh/*private_key.pem gpadmin@"$ip":~/.ssh/
                   ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/config && chmod 0600 ~/.ssh/config" < cluster_1/.ssh/config
