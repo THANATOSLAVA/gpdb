@@ -813,6 +813,8 @@ pclose_with_stderr(int pid, int *pipes, StringInfo sinfo)
 {
 	int status = 0;
 
+	SIMPLE_FAULT_INJECTOR("pclose_with_stderr");
+
 	/* close the data pipe. we can now read from error pipe without being blocked */
 	close(pipes[EXEC_DATA_P]);
 	pipes[EXEC_DATA_P] = -1;
