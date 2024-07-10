@@ -46,7 +46,9 @@ Efficient processing of very large graphs can be challenging. Greenplum offers a
 
 **Installing Graph Modules**
 
-To use the MADlib graph modules, install the version of MADlib corresponding to your Greenplum Database version. To download the software, access the VMware Tanzu Network. For Greenplum 6.x, see [Installing MADlib](./madlib.html#topic3).
+>**Note** For more information about download prerequisites, troubleshooting, and instructions, see [Download Broadcom products and software](https://knowledge.broadcom.com/external/article?articleNumber=142814).
+
+To use the MADlib graph modules, install the version of MADlib corresponding to your Greenplum Database version. To download the software, access the Broadcom Support Portal. For Greenplum 6.x, see [Installing MADlib](./madlib.html#topic3).
 
 Graph modules on MADlib support many algorithms.
 
@@ -298,4 +300,3 @@ MADlib on Greenplum is at [Machine Learning and Deep Learning using MADlib](madl
 MADlib Apache web site and MADlib release notes are at [http://madlib.apache.org/](http://madlib.apache.org/).
 
 MADlib user documentation is at [http://madlib.apache.org/documentation.html](http://madlib.apache.org/documentation.html).
-

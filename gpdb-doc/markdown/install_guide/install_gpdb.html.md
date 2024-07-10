@@ -27,13 +27,15 @@ Open source Greenplum Database releases are available as: source code tarballs, 
 
 ### <a id="topic_download"></a>Downloading the Greenplum Database Server Software (VMware Greenplum)
 
-You can download the *Greenplum Database Server* software package from [VMware Tanzu Network](https://network.pivotal.io/products/pivotal-gpdb).
+>**Note** For more information about download prerequisites, troubleshooting, and instructions, see [Download Broadcom products and software](https://knowledge.broadcom.com/external/article?articleNumber=142814).
+
+You can download the *Greenplum Database Server* software package from [Broadcom Support Portal](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE) under the desired Greemplum release.
 
 Be sure to note the name and the file system location of the downloaded file.
 
 ### <a id="topic_verify_sha"></a>Verifying the Greenplum Database Software (VMware Greenplum)
 
-VMware generates a SHA256 fingerprint for each Greenplum Database software download available from Tanzu Network. This fingerprint enables you to verify that your downloaded file is unaltered from the original.
+VMware generates a SHA2 fingerprint for each Greenplum Database software download available from Broadcom Support Portal. This fingerprint enables you to verify that your downloaded file is unaltered from the original.
 
 Follow the instructions in [Verifying the VMware Greenplum Software Download](verify_sw.html) to verify the integrity of the *Greenplum Database Server* software.
 
@@ -208,4 +210,3 @@ To make sure the Greenplum software was installed and configured correctly, run 
 -   [Creating the Data Storage Areas](create_data_dirs.html)
 -   [Validating Your Systems](validate.html)
 -   [Initializing a Greenplum Database System](init_gpdb.html)
-

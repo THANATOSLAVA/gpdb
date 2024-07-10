@@ -72,7 +72,9 @@ If you have GPUs installed on some or across all hosts in the cluster, then the 
 
 Before you install the MADlib package, make sure that your Greenplum database is running, you have sourced `greenplum_path.sh`, and that the `$MASTER_DATA_DIRECTORY` and `$GPHOME` environment variables are set.
 
-1.  Download the MADlib extension package from [VMware Tanzu Network](https://network.tanzu.vmware.com/products/vmware-greenplum/).
+>**Note** For more information about download prerequisites, troubleshooting, and instructions, see [Download Broadcom products and software](https://knowledge.broadcom.com/external/article?articleNumber=142814).
+
+1.  Download the MADlib extension package from [Broadcom Support Portal](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE) under the desired Greenplum release.
 2.  Copy the MADlib package to the Greenplum Database master host.
 3.  Follow the instructions in [Verifying the Greenplum Database Software Download](../install_guide/verify_sw.html) to verify the integrity of the **Greenplum Advanced Analytics MADlib** software.
 4.  Unpack the MADlib distribution package. For example:
@@ -617,4 +619,3 @@ MADlib web site is at [http://madlib.apache.org/](http://madlib.apache.org/).
 MADlib documentation is at [http://madlib.apache.org/documentation.html](http://madlib.apache.org/documentation.html).
 
 PivotalR is a first class R package that enables users to interact with data resident in Greenplum Database and MADLib using an R client.
-
