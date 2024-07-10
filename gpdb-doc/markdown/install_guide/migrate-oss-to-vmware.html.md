@@ -31,7 +31,9 @@ Follow these steps to migrate Open Source Greenplum Database to VMware Greenplum
     $ gpstop -a
     ```
 
-3. Download the VMware Greenplum package from [VMware Tanzu Network](https://network.pivotal.io/), and then copy it to the `gpadmin` user's home directory on each master, standby, and segment host.
+3. Download the VMware Greenplum package from [Broadcom Support Portal](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE), and then copy it to the `gpadmin` user's home directory on each master, standby, and segment host.
+
+    >**Note** For more information about download prerequisites, troubleshooting, and instructions, see [Download Broadcom products and software](https://knowledge.broadcom.com/external/article?articleNumber=142814).
 
 4. If you used `yum` or `apt` to install Greenplum Database to the default location, run the following commands on each host to replace the software:
 

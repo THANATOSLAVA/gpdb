@@ -152,7 +152,9 @@ The `update-alternatives` command is not required on Ubuntu systems.
 
 ## <a id="topic4"></a>Installing PL/Java 
 
-For Greenplum Database, the PL/Java extension is available as a package. Download the package from the Greenplum Database page on [VMware Tanzu Network](https://network.pivotal.io/products/pivotal-gpdb) and then install the software with the Greenplum Package Manager \(`gppkg`\).
+For Greenplum Database, the PL/Java extension is available as a package. Download the package from [Broadcom Support Portal](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE) under the desired Greenplum release and then install the software with the Greenplum Package Manager \(`gppkg`\).
+
+>**Note** For more information about download prerequisites, troubleshooting, and instructions, see [Download Broadcom products and software](https://knowledge.broadcom.com/external/article?articleNumber=142814).
 
 The [gppkg](../utility_guide/ref/gppkg.html) utility installs Greenplum Database extensions, along with any dependencies, on all hosts across a cluster. It also automatically installs extensions on new hosts in the case of system expansion and segment recovery.
 
@@ -168,7 +170,9 @@ To install and use PL/Java:
 
 Before you install the PL/Java extension, make sure that your Greenplum database is running, you have sourced `greenplum_path.sh`, and that the `$MASTER_DATA_DIRECTORY` and `$GPHOME` variables are set.
 
-1.  Download the PL/Java extension package from [VMware Tanzu Network](https://network.pivotal.io/products/pivotal-gpdb) then copy it to the master host.
+>**Note** For more information about download prerequisites, troubleshooting, and instructions, see [Download Broadcom products and software](https://knowledge.broadcom.com/external/article?articleNumber=142814).
+
+1.  Download the PL/Java extension package from [Broadcom Support Portal](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE) under the desired Greemplum release then copy it to the master host.
 2.  Follow the instructions in [Verifying the Greenplum Database Software Download](../install_guide/verify_sw.html) to verify the integrity of the **Greenplum Procedural Languages PL/Java** software.
 3.  Install the software extension package by running the `gppkg` command. This example installs the PL/Java extension package on a Linux system:
     ```
@@ -807,4 +811,3 @@ java_substring
 The PL/Java Github wiki page - [https://github.com/tada/pljava/wiki](https://github.com/tada/pljava/wiki).
 
 PL/Java 1.5.0 release - [https://github.com/tada/pljava/tree/REL1\_5\_STABLE](https://github.com/tada/pljava/tree/REL1_5_STABLE).
-

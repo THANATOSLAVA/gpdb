@@ -60,7 +60,9 @@ To use PL/R on Ubuntu host systems, you must install and configure R on all Gree
 
 ### <a id="topic3"></a>Installing PL/R 
 
-The PL/R extension is available as a package. Download the package from [VMware Tanzu Network](https://network.pivotal.io/products/pivotal-gpdb) and install it with the Greenplum Package Manager \(`gppkg`\).
+The PL/R extension is available as a package. Download the package from [Broadcom Support Portal](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE) under the desired Greemplum release and install it with the Greenplum Package Manager \(`gppkg`\).
+
+>**Note** For more information about download prerequisites, troubleshooting, and instructions, see [Download Broadcom products and software](https://knowledge.broadcom.com/external/article?articleNumber=142814).
 
 The [gppkg](../utility_guide/ref/gppkg.html) utility installs Greenplum Database extensions, along with any dependencies, on all hosts across a cluster. It also automatically installs extensions on new hosts in the case of system expansion and segment recovery.
 
@@ -68,7 +70,7 @@ The [gppkg](../utility_guide/ref/gppkg.html) utility installs Greenplum Database
 
 Before you install the PL/R extension, make sure that your Greenplum Database is running, you have sourced `greenplum_path.sh`, and that the `$MASTER_DATA_DIRECTORY` and `$GPHOME` variables are set.
 
-1.  Download the PL/R extension package from [VMware Tanzu Network](https://network.pivotal.io/products/pivotal-gpdb).
+1.  Download the PL/R extension package from [Broadcom Support Portal](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE) under the desired Greemplum release.
 2.  Follow the instructions in [Verifying the Greenplum Database Software Download](../install_guide/verify_sw.html) to verify the integrity of the **Greenplum Procedural Languages PL/R** software.
 3.  Copy the PL/R package to the Greenplum Database master host.
 4.  Install the software extension package by running the `gppkg` command. This example installs the PL/R extension on a Linux system:
@@ -237,7 +239,9 @@ CREATE TABLE wj_model_results_roi AS SELECT *
 
 R packages are modules that contain R functions and data sets. You can install R packages to extend R and PL/R functionality in Greenplum Database.
 
-Greenplum Database provides a collection of data science-related R libraries that can be used with the Greenplum Database PL/R language. You can download these libraries in `.gppkg` format from [VMware Tanzu Network](https://network.pivotal.io/products/pivotal-gpdb). For information about the libraries, see [R Data Science Library Package](../install_guide/install_r_dslib.html#topic1).
+Greenplum Database provides a collection of data science-related R libraries that can be used with the Greenplum Database PL/R language. You can download these libraries in `.gppkg` format from [Broadcom Support Portal](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE) under the desired Greemplum release. For information about the libraries, see [R Data Science Library Package](../install_guide/install_r_dslib.html#topic1).
+
+>**Note** For more information about download prerequisites, troubleshooting, and instructions, see [Download Broadcom products and software](https://knowledge.broadcom.com/external/article?articleNumber=142814).
 
 > **Note** If you expand Greenplum Database and add segment hosts, you must install the R packages in the R installation of the new hosts.
 
@@ -388,4 +392,3 @@ The following links highlight key topics from the [R documentation](https://www.
 -   R Functions and Arguments - [https://www.joeconway.com/doc/plr-funcs.html](https://www.joeconway.com/doc/plr-funcs.html)
 -   Passing Data Values in R - [https://www.joeconway.com/doc/plr-data.html](https://www.joeconway.com/doc/plr-data.html)
 -   Aggregate Functions in R - [https://www.joeconway.com/doc/plr-aggregate-funcs.html](https://www.joeconway.com/doc/plr-aggregate-funcs.html)
-

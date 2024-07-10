@@ -6,9 +6,9 @@ You may want to develop your own client applications that interface to Greenplum
 
 |API|PostgreSQL Driver|Download Link|
 |---|-----------------|-------------|
-|ODBC|Greenplum DataDirect ODBC Driver|[https://network.pivotal.io/products/pivotal-gpdb](https://network.pivotal.io/products/pivotal-gpdb).|
+|ODBC|Greenplum DataDirect ODBC Driver|[https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE).|
 |ODBC|psqlODBC|[https://odbc.postgresql.org/](https://odbc.postgresql.org/)|
-|JDBC|Greenplum DataDirect JDBC Driver|[https://network.pivotal.io/products/pivotal-gpdb](https://network.pivotal.io/products/pivotal-gpdb)|
+|JDBC|Greenplum DataDirect JDBC Driver|[https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE)|
 |JDBC|pgjdbc|[https://jdbc.postgresql.org/](https://jdbc.postgresql.org/)|
 |Perl DBI|pgperl|[https://metacpan.org/release/DBD-Pg](https://metacpan.org/release/DBD-Pg)|
 |Python DBI|pygresql|[http://www.pygresql.org/](http://www.pygresql.org/)|
@@ -22,4 +22,3 @@ General instructions for accessing a Greenplum Database with an API are:
 Download the appropriate driver and configure connectivity to your Greenplum Database master instance.
 
 **Parent topic:** [Accessing the Database](../../access_db/topics/g-accessing-the-database.html)
-
