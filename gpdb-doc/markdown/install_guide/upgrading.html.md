@@ -121,7 +121,7 @@ An upgrade from Greenplum Database 6.x to a newer 6.x release involves stopping 
     $ gpstart
     ```
 
-11. For VMware Greenplum Database, use the `gppkg` utility to re-install VMware Greenplum Database extensions. If you were previously using any VMware Greenplum Database extensions such as pgcrypto, PL/R, PL/Java, or PostGIS, download the corresponding packages from [VMware Tanzu Network](https://network.pivotal.io/products/pivotal-gpdb), and install using this utility. See the extension documentation for details.
+11. For VMware Greenplum Database, use the `gppkg` utility to re-install VMware Greenplum Database extensions. If you were previously using any VMware Greenplum Database extensions such as pgcrypto, PL/R, PL/Java, or PostGIS, download the corresponding packages from [Broadcom Support Portal](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE), and install using this utility. See the extension documentation for details.
 
     Also copy any files that are used by the extensions \(such as JAR files, shared object files, and libraries\) from the previous version installation directory to the new version installation directory on the master and segment host systems.
 
@@ -139,4 +139,3 @@ If you experience issues during the migration process and have active entitlemen
 
 -   A completed [Upgrade Procedure](#topic17)
 -   Log output from `gpcheckcat` \(located in `~/gpAdminLogs`\)
-

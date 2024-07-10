@@ -60,11 +60,13 @@ You can use GreenplumR with Greenplum Database and the PL/R and PL/Container pro
 
 ## <a id="install"></a>Installing the Greenplum R Client 
 
-GreenplumR is an R package. You obtain the package from VMware Tanzu Network (or the GreenplumR `github` repository) and install the package within the R console.
+GreenplumR is an R package. You obtain the package from Broadcom Support Portal (or the GreenplumR `github` repository) and install the package within the R console.
 
-1.  Download the package from the *Greenplum Procedural Languages* filegroup on [VMware Tanzu Network](https://network.pivotal.io/products/pivotal-gpdb). The naming format of the downloaded file is `greenplumR‑<version>‑gp6.tar.gz`.
+1.  Download the package from [Broadcom Support Portal](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE) under the desired Greenplum release. The naming format of the downloaded file is `greenplumR‑<version>‑gp6.tar.gz`.
 
     Note the file system location of the downloaded file.
+    
+    >**Note** For more information about download prerequisites, troubleshooting, and instructions, see [Download Broadcom products and software](https://knowledge.broadcom.com/external/article?articleNumber=142814).
 
 2.  Follow the instructions in [Verifying the Greenplum Database Software Download](../install_guide/verify_sw.html) to verify the integrity of the **Greenplum Procedural Languages GreenplumR** software.
 3.  Install the dependent R packages: `ini`, `shiny`, and `RPostgreSQL`. For example, enter the R console and run the following, or equivalent, command:

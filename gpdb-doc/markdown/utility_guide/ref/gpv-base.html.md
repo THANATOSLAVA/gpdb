@@ -28,7 +28,9 @@ Configure the imported base virtual machine for Greenplum deployment. The `gpv b
 
 ### <a id="import"></a>import
 
-Import an existing virtual machine template or an OVA file as a new base virtual machine. The `gpv base import` command creates a new base virtual machine from your own virtual machine template (certified to follow all the existing policies), or from an OVA file, such as the Greenplum Virtual Machine base template available on [VMware Tanzu Network](https://network.tanzu.vmware.com/products/vmware-greenplum).
+Import an existing virtual machine template or an OVA file as a new base virtual machine. The `gpv base import` command creates a new base virtual machine from your own virtual machine template (certified to follow all the existing policies), or from an OVA file, such as the Greenplum Virtual Machine base template available on [Broadcom Support Portal](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE) under the desired Greenplum release.
+
+>**Note** For more information about download prerequisites, troubleshooting, and instructions, see [Download Broadcom products and software](https://knowledge.broadcom.com/external/article?articleNumber=142814).
 
 Options:
 
@@ -52,5 +54,3 @@ Import a local OVA:
 ```
 gpv base import -f /path/to/pre-built.ova
 ```
-
-
