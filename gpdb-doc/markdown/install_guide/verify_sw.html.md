@@ -18,10 +18,6 @@ After you download a Greenplum Database server or component software package, yo
 
 1. Compare the downloaded file name with the **File** name specified in the Broadcom Support Portal package information, and verify that they are the same.
 
-1. On your local host, open a terminal window, navigate to the download directory, and locate the Greenplum package file that you downloaded from Broadcom Support Portal.
-
-1. Compare the downloaded file name with the **File** name specified in the Broadcom Support Portal package information, and verify that they are the same.
-
 1. Identify an OS utility that you can use to locally calculate a file checksum. On CentOS, this utility command is named `sha256sum`.
 
 1. Run the utility to display the checksum of the package file that you downloaded from Broadcom Support Portal. For example, if you downloaded the **Greenplum Database Server** package on CentOS:
