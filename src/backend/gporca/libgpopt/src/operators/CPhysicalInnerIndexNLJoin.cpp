@@ -157,9 +157,16 @@ CPhysicalInnerIndexNLJoin::Ped(CMemoryPool *mp, CExpressionHandle &exprhdl,
 		{
 			// request hashed distribution from outer
 			pdshashedEquiv->Pdrgpexpr()->AddRef();
+			IMdIdArray *opfamilies = pdshashed->Opfamilies();
+			if (NULL != opfamilies)
+			{
+				opfamilies->AddRef();
+			}
+
 			CDistributionSpecHashed *pdsHashedRequired = GPOS_NEW(mp)
 				CDistributionSpecHashed(pdshashedEquiv->Pdrgpexpr(),
-										pdshashedEquiv->FNullsColocated());
+										pdshashedEquiv->FNullsColocated(),
+										opfamilies);
 			pdsHashedRequired->ComputeEquivHashExprs(mp, exprhdl);
 
 			return GPOS_NEW(mp) CEnfdDistribution(pdsHashedRequired, dmatch);
