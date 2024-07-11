@@ -33,7 +33,7 @@ var listJobCmd = &cobra.Command{
 		req := &api.ListJobRequest{}
 		res, err := client.ListJobs(context.Background(), req)
 		checkErrAndLogExit(err, "list job failed")
-		header := fmt.Sprintf("%-36s%-36s%-16s%-8s%-16s%-16s%-32s%-16s%-8s", "JobName", "JobID", "GPHost",
+		header := fmt.Sprintf("%-36s %-36s %-16s %-8s %-16s %-16s %-32s %-16s %-8s", "JobName", "JobID", "GPHost",
 			"GPPort", "DataBase", "Schema", "Table", "Topic", "Status")
 		fmt.Println(header)
 		for _, jobInfo := range res.JobInfos {
@@ -83,7 +83,7 @@ var listJobCmd = &cobra.Command{
 			if jobInfo.GetStatus().GetCode() == api.JobStatusCode_JOB_RUNNING && jobInfo.GetStatus().GetMsg() != "" {
 				status += fmt.Sprintf("(on %s)", jobInfo.GetStatus().GetMsg())
 			}
-			fmt.Printf("%-36s%-36s%-16s%-8d%-16s%-16s%-32s%-16s%-8s\n",
+			fmt.Printf("%-36s %-36s %-16s %-8d %-16s %-16s %-32s %-16s %-8s\n",
 				jobInfo.Name, jobInfo.Id, host, port, database,
 				schema, table, topic, status)
 		}

@@ -40,7 +40,7 @@ var listInstanceCmd = &cobra.Command{
 		req := &api.ListInstanceRequest{}
 		res, err := client.ListInstances(context.Background(), req)
 		checkErrAndLogExit(err, "list instance failed")
-		header := fmt.Sprintf("%-18s%-12s%-32s%-64s%-16s%-8s%-16s",
+		header := fmt.Sprintf("%-18s %-12s %-32s %-64s %-16s %-8s %-16s",
 			"ClusterId", "Id", "Host", "Port", "Role", "Jobs", "Age")
 		fmt.Println(header)
 
@@ -75,7 +75,7 @@ var listInstanceCmd = &cobra.Command{
 			if len(ports) > 1 {
 				ports = ports[:len(ports)-1]
 			}
-			fmt.Printf("%-18s%-12s%-32s%-64s%-16s%-8d%-16s\n",
+			fmt.Printf("%-18s %-12s %-32s %-64s %-16s %-8d %-16s\n",
 				instance.ClusterId, id, instance.Host, ports, role, instance.JobCount, age)
 		}
 	},
