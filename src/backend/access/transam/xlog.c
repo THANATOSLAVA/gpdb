@@ -897,6 +897,8 @@ static void ReadControlFile(void);
 static char *str_time(pg_time_t tnow);
 static bool CheckForStandbyTrigger(void);
 
+static void CleanupRestorePointSnapshotHash(void);
+
 #ifdef WAL_DEBUG
 static void xlog_outrec(StringInfo buf, XLogRecord *record);
 #endif
@@ -7245,8 +7247,10 @@ StartupXLOG(void)
 		/*
 		 * Likewise, delete any saved transaction snapshot files that got left
 		 * behind by crashed backends.
+		 * GPDB: we might save one restore point snapshot indicated by
+		 * gp_hot_standby_snapshot_restore_point_name. See the function.
 		 */
-		DeleteAllExportedSnapshotFiles();
+		DeleteAllExportedSnapshotFiles(/*save_rp_snapshot*/true);
 
 		/*
 		 * Initialize for Hot Standby, if enabled. We won't let backends in
@@ -8201,7 +8205,17 @@ StartupXLOG(void)
 	 * RecoverPreparedTransactions(), see notes for lock_twophase_recover()
 	 */
 	if (standbyState != STANDBY_DISABLED)
+	{
 		ShutdownRecoveryTransactionEnvironment();
+		/*
+		 * GPDB: after a hot standby has been promoted, its restore point
+		 * snapshot hash (on QD) and exported snapshots (on QD and QEs)
+		 * are no longer relevant. Be a good citizen and clean them up.
+		 */
+		if (Gp_role == GP_ROLE_DISPATCH)
+			CleanupRestorePointSnapshotHash();
+		DeleteAllExportedSnapshotFiles(/*save_rp_snapshot*/false);
+	}
 
 	/* Shut down xlogreader */
 	if (readFile >= 0)
@@ -13023,3 +13037,30 @@ RestorePointSnapshotHashSize(void)
 						sizeof(RestorePointHashInfoData));
 }
 
+/* GPDB: cleanup the restore point snapshot hash by removing all entries. */
+static void
+CleanupRestorePointSnapshotHash(void)
+{
+	HASH_SEQ_STATUS		hash_seq;
+	RestorePointInfo 	rp;
+	bool 			found;
+
+	SIMPLE_FAULT_INJECTOR("cleanup_restore_point_snapshot_hash");
+
+	Assert(RestorePointSnapshotHash);
+
+	hash_seq_init(&hash_seq, RestorePointSnapshotHash);
+
+	/*
+	 * We need to still lock to protect the access.
+	 */
+	LWLockAcquire(RestorePointSnapshotHashLock, LW_EXCLUSIVE);
+
+	while ((rp = hash_seq_search(&hash_seq)) != NULL)
+	{
+		hash_search(RestorePointSnapshotHash, rp->rpname, HASH_REMOVE, &found);
+		Assert(found);
+	}
+
+	LWLockRelease(RestorePointSnapshotHashLock);
+}

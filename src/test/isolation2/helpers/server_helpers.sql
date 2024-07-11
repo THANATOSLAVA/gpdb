@@ -181,6 +181,19 @@ begin
 end;
 $$ language plpgsql;
 
+create or replace function wait_for_standby_promote(datadir text) returns bool as
+$$
+    import time
+    import subprocess
+    for i in range(1200):
+        cmd = 'pg_controldata %s | grep state' % datadir
+        state = subprocess.check_output(cmd, stderr=subprocess.STDOUT, shell=True).split(':')[1].strip()
+        if state == 'in production':
+            return True
+        time.sleep(0.1)
+    plpy.error("standby did not get promoted in time")
+$$ language plpythonu;
+
 create or replace function wait_until_standby_in_state(targetstate text)
 returns text as $$
 declare
@@ -226,7 +239,7 @@ SELECT -1 as gp_segment_id, * from pg_stat_database_conflicts;
 create or replace function gp_create_restore_point_and_wait(rpname text, content_ids integer[])
 returns void as $$
 begin
-    perform gp_inject_fault('export_snapshot_completed', 'suspend', dbid) from gp_segment_configuration where content = any(content_ids) and role='m';
+    perform gp_inject_fault('export_snapshot_completed', 'skip', dbid) from gp_segment_configuration where content = any(content_ids) and role='m';
     perform gp_create_restore_point(rpname);
     perform gp_wait_until_triggered_fault('export_snapshot_completed', 1, dbid) from gp_segment_configuration where content = any(content_ids) and role='m';
     perform gp_inject_fault('export_snapshot_completed', 'reset', dbid) from gp_segment_configuration where content = any(content_ids) and role='m';

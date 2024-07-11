@@ -145,6 +145,30 @@ begin /* in func */
 end; /* in func */
 $$ language plpgsql;
 
+create or replace function reinitialize_standby()
+returns text as $$
+    import subprocess
+    rv = plpy.execute("select hostname, datadir, port from standby_config order by role", 2)
+    standby = rv[0] # role = 'm'
+    master = rv[1] # role = 'p'
+    try:
+        cmd = 'rm -rf %s.dtm_recovery && cp -R %s %s.dtm_recovery' % (standby['datadir'], standby['datadir'], standby['datadir'])
+        remove_output = subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT)
+        cmd = 'gpinitstandby -ar -P %d' % master['port']
+        remove_output += subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT)
+        cmd = 'export PGPORT=%d; gpinitstandby -a -s %s -S %s -P %d' % (master['port'], standby['hostname'], standby['datadir'], standby['port'])
+        init_output = subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT)
+    except subprocess.CalledProcessError as e:
+        plpy.info(e.output)
+        raise
+
+    if "ERROR" not in remove_output and "FATAL" not in remove_output and \
+        "ERROR" not in init_output and "FATAL" not in init_output:
+        return "standby initialized"
+
+    return remove_output + "\n" + init_output
+$$ language plpythonu;
+
 -- Function to send a signal to a child process of a Postgres backend
 CREATE OR REPLACE FUNCTION kill_children(backend_pid int, sig int)
     RETURNS VOID AS $$

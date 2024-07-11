@@ -62,7 +62,7 @@ extern void LogDistributedSnapshotInfo(Snapshot snapshot, const char *prefix);
 extern Datum pg_export_snapshot(PG_FUNCTION_ARGS);
 extern void ImportSnapshot(const char *idstr);
 extern bool XactHasExportedSnapshots(void);
-extern void DeleteAllExportedSnapshotFiles(void);
+extern void DeleteAllExportedSnapshotFiles(bool save_rp_snapshot);
 extern void DeleteExportedSnapshotFile(const char* filename);
 extern void CreateAndExportRestorePointSnapshot(const char *rpname);
 extern void ScanAndRememberRpSnapshot(void);

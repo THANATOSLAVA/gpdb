@@ -1,0 +1,198 @@
+-- Tests for scenario during a hot standby server being promoted.
+include: helpers/server_helpers.sql;
+CREATE
+-- start_ignore
+create extension if not exists gp_pitr;
+-- end_ignore
+
+----------------------------------------------------------------
+-- Test that in RP snapshot mode, we cleanup all entries in RP snapshot hash (on QD)
+-- and delete all exported snapshots (on both QD and QE).
+----------------------------------------------------------------
+
+-- config necessary for RP snapshot mode
+!\retcode gpconfig -c gp_hot_standby_snapshot_mode -v restorepoint;
+(exited with code 0)
+!\retcode gpconfig -c default_transaction_isolation -v "'repeatable read'";
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+
+-- create a couple of restore points
+select gp_create_restore_point_and_wait('standby_promote_rp1', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+select gp_create_restore_point_and_wait('standby_promote_rp2', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+select gp_create_restore_point_and_wait('standby_promote_rp3', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+
+-- firstly, make sure that the RP is valid and there's exported snapshots
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'standby_promote_rp3';
+SET
+-1S: select pg_ls_dir('pg_snapshots');
+ pg_ls_dir                                        
+--------------------------------------------------
+ gp_snapshot_for_restorepoint_standby_promote_rp1 
+ gp_snapshot_for_restorepoint_standby_promote_rp2 
+ gp_snapshot_for_restorepoint_standby_promote_rp3 
+(3 rows)
+
+--
+-- 1. On QD
+--
+
+-- Inject fault to check if we have run the hash table cleanup routine.
+select gp_inject_fault_infinite('cleanup_restore_point_snapshot_hash', 'skip', dbid) from gp_segment_configuration where content = -1 and role = 'm';
+ gp_inject_fault_infinite 
+--------------------------
+ Success:                 
+(1 row)
+
+-- promote the standby QD
+select pg_ctl(datadir, 'promote') from gp_segment_configuration where content = -1 and role = 'm';
+ pg_ctl 
+--------
+ OK     
+(1 row)
+-- We need to wait here until promotion is past the point of deleting all the
+-- snapshot files. Checking for the 'in production' state in pg_control should
+-- be good enough
+select wait_for_standby_promote(datadir) from gp_segment_configuration where content = -1 and role = 'm';
+ wait_for_standby_promote 
+--------------------------
+ t                        
+(1 row)
+
+-- check if exported snapshot is cleaned up
+-1S: select pg_ls_dir('pg_snapshots');
+ pg_ls_dir 
+-----------
+(0 rows)
+
+-- check if this has been hit
+select gp_inject_fault('cleanup_restore_point_snapshot_hash', 'status', dbid) from gp_segment_configuration where content = -1 and role = 'm';
+ gp_inject_fault                                                                                                                                                                                                                           
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ 
+ Success: fault name:'cleanup_restore_point_snapshot_hash' fault type:'skip' ddl statement:'' database name:'' table name:'' start occurrence:'1' end occurrence:'-1' extra arg:'0' fault injection state:'triggered'  num times hit:'1' 
+(1 row)
+select gp_inject_fault('cleanup_restore_point_snapshot_hash', 'reset', dbid) from gp_segment_configuration where content = -1 and role = 'm';
+ gp_inject_fault 
+-----------------
+ Success:        
+(1 row)
+
+-- Re-initialize the standby. This is the same method as test segwalrep/dtm_recovery_on_standby.
+select pg_ctl(datadir, 'stop', 'immediate') from gp_segment_configuration where content = -1 and role = 'm';
+ pg_ctl 
+--------
+ OK     
+(1 row)
+create table standby_config as (select hostname, datadir, port, role from gp_segment_configuration where content = -1) distributed by (hostname);
+CREATE 2
+select reinitialize_standby();
+ reinitialize_standby 
+----------------------
+ standby initialized  
+(1 row)
+drop table standby_config;
+DROP
+select wait_until_standby_in_state('streaming');
+ wait_until_standby_in_state 
+-----------------------------
+ streaming                   
+(1 row)
+
+--
+-- 2. On QEs
+--
+
+-- firstly check the exported snapshots are still there
+0M: select pg_ls_dir('pg_snapshots');
+ pg_ls_dir                                        
+--------------------------------------------------
+ gp_snapshot_for_restorepoint_standby_promote_rp1 
+ gp_snapshot_for_restorepoint_standby_promote_rp2 
+ gp_snapshot_for_restorepoint_standby_promote_rp3 
+(3 rows)
+1M: select pg_ls_dir('pg_snapshots');
+ pg_ls_dir                                        
+--------------------------------------------------
+ gp_snapshot_for_restorepoint_standby_promote_rp1 
+ gp_snapshot_for_restorepoint_standby_promote_rp2 
+ gp_snapshot_for_restorepoint_standby_promote_rp3 
+(3 rows)
+2M: select pg_ls_dir('pg_snapshots');
+ pg_ls_dir                                        
+--------------------------------------------------
+ gp_snapshot_for_restorepoint_standby_promote_rp1 
+ gp_snapshot_for_restorepoint_standby_promote_rp2 
+ gp_snapshot_for_restorepoint_standby_promote_rp3 
+(3 rows)
+0Mq: ... <quitting>
+1Mq: ... <quitting>
+2Mq: ... <quitting>
+
+-- failover primaries which will promote mirrors
+select gp_inject_fault_infinite('fts_handle_message', 'error', dbid) from gp_segment_configuration where content != -1 and role = 'p';
+ gp_inject_fault_infinite 
+--------------------------
+ Success:                 
+ Success:                 
+ Success:                 
+(3 rows)
+select gp_request_fts_probe_scan();
+ gp_request_fts_probe_scan 
+---------------------------
+ t                         
+(1 row)
+select content, role, preferred_role from gp_segment_configuration where content != -1;
+ content | role | preferred_role 
+---------+------+----------------
+ 0       | m    | p              
+ 0       | p    | m              
+ 1       | m    | p              
+ 1       | p    | m              
+ 2       | m    | p              
+ 2       | p    | m              
+(6 rows)
+0M: select pg_ls_dir('pg_snapshots');
+ pg_ls_dir 
+-----------
+(0 rows)
+1M: select pg_ls_dir('pg_snapshots');
+ pg_ls_dir 
+-----------
+(0 rows)
+2M: select pg_ls_dir('pg_snapshots');
+ pg_ls_dir 
+-----------
+(0 rows)
+
+-- restore the cluster
+!\retcode gprecoverseg -aF;
+(exited with code 0)
+!\retcode gprecoverseg -ar;
+(exited with code 0)
+select wait_until_all_segments_synchronized();
+ wait_until_all_segments_synchronized 
+--------------------------------------
+ OK                                   
+(1 row)
+
+-- restore for other non-RP mode tests
+!\retcode gpconfig -c gp_hot_standby_snapshot_mode -v inconsistent;
+(exited with code 0)
+!\retcode gpconfig -r default_transaction_isolation;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)

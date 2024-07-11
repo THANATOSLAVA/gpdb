@@ -11,3 +11,4 @@ SetSerializableTransactionSnapshot
 ProcArrayInstallImportedXmin
 SnapshotToastData
 GetCurrentDistributedSnapshotWithLocalMapping
+DeleteAllExportedSnapshotFiles

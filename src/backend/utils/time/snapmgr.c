@@ -1724,22 +1724,25 @@ XactHasExportedSnapshots(void)
  * DeleteAllExportedSnapshotFiles
  *		Clean up any files that have been left behind by a crashed backend
  *		that had exported snapshots before it died.
- * 		In GPDB restore point snapshot mode, we don't delete the snapshot
- * 		that's still in use as indicated by gp_hot_standby_snapshot_restore_point_name.
- * 		Note that if we are in 'inconsistent' snapshot mode, we'll still
- * 		delete everything.
+ *
+ * 		If save_rp_snapshot is true and if we are in 'restorepoint' snapshot
+ * 		mode, we don't delete the snapshot that's still in use as indicated
+ * 		by gp_hot_standby_snapshot_restore_point_name.
+ * 		Otherwise, we delete all snapshots (e.g. we are not in 'restorepoint'
+ * 		snapshot mode or we are just being promoted, in either case the
+ * 		gp_hot_standby_snapshot_restore_point_name snapshot would be used).
  *
  * This should be called during database startup or crash recovery.
  */
 void
-DeleteAllExportedSnapshotFiles(void)
+DeleteAllExportedSnapshotFiles(bool save_rp_snapshot)
 {
 	char		buf[MAXPGPATH + sizeof(SNAPSHOT_EXPORT_DIR)];
 	DIR		   *s_dir;
 	struct dirent *s_de;
 	char rp_snapshot_in_use[MAXRPSNAPSHOTNAMELEN];
 
-	if (gp_hot_standby_snapshot_restore_point_name)
+	if (save_rp_snapshot && gp_hot_standby_snapshot_restore_point_name)
 		RpSnapshotFileName(rp_snapshot_in_use, gp_hot_standby_snapshot_restore_point_name);
 
 	if (!(s_dir = AllocateDir(SNAPSHOT_EXPORT_DIR)))
@@ -1765,7 +1768,8 @@ DeleteAllExportedSnapshotFiles(void)
 		 * That will still be needed after restart - we'll register it in
 		 * ScanAndRememberRpSnapshot() later.
 		 */
-		if (gp_hot_standby_snapshot_mode == HS_SNAPSHOT_RESTOREPOINT && gp_hot_standby_snapshot_restore_point_name)
+		if (save_rp_snapshot && gp_hot_standby_snapshot_mode == HS_SNAPSHOT_RESTOREPOINT 
+					&& gp_hot_standby_snapshot_restore_point_name)
 		{
 			ereport((Debug_print_full_dtm ? LOG : DEBUG5),
 					(errmsg("skip removing restore point based snapshot \"%s\" because it is still in use",
