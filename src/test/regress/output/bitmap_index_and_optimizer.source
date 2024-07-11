@@ -1,0 +1,46 @@
+drop table if exists bar;
+NOTICE:  table "bar" does not exist, skipping
+create table bar (
+	transaction_date date, 
+	merchant varchar(100), 
+	segment int) 
+with(appendonly=true) distributed by (segment);
+copy bar from '@abs_srcdir@/data/bitmap.txt';
+create index bar_merchant_idx on bar using bitmap(merchant);
+create index bar_transaction_date_idx on bar(transaction_date);
+analyze bar;
+-- should be BitmapAnd plan under ORCA
+explain (costs off) select merchant, count(*) from bar 
+where transaction_date between '2024-02-01' and '2024-02-24' and merchant = 'HYATT'
+group by 1;
+                                                                                      QUERY PLAN                                                                                      
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  GroupAggregate
+         Group Key: merchant
+         ->  Sort
+               Sort Key: merchant
+               ->  Redistribute Motion 3:3  (slice1; segments: 3)
+                     Hash Key: merchant
+                     ->  Result
+                           ->  HashAggregate
+                                 Group Key: merchant
+                                 ->  Bitmap Heap Scan on bar
+                                       Recheck Cond: (((merchant)::text = 'HYATT'::text) AND ((transaction_date >= '02-01-2024'::date) AND (transaction_date <= '02-24-2024'::date)))
+                                       ->  BitmapAnd
+                                             ->  Bitmap Index Scan on bar_merchant_idx
+                                                   Index Cond: ((merchant)::text = 'HYATT'::text)
+                                             ->  Bitmap Index Scan on bar_transaction_date_idx
+                                                   Index Cond: ((transaction_date >= '02-01-2024'::date) AND (transaction_date <= '02-24-2024'::date))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(18 rows)
+
+-- should output nothing
+select merchant, count(*) from bar 
+where transaction_date between '2024-02-01' and '2024-02-24' and merchant = 'HYATT'
+group by 1;
+ merchant | count 
+----------+-------
+(0 rows)
+
+drop table bar;

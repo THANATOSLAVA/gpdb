@@ -413,7 +413,10 @@ _bitmap_catchup_to_next_tid(BMBatchWords *words, BMIterateResult *result)
 			{
 				/* update fill word to reflect expansion */
 
-				uint64 fillToUse = (result->nextTid - words->firstTid) / BM_HRL_WORD_SIZE + 1;
+				uint64 fillToUse = (result->nextTid - words->firstTid) / BM_HRL_WORD_SIZE;
+				if ((result->nextTid - words->firstTid) % BM_HRL_WORD_SIZE > 0)
+					fillToUse += 1;
+
 				if (fillToUse > fillLength)
 					fillToUse = fillLength;
 

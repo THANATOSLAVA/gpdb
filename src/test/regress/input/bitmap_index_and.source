@@ -1,0 +1,25 @@
+drop table if exists bar;
+
+create table bar (
+	transaction_date date, 
+	merchant varchar(100), 
+	segment int) 
+with(appendonly=true) distributed by (segment);
+
+copy bar from '@abs_srcdir@/data/bitmap.txt';
+
+create index bar_merchant_idx on bar using bitmap(merchant);
+create index bar_transaction_date_idx on bar(transaction_date);
+analyze bar;
+
+-- should be BitmapAnd plan under ORCA
+explain (costs off) select merchant, count(*) from bar 
+where transaction_date between '2024-02-01' and '2024-02-24' and merchant = 'HYATT'
+group by 1;
+
+-- should output nothing
+select merchant, count(*) from bar 
+where transaction_date between '2024-02-01' and '2024-02-24' and merchant = 'HYATT'
+group by 1;
+
+drop table bar;
