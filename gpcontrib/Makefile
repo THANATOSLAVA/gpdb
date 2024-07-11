@@ -25,7 +25,8 @@ ifeq "$(enable_debug_extensions)" "yes"
                gp_percentile_agg \
                gp_error_handling \
                gp_subtransaction_overflow \
-               gp_check_functions
+               gp_check_functions \
+               gp_count_cores
 else
 	recurse_targets = gp_sparse_vector \
                gp_distribution_policy \
@@ -37,7 +38,8 @@ else
                gp_percentile_agg \
                gp_error_handling \
                gp_subtransaction_overflow \
-               gp_check_functions
+               gp_check_functions \
+               gp_count_cores
 endif
 
 ifeq "$(with_zstd)" "yes"
@@ -92,6 +94,7 @@ distclean:
 installcheck:
 	$(MAKE) -C gp_internal_tools installcheck
 	$(MAKE) -C gp_array_agg installcheck
+	$(MAKE) -C gp_count_cores installcheck
 	if [ "$(enable_mapreduce)" = "yes" ]; then \
 		$(MAKE) -C gpmapreduce installcheck; \
 	fi
