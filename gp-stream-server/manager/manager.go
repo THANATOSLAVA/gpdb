@@ -241,10 +241,10 @@ func (m *Manager) update(oldDesc, newDesc *jobDesc) (oldJobName string, err erro
 	return
 }
 
-// Start start a job, if no error returned, it means the job has been started .
+// Start starts a job, if no error returned, it means the job has been started .
 // If job is running, an error will be returned.
 // if start failed, there won't be an error event.
-// if failed to start when retry, an error event will be emitted.
+// if failed to start when retrying, an error event will be emitted.
 // reset the job retry schedule.
 func (m *Manager) Start(ctx context.Context, jobNameOrID string, options interface{}) (jobInfo gpss.JobInfo, err error) {
 	m.mu.Lock()
@@ -597,8 +597,12 @@ func (m *Manager) prepare(ctx context.Context, desc *jobDesc, options interface{
 }
 
 func (m *Manager) do(ctx context.Context, desc *jobDesc) {
-	if err := m.doWithoutRetry(ctx, desc); nil != err {
-		gpss.Glogger.Errorf("start job %s failed, %v", desc.getName(), err)
+	if err := m.doWithoutRetry(ctx, desc); err != nil {
+		if errors.Is(err, gpss.ErrStoppedByUser) {
+			gpss.Glogger.Infof("job %s is stopped by user", desc.getName())
+		} else {
+			gpss.Glogger.Errorf("start job %s failed, %v", desc.getName(), err)
+		}
 	}
 }
 

@@ -204,7 +204,7 @@ func pbToInitJobOptions(request *api.StartJobRequest) interface{} {
 }
 
 // to proto StartJobResponse
-// if the err is ErrJobNotFound, there won't be Job name or id inside reponse
+// if the error is ErrJobNotFound, there won't be Job name or id inside reponse
 func toStartJobResponsePB(info gpss.JobInfo, err error) *api.StartJobResponse {
 	sList, fList := toSuccessAndFailList(info, err)
 	return &api.StartJobResponse{
@@ -236,7 +236,7 @@ func toSuccessAndFailList(info gpss.JobInfo, err error) (sList, fList []*api.Job
 	fList = make([]*api.JobResponse, 0)
 	var s, f *api.JobResponse
 	if nil != err {
-		// set faild reason
+		// set failed reason
 		f = &api.JobResponse{
 			FailedReason: err.Error(),
 			JobName:      info.Name,
