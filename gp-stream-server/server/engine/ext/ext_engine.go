@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/blang/semver"
 	"github.com/pivotal/gp-stream-server/services"
 
 	"github.com/pivotal/gp-stream-server/server/engine"
@@ -25,6 +26,7 @@ import (
 var _ engine.LoadEngine = (*ExternalTableEngine)(nil)
 
 const (
+	ErrMsgIllegalGPSSVersion   = "gpss version %s is illegal"
 	ErrMsgGpfmtTooOld          = "Formatter check failed: the version of gpss extension version is too old. Please run 'drop extension gpss;' to reload the extension."
 	ErrMsgGpfmtVersionError    = "Formatter check failed: formatter version error '%s'. Consider to run 'drop extension gpss;' to reload the extension."
 	ErrMsgGpfmtVersionNotMatch = "Formatter check failed: gpss version '%s' doesn't match formatter version '%s'. Consider to run 'drop extension gpss;' to reload the extension."
@@ -415,39 +417,16 @@ func (e *ExternalTableEngine) checkTransformFunctionExists(schema, function stri
 
 // Check performs sanity check before real run using EXPLAIN query.
 func (e *ExternalTableEngine) Check() error {
-	fmtVersion, err := e.conn.GetGpfmtVersion()
-	if err != nil {
-		return util.ErrWrapf(err, ErrMsgGpfmtTooOld)
+	var (
+		conn   = e.conn
+		config = e.config
+		err    error
+	)
+	if err = e.CheckVersion(); err != nil {
+		return err
 	}
-	arr := strings.Split(fmtVersion, "-")
-	if len(arr) == 0 {
-		return fmt.Errorf(ErrMsgGpfmtVersionError, fmtVersion)
-	}
-	e.Debugf("fmt version: %v", arr)
-	fmtVersion = arr[0]
-
-	gpssVersion := version.GetBuildTag()
-	e.Debugf("gpssversion: %v, fmtVersion: %v", gpssVersion, fmtVersion)
-
-	if fmtVersion != gpssVersion {
-		return fmt.Errorf(ErrMsgGpfmtVersionNotMatch, gpssVersion, fmtVersion)
-	}
-
-	dfVersion, err := e.conn.GetDataflowVersion()
-	if err != nil {
-		return util.ErrWrapf(err, ErrMsgGpdfTooOld)
-	}
-	arr = strings.Split(dfVersion, "-")
-	if len(arr) == 0 {
-		return fmt.Errorf(ErrMsgGpdfVersionError, dfVersion)
-	}
-	dfVersion = arr[0]
-	if dfVersion != gpssVersion {
-		return fmt.Errorf(ErrMsgGpdfVersionNotMatch, gpssVersion, dfVersion)
-	}
-
-	if e.config.Staging || e.config.MultiOutputs {
-		if err = e.stagingExec.Check(e.conn); err != nil {
+	if config.Staging || config.MultiOutputs {
+		if err = e.stagingExec.Check(conn); err != nil {
 			return err
 		}
 	}
@@ -456,28 +435,101 @@ func (e *ExternalTableEngine) Check() error {
 			continue
 		}
 		exec := es.exec
-		if err = exec.Check(e.conn); err != nil {
+		if err = exec.Check(conn); err != nil {
 			return err
 		}
-		if e.config.Staging {
-			if err = e.backupExecs[table].Check(e.conn); err != nil {
+		if config.Staging {
+			if err = e.backupExecs[table].Check(conn); err != nil {
 				return err
 			}
-			if e.config.AutoRecover {
+			if config.AutoRecover {
 				re := e.recoveryExecs[table]
-				if err = re.tempStagingExec.Check(e.conn); err != nil {
+				if err = re.tempStagingExec.Check(conn); err != nil {
 					return err
 				}
-				if err = re.recoveryExec.Check(e.conn); err != nil {
+				if err = re.recoveryExec.Check(conn); err != nil {
 					return err
 				}
-				if err = re.tempTruncateExec.Check(e.conn); err != nil {
+				if err = re.tempTruncateExec.Check(conn); err != nil {
 					return err
 				}
 			}
 		}
 	}
 	return nil
+}
+
+// CheckVersion will check gpss version and extension(formatter,dataflow) versions
+func (e *ExternalTableEngine) CheckVersion() error {
+	var (
+		formatterVersionString string
+		formatterVersion       semver.Version
+		dataflowVersionString  string
+		dataflowVersion        semver.Version
+		gpssVersionString      = version.GetBuildTag()
+		gpssVersion            semver.Version
+		conn                   = e.conn
+		err                    error
+	)
+	e.Debugf("gpss version: %v", gpssVersionString)
+	if formatterVersionString, err = conn.GetGpfmtVersion(); err != nil {
+		return util.ErrWrapf(err, ErrMsgGpfmtTooOld)
+	}
+	if arr := strings.Split(formatterVersionString, "-"); len(arr) == 0 {
+		return fmt.Errorf(ErrMsgGpfmtVersionError, formatterVersionString)
+	} else {
+		e.Debugf("fmt version: %v", arr)
+		formatterVersionString = arr[0]
+	}
+
+	if dataflowVersionString, err = conn.GetDataflowVersion(); err != nil {
+		return util.ErrWrapf(err, ErrMsgGpdfTooOld)
+	}
+	if arr := strings.Split(dataflowVersionString, "-"); len(arr) == 0 {
+		return fmt.Errorf(ErrMsgGpdfVersionError, dataflowVersionString)
+	} else {
+		e.Debugf("df version: %v", arr)
+		dataflowVersionString = arr[0]
+	}
+
+	// if versions are same, return success directly and don't check if they are valid numbers,
+	// because if the versions are all "None", it is legal too.
+	if gpssVersionString == formatterVersionString && gpssVersionString == dataflowVersionString {
+		return nil
+	}
+
+	if gpssVersion, err = semver.Make(gpssVersionString); err != nil {
+		return fmt.Errorf(ErrMsgIllegalGPSSVersion, gpssVersion)
+	}
+
+	if formatterVersion, err = semver.Make(formatterVersionString); err != nil {
+		return fmt.Errorf(ErrMsgGpfmtVersionError, formatterVersionString)
+	}
+	if !versionsCompatible(gpssVersion, formatterVersion) {
+		return fmt.Errorf(ErrMsgGpfmtVersionNotMatch, gpssVersionString, formatterVersionString)
+	}
+
+	if dataflowVersion, err = semver.Make(dataflowVersionString); err != nil {
+		return fmt.Errorf(ErrMsgGpdfVersionError, dataflowVersionString)
+	}
+	if !versionsCompatible(gpssVersion, dataflowVersion) {
+		return fmt.Errorf(ErrMsgGpdfVersionNotMatch, gpssVersionString, dataflowVersionString)
+	}
+	return nil
+}
+
+// versionsCompatible return true if gpssVersion and extensionVersion are compatible
+// gpssVersion and extensionVersion are compatible if:
+// 1. gpssVersion and extensionVersion have same major and minor version
+// 2. gpssVersion is older than extensionVersion
+func versionsCompatible(gpssVersion, extensionVersion semver.Version) bool {
+	if gpssVersion.Major == extensionVersion.Major && gpssVersion.Minor == extensionVersion.Minor {
+		return true
+	}
+	if gpssVersion.LTE(extensionVersion) {
+		return true
+	}
+	return false
 }
 
 // PrepareExternalTable creates external table needed for the engine, performs recreate

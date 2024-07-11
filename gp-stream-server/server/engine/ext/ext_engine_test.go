@@ -883,7 +883,7 @@ var _ = Describe("external table engine test", func() {
 		})
 	})
 
-	Describe("Check extension versiontest", func() {
+	Describe("Check extension version test", func() {
 		var ctrl *gomock.Controller
 		var conn *mock.MockGPDBConnection
 
@@ -893,6 +893,7 @@ var _ = Describe("external table engine test", func() {
 		})
 
 		AfterEach(func() {
+			version.Version = "None"
 			ctrl.Finish()
 		})
 
@@ -908,8 +909,10 @@ var _ = Describe("external table engine test", func() {
 		It("Mismatched extension version string", func() {
 			illVer := "420.38.65"
 			conn.EXPECT().GetGpfmtVersion().Return(illVer, nil)
+			conn.EXPECT().GetDataflowVersion().Return(illVer, nil)
 			config := &ExternalTableEngineConfig{}
 			e := NewExternalTableEngine(conn, config)
+			version.Version = "999.99.9"
 			err := e.Check()
 			Expect(err).To(MatchError(ContainSubstring(fmt.Sprintf(ErrMsgGpfmtVersionNotMatch, version.GetBuildTag(), illVer))))
 		})
@@ -919,6 +922,7 @@ var _ = Describe("external table engine test", func() {
 			conn.EXPECT().GetDataflowVersion().Return("", fmt.Errorf("Unknown UDF gpfmt_version"))
 			config := &ExternalTableEngineConfig{}
 			e := NewExternalTableEngine(conn, config)
+			version.Version = "999.99.9"
 			err := e.Check()
 			Expect(err).To(MatchError(ContainSubstring(ErrMsgGpdfTooOld)))
 
@@ -926,7 +930,19 @@ var _ = Describe("external table engine test", func() {
 
 		It("Dataflow Mismatched extension version string", func() {
 			illVer := "420.38.65"
-			conn.EXPECT().GetGpfmtVersion().Return("None", nil)
+			conn.EXPECT().GetGpfmtVersion().Return("999.99.9", nil)
+			conn.EXPECT().GetDataflowVersion().Return(illVer, nil)
+			config := &ExternalTableEngineConfig{}
+			e := NewExternalTableEngine(conn, config)
+			version.Version = "999.99.9"
+			err := e.Check()
+			Expect(err).To(MatchError(ContainSubstring(fmt.Sprintf(ErrMsgGpdfVersionNotMatch, version.GetBuildTag(), illVer))))
+		})
+
+		It("Dataflow GPSS Mismatched extension version string", func() {
+			illVer := "420.38.65"
+			version.Version = "999.99.9"
+			conn.EXPECT().GetGpfmtVersion().Return(version.GetBuildTag(), nil)
 			conn.EXPECT().GetDataflowVersion().Return(illVer, nil)
 			config := &ExternalTableEngineConfig{}
 			e := NewExternalTableEngine(conn, config)
@@ -934,14 +950,48 @@ var _ = Describe("external table engine test", func() {
 			Expect(err).To(MatchError(ContainSubstring(fmt.Sprintf(ErrMsgGpdfVersionNotMatch, version.GetBuildTag(), illVer))))
 		})
 
-		It("Dataflow GPSS Mismatched extension version string", func() {
-			illVer := "420.38.65"
-			conn.EXPECT().GetGpfmtVersion().Return(version.GetBuildTag(), nil)
-			conn.EXPECT().GetDataflowVersion().Return(illVer, nil)
+		It("GPSS and extensions have same major and minor version(extension is older)", func() {
+			extensionVersion := "1.10.8"
+			version.Version = "1.10.11"
+			conn.EXPECT().GetGpfmtVersion().Return(extensionVersion, nil)
+			conn.EXPECT().GetDataflowVersion().Return(extensionVersion, nil)
 			config := &ExternalTableEngineConfig{}
 			e := NewExternalTableEngine(conn, config)
 			err := e.Check()
-			Expect(err).To(MatchError(ContainSubstring(fmt.Sprintf(ErrMsgGpdfVersionNotMatch, version.GetBuildTag(), illVer))))
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		It("GPSS and extensions have same major and minor version(extension is newer)", func() {
+			extensionVersion := "1.10.11"
+			version.Version = "1.10.8"
+			conn.EXPECT().GetGpfmtVersion().Return(extensionVersion, nil)
+			conn.EXPECT().GetDataflowVersion().Return(extensionVersion, nil)
+			config := &ExternalTableEngineConfig{}
+			e := NewExternalTableEngine(conn, config)
+			err := e.Check()
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		It("GPSS and extensions have different major and minor version(extension is older)", func() {
+			extensionVersion := "1.9.11"
+			version.Version = "1.10.0"
+			conn.EXPECT().GetGpfmtVersion().Return(extensionVersion, nil)
+			conn.EXPECT().GetDataflowVersion().Return(extensionVersion, nil)
+			config := &ExternalTableEngineConfig{}
+			e := NewExternalTableEngine(conn, config)
+			err := e.Check()
+			Expect(err).To(MatchError(ContainSubstring(fmt.Sprintf(ErrMsgGpfmtVersionNotMatch, version.GetBuildTag(), extensionVersion))))
+		})
+
+		It("GPSS and extensions have different major and minor version(extension is newer)", func() {
+			extensionVersion := "1.10.0"
+			version.Version = "1.9.11"
+			conn.EXPECT().GetGpfmtVersion().Return(extensionVersion, nil)
+			conn.EXPECT().GetDataflowVersion().Return(extensionVersion, nil)
+			config := &ExternalTableEngineConfig{}
+			e := NewExternalTableEngine(conn, config)
+			err := e.Check()
+			Expect(err).NotTo(HaveOccurred())
 		})
 	})
 
