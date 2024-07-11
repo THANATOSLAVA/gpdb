@@ -503,9 +503,9 @@ func init() {
 func StreamProgress(jobID string, enablePartition bool) (*exec.Cmd, io.Reader, error) {
 	var command *exec.Cmd
 	if enablePartition {
-		command = exec.Command(GpsscliProgramForTest, "progress", "--partition", jobID)
+		command = exec.Command(GpsscliProgramForTest, "progress", "--partition", "--scrolling", jobID)
 	} else {
-		command = exec.Command(GpsscliProgramForTest, "progress", jobID)
+		command = exec.Command(GpsscliProgramForTest, "progress", "--scrolling", jobID)
 	}
 	stdout, _ := command.StdoutPipe()
 	if err := command.Start(); err != nil {

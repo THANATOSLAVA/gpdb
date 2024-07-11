@@ -38,11 +38,12 @@ func _() {
 	_ = x[FlagNamePassword-27]
 	_ = x[FlagNameSkipExplain-28]
 	_ = x[FlagNameDaemon-29]
+	_ = x[FlagNameScrolling-30]
 }
 
-const _FlagName_name = "verboselog-dirdebug-portgpss-hostgpss-portnameid-onlyquit-at-eofforce-reset-earliestforce-reset-latestforce-reset-timestamppartitiongpfdist-hostgpfdist-portforceconfigallno-check-capropertyclear-job-storeedit-in-placeshowversioncsv-logcolorinclude-error-processusernamepasswordskip-explaindaemon"
+const _FlagName_name = "verboselog-dirdebug-portgpss-hostgpss-portnameid-onlyquit-at-eofforce-reset-earliestforce-reset-latestforce-reset-timestamppartitiongpfdist-hostgpfdist-portforceconfigallno-check-capropertyclear-job-storeedit-in-placeshowversioncsv-logcolorinclude-error-processusernamepasswordskip-explaindaemonscrolling"
 
-var _FlagName_index = [...]uint16{0, 7, 14, 24, 33, 42, 46, 53, 64, 84, 102, 123, 132, 144, 156, 161, 167, 170, 181, 189, 204, 217, 221, 228, 235, 240, 261, 269, 277, 289, 295}
+var _FlagName_index = [...]uint16{0, 7, 14, 24, 33, 42, 46, 53, 64, 84, 102, 123, 132, 144, 156, 161, 167, 170, 181, 189, 204, 217, 221, 228, 235, 240, 261, 269, 277, 289, 295, 304}
 
 func (i FlagName) String() string {
 	if i < 0 || i >= FlagName(len(_FlagName_index)-1) {

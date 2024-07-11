@@ -38,6 +38,7 @@ const (
 	FlagNamePassword                            // password
 	FlagNameSkipExplain                         // skip-explain
 	FlagNameDaemon                              // daemon
+	FlagNameScrolling                           // scrolling
 )
 
 // how to add a new flag ?

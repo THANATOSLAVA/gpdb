@@ -28,6 +28,7 @@ const (
 var (
 	progressCmdFlagsInit sync.Once
 	enablePartition      bool
+	scrolling            bool
 )
 
 // progressCmd represents the progress command
@@ -64,14 +65,13 @@ func getProgress(identifier string, client api.JobServiceClient, enablePartition
 	req := &api.GetCurrentProgressRequest{}
 	req.JobIdentifier = newJobIdentifierByName(identifier)
 	resp, err := client.GetCurrentProgress(context.Background(), req)
-	if nil != err {
+	if err != nil {
 		return nil, fmt.Errorf("get progress failed, reason: %v", err)
 	}
 
-	if enablePartition {
-		fmt.Println(withParHeaderLineFormat)
-	} else {
-		fmt.Println(noParHeaderLineFormat)
+	// if mode is scrolling, we only print header once
+	if scrolling {
+		printHeader()
 	}
 
 	for {
@@ -82,10 +82,16 @@ func getProgress(identifier string, client api.JobServiceClient, enablePartition
 		if err != nil {
 			return nil, fmt.Errorf("progress recv failed, reason: %v", err)
 		}
+		// if not scrolling mode, we should clear the terminal screen first and print header in every loop
+		if !scrolling {
+			// Clear the terminal screen
+			fmt.Print("\033[H\033[2J")
+			printHeader()
+		}
 		printProgress(jp)
 	}
 	statusResp, err := waitJob(identifier, client)
-	if nil != err {
+	if err != nil {
 		return nil, fmt.Errorf("wait job failed, reason: %v\n", err)
 	}
 	status := statusResp.Status
@@ -100,6 +106,14 @@ func getProgress(identifier string, client api.JobServiceClient, enablePartition
 	}
 	printAndLog(msg)
 	return status, nil
+}
+
+func printHeader() {
+	if enablePartition {
+		fmt.Println(withParHeaderLineFormat)
+	} else {
+		fmt.Println(noParHeaderLineFormat)
+	}
 }
 
 func printProgress(jp *api.GetCurrentProgressResponse) {
@@ -177,6 +191,7 @@ func printProgressStatistics(jp *api.GetCurrentProgressResponse) {
 func initProgressCmdFlags() {
 	progressCmdFlagsInit.Do(func() {
 		progressCmd.PersistentFlags().BoolVar(&enablePartition, FlagNamePartition.String(), false, "display progress info by partition")
+		progressCmd.PersistentFlags().BoolVar(&scrolling, FlagNameScrolling.String(), false, "display progress with scrolling mode")
 	})
 }
 
