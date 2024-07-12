@@ -325,3 +325,7 @@ select count(*) from part full join rep on part.c1 = rep.c1 and part.c2 = rep.c1
 explain (costs off, timing off) select * from dist full join dist2 on dist.c1 = dist2.c1;
 select enable_xform('CXformFullJoinCommutativity');
 explain (costs off, timing off) select * from dist full join dist2 on dist.c1 = dist2.c1;
+
+-- start_ignore
+drop schema if exists full_join cascade;
+-- end_ignore
