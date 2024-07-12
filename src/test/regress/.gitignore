@@ -1,5 +1,6 @@
 # Local binaries
 /pg_regress
+/libpq_interface_test
 
 # Generated subdirectories
 /tmp_check/

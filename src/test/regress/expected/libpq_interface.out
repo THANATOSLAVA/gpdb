@@ -1,0 +1,30 @@
+-- Test libpq interface
+--
+-- Purpose: Test that libpq interfaces return expected output. Because libpq at
+-- its core is a C interface, the guts of this test is defined inside of
+-- libpq_interface_test.c.
+--
+-- Oid of VIEW across runs won't match. So, libpq_interface_test translates
+-- oids back into relation names.
+CREATE VIEW my_const_view AS SELECT 42 AS col;
+CREATE VIEW my_tvf_view AS SELECT generate_series(1, 3) AS col;
+\! ./libpq_interface_test dbname=regression;
+PQexec(conn, "SELECT source FROM pg_settings LIMIT 1;")
+Attribute resno=0 name=source tableoid='pg_settings'::regclass::oid typeoid=25 size=-1
+
+PQexec(conn, "SELECT 42 FROM pg_settings LIMIT 1;")
+Attribute resno=0 name=?column? tableoid='-'::regclass::oid typeoid=23 size=4
+
+PQexec(conn, "SELECT col from my_const_view;")
+Attribute resno=0 name=col tableoid='my_const_view'::regclass::oid typeoid=23 size=4
+
+PQexec(conn, "SELECT col from my_tvf_view;")
+Attribute resno=0 name=col tableoid='my_tvf_view'::regclass::oid typeoid=23 size=4
+
+PQexec(conn, "SELECT col from my_tvf_view GROUP BY col;")
+Attribute resno=0 name=col tableoid='my_tvf_view'::regclass::oid typeoid=23 size=4
+
+PQexec(conn, "SELECT v2.col, v1.col from my_tvf_view AS v1, my_const_view AS v2;")
+Attribute resno=0 name=col tableoid='my_const_view'::regclass::oid typeoid=23 size=4
+Attribute resno=1 name=col tableoid='my_tvf_view'::regclass::oid typeoid=23 size=4
+

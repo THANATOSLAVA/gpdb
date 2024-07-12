@@ -65,6 +65,43 @@ using namespace gpmd;
 
 ULONG CTranslatorDXLToPlStmt::m_external_scan_counter = 0;
 
+static bool update_unknown_locale_walker(Node *node, void *context);
+
+// Fix up "to" target entry list
+//
+// A couple operations are performed here:
+//  1. Assign resorigtbl in "to" target entry based on original "from" target
+//     entry.
+//  2. Resolve "UNKNOWN" resname using the original query.
+static void
+UpdateTargetEntryList(List *to, List *from, const Query *query)
+{
+	ListCell *lc_to = NULL;
+	ListCell *lc_from = NULL;
+	ForBoth(lc_to, to, lc_from, from)
+	{
+		TargetEntry *te_to = (TargetEntry *) lfirst(lc_to);
+		TargetEntry *te_from = (TargetEntry *) lfirst(lc_from);
+		if (te_to->resorigtbl == 0)
+		{
+			te_to->resorigtbl = te_from->resorigtbl;
+		}
+
+		// ORCA represents strings using wide characters. That can
+		// require converting from multibyte characters using
+		// vswprintf(). However, vswprintf() is dependent on the system
+		// locale which is set at the database level. When that locale
+		// cannot interpret the string correctly, it fails. ORCA
+		// bypasses the failure by using a generic "UNKNOWN" string.
+		// When that happens, the following code translates it back to
+		// the original multibyte string.
+		if (te_to->resname && strcmp(te_to->resname, "UNKNOWN") == 0)
+		{
+			update_unknown_locale_walker((Node *) query, (void *) te_to);
+		}
+	}
+}
+
 //---------------------------------------------------------------------------
 //	@function:
 //		CTranslatorDXLToPlStmt::CTranslatorDXLToPlStmt
@@ -5089,21 +5126,6 @@ CTranslatorDXLToPlStmt::TranslateDXLProjList(
 				}
 				target_entry->resorigtbl = pteOriginal->resorigtbl;
 				target_entry->resorigcol = pteOriginal->resorigcol;
-
-				// ORCA represents strings using wide characters. That can
-				// require converting from multibyte characters using
-				// vswprintf(). However, vswprintf() is dependent on the system
-				// locale which is set at the database level. When that locale
-				// cannot interpret the string correctly, it fails. ORCA
-				// bypasses the failure by using a generic "UNKNOWN" string.
-				// When that happens, the following code translates it back to
-				// the original multibyte string.
-				if (strcmp(target_entry->resname, "UNKNOWN") == 0)
-				{
-					update_unknown_locale_walker(
-						(Node *) output_context->GetQuery(),
-						(void *) target_entry);
-				}
 			}
 		}
 
@@ -5111,6 +5133,16 @@ CTranslatorDXLToPlStmt::TranslateDXLProjList(
 		output_context->InsertMapping(sc_proj_elem_dxlop->Id(), target_entry);
 
 		target_list = gpdb::LAppend(target_list, target_entry);
+	}
+
+	if (output_context->GetQuery())
+	{
+		// Update the target entry resorigtbl field. A VIEW is not a
+		// first-class object in ORCA. So, target entries originating from a
+		// VIEW lose that information. Here we add it back.
+		UpdateTargetEntryList(target_list,
+							  output_context->GetQuery()->targetList,
+							  output_context->GetQuery());
 	}
 
 	return target_list;
