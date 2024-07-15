@@ -1925,8 +1925,9 @@ CTranslatorExprToDXLUtils::SetDirectDispatchInfo(
 						continue;
 					}
 
-					dxl_direct_dispatch_info = GetDXLDirectDispatchInfoRandDist(
-						mp, md_accessor, pcrDistrCol, pcnstrDistrCol);
+					dxl_direct_dispatch_info =
+						GetDXLDirectDispatchInfoWithSegmentId(
+							mp, md_accessor, pcrDistrCol, pcnstrDistrCol);
 				}
 
 				if (NULL != dxl_direct_dispatch_info)
@@ -1940,15 +1941,16 @@ CTranslatorExprToDXLUtils::SetDirectDispatchInfo(
 }
 //---------------------------------------------------------------------------
 //	@function:
-//		CTranslatorExprToDXLUtils::GetDXLDirectDispatchInfoRandDist
+//		CTranslatorExprToDXLUtils::GetDXLDirectDispatchInfoWithSegmentId
 //
 //	@doc:
-//		Compute the direct dispatch info spec if the table is randomly
-//		distributed. Returns NULL if this is not possible
+//		Compute the direct dispatch info spec if the constraint
+//		is defined on gp_segment_id. It can be for random distributed or
+//		hash distributed table. Returns NULL if this is not possible
 //
 //---------------------------------------------------------------------------
 CDXLDirectDispatchInfo *
-CTranslatorExprToDXLUtils::GetDXLDirectDispatchInfoRandDist(
+CTranslatorExprToDXLUtils::GetDXLDirectDispatchInfoWithSegmentId(
 	CMemoryPool *mp, CMDAccessor *md_accessor, const CColRef *pcrDistrCol,
 	CConstraint *pcnstrDistrCol)
 {

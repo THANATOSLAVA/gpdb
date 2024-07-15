@@ -23,6 +23,7 @@
 
 #include "gpopt/base/CCastUtils.h"
 #include "gpopt/base/CColRefSetIter.h"
+#include "gpopt/base/CConstraint.h"
 #include "gpopt/base/CConstraintInterval.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/cost/ICostModel.h"
@@ -5935,7 +5936,7 @@ CTranslatorExprToDXL::PdxlnCTAS(CExpression *pexpr,
 //
 //	@doc:
 //		Return the direct dispatch info spec for the possible values of the distribution
-//		key in a DML insert statement. Returns NULL if values are not constant.
+//		key in a DML insert/delete statement. Returns NULL if values are not constant.
 //
 //---------------------------------------------------------------------------
 CDXLDirectDispatchInfo *
@@ -5947,13 +5948,37 @@ CTranslatorExprToDXL::GetDXLDirectDispatchInfo(CExpression *pexprDML)
 	CTableDescriptor *ptabdesc = popDML->Ptabdesc();
 	const CColumnDescriptorArray *pdrgpcoldescDist =
 		ptabdesc->PdrgpcoldescDist();
-
-	if (CLogicalDML::EdmlInsert != popDML->Edmlop() ||
-		IMDRelation::EreldistrHash != ptabdesc->GetRelDistribution() ||
-		1 < pdrgpcoldescDist->Size())
+	if (CLogicalDML::EdmlInsert != popDML->Edmlop() &&
+		CLogicalDML::EdmlDelete != popDML->Edmlop())
 	{
-		// directed dispatch only supported for insert statements on hash-distributed tables
-		// with a single distribution column
+		// directed dispatch only supported for insert and delete statements
+		return NULL;
+	}
+
+	CPropConstraint *ppc = (*pexprDML)[0]->DerivePropertyConstraint();
+	CConstraint *pcnstr = ppc->Pcnstr();
+	if (NULL == pcnstr)
+	{
+		return NULL;
+	}
+
+	CConstraintInterval *pcnstrIntervalOnSegmentId =
+		dynamic_cast<CConstraintInterval *>(pcnstr->GetConstraintOnSegmentId());
+
+	if (NULL != pcnstrIntervalOnSegmentId)
+	{
+		pcnstrIntervalOnSegmentId->AddRef();
+		// Handle the case when constraint is on gp_segment_id for random and hash distributed table
+		return CTranslatorExprToDXLUtils::GetDXLDirectDispatchInfoWithSegmentId(
+			m_mp, m_pmda, pcnstrIntervalOnSegmentId->Pcr(),
+			pcnstrIntervalOnSegmentId);
+	}
+
+	// Handle constraints on the distribution column for hash distributed table
+	if (!(IMDRelation::EreldistrHash == ptabdesc->GetRelDistribution() &&
+		  1 == pdrgpcoldescDist->Size()))
+	{
+		// direct dispatch is supported for hash distributed table only if distribution is on single column
 		return NULL;
 	}
 
@@ -5963,15 +5988,9 @@ CTranslatorExprToDXL::GetDXLDirectDispatchInfo(CExpression *pexprDML)
 	ULONG ulPos = ptabdesc->UlPos(pcoldesc, ptabdesc->Pdrgpcoldesc());
 	GPOS_ASSERT(ulPos < ptabdesc->Pdrgpcoldesc()->Size() && "Column not found");
 
-	CColRef *pcrDistrCol = (*popDML->PdrgpcrSource())[ulPos];
-	CPropConstraint *ppc = (*pexprDML)[0]->DerivePropertyConstraint();
-
-	if (NULL == ppc->Pcnstr())
-	{
-		return NULL;
-	}
-
-	CConstraint *pcnstrDistrCol = ppc->Pcnstr()->Pcnstr(m_mp, pcrDistrCol);
+	const CColRef *pcrDistrCol = (*popDML->PdrgpcrSource())[ulPos];
+	CConstraint *pcnstrDistrCol = pcnstr->Pcnstr(m_mp, pcrDistrCol);
+	// Avoid direct dispatch if constraint on pcrDistrCol is'nt a constant value
 	if (!CPredicateUtils::FConstColumn(pcnstrDistrCol, pcrDistrCol))
 	{
 		CRefCount::SafeRelease(pcnstrDistrCol);

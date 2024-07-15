@@ -162,12 +162,6 @@ private:
 		CMemoryPool *mp, CMDAccessor *md_accessor,
 		CExpressionArray *pdrgpexprHashed, CConstraint *pcnstr);
 
-	// compute the direct dispatch info  from the constraints
-	// for a randomly distributed table
-	static CDXLDirectDispatchInfo *GetDXLDirectDispatchInfoRandDist(
-		CMemoryPool *mp, CMDAccessor *md_accessor, const CColRef *pcrDistrCol,
-		CConstraint *pcnstrDistrCol);
-
 	// compute the direct dispatch info for a single distribution key from the constraints
 	// on the distribution key
 	static CDXLDirectDispatchInfo *PdxlddinfoSingleDistrKey(
@@ -388,6 +382,12 @@ public:
 
 	// is this Filter node direct dispatchable?
 	static BOOL FDirectDispatchableFilter(CExpression *pexprFilter);
+
+	// compute the direct dispatch info from the constraint
+	// defined on gp_segment_id
+	static CDXLDirectDispatchInfo *GetDXLDirectDispatchInfoWithSegmentId(
+		CMemoryPool *mp, CMDAccessor *md_accessor, const CColRef *pcrDistrCol,
+		CConstraint *pcnstrDistrCol);
 };
 }  // namespace gpopt
 
