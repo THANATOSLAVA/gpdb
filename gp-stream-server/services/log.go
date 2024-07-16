@@ -50,8 +50,10 @@ const (
 )
 
 const (
-	comma   = ","
-	newLine = "\n"
+	comma        = ","
+	newLine      = "\n"
+	rotateDaily  = "Daily"
+	rotateHourly = "Hourly"
 )
 
 var (
@@ -65,13 +67,13 @@ var (
 
 	Now                = time.Now
 	TimeRotatePolicies = map[string]func() time.Duration{
-		"Daily": func() time.Duration {
+		rotateDaily: func() time.Duration {
 			now := Now()
 			tomorrow := now.Add(24 * time.Hour)
 			nextRotate := time.Date(tomorrow.Year(), tomorrow.Month(), tomorrow.Day(), 0, 0, 0, 0, tomorrow.Location())
 			return nextRotate.Sub(now)
 		},
-		"Hourly": func() time.Duration {
+		rotateHourly: func() time.Duration {
 			now := Now()
 			nextRotate := now.Add(time.Hour).Truncate(time.Hour)
 			return nextRotate.Sub(now)
@@ -160,7 +162,7 @@ func (cl *RotatableLogger) Rotate(options RotateOptions) {
 				cl.mu.Unlock()
 				closeLoggerOutput(oldFd)
 				if created {
-					if _, err := fd.Write(cl.header); nil != err {
+					if _, err := fd.Write(cl.header); err != nil {
 						fmt.Printf("%s log file rotate, write header got error: %v\n", cl.name, err)
 					}
 				}
@@ -372,7 +374,7 @@ func disableRotate(option *LoggerOption) *LoggerOption {
 // NewLogger return a logger
 func NewLogger(option *LoggerOption) (_ gpss.Logger, err error) {
 	bLevel, fLevel, err := getLogLevel(option.BackendLevel, option.FrontendLevel)
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 
@@ -419,10 +421,11 @@ func NewLogger(option *LoggerOption) (_ gpss.Logger, err error) {
 }
 
 // NewProgressLogger returns a progress logger
+// we will only create a progress log per job per day, and it will rotate daily automatically
 func NewProgressLogger(option *LoggerOption) (_ gpss.Logger, err error) {
 	defer func() { err = util.ErrWrap(err, "NewProgressLogger failed") }()
 
-	datetimeSuffix := gpss.DateTimeStampForLogger
+	datetimeSuffix := gpss.DateFormat
 	fd, created := createLogFile(option.ProgramName, option.Dir, datetimeSuffix)
 	if created {
 		if _, err = fd.Write(ProgressLogHeader); err != nil {
@@ -441,9 +444,8 @@ func NewProgressLogger(option *LoggerOption) (_ gpss.Logger, err error) {
 	logger.SetLevel(logrus.DebugLevel)
 	logger.SetFormatter(newCSVFormatter(true, false, false))
 
-	// start background rotate task
-	// never rotate progress logger by time
-	go logger.Rotate(RotateOptions{RotateSignal: syscall.SIGUSR1})
+	// start background rotate task to rotate progress log daily
+	go logger.Rotate(RotateOptions{RotateSignal: syscall.SIGUSR1, TimeRotatePolicy: rotateDaily})
 	return logger, nil
 }
 
