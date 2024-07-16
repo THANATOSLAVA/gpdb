@@ -47,9 +47,19 @@ EXECNAME = os.path.split(__file__)[-1]
 _help = ["""
 The input file should be a plain text file with the format:
 
-  <old_address>|<port>|<datadir> <new_address>|<port>|<datadir>
-
 """,
+         """
+         <old_address>|<port>|<datadir> <new_address>|<port>|<datadir>
+         
+         """,
+         """
+         or
+         
+         """,
+         """
+         <old_hostname>|<old_address>|<port>|<datadir> <new_hostname>|<new_address>|<port>|<datadir>
+         
+         """,
          """
          An input file must be specified.
          """,
@@ -173,13 +183,15 @@ def sig_handler(sig, arg):
 
 
 # -------------------------------------------------------------------------
-def lookupGpdb(address, port, dataDirectory):
-    """ Look up the segment gpdb by address, port, and dataDirectory """
+def lookupGpdb(address, port, dataDirectory, hostname=None):
+    """ Look up the segment gpdb by address, port, dataDirectory and hostname"""
 
     gpdbList = gpArrayInstance.getDbList()
     for gpdb in gpdbList:
         if address == str(gpdb.getSegmentAddress()) and port == str(gpdb.getSegmentPort()) and dataDirectory == str(
                 gpdb.getSegmentDataDirectory()):
+            if hostname is not None and hostname != str(gpdb.getSegmentHostName()):
+                return None
             return gpdb
     return None
 
@@ -188,14 +200,17 @@ def lookupGpdb(address, port, dataDirectory):
 class Mirror:
     """ This class represents information about a mirror. """
 
-    def __init__(self, address, port, dataDirectory, inPlace=False):
+    def __init__(self, address, port, dataDirectory, hostname=None, inPlace=False):
         self.address = address
+        self.hostname = hostname
         self.port = port
         self.dataDirectory = dataDirectory
         self.inPlace = inPlace
 
     def __str__(self):
         tempStr = "address = " + str(self.address) + '\n'
+        if self.hostname is not None:
+            tempStr = tempStr + "hostname = " + str(self.hostname) + '\n'
         tempStr = tempStr + "port = " + str(self.port) + '\n'
         tempStr = tempStr + "dataDirectory   = " + str(self.dataDirectory) + '\n'
         return tempStr
@@ -218,15 +233,26 @@ class Configuration:
             raise ExceptionNoStackTraceNeeded("expected 2 groups but found %d" % len(groups))
         oldParts = groups[0].split('|')
         newParts = groups[1].split('|')
-        if len(oldParts) != 3 or len(newParts) != 3:
-            msg = "expected 3 parts in old and new groups, got %d and %d" % (oldParts, newParts)
+        if len(oldParts) != len(newParts):
+            msg = "expected equal parts in old and new groups, got %s and %s" % (oldParts, newParts)
             raise ExceptionNoStackTraceNeeded(msg)
-        oldAddress, oldPort, oldDataDirectory = oldParts
-        newAddress, newPort, newDataDirectory = newParts
-        check_values(lineno, address=oldAddress, port=oldPort, datadir=oldDataDirectory)
-        check_values(lineno, address=newAddress, port=newPort, datadir=newDataDirectory)
+        if len(oldParts) != 3 and len(oldParts) != 4:
+            msg = "expected %d parts in old and new groups, got %s and %s" % (len(oldParts), oldParts, newParts)
+            raise ExceptionNoStackTraceNeeded(msg)
+        oldHostname, oldAddress, oldPort, oldDataDirectory = None, None, None, None
+        newHostname, newAddress, newPort, newDataDirectory = None, None, None, None
+        if len(oldParts) == 3:
+            oldAddress, oldPort, oldDataDirectory = oldParts
+            newAddress, newPort, newDataDirectory = newParts
+        if len(oldParts) == 4:
+            oldHostname, oldAddress, oldPort, oldDataDirectory = oldParts
+            newHostname, newAddress, newPort, newDataDirectory = newParts
+        check_values(lineno, hostname=oldHostname, address=oldAddress, port=oldPort, datadir=oldDataDirectory)
+        check_values(lineno, hostname=newHostname, address=newAddress, port=newPort, datadir=newDataDirectory)
 
-        return (oldAddress, oldPort, oldDataDirectory), (newAddress, newPort, newDataDirectory)
+        return (oldHostname, oldAddress, oldPort, oldDataDirectory), (
+        newHostname, newAddress, newPort, newDataDirectory)
+
 
     def read_input_file(self, inputFile):
         self.inputFile = inputFile
@@ -234,29 +260,36 @@ class Configuration:
         with open(inputFile) as f:
             for lineno, line in line_reader(f):
                 try:
-                    (oldAddress, oldPort, oldDataDirectory), (newAddress, newPort, newDataDirectory) = \
+                    (oldHostname, oldAddress, oldPort, oldDataDirectory), (newHostname, newAddress, newPort, newDataDirectory) = \
                         self._getParsedRow(lineno, line)
 
-                    oldGpdb = lookupGpdb(oldAddress, oldPort, oldDataDirectory)
+                    oldGpdb = lookupGpdb(oldAddress, oldPort, oldDataDirectory, oldHostname)
+                    if oldHostname is None:
+                        oldMirrorInfo = "address = {}, port = {}, segment data directory = {}".format(oldAddress,
+                                                                                                      oldPort,
+                                                                                                      oldDataDirectory)
+                    else:
+                        oldMirrorInfo = "hostname = {}, address = {}, port = {}, segment data directory = {}".format(
+                            oldHostname, oldAddress, oldPort, oldDataDirectory)
                     if oldGpdb is None or oldGpdb.getSegmentRole() != ROLE_MIRROR:
                         if oldGpdb is None:
                             raise Exception(
-                                "Old mirror segment does not exist with given information: address = %s, port = %s, segment data directory = %s"
-                                % (oldAddress, str(oldPort), oldDataDirectory))
+                                "Old mirror segment does not exist with given information: {}".format(oldMirrorInfo))
                         else:
                             raise Exception(
-                                "Old mirror segment is not currently in a mirror role: address = %s, port = %s, segment data directory = %s"
-                                % (oldAddress, str(oldPort), oldDataDirectory))
-                    inPlace = (oldAddress == newAddress and oldDataDirectory == newDataDirectory)
+                                "Old mirror segment is not currently in a mirror role: {}".format(oldMirrorInfo))
+                    inPlace = (oldHostname == newHostname and oldAddress == newAddress and oldDataDirectory == newDataDirectory)
                     if inPlace and oldPort == newPort:
                         logger.warn("input file %s contained request to move a mirror with identical attributes (%s, %s, %s)"
                                     % (inputFile, newAddress, str(newPort), newDataDirectory))
                     oldMirror = Mirror(address=oldAddress
+                                       , hostname=oldHostname
                                        , port=oldPort
                                        , dataDirectory=oldDataDirectory
                                        , inPlace=inPlace
                                        )
                     newMirror = Mirror(address=newAddress
+                                       , hostname=oldHostname
                                        , port=newPort
                                        , dataDirectory=newDataDirectory
                                        )
@@ -349,7 +382,7 @@ try:
     PgHbaEntriesToUpdate = []
     """ Do some sanity checks on the input. """
     for oldMirror, newMirror in itertools.izip(newConfig.oldMirrorList, newConfig.newMirrorList):
-        seg = lookupGpdb(oldMirror.address, oldMirror.port, oldMirror.dataDirectory)
+        seg = lookupGpdb(oldMirror.address, oldMirror.port, oldMirror.dataDirectory, oldMirror.hostname)
         if seg is None:
             raise Exception(
                 "Old mirror segment does not exist with given information: address = %s, port = %s, segment data directory = %s"

@@ -594,3 +594,92 @@ Feature: Tests for gpmovemirrors
         And the cluster is recovered in full and rebalanced
         And check segment conf: postgresql.conf
         And the row count from table "test_movemirrors" in "postgres" is verified against the saved data
+
+    @demo_cluster
+    @concourse_cluster
+    Scenario: gpmovemirrors populates hostname and address from the config file correctly
+         Given the database is running
+          And all the segments are running
+          And the segments are synchronized
+          And all files in gpAdminLogs directory are deleted on all hosts in the cluster
+          And the information of contents 0,1,2 is saved
+          And a gpmovemirrors directory under '/tmp' with mode '0700' is created
+          And a gpmovemirrors input file is created
+          And edit the input file to recover mirror with content 0 to a new directory with hostname field and mode 0700
+          And edit the input file to recover mirror with content 1 to a new directory with hostname field and mode 0700
+          And edit the input file to recover mirror with content 2 to a new directory with hostname field and mode 0700
+          And user immediately stops all mirror processes for content 0,1,2
+          And user can start transactions
+         When the user runs gpmovemirrors
+         Then gpmovemirrors should return a return code of 0
+          And check if mirrors on content 0,1,2 are moved to new location on input file
+          And check segment conf: postgresql.conf
+
+    @demo_cluster
+    @concourse_cluster
+    Scenario: gpmovemirrors fails if config file contains wrong source hostname
+         Given the database is running
+          And all the segments are running
+          And the segments are synchronized
+          And all files in gpAdminLogs directory are deleted on all hosts in the cluster
+          And the information of contents 0,1,2 is saved
+          And a gpmovemirrors directory under '/tmp' with mode '0700' is created
+          And a gpmovemirrors input file is created
+          And edit the input file to recover mirror with content 0 to a new directory with invalid source hostname field and mode 0700
+          And edit the input file to recover mirror with content 1 to a new directory with invalid source hostname field and mode 0700
+          And edit the input file to recover mirror with content 2 to a new directory with invalid source hostname field and mode 0700
+          And user immediately stops all mirror processes for content 0,1,2
+          And user can start transactions
+         When the user runs gpmovemirrors
+         Then gpmovemirrors should return a return code of 3
+          And gpmovemirrors should print "Old mirror segment does not exist with given information: hostname = invalid_host, address =.*, port =.*, segment data directory =.*" to stdout
+          And check if mirrors on content 0,1,2 are in their original configuration
+          And the cluster is recovered in full and rebalanced
+          And check segment conf: postgresql.conf
+
+    @demo_cluster
+    @concourse_cluster
+    Scenario: gpmovemirrors fails if config file contains wrong target hostname
+         Given the database is running
+          And all the segments are running
+          And the segments are synchronized
+          And all files in gpAdminLogs directory are deleted on all hosts in the cluster
+          And the information of contents 0,1,2 is saved
+          And a gpmovemirrors directory under '/tmp' with mode '0700' is created
+          And a gpmovemirrors input file is created
+          And edit the input file to recover mirror with content 0 to a new directory with invalid target hostname field and mode 0700
+          And edit the input file to recover mirror with content 1 to a new directory with invalid target hostname field and mode 0700
+          And edit the input file to recover mirror with content 2 to a new directory with invalid target hostname field and mode 0700
+          And user immediately stops all mirror processes for content 0,1,2
+          And user can start transactions
+         When the user runs gpmovemirrors
+         Then gpmovemirrors should return a return code of 0
+          And gprecoverseg should print "Not able to co-relate hostname:invalid_host with address:.* Skipping recovery for segments with contentId 0" regex to logfile
+          And gprecoverseg should print "Not able to co-relate hostname:invalid_host with address:.* Skipping recovery for segments with contentId 1" regex to logfile
+          And gprecoverseg should print "Not able to co-relate hostname:invalid_host with address:.* Skipping recovery for segments with contentId 2" regex to logfile
+          And check if mirrors on content 0,1,2 are in their original configuration
+          And the cluster is recovered in full and rebalanced
+          And check segment conf: postgresql.conf
+
+    @demo_cluster
+    @concourse_cluster
+    Scenario: gpmovemirrors fails when config file contains invalid parameters
+      Given the database is running
+          And all the segments are running
+          And the segments are synchronized
+          And all files in gpAdminLogs directory are deleted on all hosts in the cluster
+          And the information of contents 0,1,2 is saved
+          And a gpmovemirrors directory under '/tmp' with mode '0700' is created
+          And a gpmovemirrors input file is created
+          And edit the input file to recover mirror with content 0 with invalid format
+          And edit the input file to recover mirror with content 1 with invalid format
+          And edit the input file to recover mirror with content 2 with invalid format
+          And user immediately stops all mirror processes for content 0,1,2
+          And user can start transactions
+         When the user runs gpmovemirrors
+         Then gpmovemirrors should return a return code of 3
+          And gpmovemirrors should print "expected equal parts in old and new groups" to stdout
+          And check if mirrors on content 0,1,2 are in their original configuration
+          And the cluster is recovered in full and rebalanced
+          And check segment conf: postgresql.conf
+      

@@ -8,7 +8,7 @@ Standard set of helper functions for gp utilities for parsing command line optio
 
 
 """
-from optparse import Option, OptionGroup, OptionParser, OptionValueError, SUPPRESS_USAGE, SUPPRESS_HELP
+from optparse import Option, OptionGroup, OptionParser, OptionValueError, SUPPRESS_USAGE, SUPPRESS_HELP, HelpFormatter
 import os
 import os.path
 import re
@@ -35,6 +35,7 @@ class OptParser(OptionParser):
     # method so our help can have paragraphs.
     def format_help(self, *args):
         msg = OptionParser.format_help(self, *args)
+        self.formatter = HelpFormatter(indent_increment=2, max_help_position=24, width=150, short_first=1)
         helptup = [self.formatter.format_description(' '.join(s.split()))
                    for s in self.helpStr]
         msg = '\n'.join([msg] + helptup)

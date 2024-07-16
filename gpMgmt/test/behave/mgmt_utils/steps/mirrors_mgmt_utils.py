@@ -472,6 +472,49 @@ def impl(context, content, mode):
             break
 
 
+@given("edit the input file to {action} mirror with content {content} to a new directory with {hostname} field and mode {mode}")
+def impl(context, action, content, hostname, mode):
+    content = int(content)
+    segments = GpArray.initFromCatalog(dbconn.DbURL()).getSegmentList()
+
+    if action == "move":
+        parent_dir="/tmp/gpmovemirrors_disk"
+    else:
+        parent_dir="/tmp"
+
+    for seg in segments:
+        if seg.mirrorDB.getSegmentContentId() == content:
+            mirror = seg.mirrorDB
+
+            valid_config = '{}|{}|{}|{}'.format(mirror.getSegmentHostName(),
+                                                mirror.getSegmentHostName(),
+                                             mirror.getSegmentPort(),
+                                             mirror.getSegmentDataDirectory())
+            if hostname == "invalid source hostname":
+                valid_config = '{}|{}|{}|{}'.format("invalid_host",
+                                                    mirror.getSegmentHostName(),
+                                                    mirror.getSegmentPort(),
+                                                    mirror.getSegmentDataDirectory())
+            context.old_data_dirs[content] = [mirror.getSegmentHostName(), mirror.getSegmentDataDirectory()]
+
+            make_temp_dir_on_remote(context, mirror.getSegmentHostName(), parent_dir, mode)
+            new_datadir = context.temp_base_dir_remote
+            valid_config_new = '{}|{}|{}|{}'.format(mirror.getSegmentHostName(),
+                                                    mirror.getSegmentHostName(),
+                                                 mirror.getSegmentPort(),
+                                                 new_datadir)
+            if hostname == "invalid target hostname":
+                valid_config_new = '{}|{}|{}|{}'.format("invalid_host",
+                                                        mirror.getSegmentHostName(),
+                                                        mirror.getSegmentPort(),
+                                                        new_datadir)
+            with open(context.mirror_context.input_file_path(), 'a') as fd:
+                fd.write('{} {}\n'.format(valid_config, valid_config_new))
+            context.data_dirs_created[seg.mirrorDB.getSegmentHostName()].append(new_datadir)
+            context.mirror_new_location[content] = valid_config_new
+            break
+
+
 @then('the old data directories are cleaned up for content {content_ids}')
 def impl(context, content_ids):
     for content in [int(c) for c in content_ids.split(',')]:
@@ -557,6 +600,23 @@ def impl(context,  content):
             with open(context.mirror_context.input_file_path(), 'a') as fd:
                 fd.write('{}'.format(valid_config))
             break
+
+
+@given('edit the input file to recover mirror with content {content} with invalid format')
+def impl(context, content):
+    content = int(content)
+    segments = GpArray.initFromCatalog(dbconn.DbURL()).getSegmentList()
+    for seg in segments:
+        if seg.mirrorDB.getSegmentContentId() == content:
+            mirror = seg.mirrorDB
+            valid_config = '{0}|{1}|{2}|{3} {1}|{2}|{3}'.format(mirror.getSegmentHostName(),
+                                                                mirror.getSegmentHostName(),
+                                             mirror.getSegmentPort(),
+                                             mirror.getSegmentDataDirectory())
+            with open(context.mirror_context.input_file_path(), 'a') as fd:
+                fd.write('{}\n'.format(valid_config))
+            break
+
 
 @given("edit the hostsname input file to recover segment with content {content} with invalid hostname")
 def impl(context,  content):
@@ -663,6 +723,9 @@ def impl(context, content_ids):
     for seg in segments:
         expected_config = context.mirror_new_location[seg.getSegmentContentId()]
         actual_config = '{}|{}|{}'.format(seg.getSegmentHostName(), seg.getSegmentPort(), seg.getSegmentDataDirectory())
+
+        if len(expected_config.split('|')) == 4:
+            actual_config = "{}|{}".format(seg.getSegmentHostName(), actual_config)
 
         if not (expected_config == actual_config):
             raise Exception("Expected mirror location '{}' and found: '{}'".format(expected_config, actual_config))
