@@ -75,6 +75,13 @@ resources:
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
 
+- name: rpm_gpdb6_centos7
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-bin-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: server/released/gpdb6/greenplum-(.*)-6.27.3-rhel7-x86_64.rpm
+
 - name: benchmark_result
   type: s3
   source:
@@ -160,6 +167,7 @@ jobs:
       passed: [build_gpss_gpkafka]
     - get: gpdb6-centos7-build
     - get: gcloud_ssh_key_file
+    - get: rpm_gpdb6_centos7
     - get: terraform.d
       params:
         unpack: true
@@ -183,8 +191,7 @@ jobs:
       CLOUD_PROVIDER: google
       PLATFORM: centos7
       PASSPHRASE: hHKynZhTIgjkvvpueJck
-      GPDB_RPM_URL: https://github.com/greenplum-db/gpdb/releases/download/6.24.5/open-source-greenplum-db-6.24.5-rhel7-x86_64.rpm
-      GPDB_RPM: open-source-greenplum-db-6.24.5-rhel7-x86_64.rpm
+      GPDB_RPM: greenplum-db-6.27.3-rhel7-x86_64.rpm
       GPDB_DIR: greenplum-db
       NUM_SEGHOSTS: 6
       SEGMENT_PER_HOST: 8

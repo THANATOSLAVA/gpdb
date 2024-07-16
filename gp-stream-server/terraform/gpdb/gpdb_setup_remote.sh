@@ -1,7 +1,6 @@
 #!/bin/bash
 set -xo
-wget $GPDB_RPM_URL
-sudo yum -y install $GPDB_RPM
+sudo yum -y install ~/$GPDB_RPM
 echo "source /usr/local/greenplum-db/greenplum_path.sh" >> ~/.bashrc
 echo "export COORDINATOR_BASE_DIR=${MASTER_BASE_DIR}" >> ~/.bashrc
 echo "export MASTER_DATA_DIRECTORY=${MASTER_BASE_DIR}/gpseg-1/" >> ~/.bashrc

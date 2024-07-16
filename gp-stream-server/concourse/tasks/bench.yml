@@ -9,6 +9,7 @@ inputs:
   - name: terraform
   - name: gcloud_ssh_key_file
   - name: release_pkg_gpdb6_centos7
+  - name: rpm_gpdb6_centos7
 outputs:
   - name: benchmark
 params:

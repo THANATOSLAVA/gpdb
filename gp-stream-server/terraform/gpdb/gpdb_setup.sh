@@ -33,7 +33,6 @@ ssh -T gpadmin@$MDW_IP <<-EOF
   export MASTER_BASE_DIR=$MASTER_BASE_DIR
   export SEGMENT_BASE_DIR=$SEGMENT_BASE_DIR
   export GPDB_RPM=${GPDB_RPM}
-  export GPDB_RPM_URL=${GPDB_RPM_URL}
   export GPDB_DIR=/usr/local/${GPDB_DIR}*
   ./gpdb_setup_remote.sh
 EOF

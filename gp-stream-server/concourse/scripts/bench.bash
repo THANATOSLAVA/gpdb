@@ -13,6 +13,9 @@ ssh-keygen -p -P "$PASSPHRASE" -N '' -f $GCLOUD_SSH_KEY
 ssh-keygen -y -f $GCLOUD_SSH_KEY > $GCLOUD_SSH_KEY.pub
 
 #fix yum connection issue
+sed -i s/mirror.centos.org/vault.centos.org/g /etc/yum.repos.d/*.repo
+sed -i s/^#.*baseurl=http/baseurl=http/g /etc/yum.repos.d/*.repo
+
 echo "http_caching=packages" >> /etc/yum.conf
 yum repolist
 yum install -y jq
@@ -34,6 +37,8 @@ gpss_src/concourse/scripts/benchmark1/download_tf.sh
 export CLUSTER_HOST_LIST=$(jq -r .cluster_host_list[] terraform*/metadata)
 export NUMBER_OF_NODES=$(wc -l <<< "$CLUSTER_HOST_LIST")
 gpss_src/concourse/scripts/benchmark1/generate_env.sh
+
+scp ${HOME_DIR}/rpm_gpdb6_centos7/${GPDB_RPM} gpadmin@$MDW_IP:~/
 
 cd gpss_src/terraform
 cd gpdb
