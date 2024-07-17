@@ -9297,6 +9297,7 @@ heap_sync(Relation rel)
 
 	if (RelationIsHeap(rel))
 	{
+		SIMPLE_FAULT_INJECTOR("heap_sync_heap_table");
 		/* main heap */
 		FlushRelationBuffers(rel);
 		/* FlushRelationBuffers will have opened rd_smgr */
