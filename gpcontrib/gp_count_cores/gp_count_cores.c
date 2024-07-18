@@ -60,7 +60,7 @@ Datum get_cpu_core_string(PG_FUNCTION_ARGS)
 	buf = (char *) palloc0(bytes_to_read+1);
 
 	fp = fopen(path, "r");
-	fread(buf, 1, bytes_to_read, fp);
+	(void) fread(buf, 1, bytes_to_read, fp);
 	if (ferror(fp))
 	{
 		/* should never happen */
