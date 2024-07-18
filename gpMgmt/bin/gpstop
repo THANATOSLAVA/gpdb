@@ -427,7 +427,8 @@ class GpStop:
 
         logger.info("Obtaining Segment details from master...")
         self.dburl = dbconn.DbURL(port=self.port, dbname='template1')
-        self.gparray = GpArray.initFromCatalog(self.dburl, utility=True)
+        gp_segment_config_file = gp.get_gpsegmentconfigurationfile()
+        self.gparray = GpArray.initFromGpSegmentFileOrCatalog(self.dburl, gp_segment_config_file, utility=True)
 
     def _handle_shutdown_state(self):
         """

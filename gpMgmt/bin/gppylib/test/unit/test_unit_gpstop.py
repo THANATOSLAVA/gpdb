@@ -51,7 +51,7 @@ class GpStop(GpTestCase):
             patch('gpstop.catalog', return_value=self.mock_catalog),
             patch('gpstop.unix', return_value=self.mock_unix),
             patch('gpstop.GpEraFile', return_value=self.mock_gperafile),
-            patch('gpstop.GpArray.initFromCatalog'),
+            patch('gpstop.GpArray.initFromGpSegmentFileOrCatalog'),
             patch('gpstop.RemoteOperation'),
             patch('gpstop.base.WorkerPool'),
             patch('gpstop.socket.gethostname'),
@@ -65,7 +65,7 @@ class GpStop(GpTestCase):
         # TODO: We are not unit testing how we report the segment stops. We've currently mocked it out
         self.mock_workerpool = self.get_mock_from_apply_patch('WorkerPool')
         self.mock_GpSegStopCmdInit = self.get_mock_from_apply_patch('__init__')
-        self.mock_gparray = self.get_mock_from_apply_patch('initFromCatalog')
+        self.mock_gparray = self.get_mock_from_apply_patch('initFromGpSegmentFileOrCatalog')
         self.mock_gparray.return_value = self.gparray
         self.mock_socket = self.get_mock_from_apply_patch('gethostname')
         self.mock_userinput = self.get_mock_from_apply_patch('userinput')
@@ -496,14 +496,14 @@ class GpStop(GpTestCase):
         self.subject.logger.fatal.assert_any_call("Cannot send SIGHUP to postmaster as the database is shutting down. "
                                                   "Please run 'gpstop' to complete the shutdown process.")
 
-    @patch('gpstop.GpArray.initFromCatalog')
-    def test_gpstop_raise_exception_other_than_database_system_shutting_down(self, mock_initFromCatalog):
+    @patch('gpstop.GpArray.initFromGpSegmentFileOrCatalog')
+    def test_gpstop_raise_exception_other_than_database_system_shutting_down(self, mock_initFromGpSegmentFileOrCatalog):
         sys.argv = ["gpstop", "-a"]
         parser = self.subject.GpStop.createParser()
         options, args = parser.parse_args()
 
         self.mock_conn.side_effect = Exception('unexpected exception')
-        mock_initFromCatalog.side_effect = [Exception('unexpected exception')]
+        mock_initFromGpSegmentFileOrCatalog.side_effect = [Exception('unexpected exception')]
 
         gpstop = self.subject.GpStop.createProgram(options, args)
         with self.assertRaisesRegexp(Exception, 'unexpected exception'):

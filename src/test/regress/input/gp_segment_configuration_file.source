@@ -11,7 +11,7 @@ AS '@abs_srcdir@/regress.so', 'cleanupAllGangs' LANGUAGE C;
 
 -- create invalid gp_segment_configuration file
 COPY (SELECT dbid, content, role, preferred_role, mode, status, 99999, 'invalid', 'invalid', datadir FROM gp_segment_configuration WHERE role = 'p')
-    TO '/tmp/test_gp_seg_conf_file' DELIMITER ' ';
+    TO '/tmp/test_gp_seg_conf_file_invalid' DELIMITER ' ';
 
 -- create valid gp_segment_configuration file
 COPY (SELECT * FROM gp_segment_configuration) TO '/tmp/test_gp_seg_conf_file_valid' DELIMITER ' ';
@@ -19,11 +19,16 @@ COPY (SELECT * FROM gp_segment_configuration) TO '/tmp/test_gp_seg_conf_file_val
 -- create table, insert some data
 CREATE TABLE test_gp_seg_conf_file AS SELECT generate_series(1,10);
 
--- set the guc to invalid file and reload
+-- set the guc to valid file and reload
+\! cp /tmp/test_gp_seg_conf_file_valid /tmp/test_gp_seg_conf_file
+
 -- start_ignore
 \! gpconfig -c gp_segment_configuration_file -v "'/tmp/test_gp_seg_conf_file'" --masteronly --skipvalidation
 \! gpstop -u
 -- end_ignore
+
+-- set the guc to invalid file
+\! mv /tmp/test_gp_seg_conf_file_invalid /tmp/test_gp_seg_conf_file
 
 -- destroy existing cdbgang to force the QD to read the gp_segment_configuration
 -- file. Note that it will fail because of the invalid conf file but the gangs
