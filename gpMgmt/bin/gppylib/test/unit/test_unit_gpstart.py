@@ -40,6 +40,8 @@ class GpStart(GpTestCase):
             patch('gpstart.unix'),
             patch('gpstart.dbconn.DbURL'),
             patch('gpstart.dbconn.connect'),
+            patch('gpstart.gp.get_gpsegmentconfigurationfile', return_value=None),
+            patch('gpstart.GpArray.initFromGpSegmentFile', return_value=self.gparray),
             patch('gpstart.GpArray.initFromCatalog', return_value=self.gparray),
             patch('gpstart.GpArray.getSegmentsByContentId', return_value=self.segments_by_content_id),
             patch('gpstart.GpArray.getSegmentsGroupedByValue',
@@ -206,6 +208,22 @@ class GpStart(GpTestCase):
 
         self.assertEqual(self.mock_userinput.ask_yesno.call_count, 0)
         self.subject.logger.info.assert_any_call('Starting Master instance in admin mode')
+        self.subject.logger.info.assert_any_call('Database successfully started')
+        self.assertEqual(return_code, 0)
+
+    @patch('gpstart.gp.get_gpsegmentconfigurationfile', return_value=True)
+    def test_gpstart_success_with_gp_segment_configuration_file(self, mock_get_gpsegmentconfigurationfile):
+        sys.argv = ["gpstart", "-a"]
+        self.mock_userinput.ask_yesno.return_value = True
+        self.subject.unix.PgPortIsActive.local.return_value = False
+
+        self.mock_os_path_exists.side_effect = os_exists_check
+
+        gpstart = self.setup_gpstart()
+        return_code = gpstart.run()
+
+        self.assertEqual(self.mock_userinput.ask_yesno.call_count, 0)
+        self.subject.logger.info.assert_any_call('Setting new master era')
         self.subject.logger.info.assert_any_call('Database successfully started')
         self.assertEqual(return_code, 0)
 
