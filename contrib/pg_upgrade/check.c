@@ -280,10 +280,16 @@ issue_warnings_and_set_wal_level(char *sequence_script_file_name)
 			check_ok();
 		}
 
-		old_8_3_rebuild_tsvector_tables(&new_cluster, false);
-		old_8_3_invalidate_bpchar_pattern_ops_indexes(&new_cluster, false);
-		old_8_3_invalidate_bitmap_indexes(&new_cluster, false);
-		old_8_3_invalidate_ao_indexes(&new_cluster, false);
+		/*
+		 * GPDB: Only output the warnings and generated scripts for the QD.
+		 */
+		if (is_greenplum_dispatcher_mode())
+		{
+			old_8_3_rebuild_tsvector_tables(&new_cluster, false);
+			old_8_3_invalidate_bpchar_pattern_ops_indexes(&new_cluster, false);
+			old_8_3_invalidate_bitmap_indexes(&new_cluster, false);
+			old_8_3_invalidate_ao_indexes(&new_cluster, false);
+		}
 	}
 
 #if 0
