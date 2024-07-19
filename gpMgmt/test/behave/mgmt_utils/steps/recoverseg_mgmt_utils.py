@@ -12,6 +12,7 @@ import platform, shutil
 from behave import given, when, then
 from gppylib.utils import writeLinesToFile
 from gppylib.parseutils import canonicalize_address
+from gppylib.programs.clsRecoverSegment_triples import get_segments_with_running_basebackup, is_pg_rewind_running
 
 
 #TODO remove duplication of these functions
@@ -799,5 +800,64 @@ def impl(context, filename, category):
 
         lines.append(output_str)
     writeLinesToFile("/tmp/%s" % filename, lines)
+
+
+@then('verify that pg_basebackup {action} running for {filter} {value}')
+def impl(context, action, filter, value):
+    attempt = 0
+    num_retries = 6000
+
+    if filter == "host":
+        host_string = ",".join(["'{}'".format(host.strip()) for host in value.split(',')])
+
+        with closing(dbconn.connect(dbconn.DbURL(), unsetSearchPath=False)) as conn:
+            result = dbconn.query(conn,"SELECT content FROM gp_segment_configuration WHERE hostname in ({0});".format(host_string)).fetchall()
+            content_ids_to_check = [row[0] for row in result]
+
+    elif filter == "content":
+        content_ids_to_check = [int(c) for c in value.split(',')]
+
+    else:
+        raise Exception("Invalid filter: {0}".format(filter))
+
+    while attempt < num_retries:
+        attempt += 1
+        content_ids_running_basebackup = get_segments_with_running_basebackup()
+
+        if action == "is not":
+            if not any(content in content_ids_running_basebackup for content in content_ids_to_check):
+                return
+
+        if action == "is":
+            if all(content in content_ids_running_basebackup for content in content_ids_to_check):
+                return
+
+        time.sleep(0.1)
+        if attempt == num_retries:
+            raise Exception('Timed out after {} retries'.format(num_retries))
+
+
+@then('verify that pg_rewind {action} running for content {content_ids}')
+def impl(context, action, content_ids):
+    qry = "SELECT hostname, port FROM gp_segment_configuration WHERE status='u' AND role='p' AND content IN ({0})".format(content_ids)
+    rows = getRows('postgres', qry)
+
+    attempt = 0
+    num_retries = 6000
+    while attempt < num_retries:
+        attempt += 1
+
+        if action == "is not":
+            if not any(is_pg_rewind_running(row[0], row[1]) for row in rows):
+                return
+
+        if action == "is":
+            if all(is_pg_rewind_running(row[0], row[1]) for row in rows):
+                return
+
+        time.sleep(0.1)
+        if attempt == num_retries:
+            raise Exception('Timed out after {} retries'.format(num_retries))
+        
 
 

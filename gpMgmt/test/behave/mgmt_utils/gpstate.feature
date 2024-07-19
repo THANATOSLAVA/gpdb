@@ -115,10 +115,10 @@ Feature: gpstate tests
             | \S+             | [0-9]+ | \S+    | [0-9]+ |
         And gpstate should print "Unsynchronized Segment Pairs" to stdout
         And gpstate output looks like
-            | Current Primary | Port   | WAL sync remaining bytes | Mirror | Port   |
-            | \S+             | [0-9]+ | Unknown                  | \S+    | [0-9]+ |
-            | \S+             | [0-9]+ | Unknown                  | \S+    | [0-9]+ |
-            | \S+             | [0-9]+ | Unknown                  | \S+    | [0-9]+ |
+            | Current Primary | Port   | WAL sync remaining bytes | Startup recovery remaining bytes | Mirror | Port   |
+            | \S+             | [0-9]+ | Unknown                  | Unknown                          | \S+    | [0-9]+ |
+            | \S+             | [0-9]+ | Unknown                  | Unknown                          | \S+    | [0-9]+ |
+            | \S+             | [0-9]+ | Unknown                  | Unknown                          | \S+    | [0-9]+ |
         And gpstate should print "Downed Segments" to stdout
         And gpstate output looks like
             | Segment | Port   | Config status | Status                |
@@ -136,8 +136,8 @@ Feature: gpstate tests
         When the user runs "gpstate -e"
         Then gpstate should print "Unsynchronized Segment Pairs" to stdout
         And gpstate output looks like
-            | Current Primary | Port   | WAL sync remaining bytes            | Mirror | Port   |
-            | \S+             | [0-9]+ | [0-9]+                              | \S+    | [0-9]+ |
+            | Current Primary | Port   | WAL sync remaining bytes            | Startup recovery remaining bytes | Mirror | Port   |
+            | \S+             | [0-9]+ | [0-9]+                              | Completed                        | \S+    | [0-9]+ |
         When the user runs "gpstate -s"
         Then gpstate output has rows
             |Bytes remaining to send to mirror     = [1-9]\d* |
@@ -595,6 +595,128 @@ Feature: gpstate tests
         Then command should print "PGOPTIONS=\"-c gp_session_role=utility\" pg_isready -q -h .* -p .* -d postgres" to stdout
         And the pg_log files on primary segments should not contain "connections to primary segments are not allowed"
         And the user drops log_timestamp table
+
+    @demo_cluster
+    @concourse_cluster
+    Scenario: gpstate -e shows startup recovery remaining bytes correctly when mirror has replay lag
+        Given the database is running
+        And all the segments are running
+        And the segments are synchronized
+        And all files in gpAdminLogs directory are deleted on all hosts in the cluster
+        And recovery_min_apply_delay GUC value is updated to 30min for mirror with content 0
+        And the user suspend the replay on the mirror on content 0
+        And sql "DROP TABLE IF EXISTS test_recoverseg; CREATE TABLE test_recoverseg AS SELECT generate_series(1,1000000) AS a;" is executed in "postgres" db
+        And wal file is switched 5 times on primary 0
+        And user immediately stops all mirror processes for content 0
+        And user can start transactions
+        And verify that mirror on content 0 is down
+        When the user asynchronously runs "gprecoverseg -a" and the process is saved
+        And the user runs "gpstate -e"
+        Then gpstate should print "Unsynchronized Segment Pairs" to stdout
+        And wait till gpstate output looks like
+            | Current Primary | Port   | WAL sync remaining bytes            | Startup recovery remaining bytes | Mirror | Port   |
+            | \S+             | [0-9]+ | Not started yet                     | [1-9][0-9]+                      | \S+    | [0-9]+ |
+        And gpstate prints info message related to startup recovery to stdout
+        And the user reset the replay on the mirror on content 0
+        And the user asynchronously sets up to end gprecoverseg process with SIGTERM
+        And recovery.conf is restored
+        And the gprecoverseg lock directory is removed
+       When the user runs "gprecoverseg -aF"
+       Then gprecoverseg should return a return code of 0
+        And gprecoverseg should print "Segments successfully recovered" to stdout
+        And verify that mirror on content 0 is up
+        And the cluster is rebalanced
+
+    @demo_cluster
+    @concourse_cluster
+    Scenario: gpstate -e shows startup recovery remaining bytes correctly when mirror is recovered using incremental recovery
+        Given the database is running
+        And all the segments are running
+        And the segments are synchronized
+        And all files in gpAdminLogs directory are deleted on all hosts in the cluster
+        And recovery_min_apply_delay GUC value is updated to 30min for mirror with content 1
+        And sql "DROP TABLE IF EXISTS test_recoverseg; CREATE TABLE test_recoverseg AS SELECT generate_series(1,1000000) AS a;" is executed in "postgres" db
+        And wal file is switched 5 times on primary 1
+        And user immediately stops all mirror processes for content 1
+        And user can start transactions
+        And verify that mirror on content 1 is down
+        And an FTS probe is triggered
+        And user can start transactions
+        When the user asynchronously runs "gprecoverseg -a" and the process is saved
+        Then the user just waits until recovery_progress.file is created in gpAdminLogs
+        And verify that pg_rewind is not running for content 1
+        And the user runs "gpstate -e"
+        Then gpstate should print "Unsynchronized Segment Pairs" to stdout
+        And wait till gpstate output looks like
+            | Current Primary | Port   | WAL sync remaining bytes            | Startup recovery remaining bytes | Mirror | Port   |
+            | \S+             | [0-9]+ | Not started yet                     | [1-9][0-9]+                      | \S+    | [0-9]+ |
+        And gpstate prints info message related to startup recovery to stdout
+        Then the user asynchronously sets up to end gprecoverseg process with SIGTERM
+        Then recovery.conf is restored
+        Then the gprecoverseg lock directory is removed
+       When the user runs "gprecoverseg -aF"
+       Then gprecoverseg should return a return code of 0
+        And verify that mirror on content 1 is up
+        And the cluster is rebalanced
+
+    @demo_cluster
+    @concourse_cluster
+    Scenario: gpstate -e shows startup recovery remaining bytes correctly when checkpoint is failing for long
+        Given the database is running
+        And all the segments are running
+        And the segments are synchronized
+        And all files in gpAdminLogs directory are deleted on all hosts in the cluster
+        And the user suspend the checkpoint on the primary on content 0
+        And recovery_min_apply_delay GUC value is updated to 30min for mirror with content 0
+        And wal file is switched 5 times on primary 0
+        And sql "DROP TABLE IF EXISTS test_recoverseg; CREATE TABLE test_recoverseg AS SELECT generate_series(1,1000000) AS a;" is executed in "postgres" db
+        And user can start transactions
+        When the user immediately restarts mirror 0
+        And the user runs "gpstate -e"
+        Then gpstate should print "Unsynchronized Segment Pairs" to stdout
+        And wait till gpstate output looks like
+            | Current Primary | Port   | WAL sync remaining bytes            | Startup recovery remaining bytes | Mirror | Port   |
+            | \S+             | [0-9]+ | Not started yet                     | [0-9]+                           | \S+    | [0-9]+ |
+        And gpstate prints info message related to startup recovery to stdout
+        And the user reset the checkpoint on the primary on content 0
+        And recovery.conf is restored
+        And the gprecoverseg lock directory is removed
+        And an FTS probe is triggered
+        And user can start transactions
+        And the cluster is recovered in full and rebalanced
+
+    @demo_cluster
+    @concourse_cluster
+    Scenario: gpstate -e shows startup recovery remaining bytes correctly when mirror is recovered using full recovery
+        Given the database is running
+        And all the segments are running
+        And the segments are synchronized
+        And all files in gpAdminLogs directory are deleted on all hosts in the cluster
+        And user immediately stops all primary processes for content 0
+        And user can start transactions
+        And an FTS probe is triggered
+        And the user suspend the base_backup_post_create_checkpoint on the primary on content 0
+        And the user asynchronously runs "psql -d postgres -c 'SELECT gp_wait_until_triggered_fault('base_backup_post_create_checkpoint', 1, dbid) FROM gp_segment_configuration WHERE role = 'p' AND content = 0;' " and the process is saved
+        And the user asynchronously runs "gprecoverseg -aF" and the process is saved
+        Then the user just waits until recovery_progress.file is created in gpAdminLogs
+        And verify that pg_basebackup is running for content 0
+        And sql "begin; DROP TABLE IF EXISTS test1; CREATE TABLE test1 AS SELECT generate_series(1,10000000) AS a; commit;" is executed in "postgres" db
+        And sql "begin; DROP TABLE IF EXISTS test1; CREATE TABLE test1 AS SELECT generate_series(1,10000000) AS a; commit;" is executed in "postgres" db
+        And the user reset the base_backup_post_create_checkpoint on the primary on content 0
+        And verify that pg_basebackup is not running for content 0
+        And the user runs "gpstate -e"
+        Then gpstate should print "Unsynchronized Segment Pairs" to stdout
+        And wait till gpstate output looks like
+            | Current Primary | Port   | WAL sync remaining bytes            | Startup recovery remaining bytes | Mirror | Port   |
+            | \S+             | [0-9]+ | Not started yet                     | [1-9][0-9]+                      | \S+    | [0-9]+ |
+        And gpstate prints info message related to startup recovery to stdout
+        And the user asynchronously sets up to end gprecoverseg process with SIGTERM
+        And user can start transactions
+        And the gprecoverseg lock directory is removed
+        When the user runs "gprecoverseg -aF"
+       Then gprecoverseg should return a return code of 0
+        And gprecoverseg should print "Segments successfully recovered" to stdout
+        And the cluster is rebalanced
 
     Scenario: gpstate runs with given master data directory option
         Given the cluster is generated with "3" primaries only

@@ -401,10 +401,10 @@ def impl(context, content_ids):
         cmd.run(validateAfter=True)
 
 
-@given('the user {action} the walsender on the {segment} on content {content}')
-@when('the user {action} the walsender on the {segment} on content {content}')
-@then('the user {action} the walsender on the {segment} on content {content}')
-def impl(context, action, segment, content):
+@given('the user {action} the {fault_point} on the {segment} on content {content_ids}')
+@when('the user {action} the {fault_point} on the {segment} on content {content_ids}')
+@then('the user {action} the {fault_point} on the {segment} on content {content_ids}')
+def impl(context, action, fault_point, segment, content_ids):
     if segment == 'mirror':
         role = "'m'"
     elif segment == 'primary':
@@ -415,8 +415,37 @@ def impl(context, action, segment, content):
     create_fault_query = "CREATE EXTENSION IF NOT EXISTS gp_inject_fault;"
     execute_sql('postgres', create_fault_query)
 
-    inject_fault_query = "SELECT gp_inject_fault_infinite('wal_sender_loop', '%s', dbid) FROM gp_segment_configuration WHERE content=%s AND role=%s;" % (action, content, role)
-    execute_sql('postgres', inject_fault_query)
+    if fault_point == "walsender":
+        inject_fault_query = "SELECT gp_inject_fault_infinite('wal_sender_loop', '%s', dbid) FROM gp_segment_configuration WHERE content IN (%s) AND role=%s;" % (
+        action, content_ids, role)
+        execute_sql('postgres', inject_fault_query)
+
+    if fault_point == "checkpoint":
+        inject_fault_query = "SELECT gp_inject_fault_infinite('checkpoint', '%s', dbid) FROM gp_segment_configuration WHERE content IN (%s) AND role=%s;" % (
+            action, content_ids, role)
+        execute_sql('postgres', inject_fault_query)
+
+    if fault_point == "base_backup_post_create_checkpoint":
+        inject_fault_query = "SELECT gp_inject_fault_infinite('base_backup_post_create_checkpoint', '%s', dbid) FROM gp_segment_configuration WHERE content IN (%s) AND role=%s;" % (
+        action, content_ids, role)
+        execute_sql('postgres', inject_fault_query)
+
+    if fault_point == "replay":
+        inject_fault_query = " select gp_inject_fault('after_xlog_redo_noop', '%s', dbid) FROM gp_segment_configuration WHERE content IN (%s) AND role=%s;" % (
+            action, content_ids, role)
+        execute_sql('postgres', inject_fault_query)
+        if action == "reset":
+            return
+
+        inject_fault_query1 = "select insert_noop_xlog_record();"
+        execute_sql('postgres', inject_fault_query1)
+
+        inject_fault_query2 = "select insert_noop_xlog_record() from gp_dist_random('gp_id');"
+        execute_sql('postgres', inject_fault_query2)
+
+        inject_fault_query3 = "select gp_wait_until_triggered_fault('after_xlog_redo_noop', 0, dbid) FROM gp_segment_configuration WHERE content IN (%s) AND role=%s;" % (
+            content_ids, role)
+        execute_sql('postgres', inject_fault_query3)
     return
 
 
@@ -631,6 +660,7 @@ def impl(context):
 
 @given('the user asynchronously sets up to end {process_name} process in {secs} seconds')
 @when('the user asynchronously sets up to end {process_name} process in {secs} seconds')
+@then('the user asynchronously sets up to end {process_name} process in {secs} seconds')
 def impl(context, process_name, secs):
     if process_name == 'that':
         command = "sleep %d; kill -9 %d" % (int(secs), context.asyncproc.pid)
@@ -656,19 +686,16 @@ def impl(context, kill_process_name, log_msg, logfile_name):
     run_async_command(context, command)
 
 
-@given('the user asynchronously sets up to end {process_name} process with SIGINT')
-@when('the user asynchronously sets up to end {process_name} process with SIGINT')
-@then('the user asynchronously sets up to end {process_name} process with SIGINT')
-def impl(context, process_name):
-    command = "ps ux | grep bin/%s | awk '{print $2}' | xargs kill -2" % (process_name)
-    run_async_command(context, command)
+@given('the user asynchronously sets up to end {process_name} process with {signal_name}')
+@when('the user asynchronously sets up to end {process_name} process with {signal_name}')
+@then('the user asynchronously sets up to end {process_name} process with {signal_name}')
+def impl(context, process_name, signal_name):
+    try:
+        sig = getattr(signal, signal_name)
+    except:
+        raise Exception("Unknown signal: {0}".format(signal_name))
 
-
-@given('the user asynchronously sets up to end {process_name} process with SIGHUP')
-@when('the user asynchronously sets up to end {process_name} process with SIGHUP')
-@then('the user asynchronously sets up to end {process_name} process with SIGHUP')
-def impl(context, process_name):
-    command = "ps ux | grep bin/%s | awk '{print $2}' | xargs kill -9" % (process_name)
+    command = "ps ux | grep bin/{0} | awk '{{print $2}}' | xargs kill -{1}".format(process_name, sig)
     run_async_command(context, command)
 
 
@@ -4549,3 +4576,120 @@ def impl(context):
     if (context.direct_io_perf_bandwidth["write"] > context.io_perf_bandwidth["write"] \
         or context.direct_io_perf_bandwidth["read"] > context.io_perf_bandwidth["read"]):
             raise Exception("validation failed, option -direct-io gives more bandwidth")
+
+
+@given('{guc_name} GUC value is updated to {guc_value} for mirror with content {content}')
+@when('{guc_name} GUC value is updated to {guc_value} for mirror with content {content}')
+@then('{guc_name} GUC value is updated to {guc_value} for mirror with content {content}')
+def impl(context, guc_name, guc_value, content):
+    content_ids = [int(i) for i in content.split(',')]
+    gparray = GpArray.initFromCatalog(dbconn.DbURL())
+    segments = gparray.getDbList()
+    masterhost = get_master_hostname()[0][0]
+    context.host_to_dir = list()
+    tmp_recovery_conf_file = "/tmp/recovery.conf"
+    for seg in segments:
+        if seg.getSegmentRole() == "m" and seg.getSegmentContentId() in content_ids:
+            datadir = seg.getSegmentDataDirectory()
+            mirror_host = seg.getSegmentHostName()
+            old_recovery_conf_file = "{}/old_recovery.conf".format(datadir)
+            recovery_conf_file = "{}/recovery.conf".format(datadir)
+
+            context.host_to_dir.append([mirror_host, datadir])
+
+            cmd_str = "cp {} {}".format(recovery_conf_file,old_recovery_conf_file)
+            cmd = Command(name='Running Remote command: %s' % cmd_str, cmdStr=cmd_str, ctxt=REMOTE,
+                          remoteHost=mirror_host)
+            cmd.run(validateAfter=True)
+
+            # copy mirror recovery.conf to coordinator and update it
+            cmd_str = "gpscp -h {} {} =:{}".format(masterhost, recovery_conf_file, tmp_recovery_conf_file)
+            cmd = Command(name='Running Remote command: %s' % cmd_str, cmdStr=cmd_str, ctxt=REMOTE, remoteHost=mirror_host)
+            cmd.run(validateAfter=True)
+
+            with open(tmp_recovery_conf_file, 'a') as fd:
+                fd.write("{} = {}\n".format(guc_name, guc_value))
+
+            # copy it back to mirror host
+            cmd_str = "gpscp -h {} {} =:{}".format(mirror_host, tmp_recovery_conf_file, recovery_conf_file)
+            cmd = Command(name='Running Remote command: %s' % cmd_str, cmdStr=cmd_str)
+            cmd.run(validateAfter=True)
+
+    # let all config take effect
+    cmd = "gpstop -au"
+    run_command(context, cmd)
+    if context.ret_code != 0:
+        raise Exception("cannot run %s: %s, stdout: %s" % (cmd, context.error_message, context.stdout_message))
+
+
+@when('recovery.conf is restored')
+@then('recovery.conf is restored')
+def impl(context):
+    for item in context.host_to_dir:
+        host = item[0]
+        datadir = item[1]
+
+        cmd_str = "mv {0}/old_recovery.conf {0}/recovery.conf".format(datadir)
+        cmd = Command(name='Running Remote command: %s' % cmd_str, cmdStr=cmd_str, ctxt=REMOTE,
+                      remoteHost=host)
+        cmd.run(validateAfter=True)
+
+        # let all config take effect
+        cmd = "gpstop -au"
+        run_command(context, cmd)
+        if context.ret_code != 0:
+            raise Exception("cannot run %s: %s, stdout: %s" % (cmd, context.error_message, context.stdout_message))
+
+
+@when('{guc_name} GUC value is restored')
+@then('{guc_name} GUC value is restored')
+def impl(context, guc_name):
+    if not hasattr(context, 'guc'):
+        raise Exception('{} can not be restored'.format(guc_name))
+
+    if guc_name not in context.guc:
+        raise Exception('{} can not be restored.'.format(guc_name))
+
+    cmd = "gpconfig -c {} -v {}".format(guc_name, context.guc[guc_name])
+    run_command(context, cmd)
+    if context.ret_code != 0:
+        raise Exception("cannot run %s: %s, stdout: %s" % (cmd, context.error_message, context.stdout_message))
+
+    # let all config take effects
+    cmd = "gpstop -au"
+    run_command(context, cmd)
+
+    del context.guc[guc_name]
+
+
+@given('wal file is switched {num} times on primary {content}')
+@then('wal file is switched {num} times on primary {content}')
+def impl(context, num, content):
+    host, port = get_primary_segment_host_port_for_content(content)
+    query = "DROP TABLE IF EXISTS test_recoverseg; CREATE TABLE test_recoverseg AS SELECT generate_series(1,1000) AS a; select pg_switch_xlog();"
+    db = "postgres"
+    psql_cmd = "PGDATABASE=\'%s\' PGOPTIONS=\'-c gp_session_role=utility\' psql -h %s -p %s -c \"%s\"; " % (
+        db, host, port, query)
+
+    for i in range(int(num)):
+        Command(name='Running Remote command: %s' % psql_cmd, cmdStr=psql_cmd).run(validateAfter=True)
+
+
+@given('the user immediately restarts {segment} {contentids}')
+@when('the user immediately restarts {segment} {contentids}')
+@then('the user immediately restarts {segment} {contentids}')
+def impl(context, segment, contentids):
+    role = ROLE_PRIMARY if segment=="primary" else ROLE_MIRROR
+    all_segments = GpArray.initFromCatalog(dbconn.DbURL()).getDbList()
+
+    segments = filter(lambda seg: seg.getSegmentPreferredRole() == role and
+                                  seg.getSegmentContentId() in [int(c) for c in contentids.split(',')], all_segments)
+
+    for seg in segments:
+        # For demo_cluster tests that run on the CI gives the error 'bash: pg_ctl: command not found'
+        # Thus, need to add pg_ctl to the path when ssh'ing to a demo cluster.
+        subprocess.check_call(['ssh', seg.getSegmentHostName(),
+                               'source %s/greenplum_path.sh && pg_ctl restart -D %s -m immediate' % (
+                                   pipes.quote(os.environ.get("GPHOME")), pipes.quote(seg.getSegmentDataDirectory()))
+                               ])
+

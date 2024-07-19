@@ -1,10 +1,12 @@
 from behave import given, when, then
 import os
 import re
+import time
 
 from gppylib.db import dbconn
 from gppylib.gparray import GpArray, ROLE_MIRROR
-from test.behave_utils.utils import check_stdout_msg, check_string_not_present_stdout
+from gppylib.commands.base import Command
+from test.behave_utils.utils import check_stdout_msg, get_primary_segment_host_port
 from gppylib.commands.gp import get_masterdatadir
 from gppylib.commands import unix
 
@@ -51,6 +53,29 @@ def impl(context):
     check_stdout_msg_in_order(context, header_pattern)
 
     check_rows_exist(context)
+
+
+@then('wait till gpstate output looks like')
+def impl(context):
+    header_pattern = r'[ \t]+'.join(context.table.headings)
+    check_stdout_msg_in_order(context, header_pattern)
+
+    attempt = 0
+    num_retries = 300
+    while attempt < num_retries:
+        context.execute_steps(u'''
+                        When the user runs "gpstate -e"
+            ''')
+        try:
+            check_rows_exist(context)
+            break
+        except Exception as e:
+            attempt += 1
+            pass
+        time.sleep(2)
+
+    if attempt == num_retries:
+        raise Exception('Could not find matching string')
 
 @then('gpstate output contains "{recovery_types}" entries for mirrors of content {contents}')
 def impl(context, recovery_types, contents):
@@ -142,5 +167,17 @@ def impl(context):
             "of dbid 5\n")
         fp.write("differential:6:          8,192 100%    7.81MB/s    0:00:00 (xfr#1, to-chk=0/1) :Syncing tablespace of "
                  "dbid 6 for oid 20516")
+
+
+@then('gpstate prints info message related to startup recovery to stdout')
+def impl(context):
+    message = "Please monitor the output of the 'Wal sync remaining bytes' and 'Startup recovery remaining bytes' " \
+              "columns when tracking recovery of segments. Segments undergoing WAL sync or Startup recovery may still " \
+              "be marked 'Down' in gp_segment_configuration. Please allow these operations to complete for the " \
+              "segments to get marked 'Up'."
+    context.execute_steps(u'''
+           Then gpstate should print "{}" to stdout
+       '''.format(message))
+
 
 
