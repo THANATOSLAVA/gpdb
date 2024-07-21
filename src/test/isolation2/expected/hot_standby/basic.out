@@ -190,6 +190,16 @@ COPY 20
 -- checkpoint is allowed on standby but a restart point is created instead
 -1S: checkpoint;
 CHECKPOINT
+-- SERIALIZABLE falls back to REPEATABLE READ, same as on primary
+-1S: begin transaction isolation level serializable;
+BEGIN
+-1S: show transaction isolation level;
+ transaction_isolation 
+-----------------------
+ repeatable read       
+(1 row)
+-1S: end;
+END
 
 ----------------------------------------------------------------
 -- Test: things that can't be done on a hot standby:

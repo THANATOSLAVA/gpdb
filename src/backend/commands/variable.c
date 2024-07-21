@@ -564,6 +564,18 @@ check_XactIsoLevel(char **newval, void **extra, GucSource source)
 			GUC_check_errmsg("SET TRANSACTION ISOLATION LEVEL must not be called in a subtransaction");
 			return false;
 		}
+/*
+ * GPDB: the upstream prohibts SERIALIZABLE on hot standby because it cannot yet
+ * conduct the integrity checks across transactions on both primary and standby.
+ *
+ * For GPDB, however, since primary cannot run SERIALIZABLE transactions (they're
+ * converted to REPEATABLE_READ, see end of this function), there is no reason to
+ * prohibit SERIALIZABLE on hot standby. However, it is meaningless to claim to 
+ * "support" it either, without the same support for write transactions on primary.
+ * So just fallback to REPEATABLE_READ on hot standby too. When we actually support
+ * SERIALIZABLE on primary in GPDB, we should keep the fallback behavior on standby.
+ */
+#ifdef NOT_USED
 		/* Can't go to serializable mode while recovery is still active */
 		if (newXactIsoLevel == XACT_SERIALIZABLE && RecoveryInProgress())
 		{
@@ -572,6 +584,7 @@ check_XactIsoLevel(char **newval, void **extra, GucSource source)
 			GUC_check_errhint("You can use REPEATABLE READ instead.");
 			return false;
 		}
+#endif
 	}
 
 	*extra = malloc(sizeof(int));

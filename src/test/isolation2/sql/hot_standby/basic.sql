@@ -66,6 +66,10 @@ end;
 -- Here are the things hot standby in PG can do but currently cannot in GPDB:
 -- checkpoint is allowed on standby but a restart point is created instead
 -1S: checkpoint;
+-- SERIALIZABLE falls back to REPEATABLE READ, same as on primary
+-1S: begin transaction isolation level serializable;
+-1S: show transaction isolation level;
+-1S: end;
 
 ----------------------------------------------------------------
 -- Test: things that can't be done on a hot standby:
