@@ -93,6 +93,8 @@ gp_percentile_cont_transition(FunctionCallInfo fcinfo,
 		cnt = (int64 *) MemoryContextAllocZero(fcinfo->flinfo->fn_mcxt, sizeof(int64));
 		*cnt = 1;
 		fcinfo->flinfo->fn_extra = cnt;
+
+		return_state = val;
 	}
 	else
 	{
@@ -158,6 +160,32 @@ gp_percentile_cont_timestamptz_transition(PG_FUNCTION_ARGS)
 /*
  * Transition function for gp_percentile_disc  - discrete percentile
  * This assumes the input tuples are already sorted
+ *
+ * The actual arguments are:
+ *        (previous_state_value, val, percentile, total_rows, peer_count)
+ *
+ * The result of percentile_disc() is the first value whose position in the
+ * cumulative distribution of values, specified by the WITHIN GROUP clause,
+ * is equal to or greater than the percentage specified.  And the definition
+ * of the cumulative distribution is following.
+ *
+ *    count(*) OVER (ORDER BY val) / count(*) OVER ()
+ *
+ * Let accum_count be the numerator and total_count be the denominator.
+ * Let p be the percentage given as the argument.  Now, the result of
+ * percentile_disc() is at the first row position that satisfies
+ *
+ *    p >= current_count / total_rows
+ *
+ * Converting this to
+ *
+ *    p * total_rows >= current_count
+ *
+ * and because the left hand side is fraction row position, we take ceil
+ *
+ *    ceil(p * total_rows)
+ *
+ * This is the row position where the result is at.
  */
 Datum
 gp_percentile_disc_transition(PG_FUNCTION_ARGS)
@@ -191,6 +219,9 @@ gp_percentile_disc_transition(PG_FUNCTION_ARGS)
 		cnt = (int64 *) MemoryContextAllocZero(fcinfo->flinfo->fn_mcxt, sizeof(int64));
 		*cnt = 1;
 		fcinfo->flinfo->fn_extra = cnt;
+
+		return_state = val;
+
 		if (percentile == 0.0)
 			rownum = 1;
 	}

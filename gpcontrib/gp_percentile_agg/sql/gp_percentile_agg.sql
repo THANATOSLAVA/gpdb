@@ -8,6 +8,20 @@ create table percts as select '2012-01-01 00:00:00'::timestamp + interval '1day'
 create table perctsz as select '2012-01-01 00:00:00 UTC'::timestamptz + interval '1day' * i as a,
 	i / 10 as b, i as c from generate_series(1, 100)i;
 create table perctnum as select a, (a / 13)::float8  as b, (a * 1.9999 )::numeric as c  from generate_series(1, 100)a;
+create table percttext(a int, b text, c char, d bpchar) distributed by(a);
+insert into percttext VALUES(1, 'abc', 'd', 'z');
+insert into percttext VALUES(2, NULL, 's', 'r');
+insert into percttext VALUES(3, 'pqr', NULL, 'y');
+insert into percttext VALUES(4, 'rst', 'p', NULL);
+insert into percttext VALUES(5, 'xyz', 'a', 'x');
+create table perctint as select
+'2006-01-01 13:10:13'::timestamp + interval '1day' * i as ts1,
+'2010-01-01 23:10:03'::timestamp + interval '1day 20 hours 12 minutes' * i as ts2,
+ '2006-01-01 13:10:13'::timestamptz + interval '10 minutes' * i as tstz1,
+'2006-01-01 13:10:13'::timestamptz + interval '12 hours 10 minutes' * i as tstz2,
+interval '1 day 1 hour 12 secs' * i as days1,interval '42 minutes 10 seconds' * i as days2,
+random() * 9 + i  as b,
+i as c from generate_series(1, 100)i;
 create view percv as select percentile_cont(0.4) within group (order by a / 10),
 	median(a), percentile_disc(0.51) within group (order by a desc) from perct group by b order by b;
 create view percv2 as select median(a) as m1, median(a::float) as m2 from perct;
@@ -159,9 +173,24 @@ select perct.a, 0.2*avg(perct2.a) as avga,
 	where perct.a=perct2.a group by perct.a having median(perct.b) > 10;
 explain select median(a - '2011-12-31 00:00:00 UTC'::timestamptz) from perctsz group by b order by median;
 select median(a - '2011-12-31 00:00:00 UTC'::timestamptz) from perctsz group by b order by median;
+--TIMESTAMPTZ
+select percentile_disc(0.9999) within group (order by tstz2) from perctint;
+-- DATE
+select percentile_disc(0.9999) within group (order by ts2::date) from perctint;
+-- TIMESTAMP
+select percentile_disc(0.9999) within group (order by ts2::timestamp) from perctint;
+-- TIME
+select percentile_disc(0.9999) within group (order by time '11:11' + days2 ) from perctint;
+-- interval
+select percentile_cont(0.9999) within group (order by days1) from perctint;
+select percentile_disc(0.9999) within group (order by days1) from perctint;
 --numeric types
 explain select percentile_cont(0.95) within group( order by c) from perctnum;
 select percentile_cont(0.95) within group( order by c) from perctnum;
+select percentile_disc(0.95) within group( order by c) from perctnum;
+--text types
+select percentile_disc(0.75) within group( order by b), percentile_disc(0.75) within group( order by c), percentile_disc(0.75) within group( order by d) from percttext;
+select percentile_disc(0.75) within group( order by b asc nulls first), percentile_disc(0.75) within group( order by c asc nulls first), percentile_disc(0.75) within group( order by d desc nulls last) from percttext;
 -- view
 select * from percv;
 
