@@ -12,11 +12,13 @@ eval {
         my $name = shift;
         return PostgreSQL::Test::Cluster->new( $name );
     }
+    diag("Using PostgreSQL::Test::Cluster");
 } or eval {
     require PostgresNode;
     require TestLib;
     PostgresNode->import();
     TestLib->import();
+    diag("Using PostgresNode");
 };
 
 use Exporter qw(import);
@@ -200,10 +202,13 @@ sub create_valid_until {
     my $days     = shift;
     my $password = shift;
 
-    my $t      = localtime;
-    my $format = "%Y-%m-%d %H:%M:%S";
-    $t += ONE_DAY * $days;
-    my $time_str = $t->strftime($format);
+    my $time_str = $days;
+    if ( $days ne 'infinity' ) {
+        my $t      = localtime;
+        my $format = "%Y-%m-%d %H:%M:%S";
+        $t += ONE_DAY * $days;
+        $time_str = $t->strftime($format);
+    }
 
     my $res =
 "CREATE ROLE $name WITH login password '$password' valid until '$time_str';";
@@ -215,10 +220,13 @@ sub alter_valid_until {
     my $days     = shift;
     my $password = shift;
 
-    my $t      = localtime;
-    my $format = "%Y-%m-%d %H:%M:%S";
-    $t += ONE_DAY * $days;
-    my $time_str = $t->strftime($format);
+    my $time_str = $days;
+    if ( $days ne 'infinity' ) {
+        my $t      = localtime;
+        my $format = "%Y-%m-%d %H:%M:%S";
+        $t += ONE_DAY * $days;
+        $time_str = $t->strftime($format);
+    }
 
     my $res;
     if ( length $password > 0 ) {

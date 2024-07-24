@@ -339,7 +339,7 @@ check_password(const char *username, const char *password, PasswordType password
 #if GP_VERSION_NUM >= 70000 || PG_VERSION_NUM >= 120000
 	shadow_pass = encrypt_password(Password_encryption, username, password);
 #else
-	shadow_pass             = encrypt_password(password_hash_algorithm, username, password);
+	shadow_pass = encrypt_password(password_hash_algorithm, username, password);
 #endif
 
 	if (roleid == InvalidOid)
@@ -495,8 +495,8 @@ check_password_strength(const char *username, const char *password, PasswordType
 #if PG_VERSION_NUM < 150000
 			if (!pg_md5_encrypt(username, username, namelen, encrypted))
 #else
-            const char *errstr = NULL;
-            if (!pg_md5_encrypt(username, username, namelen, encrypted, &errstr))
+			const char *errstr = NULL;
+			if (!pg_md5_encrypt(username, username, namelen, encrypted, &errstr))
 #endif
 				elog(ERROR, "password encryption failed");
 
@@ -839,7 +839,6 @@ update_password_expiration_json(Oid roleid, TimestampTz validuntil_time, bool va
 	if (!validuntil_null)
 	{
 		/* VALID UNTIL option is not empty, use the earlier time */
-
 		if (validuntil_time < expiration_ts) expiration_ts = validuntil_time;
 	}
 
@@ -896,7 +895,6 @@ validate_valid_until(Datum validuntil_time, bool validuntil_null)
 {
 	TimestampTz current_ts;
 	TimestampTz validuntil_ts;
-	TimestampTz expiration_ts;
 	long        secs;
 	int         microsecs;
 	bool        enable_password_max_age = (password_max_age > 0);
@@ -910,13 +908,10 @@ validate_valid_until(Datum validuntil_time, bool validuntil_null)
 		validuntil_ts = DatumGetTimestampTz(validuntil_time);
 		TimestampDifference(current_ts, validuntil_ts, &secs, &microsecs);
 
-		if (secs > (int64)password_max_age * SECS_PER_DAY)
+		if (secs < (int64)password_max_age * SECS_PER_DAY)
 		{
-			expiration_ts = TimestampTzPlusMilliseconds(current_ts, (int64)password_max_age * SECS_PER_DAY * 1000);
-			ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-			                errmsg("password expiration date must be within %s (CURRENT_TIMESTAMP + "
-			                       "advanced_password_check.password_max_age(%d))",
-			                       timestamptz_to_str(expiration_ts), password_max_age)));
+			ereport(WARNING, (errmsg("The role expiration time is earlier than the password expiration time, please "
+			                         "check whether this extension is required?")));
 		}
 	}
 }
@@ -938,24 +933,17 @@ check_valid_until(Oid roleid, Datum validuntil_time, bool validuntil_null)
 	TimestampTz current_ts;
 	bool        enable_password_max_age = (password_max_age > 0);
 
-	validate_valid_until(validuntil_time, validuntil_null);
-
 	if (!enable_password_max_age)
 	{
 		/* do not do anything if the feature is disabled */
 		return;
 	}
 
-	if (validuntil_null)
-	{
-		/* Default value for valid until */
-		current_ts    = GetCurrentTimestamp();
-		validuntil_ts = TimestampTzPlusMilliseconds(current_ts, (int64)password_max_age * SECS_PER_DAY * 1000);
-	}
-	else
-	{
-		validuntil_ts = DatumGetTimestampTz(validuntil_time);
-	}
+	validate_valid_until(validuntil_time, validuntil_null);
+
+	/* Default value for valid until */
+	current_ts    = GetCurrentTimestamp();
+	validuntil_ts = TimestampTzPlusMilliseconds(current_ts, (int64)password_max_age * SECS_PER_DAY * 1000);
 
 	/* CREATE ROLE */
 	if (roleid == InvalidOid)
@@ -1891,7 +1879,7 @@ manage_exception_list(PG_FUNCTION_ARGS)
 	const char       *remove_op   = "remove";
 	const char       *show_op     = "show";
 	const char *const features[]  = {feature_key_valid_until, feature_key_history_n, feature_key_password_reuse_days,
-                                    feature_key_password_login_attempts};
+	                                 feature_key_password_login_attempts};
 	bool              found       = false;
 	size_t            len         = 0;
 	ReturnSetInfo    *rsinfo      = (ReturnSetInfo *)fcinfo->resultinfo;

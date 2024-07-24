@@ -6,6 +6,9 @@ DATA = advanced_password_check--1.0.sql advanced_password_check--1.1.sql advance
 PG_CFLAGS = -Wno-declaration-after-statement
 CUR_ROOT_DIR := $(dir $(realpath $(lastword $(MAKEFILE_LIST))))
 
+# Disable jit
+override with_llvm=no
+
 # uncomment the following two lines to enable cracklib support
 # PG_CPPFLAGS = -DUSE_CRACKLIB '-DCRACKLIB_DICTPATH="/usr/lib/cracklib_dict"'
 # SHLIB_LINK = -lcrack

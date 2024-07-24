@@ -10,7 +10,7 @@ if ($windows_os) {
     plan skip_all => "authentication tests cannot run on Windows";
 }
 else {
-    plan tests => 25;
+    plan tests => 27;
 }
 
 my ( $db_name, $pgconf, $password ) = ( 'postgres', 'postgresql.conf', 'a' );
@@ -18,18 +18,23 @@ my $node = init_test();
 $ENV{'PGPASSWORD'} = $password;
 
 init_common_settings($node);
-reset_pg_hba( $node, 'md5', [ 'dev_user', 'dev_user_fail' ] );
+reset_pg_hba( $node, 'md5', [ 'dev_user', 'dev_user1' ] );
 
 add_setting_conf( $node, 'advanced_password_check.password_max_age = 192' );
 
-$node->safe_psql( $db_name, drop_role('dev_user_fail') );
 $node->safe_psql( $db_name, drop_role('dev_user') );
+$node->safe_psql( $db_name, drop_role('dev_user1') );
 
-# (1) 'valid until' is out of range. expect to fail
-test_sql_stmt( $node, create_valid_until( 'dev_user_fail', 199, $password ),
-    3, "create role dev_user_fail" );
+# (1) 'valid until' > password_max_age. expect to succeed
+test_sql_stmt( $node, create_valid_until( 'dev_user1', 199, $password ),
+    0, "create role dev_user1" );
 
-#  (2) 'valid until' is within the required range. expect to succeed
+# (2) 'valid until' > password_max_age. expect to succeed. Also works for 'infinity'
+$node->safe_psql( $db_name, drop_role('dev_user1') );
+test_sql_stmt( $node, create_valid_until( 'dev_user1', 'infinity', $password ),
+    0, "create role dev_user1" );
+
+#  (3) 'valid until' is within the required range. expect to succeed and a warning message
 test_sql_stmt( $node, create_valid_until( 'dev_user', 190, $password ),
     0, "create role dev_user" );
 
@@ -82,22 +87,26 @@ $ENV{'PGPASSWORD'} = 'a';
 remove_file( $node,
     "gp_extensions/advanced_password_check/gp_password_expiration.json" );
 
-# (1) 'valid until' is out of range. expect to fail
+# (1) 'valid until' > password_max_age. expect to succeed
 test_sql_stmt( $node, alter_valid_until( 'dev_user', 199, 'a' ),
-    3, "alter role dev_user" );
+    0, "alter role dev_user" );
 
-# (2) 'valid until' is within the required range. expect to succeed
+# (2) 'valid until' > password_max_age. expect to succeed. Also works for 'infinity'
+test_sql_stmt( $node, alter_valid_until( 'dev_user1', 'infinity', $password ),
+    0, "alter role dev_user1" );
+
+# (3) 'valid until' is within the required range. expect to succeed with a warning message
 test_sql_stmt( $node, alter_valid_until( 'dev_user', 190, 'a' ),
     0, "alter role dev_user" );
 
-# (3) without 'valid until'. expect to succeed
+# (4) without 'valid until'. expect to succeed
 # If user changes his password,  the 'valid until' will be changed automatically
 test_sql_stmt(
     $node, "ALTER ROLE dev_user WITH PASSWORD 'bbb';",
     0,     "alter role dev_user without valid until"
 );
 
-# (4) Only change 'valid until'. Hook will not be run. expect to succeed
+# (5) Only change 'valid until'. Hook will not be run. expect to succeed
 # NOTE: Normal user does not have permission to change his 'valid until'
 test_sql_stmt(
     $node, alter_valid_until( 'dev_user', 190, '' ),
@@ -109,13 +118,15 @@ test_sql_stmt(
 );
 
 $node->safe_psql( $db_name, drop_role('dev_user') );
+$node->safe_psql( $db_name, drop_role('dev_user1') );
 
 remove_setting_conf( $node, 'advanced_password_check.password_max_age' );
 add_setting_conf( $node, 'advanced_password_check.password_max_age = 0' );
 
 # (1) 'valid until' is out of range, password_max_age feature is off. expect to succeed
-test_sql_stmt( $node, create_valid_until( 'dev_user_fail', 199, $password ),
-    0, "create role dev_user_fail" );
+test_sql_stmt( $node, create_valid_until( 'dev_user1', 199, $password ),
+    0, "create role dev_user1" );
+$node->safe_psql( $db_name, drop_role('dev_user1') );
 
 # (2) 'valid until' is within the required range, password_max_age feature is off. expect to succeed
 test_sql_stmt( $node, create_valid_until( 'dev_user', 190, $password ),
@@ -159,7 +170,6 @@ test_sql_stmt(
 );
 
 $node->safe_psql( $db_name, drop_role('dev_user') );
-$node->safe_psql( $db_name, drop_role('dev_user_fail') );
 
 remove_setting_conf( $node, 'advanced_password_check.password_max_age' );
 
@@ -184,5 +194,6 @@ test_file_is_empty( $node,
     "gp_extensions/advanced_password_check/gp_password_expiration.json", 0 );
 
 $node->safe_psql( $db_name, drop_role('dev_user') );
+$node->safe_psql( $db_name, drop_role('dev_user1') );
 
 remove_common_settings($node);
