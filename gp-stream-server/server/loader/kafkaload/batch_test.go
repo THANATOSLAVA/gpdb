@@ -62,9 +62,7 @@ var _ = Describe("batch test", func() {
 		It("get second data from flow, should wait for interval, process history", func() {
 			expire := time.Second * 2
 			expired := false
-			fd := &KafkaFlowData{
-				Offset: r.Int63(),
-			}
+			fd := NewKafkaFlowData(nil).WithOffset(r.Int63())
 			history := int64(0)
 			b.processHistory = func(info KafkaDataInfo) {
 				history = info.Offset
@@ -175,9 +173,7 @@ var _ = Describe("batch test", func() {
 			for i := 0; i < count; i++ {
 				data[i] = pool.Get()
 			}
-			fd := &KafkaFlowData{
-				DefaultFlowData: flow.DefaultFlowData{Data: data},
-			}
+			fd := NewKafkaFlowData(data)
 			history := int64(0)
 			b.processHistory = func(info KafkaDataInfo) {
 				history = info.Offset
@@ -205,10 +201,7 @@ var _ = Describe("batch test", func() {
 			for i := 0; i < 4; i++ {
 				data[i] = pool.Get()
 			}
-			fd := &KafkaFlowData{
-				DefaultFlowData: flow.DefaultFlowData{Data: data},
-				Aligned:         true,
-			}
+			fd := NewKafkaFlowData(data).WithAligned(true)
 
 			gf.EXPECT().Get(context.Background()).Return(fd)
 			// Second time with a timeout context

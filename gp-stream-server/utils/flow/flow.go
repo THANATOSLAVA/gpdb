@@ -2,36 +2,73 @@ package flow
 
 import (
 	"context"
+
 	"github.com/pivotal/gp-stream-server/server/format"
 )
 
 var _ FlowData = (*DefaultFlowData)(nil)
 
-// FlowData is used in PutFlow and GetFlow
+// FlowData is used in PutFlow and GetFlow,
+// it contains a slice of row, each row is held by format.FData
 type FlowData interface {
+
+	// GetData returns all rows
 	GetData() []*format.FData
+
+	// RowCount returns the count of rows
 	RowCount() int
+
+	// TotalBytes returns the total size in bytes of all rows
+	TotalBytes() int64
+
+	// Free will free the underlying memory held by data
 	Free()
 }
 
 // DefaultFlowData contains only flow data
 type DefaultFlowData struct {
-	Data []*format.FData
+	rowCount int
+	// totalBytes should be calculated when DefaultFlowData is initialized,
+	// so even Free() is invoked sometime, totalBytes remains constant,
+	// otherwise there may be a data race when TotalBytes() and Free() is invoked concurrently
+	// and TotalBytes() can't return the correct value
+	totalBytes int64
+	data       []*format.FData
+}
+
+func (flowData *DefaultFlowData) GetData() []*format.FData {
+	return flowData.data
 }
 
 func (flowData *DefaultFlowData) RowCount() int {
-	return len(flowData.Data)
+	return flowData.rowCount
 }
 
-// GetData returns row data
-func (flowData *DefaultFlowData) GetData() []*format.FData {
-	return flowData.Data
+func (flowData *DefaultFlowData) TotalBytes() int64 {
+	return flowData.totalBytes
 }
 
 func (flowData *DefaultFlowData) Free() {
-	rows := flowData.GetData()
-	for _, row := range rows {
+	for _, row := range flowData.data {
 		row.Free()
+	}
+}
+
+func NewDefaultFlowData(data []*format.FData) *DefaultFlowData {
+	var (
+		rowCount   = len(data)
+		totalBytes int64
+	)
+	for _, row := range data {
+		if row == nil {
+			continue
+		}
+		totalBytes += int64(row.Len())
+	}
+	return &DefaultFlowData{
+		rowCount:   rowCount,
+		totalBytes: totalBytes,
+		data:       data,
 	}
 }
 

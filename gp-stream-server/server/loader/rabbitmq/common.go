@@ -55,7 +55,7 @@ type RabbitMQBaseJob struct {
 	transformer     plugin.Transformer
 }
 
-// Three components used to represent SSL
+// SSLCertificate contains three components used to represent SSL
 type SSLCertificate struct {
 	KeyFile    string
 	CertFile   string
@@ -89,7 +89,7 @@ func (job *RabbitMQBaseJob) InitFormatContainer() (jobFmt format.Container, err 
 	return job.formatContainer, err
 }
 
-func (job *RabbitMQBaseJob) InitOffsetHistoryStore(conn db.GPDBConnection) (common.OffsetHistoryStore, error) {
+func (job *RabbitMQBaseJob) InitOffsetHistoryStore(_ db.GPDBConnection) (common.OffsetHistoryStore, error) {
 	job.Infof("initialize dummy history store for consistency: %v", job.jobConfig.Commit.Consistency)
 	return common.NewDummyOffsetHistoryStore(), nil
 }
@@ -199,8 +199,7 @@ func (job *RabbitMQBaseJob) getUseSSL() (bool, error) {
 	if !ok {
 		return false, nil
 	}
-	useSSL, err := job.parseBoolProperty(useSSLPropertyName, v)
-	return useSSL, err
+	return job.parseBoolProperty(useSSLPropertyName, v)
 }
 
 func (job *RabbitMQBaseJob) getServerName() (string, error) {
@@ -212,45 +211,44 @@ func (job *RabbitMQBaseJob) getServerName() (string, error) {
 }
 
 func (job *RabbitMQBaseJob) getSSLCertificate() (SSLCertificate, error) {
-	var certificate SSLCertificate
-	cacertFile, cacertFileExist := job.jobConfig.Properties[sslOptionsCacertfilePropertyName]
-	certFile, certFileExist := job.jobConfig.Properties[sslOptionsCertfilePropertyName]
-	keyFile, keyFileExist := job.jobConfig.Properties[sslOptionsKeyfilePropertyName]
-
-	if !cacertFileExist || !certFileExist || !keyFileExist {
+	var (
+		certificate                 SSLCertificate
+		caCertFile, caCertFileExist = job.jobConfig.Properties[sslOptionsCacertfilePropertyName]
+		certFile, certFileExist     = job.jobConfig.Properties[sslOptionsCertfilePropertyName]
+		keyFile, keyFileExist       = job.jobConfig.Properties[sslOptionsKeyfilePropertyName]
+	)
+	if !caCertFileExist || !certFileExist || !keyFileExist {
 		return certificate, errors.New("certificate misconfiguration")
 	}
-
 	certificate.KeyFile = keyFile
 	certificate.CertFile = certFile
-	certificate.CACertFile = cacertFile
+	certificate.CACertFile = caCertFile
 	return certificate, nil
 }
 
 func (job *RabbitMQBaseJob) makeTLSConf(certificate SSLCertificate) (*tls.Config, error) {
-	ca, caerr := os.ReadFile(certificate.CACertFile)
-	if caerr != nil {
+	var (
+		ca         []byte
+		cert       tls.Certificate
+		serverName string
+		err        error
+	)
+	if ca, err = os.ReadFile(certificate.CACertFile); err != nil {
 		return nil, errors.New("cacertfile not found")
 	}
-
-	cert, certerr := tls.LoadX509KeyPair(certificate.CertFile, certificate.KeyFile)
-	if certerr != nil {
+	if cert, err = tls.LoadX509KeyPair(certificate.CertFile, certificate.KeyFile); err != nil {
 		return nil, errors.New("loading certfile or keyfile failed")
 	}
-
 	rootCAs := x509.NewCertPool()
 	rootCAs.AppendCertsFromPEM(ca)
-	serverName, err := job.getServerName()
-	if err != nil {
+	if serverName, err = job.getServerName(); err != nil {
 		return nil, err
 	}
-
-	tlsConf := &tls.Config{
+	return &tls.Config{
 		RootCAs:      rootCAs,
 		Certificates: []tls.Certificate{cert},
 		ServerName:   serverName,
-	}
-	return tlsConf, nil
+	}, nil
 }
 
 func (job *RabbitMQBaseJob) parseUris(template string, server string, vhost string) []string {

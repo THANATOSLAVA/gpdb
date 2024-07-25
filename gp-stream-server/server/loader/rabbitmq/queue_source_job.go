@@ -6,6 +6,7 @@ import (
 
 	gpss "github.com/pivotal/gp-stream-server"
 	gc "github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/server/loader/common"
 	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 	amqp "github.com/rabbitmq/amqp091-go"
@@ -134,9 +135,15 @@ func (job *QueueJob) InitSourceReader(initOptions gpss.JobInitOptions, _ common.
 		return nil, err
 	}
 
+	autoAck := false
+	// if consistency is none, enable auto-ack for consumer
+	if job.GetConsistency() == shared.ConsistencyNone {
+		autoAck = true
+	}
+
 	consumerName := job.getConsumerName(job.info.ID)
 	consumer, err := channel.Consume(job.jobConfig.Source.Queue, consumerName,
-		false, // autoAck: false, we send ack manually
+		autoAck,
 		exclusive,
 		false, // noLocal is not supported by rabbitmq, always false
 		false, // noWait：false, wait the broker to response to this consumer subscribe request

@@ -223,14 +223,12 @@ func (worker *ReadWorker) run(ctx context.Context, dataflow flow.PutFlow, status
 			}
 		}
 		if messages > 0 || hasControlMessage {
-			data := KafkaFlowData{
-				DefaultFlowData: flow.DefaultFlowData{Data: rows[:messages]},
-				Offset:          nextOffset,
-				PartitionID:     worker.id,
-				Topic:           worker.kafkaReader.Topic,
-				Aligned:         worker.kafkaReader.aligned,
-			}
-			dataPut := dataflow.Put(ctx, &data)
+			data := NewKafkaFlowData(rows[:messages]).
+				WithOffset(nextOffset).
+				WithPartitionId(worker.id).
+				WithTopic(worker.kafkaReader.Topic).
+				WithAligned(worker.kafkaReader.aligned)
+			dataPut := dataflow.Put(ctx, data)
 			if dataPut >= 0 {
 				if !worker.aligned {
 					worker.Debugf("next offset of %d: %d", worker.id, nextOffset)
@@ -687,8 +685,7 @@ func (reader *KafkaReader) Start(ctx context.Context) {
 }
 
 func (reader *KafkaReader) Commit(nextOffsets map[int32]int64) (err error) {
-	offsets := []kafka.TopicPartition{}
-
+	var offsets []kafka.TopicPartition
 	for i := range reader.Workers {
 		partition := reader.Workers[i].partitionID
 		offset := kafka.TopicPartition{
@@ -706,7 +703,7 @@ func (reader *KafkaReader) Commit(nextOffsets map[int32]int64) (err error) {
 }
 
 func (reader *KafkaReader) GetCommittedOffsets() (map[int32]int64, error) {
-	partitions := []kafka.TopicPartition{}
+	var partitions []kafka.TopicPartition
 	for i := range reader.consumers {
 		partition := kafka.TopicPartition{
 			Topic:     &reader.Topic,
@@ -833,14 +830,10 @@ func (worker *ReadWorker) handleEvents(events []rdkafka.Message, formatter forma
 		case rdkafka.ErrPartitionEOF:
 		case rdkafka.ErrControlMessage:
 		default:
-			errstr := rdkafka.GetErrorStringFromCode(ev.Err)
-			err = fmt.Errorf("kafka read worker %d got error: %s", worker.id, errstr)
+			err = fmt.Errorf("kafka read worker %d got error: %s", worker.id, rdkafka.GetErrorStringFromCode(ev.Err))
 			return
 		}
 	}
-	kdata = &KafkaFlowData{
-		DefaultFlowData: flow.DefaultFlowData{Data: rows[:messages]},
-		PartitionID:     worker.id,
-	}
+	kdata = NewKafkaFlowData(rows[:messages]).WithPartitionId(worker.id)
 	return
 }

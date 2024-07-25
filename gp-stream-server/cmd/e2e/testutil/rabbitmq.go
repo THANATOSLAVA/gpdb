@@ -11,6 +11,96 @@ import (
 	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/stream"
 )
 
+func RabbitMQCreateSuperStream(env *stream.Environment, superStream string, partitions int) error {
+	var (
+		options = stream.NewPartitionsOptions(partitions)
+		err     error
+	)
+	options.SetMaxLengthBytes(stream.ByteCapacity{}.GB(3))
+	if err = env.DeclareSuperStream(superStream, options); err != nil {
+		gpss.Glogger.Errorf("error declare rabbitmq super stream,error: %v", err)
+		return err
+	}
+	return nil
+}
+
+func RabbitMQDeleteSuperStream(env *stream.Environment, superStream string) error {
+	var err error
+	if err = env.DeleteSuperStream(superStream); err != nil {
+		gpss.Glogger.Errorf("error delete rabbitmq super stream,error: %v", err)
+		return err
+	}
+	return nil
+}
+
+type MessageIdModuleRoutingStrategy struct {
+}
+
+func (a MessageIdModuleRoutingStrategy) Route(message message.StreamMessage, partitions []string) ([]string, error) {
+	id := message.GetMessageProperties().MessageID
+	index := id.(int)
+	index %= len(partitions)
+	return []string{partitions[index]}, nil
+}
+
+func (a MessageIdModuleRoutingStrategy) SetRouteParameters(superStream string, queryRoute func(superStream string, routingKey string) ([]string, error)) {
+}
+
+func RabbitMQProduceCSVToSuperStream(env *stream.Environment, superStream string, count int) error {
+	var (
+		producer *stream.SuperStreamProducer
+		routing  = MessageIdModuleRoutingStrategy{}
+		options  = stream.NewSuperStreamProducerOptions(routing)
+		err      error
+	)
+	options.SetClientProvidedName("gpss-e2e-super-stream-producer")
+
+	// Create a superStreamProducer
+	if producer, err = env.NewSuperStreamProducer(superStream, options); err != nil {
+		return err
+	}
+	defer producer.Close()
+	// Publish messages
+	for i := 0; i < count; i++ {
+		body := fmt.Sprintf("%d,name-%d,010-01010d-%d", i, i, i)
+		msg := samqp.NewMessage([]byte(body))
+		msg.Properties = &samqp.MessageProperties{
+			MessageID: i,
+		}
+		if err = producer.Send(msg); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func RabbitMQProduceJsonToSuperStream(env *stream.Environment, superStream string, count int, start int) error {
+	var (
+		producer *stream.SuperStreamProducer
+		routing  = MessageIdModuleRoutingStrategy{}
+		options  = stream.NewSuperStreamProducerOptions(routing)
+		err      error
+	)
+	options.SetClientProvidedName("gpss-e2e-super-stream-producer")
+
+	// Create a superStreamProducer
+	if producer, err = env.NewSuperStreamProducer(superStream, options); err != nil {
+		return err
+	}
+	defer producer.Close()
+	for i := start; i < count+start; i++ {
+		body := fmt.Sprintf(`{"name": "item-%d", "age": %d}`, i, i)
+		message := samqp.NewMessage([]byte(body))
+		message.Properties = &samqp.MessageProperties{
+			MessageID: i,
+		}
+		if err = producer.Send(message); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func RabbitMQCreateStream(env *stream.Environment, streamName string) error {
 	err := env.DeclareStream(streamName, stream.NewStreamOptions())
 	if err != nil {
@@ -32,6 +122,7 @@ func RabbitMQProduceCSVToStream(env *stream.Environment, streamName string, coun
 	if err != nil {
 		return err
 	}
+	defer producer.Close()
 	for i := 0; i < count; i++ {
 		var message message.StreamMessage
 		body := fmt.Sprintf("%d,name-%d,010-01010d-%d", i, i, i)
@@ -42,7 +133,6 @@ func RabbitMQProduceCSVToStream(env *stream.Environment, streamName string, coun
 			return err
 		}
 	}
-	producer.FlushUnConfirmedMessages()
 	return nil
 }
 
@@ -54,8 +144,8 @@ func RabbitMQProduceCSVToStreamWithGBK(env *stream.Environment, streamName strin
 	for i := 0; i < count; i++ {
 		var message message.StreamMessage
 		body := fmt.Sprintf("%d,字段一-%d,字段二-%d", i, i, i)
-		encoding_message, _ := Utf8ToGbk([]byte(body))
-		message = samqp.NewMessage([]byte(encoding_message))
+		encodingMessage, _ := Utf8ToGbk([]byte(body))
+		message = samqp.NewMessage([]byte(encodingMessage))
 		err = producer.Send(message)
 		if err != nil {
 			gpss.Glogger.Errorf("error publish csv to stream,error:%v", err)
@@ -150,7 +240,8 @@ func RabbitMQProduceCSVToQueue(connection *amqp.Connection, queueName string, co
 	return nil
 }
 
-func RabbitMQCommitOffset(env *stream.Environment, consumerName string, streamName string, offset int64) error {
+// RabbitMQCommitOffsetForStream commits offset for a stream
+func RabbitMQCommitOffsetForStream(env *stream.Environment, consumerName string, streamName string, offset int64) error {
 	handleMessages := func(consumerContext stream.ConsumerContext, message *samqp.Message) {
 	}
 	options := stream.NewConsumerOptions().SetConsumerName(consumerName).SetOffset(stream.OffsetSpecification{}.Offset(offset)).
@@ -160,4 +251,21 @@ func RabbitMQCommitOffset(env *stream.Environment, consumerName string, streamNa
 		return err
 	}
 	return consumer.StoreCustomOffset(offset)
+}
+
+// RabbitMQCommitOffsetsForSuperStream commits offset for all partitions of a super stream
+func RabbitMQCommitOffsetsForSuperStream(env *stream.Environment, consumerName string, superStreamName string, offset int64) error {
+	var (
+		partitions []string
+		err        error
+	)
+	if partitions, err = env.QueryPartitions(superStreamName); err != nil {
+		return err
+	}
+	for _, partition := range partitions {
+		if err = RabbitMQCommitOffsetForStream(env, consumerName, partition, offset); err != nil {
+			return err
+		}
+	}
+	return nil
 }

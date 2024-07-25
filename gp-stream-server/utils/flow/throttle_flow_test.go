@@ -29,11 +29,10 @@ var _ = Describe("throttle flow test", func() {
 	Describe("PutFlow test", func() {
 		It("Multile producers put data", func() {
 			flow := NewThrottle("PutFlowTest", 0)
-			data := &DefaultFlowData{
-				Data: []*format.FData{
-					format.NewTestFData([]byte("abc")),
-					format.NewTestFData([]byte("def")),
-				}}
+			data := NewDefaultFlowData([]*format.FData{
+				format.NewTestFData([]byte("abc")),
+				format.NewTestFData([]byte("def")),
+			})
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 5; i++ {
 				waitgroup.Add(1)
@@ -54,11 +53,10 @@ var _ = Describe("throttle flow test", func() {
 			flow := NewThrottle("PutFlowTest", 0)
 			ctx, abortFunc := context.WithCancel(context.Background())
 			abortFunc()
-			data := &DefaultFlowData{
-				Data: []*format.FData{
-					format.NewTestFData([]byte("abc")),
-					format.NewTestFData([]byte("def")),
-				}}
+			data := NewDefaultFlowData([]*format.FData{
+				format.NewTestFData([]byte("abc")),
+				format.NewTestFData([]byte("def")),
+			})
 			putSize := flow.Put(ctx, data)
 			Expect(putSize).To(Equal(int64(-1)))
 			flow.Close()
@@ -76,11 +74,10 @@ var _ = Describe("throttle flow test", func() {
 
 		It("Multiple producers, one Abort", func() {
 			flow := NewThrottle("PutFlowTest", 0)
-			data := &DefaultFlowData{
-				Data: []*format.FData{
-					format.NewTestFData([]byte("abc")),
-					format.NewTestFData([]byte("def")),
-				}}
+			data := NewDefaultFlowData([]*format.FData{
+				format.NewTestFData([]byte("abc")),
+				format.NewTestFData([]byte("def")),
+			})
 			ctx, abortFunc := context.WithCancel(context.Background())
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 2; i++ {
@@ -125,11 +122,10 @@ var _ = Describe("throttle flow test", func() {
 
 		It("Multiple producers get data from a channel", func() {
 			flow := NewThrottle("GetFlowTest", 5)
-			data := &DefaultFlowData{
-				Data: []*format.FData{
-					format.NewTestFData([]byte("abc")),
-					format.NewTestFData([]byte("def")),
-				}}
+			data := NewDefaultFlowData([]*format.FData{
+				format.NewTestFData([]byte("abc")),
+				format.NewTestFData([]byte("def")),
+			})
 			for i := 0; i < 5; i++ {
 				flow.dataChannel <- data
 			}
@@ -171,11 +167,10 @@ var _ = Describe("throttle flow test", func() {
 
 		It("Get data with timeout", func() {
 			flow := NewThrottle("GetFlowTest", 5)
-			data := &DefaultFlowData{
-				Data: []*format.FData{
-					format.NewTestFData([]byte("abc")),
-					format.NewTestFData([]byte("def")),
-				}}
+			data := NewDefaultFlowData([]*format.FData{
+				format.NewTestFData([]byte("abc")),
+				format.NewTestFData([]byte("def")),
+			})
 			//first Get data
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 5; i++ {

@@ -100,11 +100,7 @@ func (fr *FileReader) ioworkerDefault(ctx context.Context, rd io.Reader, filenam
 		return err
 	}
 
-	flowData := &flow.DefaultFlowData{
-		Data: []*format.FData{
-			fdata,
-		},
-	}
+	flowData := flow.NewDefaultFlowData([]*format.FData{fdata})
 
 	r := fr.stream.Put(ctx, flowData)
 	if r <= 0 {
@@ -196,11 +192,7 @@ func (fr *FileReader) ioworkerChunk(ctx context.Context, rd io.Reader, filename 
 			return err
 		}
 
-		flowData := &flow.DefaultFlowData{
-			Data: []*format.FData{
-				fdata,
-			},
-		}
+		flowData := flow.NewDefaultFlowData([]*format.FData{fdata})
 		r := fr.stream.Put(ctx, flowData)
 		if r <= 0 {
 			return errors.New("put to flow channel fail")

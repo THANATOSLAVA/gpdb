@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"errors"
+
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
@@ -132,8 +133,10 @@ func createForeignSourceRabbitMQJob(name string, conf *jobconfig.JobConfig, buil
 	}
 	if config.Source.Queue != "" {
 		return rabbitmqload.NewQueueJob(options, builder.serverConfig, builder.gpfdistServer)
-	} else {
+	} else if config.Source.Stream != "" {
 		return rabbitmqload.NewStreamJob(options, builder.serverConfig, builder.gpfdistServer)
+	} else {
+		return rabbitmqload.NewSuperStreamJob(options, builder.serverConfig, builder.gpfdistServer)
 	}
 }
 

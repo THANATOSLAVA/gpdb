@@ -12,22 +12,37 @@ const RABBITMQ_PARTITION = 0
 var _ BatchListener = (*OffsetRecorder)(nil)
 
 type OffsetRecorder struct {
-
 	// stream(partition) -> begin offset
 	beginOffsets map[string]int64
 	// stream(partition) -> end offset
 	endOffsets map[string]int64
 
-	MessageNumber int64
-	MessageSize   int64
+	// queue/stream/partition -> message count
+	partitionMessageCount map[string]int64
+
+	// queue/stream/partition -> message size in bytes
+	partitionMessageSize map[string]int64
 }
 
 func (r *OffsetRecorder) AfterSentToDownstream(flowData flow.FlowData) {
+	var partition string
 
 	switch data := flowData.(type) {
+	case *SuperStreamFlowData:
+		{
+			partition = data.GetPartition()
+			offset := data.GetOffset()
+			if _, ok := r.beginOffsets[partition]; !ok {
+				r.beginOffsets[partition] = offset
+			}
+			if prev, ok := r.endOffsets[partition]; !ok || offset > prev {
+				r.endOffsets[partition] = offset
+			}
+		}
 	case *StreamFlowData:
 		{
 			stream := data.GetStream()
+			partition = stream
 			offset := data.GetOffset()
 			if _, ok := r.beginOffsets[stream]; !ok {
 				r.beginOffsets[stream] = offset
@@ -35,14 +50,14 @@ func (r *OffsetRecorder) AfterSentToDownstream(flowData flow.FlowData) {
 			if prev, ok := r.endOffsets[stream]; !ok || offset > prev {
 				r.endOffsets[stream] = offset
 			}
-			return
 		}
 	// Unlike Stream jobs, queue in rabbitmq has no absolute offset.
 	// Thus, we can only record relative offset from beginning to end for queue jobs.
 	case *QueueFlowData:
 		{
 			queue := data.GetQueue()
-			messageNum := len(data.Data)
+			partition = queue
+			messageNum := data.RowCount()
 			if _, ok := r.beginOffsets[queue]; !ok {
 				r.beginOffsets[queue] = 0
 			}
@@ -51,8 +66,19 @@ func (r *OffsetRecorder) AfterSentToDownstream(flowData flow.FlowData) {
 			} else {
 				r.endOffsets[queue] += int64(messageNum)
 			}
-			return
 		}
+	}
+
+	if value, found := r.partitionMessageCount[partition]; found {
+		r.partitionMessageCount[partition] = value + int64(flowData.RowCount())
+	} else {
+		r.partitionMessageCount[partition] = int64(flowData.RowCount())
+	}
+
+	if value, found := r.partitionMessageSize[partition]; found {
+		r.partitionMessageSize[partition] = value + flowData.TotalBytes()
+	} else {
+		r.partitionMessageSize[partition] = flowData.TotalBytes()
 	}
 }
 
@@ -63,8 +89,8 @@ func (r *OffsetRecorder) GetOffsets() (map[string]int64, map[string]int64) {
 func (r *OffsetRecorder) Reset() {
 	r.beginOffsets = map[string]int64{}
 	r.endOffsets = map[string]int64{}
-	r.MessageNumber = 0
-	r.MessageSize = 0
+	r.partitionMessageCount = map[string]int64{}
+	r.partitionMessageSize = map[string]int64{}
 }
 
 func NewOffsetRecorder() *OffsetRecorder {
@@ -72,22 +98,18 @@ func NewOffsetRecorder() *OffsetRecorder {
 }
 
 func (r *OffsetRecorder) GetTotalMsgs() int64 {
-	return r.MessageNumber
-}
-
-func (r *OffsetRecorder) RecordDataflow(info flow.FlowData) {
-	dataSet := info.GetData()
-	for _, data := range dataSet {
-		r.MessageSize += int64(data.Len())
+	var total int64
+	for _, count := range r.partitionMessageCount {
+		total += count
 	}
-	r.MessageNumber += 1
+	return total
 }
 
 func (r *OffsetRecorder) GetRecord(startTime, endTime time.Time) []ProgressRecord {
 	records := make([]ProgressRecord, 0)
 	var offset BatchOffset
-	for stream, endOffset := range r.endOffsets {
-		offset.Beginning = r.beginOffsets[stream]
+	for partition, endOffset := range r.endOffsets {
+		offset.Beginning = r.beginOffsets[partition]
 		offset.Ending = endOffset
 		if offset.Beginning <= endOffset {
 			records = append(records, ProgressRecord{
@@ -97,16 +119,16 @@ func (r *OffsetRecorder) GetRecord(startTime, endTime time.Time) []ProgressRecor
 					BeginOffset: offset.Beginning,
 					EndOffset:   offset.Ending,
 					PartitionID: RABBITMQ_PARTITION},
-				MsgSize:  r.MessageSize,
-				MsgCount: r.MessageNumber})
+				MsgSize:  r.partitionMessageSize[partition],
+				MsgCount: r.partitionMessageCount[partition],
+			})
 		}
 	}
-
 	return records
 }
 
-func (r *OffsetRecorder) Report(plogger gpss.Logger) {
-	for _, offset := range r.endOffsets {
-		plogger.Infof("Partition %v at offset %v", RABBITMQ_PARTITION, offset-1)
+func (r *OffsetRecorder) Report(progressLogger gpss.Logger) {
+	for partition, offset := range r.endOffsets {
+		progressLogger.Infof("Partition %v at offset %v", partition, offset-1)
 	}
 }

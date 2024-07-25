@@ -76,9 +76,7 @@ var _ = Describe("Gpfdist", func() {
 				for _, d := range data {
 					dataLen += d.Len()
 				}
-				flowData := &flow.DefaultFlowData{
-					Data: data,
-				}
+				flowData := flow.NewDefaultFlowData(data)
 				timeoutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 				defer cancel()
 				flow := flow.NewChannel()
@@ -125,11 +123,9 @@ var _ = Describe("Gpfdist", func() {
 
 				total := numParts*gpfdist.ProtocolPartLimit + remain
 				content := make([]byte, total)
-				flowData := &flow.DefaultFlowData{
-					Data: []*format.FData{
-						format.NewTestFData(content),
-					},
-				}
+				flowData := flow.NewDefaultFlowData([]*format.FData{
+					format.NewTestFData(content),
+				})
 				timeoutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 				defer cancel()
 				flow := flow.NewChannel()

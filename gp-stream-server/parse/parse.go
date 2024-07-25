@@ -922,11 +922,13 @@ func (b *V3) toKafkaInput() (kafkaconfig.ConfigInput, error) {
 }
 
 func (b *V3) toRabbitMQInput() (rabbitmqconfig.ConfigInput, error) {
-	gpdb := b.GetEffectiveTarget().Gpdb
-	input := &rabbitmqconfig.ConfigInput{}
-	var err error
-	errLimit, err := gpdb.toErrorLimit()
-	if nil != err {
+	var (
+		gpdb     = b.GetEffectiveTarget().Gpdb
+		input    = &rabbitmqconfig.ConfigInput{}
+		errLimit shared.ErrorLimit
+		err      error
+	)
+	if errLimit, err = gpdb.toErrorLimit(); err != nil {
 		return *input, err
 	}
 	s := b.GetEffectiveSource().RabbitMQ

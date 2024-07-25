@@ -46,7 +46,7 @@ func (p *Protocol0) handle(session *WriteSession, ctx *fasthttp.RequestCtx) {
 	output := session.GetOutput()
 	switch out := output.(type) {
 	case flow.PutFlow:
-		if r := out.Put(session.GetContext(), &flow.DefaultFlowData{Data: []*format.FData{data}}); r < 0 {
+		if r := out.Put(session.GetContext(), flow.NewDefaultFlowData([]*format.FData{data})); r < 0 {
 			session.Errorf("error put flow data from gpfdist protocol handler...")
 			ctx.Error("server error", fasthttp.StatusInternalServerError)
 		}

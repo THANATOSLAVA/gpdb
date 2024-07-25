@@ -144,6 +144,10 @@ func (job *StreamJob) InitSourceReader(initOptions gpss.JobInitOptions, offsetHi
 	consumerName := job.getConsumerName(job.info.ID)
 	consumerOptions := stream.NewConsumerOptions().SetConsumerName(consumerName).
 		SetOffset(startOffset).SetManualCommit()
+	// if consistency is none, enable auto-commit for consumer
+	if job.GetConsistency() == shared.ConsistencyNone {
+		consumerOptions.SetAutoCommit(stream.NewAutoCommitStrategy())
+	}
 
 	if err = job.InitTransformer(); err != nil {
 		return nil, err

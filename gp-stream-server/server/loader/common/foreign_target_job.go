@@ -473,7 +473,7 @@ func (job *GreenplumSourceForeignTargetJob) initBatchFlow(upstream flow.GetFlow)
 	// init batch flow and link throttleFlow -> batch flow
 	interval := time.Duration(commitOptions.Interval) * time.Millisecond
 	// ProgressHistory is not required here.
-	job.batchFlow = NewBatch(commitOptions.MaxRow, nil, interval)
+	job.batchFlow = NewBatch(commitOptions.MaxRow, interval)
 	job.batchFlow.LinkUpstream(upstream)
 }
 

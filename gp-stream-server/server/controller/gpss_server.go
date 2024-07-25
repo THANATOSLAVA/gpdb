@@ -243,14 +243,12 @@ func (s *GpssServer) Write(ctx context.Context, request *api.WriteRequest) (*pro
 		}
 	}
 
-	flowData := flow.DefaultFlowData{
-		Data: data,
-	}
+	flowData := flow.NewDefaultFlowData(data)
 	rowsSent := int64(0)
 	for !task.QueryFinished() {
 		ctx2, canl := context.WithTimeout(ctx, time.Second)
 		defer canl()
-		rowsSent = task.dataFlow.Put(ctx2, &flowData)
+		rowsSent = task.dataFlow.Put(ctx2, flowData)
 
 		// break when flow is closed or write successfully
 		if rowsSent != 0 {

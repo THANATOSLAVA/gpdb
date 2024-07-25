@@ -63,7 +63,7 @@ var (
 
 var _ gpss.Job = (*KafkaJob)(nil)
 
-// KafkaJob implements the Job interface grabing data from kafka.
+// KafkaJob implements the Job interface grabbing data from kafka.
 type KafkaJob struct {
 	services.JobLogger
 
@@ -1165,7 +1165,7 @@ func (kj *KafkaJob) offsetValue2TimestampOffset() (timestampOffsets map[int32]in
 //     1.3 if JobOffsetTypeFromTimestamp is set
 //     1.3.1 use timestamp to find the next nearest offset:
 //     which is the first offset later than the input timestamp
-//     1.3.2 if can not find the next nearest offset:
+//     1.3.2 if we can not find the next nearest offset:
 //     that means you want to read from future, and we will return the last offset of every partition
 //  2. if a partition from kafka doesn't exist in historyOffset:
 //     then use the earliest offset in kafka
@@ -1352,7 +1352,7 @@ var (
 	errMsgPartitionNotFound  = "Partition not found"
 )
 
-// GetJobPartitionStatus is the implementation of RPC call, spefcific for kafka jobs.
+// GetJobPartitionStatus is the implementation of RPC call, specific for kafka jobs.
 func (kj *KafkaJob) GetJobPartitionStatus(partitionID int32) (offset int64, eof bool, err error) {
 	if partitionID < 0 {
 		err = status.Error(codes.NotFound, errMsgInvalidPartitionID)

@@ -99,7 +99,7 @@ func (reader *StreamSourceReader) handleMessage(ctx context.Context, lastReceive
 			return
 		} else {
 			// transformer.TransformStatusReject, just drop the message
-			reader.Debugf("rabbitmq transformer reject a message from stream:%s", reader.stream)
+			reader.Debugf("rabbitmq transformer rejects a message from stream:%s", reader.stream)
 			return
 		}
 	}
@@ -109,11 +109,7 @@ func (reader *StreamSourceReader) handleMessage(ctx context.Context, lastReceive
 		reader.downstream.Close()
 		return
 	}
-	flowData := &common.StreamFlowData{
-		DefaultFlowData: flow.DefaultFlowData{Data: []*format.FData{formatData}},
-		Offset:          offset,
-		Stream:          reader.stream,
-	}
+	flowData := common.NewStreamFlowData([]*format.FData{formatData}).WithStream(reader.stream).WithOffset(offset)
 	if r := reader.downstream.Put(ctx, flowData); r < 0 {
 		// if ctx is done, r<0 and then exits
 		reader.downstream.Close()

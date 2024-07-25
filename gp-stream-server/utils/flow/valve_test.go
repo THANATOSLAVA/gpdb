@@ -20,7 +20,7 @@ func ExampleValve() {
 
 	goGetN(valve, segNum)
 	fdata := format.NewTestFData(data)
-	flowData := &DefaultFlowData{Data: []*format.FData{fdata}}
+	flowData := NewDefaultFlowData([]*format.FData{fdata})
 	valve.Put(ctx, flowData)
 	valve.Close()
 	<-valve.WaitNilCount(segNum)
@@ -29,7 +29,8 @@ func ExampleValve() {
 	goGetN(valve, segNum)
 	data = []byte("hello, gpss")
 	fdata = format.NewTestFData(data)
-	flowData = &DefaultFlowData{Data: []*format.FData{fdata}}
+	flowData = NewDefaultFlowData([]*format.FData{fdata})
+
 	valve.Put(ctx, flowData)
 	valve.Close()
 	<-valve.WaitNilCount(segNum)
@@ -38,7 +39,8 @@ func ExampleValve() {
 	goGetN(valve, segNum)
 	data = []byte("hello, valve")
 	fdata = format.NewTestFData(data)
-	flowData = &DefaultFlowData{Data: []*format.FData{fdata}}
+	flowData = NewDefaultFlowData([]*format.FData{fdata})
+
 	valve.Put(ctx, flowData)
 	valve.Close()
 	<-valve.WaitNilCount(segNum)

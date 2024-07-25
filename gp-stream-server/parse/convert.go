@@ -42,7 +42,7 @@ func Serialize(source *jobconfig.JobConfig, version shared.Version) (string, err
 func ConfigConvert(content []byte) (replacement []byte, err error) {
 	defer func() { err = util.ErrWrapf(err, "ConfigConvert failed") }()
 	b, err := parseContentByV3(content)
-	if nil != err {
+	if err != nil {
 		return
 	}
 	if b.MatchStyle() {
@@ -51,11 +51,11 @@ func ConfigConvert(content []byte) (replacement []byte, err error) {
 	}
 	// content to job config
 	jc, err := parseContentByConfigV1AndV2(content)
-	if nil != err {
+	if err != nil {
 		return
 	}
 	v3, err := JobConfigToV3(jc)
-	if nil != err {
+	if err != nil {
 		return
 	}
 
@@ -336,21 +336,23 @@ func file2JobOption(file *fileconfig.ForeignSourceJobConfig) (option *OmniJobOpt
 	return
 }
 
-func rabbitmqToV3(rabbitmq *rabbitmqconfig.ForeignSourceJobConfig) (v3 *V3, err error) {
-	t, err := rabbitmq2Targets(rabbitmq)
-	if nil != err {
+func rabbitmqToV3(rabbitmq *rabbitmqconfig.ForeignSourceJobConfig) (*V3, error) {
+	var (
+		sources []*OmniSource
+		targets []*OmniTarget
+		option  *OmniJobOption
+		err     error
+	)
+	if sources, err = rabbitmq2Sources(rabbitmq); err != nil {
 		return nil, err
 	}
-	s, err := rabbitmq2Sources(rabbitmq)
-	if nil != err {
+	if targets, err = rabbitmq2Targets(rabbitmq); err != nil {
 		return nil, err
 	}
-	op, err := rabbitmq2JobOption(rabbitmq)
-	if nil != err {
+	if option, err = rabbitmq2JobOption(rabbitmq); err != nil {
 		return nil, err
 	}
-	v3, err = newV3(t, s, op)
-	return
+	return newV3(targets, sources, option)
 }
 
 func rabbitmq2Targets(rabbitmq *rabbitmqconfig.ForeignSourceJobConfig) (targets []*OmniTarget, err error) {
@@ -384,11 +386,11 @@ func rabbitmq2Sources(rabbitmq *rabbitmqconfig.ForeignSourceJobConfig) (sources 
 	// format data
 	input := rabbitmq.Input
 	data, err := formatConvert(input.Data)
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	meta, err := formatConvert(input.Meta)
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	// flat fields
@@ -407,6 +409,7 @@ func rabbitmq2Sources(rabbitmq *rabbitmqconfig.ForeignSourceJobConfig) (sources 
 	rabbitmqSource := &OmniRabbitMQSource{
 		Server:         rabbitmq.GetServer(),
 		Vhost:          rabbitmq.GetVirtualHost(),
+		SuperStream:    rabbitmq.GetSuperStream(),
 		Stream:         rabbitmq.GetStream(),
 		Queue:          rabbitmq.GetQueue(),
 		Properties:     rabbitmq.Properties,
@@ -416,8 +419,7 @@ func rabbitmq2Sources(rabbitmq *rabbitmqconfig.ForeignSourceJobConfig) (sources 
 		FallbackOffset: rabbitmq.Source.FallbackOffset,
 	}
 	source := &OmniSource{RabbitMQ: rabbitmqSource}
-	err = source.check()
-	if nil != err {
+	if err = source.check(); err != nil {
 		return nil, err
 	}
 	sources = []*OmniSource{source}
@@ -436,7 +438,7 @@ func rabbitmq2JobOption(rabbitmq *rabbitmqconfig.ForeignSourceJobConfig) (option
 
 func sharedOutput2Tables(output *shared.ConfigGreenplumOutput) (tables []*GpdbTargetTable, err error) {
 	table, err := sharedOutput2Table(output)
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	tables = []*GpdbTargetTable{table} // new tables with only one member
@@ -447,8 +449,7 @@ func sharedOutputs2Tables(outputs []*shared.ConfigGreenplumOutput) (tables []*Gp
 	l := len(outputs)
 	tables = make([]*GpdbTargetTable, l)
 	for i, output := range outputs {
-		tables[i], err = sharedOutput2Table(output)
-		if nil != err {
+		if tables[i], err = sharedOutput2Table(output); err != nil {
 			return nil, err
 		}
 	}
@@ -457,7 +458,7 @@ func sharedOutputs2Tables(outputs []*shared.ConfigGreenplumOutput) (tables []*Gp
 
 func sharedOutput2Table(output *shared.ConfigGreenplumOutput) (table *GpdbTargetTable, err error) {
 	mode, err := newModeBySharedOutput(output)
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	table = &GpdbTargetTable{
@@ -519,7 +520,7 @@ func newTransformerBySharedTransformer(source *shared.ConfigUDFTransformer) *Use
 }
 
 func formatConvert(ft shared.SourceDataFormatter) (got *OmniForeignSourceDataFormat, err error) {
-	if nil == ft {
+	if ft == nil {
 		return
 	}
 	got = &OmniForeignSourceDataFormat{}

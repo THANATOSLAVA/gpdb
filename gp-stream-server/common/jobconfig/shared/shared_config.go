@@ -98,6 +98,7 @@ var MissItemAcceptableList = map[string]struct{}{
 	"Table":          {},
 	"Queue":          {},
 	"Stream":         {},
+	"SuperStream":    {},
 	"Command":        {},
 	"Workdir":        {},
 	"OnInit":         {},

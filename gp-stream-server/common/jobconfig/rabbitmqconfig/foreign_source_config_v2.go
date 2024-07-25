@@ -10,6 +10,7 @@ import (
 )
 
 type ConfigRabbitmqSource struct {
+	SuperStream    string `yaml:"SUPER_STREAM" default:""`
 	Stream         string `yaml:"STREAM" default:""`
 	Server         string `yaml:"SERVER"`
 	Queue          string `yaml:"QUEUE" default:""`
@@ -45,29 +46,28 @@ type ConfigV2 struct {
 }
 
 func ParseConfigV2(data []byte) (*ConfigV2, error) {
-	config := ConfigV2{}
-	var err error
-	if err = yaml.UnmarshalStrict([]byte(data), &config); err != nil {
+	var (
+		config = ConfigV2{}
+		err    error
+	)
+	if err = yaml.UnmarshalStrict(data, &config); err != nil {
 		return nil, err
 	}
 	v := reflect.ValueOf(&config).Elem()
-	err = shared.ValidateNode(v, reflect.StructField{})
-	if err != nil {
+	if err = shared.ValidateNode(v, reflect.StructField{}); err != nil {
 		return nil, err
 	}
 	if config.Rabbitmq.Metadata.Schema == "$Output.Schema" {
 		config.Rabbitmq.Metadata.Schema = config.Rabbitmq.Output.Schema
 	}
 
-	value := config.Rabbitmq.Input.Data
-	if value != nil {
+	if value := config.Rabbitmq.Input.Data; value != nil {
 		if len(value.Columns) == 0 {
 			return nil, errors.Errorf("Columns definition for value is required in version 2")
 		}
 		value.Format = strings.ToUpper(value.Format)
 	}
-	meta := config.Rabbitmq.Input.Meta
-	if nil != meta {
+	if meta := config.Rabbitmq.Input.Meta; meta != nil {
 		err = meta.Verify()
 	}
 	return &config, err

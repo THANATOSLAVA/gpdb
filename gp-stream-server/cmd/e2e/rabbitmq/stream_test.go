@@ -202,7 +202,7 @@ var _ = Describe("StreamTest", func() {
 
 		consumerName := "test-offset"
 		end := 79
-		err = testutil.RabbitMQCommitOffset(streamEnvironment, consumerName, stream, int64(end))
+		err = testutil.RabbitMQCommitOffsetForStream(streamEnvironment, consumerName, stream, int64(end))
 		Expect(err).NotTo(HaveOccurred())
 
 		testutil.AssertQueryRuns(testDB, "DROP TABLE IF EXISTS tbl_text_int_bigint;")
@@ -246,7 +246,7 @@ var _ = Describe("StreamTest", func() {
 
 		consumerName := "test-offset"
 		end := 79
-		err = testutil.RabbitMQCommitOffset(streamEnvironment, consumerName, stream, int64(end))
+		err = testutil.RabbitMQCommitOffsetForStream(streamEnvironment, consumerName, stream, int64(end))
 		Expect(err).NotTo(HaveOccurred())
 
 		testutil.AssertQueryRuns(testDB, "DROP TABLE IF EXISTS tbl_text_int_bigint;")
@@ -295,7 +295,7 @@ var _ = Describe("StreamTest", func() {
 
 		consumerName := "test-offset"
 		end := 79
-		err = testutil.RabbitMQCommitOffset(streamEnvironment, consumerName, stream, int64(end))
+		err = testutil.RabbitMQCommitOffsetForStream(streamEnvironment, consumerName, stream, int64(end))
 		Expect(err).NotTo(HaveOccurred())
 
 		testutil.AssertQueryRuns(testDB, "DROP TABLE IF EXISTS tbl_text_int_bigint;")

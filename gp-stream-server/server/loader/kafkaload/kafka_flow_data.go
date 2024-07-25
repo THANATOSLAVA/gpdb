@@ -1,6 +1,7 @@
 package kafkaload
 
 import (
+	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 )
 
@@ -12,6 +13,31 @@ type KafkaFlowData struct {
 	PartitionID int32
 	Topic       string
 	Aligned     bool
+}
+
+func NewKafkaFlowData(data []*format.FData) *KafkaFlowData {
+	dfd := flow.NewDefaultFlowData(data)
+	return &KafkaFlowData{DefaultFlowData: *dfd}
+}
+
+func (kfd *KafkaFlowData) WithOffset(offset int64) *KafkaFlowData {
+	kfd.Offset = offset
+	return kfd
+}
+
+func (kfd *KafkaFlowData) WithPartitionId(partitionId int32) *KafkaFlowData {
+	kfd.PartitionID = partitionId
+	return kfd
+}
+
+func (kfd *KafkaFlowData) WithTopic(topic string) *KafkaFlowData {
+	kfd.Topic = topic
+	return kfd
+}
+
+func (kfd *KafkaFlowData) WithAligned(aligned bool) *KafkaFlowData {
+	kfd.Aligned = aligned
+	return kfd
 }
 
 // KafkaDataInfo contains information without key,value of message
@@ -29,8 +55,8 @@ type KafkaDataInfo struct {
 }
 
 func (kfd *KafkaFlowData) GetInfo() KafkaDataInfo {
-	sizes := make([]int, len(kfd.Data))
-	for i, s := range kfd.Data {
+	sizes := make([]int, len(kfd.GetData()))
+	for i, s := range kfd.GetData() {
 		sizes[i] = s.Len()
 	}
 	return KafkaDataInfo{

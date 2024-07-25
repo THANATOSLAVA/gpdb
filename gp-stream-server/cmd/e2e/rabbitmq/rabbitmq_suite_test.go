@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
+	"github.com/pkg/errors"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/stream"
 
@@ -194,4 +195,73 @@ func removeAllJobs(ctx context.Context) string {
 	output, err := testutil.RunCliRemove(ctx, preFlag)
 	Expect(err).To(BeNil())
 	return string(output)
+}
+
+type HistoryTableRow struct {
+	BeginOffset int64
+	EndOffset   int64
+	Stream      string
+	SuperStream string
+}
+
+func (r HistoryTableRow) String() string {
+	return fmt.Sprintf("super stream: %s, partition: %s, offset: [%d,%d)",
+		r.SuperStream, r.Stream, r.BeginOffset, r.EndOffset)
+}
+
+// validateHistoryTableRows validates if history table rows are legal
+func validateHistoryTableRows(rows []HistoryTableRow, superStream string, partitionCount int, messagesPerPartition int64) error {
+	var (
+		m               = map[string][]HistoryTableRow{}
+		legalPartitions = map[string]struct{}{}
+		err             error
+	)
+	for i := 0; i < partitionCount; i++ {
+		partition := fmt.Sprintf("%s-%d", superStream, i)
+		legalPartitions[partition] = struct{}{}
+	}
+	for _, row := range rows {
+		if row.SuperStream != superStream {
+			return errors.Errorf("illegal super stream: %s", row.SuperStream)
+		}
+		if rowsByPartition, ok := m[row.Stream]; ok {
+			rowsByPartition = append(rowsByPartition, row)
+			m[row.Stream] = rowsByPartition
+		} else {
+			if _, legal := legalPartitions[row.Stream]; !legal {
+				return errors.Errorf("illegal partition: %s", row.Stream)
+			}
+			m[row.Stream] = []HistoryTableRow{row}
+		}
+	}
+	if len(m) != partitionCount {
+		return errors.Errorf("expect %d partitions, but only %d partitions found in history table", partitionCount, len(m))
+	}
+	for _, rowsByPartition := range m {
+		if err = validateHistoryTableRowsByPartition(rowsByPartition, messagesPerPartition); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateHistoryTableRowsByPartition(rows []HistoryTableRow, messagesPerPartition int64) error {
+	//2024-06-28 14:26:18.824+08 | 2024-06-28 14:26:18.831+08 |           0 |        11 | students-0 | students    | 1.10.0
+	//2024-06-28 14:26:18.836+08 | 2024-06-28 14:26:18.838+08 |          11 |        16 | students-0 | students    | 1.10.0
+	//2024-06-28 14:26:18.841+08 | 2024-06-28 14:26:18.843+08 |          16 |        28 | students-0 | students    | 1.10.0
+	for i, row := range rows {
+		if row.EndOffset < row.BeginOffset {
+			return errors.Errorf("endOffset: %d < beginOffset: %d, row: %s", row.EndOffset, row.BeginOffset, row)
+		}
+		if i >= 1 {
+			if row.BeginOffset != rows[i-1].EndOffset {
+				return errors.Errorf("beginOffset should equal to last row's endOffset, current row: %s, last row:%s ",
+					row, rows[i-1])
+			}
+		}
+	}
+	if row := rows[len(rows)-1]; row.EndOffset != messagesPerPartition {
+		return errors.Errorf("the last row's EndOffset != %d, row: %s", messagesPerPartition, row)
+	}
+	return nil
 }

@@ -9,6 +9,7 @@ import (
 type OmniRabbitMQSource struct {
 	Server         string                       `yaml:"server,omitempty" mapstructure:"server"`
 	Vhost          string                       `yaml:"vhost,omitempty" mapstructure:"vhost"`
+	SuperStream    string                       `yaml:"super_stream,omitempty" mapstructure:"super_stream"`
 	Stream         string                       `yaml:"stream,omitempty" mapstructure:"stream"`
 	Queue          string                       `yaml:"queue,omitempty" mapstructure:"queue"`
 	Properties     map[string]string            `yaml:"properties,omitempty" mapstructure:"properties"`
@@ -31,14 +32,12 @@ type OmniRabbitMQTask struct {
 
 func (r *OmniRabbitMQSource) check() (err error) {
 	if r.Meta != nil {
-		err = r.Meta.check()
-		if err != nil {
+		if err = r.Meta.check(); err != nil {
 			return
 		}
 	}
 	if r.DataContent != nil {
-		err = r.DataContent.check()
-		if err != nil {
+		if err = r.DataContent.check(); err != nil {
 			return
 		}
 	}
@@ -48,6 +47,7 @@ func (r *OmniRabbitMQSource) check() (err error) {
 func (r *OmniRabbitMQSource) toConfigRabbitMQSource() (rabbitmqconfig.ConfigRabbitmqSource, error) {
 	c := rabbitmqconfig.ConfigRabbitmqSource{
 		Server:         r.Server,
+		SuperStream:    r.SuperStream,
 		Stream:         r.Stream,
 		Queue:          r.Queue,
 		VirtualHost:    r.Vhost,
@@ -57,14 +57,14 @@ func (r *OmniRabbitMQSource) toConfigRabbitMQSource() (rabbitmqconfig.ConfigRabb
 }
 
 func (r *OmniRabbitMQSource) data2Format() shared.SourceDataFormatter {
-	if nil == r.DataContent {
+	if r.DataContent == nil {
 		return nil
 	}
 	return r.DataContent.getReal()
 }
 
 func (r *OmniRabbitMQSource) meta2Format() shared.SourceDataFormatter {
-	if nil == r.Meta {
+	if r.Meta == nil {
 		return nil
 	}
 	return r.Meta.getReal()
@@ -81,7 +81,7 @@ func (r *OmniRabbitMQSource) toConfigRabbitMQCommit() (shared.ConfigCommit, erro
 }
 
 func (r *OmniRabbitMQSource) getBatchSize() *OmniBatchSize {
-	if nil != r.Task {
+	if r.Task != nil {
 		return r.Task.BatchSize
 	}
 	return nil
@@ -108,7 +108,7 @@ func (r *OmniRabbitMQSource) toConfigTask() (shared.ConfigTask, error) {
 
 func (r *OmniRabbitMQSource) getWindowFields() (size int, statement string) {
 	w := r.Task
-	if nil == w {
+	if w == nil {
 		return 0, ""
 	}
 	return w.WindowSize, w.WindowStatement
@@ -116,7 +116,7 @@ func (r *OmniRabbitMQSource) getWindowFields() (size int, statement string) {
 
 func (r *OmniRabbitMQSource) getPrepareStatement() (statement string) {
 	w := r.Task
-	if nil == w {
+	if w == nil {
 		return ""
 	}
 	return w.PrepareStatement
@@ -124,7 +124,7 @@ func (r *OmniRabbitMQSource) getPrepareStatement() (statement string) {
 
 func (r *OmniRabbitMQSource) getTeardownStatement() (statement string) {
 	w := r.Task
-	if nil == w {
+	if w == nil {
 		return ""
 	}
 	return w.TeardownStatement

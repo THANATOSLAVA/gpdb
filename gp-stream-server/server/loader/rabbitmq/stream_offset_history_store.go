@@ -49,8 +49,9 @@ type RabbitMQHistoryStore struct {
 
 // StreamOffset is a generic placeholder for a Stream+Offset and optionally Offset.
 type StreamOffset struct {
-	Stream *string
-	Offset int64
+	SuperStream *string
+	Stream      *string
+	Offset      int64
 }
 
 func (hs *RabbitMQHistoryStore) QueryOffset() ([]common.TableOffsets, error) {
@@ -58,7 +59,7 @@ func (hs *RabbitMQHistoryStore) QueryOffset() ([]common.TableOffsets, error) {
 	for target, history := range hs.targetHistoryTables {
 		var offsets []StreamOffset
 		sql := fmt.Sprintf(
-			`SELECT stream AS Stream, endOffset AS Offset 
+			`SELECT superStream AS SuperStream, stream AS Stream, endOffset AS Offset 
 					FROM (
 						SELECT *, RANK() OVER
 						(
@@ -89,11 +90,28 @@ func (hs *RabbitMQHistoryStore) QueryOffset() ([]common.TableOffsets, error) {
 func (hs *RabbitMQHistoryStore) SaveOffset(beginOffsets, endOffsets map[string]int64, startTime string, endTime string) (err error) {
 	var values []string
 	for stream, endOffset := range endOffsets {
-		beginOffset := beginOffsets[stream]
+		var (
+			source      = hs.config.Source
+			beginOffset = beginOffsets[stream]
+			superStream = source.SuperStream
+		)
+		// for stream job, column superStream and stream values are same, both are stream name
+		// for super stream job, column superStream value is super stream name, column stream value is partition name
+		// e.g. if there are 2 jobs, one stream job from "student",
+		// one super stream job from "students" with partitions "students-0" and "students-1"
+		// the history table may look like:
+		//
+		// starttime          |          endtime           | beginoffset | endoffset |   stream   | superstream | version
+		//----------------------------+----------------------------+-------------+-----------+------------+-------------+---------
+		//2024-06-25 16:15:01.22+08  | 2024-06-25 16:15:01.707+08 |         143 |       144 | student | student    | 1.10.0
+		//2024-06-25 16:14:59.711+08 | 2024-06-25 16:15:00.215+08 |         143 |       144 | students-0 | students    | 1.10.0
+		//2024-06-25 16:14:59.711+08 | 2024-06-25 16:15:00.215+08 |         101 |       115 | students-1 | students    | 1.10.0
+		if len(superStream) == 0 {
+			superStream = stream
+		}
 		if beginOffset <= endOffset {
 			value := fmt.Sprintf("('%s', '%s', %d, %d, '%s', '%s', '%s')",
-				startTime, endTime, beginOffset, endOffset+1, hs.config.Source.Stream,
-				hs.config.Source.Stream, historyTableVersion)
+				startTime, endTime, beginOffset, endOffset+1, stream, superStream, historyTableVersion)
 			values = append(values, value)
 		}
 	}

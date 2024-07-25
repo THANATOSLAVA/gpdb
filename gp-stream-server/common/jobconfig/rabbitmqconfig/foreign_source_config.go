@@ -269,11 +269,14 @@ func (c *ForeignSourceJobConfig) GetConfigKey() string {
 			_, _ = hasher.Write([]byte(output.Schema))
 			_, _ = hasher.Write([]byte(output.Table))
 		}
-		if c.Source.Queue != "" {
-			_, _ = hasher.Write([]byte(c.Source.Queue))
+		if c.Source.SuperStream != "" {
+			_, _ = hasher.Write([]byte(c.Source.SuperStream))
 		}
 		if c.Source.Stream != "" {
 			_, _ = hasher.Write([]byte(c.Source.Stream))
+		}
+		if c.Source.Queue != "" {
+			_, _ = hasher.Write([]byte(c.Source.Queue))
 		}
 		result := hasher.Sum(nil)
 		return hex.EncodeToString(result)
@@ -288,11 +291,14 @@ func (c *ForeignSourceJobConfig) RabbitJobHash(schema, table string) string {
 	_, _ = hasher.Write([]byte(c.DBConnection.Database))
 	_, _ = hasher.Write([]byte(schema))
 	_, _ = hasher.Write([]byte(table))
-	if c.Source.Queue != "" {
-		_, _ = hasher.Write([]byte(c.Source.Queue))
+	if c.Source.SuperStream != "" {
+		_, _ = hasher.Write([]byte(c.Source.SuperStream))
 	}
 	if c.Source.Stream != "" {
 		_, _ = hasher.Write([]byte(c.Source.Stream))
+	}
+	if c.Source.Queue != "" {
+		_, _ = hasher.Write([]byte(c.Source.Queue))
 	}
 	_, _ = hasher.Write([]byte(c.Source.VirtualHost))
 	result := hasher.Sum(nil)
@@ -338,6 +344,11 @@ func (c *ForeignSourceJobConfig) GetErrLimit() string {
 // GetEncoding returns  error limit string
 func (c *ForeignSourceJobConfig) GetEncoding() string {
 	return c.Input.Encoding
+}
+
+// GetSuperStream returns source super stream
+func (c *ForeignSourceJobConfig) GetSuperStream() string {
+	return c.Source.SuperStream
 }
 
 // GetStream returns source stream

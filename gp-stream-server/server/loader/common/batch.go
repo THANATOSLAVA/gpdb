@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/pivotal/gp-stream-server/server/format"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 )
 
@@ -15,6 +16,7 @@ import (
 
 var _ flow.FlowData = (*QueueFlowData)(nil)
 var _ flow.FlowData = (*StreamFlowData)(nil)
+var _ flow.FlowData = (*SuperStreamFlowData)(nil)
 var _ flow.FlowData = (*TupleFlowData)(nil)
 
 const (
@@ -43,6 +45,60 @@ func (data *StreamFlowData) GetOffset() int64 {
 	return data.Offset
 }
 
+func (data *StreamFlowData) WithStream(stream string) *StreamFlowData {
+	data.Stream = stream
+	return data
+}
+
+func (data *StreamFlowData) WithOffset(offset int64) *StreamFlowData {
+	data.Offset = offset
+	return data
+}
+
+func NewStreamFlowData(data []*format.FData) *StreamFlowData {
+	dfd := flow.NewDefaultFlowData(data)
+	return &StreamFlowData{DefaultFlowData: *dfd}
+}
+
+type SuperStreamFlowData struct {
+	flow.DefaultFlowData
+	SuperStream string
+	Partition   string
+	Offset      int64
+}
+
+func (data *SuperStreamFlowData) GetSuperStream() string {
+	return data.SuperStream
+}
+
+func (data *SuperStreamFlowData) GetPartition() string {
+	return data.Partition
+}
+
+func (data *SuperStreamFlowData) GetOffset() int64 {
+	return data.Offset
+}
+
+func (data *SuperStreamFlowData) WithSuperStream(superStream string) *SuperStreamFlowData {
+	data.SuperStream = superStream
+	return data
+}
+
+func (data *SuperStreamFlowData) WithPartition(partition string) *SuperStreamFlowData {
+	data.Partition = partition
+	return data
+}
+
+func (data *SuperStreamFlowData) WithOffset(offset int64) *SuperStreamFlowData {
+	data.Offset = offset
+	return data
+}
+
+func NewSuperStreamFlowData(data []*format.FData) *SuperStreamFlowData {
+	dfd := flow.NewDefaultFlowData(data)
+	return &SuperStreamFlowData{DefaultFlowData: *dfd}
+}
+
 type QueueFlowData struct {
 	flow.DefaultFlowData
 	DeliveryTag uint64
@@ -51,6 +107,21 @@ type QueueFlowData struct {
 
 func (data *QueueFlowData) GetQueue() string {
 	return data.Queue
+}
+
+func (data *QueueFlowData) WithDeliveryTag(deliveryTag uint64) *QueueFlowData {
+	data.DeliveryTag = deliveryTag
+	return data
+}
+
+func (data *QueueFlowData) WithQueue(queue string) *QueueFlowData {
+	data.Queue = queue
+	return data
+}
+
+func NewQueueFlowData(data []*format.FData) *QueueFlowData {
+	dfd := flow.NewDefaultFlowData(data)
+	return &QueueFlowData{DefaultFlowData: *dfd}
 }
 
 type TupleFlowData struct {
@@ -86,17 +157,15 @@ type Batch struct {
 	interval   time.Duration
 	listeners  []BatchListener
 
-	processHistory func(flow.FlowData)
-	Rows           int64
+	Rows int64
 }
 
 // NewBatch returns a Batch
-func NewBatch(batchSize int64, processHistory func(flow.FlowData), interval time.Duration) *Batch {
+func NewBatch(batchSize int64, interval time.Duration) *Batch {
 	batch := &Batch{
-		batchSize:      batchSize,
-		interval:       interval,
-		processHistory: processHistory,
-		wait:           make(chan BatchQuitReason),
+		batchSize: batchSize,
+		interval:  interval,
+		wait:      make(chan BatchQuitReason),
 	}
 	return batch
 }
@@ -178,10 +247,6 @@ func (batch *Batch) execute(batchCtx context.Context) (quitReason BatchQuitReaso
 		case <-batchCtx.Done():
 			return
 		case batch.downstream <- flowData:
-		}
-
-		if batch.processHistory != nil {
-			batch.processHistory(flowData)
 		}
 
 		for _, listener := range batch.listeners {

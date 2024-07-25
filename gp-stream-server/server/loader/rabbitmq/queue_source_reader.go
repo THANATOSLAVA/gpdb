@@ -131,22 +131,22 @@ func (reader *QueueSourceReader) run(ctx context.Context) {
 					return
 				} else {
 					// transformer.TransformStatusReject, just drop the message
-					reader.Debugf("rabbitmq transformer reject a message from queue:%s", reader.queue)
+					reader.Debugf("rabbitmq transformer rejects a message from queue:%s", reader.queue)
 					continue
 				}
 			}
 
-			var formatData *format.FData
-			formatData, err = reader.formatter.FormatData(pool, nil, data, metadata, nil, string(metadata))
-			if err != nil {
+			var (
+				formatter  = reader.formatter
+				formatData *format.FData
+			)
+			if formatData, err = formatter.FormatData(pool, nil, data, metadata, nil, string(metadata)); err != nil {
 				reader.Errorf("error format data for queue:%s,error:%v", reader.queue, err)
 				return
 			}
-			flowData := &common.QueueFlowData{
-				DefaultFlowData: flow.DefaultFlowData{Data: []*format.FData{formatData}},
-				DeliveryTag:     d.DeliveryTag,
-				Queue:           reader.queue,
-			}
+			flowData := common.NewQueueFlowData([]*format.FData{formatData}).
+				WithQueue(reader.queue).
+				WithDeliveryTag(d.DeliveryTag)
 			if r := reader.downstream.Put(ctx, flowData); r < 0 {
 				return
 			}
