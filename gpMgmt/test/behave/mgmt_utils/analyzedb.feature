@@ -133,6 +133,9 @@ Feature: Incrementally analyze the database
         When the user runs command "printf 'public.t1_ao' > config_file"
         And the user runs "analyzedb -l -d incr_analyze -f config_file"
         Then analyzedb should print "-public.t1_ao" to stdout
+        When the user runs command "printf '\npublic.t1_ao\n\npublic.t3_ao\n\n' > config_file"
+        And the user runs "analyzedb -l -d incr_analyze -f config_file"
+        Then output should contain both "-public.t1_ao" and "-public.t3_ao"
         When the user runs command "printf 'public.t1_ao -x y,z\npublic.t3_ao' > config_file"
         And the user runs "analyzedb -l -d incr_analyze -f config_file"
         Then output should contain both "-public.t1_ao\(x\)" and "-public.t3_ao"

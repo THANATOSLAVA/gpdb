@@ -597,6 +597,8 @@ class AnalyzeDb(Operation):
                 # XXX: The file format does not allow listing tables with spaces in the name,
                 # even when quoted
                 toks = line.strip().split()
+                if len(toks) == 0:  # empty line
+                    continue
                 orig_table = toks[0]
                 (schema, table) = canonical_tables[orig_table]
                 included_cols = self._get_include_or_exclude_cols(toks, '-i')
