@@ -25,8 +25,7 @@ ifeq "$(enable_debug_extensions)" "yes"
                gp_percentile_agg \
                gp_error_handling \
                gp_subtransaction_overflow \
-               gp_check_functions \
-               gp_count_cores
+               gp_check_functions
 else
 	recurse_targets = gp_sparse_vector \
                gp_distribution_policy \
@@ -38,8 +37,7 @@ else
                gp_percentile_agg \
                gp_error_handling \
                gp_subtransaction_overflow \
-               gp_check_functions \
-               gp_count_cores
+               gp_check_functions
 endif
 
 ifeq "$(with_zstd)" "yes"
@@ -47,6 +45,9 @@ ifeq "$(with_zstd)" "yes"
 endif
 ifeq "$(with_quicklz)" "yes"
 	recurse_targets += quicklz
+endif
+ifeq ($(shell uname -s), Linux)
+	recurse_targets += gp_count_cores
 endif
 $(call recurse,all install clean distclean, $(recurse_targets))
 
