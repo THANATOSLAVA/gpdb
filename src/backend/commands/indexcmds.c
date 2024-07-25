@@ -935,8 +935,18 @@ DefineIndex(Oid relationId,
 		 * GPDB: Upstream uses stmt->relation here to determine whether to continue
 		 * recusing in DefineIndex. However, GPDB always sets stmt->relation
 		 * because it needs to be dispatched to the QEs.
+		 *
+		 * GPDB: During binary upgrade schema restore, indexes on partition children
+		 * are created before the root index. When the root index is created, we recurse
+		 * to the partition children and adopt matching child partitions into the
+		 * index hierarchy. However, if we do not find a matching index on a
+		 * partition child, we do not create a new index. This allows for accurate
+		 * recreation of the partition index hierarchy from the old cluster.
+		 * Note that this does not apply to index-backed constraints, as those are
+		 * dropped on the old cluster prior to upgrade and recreated on the target
+		 * after upgrade is completed.
 		 */
-		if (interpretInhOption(stmt->relation->inhOpt) && (Gp_role == GP_ROLE_DISPATCH))
+		if (interpretInhOption(stmt->relation->inhOpt) && (Gp_role == GP_ROLE_DISPATCH || IsBinaryUpgrade))
 		{
 			List *my_part_oids = find_inheritance_children(RelationGetRelid(rel), NoLock);
 			TupleDesc	parentDesc;
@@ -1095,7 +1105,7 @@ DefineIndex(Oid relationId,
 				/*
 				 * If no matching index was found, create our own.
 				 */
-				if (!found)
+				if (!found && !IsBinaryUpgrade)
 				{
 					IndexStmt  *childStmt = copyObject(stmt);
 					bool		found_whole_row;
