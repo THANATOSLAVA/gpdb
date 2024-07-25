@@ -75,7 +75,7 @@ run_resgroup_test() {
         export PGPORT=5432
         export MASTER_DATA_DIRECTORY=/data/gpdata/coordinator/gpseg-1
         export LDFLAGS="-L\${GPHOME}/lib"
-        export CPPFLAGS="-I\${GPHOME}/include"
+        export CPPFLAGS="-I\${GPHOME}/include -std=c99"
 
         cd /home/gpadmin/gpdb_src
         ./configure --prefix=/usr/local/greenplum-db-devel \
