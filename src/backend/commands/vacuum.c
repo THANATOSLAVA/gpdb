@@ -1314,7 +1314,7 @@ get_rel_oids(Oid relid, VacuumStmt *vacstmt, int stmttype)
 
 			// skip mid-level partition tables if we have disabled collecting statistics for them
 			PartStatus ps = rel_part_status(candidateOid);
-			if (!optimizer_analyze_midlevel_partition && ps == PART_STATUS_INTERIOR)
+			if ((vacstmt->options & VACOPT_ANALYZE) && !optimizer_analyze_midlevel_partition && ps == PART_STATUS_INTERIOR)
 			{
 				continue;
 			}
