@@ -471,6 +471,57 @@ def impl(context, content, mode):
             context.mirror_new_location[content] = valid_config_new
             break
 
+@given("edit the input file to add mirror with contents {content_ids} to a new directory with mode {mode} on {host} host")
+def impl(context, content_ids, mode, host):
+    if content_ids == "None":
+        return
+    for content in [int(c) for c in content_ids.split(',')]:
+        if host == "invalid":
+            new_datadir = "/tmp/mirror{}".format(content)
+        else:
+            make_temp_dir_on_remote(context, host, '/tmp', mode)
+            new_datadir = context.temp_base_dir_remote
+        segments = GpArray.initFromCatalog(dbconn.DbURL()).getSegmentList()
+
+        for seg in segments:
+            if seg.primaryDB.getSegmentContentId() == content:
+                new_port = seg.primaryDB.getSegmentPort() + 100 * (content + 1)
+                if host == "invalid":
+                    valid_config_new = '{}|{}|{}|{}|{}'.format(seg.primaryDB.getSegmentContentId(), "invalid_host", host, new_port, new_datadir)
+                else:
+                    valid_config_new = '{}|{}|{}|{}|{}'.format(seg.primaryDB.getSegmentContentId(), host, host, new_port, new_datadir)
+                with open(context.mirror_context.input_file_path(), 'a') as fd:
+                    fd.write('{}\n'.format(valid_config_new))
+                context.data_dirs_created[host].append(new_datadir)
+                new_location = '{}|{}|{}'.format(host, new_port, new_datadir)
+                context.mirror_new_location[content] = new_location
+                break
+
+
+@given("edit the input file to add mirror with contents {content_ids} on {host} host with invalid number of parameters")
+def impl(context, content_ids, host):
+    if content_ids == "None":
+        return
+    for content in [int(c) for c in content_ids.split(',')]:
+        if host == "invalid":
+            new_datadir = "/tmp/mirror{}".format(content)
+        else:
+            make_temp_dir_on_remote(context, host, '/tmp')
+            new_datadir = context.temp_base_dir_remote
+        segments = GpArray.initFromCatalog(dbconn.DbURL()).getSegmentList()
+
+        for seg in segments:
+            if seg.primaryDB.getSegmentContentId() == content:
+                new_port = seg.primaryDB.getSegmentPort() + 100 * (content + 1)
+                valid_config_new = '{}|{}|{}|{}'.format(seg.primaryDB.getSegmentContentId(), host, host, new_datadir)
+                with open(context.mirror_context.input_file_path(), 'a') as fd:
+                    fd.write('{}\n'.format(valid_config_new))
+                context.data_dirs_created[host].append(new_datadir)
+                new_location = '{}|{}|{}'.format(host, new_port, new_datadir)
+                context.mirror_new_location[content] = new_location
+                break
+
+
 
 @given("edit the input file to {action} mirror with content {content} to a new directory with {hostname} field and mode {mode}")
 def impl(context, action, content, hostname, mode):

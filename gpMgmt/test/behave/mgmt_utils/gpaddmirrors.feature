@@ -515,3 +515,60 @@ Feature: Tests for gpaddmirrors
          When user stops all primary processes
           And user can start transactions
          Then the tablespace is valid
+
+    @concourse_cluster
+    Scenario: gpaddmirrors should fail when invalid hostname parameter is provided in config
+        Given a working directory of the test as '/tmp/gpaddmirrors'
+        And the database is not running
+        And a cluster is created with no mirrors on "cdw" and "sdw1, sdw2"
+        And all files in gpAdminLogs directory are deleted on all hosts in the cluster
+        And a gpaddmirrors directory under '/tmp' with mode '0700' is created
+        And a gpaddmirrors input file is created
+        And edit the input file to add mirror with contents 0,1,2,3 to a new directory with mode 0700 on invalid host
+        When the user runs gpaddmirrors with input file and additional args "-a"
+        Then gpaddmirrors should return a return code of 2
+        And gpaddmirrors should print "gpaddmirrors failed. \(Reason=\'Command \'\[\'ssh\', \'-n\', \'invalid_host\', \'echo \"START_CMD_OUTPUT\";/usr/local/greenplum-db-devel/libexec/ifaddrs --no-loopback\']\' returned non-zero exit status 255\'\)" to stdout
+        And user can start transactions
+        And verify the database has no mirrors
+        And check segment conf: postgresql.conf
+        And all files in gpAdminLogs directory are deleted
+        And the user runs "gpstop -aqM fast"
+
+    @concourse_cluster
+    Scenario: gpaddmirrors should create mirror when hostname parameter is provided in config
+        Given a working directory of the test as '/tmp/gpaddmirrors'
+        And the database is not running
+        And a cluster is created with no mirrors on "cdw" and "sdw1, sdw2"
+        And all files in gpAdminLogs directory are deleted on all hosts in the cluster
+        And a gpaddmirrors directory under '/tmp' with mode '0700' is created
+        And a gpaddmirrors input file is created
+        And edit the input file to add mirror with contents 0,1,2,3 to a new directory with mode 0700 on sdw3 host
+        When the user runs gpaddmirrors with input file and additional args "-a"
+        Then gpaddmirrors should return a return code of 0
+        And user can start transactions
+        And verify the database has 4 mirrors
+        And all the segments are running
+        And the segments are synchronized
+        And check segment conf: postgresql.conf
+        And all files in gpAdminLogs directory are deleted
+        And the user runs "gpstop -aqM fast"
+
+    @concourse_cluster
+    Scenario: gpaddmirrors should fail when enough parameters are not provided in config
+        Given a working directory of the test as '/tmp/gpaddmirrors'
+        And the database is not running
+        And a cluster is created with no mirrors on "cdw" and "sdw1, sdw2"
+        And all files in gpAdminLogs directory are deleted on all hosts in the cluster
+        And a gpaddmirrors directory under '/tmp' with mode '0700' is created
+        And a gpaddmirrors input file is created
+        And edit the input file to add mirror with contents 0,1,2,3 on sdw3 host with invalid number of parameters
+        When the user runs gpaddmirrors with input file and additional args "-a"
+        Then gpaddmirrors should return a return code of 2
+        And gpaddmirrors should print "gpaddmirrors error: Invalid port on line 1" to stdout
+        And user can start transactions
+        And verify the database has no mirrors
+        And all the segments are running
+        And check segment conf: postgresql.conf
+        And all files in gpAdminLogs directory are deleted
+        And the user runs "gpstop -aqM fast"
+

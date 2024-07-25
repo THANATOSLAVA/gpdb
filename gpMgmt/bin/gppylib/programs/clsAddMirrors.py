@@ -270,16 +270,21 @@ class GpAddMirrorsProgram:
 
     def _getParsedRow(self, filename, lineno, line):
         parts = line.split('|')
-        if len(parts) != 4:
-            msg = "line %d of file %s: expected 4 parts, obtained %d" % (lineno, filename, len(parts))
+        if len(parts) != 4 and len(parts) != 5:
+            msg = "line %d of file %s: expected 4 or 5 parts, obtained %d" % (lineno, filename, len(parts))
             raise ExceptionNoStackTraceNeeded(msg)
-        content, address, port, datadir = parts
-        check_values(lineno, address=address, port=port, datadir=datadir, content=content)
+        content, hostname, address, port, datadir = None, None, None, None, None
+        if len(parts) == 5:
+            content, hostname, address, port, datadir = parts
+        else:
+            content, address, port, datadir = parts
+        check_values(lineno, address=address, port=port, datadir=datadir, content=content, hostname=hostname)
         return {
             'address': address,
             'port': port,
             'dataDirectory': datadir,
             'contentId': content,
+            'hostname': hostname,
             'lineno': lineno
         }
 
@@ -305,8 +310,10 @@ class GpAddMirrorsProgram:
             contentId = int(row['contentId'])
             address = row['address']
             dataDir = normalizeAndValidateInputPath(row['dataDirectory'], "in config file", row['lineno'])
-            # FIXME: hostname probably should not be address, but to do so, "hostname" should be added to gpaddmirrors config file
-            hostName = address
+            hostName = row['hostname']
+            if hostName is None:
+                # hostname will be populated same as address if hostname is not provided in config file
+                hostName = address
 
             primary = segsByContentId[contentId]
             if primary is None:
