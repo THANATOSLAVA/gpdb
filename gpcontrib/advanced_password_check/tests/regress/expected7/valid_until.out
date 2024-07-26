@@ -66,7 +66,7 @@ DROP ROLE IF EXISTS dev_user1;
 CREATE ROLE dev_user1 WITH LOGIN PASSWORD 'a' VALID UNTIL 'infinity';
 -- (3) 'valid until' is within the required range. expect to succeed with a warning message
 SELECT create_valid_until('dev_user', 190);
-WARNING:  The role expiration time is earlier than the password expiration time, please check whether this extension is required?
+WARNING:  The role expiration time is earlier than the password expiration time, please check if you need this extension
  create_valid_until 
 --------------------
  
@@ -138,7 +138,7 @@ SELECT alter_valid_until('dev_user', 199, 'a');
 ALTER ROLE dev_user WITH PASSWORD 'a' VALID UNTIL 'infinity';
 -- (3) 'valid until' is within the required range. expect to succeed with a warning message
 SELECT alter_valid_until('dev_user', 190, 'a');
-WARNING:  The role expiration time is earlier than the password expiration time, please check whether this extension is required?
+WARNING:  The role expiration time is earlier than the password expiration time, please check if you need this extension
  alter_valid_until 
 -------------------
  
@@ -147,7 +147,7 @@ WARNING:  The role expiration time is earlier than the password expiration time,
 -- (4) without 'valid until'. expect to succeed
 -- If user changes his password,  the 'valid until' will be changed automatically
 ALTER ROLE dev_user WITH PASSWORD 'bbb';
-WARNING:  The role expiration time is earlier than the password expiration time, please check whether this extension is required?
+WARNING:  The role expiration time is earlier than the password expiration time, please check if you need this extension
 -- (5) Only change 'valid until'. Hook will not be run. expect to succeed
 -- NOTE: Normal user does not have permission to change his 'valid until'
 SELECT alter_valid_until('dev_user', 190, '');

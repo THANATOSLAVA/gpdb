@@ -245,18 +245,24 @@ sub drop_role {
 }
 
 sub test_sql_stmt {
-    my $node          = shift;
-    my $sql           = shift;
-    my $expected_res  = shift;
-    my $msg           = shift;
-    my $status_string = 'failed';
+    my ( $node, $sql, $expected_res, $msg, %params ) = @_;
 
-    $status_string = 'success' if ( $expected_res eq 0 );
+    my $stdout_pattern = $params{stdout};
+    my $stderr_pattern = $params{stderr};
 
     local $Test::Builder::Level = $Test::Builder::Level + 1;
 
-    my $res = $node->psql( 'postgres', $sql );
+    my ($res, $stdout_, $stderr_) = $node->psql( 'postgres', $sql );
     is( $res, $expected_res, $msg );
+
+    if (defined $stdout_pattern) {
+        like( $stdout_, qr/$stdout_pattern/, $msg );
+    }
+
+    if (defined $stderr_pattern) {
+        like( $stderr_, qr/$stderr_pattern/, $msg );
+    }
+
     return;
 }
 
@@ -276,10 +282,6 @@ sub test_create_role {
         $sql = "create role $name";
     }
 
-    my $status_string = 'failed';
-
-    $status_string = 'success' if ( $expected_res eq 0 );
-
     local $Test::Builder::Level = $Test::Builder::Level + 1;
 
     my $res = $node->psql( 'postgres', $sql );
@@ -293,10 +295,7 @@ sub test_drop_role {
     my $msg  = shift;
 
     my $expected_res  = 0;
-    my $status_string = 'failed';
     my $sql           = drop_role($name);
-
-    $status_string = 'success' if ( $expected_res eq 0 );
 
     local $Test::Builder::Level = $Test::Builder::Level + 1;
 
@@ -313,9 +312,6 @@ sub test_alter_role {
     my $msg          = shift;
 
     my $sql           = "alter role $name with password '$pass'";
-    my $status_string = 'failed';
-
-    $status_string = 'success' if ( $expected_res eq 0 );
 
     local $Test::Builder::Level = $Test::Builder::Level + 1;
 

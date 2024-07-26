@@ -70,7 +70,7 @@ CREATE ROLE dev_user1 WITH LOGIN PASSWORD 'a' VALID UNTIL 'infinity';
 NOTICE:  resource queue required -- using default resource queue "pg_default"
 -- (3) 'valid until' is within the required range. expect to succeed with a warning message
 SELECT create_valid_until('dev_user', 190);
-WARNING:  The role expiration time is earlier than the password expiration time, please check whether this extension is required?
+WARNING:  The role expiration time is earlier than the password expiration time, please check if you need this extension
 CONTEXT:  SQL statement "CREATE ROLE dev_user WITH login password 'a' valid until 'Thu Jan 30 02:43:21.28122 2025'"
 PL/pgSQL function create_valid_until(text,integer) line 5 at EXECUTE statement
 NOTICE:  resource queue required -- using default resource queue "pg_default"
@@ -147,7 +147,7 @@ SELECT alter_valid_until('dev_user', 199, 'a');
 ALTER ROLE dev_user WITH PASSWORD 'a' VALID UNTIL 'infinity';
 -- (3) 'valid until' is within the required range. expect to succeed with a warning message
 SELECT alter_valid_until('dev_user', 190, 'a');
-WARNING:  The role expiration time is earlier than the password expiration time, please check whether this extension is required?
+WARNING:  The role expiration time is earlier than the password expiration time, please check if you need this extension
 CONTEXT:  SQL statement "ALTER ROLE dev_user WITH PASSWORD 'a' VALID UNTIL 'Thu Jan 30 02:43:21.344317 2025'"
 PL/pgSQL function alter_valid_until(text,integer,text) line 11 at EXECUTE statement
  alter_valid_until 
@@ -158,7 +158,7 @@ PL/pgSQL function alter_valid_until(text,integer,text) line 11 at EXECUTE statem
 -- (4) without 'valid until'. expect to succeed
 -- If user changes his password,  the 'valid until' will be changed automatically
 ALTER ROLE dev_user WITH PASSWORD 'bbb';
-WARNING:  The role expiration time is earlier than the password expiration time, please check whether this extension is required?
+WARNING:  The role expiration time is earlier than the password expiration time, please check if you need this extension
 -- (5) Only change 'valid until'. Hook will not be run. expect to succeed
 -- NOTE: Normal user does not have permission to change his 'valid until'
 SELECT alter_valid_until('dev_user', 190, '');

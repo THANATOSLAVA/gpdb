@@ -299,6 +299,8 @@ PG_FUNCTION_INFO_V1(unblock_account);
 
 PG_FUNCTION_INFO_V1(status);
 
+PG_FUNCTION_INFO_V1(role_password_status);
+
 /*
  * check_password
  *
@@ -890,6 +892,58 @@ check_password_expiration_json(Oid roleid, password_check_err *err)
 	return ret;
 }
 
+/*
+ * Get the created_time and expire_time for a role and save it to tupstore
+ */
+static void
+get_password_expiration_tuplestore(Oid roleid, Tuplestorestate *tupstore, TupleDesc *tupdesc, password_check_err *err)
+{
+	yyjson_doc *doc;
+	yyjson_val *top_root;
+	yyjson_val *role_obj;
+	char        roleid_str[OID_LENGTH];
+	Datum       values[3];
+	bool        nulls[3] = {false};
+
+	/* Get rolvaliduntil from pg_authid for role */
+	HeapTuple roleTup = SearchSysCache1(AUTHOID, ObjectIdGetDatum(roleid));
+	Datum     auth_valid_until_datum;
+	bool      auth_valid_until_null;
+
+	auth_valid_until_datum = SysCacheGetAttr(AUTHNAME, roleTup, Anum_pg_authid_rolvaliduntil, &auth_valid_until_null);
+	if (!auth_valid_until_null)
+	{
+		values[2] = auth_valid_until_datum;
+	}
+	else
+	{
+		nulls[2] = true;
+	}
+	ReleaseSysCache(roleTup);
+
+	/* Get created_at and expired_at from password_expiration_file */
+	doc = open_expiration_file(err);
+	if (err->code) return;
+
+	top_root = yyjson_doc_get_root(doc);
+
+	pg_ltoa(roleid, roleid_str);
+	role_obj = yyjson_obj_get(top_root, roleid_str);
+
+	if (role_obj)
+	{
+		TimestampTz created_at = yyjson_get_uint(yyjson_obj_get(role_obj, "created_at"));
+		TimestampTz expired_at = yyjson_get_uint(yyjson_obj_get(role_obj, "expired_at"));
+
+		values[0] = TimestampTzGetDatum(created_at);
+		values[1] = TimestampTzGetDatum(expired_at);
+
+		tuplestore_putvalues(tupstore, *tupdesc, values, nulls);
+	}
+
+	yyjson_doc_free(doc);
+}
+
 static void
 validate_valid_until(Datum validuntil_time, bool validuntil_null)
 {
@@ -911,7 +965,7 @@ validate_valid_until(Datum validuntil_time, bool validuntil_null)
 		if (secs < (int64)password_max_age * SECS_PER_DAY)
 		{
 			ereport(WARNING, (errmsg("The role expiration time is earlier than the password expiration time, please "
-			                         "check whether this extension is required?")));
+			                         "check if you need this extension")));
 		}
 	}
 }
@@ -2418,6 +2472,77 @@ unblock_account(PG_FUNCTION_ARGS)
 	}
 
 	LWLockRelease(login_block_lock);
+	_apc_free_text1(username);
+
+	PG_RETURN_VOID();
+}
+
+/*
+ * Show password create_time and expire_time for a user
+ *
+ * Required locks: password_expiration_lock
+ */
+Datum
+role_password_status(PG_FUNCTION_ARGS)
+{
+	const char      *username = NULL;
+	ReturnSetInfo   *rsinfo   = (ReturnSetInfo *)fcinfo->resultinfo;
+	TupleDesc        tupdesc;
+	Tuplestorestate *tupstore;
+	MemoryContext    per_query_ctx;
+	MemoryContext    oldcontext;
+	Oid              roleid = InvalidOid;
+
+	username        = text_to_cstring(PG_GETARG_TEXT_PP(0));
+	roleid          = get_role_oid(username, false);
+	Oid current_uid = GetUserId();
+
+	// superuser can show password status for any user. Non-superuser can only show its own password status
+	if (current_uid != roleid)
+	{
+		if (!superuser())
+		{
+			_apc_free_text1(username);
+			ereport(ERROR, (errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
+			                errmsg("Must be superuser to show other's password status")));
+		}
+	}
+
+	/* check to see if caller supports us returning a tuplestore */
+	if (rsinfo == NULL || !IsA(rsinfo, ReturnSetInfo))
+		ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+		                errmsg("role_password_status function called in context that cannot accept a set")));
+	if (!(rsinfo->allowedModes & SFRM_Materialize))
+		ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED), errmsg("materialize mode required, but it is not "
+		                                                               "allowed in this context")));
+
+	per_query_ctx = rsinfo->econtext->ecxt_per_query_memory;
+	oldcontext    = MemoryContextSwitchTo(per_query_ctx);
+
+	/* Build tuple descriptor */
+	if (get_call_result_type(fcinfo, NULL, &tupdesc) != TYPEFUNC_COMPOSITE)
+		elog(ERROR, "return type must be a row type");
+
+	tupstore           = tuplestore_begin_heap(true, false, work_mem);
+	rsinfo->returnMode = SFRM_Materialize;
+	rsinfo->setResult  = tupstore;
+	rsinfo->setDesc    = tupdesc;
+	MemoryContextSwitchTo(oldcontext);
+
+	LWLockAcquire(password_expiration_lock, LW_EXCLUSIVE);
+
+	password_check_err err = {0, NULL};
+	get_password_expiration_tuplestore(roleid, tupstore, &tupdesc, &err);
+
+	if (err.code)
+	{
+		LWLockRelease(password_expiration_lock);
+		_apc_free_text1(username);
+		ereport(ERROR,
+		        (errcode(ERRCODE_INTERNAL_ERROR), errmsg(file_err_msg, password_expiration_file, err.code, err.msg)));
+	}
+
+	LWLockRelease(password_expiration_lock);
 	_apc_free_text1(username);
 
 	PG_RETURN_VOID();
