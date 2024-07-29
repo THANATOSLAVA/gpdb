@@ -3491,18 +3491,16 @@ def impl(context):
             raise Exception("table %s has not finished expanding" % row[0])
 
 
-@then('table "{table_name}" {expansion_state} be marked as expanded')
-def impl(context, table_name, expansion_state):
+@then('verify that table "{fqn}" should be marked as "{state}"')
+def impl(context, fqn, state):
     dbname = 'postgres'
     conn = dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False)
     try:
-        query = """select status from gpexpand.status_detail where fq_name='public.{0}'""".format(table_name)
+        query = """select status from gpexpand.status_detail where fq_name='{0}'""".format(fqn)
         result = dbconn.execSQLForSingletonRow(conn, query)[0]
 
-        if result == 'NOT STARTED' and expansion_state == "should":
-            raise Exception("table {0} is not marked as expanded".format(table_name))
-        if result == "COMPLETED" and expansion_state == "should not":
-            raise Exception("table {0} is marked as expanded".format(table_name))
+        if result != state:
+            raise Exception("table {0} is not in desired state, it is: {1}".format(fqn, result))
     finally:
         conn.close()
 

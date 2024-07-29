@@ -285,6 +285,7 @@ undone_status = "NOT STARTED"
 start_status = "IN PROGRESS"
 done_status = "COMPLETED"
 does_not_exist_status = 'NO LONGER EXISTS'
+failed_status = "FAILED"
 
 create_schema_sql = "CREATE SCHEMA gpexpand"
 drop_schema_sql = "DROP SCHEMA IF EXISTS gpexpand CASCADE"
@@ -311,15 +312,17 @@ progress_view_simple_sql = """CREATE VIEW gpexpand.expansion_progress AS
 SELECT
     CASE status
         WHEN '%s' THEN 'Tables Expanded'
+        WHEN '%s' THEN 'Tables Failed'
         WHEN '%s' THEN 'Tables Left'
     END AS Name,
     count(*)::text AS Value
-FROM gpexpand.status_detail GROUP BY status""" % (done_status, undone_status)
+FROM gpexpand.status_detail GROUP BY status""" % (done_status, failed_status, undone_status)
 
 progress_view_sql = """CREATE VIEW gpexpand.expansion_progress AS
 SELECT
     CASE status
         WHEN '%s' THEN 'Tables Expanded'
+        WHEN '%s' THEN 'Tables Failed'
         WHEN '%s' THEN 'Tables Left'
         WHEN '%s' THEN 'Tables In Progress'
     END AS Name,
@@ -331,6 +334,7 @@ UNION
 SELECT
     CASE status
         WHEN '%s' THEN 'Bytes Done'
+        WHEN '%s' THEN 'Bytes Failed'
         WHEN '%s' THEN 'Bytes Left'
         WHEN '%s' THEN 'Bytes In Progress'
     END AS Name,
@@ -360,8 +364,8 @@ expansion_started > (SELECT updated FROM gpexpand.status WHERE status = '%s' ORD
 updated DESC LIMIT 1)))::text || ' seconds' as interval)::text AS Value
 FROM gpexpand.status_detail
 WHERE status = '%s'
-  OR status = '%s'""" % (done_status, undone_status, start_status,
-                         done_status, undone_status, start_status,
+  OR status = '%s'""" % (done_status, failed_status, undone_status, start_status,
+                         done_status, failed_status, undone_status, start_status,
                          done_status,
                          'EXPANSION STARTED',
                          done_status,
@@ -1828,19 +1832,19 @@ class gpexpand:
         # setup a threadpool
         self.queue = WorkerPool(numWorkers=self.numworkers)
 
-        # go through and reset any "IN PROGRESS" tables
         self.conn = dbconn.connect(self.dburl, encoding='UTF8')
         sql = "INSERT INTO gpexpand.status VALUES ( 'EXPANSION STARTED', '%s' ) " % (
             expansionStart)
         dbconn.execSQL(self.conn, sql)
         self.conn.commit()
 
-        sql = """UPDATE gpexpand.status_detail set status = '%s' WHERE status = '%s' """ % (undone_status, start_status)
+        # go through and reset any "IN PROGRESS / FAILED" tables
+        sql = """UPDATE gpexpand.status_detail set status = '%s' WHERE status IN ('%s', '%s')  """% (undone_status, start_status, failed_status)
         dbconn.execSQL(self.conn, sql)
         self.conn.commit()
 
         # read schema and queue up commands
-        sql = "SELECT * FROM gpexpand.status_detail WHERE status = 'NOT STARTED' ORDER BY rank"
+        sql = "SELECT * FROM gpexpand.status_detail WHERE status = '%s' ORDER BY rank" % (undone_status)
         cursor = dbconn.execSQL(self.conn, sql)
 
         for row in cursor:
@@ -2143,14 +2147,16 @@ class ExpandTable():
         dbconn.execSQL(status_conn, sql)
         status_conn.commit()
 
-    def reset_started(self, status_conn):
+    # We encountered an error while expanding this table, or we were interrupted.
+    # So, mark the table as failed.
+    def mark_failed(self, status_conn):
         sql = """UPDATE gpexpand.status_detail
                  SET status = '%s', expansion_started=NULL, expansion_finished=NULL
                  WHERE dbname = '%s'
-                 AND table_oid = %s """ % (undone_status,
+                 AND table_oid = %s """ % (failed_status,
                                            self.dbname.replace("'", "''"), self.table_oid)
 
-        logger.debug('Resetting detailed_status: %s' % sql.decode('utf-8'))
+        logger.debug(sql.decode('utf-8'))
         dbconn.execSQL(status_conn, sql)
         status_conn.commit()
 
@@ -2360,10 +2366,10 @@ class ExpandCommand(SQLCommand):
             logger.info(
                 "Finished expanding %s.%s" % (self.table.dbname.decode('utf-8'), self.table.fq_name.decode('utf-8')))
             self.table.mark_finished(status_conn, start_time, end_time)
-        elif not self.options.simple_progress:
-            logger.info("Resetting status_detail for %s.%s" % (
+        else:
+            logger.info("Marking table %s.%s as failed in status_detail" % (
                 self.table.dbname.decode('utf-8'), self.table.fq_name.decode('utf-8')))
-            self.table.reset_started(status_conn)
+            self.table.mark_failed(status_conn)
 
         # disconnect
         status_conn.close()

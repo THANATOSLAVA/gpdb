@@ -752,10 +752,14 @@ Feature: expand the cluster by adding more segments
         When the user runs gpexpand to redistribute without ret code check
         Then gpexpand should print "[ERROR]:-Table gptest.public.test_broken failed to expand: error 'ERROR:  relation not found" escaped to stdout
         And gpexpand should print "[INFO]:-Table gptest.public.test_already_expanded has already been expanded, marking as done" escaped to stdout
-        And table "test_good_1" should be marked as expanded
-        And table "test_good_2" should be marked as expanded
-        And table "test_already_expanded" should be marked as expanded
-        And table "test_broken" should not be marked as expanded
+        And verify that table "public.test_good_1" should be marked as "COMPLETED"
+        And verify that table "public.test_good_2" should be marked as "COMPLETED"
+        And verify that table "public.test_already_expanded" should be marked as "COMPLETED"
+        And verify that table "public.test_broken" should be marked as "FAILED"
+        # if we retry redistribution now, failed tables should be retried.
+        When the user runs gpexpand to redistribute without ret code check
+        Then gpexpand should print "[ERROR]:-Table gptest.public.test_broken failed to expand: error 'ERROR:  relation not found" escaped to stdout
+        And verify that table "public.test_broken" should be marked as "FAILED"
 
     @gpexpand_no_mirrors
     @gpexpand_segment
