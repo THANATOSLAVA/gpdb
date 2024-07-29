@@ -731,7 +731,7 @@ Feature: expand the cluster by adding more segments
 
     @gpexpand_no_mirrors
     @gpexpand_segment
-    Scenario: gpexpand should skip already expanded tables when redistributing and flag tables having errors
+    Scenario: gpexpand should skip already expanded and dropped tables when redistributing and flag tables having errors
         Given the database is not running
         And a working directory of the test as '/data/gpdata/gpexpand'
         And a temporary directory under "/data/gpdata/gpexpand/expandedData" to expand into
@@ -740,6 +740,7 @@ Feature: expand the cluster by adding more segments
         And the user runs psql with "-c 'CREATE TABLE test_good_1(a int)'" against database "gptest"
         And the user runs psql with "-c 'CREATE TABLE test_already_expanded(a int)'" against database "gptest"
         And the user runs psql with "-c 'CREATE TABLE test_broken(a int)'" against database "gptest"
+        And the user runs psql with "-c 'CREATE TABLE test_drop(a int)'" against database "gptest"
         And the user runs psql with "-c 'CREATE TABLE test_good_2(a int)'" against database "gptest"
         And the user runs sql "DROP TABLE test_broken" in "gptest" on primary segment with content 0
         And there are no gpexpand_inputfiles
@@ -749,12 +750,15 @@ Feature: expand the cluster by adding more segments
         When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent"
         Then verify that the cluster has 2 new segments
         And the user runs psql with "-c 'ALTER TABLE test_already_expanded expand table'" against database "gptest"
+        And the user runs psql with "-c 'DROP TABLE test_drop'" against database "gptest"
         When the user runs gpexpand to redistribute without ret code check
         Then gpexpand should print "[ERROR]:-Table gptest.public.test_broken failed to expand: error 'ERROR:  relation not found" escaped to stdout
         And gpexpand should print "[INFO]:-Table gptest.public.test_already_expanded has already been expanded, marking as done" escaped to stdout
+        And gpexpand should print "[INFO]:-public.test_drop no longer exists in database gptest" escaped to stdout
         And verify that table "public.test_good_1" should be marked as "COMPLETED"
         And verify that table "public.test_good_2" should be marked as "COMPLETED"
         And verify that table "public.test_already_expanded" should be marked as "COMPLETED"
+        And verify that table "public.test_drop" should be marked as "NO LONGER EXISTS"
         And verify that table "public.test_broken" should be marked as "FAILED"
         # if we retry redistribution now, failed tables should be retried.
         When the user runs gpexpand to redistribute without ret code check
