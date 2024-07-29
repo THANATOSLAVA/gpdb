@@ -2577,8 +2577,8 @@ jobs:
       PLATFORM: [[ rpm_platform ]]
       GPDB_NAME: greenplum-db-6
       GPDB_RELEASE: 1
-      GPDB_LICENSE: Pivotal Software EULA
-      GPDB_URL: https://github.com/greenplum-db/gpdb
+      GPDB_LICENSE: Broadcom Software EULA
+      GPDB_URL: https://support.broadcom.com/
       GPDB_OSS: false
   - task: rename_rc_artifacts
     image: gpdb6-[[ os_type ]]-build
