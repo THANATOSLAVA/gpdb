@@ -2325,6 +2325,36 @@ For information about GPORCA, see [About GPORCA](../../admin_guide/query/topics/
 |-----------|-------|-------------------|
 |Boolean|true|master, session, reload|
 
+
+## <a id="optimizer_enable_hashjoin"></a>optimizer\_enable\_hashjoin
+
+When GPORCA is enabled \(the default\) and this parameter is `true` \(the default\), GPORCA can generate all hash join plan types except for full hash join. Those may include inner, left, right, left semi, and left anti semi hash joins. This provides a query execution performance improvement, particularly when the table is large and is not indexed.
+
+When deactivated \(`false`\), GPORCA does not generate hash join plan types.
+
+The parameter can be set for a database system, an individual database, or a session or query.
+
+For information about GPORCA, see [About GPORCA](../../admin_guide/query/topics/query-piv-optimizer.html) in the *Greenplum Database Administrator Guide*.
+
+|Value Range|Default|Set Classifications|
+|-----------|-------|-------------------|
+|Boolean|true|master, session, reload|
+
+## <a id="optimizer_enable_fullhashjoin"></a>optimizer\_enable\_fullhashjoin
+
+When GPORCA is enabled \(the default\) and this parameter is `false` \(the default\), GPORCA cannot generate the full hash join plan type.
+
+When activated \(`true`\), GPORCA generates the full hash join plan type. This provides a query execution performance improvement, particularly when the table is large and is not sorted.
+
+The parameter can be set for a database system, an individual database, or a session or query.
+
+For information about GPORCA, see [About GPORCA](../../admin_guide/query/topics/query-piv-optimizer.html) in the *Greenplum Database Administrator Guide*.
+
+|Value Range| Default |Set Classifications|
+|-----------|---------|-------------------|
+|Boolean|false|master, session, reload|
+
+
 ## <a id="optimizer_enable_indexonlyscan"></a>optimizer\_enable\_indexonlyscan 
 
 When GPORCA is enabled \(the default\) and this parameter is `true` \(the default\), GPORCA can generate index-only scan plan types for B-tree indexes. GPORCA accesses the index values only, not the data blocks of the relation. This provides a query execution performance improvement, particularly when the table has been vacuumed, has wide columns, and GPORCA does not need to fetch any data blocks \(for example, they are visible\).
