@@ -731,7 +731,7 @@ Feature: expand the cluster by adding more segments
 
     @gpexpand_no_mirrors
     @gpexpand_segment
-    Scenario: gpexpand should skip already expanded/broken tables when redistributing
+    Scenario: gpexpand should skip already expanded tables when redistributing and flag tables having errors
         Given the database is not running
         And a working directory of the test as '/data/gpdata/gpexpand'
         And a temporary directory under "/data/gpdata/gpexpand/expandedData" to expand into
@@ -749,9 +749,9 @@ Feature: expand the cluster by adding more segments
         When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent"
         Then verify that the cluster has 2 new segments
         And the user runs psql with "-c 'ALTER TABLE test_already_expanded expand table'" against database "gptest"
-        When the user runs gpexpand to redistribute
-        Then gpexpand should print "[WARNING]:-Encountered unexpected issue when expanding table gptest.public.test_broken, skipping" escaped to stdout
-        And gpexpand should print "[INFO]:-Table gptest.public.test_already_expanded seems to be already expanded, marking as done" escaped to stdout
+        When the user runs gpexpand to redistribute without ret code check
+        Then gpexpand should print "[ERROR]:-Table gptest.public.test_broken failed to expand: error 'ERROR:  relation not found" escaped to stdout
+        And gpexpand should print "[INFO]:-Table gptest.public.test_already_expanded has already been expanded, marking as done" escaped to stdout
         And table "test_good_1" should be marked as expanded
         And table "test_good_2" should be marked as expanded
         And table "test_already_expanded" should be marked as expanded

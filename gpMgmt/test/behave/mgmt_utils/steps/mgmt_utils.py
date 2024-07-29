@@ -3166,7 +3166,11 @@ def impl(context):
 def impl(context):
     _gpexpand_redistribute(context)
 
-def _gpexpand_redistribute(context, duration=False, endtime=False):
+@when('the user runs gpexpand to redistribute without ret code check')
+def impl(context):
+    _gpexpand_redistribute(context, raiseEx=False)
+
+def _gpexpand_redistribute(context, duration=False, endtime=False, raiseEx=True):
     gpexpand = Gpexpand(context, working_directory=context.working_directory)
     context.command = gpexpand
     ret_code, std_err, std_out = gpexpand.redistribute(duration, endtime)
@@ -3175,9 +3179,9 @@ def _gpexpand_redistribute(context, duration=False, endtime=False):
         if ret_code != 0:
             # gpexpand exited on time, it's expected
             return
-        else:
+        elif raiseEx:
             raise Exception("gpexpand didn't stop at duration / endtime.\nstderr=%s\nstdout=%s" % (std_err, std_out))
-    if ret_code != 0:
+    if ret_code != 0 and raiseEx:
         raise Exception("gpexpand exited with return code: %d.\nstderr=%s\nstdout=%s" % (ret_code, std_err, std_out))
 
 @given('expanded preferred primary on segment "{segment_id}" has failed')
