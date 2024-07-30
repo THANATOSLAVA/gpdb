@@ -75,7 +75,7 @@ func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 		})
 	case *shared.AvroSourceDataFormat:
 		if s.SchemaURL != "" {
-			format = NewConfluentAvroFormat(
+			format, err = NewConfluentAvroFormat(
 				&ConfluentAvroFormatOpts{
 					SchemaURL:              s.SchemaURL,
 					BytesToBase64:          s.BytesToBase64,
@@ -84,6 +84,9 @@ func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 					SchemaCertOnGpdb:       s.SchemaCertOnGpdb,
 					SchemaKeyOnGpdb:        s.SchemaKeyOnGpdb,
 					SchemaMinTlsVersion:    s.SchemaMinTlsVersion})
+			if err != nil {
+				return
+			}
 		} else {
 			format = NewAvroFormat(s.BytesToBase64, s.SchemaPathOnGpdb, s.IgnoreDeserializeError)
 		}

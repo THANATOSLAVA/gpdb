@@ -8,6 +8,10 @@
 
 #include "gpfmt_multi_container.h"
 
+#include <openssl/evp.h>
+#include <openssl/aes.h>
+#include "storage/fd.h"
+
 Datum confluent_avro_import(PG_FUNCTION_ARGS);
 
 typedef struct {
@@ -32,6 +36,162 @@ static void
 init_serdes(const char *schema_registry_url, const format_confluent_avro_params *params);
 static void
 parse_params(formatter_context *context, format_confluent_avro_params *params);
+
+#define MAXBLOCKSIZE_PKCS7 128
+#define MAX_URL_SIZE 2048
+#define AES_BLOCK_SIZE 16
+#define MAX_SALT_KEY_SIZE 1024
+
+int pkcs7_unpad(char *buff, size_t blocksize, size_t buff_size) {
+    if (buff_size < blocksize || (buff == NULL) || (blocksize > MAXBLOCKSIZE_PKCS7)) {
+        elog(WARNING, "invalid unpad arg!\n");
+        return -1;
+    }
+
+    char pad = buff[buff_size-1];
+    for (int i = 0; i < pad && i < buff_size; i++) 
+        buff[buff_size - 1 -i] = 0x0;
+
+    return pad;
+}
+
+int aes_init(unsigned char *key_data, int key_data_len, unsigned char *salt, EVP_CIPHER_CTX *d_ctx)
+{
+    int i, nrounds = 15432;
+    unsigned char key[32];
+    i = PKCS5_PBKDF2_HMAC(key_data, key_data_len, salt, strlen(salt), nrounds, EVP_sha256(), sizeof(key), key);
+    if (i != 1) {
+        elog(ERROR, "PKCS5_PBKDF2_HMAC failed, ret  = %d\n", i);
+        return -1;
+    }
+
+    unsigned char iv[AES_BLOCK_SIZE] = {'g', 'p', 's', 'c', 'h', 'e', 'm', 'a', 'r', 'e', 'g', 'i', 's', 't', 'r', 'y'};
+    EVP_CIPHER_CTX_init(d_ctx);
+    EVP_DecryptInit_ex(d_ctx, EVP_aes_256_cbc(), NULL, key, iv);
+    return 0;
+}
+
+/*
+ * Decrypt *len bytes of ciphertext
+ */
+unsigned char *aes_decrypt(EVP_CIPHER_CTX *e, unsigned char *ciphertext, int *len)
+{
+    int p_len = *len, f_len = 0;
+    unsigned char *plaintext = malloc(p_len);
+
+    EVP_DecryptInit_ex(e, NULL, NULL, NULL, NULL);
+    EVP_DecryptUpdate(e, plaintext, &p_len, ciphertext, *len);
+    EVP_DecryptFinal_ex(e, plaintext+p_len, &f_len);
+
+    pkcs7_unpad(plaintext, AES_BLOCK_SIZE, *len);
+    *len = p_len + f_len;
+    return plaintext;
+}
+
+char* unshadow(char* ciphertext_base64)
+{
+    EVP_CIPHER_CTX* de = EVP_CIPHER_CTX_new();
+
+    unsigned char salt[] = {'g', 'p', 's', 'c', 'h', 'e', 'm', 'a', 'r', 'e', 'g', 'i', 's', 't', 'r', 'y', 0};
+    unsigned char key_data[MAX_SALT_KEY_SIZE] = {0};
+    int key_data_len, i;
+
+    char *home_dir = getenv("HOME");
+    if (home_dir == NULL) {
+       elog(WARNING, "Can not read the env value HOME");
+    }
+    char file_path[256];
+    snprintf(file_path, sizeof(file_path), "%s/.gpss_schema_registry_passwd", home_dir);
+    
+    FILE *fp = AllocateFile(file_path, "r");
+    if (fp == NULL) {
+        elog(INFO, "Using the default AES password for avro schema registry");
+        snprintf(key_data, MAX_SALT_KEY_SIZE, "gpsskafkaschemaregistry");
+    } else {
+        elog(INFO, "Load the AES password from ~/.gpss_schema_registry_passwd for avro schema registry.");
+        fgets(key_data, MAX_SALT_KEY_SIZE, fp);
+        FreeFile(fp);
+    }
+
+    key_data_len = strlen(key_data);
+
+    if (aes_init(key_data, key_data_len, salt, de)) 
+    {
+        elog(ERROR, "Couldn't initialize AES cipher\n");
+    }
+
+    char *ciphertext = (char *) palloc(pg_b64_dec_len(strlen(ciphertext_base64)) + 1);
+    int len = pg_b64_decode(ciphertext_base64, strlen(ciphertext_base64), ciphertext);
+    if (len <= 0) 
+    {
+        elog(ERROR, "pg_b64_decode failed\n");
+    }
+
+    char* plaintext = (char *) aes_decrypt(de, ciphertext, &len);
+
+    EVP_CIPHER_CTX_free(de);
+    pfree(ciphertext);
+    return plaintext; 
+}
+
+/* return the index of fisrt word SHADOW_, return -1 if none */
+int find_first_shadow(char *str) {
+    char *word = "SHADOW_";
+    char *ptr = strstr(str, word);
+    if (ptr!= NULL) {
+        return ptr - str;
+    }
+    return -1;
+}
+
+/* return the index of last @, return -1 if none */
+int find_last_at(char *str) {
+    int len = strlen(str);
+    for (int i = len - 1; i >= 0; i--) {
+        if (str[i] == '@') {
+            return i;
+        }
+    }
+    return -1;
+}
+
+void unshadow_avro_password(char* data) {
+    /*
+     * char data[] = "http://gpadmin:SHADOW_yjJmr0aAgUz2E8jDIpUX4A@localhost:8081";
+     * part1 = "http://gpadmin:"
+     * part2 = "SHADOW_yjJmr0aAgUz2E8jDIpUX4A" , the real password is 'changeme'
+     * part3 = "@localhost:8081"
+     */
+    int index_of_shadow = find_first_shadow(data);
+    int datalen = strlen(data);
+    int len_of_shadow_ = 7; /* length of prefix 'SHADOW_' */
+    /* if there is no `SHADOW_` in the data, no need to unshadow */
+    if (index_of_shadow == -1)
+    {
+        return;
+    }
+
+    int index_of_at = find_last_at(data);
+    if (index_of_at == -1)
+    {
+        elog(ERROR, "kv_confluent_avro: Missing character @ schema registry url with password\n");
+    }
+    
+    StringInfo en_passwd = makeStringInfo();
+    StringInfo res = makeStringInfo();
+    appendBinaryStringInfo(en_passwd, data + index_of_shadow + len_of_shadow_, index_of_at - index_of_shadow - len_of_shadow_);
+    char* passwd = unshadow(en_passwd->data);
+    if (strlen(passwd) <= 0)
+    {
+        elog(ERROR, "unshadow password failed\n");
+    }
+    appendBinaryStringInfo(res, data, index_of_shadow);
+    appendStringInfoString(res, passwd);
+    appendStringInfoString(res, data + index_of_shadow + len_of_shadow_ + en_passwd->len);
+    snprintf(data, datalen, res->data);
+
+    free(passwd);
+}
 
 static char*
 get_schema_url(formatter_context* context)
@@ -61,6 +221,8 @@ get_schema_url(formatter_context* context)
 
     if (schema_url->len == 0)
         elog(ERROR, "kv_confluent_avro: Missing schema registry url\n");
+
+    unshadow_avro_password(schema_url->data);
 
     return schema_url->data;
 }

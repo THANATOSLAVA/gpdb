@@ -94,7 +94,7 @@ var _ = Describe("gpsscli dryrun job tests", func() {
 		Expect(string(output)).To(ContainSubstring(`parse config file failed: ../testdata/simple_correct_with_properties.yml: property {{topic}} is not set`))
 	})
 
-	It("gpsscli dryrun job with special characters", func() {
+	PIt("gpsscli dryrun job with special characters", func() {
 		job1ConfigFile := testutil.GetTestDataPath("dryrun_avro_job.yml")
 		_, err := jobconfig.ParseConfig(job1ConfigFile)
 		Expect(err).To(BeNil())

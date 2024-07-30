@@ -175,6 +175,7 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 
 		source := &config.Source
 		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+		// at this case, changeme will be shadowed as SHADOW_yjJmr0aAgUz2E8jDIpUX4A
 		url := "http://gpadmin:changeme@localhost:8081"
 		records := 1000
 		produceAvroData(schema, records, source, url, true)
@@ -185,6 +186,88 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
 		Expect(err).To(BeNil())
 		Expect(result[0]).To(Equal(records))
+	})
+
+	It("load confluent-avro successfully with a long schema registry password", func() {
+
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
+
+		configFile := GetConfigPath("end2end_test_confluent_avro_formatter_with_long_password.yml")
+		config := ParseConfigForTest(configFile)
+
+		source := &config.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+		/*
+		 * at this case, changeme1234567890abcdefghijklmn will be shadowed as
+		 * SHADOW_VPDO0N3yv4iN1RpeyPV7vLr9r96JYumK8bHLBKWwK5zdRMgc211VkoToUleDON2B
+		 */
+		url := "http://longpasswd:changeme1234567890abcdefghijklmn@localhost:8081"
+		records := 1000
+		produceAvroData(schema, records, source, url, true)
+
+		o, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil(), o)
+		result := make([]int, 0)
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(err).To(BeNil())
+		Expect(result[0]).To(Equal(records))
+	})
+
+	It("load confluent-avro successfully with ~/.gpss_schema_registry_passwd with a long password for AES_256_CBC", func() {
+		err := os.WriteFile("/home/gpadmin/.gpss_schema_registry_passwd", []byte("abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789"), 0644)
+		Expect(err).To(BeNil())
+
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
+
+		configFile := GetConfigPath("end2end_test_confluent_avro_formatter.yml")
+		config := ParseConfigForTest(configFile)
+
+		source := &config.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+		// at this case, changeme will be shadowed as SHADOW_yjJmr0aAgUz2E8jDIpUX4A
+		url := "http://gpadmin:changeme@localhost:8081"
+		records := 1000
+		produceAvroData(schema, records, source, url, true)
+
+		o, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil(), o)
+		result := make([]int, 0)
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(err).To(BeNil())
+		Expect(result[0]).To(Equal(records))
+
+		err = os.Remove("/home/gpadmin/.gpss_schema_registry_passwd")
+		Expect(err).To(BeNil())
+	})
+
+	It("load confluent-avro successfully with a long schema registry password and ~/.gpss_schema_registry_passwd with a long password for AES_256_CBC", func() {
+		err := os.WriteFile("/home/gpadmin/.gpss_schema_registry_passwd", []byte("abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz0123456789"), 0644)
+		Expect(err).To(BeNil())
+
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
+
+		configFile := GetConfigPath("end2end_test_confluent_avro_formatter.yml")
+		config := ParseConfigForTest(configFile)
+
+		source := &config.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+		/*
+		 * at this case, changeme1234567890abcdefghijklmn will be shadowed as
+		 * SHADOW_VPDO0N3yv4iN1RpeyPV7vLr9r96JYumK8bHLBKWwK5zdRMgc211VkoToUleDON2B
+		 */
+		url := "http://longpasswd:changeme1234567890abcdefghijklmn@localhost:8081"
+		records := 1000
+		produceAvroData(schema, records, source, url, true)
+
+		o, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil(), o)
+		result := make([]int, 0)
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(err).To(BeNil())
+		Expect(result[0]).To(Equal(records))
+
+		err = os.Remove("/home/gpadmin/.gpss_schema_registry_passwd")
+		Expect(err).To(BeNil())
 	})
 
 	It("load confluent-avro successfully, number of error lines less than error limit", func() {

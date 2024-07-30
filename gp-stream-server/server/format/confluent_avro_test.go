@@ -28,7 +28,8 @@ var _ = Describe("confluent avro formatter test", func() {
 			Expect(format.GetFormatFunction()).To(Equal("confluent_avro_in"))
 			formatOptions := format.GetFormatOption()
 			Expect(len(formatOptions)).To(Equal(7))
-			Expect(formatOptions[0]).To(Equal("schema_url_0='http://gpadmin:changeme@localhost:8081'"))
+			// password 'changeme' will be shadowed as 'SHADOW_yjJmr0aAgUz2E8jDIpUX4A=='
+			Expect(formatOptions[0]).To(Equal("schema_url_0='http://gpadmin:SHADOW_yjJmr0aAgUz2E8jDIpUX4A==@localhost:8081'"))
 			Expect(formatOptions[1]).To(Equal("bytes_to_base64='1'"))
 			Expect(formatOptions[3]).To(Equal("schema_ca_path='/path/to/ca'"))
 			Expect(formatOptions[4]).To(Equal("schema_cert_path='/path/to/cert'"))
@@ -55,6 +56,13 @@ var _ = Describe("confluent avro formatter test", func() {
 			option = &shared.ConfigInputOption{}
 			option.Format = "AVRO"
 			schemaURL = "0102030405060708091011121314151617181920212223242526272829303132"
+		})
+
+		It("confluent avro formatter shadow password test", func() {
+			schemaURL := `http://localhost:8081,http://gpadmin@localhost:8081,http://gpadmin:changeme@localhost:8081`
+			shadowRes, err := shadowSchemaURL(schemaURL)
+			Expect(err).To(BeNil())
+			Expect(shadowRes).To(Equal("http://localhost:8081,http://gpadmin@localhost:8081,http://gpadmin:SHADOW_yjJmr0aAgUz2E8jDIpUX4A==@localhost:8081"))
 		})
 
 		It("confluent avro formatter get option test", func() {

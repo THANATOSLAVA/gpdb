@@ -66,7 +66,8 @@ var _ = Describe("format test", func() {
 		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(BeNil())
 		options := GetFormatOptions(format)
-		Expect(options).To(Equal("formatter='confluent_avro_in', schema_url_0='http://gpadmin:changeme@localhost:8081'"))
+		// password 'changeme' will be shadowed as 'SHADOW_yjJmr0aAgUz2E8jDIpUX4A=='
+		Expect(options).To(Equal("formatter='confluent_avro_in', schema_url_0='http://gpadmin:SHADOW_yjJmr0aAgUz2E8jDIpUX4A==@localhost:8081'"))
 	})
 
 	It("BytesToBase64 set with SchemaURL", func() {
@@ -77,8 +78,9 @@ var _ = Describe("format test", func() {
 		format, err := NewSingleFormatContainer(source, kafkaconfig.DataLocationValue)
 		Expect(err).To(Succeed())
 		options := GetFormatOptions(format)
+		// password 'changeme' will be shadowed as 'SHADOW_yjJmr0aAgUz2E8jDIpUX4A=='
 		Expect(options).To(
-			Equal("formatter='confluent_avro_in', schema_url_0='http://gpadmin:changeme@localhost:8081',bytes_to_base64='1'"))
+			Equal("formatter='confluent_avro_in', schema_url_0='http://gpadmin:SHADOW_yjJmr0aAgUz2E8jDIpUX4A==@localhost:8081',bytes_to_base64='1'"))
 	})
 
 	It("BytesToBase64 set without SchemaURL", func() {
