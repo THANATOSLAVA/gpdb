@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -37,7 +37,7 @@ var _ = Describe("gpkafka schema test", func() {
 		messages := []string{"aaa", "bbb", "ccc"}
 		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		output, _ := Loader.KafkaLoaderEndEOF(configFile)
-		gplog.Debug("output=%s", output)
+		gpss.Glogger.Debug("output=%s", output)
 
 		//check history table and target table exist in target schema
 		tables, err := TestdbConn.ListTable(schema)
@@ -60,7 +60,7 @@ var _ = Describe("gpkafka schema test", func() {
 		//		Fail(err.Error())
 		//	}
 		//	output = getKafkaLoaderLog(output)
-		//	gplog.Debug("check results \n %v", output)
+		//	gpss.Glogger.Debug("check results \n %v", output)
 		//	Expect(strings.Contains(output, "PartitionID\tStartTime\tEndTime\tBeginOffset\tEndOffset")).To(BeTrue())
 		//	lines := strings.Split(output, "\n")
 
@@ -97,7 +97,7 @@ var _ = Describe("gpkafka schema test", func() {
 		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		//load partition 0 messages into gpdb, 2 batches
 		output, _ := Loader.KafkaLoaderEndEOF(configFile)
-		gplog.Debug("output=%s", output)
+		gpss.Glogger.Debug("output=%s", output)
 
 		//check history table exist in staging schema
 		tables, err := TestdbConn.ListTable(stagingSchema)
@@ -131,7 +131,7 @@ var _ = Describe("gpkafka schema test", func() {
 		messages := []string{"aaa", "bbb", "ccc"}
 		WriteToTopic(messages, source.Brokers, source.Topic, 0, kafka.OffsetBeginning)
 		output, _ := Loader.KafkaLoaderEndEOF(configFile)
-		gplog.Debug("output=%s", output)
+		gpss.Glogger.Debug("output=%s", output)
 
 		//check history table and target table exist in target schema
 		tables, err := TestdbConn.ListTable(schema)

@@ -11,7 +11,6 @@ import (
 
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	"github.com/onsi/gomega/gexec"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
@@ -42,7 +41,6 @@ func init() {
 
 // SetupLogAndUserAndDBAndKillGpss is a temporary function to handle setup process.
 func SetupLogAndUserAndDBAndKillGpss() {
-	gplog.InitializeLogging("gpkafkaload_end2end", "./")
 	killGpss()
 	testutil.RecreateDatabase()
 	err := exec.Command(path.Join(ProjectPath, "cmd/e2e/testdata/add_user.bash"), "testdb").Run()

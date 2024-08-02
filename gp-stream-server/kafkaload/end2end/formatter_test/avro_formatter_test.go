@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -71,7 +71,7 @@ var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
 				source.Topic, 0, 0)
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load output: %v", output)
 
 			result := make([]struct {
 				C1 string
@@ -98,7 +98,7 @@ var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
 				source.Topic, 0, 0)
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load output: %v", output)
 
 			result := make([]struct {
 				C1 string
@@ -208,7 +208,7 @@ var _ = Describe("gpkafka avro formatter end to end integration tests", func() {
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile, ConfigParams(fmt.Sprintf("schema_path=%s", schemaPath)))
 			Expect(err).To(Succeed(), output)
-			gplog.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load output: %v", output)
 
 			result := make([]struct {
 				C1 string

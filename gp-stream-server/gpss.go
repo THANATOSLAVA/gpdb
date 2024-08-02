@@ -20,6 +20,7 @@ const (
 	ProgramNameGpssTest              = "gpss_test"
 	ProgramNameGpssE2e               = "gpss_e2e"
 	ProgramNameGpkafkaE2e            = "gpkafka_e2e"
+	ProgramNameGpkafkaLoad           = "kafkaload_e2e"
 	ProgramNameGpssConfigTest        = "gpss_config_test"
 	ProgramNameKafkaloadTest         = "kafkaload_test"
 	ProgramNameThrottleFlowTest      = "throttle_flow_test"

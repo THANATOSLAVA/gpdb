@@ -1,11 +1,12 @@
 package end2end
 
 import (
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"os/exec"
+
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
-	"os/exec"
 )
 
 var _ = Describe("test gpkafka get version command", func() {
@@ -14,7 +15,7 @@ var _ = Describe("test gpkafka get version command", func() {
 		output, err := command.CombinedOutput()
 		versionID := string(output)
 		if err != nil {
-			gplog.Warn("getversion error %v", err)
+			gpss.Glogger.Warn("getversion error %v", err)
 		}
 		gpkafkaVersion, err := KafkaVersion()
 		if err != nil {

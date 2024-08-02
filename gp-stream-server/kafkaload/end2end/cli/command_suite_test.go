@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/operating"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	gpss "github.com/pivotal/gp-stream-server"
@@ -125,7 +124,7 @@ var _ = Describe("cli command test", func() {
 			output, _ := command.CombinedOutput()
 			Expect(string(output)).To(ContainSubstring("open xx: no such file or directory"))
 
-			timestamp := operating.System.Now().Format(gpss.DateFormat)
+			timestamp := time.Now().Format(gpss.DateFormat)
 			filename := fmt.Sprintf("%sgpsscli_%s.log", gpsscliLogDir, timestamp)
 			_, err = os.Stat(filename)
 			Expect(err).Should(BeNil())

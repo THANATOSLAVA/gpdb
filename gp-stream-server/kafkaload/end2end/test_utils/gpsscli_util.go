@@ -8,8 +8,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
+	gpss "github.com/pivotal/gp-stream-server"
 )
 
 func GetCliPath() string {
@@ -31,8 +31,8 @@ func getExitCode(output []byte) int {
 }
 
 func gpsscliArgs(config string, args []string) (string, error) {
-	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
-	gplog.Debug("gpsscli args: %v", args)
+	gpss.Glogger.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
+	gpss.Glogger.Debug("gpsscli args: %v", args)
 	var cliArgs, submitArgs, startArgs []string
 	cliArgs = append(cliArgs, "--gpss-host", GpssHost)
 	index, nargs := 0, len(args)
@@ -89,16 +89,16 @@ func gpsscliArgs(config string, args []string) (string, error) {
 func KafkaCommandArgs(args []string) (string, error) {
 	command := exec.Command(GetCliPath(), args...)
 	output, err := command.CombinedOutput()
-	gplog.Debug(string(output))
+	gpss.Glogger.Debug(string(output))
 	if isPanicOutput(output) {
 		Fail("gpsscli panic")
 	}
 	if err != nil {
-		gplog.Debug("gpsscli runs failed. err: %v, output: %s", err, string(output))
+		gpss.Glogger.Debug("gpsscli runs failed. err: %v, output: %s", err, string(output))
 	}
 	exitCode := getExitCode(output)
 	if exitCode != 0 {
-		gplog.Debug("gpsscli exitCode: %d", exitCode)
+		gpss.Glogger.Debug("gpsscli exitCode: %d", exitCode)
 		err = fmt.Errorf("exitCode: %d", exitCode)
 	}
 	return string(output), err
@@ -109,7 +109,7 @@ func GetJobIDFromLog(output string) string {
 	reg, _ := regexp.Compile(fmt.Sprintf("%s([0-9a-fA-F]*)", logPrefix))
 	index := reg.FindStringIndex(output)
 	if index == nil {
-		gplog.Info("Can't get JobID from log: %s", output)
+		gpss.Glogger.Info("Can't get JobID from log: %s", output)
 		return ""
 	}
 	return output[index[0]+len(logPrefix) : index[1]]
@@ -120,7 +120,7 @@ func GetJobNameFromLog(output string) string {
 	reg, _ := regexp.Compile(fmt.Sprintf("%s([1-9A-Za-z_]*)", logPrefix))
 	matches := reg.FindStringSubmatch(output)
 	if len(matches) != 2 {
-		gplog.Info("Can't get JobName from log: %s", output)
+		gpss.Glogger.Info("Can't get JobName from log: %s", output)
 		return ""
 	}
 	return matches[1]
@@ -149,25 +149,25 @@ func KafkaStopEOF(jobID string) (string, error) {
 }
 
 func KafkaHistory(config string, mode string) (string, error) {
-	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
+	gpss.Glogger.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 	command := exec.Command(GetCliPath(), "history",
 		"--show-commit-history",
 		mode,
 		config)
 	output, err := command.CombinedOutput()
 	if err != nil {
-		gplog.Debug(fmt.Sprintf("gpsscli history failed:%s", err))
+		gpss.Glogger.Debug(fmt.Sprintf("gpsscli history failed:%s", err))
 		Fail("gpsscli history failed")
 	}
 	return string(output), err
 }
 
 func KafkaVersion() (string, error) {
-	gplog.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
+	gpss.Glogger.Debug(fmt.Sprintf(">>>>>%s<<<<<", CurrentGinkgoTestDescription().TestText))
 	command := exec.Command(GetCliPath(), "--version")
 	output, err := command.CombinedOutput()
 	if err != nil {
-		gplog.Debug(fmt.Sprintf("gpkafka version failed:%s", err))
+		gpss.Glogger.Debug(fmt.Sprintf("gpkafka version failed:%s", err))
 		Fail("gpkafka version failed")
 	}
 	return string(output), err

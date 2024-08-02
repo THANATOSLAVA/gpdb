@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"os/exec"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/server/loader/kafkaload"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -33,7 +33,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFilessl)
-			gplog.Debug(output)
+			gpss.Glogger.Debug(output)
 			result := make([]int, 0)
 			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
@@ -46,7 +46,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFilessl)
-			gplog.Debug(output)
+			gpss.Glogger.Debug(output)
 			Expect(output).To(ContainSubstring(kafkaload.ErrFailToGetKafkaMetaData.Error()))
 		})
 		It("load a string from kafka into database by sasl ssl fail, invalid service", func() {
@@ -57,7 +57,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFilessl)
-			gplog.Debug(output)
+			gpss.Glogger.Debug(output)
 			Expect(output).To(ContainSubstring(kafkaload.ErrFailToGetKafkaMetaData.Error()))
 		})
 		It("load a string from kafka into database by sasl ssl fail, invalid protocol", func() {
@@ -68,7 +68,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFilessl)
-			gplog.Debug(output)
+			gpss.Glogger.Debug(output)
 			Expect(output).To(ContainSubstring(kafkaload.ErrFailToGetKafkaMetaData.Error()))
 		})
 	})
@@ -93,7 +93,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFileKrb)
-			gplog.Debug(output)
+			gpss.Glogger.Debug(output)
 			result := make([]int, 0)
 			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
@@ -106,7 +106,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFileKrb)
-			gplog.Debug(output)
+			gpss.Glogger.Debug(output)
 			Expect(output).To(ContainSubstring(kafkaload.ErrFailToGetKafkaMetaData.Error()))
 		})
 		It("load a string from kafka into database by sasl plaintext fail, invalid kinit", func() {
@@ -117,7 +117,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFileKrb)
-			gplog.Debug(output)
+			gpss.Glogger.Debug(output)
 			Expect(output).To(ContainSubstring(kafkaload.ErrFailToGetKafkaMetaData.Error()))
 		})
 		//when sasl.kerberos.kinit.cmd is empty, it will be set to `true` in gpss instead of default kinit cmd
@@ -131,7 +131,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 			KafkaWriteMessages([]string{message}, config)
 			output, err := Loader.KafkaLoaderEndEOF(configFileKrb)
 			Expect(err).NotTo(BeNil())
-			gplog.Debug(output)
+			gpss.Glogger.Debug(output)
 			Expect(output).To(ContainSubstring(kafkaload.ErrFailToGetKafkaMetaData.Error()))
 		})
 		It("sasl plaintext,sasl.kerberos.kinit.cmd is empty and use cached key", func() {
@@ -143,7 +143,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 			KafkaWriteMessages([]string{message}, config)
 			output, err := Loader.KafkaLoaderEndEOF(configFileKrb)
 			Expect(err).To(BeNil())
-			gplog.Debug(output)
+			gpss.Glogger.Debug(output)
 			result := make([]int, 0)
 			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
@@ -152,7 +152,7 @@ var _ = Describe("kafkloader loads message by sasl", func() {
 			KafkaWriteMessages([]string{message}, config)
 			output, err = Loader.KafkaLoaderEndEOF(configFileKrb)
 			Expect(err).To(BeNil())
-			gplog.Debug(output)
+			gpss.Glogger.Debug(output)
 			result = make([]int, 0)
 			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(2))

@@ -42,7 +42,6 @@ SECTION 1: Apache License, V2.0
    >>> github.com/spf13/cobra-v1.6.1
    >>> github.com/prometheus/client_golang-v1.14.0
    >>> github.com/spf13/afero-v1.9.3
-   >>> github.com/greenplum-db/gp-common-go-libs-v1.0.11
    >>> google.golang.org/genproto-v0.0.0-20230110181048-76db0878b65f
    >>> github.com/greenplum-db/gp-stream-server-plugin-v0.0.0-20230105154952-b9da381ce0b4
    >>> google.golang.org/grpc-v1.53.0
@@ -3848,25 +3847,6 @@ APPENDIX. Standard License Files
        Portions Copyright 2016-present Bjorn Erik Pedersen <bjorn.erik.pedersen@gmail.com>
 
        See SECTION 15 in 'LICENSE TEXT REFERENCE TABLE'
-
-
-   >>> github.com/greenplum-db/gp-common-go-libs-v1.0.11
-
-       Found in: NOTICE
-
-       Copyright 2017-Present VMware, Inc. or its affiliates
-
-       Licensed under the Apache License, Version 2.0 (the "License");
-       you may not use this file except in compliance with the License.
-       You may obtain a copy of the License at
-
-        http://www.apache.org/licenses/LICENSE-2.0
-
-       Unless required by applicable law or agreed to in writing, software
-       distributed under the License is distributed on an "AS IS" BASIS,
-       WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-       See the License for the specific language governing permissions and
-       limitations under the License.
 
 
    >>> google.golang.org/genproto-v0.0.0-20230110181048-76db0878b65f

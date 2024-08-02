@@ -3,9 +3,9 @@ package ssltest
 import (
 	"fmt"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -29,7 +29,7 @@ var _ = Describe("gpss grpc SSL connection test", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFile, NoCheckCA())
-			gplog.Debug(output)
+			gpss.Glogger.Debug(output)
 			result := make([]int, 0)
 			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
@@ -44,7 +44,7 @@ var _ = Describe("gpss grpc SSL connection test", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, _ := Loader.KafkaLoaderEndEOF(configFile, CliConfig("gpsscli_grpc_ssl.json"), RemoteGpss("localhost"))
-			gplog.Debug(output)
+			gpss.Glogger.Debug(output)
 			result := make([]int, 0)
 			_ = TestdbConn.Select(&result, fmt.Sprintf("SELECT count(*) from tbl_1_column_text where c1 like '%%%s%%';", message))
 			Expect(result[0]).To(Equal(1))
@@ -59,7 +59,7 @@ var _ = Describe("gpss grpc SSL connection test", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, err := Loader.KafkaLoaderEndEOF(configFile, CliConfig("gpsscli_grpc_ssl.json"), RemoteGpss("127.0.0.1"))
-			gplog.Debug(output)
+			gpss.Glogger.Debug(output)
 			Expect(err).NotTo(BeNil())
 			Expect(output).To(ContainSubstring("authentication handshake failed"))
 		})
@@ -73,7 +73,7 @@ var _ = Describe("gpss grpc SSL connection test", func() {
 			config := ParseConfigForTest(configFile)
 			KafkaWriteMessages([]string{message}, config)
 			output, err := Loader.KafkaLoaderEndEOF(configFile, CliConfig("gpsscli_grpc_ssl.json"))
-			gplog.Debug(output)
+			gpss.Glogger.Debug(output)
 			Expect(err).NotTo(BeNil())
 			Expect(output).To(ContainSubstring("first record does not look like a TLS handshake"))
 		})

@@ -15,9 +15,9 @@ import (
 
 	"google.golang.org/grpc/credentials/insecure"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/pivotal/gp-stream-server/parse"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
+	"github.com/pivotal/gp-stream-server/services"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/utils/db"
@@ -269,10 +269,12 @@ func RunCommand(name string, args ...string) string {
 		Fail(errmsg)
 	}
 	output := string(outputData)
-	gplog.Debug(output)
+	gpss.Glogger.Debug(output)
 	return output
 }
 
 func init() {
-	gplog.InitializeLogging("kafkaload_e2e", "./")
+	// logger for kafkaload unit test
+	l, _ := services.NewLogger(&services.LoggerOption{ProgramName: gpss.ProgramNameGpkafkaLoad, Dir: "./"})
+	gpss.InitGlobalLogger(l)
 }

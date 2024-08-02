@@ -12,7 +12,6 @@ import (
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
-	"github.com/greenplum-db/gp-common-go-libs/operating"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	gpss "github.com/pivotal/gp-stream-server"
@@ -80,7 +79,7 @@ var _ = Describe("gpkafka load", func() {
 			configFile := getConfigPath("simple_correct.yml")
 			_, err = gpkafkaLoaderLogDirEndEOF(configFile, gpkafkaLogDir)
 			fatalOnError(err)
-			timestamp := operating.System.Now().Format(gpss.DateTimeStampForLogger[:8])
+			timestamp := time.Now().Format(gpss.DateTimeStampForLogger[:8])
 			fileNamePrefix := gpss.ProgramNameGpkafka + "_" + timestamp
 			Expect(testutil.HasFileWithPrefix(gpkafkaLogDir, fileNamePrefix)).To(BeTrue())
 		})

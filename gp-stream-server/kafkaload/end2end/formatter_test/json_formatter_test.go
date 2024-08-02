@@ -4,11 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
-
 	. "github.com/onsi/ginkgo"
 	"github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -44,8 +43,8 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			WriteToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
-			gplog.Debug("kafka load error: %v", err)
+			gpss.Glogger.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load error: %v", err)
 			Expect(err).To(BeNil())
 
 			result := make([]int, 0)
@@ -66,7 +65,7 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			WriteToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load output: %v", output)
 
 			result := make([]int, 0)
 			err := TestdbConn.Select(&result, fmt.Sprintf("SELECT COUNT(*) FROM %s;", tableName))
@@ -88,8 +87,8 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 				WriteToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 			}
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
-			gplog.Debug("kafka load error: %v", err)
+			gpss.Glogger.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load error: %v", err)
 			Expect(err).To(BeNil())
 
 			result := make([]int, 0)
@@ -128,8 +127,8 @@ var _ = Describe("gpkafka load JSON formatter test", func() {
 			WriteToTopic([]string{message}, source.Brokers, source.Topic, 0, 0)
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
-			gplog.Debug("kafka load error: %v", err)
+			gpss.Glogger.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load error: %v", err)
 			Expect(err).To(BeNil())
 
 			type ResultType struct {

@@ -4,10 +4,9 @@ import (
 	"fmt"
 	"os/exec"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
-
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -32,8 +31,8 @@ var _ = Describe("gpkafka load column mapping", func() {
 				source.Topic, 0, 0)
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
-			gplog.Debug("kafka load error: %v", err)
+			gpss.Glogger.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load error: %v", err)
 
 			type ResultType struct {
 				C1 *string
@@ -63,8 +62,8 @@ var _ = Describe("gpkafka load column mapping", func() {
 				source.Topic, 0, 0)
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
-			gplog.Debug("kafka load error: %v", err)
+			gpss.Glogger.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load error: %v", err)
 			errmsg1 := `pq: column "c1" of relation "tbl_1_column_text" does not exist`
 			errmsg2 := `pq: column "c3" of relation "tbl_1_column_text" does not exist`
 			Expect(output).To(Or(ContainSubstring(errmsg1),
@@ -84,8 +83,8 @@ var _ = Describe("gpkafka load column mapping", func() {
 				source.Topic, 0, 0)
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
-			gplog.Debug("kafka load error: %v", err)
+			gpss.Glogger.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load error: %v", err)
 
 			type ResultType struct {
 				C1 *string
@@ -123,7 +122,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 				source.Topic, 0, 0)
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load output: %v", output)
 			Expect(err).Should(BeNil())
 
 			type ResultType struct {
@@ -154,7 +153,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 				source.Topic, 0, 0)
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load output: %v", output)
 			// the column order is unknown because of RPC mapping is unordered.
 			errmsg := `pq: column .* of relation "tbl_3_column_int" does not exist`
 			Expect(output).To(MatchRegexp(errmsg))
@@ -174,7 +173,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 				source.Topic, 0, 0)
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load output: %v", output)
 			Expect(err).Should(BeNil())
 
 			type ResultType struct {
@@ -206,7 +205,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 				source.Topic, 0, 0)
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load output: %v", output)
 			Expect(err).Should(BeNil())
 
 			type ResultType struct {
@@ -238,7 +237,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 				source.Topic, 0, 0)
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load output: %v", output)
 			Expect(err).Should(BeNil())
 
 			type ResultType struct {
@@ -272,7 +271,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 				source.Topic, 0, 0)
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load output: %v", output)
 			Expect(err).Should(BeNil())
 
 			//external table (c3, c2, c1) = (123, 456, 789)
@@ -284,14 +283,14 @@ var _ = Describe("gpkafka load column mapping", func() {
 				source.Topic, 0, 0)
 
 			output, err = Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load output: %v", output)
 			Expect(err).Should(BeNil())
 
 			//check external table exist in staging schema
 			cmd := exec.Command("psql", "-h", "localhost", "-U", "gpadmin", "testdb", "-c", fmt.Sprintf("\\dE %s.gpkafkaloadext*", extSchema))
 			extTables, err := cmd.CombinedOutput()
 			Expect(err).Should(BeNil())
-			gplog.Debug("ext tables: %s", string(extTables))
+			gpss.Glogger.Debug("ext tables: %s", string(extTables))
 			Expect(string(extTables)).To(ContainSubstring("2 rows"))
 		})
 		It("input columns are subset of target table columns", func() {
@@ -307,7 +306,7 @@ var _ = Describe("gpkafka load column mapping", func() {
 				source.Topic, 0, 0)
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load output: %v", output)
 			Expect(err).Should(BeNil())
 
 			type ResultType struct {

@@ -4,12 +4,12 @@ import (
 	"fmt"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/manager"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 )
@@ -132,7 +132,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		//Commit second job to run the same config
 		output, err := Loader.KafkaLoaderEndEOF(configFile1, Name(jobID1))
 		Expect(err).NotTo(BeNil())
-		gplog.Debug(output)
+		gpss.Glogger.Debug(output)
 		Expect(output).To(ContainSubstring(manager.ErrJobWithSameIDRunning.Error()))
 
 		//To wait job to be free instead of sleeping for some seconds
@@ -167,7 +167,7 @@ var _ = Describe("gpss can run multiple jobs in parallel", func() {
 		//Commit second job to run the same config
 		output, err := Loader.KafkaLoaderEndEOF(configFile1, Name(testutil.NewJobID()))
 		Expect(err).NotTo(BeNil())
-		gplog.Debug(output)
+		gpss.Glogger.Debug(output)
 		Expect(output).To(ContainSubstring(manager.ErrJobWithSameIDRunning.Error()))
 
 		//To wait job to be free instead of sleeping for some seconds

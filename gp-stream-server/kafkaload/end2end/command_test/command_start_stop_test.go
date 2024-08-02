@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/cmd"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
@@ -29,7 +29,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 
 		_, jobID, _ := KafkaSubmit(configFile)
 		output, _ := KafkaCommandArgs([]string{"start", jobID, "--quit-at-eof"})
-		gplog.Debug(string(output))
+		gpss.Glogger.Debug(string(output))
 		Expect(strings.Contains(string(output), fmt.Sprintf("Job %s is started", jobID))).To(BeTrue())
 		statusChanged := WaitStatus(jobID, testutil.JobSuccessMsg, 10)
 		Expect(statusChanged).To(BeTrue())
@@ -59,7 +59,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 
 		_, jobID, _ := KafkaSubmit(configFile)
 		output, _ := KafkaCommandArgs([]string{"start", jobID})
-		gplog.Debug(string(output))
+		gpss.Glogger.Debug(string(output))
 		statusChanged := WaitStatus(jobID, testutil.JobRunningMsg, 10)
 		Expect(statusChanged).To(BeTrue())
 		//stop job
@@ -91,12 +91,12 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		_, _, err := KafkaSubmit(configFile, "--name", jobName)
 		Expect(err).To(BeNil())
 		output, _ := KafkaCommandArgs([]string{"start", jobName, "--quit-at-eof"})
-		gplog.Debug(string(output))
+		gpss.Glogger.Debug(string(output))
 		Expect(strings.Contains(string(output), fmt.Sprintf("Job %s is started", jobName))).To(BeTrue())
 		//stop by job name
 		output, err = KafkaStop(jobName)
 		Expect(err).To(BeNil())
-		gplog.Debug(string(output))
+		gpss.Glogger.Debug(string(output))
 		Expect(string(output)).To(ContainSubstring(cmd.StopJobSuccessMessage(jobName)))
 	})
 
@@ -108,12 +108,12 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		_, jobID, err := KafkaSubmit(configFile, "--name", jobName)
 		Expect(err).To(BeNil())
 		output, _ := KafkaCommandArgs([]string{"start", jobID, "--quit-at-eof"})
-		gplog.Debug(string(output))
+		gpss.Glogger.Debug(string(output))
 		Expect(strings.Contains(string(output), fmt.Sprintf("Job %s is started", jobID))).To(BeTrue())
 		//stop by job name
 		output, err = KafkaStop(jobID)
 		Expect(err).To(BeNil())
-		gplog.Debug(string(output))
+		gpss.Glogger.Debug(string(output))
 		Expect(string(output)).To(ContainSubstring(cmd.StopJobSuccessMessage(jobID)))
 	})
 })

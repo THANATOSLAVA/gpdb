@@ -4,10 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
-
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -47,8 +46,8 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			}
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
-			gplog.Debug("kafka load error: %v", err)
+			gpss.Glogger.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load error: %v", err)
 			Expect(err).To(BeNil())
 
 			type ResultType struct {
@@ -93,8 +92,8 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			}
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
-			gplog.Debug("kafka load error: %v", err)
+			gpss.Glogger.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load error: %v", err)
 			Expect(err).To(BeNil())
 
 			type ResultType struct {
@@ -137,8 +136,8 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			}
 
 			output, err := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
-			gplog.Debug("kafka load error: %v", err)
+			gpss.Glogger.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load error: %v", err)
 			Expect(err).To(BeNil())
 
 			type ResultType struct {
@@ -175,7 +174,7 @@ var _ = Describe("gpkafka load user defined function test", func() {
 			}
 
 			output, _ := Loader.KafkaLoaderEndEOF(configFile)
-			gplog.Debug("kafka load output: %v", output)
+			gpss.Glogger.Debug("kafka load output: %v", output)
 			Expect(strings.Contains(output, "function parse_json_tbl(json) does not exist")).To(BeTrue())
 		})
 	})

@@ -4,9 +4,9 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	gpss "github.com/pivotal/gp-stream-server"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -17,9 +17,9 @@ func startGpdb() {
 	command := exec.Command("./start_gpdb.bash")
 	output, err := command.CombinedOutput()
 	if err != nil {
-		gplog.Debug("gpstart error %v", err)
+		gpss.Glogger.Debug("gpstart error %v", err)
 	}
-	gplog.Debug(string(output))
+	gpss.Glogger.Debug(string(output))
 }
 
 var _ = Describe("gpdb is not available", func() {
@@ -47,9 +47,9 @@ var _ = Describe("gpdb is not available", func() {
 			command := exec.Command("./stop_gpdb.bash")
 			output, err := command.CombinedOutput()
 			if err != nil {
-				gplog.Debug("gpstop error %v", err)
+				gpss.Glogger.Debug("gpstop error %v", err)
 			}
-			gplog.Debug(string(output))
+			gpss.Glogger.Debug(string(output))
 			defer startGpdb()
 			res, _ := KafkaWait(jobID)
 			Expect(strings.Contains(res, "bad connection")).To(BeTrue())
