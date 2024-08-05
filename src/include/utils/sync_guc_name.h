@@ -128,3 +128,4 @@
 		"gp_add_column_inherits_table_setting",
 		"gp_resgroup_debug_wait_queue",
 		"gp_log_resqueue_priority_sleep_time",
+		"restrict_nonsystem_relation_kind",
