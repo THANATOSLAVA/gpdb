@@ -4635,12 +4635,6 @@ def impl(context, guc_name, guc_value, content):
             cmd = Command(name='Running Remote command: %s' % cmd_str, cmdStr=cmd_str)
             cmd.run(validateAfter=True)
 
-    # let all config take effect
-    cmd = "gpstop -au"
-    run_command(context, cmd)
-    if context.ret_code != 0:
-        raise Exception("cannot run %s: %s, stdout: %s" % (cmd, context.error_message, context.stdout_message))
-
 
 @when('recovery.conf is restored')
 @then('recovery.conf is restored')
@@ -4653,12 +4647,6 @@ def impl(context):
         cmd = Command(name='Running Remote command: %s' % cmd_str, cmdStr=cmd_str, ctxt=REMOTE,
                       remoteHost=host)
         cmd.run(validateAfter=True)
-
-        # let all config take effect
-        cmd = "gpstop -au"
-        run_command(context, cmd)
-        if context.ret_code != 0:
-            raise Exception("cannot run %s: %s, stdout: %s" % (cmd, context.error_message, context.stdout_message))
 
 
 @when('{guc_name} GUC value is restored')
