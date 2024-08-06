@@ -188,14 +188,14 @@ Redhat and Oracle Linux both support options for in-place upgrade of the operati
 
 > **Note** In-Place upgrades with the Leapp utility are not supported with Rocky or CentOS Linux. You must use Greenplum Copy or Greenplum Backup and Restore instead.
 
-Greenplum Database includes the `el8_migrate_locale.py` utility which helps you identify and address the main challenges associated with an in-place upgrade from EL 7 to 8 or EL 9 caused by the `glibc` GNU C library changes.
+Greenplum Database includes the `el8_migrate_locale` utility which helps you identify and address the main challenges associated with an in-place upgrade from EL 7 to 8 or EL 9 caused by the `glibc` GNU C library changes.
 
 As part of the overall process of this upgrade method, you:
 
-- Run the `el8_migrate_locale.py` utility to perform pre-check scripts, these scripts report information on any objects whose data the upgrade might affect.
+- Run the `el8_migrate_locale` utility to identify any objects whose data the upgrade might affect.
 - Stop the Greenplum cluster and use Leapp to run an in-place upgrade of the operating system.
 - Address any required operating system configuration differences and start the Greenplum cluster.
-- Follow the required steps given by the `el8_migrate_locale.py` utility for fixing the data that is impacted by the `glibc` locale sorting changes.
+- Follow the required steps given by the `el8_migrate_locale` utility for fixing the data that is impacted by the `glibc` locale sorting changes.
 
 The advantage of this method is that it does not require two different Greenplum clusters. The disadvantages are the risk of performing an in-place operating system upgrade, no downgrade options after any issues, the risk of issues that could leave your cluster in a non-operating state, and the requirement of additional steps after the upgrade is complete to address the `glibc` changes. You must also plan downtime of your Greenplum database for the entire process.
 
@@ -203,116 +203,254 @@ Continue reading for a detailed list of steps to upgrade your cluster using this
 
 > **Important** We recommend you take a backup of your cluster before proceeding with this method, as you will not be able to recover the database if the upgrade does not complete successfully. You may also be prepared to contact your operating system vendor for any issues encountered with the Leapp utility.
 
-#### <a id="precheck"></a>Run the Pre-Check Script
-
 Before you begin the upgrade, run the following commands:
 
-```
-python el8_migrate_locale.py precheck-index --out index.out
-python el8_migrate_locale.py precheck-table --pre_upgrade --out table.out
-```
+#### <a id="identify"></a>Identify Impacted Objects
 
-The subcommand `precheck-index` checks each database for indexes involving columns of type `text`, `varchar`, `char`, and `citext`, and the subcommand `precheck-table` checks each database for range-partitioned tables using these types in the partition key. The option `--pre_upgrade` lists the partition tables with the partition key using built-in collatable types.
+- **Identify Both Index and Partitioned Tables**:
 
-Examine the output files to identify which indexes and range-partitioned tables may be affected by the `glibc` GNU C library changes. The provided information will help you estimate the amount of work required during the upgrade process before you perform the OS upgrade. In order to address the issues caused to the range-partitioned tables, the utility rebuilds the affected tables at a later step. This can result in additional space requirements for your database, so you must account for the additional database space reported by these commandss.
-
-Note that the `--pre_upgrade` option only reports tables based on the metadata available. We recommend that you use the `precheck-table` subcommand with the `--pre_upgrade` option before the OS upgrade to get an estimate, and run it again without the `--pre_upgrade` option after the OS upgrade has completed, in order to verify the exact tables that you need to address, which can be the same or a subset of the tables reported before the upgrade. 
-
-For example, the `precheck-table` subcommand with the `--pre_upgrade` option before the OS upgrade reports that there are 2 affected tables:
-
-```
-$ python el8_migrate_locale.py precheck-table --pre_upgrade --out table_pre_upgrade.out
-2024-03-05 07:48:57,527 - WARNING - There are 2 range partitioning tables with partition key in collate types(like varchar, char, text) in database testupgrade, these tables might be affected due to Glibc upgrade and should be checked when doing OS upgrade from EL7 to EL8.
-2024-03-05 07:48:57,558 - WARNING - no default partition for testupgrade.normal
----------------------------------------------
-total partition tables size  : 128 KB
-total partition tables       : 2
-total leaf partitions        : 4
----------------------------------------------
-```
-
-However, after the upgrade, it only reports 1 table, which is the most accurate output.
-
-```
-$ python el8_migrate_locale.py precheck-table --out table.out
-2024-03-05 07:49:23,940 - WARNING - There are 2 range partitioning tables with partition key in collate types(like varchar, char, text) in database testupgrade, these tables might be affected due to Glibc upgrade and should be checked when doing OS upgrade from EL7 to EL8.
-2024-03-05 07:49:23,941 - INFO - worker[0]: begin:
-2024-03-05 07:49:23,941 - INFO - worker[0]: connect to <testupgrade> ...
-2024-03-05 07:49:23,973 - INFO - start checking table testupgrade.normal_1_prt_1 ...
-2024-03-05 07:49:23,999 - INFO - check table testupgrade.normal_1_prt_1 OK.
-2024-03-05 07:49:24,000 - INFO - Current progress: have 1 remaining, 0.06 seconds passed.
-2024-03-05 07:49:24,007 - INFO - start checking table testupgrade.partition_range_test_1_1_prt_mar ...
-2024-03-05 07:49:24,171 - INFO - check table testupgrade.partition_range_test_1_1_prt_mar error out: ERROR:  trying to insert row into wrong partition  (seg0 10.0.138.21:20000 pid=4204)
-DETAIL:  Expected partition: partition_range_test_1_1_prt_feb, provided partition: partition_range_test_1_1_prt_mar.
-
-2024-03-05 07:49:24,171 - INFO - start checking table testupgrade.partition_range_test_1_1_prt_feb ...
-2024-03-05 07:49:24,338 - INFO - check table testupgrade.partition_range_test_1_1_prt_feb error out: ERROR:  trying to insert row into wrong partition  (seg3 10.0.138.20:20001 pid=4208)
-DETAIL:  Expected partition: partition_range_test_1_1_prt_others, provided partition: partition_range_test_1_1_prt_feb.
-
-2024-03-05 07:49:24,338 - INFO - start checking table testupgrade.partition_range_test_1_1_prt_others ...
-2024-03-05 07:49:24,349 - INFO - check table testupgrade.partition_range_test_1_1_prt_others OK.
-2024-03-05 07:49:24,382 - INFO - Current progress: have 0 remaining, 0.44 seconds passed.
-2024-03-05 07:49:24,383 - INFO - worker[0]: finish.
----------------------------------------------
-total partition tables size  : 96 KB
-total partition tables       : 1
-total leaf partitions        : 3
----------------------------------------------
-```
-
-The `precheck-index` and `precheck-table` subcommands will effectively execute the following queries on each database within the cluster:
-
-```
--- precheck-index
-
-SELECT
-  indexrelid :: regclass :: text, 
-  indrelid :: regclass :: text,
-  coll,
-  collname,
-  pg_get_indexdef(indexrelid)
-FROM
-  (
-    SELECT 
-      indexrelid,
-      indrelid,
-      indcollation[i] coll
-    FROM 
-      pg_index, 
-      generate_subscripts(indcollation, 1) g(i)
-  ) s
-  JOIN pg_collation c ON coll = c.oid
-WHERE
-  collname != 'C'
-  and collname != 'POSIX';
+    ```
+    el8_migrate_locale identify
+    ```
+    
+    Outputs information about impacted index and partitioned tables to STDOUT.
+    
+    Sample output:
+    
+    ```
+    2024-04-25 18:20:57,085 - INFO - There are 2 catalog indexes that needs reindex when doing OS upgrade from EL7 to EL8.
+    indexrelid|indexname                 |tablename    |collname|pg_get_indexdef                                                                                                          
+    ----------+--------------------------+-------------+--------+-------------------------------------------------------------------------------------------------------------------------
+    3597      |pg_seclabel_object_index  |pg_seclabel  |default |CREATE UNIQUE INDEX pg_seclabel_object_index ON pg_catalog.pg_seclabel USING btree (objoid, classoid, objsubid, provider)
+    3593      |pg_shseclabel_object_index|pg_shseclabel|default |CREATE UNIQUE INDEX pg_shseclabel_object_index ON pg_catalog.pg_shseclabel USING btree (objoid, classoid, provider)      
+    (2 rows)
 
 
--- precheck-table
+    2024-04-25 18:20:57,213 - INFO - There are 5 user indexes in database test that needs reindex when doing OS upgrade from EL7 to EL8.
+    indexrelid|indexname        |tablename          |collname|pg_get_indexdef                                                                      
+    ----------+-----------------+-------------------+--------+-------------------------------------------------------------------------------------
+    16392     |"test_id2 \ $ \\"|test_character_type|default |CREATE INDEX "test_id2 \ $ \\" ON public.test_character_type USING btree (varchar_10)
+    16391     |"test_id1 's "   |test_character_type|default |CREATE INDEX "test_id1 's " ON public.test_character_type USING btree (char_1)       
+    16486     |test_idx_citext  |test_citext        |default |CREATE INDEX test_idx_citext ON public.test_citext USING btree (nick)                
+    16484     |test_citext_pkey |test_citext        |default |CREATE UNIQUE INDEX test_citext_pkey ON public.test_citext USING btree (nick)        
+    16393     |" test_id "" 3 " |test_character_type|default |CREATE INDEX " test_id "" 3 " ON public.test_character_type USING btree (txt)        
+    (5 rows)
 
-SELECT
-  poid, -- oid in pg_partition
-  attrelid :: regclass :: text as partitionname,
-  attcollation, -- the defined collation of the column, or zero if the is not of a collatable data type
-  attname,
-  attnum
-FROM
-  (
-    select
-      p.oid as poid,
-      t.attcollation,
-      t.attrelid,
-      t.attname,
-      t.attnum
-    from
-      pg_partition p
-      join pg_attribute t on p.parrelid = t.attrelid
-      and t.attnum = ANY(p.paratts :: smallint[])
-      and p.parkind = 'r' -- filter out the range-partition tables
-      ) s
-  JOIN pg_collation c ON attcollation = c.oid
-WHERE
-  collname NOT IN ('C', 'POSIX');
-```
+
+    2024-04-25 18:20:57,465 - WARNING - There are 1 tables in database test that the distribution key is using custom operator class, should be checked when doing OS upgrade from EL7 to EL8.
+    tablename  |distclass
+    -----------+---------
+    test_citext|16435    
+    (1 row)
+
+
+    2024-04-25 18:20:57,521 - WARNING - There are 7 range partitioning tables with partition key in collate types(like varchar, char, text) in database test, these tables might be affected due to Glibc upgrade and should be checked when doing OS upgrade from EL7 to EL8.
+    parrelid|tablename             |collation|attname|hasdefaultpartition
+    --------+----------------------+---------+-------+-------------------
+    16487   |partition_range_test_3|100      |date   |f                  
+    16515   |partition_range_test_4|100      |date   |t                  
+    16631   |partition_range_test_1|100      |date   |t                  
+    16658   |partition_range_test_2|100      |date   |f                  
+    16576   |testddlwithnodata     |100      |date   |f                  
+    16597   |testddlwithdata       |100      |date   |t                  
+    16549   |testddl               |100      |date   |t                  
+    (7 rows)
+    ```
+
+- **Identify Impacted Indices Only**:
+
+    ```
+    el8_migrate_locale identify --index
+    ```
+    
+    Outputs information about impacted indices only to STDOUT.
+    
+    Sample output:
+    
+    ```
+    2024-04-25 18:40:50,288 - INFO - There are 2 catalog indexes that needs reindex when doing OS upgrade from EL7 to EL8.
+    indexrelid|indexname                 |tablename    |collname|pg_get_indexdef                                                                                                          
+    ----------+--------------------------+-------------+--------+-------------------------------------------------------------------------------------------------------------------------
+    3597      |pg_seclabel_object_index  |pg_seclabel  |default |CREATE UNIQUE INDEX pg_seclabel_object_index ON pg_catalog.pg_seclabel USING btree (objoid, classoid, objsubid, provider)
+    3593      |pg_shseclabel_object_index|pg_shseclabel|default |CREATE UNIQUE INDEX pg_shseclabel_object_index ON pg_catalog.pg_shseclabel USING btree (objoid, classoid, provider)      
+    (2 rows)
+
+
+    2024-04-25 18:40:50,416 - INFO - There are 5 user indexes in database test that needs reindex when doing OS upgrade from EL7 to EL8.
+    indexrelid|indexname        |tablename          |collname|pg_get_indexdef                                                                      
+    ----------+-----------------+-------------------+--------+-------------------------------------------------------------------------------------
+    16392     |"test_id2 \ $ \\"|test_character_type|default |CREATE INDEX "test_id2 \ $ \\" ON public.test_character_type USING btree (varchar_10)
+    16391     |"test_id1 's "   |test_character_type|default |CREATE INDEX "test_id1 's " ON public.test_character_type USING btree (char_1)       
+    16486     |test_idx_citext  |test_citext        |default |CREATE INDEX test_idx_citext ON public.test_citext USING btree (nick)                
+    16484     |test_citext_pkey |test_citext        |default |CREATE UNIQUE INDEX test_citext_pkey ON public.test_citext USING btree (nick)        
+    16393     |" test_id "" 3 " |test_character_type|default |CREATE INDEX " test_id "" 3 " ON public.test_character_type USING btree (txt)        
+    (5 rows)
+    ```
+
+- **Identify Impacted Tables Only**:
+
+    ```
+    el8_migrate_locale identify --table
+    ```
+    
+    Outputs information about impacted partitioned tables only to STDOUT.
+    
+    Sample output:
+    
+    ```
+    2024-04-25 18:41:47,151 - WARNING - There are 1 tables in database test that the distribution key is using custom operator class, should be checked when doing OS upgrade from EL7 to EL8.
+    tablename  |distclass
+    -----------+---------
+    test_citext|16435    
+    (1 row)
+
+
+    2024-04-25 18:41:47,207 - WARNING - There are 7 range partitioning tables with partition key in collate types(like varchar, char, text) in database test, these tables might be affected due to Glibc upgrade and should be checked when doing OS upgrade from EL7 to EL8.
+    parrelid|tablename             |collation|attname|hasdefaultpartition
+    --------+----------------------+---------+-------+-------------------
+    16487   |partition_range_test_3|100      |date   |f                  
+    16515   |partition_range_test_4|100      |date   |t                  
+    16631   |partition_range_test_1|100      |date   |t                  
+    16658   |partition_range_test_2|100      |date   |f                  
+    16576   |testddlwithnodata     |100      |date   |f                  
+    16597   |testddlwithdata       |100      |date   |t                  
+    16549   |testddl               |100      |date   |t                  
+    (7 rows)
+    ```
+
+#### <a id="prepare"></a>Prepare for Upgrade
+
+- **Prepare Both Index and Partitioned Tables**:
+
+    ```
+    el8_migrate_locale prepare --output prepare.out
+    ```
+    
+    Outputs commands for migrating or recreating both impacted index and partitioned tables to the specified output file `prepare.out`.
+    
+    Sample output:
+
+    ```
+    \c  postgres
+    -- catalog indexrelid: 3597 | index name: pg_seclabel_object_index | table name: pg_seclabel | collname: default | indexdef:  CREATE UNIQUE INDEX pg_seclabel_object_index ON pg_catalog.pg_seclabel USING btree (objoid, classoid, objsubid, provider)
+    reindex index pg_seclabel_object_index;
+
+    -- catalog indexrelid: 3593 | index name: pg_shseclabel_object_index | table name: pg_shseclabel | collname: default | indexdef:  CREATE UNIQUE INDEX pg_shseclabel_object_index ON pg_catalog.pg_shseclabel USING btree (objoid, classoid, provider)
+    reindex index pg_shseclabel_object_index;
+
+    \c  test
+    -- indexrelid: 16392 | index name: "test_id2 \ $ \\" | table name: test_character_type | collname: default | indexdef:  CREATE INDEX "test_id2 \ $ \\" ON public.test_character_type USING btree (varchar_10)
+    reindex index "test_id2 \ $ \\";
+
+    -- indexrelid: 16391 | index name: "test_id1 's " | table name: test_character_type | collname: default | indexdef:  CREATE INDEX "test_id1 's " ON public.test_character_type USING btree (char_1)
+    reindex index "test_id1 's ";
+
+    -- indexrelid: 16486 | index name: test_idx_citext | table name: test_citext | collname: default | indexdef:  CREATE INDEX test_idx_citext ON public.test_citext USING btree (nick)
+    reindex index test_idx_citext;
+
+    -- indexrelid: 16484 | index name: test_citext_pkey | table name: test_citext | collname: default | indexdef:  CREATE UNIQUE INDEX test_citext_pkey ON public.test_citext USING btree (nick)
+    reindex index test_citext_pkey;
+
+    -- indexrelid: 16393 | index name: " test_id "" 3 " | table name: test_character_type | collname: default | indexdef:  CREATE INDEX " test_id "" 3 " ON public.test_character_type USING btree (txt)
+    reindex index " test_id "" 3 ";
+
+    -- order table by size in descending order
+    \c  test
+
+    -- parrelid: 16487 | coll: 100 | attname: date | msg: partition table, 3 leafs, size 98304
+    begin; create temp table partition_range_test_3_bak as select * from partition_range_test_3; truncate partition_range_test_3; insert into partition_range_test_3 select * from partition_range_test_3_bak; commit;
+
+    -- parrelid: 16515 | coll: 100 | attname: date | msg: partition table, 4 leafs, size 98304
+    begin; create temp table partition_range_test_4_bak as select * from partition_range_test_4; truncate partition_range_test_4; insert into partition_range_test_4 select * from partition_range_test_4_bak; commit;
+
+    -- parrelid: 16631 | coll: 100 | attname: date | msg: partition table, 3 leafs, size 98304
+    begin; create temp table partition_range_test_1_bak as select * from partition_range_test_1; truncate partition_range_test_1; insert into partition_range_test_1 select * from partition_range_test_1_bak; commit;
+
+    -- parrelid: 16658 | coll: 100 | attname: date | msg: partition table, 3 leafs, size 98304
+    begin; create temp table partition_range_test_2_bak as select * from partition_range_test_2; truncate partition_range_test_2; insert into partition_range_test_2 select * from partition_range_test_2_bak; commit;
+
+    -- parrelid: 16597 | coll: 100 | attname: date | msg: partition table, 4 leafs, size 65536
+    begin; create temp table testddlwithdata_bak as select * from testddlwithdata; truncate testddlwithdata; insert into testddlwithdata select * from testddlwithdata_bak; commit;
+
+    -- parrelid: 16549 | coll: 100 | attname: date | msg: partition table, 3 leafs, size 32768
+    begin; create temp table testddl_bak as select * from testddl; truncate testddl; insert into testddl select * from testddl_bak; commit;
+
+    -- parrelid: 16576 | coll: 100 | attname: date | msg: partition table, 2 leafs, size 0
+    begin; create temp table testddlwithnodata_bak as select * from testddlwithnodata; truncate testddlwithnodata; insert into testddlwithnodata select * from testddlwithnodata_bak; commit;
+    ```
+
+- **Prepare Indices Only**:
+
+    ```
+    el8_migrate_locale prepare --output prepare_index.out --index
+    ```
+    
+    Outputs commands for migrating or recreating only impacted indices to the specified output file `prepare_index.out`.
+    
+    Sample output:
+
+    ```
+    \c  postgres
+    -- catalog indexrelid: 3597 | index name: pg_seclabel_object_index | table name: pg_seclabel | collname: default | indexdef:  CREATE UNIQUE INDEX pg_seclabel_object_index ON pg_catalog.pg_seclabel USING btree (objoid, classoid, objsubid, provider)
+    reindex index pg_seclabel_object_index;
+
+    -- catalog indexrelid: 3593 | index name: pg_shseclabel_object_index | table name: pg_shseclabel | collname: default | indexdef:  CREATE UNIQUE INDEX pg_shseclabel_object_index ON pg_catalog.pg_shseclabel USING btree (objoid, classoid, provider)
+    reindex index pg_shseclabel_object_index;
+
+    \c  test
+    -- indexrelid: 16392 | index name: "test_id2 \ $ \\" | table name: test_character_type | collname: default | indexdef:  CREATE INDEX "test_id2 \ $ \\" ON public.test_character_type USING btree (varchar_10)
+    reindex index "test_id2 \ $ \\";
+
+    -- indexrelid: 16391 | index name: "test_id1 's " | table name: test_character_type | collname: default | indexdef:  CREATE INDEX "test_id1 's " ON public.test_character_type USING btree (char_1)
+    reindex index "test_id1 's ";
+
+    -- indexrelid: 16486 | index name: test_idx_citext | table name: test_citext | collname: default | indexdef:  CREATE INDEX test_idx_citext ON public.test_citext USING btree (nick)
+    reindex index test_idx_citext;
+
+    -- indexrelid: 16484 | index name: test_citext_pkey | table name: test_citext | collname: default | indexdef:  CREATE UNIQUE INDEX test_citext_pkey ON public.test_citext USING btree (nick)
+    reindex index test_citext_pkey;
+
+    -- indexrelid: 16393 | index name: " test_id "" 3 " | table name: test_character_type | collname: default | indexdef:  CREATE INDEX " test_id "" 3 " ON public.test_character_type USING btree (txt)
+    reindex index " test_id "" 3 ";
+    ```
+
+- **Prepare Tables Only**:
+
+    ```
+    el8_migrate_locale prepare --output prepare_table.out --table
+    ```
+    
+    Outputs commands for migrating or recreating only impacted partitioned tables to the specified output file `prepare_table.out`.
+    
+    Sample output:
+
+    ```
+    -- order table by size in descending order
+    \c  test
+
+    -- parrelid: 16487 | coll: 100 | attname: date | msg: partition table, 3 leafs, size 98304
+    begin; create temp table partition_range_test_3_bak as select * from partition_range_test_3; truncate partition_range_test_3; insert into partition_range_test_3 select * from partition_range_test_3_bak; commit;
+
+    -- parrelid: 16515 | coll: 100 | attname: date | msg: partition table, 4 leafs, size 98304
+    begin; create temp table partition_range_test_4_bak as select * from partition_range_test_4; truncate partition_range_test_4; insert into partition_range_test_4 select * from partition_range_test_4_bak; commit;
+
+    -- parrelid: 16631 | coll: 100 | attname: date | msg: partition table, 3 leafs, size 98304
+    begin; create temp table partition_range_test_1_bak as select * from partition_range_test_1; truncate partition_range_test_1; insert into partition_range_test_1 select * from partition_range_test_1_bak; commit;
+
+    -- parrelid: 16658 | coll: 100 | attname: date | msg: partition table, 3 leafs, size 98304
+    begin; create temp table partition_range_test_2_bak as select * from partition_range_test_2; truncate partition_range_test_2; insert into partition_range_test_2 select * from partition_range_test_2_bak; commit;
+
+    -- parrelid: 16597 | coll: 100 | attname: date | msg: partition table, 4 leafs, size 65536
+    begin; create temp table testddlwithdata_bak as select * from testddlwithdata; truncate testddlwithdata; insert into testddlwithdata select * from testddlwithdata_bak; commit;
+
+    -- parrelid: 16549 | coll: 100 | attname: date | msg: partition table, 3 leafs, size 32768
+    begin; create temp table testddl_bak as select * from testddl; truncate testddl; insert into testddl select * from testddl_bak; commit;
+
+    -- parrelid: 16576 | coll: 100 | attname: date | msg: partition table, 2 leafs, size 0
+    begin; create temp table testddlwithnodata_bak as select * from testddlwithnodata; truncate testddlwithnodata; insert into testddlwithnodata select * from testddlwithnodata_bak; commit;
+    ```
+
+Examine the output files to identify which indexes and range-partitioned tables may be affected by the `glibc` GNU C library changes. The provided information will help you estimate the amount of work required during the upgrade process before you perform the OS upgrade. In order to address the issues caused to the range-partitioned tables, the utility rebuilds the affected tables at a later step. This can result in additional space requirements for your database, so you must account for the additional database space reported by these commands.
 
 #### <a id="upgrade"></a>Perform the Upgrade
 
@@ -329,35 +467,116 @@ You must reindex all indexes involving columns of collatable data types (`text`,
 Run the utility with the `migrate` subcommand to reindex the necessary indexes.
 
 ```
-python el8_migrate_locale.py migrate --input index.out
+python el8_migrate_locale migrate --input prepare_index.out
 ```
 
 ##### <a id="rangepart"></a>Range-Partitioned Tables
 
 You must check range-partitioned tables that use collatable data types in the partition key to verify that all rows are still in the correct partitions. 
 
-First, run utility with the `precheck-table` subcommand in order to verify if the rows are still in the correct partitions after the operating system upgrade. 
+First, run utility with the `validate` subcommand to verify if the rows are still in the correct partitions after the operating system upgrade. 
 
 ```
-python el8_migrate_locale.py precheck-table --out table.out
+el8_migrate_locale validate
 ```
 
-The utility returns the list of range-partitioned tables whose rows have been affected. Run the utility using the `migrate` subcommand to rebuild the partitions that have their rows in an incorrect order after the upgrade. 
+The utility validates the data correctness of partitioned tables using `gp_detect_data_correctness`. 
+
+Sample output:
 
 ```
-python el8_migrate_locale.py migrate --input table.out
+2024-04-25 18:44:41,191 - INFO - worker[0]: begin: 
+2024-04-25 18:44:41,191 - INFO - worker[0]: connect to <template1> ...
+2024-04-25 18:44:41,197 - INFO - worker[0]: finish.
+2024-04-25 18:44:41,249 - INFO - worker[0]: begin: 
+2024-04-25 18:44:41,249 - INFO - worker[0]: connect to <postgres> ...
+2024-04-25 18:44:41,256 - INFO - worker[0]: finish.
+2024-04-25 18:44:41,312 - WARNING - There are 7 range partitioning tables with partition key in collate types(like varchar, char, text) in database test, these tables might be affected due to Glibc upgrade and should be checked when doing OS upgrade from EL7 to EL8.
+parrelid|tablename             |collation|attname|hasdefaultpartition
+--------+----------------------+---------+-------+-------------------
+16487   |partition_range_test_3|100      |date   |f                  
+16515   |partition_range_test_4|100      |date   |t                  
+16631   |partition_range_test_1|100      |date   |t                  
+16658   |partition_range_test_2|100      |date   |f                  
+16576   |testddlwithnodata     |100      |date   |f                  
+16597   |testddlwithdata       |100      |date   |t                  
+16549   |testddl               |100      |date   |t                  
+(7 rows)
+
+
+2024-04-25 18:44:41,312 - INFO - worker[0]: begin: 
+2024-04-25 18:44:41,312 - INFO - worker[0]: connect to <test> ...
+2024-04-25 18:44:41,355 - INFO - start checking table partition_range_test_3_1_prt_mar ...
+2024-04-25 18:44:41,406 - INFO - check table partition_range_test_3_1_prt_mar OK.
+2024-04-25 18:44:41,406 - INFO - start checking table partition_range_test_3_1_prt_feb ...
+2024-04-25 18:44:41,434 - INFO - check table partition_range_test_3_1_prt_feb OK.
+2024-04-25 18:44:41,434 - INFO - start checking table partition_range_test_3_1_prt_jan ...
+2024-04-25 18:44:41,456 - INFO - check table partition_range_test_3_1_prt_jan OK.
+2024-04-25 18:44:41,500 - INFO - Current progress: have 6 remaining, 0.19 seconds passed.
+2024-04-25 18:44:41,511 - INFO - start checking table partition_range_test_4_1_prt_mar ...
+2024-04-25 18:44:41,546 - INFO - check table partition_range_test_4_1_prt_mar OK.
+2024-04-25 18:44:41,546 - INFO - start checking table partition_range_test_4_1_prt_feb ...
+2024-04-25 18:44:41,572 - INFO - check table partition_range_test_4_1_prt_feb OK.
+2024-04-25 18:44:41,572 - INFO - start checking table partition_range_test_4_1_prt_jan ...
+2024-04-25 18:44:41,594 - INFO - check table partition_range_test_4_1_prt_jan OK.
+2024-04-25 18:44:41,594 - INFO - start checking table partition_range_test_4_1_prt_others ...
+2024-04-25 18:44:41,611 - INFO - check table partition_range_test_4_1_prt_others OK.
+2024-04-25 18:44:41,656 - INFO - Current progress: have 5 remaining, 0.34 seconds passed.
+2024-04-25 18:44:41,667 - INFO - start checking table partition_range_test_1_1_prt_mar ...
+2024-04-25 18:44:41,703 - INFO - check table partition_range_test_1_1_prt_mar OK.
+2024-04-25 18:44:41,703 - INFO - start checking table partition_range_test_1_1_prt_feb ...
+2024-04-25 18:44:41,729 - INFO - check table partition_range_test_1_1_prt_feb OK.
+2024-04-25 18:44:41,729 - INFO - start checking table partition_range_test_1_1_prt_others ...
+2024-04-25 18:44:41,746 - INFO - check table partition_range_test_1_1_prt_others OK.
+2024-04-25 18:44:41,791 - INFO - Current progress: have 4 remaining, 0.48 seconds passed.
+2024-04-25 18:44:41,802 - INFO - start checking table partition_range_test_2_1_prt_mar ...
+2024-04-25 18:44:41,844 - INFO - check table partition_range_test_2_1_prt_mar OK.
+2024-04-25 18:44:41,844 - INFO - start checking table partition_range_test_2_1_prt_feb ...
+2024-04-25 18:44:41,865 - INFO - check table partition_range_test_2_1_prt_feb OK.
+2024-04-25 18:44:41,865 - INFO - start checking table partition_range_test_2_1_prt_jan ...
+2024-04-25 18:44:41,887 - INFO - check table partition_range_test_2_1_prt_jan OK.
+2024-04-25 18:44:41,931 - INFO - Current progress: have 3 remaining, 0.62 seconds passed.
+2024-04-25 18:44:41,943 - INFO - start checking table testddlwithnodata_1_prt_feb ...
+2024-04-25 18:44:41,983 - INFO - check table testddlwithnodata_1_prt_feb OK.
+2024-04-25 18:44:41,983 - INFO - start checking table testddlwithnodata_1_prt_jan ...
+2024-04-25 18:44:42,005 - INFO - check table testddlwithnodata_1_prt_jan OK.
+2024-04-25 18:44:42,049 - INFO - Current progress: have 2 remaining, 0.74 seconds passed.
+2024-04-25 18:44:42,060 - INFO - start checking table testddlwithdata_1_prt_mar ...
+2024-04-25 18:44:42,101 - INFO - check table testddlwithdata_1_prt_mar OK.
+2024-04-25 18:44:42,101 - INFO - start checking table testddlwithdata_1_prt_feb ...
+2024-04-25 18:44:42,122 - INFO - check table testddlwithdata_1_prt_feb OK.
+2024-04-25 18:44:42,122 - INFO - start checking table testddlwithdata_1_prt_jan ...
+2024-04-25 18:44:42,143 - INFO - check table testddlwithdata_1_prt_jan OK.
+2024-04-25 18:44:42,143 - INFO - start checking table testddlwithdata_1_prt_others ...
+2024-04-25 18:44:42,161 - INFO - check table testddlwithdata_1_prt_others OK.
+2024-04-25 18:44:42,206 - INFO - Current progress: have 1 remaining, 0.89 seconds passed.
+2024-04-25 18:44:42,217 - INFO - start checking table testddl_1_prt_feb ...
+2024-04-25 18:44:42,258 - INFO - check table testddl_1_prt_feb OK.
+2024-04-25 18:44:42,258 - INFO - start checking table testddl_1_prt_jan ...
+2024-04-25 18:44:42,279 - INFO - check table testddl_1_prt_jan OK.
+2024-04-25 18:44:42,279 - INFO - start checking table testddl_1_prt_others ...
+2024-04-25 18:44:42,296 - INFO - check table testddl_1_prt_others OK.
+2024-04-25 18:44:42,340 - INFO - Current progress: have 0 remaining, 1.03 seconds passed.
+2024-04-25 18:44:42,340 - INFO - worker[0]: finish.
+```
+
+Run the utility using the `migrate` subcommand to rebuild the partitions that have their rows in an incorrect order after the upgrade. 
+
+```
+python el8_migrate_locale migrate --input prepare_table.out
 ```
 
 #### <a id="postfix"></a>Verify the Changes
 
-Run the pre-upgrade scripts again for each database to verify that all required changes in the database have been addressed.
+Check the output of `validate` and `migrate` for any errors. 
+
+For example, you can run the following command to verify the changes for tables:
 
 ```
-python el8_migrate_locale.py precheck-index --out index.out
-python el8_migrate_locale.py precheck-table --out table.out
+el8_migrate_locale validate --output validate.out
 ```
 
-If the utility returns no indexes nor tables, you have successfully addressed all the issues in your Greenplum Database cluster caused by the `glibc` GNU C library changes.
+If there are no tables listed in the output, the issue has been resolved.
 
 ## <a id="os_config"></a>Operating System Configuration Differences
 
@@ -388,4 +607,3 @@ You must use NTP (Network Time Protocol) to synchronize the system clocks on all
 Greenplum Database resource groups use Linux Control Groups (cgroups) to manage CPU resources. Greenplum Database also uses cgroups to manage memory for resource groups for external components. With cgroups, Greenplum isolates the CPU and external component memory usage of your Greenplum processes from other processes on the node. This allows Greenplum to support CPU and external component memory usage restrictions on a per-resource-group basis.
 
 If you are using Redhat 8.x or 9, make sure that you configured the system to mount the `cgroups-v1` filesystem by default during system boot. See [Using Resource Groups](../admin_guide/workload_mgmt_resgroups.html#topic71717999) for more details. 
-
