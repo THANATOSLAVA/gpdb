@@ -194,6 +194,10 @@ As part of the overall process of this upgrade method, you:
 
 - Run the `el8_migrate_locale` utility to identify any objects whose data the upgrade might affect.
 - Stop the Greenplum cluster and use Leapp to run an in-place upgrade of the operating system.
+- Reinstall the Greenplum and plugin installation packages that are compatible with the upgraded system.
+
+    >**Important** You must manually perform this step by downloading the package from Broadcom Support Portal and then running an explicit `yum remove` followed by a `yum install`.
+
 - Address any required operating system configuration differences and start the Greenplum cluster.
 - Follow the required steps given by the `el8_migrate_locale` utility for fixing the data that is impacted by the `glibc` locale sorting changes.
 
