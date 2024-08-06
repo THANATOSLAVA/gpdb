@@ -6,8 +6,7 @@ Status for specific tables involved in the expansion is stored in [gpexpand.stat
 
 |column|type|references|description|
 |------|----|----------|-----------|
-|`name`|text| |Name for the data field provided. Includes:<br/><br/>Bytes Left<br/><br/>Bytes Done<br/><br/>Estimated Expansion Rate<br/><br/>Estimated Time to Completion<br/><br/>Tables Expanded<br/><br/>Tables Left|
+|`name`|text| |Name for the data field provided. Includes:<br/><br/>Bytes Left<br/><br/>Bytes Done<br/><br/>Estimated Expansion Rate<br/><br/>Estimated Time to Completion<br/><br/>Tables Expanded<br/><br/>Tables Left<br/><br/>Tables Failed<br/><br/>Bytes Failed<br/><br/>Tables Dropped<br/><br/>Bytes Dropped|
 |`value`|text| |The value for the progress data. For example: `Estimated Expansion Rate - 9.75667095996092 MB/s`|
 
 **Parent topic:** [System Catalogs Definitions](../system_catalogs/catalog_ref-html.html)
-
