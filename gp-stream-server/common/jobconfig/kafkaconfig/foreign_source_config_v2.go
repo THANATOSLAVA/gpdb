@@ -300,6 +300,7 @@ func buildConfigInputOptionFromSourceDataFormatter(source shared.SourceDataForma
 			SchemaCertOnGpdb       string `yaml:"SCHEMA_CERT_ON_GPDB,omitempty"`
 			SchemaKeyOnGpdb        string `yaml:"SCHEMA_KEY_ON_GPDB,omitempty"`
 			SchemaMinTlsVersion    string `yaml:"SCHEMA_MIN_TLS_VERSION,omitempty"`
+			ShadowPasswd           bool   `yaml:"SHADOW_PASSWD,omitempty"`
 		}{
 			SchemaURL:              f.SchemaURL,
 			BytesToBase64:          f.BytesToBase64,
@@ -309,6 +310,7 @@ func buildConfigInputOptionFromSourceDataFormatter(source shared.SourceDataForma
 			SchemaCertOnGpdb:       f.SchemaCertOnGpdb,
 			SchemaKeyOnGpdb:        f.SchemaKeyOnGpdb,
 			SchemaMinTlsVersion:    f.SchemaMinTlsVersion,
+			ShadowPasswd:           f.ShadowPasswd,
 		}
 	case *shared.JSONSourceDataFormat:
 		if f.IsJsonl {

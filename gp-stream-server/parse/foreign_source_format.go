@@ -58,6 +58,7 @@ func (of *OmniForeignSourceDataFormat) setRealByAvro() (err error) {
 		SchemaCertOnGpdb:       avro.SchemaCertOnGpdb,
 		SchemaKeyOnGpdb:        avro.SchemaKeyOnGpdb,
 		SchemaMinTlsVersion:    avro.SchemaMinTlsVersion,
+		ShadowPasswd:           avro.ShadowPasswd,
 	}
 	of.real, err = shared.NewAvroSourceDataFormat(options)
 	return

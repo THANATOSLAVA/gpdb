@@ -10,11 +10,12 @@
                 "SourceColumnName": "a",
                 "SchemaPathOnGpdb": "end2end_test_avro_formatter_ss_sample.avsc",
                 "SchemaCaOnGpdb": "3",
-	        "SchemaCertOnGpdb": "4",
-	        "SchemaKeyOnGpdb": "5",
-	        "SchemaMinTlsVersion": "6",
-	        "BytesToBase64": false,
-	        "IgnoreDeserializeError": false
+                "SchemaCertOnGpdb": "4",
+                "SchemaKeyOnGpdb": "5",
+                "SchemaMinTlsVersion": "6",
+                "ShadowPasswd": false,
+                "BytesToBase64": false,
+                "IgnoreDeserializeError": false
             }
         }
      },  

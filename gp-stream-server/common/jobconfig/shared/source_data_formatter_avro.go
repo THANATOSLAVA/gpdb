@@ -12,6 +12,7 @@ type AvroSourceDataFormatOpts struct {
 	BytesToBase64          bool
 	IgnoreDeserializeError bool
 	SchemaPathOnGpdb       string
+	ShadowPasswd           bool
 }
 
 // AvroSourceDataFormat is an avro format
@@ -26,6 +27,7 @@ type AvroSourceDataFormat struct {
 	BytesToBase64          bool
 	IgnoreDeserializeError bool
 	SchemaPathOnGpdb       string
+	ShadowPasswd           bool
 }
 
 // GetColumns returns Columns list
@@ -49,6 +51,7 @@ func NewAvroSourceDataFormat(opts *AvroSourceDataFormatOpts) (af *AvroSourceData
 		SchemaCertOnGpdb:       opts.SchemaCertOnGpdb,
 		SchemaKeyOnGpdb:        opts.SchemaKeyOnGpdb,
 		SchemaMinTlsVersion:    opts.SchemaMinTlsVersion,
+		ShadowPasswd:           opts.ShadowPasswd,
 		columns:                newSingleColumns(opts.SourceColumnName, "JSON"),
 	}, nil
 }

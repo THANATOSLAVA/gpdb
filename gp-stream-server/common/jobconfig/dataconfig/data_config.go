@@ -153,6 +153,7 @@ func transformAvro(avro *api.FormatAvro, inputoption *shared.ConfigInputOption) 
 	inputoption.AvroOption.IgnoreDeserializeError = avro.IgnoreDeserializeError
 	inputoption.AvroOption.BytesToBase64 = avro.BytesToBase64
 	inputoption.AvroOption.SchemaMinTlsVersion = avro.SchemaMinTlsVersion
+	inputoption.AvroOption.ShadowPasswd = avro.ShadowPasswd
 	inputoption.AvroOption.SchemaPathOnGpdb = avro.SchemaPathOnGpdb
 	inputoption.AvroOption.SchemaURL = avro.SchemaUrl
 }

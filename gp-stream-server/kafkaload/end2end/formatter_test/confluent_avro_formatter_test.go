@@ -16,8 +16,10 @@ import (
 	. "github.com/elodina/go-kafka-avro"
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
+	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
+	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/schemaregistry"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
@@ -26,6 +28,42 @@ const (
 	schema  = `{"namespace": "net.elodina.kafka.metrics","type": "record","name": "Timings","fields": [{"name": "id", "type": "long"},{"name": "timings",  "type": {"type":"array", "items": "long"} }]}`
 	schema1 = `{"namespace": "net.elodina.kafka.metrics","type": "record","name": "Timings1","fields": [{"name": "id", "type": "string"},{"name": "timings",  "type": {"type":"array", "items": "long"} }]}`
 )
+
+func checkAvroShadowOrNot(conn db.GPDBConnection, isShadow bool) {
+	version, err := conn.GetGPDBVersion()
+	Expect(err).To(BeNil())
+	var checkShadowSql string
+	if version.Major == 7 {
+		checkShadowSql = `SELECT t.ftoptions
+FROM pg_foreign_table t,
+pg_class c
+WHERE c.relname like 'gpkafkaloadext%'
+AND t.ftrelid = c.oid;`
+	} else {
+		checkShadowSql = `SELECT t.fmtopts
+FROM pg_catalog.pg_exttable t,
+pg_catalog.pg_class c
+WHERE c.relname like 'gpkafkaloadext%'
+AND t.reloid=c.oid;`
+	}
+
+	res := make([]string, 0)
+	var result string
+	err = conn.Select(&res, checkShadowSql)
+	Expect(err).To(BeNil())
+	for i := 0; i < len(res); i++ {
+		result = result + res[i]
+	}
+	if isShadow {
+		Expect(result).NotTo(ContainSubstring("shadowOrNot:shadowOrNot"))
+	} else {
+		Expect(result).To(ContainSubstring("shadowOrNot:shadowOrNot"))
+	}
+
+	// drop all foreign tables to avoid interference between e2e tests
+	testutil.DropExternalTables(conn)
+
+}
 
 func encodeAvroData(schemaName string, records int, schemaURL string, idIsInt bool) []string {
 	schema, _ := avro.ParseSchema(schemaName)
@@ -211,6 +249,90 @@ var _ = Describe("gpkafka confluent-avro formatter end to end integration tests"
 		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
 		Expect(err).To(BeNil())
 		Expect(result[0]).To(Equal(records))
+	})
+
+	It("load confluent-avro successfully and set shadow password as false, v2", func() {
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
+
+		configFile := GetConfigPath("end2end_test_avro_formatter_not_shadow_passwd_v2.yml")
+		config := ParseConfigForTest(configFile)
+
+		source := &config.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+		records := 100
+		url := "http://shadowOrNot:shadowOrNot@localhost:8081"
+		produceAvroData(schema, records, source, url, true)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
+		result := make([]int, 0)
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(err).To(BeNil())
+		Expect(result[0]).To(Equal(records))
+		checkAvroShadowOrNot(TestdbConn, false)
+	})
+
+	It("load confluent-avro successfully and set shadow password as true, v2", func() {
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
+
+		configFile := GetConfigPath("end2end_test_avro_formatter_shadow_passwd_v2.yml")
+		config := ParseConfigForTest(configFile)
+
+		source := &config.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+		records := 100
+		url := "http://shadowOrNot:shadowOrNot@localhost:8081"
+		produceAvroData(schema, records, source, url, true)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
+		result := make([]int, 0)
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(err).To(BeNil())
+		Expect(result[0]).To(Equal(records))
+		checkAvroShadowOrNot(TestdbConn, true)
+	})
+
+	It("load confluent-avro successfully and set shadow password as false, v3", func() {
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
+
+		configFile := GetConfigPath("end2end_test_avro_formatter_not_shadow_passwd_v3.yml")
+		config := ParseConfigForTest(configFile)
+
+		source := &config.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+		records := 100
+		url := "http://shadowOrNot:shadowOrNot@localhost:8081"
+		produceAvroData(schema, records, source, url, true)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
+		result := make([]int, 0)
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(err).To(BeNil())
+		Expect(result[0]).To(Equal(records))
+		checkAvroShadowOrNot(TestdbConn, false)
+	})
+
+	It("load confluent-avro successfully and set shadow password as true, v3", func() {
+		testhelper.AssertQueryRuns(TestdbConn, "CREATE TABLE tbl_confluent_avro(c1 json);")
+
+		configFile := GetConfigPath("end2end_test_avro_formatter_shadow_passwd_v3.yml")
+		config := ParseConfigForTest(configFile)
+
+		source := &config.Source
+		TruncateTopic(source.Brokers, source.Topic, []int32{0})
+
+		records := 100
+		url := "http://shadowOrNot:shadowOrNot@localhost:8081"
+		produceAvroData(schema, records, source, url, true)
+		_, err := Loader.KafkaLoaderEndEOF(configFile)
+		Expect(err).To(BeNil())
+		result := make([]int, 0)
+		err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_confluent_avro")
+		Expect(err).To(BeNil())
+		Expect(result[0]).To(Equal(records))
+		checkAvroShadowOrNot(TestdbConn, true)
 	})
 
 	It("load confluent-avro successfully with ~/.gpss_schema_registry_passwd with a long password for AES_256_CBC", func() {

@@ -11,4 +11,5 @@ type OmniForeignSourceFormatAvro struct {
 	SchemaCertOnGpdb       string `yaml:"schema_cert_on_gpdb,omitempty" mapstructure:"schema_cert_on_gpdb"`
 	SchemaKeyOnGpdb        string `yaml:"schema_key_on_gpdb,omitempty" mapstructure:"schema_key_on_gpdb"`
 	SchemaMinTlsVersion    string `yaml:"schema_min_tls_version,omitempty" mapstructure:"schema_min_tls_version"`
+	ShadowPasswd           bool   `yaml:"shadow_passwd,omitempty" mapstructure:"shadow_passwd"`
 }

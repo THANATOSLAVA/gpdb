@@ -15,6 +15,7 @@ KAFKA:
         FORMAT: avro
         AVRO_OPTION:
           SCHEMA_REGISTRY_ADDR: http://gpadmin:changeme@localhost:8081
+          SHADOW_PASSWD: true
       KEY:
         COLUMNS:
           - NAME: c2

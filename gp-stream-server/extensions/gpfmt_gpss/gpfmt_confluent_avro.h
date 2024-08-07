@@ -12,6 +12,7 @@ typedef struct {
     char      *schema_cert_path;
     char      *schema_key_path;
     char      *schema_min_tls_version;
+    bool shadow_passwd;
 } format_confluent_avro_params;
 
 typedef struct {

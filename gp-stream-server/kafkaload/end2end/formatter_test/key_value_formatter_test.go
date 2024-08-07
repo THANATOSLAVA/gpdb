@@ -11,7 +11,6 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
-	"github.com/pivotal/gp-stream-server/utils/db"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
 )
 
@@ -42,34 +41,6 @@ func genAvroWithSchamaPath(schemaStr string, data []interface{}) ([]*bytes.Buffe
 		ret = append(ret, buf)
 	}
 	return ret, file.Name()
-}
-
-func checkAvroShadow(conn db.GPDBConnection) {
-	version, err := conn.GetGPDBVersion()
-	Expect(err).To(BeNil())
-	var checkShadowSql string
-	if version.Major == 7 {
-		checkShadowSql = `SELECT t.ftoptions
-FROM pg_foreign_table t,
-pg_class c
-WHERE c.relname like 'gpkafkaloadext%'
-AND t.ftrelid = c.oid;`
-	} else {
-		checkShadowSql = `SELECT t.fmtopts
-FROM pg_catalog.pg_exttable t,
-pg_catalog.pg_class c
-WHERE c.relname like 'gpkafkaloadext%'
-AND t.reloid=c.oid;`
-	}
-
-	res := make([]string, 0)
-	err = conn.Select(&res, checkShadowSql)
-	Expect(err).To(BeNil())
-	for i := 0; i < len(res); i++ {
-		Expect(res[i]).NotTo(ContainSubstring("gpadmin:changeme"))
-		Expect(res[i]).NotTo(ContainSubstring("longpasswd:changeme1234567890abcdefghijklmn"))
-	}
-
 }
 
 var _ = Describe("gpkafka key value formatter end to end integration tests", func() {
@@ -539,8 +510,6 @@ var _ = Describe("gpkafka key value formatter end to end integration tests", fun
 
 			_, err := Loader.KafkaLoaderEndEOF(configFile)
 			Expect(err).To(BeNil())
-
-			checkAvroShadow(TestdbConn)
 
 			result := make([]int, 0)
 			err = TestdbConn.Select(&result, "SELECT COUNT(*) FROM tbl_kafka_key_delimited_value_avro")

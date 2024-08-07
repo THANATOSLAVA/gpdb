@@ -1,0 +1,23 @@
+DATABASE: testdb
+USER: gpadmin
+HOST: localhost
+PORT: 15432
+VERSION: 2
+KAFKA:
+   INPUT:
+      SOURCE:
+        BROKERS: localhost:9092
+        TOPIC: test1
+      VALUE:
+        COLUMNS:
+          - NAME: c1
+            TYPE: json
+        FORMAT: avro
+        AVRO_OPTION:
+          SCHEMA_REGISTRY_ADDR: http://shadowOrNot:shadowOrNot@localhost:8081
+          SHADOW_PASSWD: true
+      ERROR_LIMIT: 10
+   OUTPUT:
+      TABLE: tbl_confluent_avro
+   COMMIT:
+      MAX_ROW: 1000

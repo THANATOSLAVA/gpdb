@@ -62,6 +62,7 @@
                 "SchemaCertOnGpdb": "",
                 "SchemaKeyOnGpdb": "",
                 "SchemaMinTlsVersion": "",
+                "ShadowPasswd": false,
                 "BytesToBase64": false,
                 "IgnoreDeserializeError": false
             },

@@ -38,6 +38,7 @@ const (
 	ProgramNamePluginTest            = "plugin_test"
 	ProgramNameExecutorTest          = "executor_test"
 	ProgramNameClusterTest           = "cluster_test"
+	ProgramNameFormatTest            = "format_test"
 )
 
 // date format

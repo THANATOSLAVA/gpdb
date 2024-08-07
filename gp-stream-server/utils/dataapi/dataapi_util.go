@@ -123,6 +123,7 @@ type avroOption struct {
 	SchemaCertOnGpdb       string
 	SchemaKeyOnGpdb        string
 	SchemaMinTlsVersion    string
+	ShadowPasswd           bool
 	BytesToBase64          bool
 	IgnoreDeserializeError bool
 }
@@ -350,6 +351,7 @@ func Open(cli api.GpssClient, session *api.Session, param WriteParam, operation 
 				SchemaCertOnGpdb:       param.Format.AvroOption.SchemaCertOnGpdb,
 				SchemaKeyOnGpdb:        param.Format.AvroOption.SchemaKeyOnGpdb,
 				SchemaMinTlsVersion:    param.Format.AvroOption.SchemaMinTlsVersion,
+				ShadowPasswd:           param.Format.AvroOption.ShadowPasswd,
 			},
 		}
 	case jsonFormat:

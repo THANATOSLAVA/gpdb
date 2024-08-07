@@ -194,7 +194,7 @@ void unshadow_avro_password(char* data) {
 }
 
 static char*
-get_schema_url(formatter_context* context)
+get_schema_url(formatter_context* context, format_confluent_avro_params *params)
 {
     StringInfo schema_url = makeStringInfo();
     char  schema_url_key[20];
@@ -222,8 +222,12 @@ get_schema_url(formatter_context* context)
     if (schema_url->len == 0)
         elog(ERROR, "kv_confluent_avro: Missing schema registry url\n");
 
-    unshadow_avro_password(schema_url->data);
-
+    if (params->shadow_passwd) 
+    {
+        elog(INFO, "avro schema registry's password is shadowed\n");
+        unshadow_avro_password(schema_url->data);
+    }
+    
     return schema_url->data;
 }
 
@@ -247,6 +251,9 @@ parse_params(formatter_context *context, format_confluent_avro_params *params)
             params->schema_key_path = pstrdup(val);
         } else if (strcmp(key, "schema_min_tls") == 0) {
             params->schema_min_tls_version = pstrdup(val);
+        } else if (strcmp(key, "shadow_passwd") == 0 &&
+            strcmp(val, "1") == 0) {
+            params->shadow_passwd = true;
         }
     }
 }
@@ -263,7 +270,7 @@ build_confluent_avro_state(formatter_context* context)
         parse_params(context, &state->params);
         context->user_data = state;
         MemoryContextSwitchTo(old);
-        init_serdes(get_schema_url(context), &state->params);
+        init_serdes(get_schema_url(context, &state->params), &state->params);
     }
     state->values = context->values;
     state->nulls = context->nulls;

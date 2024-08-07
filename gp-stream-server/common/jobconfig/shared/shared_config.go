@@ -249,6 +249,7 @@ type ConfigInputOption struct {
 		SchemaCertOnGpdb       string `yaml:"SCHEMA_CERT_ON_GPDB,omitempty"`
 		SchemaKeyOnGpdb        string `yaml:"SCHEMA_KEY_ON_GPDB,omitempty"`
 		SchemaMinTlsVersion    string `yaml:"SCHEMA_MIN_TLS_VERSION,omitempty"`
+		ShadowPasswd           bool   `yaml:"SHADOW_PASSWD,omitempty"`
 	} `yaml:"AVRO_OPTION,omitempty" default:"EMPTY"`
 	CustomOption struct {
 		Name     string `yaml:"NAME,omitempty"`

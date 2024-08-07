@@ -103,6 +103,7 @@ function _start_confluent() {
     # Connect kafka HTTP using username and password
     echo "gpadmin:changeme,admin,developer,user,sr-user" >> /tmp/schema-registry-password-file
     echo "longpasswd:changeme1234567890abcdefghijklmn,admin,developer,user,sr-user" >> /tmp/schema-registry-password-file
+    echo "shadowOrNot:shadowOrNot,admin,developer,user,sr-user" >> /tmp/schema-registry-password-file
 
     echo "SchemaRegistry-Props {
     org.eclipse.jetty.jaas.spi.PropertyFileLoginModule required

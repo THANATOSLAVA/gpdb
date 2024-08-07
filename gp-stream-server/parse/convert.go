@@ -554,6 +554,7 @@ func avroFormatConvert(input *shared.AvroSourceDataFormat) (*OmniForeignSourceFo
 		SchemaCertOnGpdb:       input.SchemaCertOnGpdb,
 		SchemaKeyOnGpdb:        input.SchemaKeyOnGpdb,
 		SchemaMinTlsVersion:    input.SchemaMinTlsVersion,
+		ShadowPasswd:           input.ShadowPasswd,
 	}, nil
 }
 

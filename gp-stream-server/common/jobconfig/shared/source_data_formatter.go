@@ -56,6 +56,7 @@ func NewSourceDataFormatterFromConfigInputOption(option *ConfigInputOption) (for
 			SchemaCertOnGpdb:       option.AvroOption.SchemaCertOnGpdb,
 			SchemaKeyOnGpdb:        option.AvroOption.SchemaKeyOnGpdb,
 			SchemaMinTlsVersion:    option.AvroOption.SchemaMinTlsVersion,
+			ShadowPasswd:           option.AvroOption.ShadowPasswd,
 			BytesToBase64:          option.AvroOption.BytesToBase64,
 			IgnoreDeserializeError: option.AvroOption.IgnoreDeserializeError})
 	case "JSON":

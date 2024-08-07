@@ -46,8 +46,7 @@ var _ = Describe("key value formatter test", func() {
 		Expect(len(options)).To(Equal(5))
 		Expect(options[0]).To(Equal("key_columns='1'"))
 		Expect(options[1]).To(Equal("value_columns='1'"))
-		// password 'changeme' will be shadowed as 'SHADOW_yjJmr0aAgUz2E8jDIpUX4A=='
-		Expect(options[2]).To(Equal("value_schema_url_0='http://gpadmin:SHADOW_yjJmr0aAgUz2E8jDIpUX4A==@localhost:8081'"))
+		Expect(options[2]).To(Equal("value_schema_url_0='http://gpadmin:changeme@localhost:8081'"))
 		Expect(options[3]).To(Equal("value_ignore_deserialize_error='1'"))
 		Expect(options[4]).To(Equal("meta_columns='1'"))
 

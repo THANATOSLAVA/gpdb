@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pkg/errors"
 	"golang.org/x/crypto/pbkdf2"
 )
@@ -30,6 +31,7 @@ type ConfluentAvroFormat struct {
 	schemaCertOnGpdb       string
 	schemaKeyOnGpdb        string
 	schemaMinTlsVersion    string
+	shadowPasswd           bool
 }
 
 type ConfluentAvroFormatOpts struct {
@@ -40,6 +42,7 @@ type ConfluentAvroFormatOpts struct {
 	SchemaCertOnGpdb       string
 	SchemaKeyOnGpdb        string
 	SchemaMinTlsVersion    string
+	ShadowPasswd           bool
 }
 
 // pkcs7Padding use PKCS7 to fill data blcok
@@ -87,9 +90,9 @@ func shadowAvroPassword(realPwd string) (string, error) {
 
 /*
  * There are 3 kinds of schemal url
- * (1) without username and password:	http://localhost:8081
- * (2) without password:				http://gpadmin@localhost:8081
- * (3) with username and password:		http://gpadmin:changeme@localhost:8081
+ * (1) without username and password:   http://localhost:8081
+ * (2) without password:                http://gpadmin@localhost:8081
+ * (3) with username and password:      http://gpadmin:changeme@localhost:8081
  */
 func shadowSchemaURL(schemaURL string) (string, error) {
 	schemaUrlList := strings.Split(schemaURL, ",")
@@ -119,9 +122,12 @@ func shadowSchemaURL(schemaURL string) (string, error) {
 
 // NewConfluentAvroFormat creates ConfluentAvroFormat instance
 func NewConfluentAvroFormat(opts *ConfluentAvroFormatOpts) (_ *ConfluentAvroFormat, err error) {
-	opts.SchemaURL, err = shadowSchemaURL(opts.SchemaURL)
-	if err != nil {
-		return nil, err
+	gpss.Glogger.Debugf("NewConfluentAvroFormat ShadowPasswd = %v\n", opts.ShadowPasswd)
+	if opts.ShadowPasswd {
+		opts.SchemaURL, err = shadowSchemaURL(opts.SchemaURL)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return &ConfluentAvroFormat{
 		schemaURL:              opts.SchemaURL,
@@ -131,6 +137,7 @@ func NewConfluentAvroFormat(opts *ConfluentAvroFormatOpts) (_ *ConfluentAvroForm
 		schemaCertOnGpdb:       opts.SchemaCertOnGpdb,
 		schemaKeyOnGpdb:        opts.SchemaKeyOnGpdb,
 		schemaMinTlsVersion:    opts.SchemaMinTlsVersion,
+		shadowPasswd:           opts.ShadowPasswd,
 	}, nil
 }
 
@@ -177,6 +184,9 @@ func (caf *ConfluentAvroFormat) GetFormatOption() []string {
 	}
 	if len(caf.schemaMinTlsVersion) > 0 {
 		options = append(options, fmt.Sprintf("schema_min_tls='%s'", caf.schemaMinTlsVersion))
+	}
+	if caf.shadowPasswd {
+		options = append(options, "shadow_passwd='1'")
 	}
 	return options
 }

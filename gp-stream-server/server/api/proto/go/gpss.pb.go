@@ -1531,6 +1531,7 @@ type FormatAvro struct {
 	SchemaCertOnGpdb       string   `protobuf:"bytes,7,opt,name=schema_cert_on_gpdb,json=schemaCertOnGpdb,proto3" json:"schema_cert_on_gpdb,omitempty"`
 	SchemaKeyOnGpdb        string   `protobuf:"bytes,8,opt,name=schema_key_on_gpdb,json=schemaKeyOnGpdb,proto3" json:"schema_key_on_gpdb,omitempty"`
 	SchemaMinTlsVersion    string   `protobuf:"bytes,9,opt,name=schema_min_tls_version,json=schemaMinTlsVersion,proto3" json:"schema_min_tls_version,omitempty"`
+	ShadowPasswd           bool     `protobuf:"varint,10,opt,name=shadow_passwd,json=shadow_passwd,proto3" json:"shadow_passwd,omitempty"`
 	XXX_NoUnkeyedLiteral   struct{} `json:"-"`
 	XXX_unrecognized       []byte   `json:"-"`
 	XXX_sizecache          int32    `json:"-"`
@@ -1622,6 +1623,13 @@ func (m *FormatAvro) GetSchemaMinTlsVersion() string {
 		return m.SchemaMinTlsVersion
 	}
 	return ""
+}
+
+func (m *FormatAvro) GetShadowPasswd() bool {
+	if m != nil {
+		return m.ShadowPasswd
+	}
+	return false
 }
 
 type FormatBinary struct {

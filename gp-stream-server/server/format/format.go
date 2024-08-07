@@ -83,7 +83,8 @@ func NewFormat(source shared.SourceDataFormatter) (format Format, err error) {
 					SchemaCaOnGpdb:         s.SchemaCaOnGpdb,
 					SchemaCertOnGpdb:       s.SchemaCertOnGpdb,
 					SchemaKeyOnGpdb:        s.SchemaKeyOnGpdb,
-					SchemaMinTlsVersion:    s.SchemaMinTlsVersion})
+					SchemaMinTlsVersion:    s.SchemaMinTlsVersion,
+					ShadowPasswd:           s.ShadowPasswd})
 			if err != nil {
 				return
 			}

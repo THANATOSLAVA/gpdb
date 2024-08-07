@@ -34,6 +34,7 @@ base64_enc_len(unsigned srclen)
 	return (srclen + 2) / 3 * 4;
 }
 
+/* func pg_b64_dec_len() is copied form gpdb/src/common/base64.c */
 int
 pg_b64_dec_len(int srclen)
 {
@@ -127,6 +128,7 @@ get_bytes_as_base64(const avro_value_iface_t *iface, const void *vself,
     return 0;
 }
 
+/* func pg_b64_decode() is copied form gpdb/src/common/base64.c */
 int
 pg_b64_decode(const char *src, int len, char *dst)
 {

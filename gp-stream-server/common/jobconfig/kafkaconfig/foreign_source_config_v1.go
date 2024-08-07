@@ -118,6 +118,7 @@ func BuildConfigFromV1(v1 *ConfigV1) (cc *ForeignSourceJobConfig, err error) {
 	}
 	option.AvroOption.SchemaURL = v1.Kafka.Input.AvroOption.SchemaURL
 	option.AvroOption.BytesToBase64 = false
+	option.AvroOption.ShadowPasswd = false
 
 	input.Value, err = shared.NewSourceDataFormatterFromConfigInputOption(option)
 	if err != nil {
