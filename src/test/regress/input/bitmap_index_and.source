@@ -12,6 +12,14 @@ create index bar_merchant_idx on bar using bitmap(merchant);
 create index bar_transaction_date_idx on bar(transaction_date);
 analyze bar;
 
+-- ensure orca plan is stable from small changes in analyze stats
+set optimizer_enable_groupagg = off;
+
+-- ensure planner plan is stable, since we do not care about it, so we disable all
+-- of the index scan
+set enable_bitmapscan = off;
+set enable_indexscan = off;
+
 -- should be BitmapAnd plan under ORCA
 explain (costs off) select merchant, count(*) from bar 
 where transaction_date between '2024-02-01' and '2024-02-24' and merchant = 'HYATT'
@@ -21,5 +29,9 @@ group by 1;
 select merchant, count(*) from bar 
 where transaction_date between '2024-02-01' and '2024-02-24' and merchant = 'HYATT'
 group by 1;
+
+reset optimizer_enable_groupagg;
+reset enable_bitmapscan;
+reset enable_indexscan;
 
 drop table bar;

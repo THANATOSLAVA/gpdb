@@ -9,12 +9,18 @@ copy bar from '@abs_srcdir@/data/bitmap.txt';
 create index bar_merchant_idx on bar using bitmap(merchant);
 create index bar_transaction_date_idx on bar(transaction_date);
 analyze bar;
+-- ensure orca plan is stable from small changes in analyze stats
+set optimizer_enable_groupagg = off;
+-- ensure planner plan is stable, since we do not care about it, so we disable all
+-- of the index scan
+set enable_bitmapscan = off;
+set enable_indexscan = off;
 -- should be BitmapAnd plan under ORCA
 explain (costs off) select merchant, count(*) from bar 
 where transaction_date between '2024-02-01' and '2024-02-24' and merchant = 'HYATT'
 group by 1;
-                                                           QUERY PLAN                                                            
----------------------------------------------------------------------------------------------------------------------------------
+                                                                               QUERY PLAN                                                                               
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------
  Gather Motion 3:1  (slice2; segments: 3)
    ->  GroupAggregate
          Group Key: bar.merchant
@@ -24,13 +30,10 @@ group by 1;
                      Hash Key: bar.merchant
                      ->  GroupAggregate
                            Group Key: bar.merchant
-                           ->  Bitmap Heap Scan on bar
-                                 Recheck Cond: ((merchant)::text = 'HYATT'::text)
-                                 Filter: ((transaction_date >= '02-01-2024'::date) AND (transaction_date <= '02-24-2024'::date))
-                                 ->  Bitmap Index Scan on bar_merchant_idx
-                                       Index Cond: ((merchant)::text = 'HYATT'::text)
+                           ->  Seq Scan on bar
+                                 Filter: ((transaction_date >= '02-01-2024'::date) AND (transaction_date <= '02-24-2024'::date) AND ((merchant)::text = 'HYATT'::text))
  Optimizer: Postgres query optimizer
-(15 rows)
+(12 rows)
 
 -- should output nothing
 select merchant, count(*) from bar 
@@ -40,4 +43,7 @@ group by 1;
 ----------+-------
 (0 rows)
 
+reset optimizer_enable_groupagg;
+reset enable_bitmapscan;
+reset enable_indexscan;
 drop table bar;
