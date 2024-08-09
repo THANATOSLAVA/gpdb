@@ -1389,7 +1389,18 @@ OpenTemporaryFile(bool interXact, const char *filePrefix)
 		have_xact_temporary_files = true;
 	}
 
-	SIMPLE_FAULT_INJECTOR("after_open_temp_file");
+#ifdef FAULT_INJECTOR
+	/*
+	 * Block until this fault is cleared. We don't use the 'suspend' fault 
+	 * because that doesn't process interrupts which is needed to get the
+	 * query cancel signal that we need in a test.
+	 */
+	while (SIMPLE_FAULT_INJECTOR("after_open_temp_file") == FaultInjectorTypeSkip)
+	{
+		CHECK_FOR_INTERRUPTS();
+		pg_usleep(1000000L);  // 1 sec
+	}
+#endif
 	return file;
 }
 

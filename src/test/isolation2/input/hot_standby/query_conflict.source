@@ -112,7 +112,7 @@ insert into hs_qc_lock select * from generate_series(1,5);
 -- run select once on the standby, so the next select will fetch data from buffer
 -1S: select * from hs_qc_vac2;
 -- suspend the standby at where it just unlocks the buffer but still holds the pin
-1: select gp_inject_fault('heapgetpage_after_unlock_buffer', 'suspend','','','hs_qc_vac2',1,1,0,dbid) from gp_segment_configuration where content=0 and role='m';
+1: select gp_inject_fault('heapgetpage_after_unlock_buffer', 'skip','','','hs_qc_vac2',1,-1,0,dbid) from gp_segment_configuration where content=0 and role='m';
 -- we'll also make sure the startup process has sent out the signal before we let the standby backend release the pin
 1: select gp_inject_fault('recovery_conflict_bufferpin_signal_sent', 'skip',dbid) from gp_segment_configuration where content=0 and role='m';
 -1S&: select * from hs_qc_vac2;
@@ -124,7 +124,12 @@ insert into hs_qc_lock select * from generate_series(1,5);
 -- should see the conflict
 -1S<:
 -1Sq:
--- XXX: sometimes it shows the number is 2 instead of 1. It still validates the test but it would be nice to know why.
+-- This might show 1 or 2 conflicts: after the startup process has sent the first
+-- cancel signal, if the backend has not yet released the bufferpin, the startup
+-- process would encounter the buffer pin conflict again, and sent a second
+-- complaint. After that, it would be blocked until the bufferpin is released.
+-- We might inject further faults to make the result consistent, but it's not really
+-- necessary and might make the already complex test more flaky. So just check > 0.
 -1S: select max(confl_bufferpin) > 0 from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
 
 ---------------------------------------------------------------------
@@ -141,7 +146,7 @@ insert into hs_ts_foo select i, i from generate_series(1,800000)i;
 analyze hs_ts_foo;
 
 -- make sure the standby won't run too fast and delete the temp files
-select gp_inject_fault('after_open_temp_file', 'suspend',dbid) from gp_segment_configuration where content=1 and role='m';
+select gp_inject_fault_infinite('after_open_temp_file', 'skip',dbid) from gp_segment_configuration where content=1 and role='m';
 -- on the standby, run some query that requires workfile, this example is taken
 -- from regress/temp_tablespaces test
 -1S: set temp_tablespaces = hs_ts;

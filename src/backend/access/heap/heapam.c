@@ -459,11 +459,21 @@ heapgetpage(HeapScanDesc scan, BlockNumber page)
 	LockBuffer(buffer, BUFFER_LOCK_UNLOCK);
 
 #ifdef FAULT_INJECTOR
-	FaultInjector_InjectFaultIfSet(
+	/*
+	 * Block until this fault is cleared for desired table.
+	 * We don't use the 'suspend' fault because that doesn't process interrupts
+	 * which is needed to get the query cancel signal that we need in a test.
+	 */
+	while (FaultInjector_InjectFaultIfSet(
 								   "heapgetpage_after_unlock_buffer",
 								   DDLNotSpecified,
 								   "",	/* databaseName */
-								   RelationGetRelationName(scan->rs_rd));	/* tableName */
+								   RelationGetRelationName(scan->rs_rd) /* tableName */)
+			== FaultInjectorTypeSkip)
+	{
+		CHECK_FOR_INTERRUPTS();
+		pg_usleep(1000000L);  // 1 sec
+	}
 #endif
 
 	Assert(ntup <= MaxHeapTuplesPerPage);
