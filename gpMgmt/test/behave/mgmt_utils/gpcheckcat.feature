@@ -752,3 +752,13 @@ Feature: gpcheckcat tests
         Then gpcheckcat should print "Completed 1 test(s) on database 'hashops_db2'" to logfile with latest timestamp
         And the user runs "dropdb hashops_db"
         And the user runs "dropdb hashops_db2"
+
+Scenario: gpcheckcat orphaned_toast_tables test should pass with oid value greater than int
+        Given database "temp_toast" is dropped and recreated
+        And the user runs "psql temp_toast -c "create extension gp_inject_fault""
+        And the user runs "psql temp_toast -c "select gp_inject_fault('bump_oid', 'skip', dbid) from gp_segment_configuration where role = 'p' and content = -1""
+        And the user runs "psql temp_toast -c "create table t1(a text, b text)""
+        Then the user runs "gpcheckcat -R orphaned_toast_tables temp_toast"
+        And gpcheckcat should return a return code of 0
+        And the user runs "psql temp_toast -c "select gp_inject_fault('bump_oid', 'reset', dbid) from gp_segment_configuration where role = 'p' and content = -1""
+        And the user runs "dropdb temp_toast"
