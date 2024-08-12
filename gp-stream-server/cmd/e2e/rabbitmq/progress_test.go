@@ -11,14 +11,11 @@ import (
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	amqp "github.com/rabbitmq/amqp091-go"
 
-	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	. "github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/parse"
 	"github.com/pivotal/gp-stream-server/server/loader/common"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
-	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/stream"
 )
 
 var (
@@ -33,13 +30,13 @@ func rabbitmqProgressChecker(ctx context.Context, enablePartition bool, sourceTy
 	switch sourceType {
 	case "stream":
 		{
-			configFile = testutil.GetTestDataPath("end2end_rabbitmq_stream_simple_correct_csv.yml")
+			configFile = GetTestDataPath("end2end_rabbitmq_stream_simple_correct_csv.yml")
 			id = "end2end_rabbitmq_stream_simple_correct_csv"
 			testhelper.AssertQueryRuns(testDB, "CREATE TABLE tbl_rabbitmq_stream_test(id INT, name TEXT, mobile TEXT);")
 		}
 	case "queue":
 		{
-			configFile = testutil.GetTestDataPath("end2end_rabbitmq_queue_simple_correct_csv.yml")
+			configFile = GetTestDataPath("end2end_rabbitmq_queue_simple_correct_csv.yml")
 			id = "end2end_rabbitmq_queue_simple_correct_csv"
 			testhelper.AssertQueryRuns(testDB, "CREATE TABLE tbl_rabbitmq_queue_test(id INT, name TEXT, mobile TEXT);")
 			lines = 20 // Since queue has no absolute offset, only one batch for test.
@@ -165,37 +162,23 @@ var _ = Describe("gpsscli progress end to end integration tests", func() {
 		if amqpConnection != nil {
 			err := RabbitMQDeleteQueue(amqpConnection, queue)
 			Expect(err).NotTo(HaveOccurred())
-			_ = amqpConnection.Close()
-			amqpConnection = nil
 		}
 		if streamEnvironment != nil {
 			err := RabbitMQDeleteStream(streamEnvironment, streamName)
 			Expect(err).NotTo(HaveOccurred())
-			_ = streamEnvironment.Close()
-			streamEnvironment = nil
 		}
 		cancelFunc()
 	})
 
 	PrepareStream := func() {
-		var err error
-		env, err := stream.NewEnvironment(
-			stream.NewEnvironmentOptions().SetUris([]string{"rabbitmq-stream://gpadmin:changeme@localhost:5552/vhost_gpss"}))
-		Expect(err).ShouldNot(HaveOccurred())
-		streamEnvironment = env
-
 		fmt.Println("start to create test stream")
-		err = RabbitMQCreateStream(streamEnvironment, streamName)
+		err := RabbitMQCreateStream(streamEnvironment, streamName)
 		Expect(err).ShouldNot(HaveOccurred())
 		fmt.Println("create test stream success")
 	}
 
 	PrepareQueue := func() {
-		conn, err := amqp.Dial("amqp://gpadmin:changeme@localhost:5672/vhost_gpss")
-		Expect(err).ShouldNot(HaveOccurred())
-		amqpConnection = conn
-
-		err = RabbitMQCreateQueue(amqpConnection, queue)
+		err := RabbitMQCreateQueue(amqpConnection, queue)
 		Expect(err).ShouldNot(HaveOccurred())
 	}
 
