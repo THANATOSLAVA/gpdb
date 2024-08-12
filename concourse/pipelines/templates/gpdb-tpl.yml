@@ -395,7 +395,7 @@ resource_types:
   source:
     repository: pivotalcf/pivnet-resource
     tag: latest-final
-- name: new_git
+- name: git
   source:
     repository: concourse/git-resource
     tag: 1.16
@@ -413,9 +413,11 @@ resources:
 {% if os_type == default_os_type or "cli" in test_sections or "icw" in test_sections %}
 - name: ccp_src
   type: git
+  icon: git
+  tags: [ broadcom-internal ]
   source:
     branch: ((gp-concourse-cluster-provisioner-git-branch))
-    private_key: ((gp-concourse-cluster-provisioner-git-key))
+    private_key: ((releng/gp-concourse-cluster-provisioner_rsa_read_deploy_key))
     uri: ((gp-concourse-cluster-provisioner-git-remote))
 
 - name: terraform.d
@@ -462,26 +464,30 @@ resources:
 
 {% endif %}
 - name: gpdb_src
-  type: new_git
+  type: git
+  icon: git
+  tags: [ broadcom-internal ]
   source:
     branch: ((gpdb-git-branch))
-    private_key: ((server/gpdb-deploy-key))
+    private_key: ((server/gp-gpdb_rsa_read_deploy_key))
     uri: ((gpdb-git-remote))
     ignore_paths:
     - gpdb-doc/*
     - README*
     submodule_credentials:
-      - host: github.com
-      - private_key: ((dataflow/pgbouncer-deploy-key))
-        url: ../pgbouncer.git
+      - host: github.gwd.broadcom.net
+      - private_key: ((dataflow/gp-pgbouncer_rsa_read_deploy_key))
+        url: ../gp-pgbouncer.git
 
 
   {% if os_type == "centos6" or os_type == "centos7" or os_type == "rhel8" %}
 - name: gpdb_src_without_scram-sha-256
   type: git
+  icon: git
+  tags: [ broadcom-internal ]
   source:
     branch: ((gpdb-git-branch))
-    private_key: ((server/gpdb-deploy-key))
+    private_key: ((server/gp-gpdb_rsa_read_deploy_key))
     uri: ((gpdb-git-remote))
     ignore_paths:
       - gpdb-doc/*
@@ -696,10 +702,11 @@ resources:
 - name: greenplum-database-release
   type: git
   icon: git
+  tags: [ broadcom-internal ]
   source:
     branch: main
-    private_key: ((releng/greenplum-database-release-read-deploy-key))
-    uri: git@github.com:greenplum-db/greenplum-database-release.git
+    private_key: ((releng/gp-greenplum-database-release_rsa_read_deploy_key))
+    uri: git@github.gwd.broadcom.net:TNZ/gp-greenplum-database-release.git
 
 - name: license_file
   type: gcs
@@ -788,6 +795,8 @@ resources:
 {% if "aa" in test_sections %}
 - name: madlib_src
   type: git
+  icon: git
+  tags: [ broadcom-internal ]
   source:
     branch: ((madlib-git-branch))
     tag_filter: ((madlib-git-tag-filter))
@@ -795,10 +804,12 @@ resources:
 
 - name: madlib_ci
   type: git
+  icon: git
+  tags: [ broadcom-internal ]
   source:
     tag_filter: ((madlib-ci-tag-filter))
     uri: ((madlib-ci-git-remote))
-    private_key: ((madlib-ci-git-key))
+    private_key: ((gp-madlib-ci_rsa_read_deploy_key))
 {% if os_type == "ubuntu20.04" %}
 - name: madlib_master_deb
   type: gcs
@@ -899,6 +910,7 @@ jobs:
 - name: gate_compile_start
   plan:
     - get: gpdb_src
+      tags: [ broadcom-internal ]
       params:
         skip_download: 'true'
     {% if os_type != default_os_type and pipeline_target == "prod" %}
@@ -913,6 +925,7 @@ jobs:
 - name: check_format
   plan:
     - get: gpdb_src
+      tags: [ broadcom-internal ]
       trigger: true
       passed: [gate_compile_start]
     - task: check_format
@@ -924,6 +937,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         passed:
           {% if os_type == default_os_type %}
           - check_format
@@ -934,6 +948,7 @@ jobs:
       - get: gpdb6-[[ compile_platform ]]-build
       {% if os_type == "centos6" or os_type == "centos7" or os_type == "rhel8" %}
       - get: gpdb_src_without_scram-sha-256
+        tags: [ broadcom-internal ]
       - get: gpdb6-[[ os_type ]]-build-without-python3
       {% endif %}
   - task: compile_gpdb
@@ -976,6 +991,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         passed: [compile_gpdb_[[ compile_platform ]]]
       {% if os_type == "ubuntu20.04" %}
@@ -1013,6 +1029,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
+            tags: [ broadcom-internal ]
             trigger: true
             passed: [compile_gpdb_[[ compile_platform ]]]
           - get: bin_gpdb
@@ -1030,6 +1047,7 @@ jobs:
     - in_parallel:
         steps:
         - get: gpdb_src
+          tags: [ broadcom-internal ]
           trigger: true
           passed:
             - check_format
@@ -1057,6 +1075,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
+            tags: [ broadcom-internal ]
             trigger: true
             passed: [compile_gpdb_sles12]
           - get: bin_gpdb
@@ -1076,6 +1095,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         passed: [check_format]
         trigger: true
       - get: gpdb6-[[ os_type ]]-build
@@ -1087,7 +1107,6 @@ jobs:
       REMOTE_PORT: ((remote_win_port_build))
       REMOTE_USER: ((remote_win_user_build))
       REMOTE_KEY: ((remote_win_key_build))
-      GIT_SSH_KEY: ((server/gpdb-deploy-key))
   - put: bin_gpdb_clients_windows
     params:
       file: "gpdb_artifacts/greenplum-clients-x86_64.tar.gz"
@@ -1097,7 +1116,9 @@ jobs:
   - in_parallel:
       steps:
       - get: ccp_src
+        tags: [ broadcom-internal ]
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         passed: [compile_gpdb_clients_windows]
       - get: bin_gpdb_clients_windows
@@ -1140,6 +1161,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         passed:
         - compile_gpdb_[[ compile_platform ]]
@@ -1173,6 +1195,7 @@ jobs:
 - name: gate_compile_end
   plan:
     - get: gpdb_src
+      tags: [ broadcom-internal ]
       trigger: true
       params:
         skip_download: 'true'
@@ -1246,6 +1269,7 @@ jobs:
 - name: gate_icw_start
   plan:
     - get: gpdb_src
+      tags: [ broadcom-internal ]
       trigger: true
       params:
         skip_download: 'true'
@@ -1293,6 +1317,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
@@ -1326,6 +1351,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
@@ -1351,6 +1377,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
@@ -1376,6 +1403,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
@@ -1401,6 +1429,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
@@ -1425,6 +1454,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
@@ -1459,6 +1489,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
@@ -1486,6 +1517,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         passed: [gate_icw_start]
         trigger: true
       - get: gpdb6-[[ os_type ]]-build
@@ -1520,6 +1552,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
+            tags: [ broadcom-internal ]
             trigger: true
             passed: [gate_icw_start]
           - get: bin_gpdb
@@ -1538,12 +1571,14 @@ jobs:
   plan:
   - in_parallel:
     - get: gpdb_src
+      tags: [ broadcom-internal ]
       trigger: true
       passed: [gate_icw_start]
     - get: gpdb_binary
       resource: bin_gpdb
       passed: [gate_icw_start]
     - get: ccp_src
+      tags: [ broadcom-internal ]
     - get: ccp-image
     - get: terraform.d
       params:
@@ -1613,9 +1648,11 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
+            tags: [ broadcom-internal ]
             trigger: true
             passed: [ gate_icw_start ]
           - get: gpdb_src_without_scram-sha-256
+            tags: [ broadcom-internal ]
           - get: bin_gpdb
             resource: bin_gpdb_[[ os_type ]]_without_scram-sha-256
             passed: [ gate_icw_start ]
@@ -1635,9 +1672,11 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
+            tags: [ broadcom-internal ]
             trigger: true
             passed: [ gate_icw_start ]
           - get: gpdb_src_without_scram-sha-256
+            tags: [ broadcom-internal ]
           - get: bin_gpdb
             passed: [ gate_icw_start ]
           - get: bin_gpdb_clients
@@ -1658,6 +1697,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
+            tags: [ broadcom-internal ]
             trigger: true
             passed: [gate_icw_start]
           - get: bin_gpdb
@@ -1680,6 +1720,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
+            tags: [ broadcom-internal ]
             trigger: true
             passed: [icw_planner_[[ os_type ]]]
           - get: bin_gpdb
@@ -1687,6 +1728,7 @@ jobs:
           - get: icw_planner_[[ os_type ]]_dump
             passed: [icw_planner_[[ os_type ]]]
           - get: ccp_src
+            tags: [ broadcom-internal ]
           - get: terraform.d
             params:
               unpack: true
@@ -1723,6 +1765,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
+            tags: [ broadcom-internal ]
             trigger: true
             params:
               submodules:
@@ -1732,6 +1775,7 @@ jobs:
             resource: bin_gpdb
             passed: [icw_planner_[[ os_type ]]]
           - get: ccp_src
+            tags: [ broadcom-internal ]
           - get: ccp-image
           - get: icw_planner_[[ os_type ]]_dump
             passed: [icw_planner_[[ os_type ]]]
@@ -1791,6 +1835,7 @@ jobs:
         - gpexpand_[[ os_type ]]
         - pg_upgrade_[[ os_type ]]
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         params:
           skip_download: 'true'
         passed:
@@ -1853,6 +1898,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         params:
           skip_download: 'true'
         passed:
@@ -1874,6 +1920,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         passed: [gate_cli_start]
       - get: bin_gpdb
@@ -1891,6 +1938,7 @@ jobs:
     - in_parallel:
         steps:
         - get: gpdb_src
+          tags: [ broadcom-internal ]
           trigger: true
           params:
             submodules:
@@ -1905,6 +1953,7 @@ jobs:
             resource: bin_gpdb
             passed: [gate_cli_start]
           - get: ccp_src
+            tags: [ broadcom-internal ]
           - get: ccp-image
           - get: terraform.d
             params:
@@ -1974,6 +2023,7 @@ jobs:
   plan:
     - in_parallel:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         params:
           submodules:
@@ -1984,6 +2034,7 @@ jobs:
         resource: bin_gpdb
         passed: [gate_cli_start]
       - get: ccp_src
+        tags: [ broadcom-internal ]
       - get: ccp-image
       - get: alpine-docker
       - get: terraform.d
@@ -2116,6 +2167,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
+            tags: [ broadcom-internal ]
             passed: [gate_cli_start]
             trigger: true
             params:
@@ -2135,12 +2187,14 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
+            tags: [ broadcom-internal ]
             trigger: true
             passed: [gate_cli_start]
           - get: gpdb_binary
             resource: bin_gpdb
             passed: [gate_cli_start]
           - get: ccp_src
+            tags: [ broadcom-internal ]
           - get: ccp-image
           - get: binary_swap_gpdb
             passed: [gate_cli_start]
@@ -2177,6 +2231,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
+            tags: [ broadcom-internal ]
             trigger: true
             params:
               skip_download: 'true'
@@ -2224,6 +2279,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         params:
           skip_download: 'true'
         passed:
@@ -2241,12 +2297,15 @@ jobs:
   - in_parallel:
       steps:
       - get: madlib_src
+        tags: [ broadcom-internal ]
       - get: madlib_ci
+        tags: [ broadcom-internal ]
       - get: cmake_tar
       - get: pyxb
       - get: eigen
       - get: boost
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         passed: [gate_advanced_analytics_start]
       - get: bin_gpdb
@@ -2271,12 +2330,15 @@ jobs:
   - in_parallel:
       steps:
       - get: madlib_src
+        tags: [ broadcom-internal ]
       - get: madlib_ci
+        tags: [ broadcom-internal ]
       - get: cmake_tar
       - get: pyxb
       - get: eigen
       - get: boost
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         passed: [gate_advanced_analytics_start]
       - get: bin_gpdb
@@ -2311,8 +2373,10 @@ jobs:
   - in_parallel:
       steps:
       - get: madlib_ci
+        tags: [ broadcom-internal ]
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: bin_gpdb
@@ -2320,6 +2384,7 @@ jobs:
       - get: gpdb6-[[ os_type ]]-test
       {% if os_type == "ubuntu20.04" %}
       - get: madlib_src
+        tags: [ broadcom-internal ]
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: cmake_tar
       - get: pyxb
@@ -2356,8 +2421,10 @@ jobs:
   - in_parallel:
       steps:
       - get: madlib_ci
+        tags: [ broadcom-internal ]
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: bin_gpdb
@@ -2365,6 +2432,7 @@ jobs:
       - get: gpdb6-[[ os_type ]]-test
       {% if os_type == "ubuntu20.04" %}
       - get: madlib_src
+        tags: [ broadcom-internal ]
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: cmake_tar
       - get: pyxb
@@ -2400,6 +2468,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
+            tags: [ broadcom-internal ]
             params:
               skip_download: 'true'
             passed:
@@ -2430,6 +2499,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         params:
           skip_download: 'true'
@@ -2470,6 +2540,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
         passed: [gate_release_candidate_start]
 {% if not directed_release %}
@@ -2567,6 +2638,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
+        tags: [ broadcom-internal ]
         trigger: true
 {% if not build_test_rc_rpm %}
         passed: [gate_release_candidate_start]
@@ -2577,6 +2649,7 @@ jobs:
 {% endif %}
       - get: gpdb6-[[ os_type ]]-build
       - get: greenplum-database-release
+        tags: [ broadcom-internal ]
       - get: license_file
   - task: create_gpdb_rpm_package_[[ os_type ]]
     file: greenplum-database-release/ci/concourse/tasks/build-gpdb-rpm.yml

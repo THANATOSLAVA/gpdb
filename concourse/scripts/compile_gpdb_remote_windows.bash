@@ -43,21 +43,14 @@ function remote_setup() {
 # Since we're cloning in a different machine, maybe there's 
 # new commit pushed to the same repo. We need to reset to the
 # same commit to current concourse build.
-function remote_clone() {
+function remote_copy_source() {
     # Connect to remote windows server powershell environment and execute
     # the specified commands
-    set +x
-    echo "${GIT_SSH_KEY}" > ~/git.key
     set -x
-    scp ~/git.key "${REMOTE_USER}"@"${REMOTE_HOST}":git.key
     ssh -A -T -p "${REMOTE_PORT}" "${REMOTE_USER}"@"${REMOTE_HOST}" <<- EOF
     mkdir "${WORK_DIR}"
-    cd "${WORK_DIR}"
-    git clone "${GIT_URI}" gpdb_src --config core.sshCommand="ssh -i ~/git.key"
-    cd gpdb_src
-    git reset --hard "${GIT_COMMIT}"
-    git submodule update --init --recursive
 EOF
+    scp -r gpdb_src "${REMOTE_USER}"@"${REMOTE_HOST}":${WORK_DIR}/gpdb_src
 }
 
 function remote_compile() {
@@ -100,7 +93,7 @@ function _main() {
     time setup_ssh_keys
     time remote_setup
     trap cleanup EXIT
-    time remote_clone
+    time remote_copy_source
     time remote_compile
     time download
 }

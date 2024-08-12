@@ -377,7 +377,7 @@ def main():
             'release'
         ]
 
-    git_remote = "git@github.com:greenplum-db/gpdb.git"
+    git_remote = "git@github.gwd.broadcom.net:TNZ/gp-gpdb.git"
     git_branch = suggested_git_branch()
 
     # if generating a dev pipeline but didn't specify an output,
