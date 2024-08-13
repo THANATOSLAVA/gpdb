@@ -25,7 +25,7 @@ This topic identifies known issues you may encounter when moving data from Green
 
     > **Note** Set the Greenplum Database 6 timezone to a value that is compatible with your host systems. Setting the Greenplum Database timezone prevents Greenplum Database from selecting a timezone each time the cluster is restarted. See [Configuring Timezone and Localization Settings](localization.html) for more information.
 
--   Install the latest release of the Greenplum Backup and Restore utilities, available to download from [Broadcom Support Portal](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE%20Backup%20and%20Restore) or [github](https://github.com/greenplum-db/gpbackup/releases).
+-   Install the latest release of the Greenplum Backup and Restore utilities, available to download from [Broadcom Support Portal](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE%20Backup%20and%20Restore).
 
     >**Note** For more information about download prerequisites, troubleshooting, and instructions, see [Download Broadcom products and software](https://knowledge.broadcom.com/external/article?articleNumber=142814).
 
@@ -56,7 +56,7 @@ This topic identifies known issues you may encounter when moving data from Green
 
 ## <a id="prep-gpdb4"></a>Preparing Greenplum 4.3 and 5 Databases for Backup 
 
-> **Note** A Greenplum 4 system must be at least version 4.3.22 to use the `gpbackup` and `gprestore` utilities. A Greenplum 5 system must be at least version 5.5. Be sure to use the latest release of the backup and restore utilities, available for download from [Broadcom Support Portal](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE%20Backup%20and%20Restore) or [github](https://github.com/greenplum-db/gpbackup/releases).
+> **Note** A Greenplum 4 system must be at least version 4.3.22 to use the `gpbackup` and `gprestore` utilities. A Greenplum 5 system must be at least version 5.5. Be sure to use the latest release of the backup and restore utilities, available for download from [Broadcom Support Portal](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE%20Backup%20and%20Restore).
 
 > **Important** Make sure that you have a complete backup of all data in the Greenplum Database 4.3 or 5 cluster, and that you can successfully restore the Greenplum Database cluster if necessary.
 

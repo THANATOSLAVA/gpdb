@@ -60,7 +60,7 @@ You can use GreenplumR with Greenplum Database and the PL/R and PL/Container pro
 
 ## <a id="install"></a>Installing the Greenplum R Client 
 
-GreenplumR is an R package. You obtain the package from Broadcom Support Portal (or the GreenplumR `github` repository) and install the package within the R console.
+GreenplumR is an R package. You obtain the package from Broadcom Support Portal and install the package within the R console.
 
 1.  Download the package from [Broadcom Support Portal](https://support.broadcom.com/group/ecx/productdownloads?subfamily=VMware%20Tanzu%20Greenplum%C2%AE) under the desired Greenplum release. The naming format of the downloaded file is `greenplumR‑<version>‑gp6.tar.gz`.
 

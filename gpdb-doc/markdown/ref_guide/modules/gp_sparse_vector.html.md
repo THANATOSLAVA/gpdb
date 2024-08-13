@@ -96,12 +96,6 @@ SELECT vec_count_nonzero( a )::float8[] FROM listvecs;
 (1 row)
 ```
 
-## <a id="topic_info"></a>Additional Module Documentation 
-
-Refer to the `gp_sparse_vector` READMEs in the [Greenplum Database github repository](https://github.com/greenplum-db/gpdb/tree/master/gpcontrib/gp_sparse_vector/README) for additional information about this module.
-
-Apache MADlib includes an extended implementation of sparse vectors. See the [MADlib Documentation](http://madlib.apache.org/docs/latest/group__grp__svec.html) for a description of this MADlib module.
-
 ## <a id="topic_examples"></a>Example 
 
 A text classification example that describes a dictionary and some documents follows. You will create Greenplum Database tables representing a dictionary and some documents. You then perform document classification using vector arithmetic on word counts and proportions of dictionary words in each document.
@@ -238,4 +232,3 @@ ORDER BY 1;
 ```
 
 You can see that the angular distance between document 1 and itself is 0 degrees, and between document 1 and 3 is 90 degrees because they share no features at all.
-

@@ -14,7 +14,6 @@ This topic describes the tasks to set up data transformations that work with `gp
 -   [Write the gpfdist Configuration File](#topic78)
 -   [Transfer the Data](#topic80)
 -   [Configuration File Format](#topic83)
--   [XML Transformation Examples](#topic91)
 
 **Parent topic:** [Loading and Unloading Data](../../load/topics/g-loading-and-unloading-data.html)
 
@@ -317,10 +316,6 @@ STDERR
 
 This setting specifies how to handle standard error output from the transformation. The default, `server`, specifies that gpfdist will capture the standard error output from the transformation in a temporary file and send the first 8k of that file to Greenplum Database as an error message. The error message will appear as an SQL error. `Console` specifies that gpfdist does not redirect or transmit the standard error output from the transformation.
 
-## <a id="topic91"></a>XML Transformation Examples 
-
-The following examples demonstrate the complete process for different types of XML data and STX transformations. Files and detailed instructions associated with these examples are in the GitHub repo `github.com://greenplum-db/gpdb` in the [gpMgmt/demo/gpfdist\_transform](https://github.com/greenplum-db/gpdb/blob/master/gpMgmt/demo/gpfdist_transform) directory. Read the README file in the *Before You Begin* section before you run the examples. The README file explains how to download the example data file used in the examples.
-
 ### <a id="topic32"></a>Command-based External Web Tables 
 
 The output of a shell command or script defines command-based web table data. Specify the command in the `EXECUTE` clause of `CREATE EXTERNAL WEB TABLE`. The data is current as of the time the command runs. The `EXECUTE` clause runs the shell command or script on the specified master, and/or segment host or hosts. The command or script must reside on the hosts corresponding to the host\(s\) defined in the `EXECUTE` clause.
@@ -451,4 +446,3 @@ With the columns:
 -   `doc xml`
 
 Then, load the data into Greenplum Database.
-

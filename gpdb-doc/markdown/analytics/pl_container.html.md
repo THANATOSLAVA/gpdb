@@ -15,8 +15,6 @@ For detailed information about using PL/Container, refer to:
 -   [PL/Container Resource Management](pl_container_using.html)
 -   [PL/Container Functions](pl_container_using.html)
 
-The PL/Container language extension is available as an open source module. For information about the module, see the README file in the GitHub repository at [https://github.com/greenplum-db/plcontainer](https://github.com/greenplum-db/plcontainer).
-
 ## <a id="about_pl_container"></a>About the PL/Container Language Extension 
 
 The Greenplum Database PL/Container language extension allows you to create and run PL/Python or PL/R user-defined functions \(UDFs\) securely, inside a Docker container. Docker provides the ability to package and run an application in a loosely isolated environment called a container. For information about Docker, see the [Docker web site](https://www.docker.com).
@@ -223,7 +221,7 @@ Install the Docker images that PL/Container will use to create language-specific
 |2.4.0|2.1.3|2.1.3|2.4.0|
 
 >**Note**:
->The PL/Container open source module contains dockerfiles to build Docker images that can be used with PL/Container. You can build a Docker image to run PL/Python UDFs and a Docker image to run PL/R UDFs. See the dockerfiles in the GitHub repository at [https://github.com/greenplum-db/plcontainer](https://github.com/greenplum-db/plcontainer).
+>The PL/Container open source module contains dockerfiles to build Docker images that can be used with PL/Container. You can build a Docker image to run PL/Python UDFs and a Docker image to run PL/R UDFs.
 
 >**Note** For more information about download prerequisites, troubleshooting, and instructions, see [Download Broadcom products and software](https://knowledge.broadcom.com/external/article?articleNumber=142814).
 

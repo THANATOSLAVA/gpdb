@@ -23,7 +23,6 @@ This topic contains the following information:
     -   [Set-Returning Functions](#topic_srf)
     -   [Table Functions](#topic_tblfunc)
     -   [Limitations](#topic_limits)
-    -   [Sample Code](#topic_samplecode)
 -   [Building a GPPC Shared Library with PGXS](#topic_build)
 -   [Registering a GPPC Function with Greenplum Database](#topic_reg)
 -   [Packaging and Deployment Considerations](#topic_deploy)
@@ -587,13 +586,6 @@ The GPPC API does not support the following operators with Greenplum Database ve
 -   integer = text
 -   text < integer
 
-### <a id="topic_samplecode"></a>Sample Code 
-
-The [gppc test](https://github.com/greenplum-db/gpdb/tree/master/src/interfaces/gppc/test) directory in the Greenplum Database github repository includes sample GPPC code:
-
--   `gppc_demo/` - sample code exercising GPPC SPI functions, error reporting, data type argument and return macros, set-returning functions, and encoding functions
--   `tabfunc_gppc_demo/` - sample code exercising GPPC table and set-returning functions
-
 ## <a id="topic_build"></a>Building a GPPC Shared Library with PGXS 
 
 You compile functions that you write with the GPPC API into one or more shared libraries that the Greenplum Database server loads on demand.
@@ -1001,5 +993,3 @@ Perform the following procedure to run the example:
     (6 rows)
     
     ```
-
-

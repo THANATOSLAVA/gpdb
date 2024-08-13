@@ -274,10 +274,6 @@ The `gp_parallel_retrieve_cursor` module has the following limitations:
 -   Parallel retrieve cursors do not support the `FETCH` and `MOVE` cursor operations.
 -   Parallel retrieve cursors are not supported in SPI; you cannot declare a parallel retrieve cursor in a PL/pgSQL function.
 
-## <a id="topic_addtldocs"></a>Additional Module Documentation 
-
-Refer to the `gp_parallel_retrieve_cursor` [README](https://github.com/greenplum-db/gpdb/tree/master/src/backend/cdb/endpoint/README) in the Greenplum Database `github` repository for additional information about this module. You can also find parallel retrieve cursor [programming examples](https://github.com/greenplum-db/gpdb/tree/master/src/test/examples/) in the repository.
-
 ## <a id="topic_examples"></a>Example 
 
 Create a parallel retrieve cursor and use it to pull query results from a Greenplum Database cluster:
@@ -358,5 +354,3 @@ Create a parallel retrieve cursor and use it to pull query results from a Greenp
     CLOSE prc1;
     END;
     ```
-
-
