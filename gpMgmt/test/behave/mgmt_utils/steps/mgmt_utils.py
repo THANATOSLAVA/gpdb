@@ -3981,6 +3981,26 @@ def impl(context, dbname):
         """)
         conn.commit()
 
+@given('the database "{dbname}" has incosistency in schema name for oid::regclass:text output')
+def imp(context, dbname):
+    drop_database_if_exists(context, dbname)
+    create_database(context, dbname)
+
+    dburl = dbconn.DbURL(dbname=dbname)
+
+    with closing(dbconn.connect(dburl, allowSystemTableMods=True, unsetSearchPath=False)) as conn:
+        dbconn.execSQL(conn, """
+               DROP TABLE IF EXISTS temp_t1;
+               CREATE TABLE temp_t1 (c1 text);
+               UPDATE pg_class SET relnamespace = 0 WHERE oid = (SELECT oid
+                FROM pg_class
+                WHERE oid = (
+                    SELECT reltoastrelid
+                    FROM pg_class
+                    WHERE relname = 'temp_t1'
+                ));
+           """)
+
 @then('verify status file and gp_segment_configuration backup file exist on standby')
 def impl(context):
     status_file = 'gpexpand.status'

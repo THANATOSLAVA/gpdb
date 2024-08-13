@@ -382,6 +382,12 @@ Feature: gpcheckcat tests
         Then gpcheckcat should return a return code of 0
         And the user runs "dropdb gpextension_db"
 
+    Scenario: gpcheckcat orphaned_toast_tables test should pass when there is no schema mention in oid::regclass:text
+    Given the database "temp_toast" has incosistency in schema name for oid::regclass:text output
+    Then the user runs "gpcheckcat -R orphaned_toast_tables temp_toast"
+    And gpcheckcat should return a return code of 0
+    And the user runs "dropdb temp_toast"
+
     Scenario: gpcheckcat orphaned_toast_tables test should pass when there is valid temp toast table exists
         Given database "temp_toast" is dropped and recreated
         And the user connects to "temp_toast" with named connection "default"
