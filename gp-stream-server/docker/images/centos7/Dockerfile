@@ -7,7 +7,10 @@ FROM gcr.io/data-gpdb-public-images/gpdb6-centos7-test:latest
 # The system gcc4 has be removed to avoid libstdc++ confusion. When running avro_format_tester,
 # the avro_datagen was linked with gcc6 libstdc++.so, but the system lib64 is at the first of
 # LD_LIBRARY_PATH.
-RUN yum -y update && yum -y install cyrus-sasl-gssapi socat python3 python36-psutil perl-Env openldap openldap-clients openldap-servers maven gmp-devel && \
+RUN sed -i 's/mirror.centos.org/vault.centos.org/g' /etc/yum.repos.d/*.repo &&  \
+    sed -i 's/^#.*baseurl=http/baseurl=http/g' /etc/yum.repos.d/*.repo && \
+    sed -i '/mirrorlist=http:\/\/mirrorlist.centos.org/d' /etc/yum.repos.d/*.repo && \
+    yum -y update && yum -y install cyrus-sasl-gssapi socat python3 python36-psutil perl-Env openldap openldap-clients openldap-servers maven gmp-devel && \
         yum -y remove gcc && \
         find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
         yum -y install sudo patch rpm-build && \

@@ -59,21 +59,11 @@ _install-rabbitmq() {
 	case ${OS} in
 	rhel7)
 		wget https://github.com/rabbitmq/erlang-rpm/releases/download/v26.1.2/erlang-26.1.2-1.el7.x86_64.rpm
-		wget https://github.com/rabbitmq/rabbitmq-server/releases/download/v3.12.10/rabbitmq-server-3.12.10-1.el8.noarch.rpm
-		yum install -y socat logrotate erlang-26.1.2-1.el7.x86_64.rpm rabbitmq-server-3.12.10-1.el8.noarch.rpm
+		wget https://github.com/rabbitmq/rabbitmq-server/releases/download/v3.13.3/rabbitmq-server-3.13.3-1.el8.noarch.rpm
+		yum install -y socat logrotate erlang-26.1.2-1.el7.x86_64.rpm rabbitmq-server-3.13.3-1.el8.noarch.rpm
 		;;
 	rhel8)
-		yum install -y socat logrotate erlang-26.1.2-1.el8.x86_64 rabbitmq-server-3.12.10-1.el8.noarch
-		;;
-	ubuntu18.04)
-		sudo apt-get update -y
-		sudo apt-get install -y erlang-base \
-                        erlang-asn1 erlang-crypto erlang-eldap erlang-ftp erlang-inets \
-                        erlang-mnesia erlang-os-mon erlang-parsetools erlang-public-key \
-                        erlang-runtime-tools erlang-snmp erlang-ssl \
-                        erlang-syntax-tools erlang-tftp erlang-tools erlang-xmerl
-
-		sudo apt-get install rabbitmq-server=3.12.10-1 -y --fix-missing
+		yum install -y socat logrotate erlang-26.1.2-1.el8.x86_64 rabbitmq-server-3.13.3-1.el8.noarch
 		;;
 	esac
 }

@@ -1,7 +1,10 @@
 FROM centos:7
 
 # necessary packages for running gpdb
-RUN yum -y install \
+RUN sed -i 's/mirror.centos.org/vault.centos.org/g' /etc/yum.repos.d/*.repo &&  \
+    sed -i 's/^#.*baseurl=http/baseurl=http/g' /etc/yum.repos.d/*.repo && \
+    sed -i '/mirrorlist=http:\/\/mirrorlist.centos.org/d' /etc/yum.repos.d/*.repo && \
+    yum -y install \
         openssh-server \
         openssh-clients \
         perl \

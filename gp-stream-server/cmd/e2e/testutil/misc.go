@@ -446,7 +446,7 @@ func FileExists(path string) bool {
 // SupportRabbitMQ returns true if current operating system supports rabbitmq job
 func SupportRabbitMQ() bool {
 	distroName := DetectSystemDistroName()
-	return distroName == Centos7 || distroName == Centos8 || distroName == Ubuntu1804
+	return distroName == Centos7 || distroName == Centos8
 }
 
 // SupportLDAP returns true if current operating system supports ldap service
