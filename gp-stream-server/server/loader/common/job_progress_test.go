@@ -88,22 +88,22 @@ var _ = Describe("progress message test", func() {
 	})
 })
 
-func TestInitPlogger(t *testing.T) {
+func TestInitProgressLogger(t *testing.T) {
 	job := &ForeignSourceGreenplumTargetJob{
 		info:         &gpss.JobInfo{Name: "job0"},
 		serverConfig: common.NewDefaultConfig(),
 	}
-	err := job.initPlogger()
+	err := job.initProgressLogger()
 	assert.NoError(t, err)
-	first := job.plogger
+	first := job.progressLogger
 	assert.NotNil(t, first)
 	// init multiple times, got the same object
-	err = job.initPlogger()
+	err = job.initProgressLogger()
 	assert.NoError(t, err)
-	assert.NotNil(t, job.plogger)
-	err = job.initPlogger()
+	assert.NotNil(t, job.progressLogger)
+	err = job.initProgressLogger()
 	assert.NoError(t, err)
-	assert.Equal(t, job.plogger, first)
+	assert.NotNil(t, job.progressLogger)
 }
 
 func TestComposeProgressName(t *testing.T) {

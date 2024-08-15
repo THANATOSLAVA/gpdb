@@ -361,12 +361,10 @@ func (b *V3) MatchStyle() bool {
 // all default files must be set here.
 func (b *V3) check() (err error) {
 	defer func() { err = util.ErrWrap(err, "V3 check failed") }()
-	err = b.checkSources()
-	if nil != err {
+	if err = b.checkSources(); err != nil {
 		return err
 	}
-	err = b.checkTargets()
-	if nil != err {
+	if err = b.checkTargets(); err != nil {
 		return err
 	}
 	return
@@ -374,7 +372,7 @@ func (b *V3) check() (err error) {
 
 func (b *V3) checkSources() (err error) {
 	defer func() { err = util.ErrWrap(err, "check sources failed") }()
-	if 0 == len(b.Sources) {
+	if len(b.Sources) == 0 {
 		return errNoMemberExists
 	}
 	for _, source := range b.Sources {
@@ -389,7 +387,7 @@ func (b *V3) checkSources() (err error) {
 // use the first one if there are multiple targets.
 func (b *V3) checkTargets() (err error) {
 	defer func() { err = util.ErrWrap(err, "check targets failed") }()
-	if 0 == len(b.Targets) {
+	if len(b.Targets) == 0 {
 		return errNoMemberExists
 	}
 	for _, target := range b.Targets {
@@ -907,6 +905,7 @@ func (b *V3) toKafkaInput() (kafkaconfig.ConfigInput, error) {
 	input.Value = s.value2Format()
 	input.Meta = s.meta2Format()
 	input.Header = s.header2Format()
+	input.ReadBuffer = s.ReadBuffer
 	if s.Header != nil {
 		input.BinaryHeaders = s.Header.BinaryHeaders
 	}
@@ -937,6 +936,7 @@ func (b *V3) toRabbitMQInput() (rabbitmqconfig.ConfigInput, error) {
 	input.Filter = gpdb.getFilter()
 	input.Data = s.data2Format()
 	input.Meta = s.meta2Format()
+	input.ReadBuffer = s.ReadBuffer
 
 	if s.Transformer != nil {
 		input.Transformer = &shared.ConfigTransformer{

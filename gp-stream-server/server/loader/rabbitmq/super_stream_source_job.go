@@ -164,6 +164,10 @@ func (job *SuperStreamJob) EstimateLoad() (int, error) {
 	return load, nil
 }
 
+func (job *SuperStreamJob) GetReadBuffer() int {
+	return job.jobConfig.Input.ReadBuffer
+}
+
 // createStreamEnvironment creates an environment(connection) with stream broker
 func (job *SuperStreamJob) createStreamEnvironment() (*stream.Environment, error) {
 	var (

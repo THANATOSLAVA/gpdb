@@ -189,6 +189,10 @@ func (job *StreamJob) EstimateLoad() (int, error) {
 	return partitions * (1 + transformers), nil
 }
 
+func (job *StreamJob) GetReadBuffer() int {
+	return job.jobConfig.Input.ReadBuffer
+}
+
 // applyProperties passes the custom properties to stream client transparently
 // If the property is unsupported yet, a warning message is logged
 func (job *StreamJob) applyProperties(options *stream.EnvironmentOptions) (err error) {

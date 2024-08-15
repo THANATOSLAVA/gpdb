@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"context"
 	"encoding/binary"
+	"time"
+
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/valyala/fasthttp"
 )
@@ -43,13 +45,17 @@ func (p *Protocol1) handle(session *ReadSession, ctx *fasthttp.RequestCtx) {
 			}
 		})
 	case flow.GetFlow:
+		metric := session.Metric()
 		ctx.SetBodyStreamWriter(func(w *bufio.Writer) {
 			for {
+				start := time.Now()
 				flowData := in.Get(context.Background())
 				if flowData == nil {
 					break
 				}
+				metric.AddWaitUpstream(time.Since(start))
 				err := p.sendData(w, flowData)
+				metric.AddLatency(flowData)
 				flowData.Free()
 				if err != nil {
 					return

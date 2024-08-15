@@ -29,20 +29,20 @@ var _ = Describe("throttle flow test", func() {
 	Describe("PutFlow test", func() {
 		It("Multile producers put data", func() {
 			flow := NewThrottle("PutFlowTest", 0)
-			data := NewDefaultFlowData([]*format.FData{
-				format.NewTestFData([]byte("abc")),
-				format.NewTestFData([]byte("def")),
-			})
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 5; i++ {
 				waitgroup.Add(1)
 				go func() {
+					data := NewDefaultFlowData([]*format.FData{
+						format.NewTestFData([]byte("abc")),
+						format.NewTestFData([]byte("def")),
+					})
 					flow.Put(context.Background(), data)
 					waitgroup.Done()
 				}()
 			}
 			for i := 0; i < 5; i++ {
-				data := <-flow.dataChannel
+				data := <-flow.buffer
 				Expect(data.RowCount()).To(Equal(2))
 			}
 			Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
@@ -63,7 +63,7 @@ var _ = Describe("throttle flow test", func() {
 			//check the data write into channel
 			channelHasData := false
 			select {
-			case _, ok := <-flow.dataChannel:
+			case _, ok := <-flow.buffer:
 				if ok {
 					channelHasData = true
 				}
@@ -74,21 +74,21 @@ var _ = Describe("throttle flow test", func() {
 
 		It("Multiple producers, one Abort", func() {
 			flow := NewThrottle("PutFlowTest", 0)
-			data := NewDefaultFlowData([]*format.FData{
-				format.NewTestFData([]byte("abc")),
-				format.NewTestFData([]byte("def")),
-			})
 			ctx, abortFunc := context.WithCancel(context.Background())
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 2; i++ {
 				waitgroup.Add(1)
 				go func() {
+					data := NewDefaultFlowData([]*format.FData{
+						format.NewTestFData([]byte("abc")),
+						format.NewTestFData([]byte("def")),
+					})
 					flow.Put(ctx, data)
 					waitgroup.Done()
 				}()
 			}
 			for i := 0; i < 2; i++ {
-				data := <-flow.dataChannel
+				data := <-flow.buffer
 				Expect(data).NotTo(BeNil())
 			}
 			Expect(testhelper.WaitDefaultTimeout(&waitgroup)).To(BeTrue())
@@ -97,6 +97,10 @@ var _ = Describe("throttle flow test", func() {
 			for i := 0; i < 2; i++ {
 				waitgroup.Add(1)
 				go func() {
+					data := NewDefaultFlowData([]*format.FData{
+						format.NewTestFData([]byte("abc")),
+						format.NewTestFData([]byte("def")),
+					})
 					flow.Put(ctx, data)
 					waitgroup.Done()
 				}()
@@ -105,7 +109,7 @@ var _ = Describe("throttle flow test", func() {
 			flow.Close()
 			//check the data write into channel
 			for i := 0; i < 2; i++ {
-				_, ok := <-flow.dataChannel
+				_, ok := <-flow.buffer
 				Expect(ok).To(BeFalse())
 			}
 		})
@@ -127,7 +131,7 @@ var _ = Describe("throttle flow test", func() {
 				format.NewTestFData([]byte("def")),
 			})
 			for i := 0; i < 5; i++ {
-				flow.dataChannel <- data
+				flow.buffer <- data
 			}
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 5; i++ {
@@ -167,14 +171,14 @@ var _ = Describe("throttle flow test", func() {
 
 		It("Get data with timeout", func() {
 			flow := NewThrottle("GetFlowTest", 5)
-			data := NewDefaultFlowData([]*format.FData{
-				format.NewTestFData([]byte("abc")),
-				format.NewTestFData([]byte("def")),
-			})
 			//first Get data
 			var waitgroup sync.WaitGroup
 			for i := 0; i < 5; i++ {
-				flow.dataChannel <- data
+				data := NewDefaultFlowData([]*format.FData{
+					format.NewTestFData([]byte("abc")),
+					format.NewTestFData([]byte("def")),
+				})
+				flow.buffer <- data
 			}
 			//timeoutCh := time.After(500 * time.Millisecond)
 			// nolint
@@ -191,7 +195,11 @@ var _ = Describe("throttle flow test", func() {
 			//flow.Reset()
 			//put data into channel again
 			for i := 0; i < 5; i++ {
-				flow.dataChannel <- data
+				data := NewDefaultFlowData([]*format.FData{
+					format.NewTestFData([]byte("abc")),
+					format.NewTestFData([]byte("def")),
+				})
+				flow.buffer <- data
 			}
 
 			flow.Close()

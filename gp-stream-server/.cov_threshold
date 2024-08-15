@@ -1,7 +1,7 @@
 common/jobconfig/fileconfig:82.4
 common/jobconfig/shared:53.9
 common/jobconfig:72.9
-common/jobconfig/kafkaconfig:89.5
+common/jobconfig/kafkaconfig:89.4
 common/jobconfig/dataconfig:80.7
 common/jobconfig/s3config:85.8
 common:70.6

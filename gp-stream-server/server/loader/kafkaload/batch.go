@@ -7,9 +7,9 @@ import (
 	"github.com/pivotal/gp-stream-server/utils/flow"
 )
 
-// Batch controls data flows between kafkareader and gpfdist.
-// There are 2 conditions for batch to finish: batchsize and interval.
-// In addition idle duration controls the initial wait time for the
+// Batch controls data flows between kafka reader and gpfdist.
+// There are 2 conditions for batch to finish: batch size and interval.
+// In addition, idle duration controls the initial wait time for the
 // first data from kafka.
 // Batch implements the GetFlow interface, when Get() returns nil,
 // it means one of the conditions is met.
@@ -24,17 +24,20 @@ type Batch struct {
 
 	rowNum int64
 	empty  bool
+
+	metric *flow.BatchMetric
 }
 
 // NewBatch returns a Batch
-func NewBatch(batchsize int64, interval, idle time.Duration,
+func NewBatch(batchSize int64, interval, idle time.Duration,
 	processHistory func(KafkaDataInfo), batchFlow flow.GetFlow) *Batch {
 	batch := &Batch{
 		batchFlow:      batchFlow,
 		processHistory: processHistory,
-		batchSize:      batchsize,
+		batchSize:      batchSize,
 		interval:       interval,
 		idle:           idle,
+		metric:         flow.NewBatchMetric(),
 	}
 	return batch
 }
@@ -77,6 +80,7 @@ func (b *Batch) worker(ready chan struct{}, infoCh chan KafkaDataInfo) {
 	if fd == nil {
 		return
 	}
+
 	ready <- struct{}{}
 
 	if b.interval > 0 {
@@ -94,6 +98,7 @@ func (b *Batch) worker(ready chan struct{}, infoCh chan KafkaDataInfo) {
 		// information before transfer.
 		info := fd.(*KafkaFlowData).GetInfo()
 		b.ch <- fd
+
 		b.empty = false
 		if b.processHistory != nil {
 			b.processHistory(info)
@@ -116,7 +121,10 @@ func (b *Batch) worker(ready chan struct{}, infoCh chan KafkaDataInfo) {
 // Get data from flow
 func (b *Batch) Get(ctx context.Context) flow.FlowData {
 	select {
-	case fd := <-b.ch:
+	case fd, ok := <-b.ch:
+		if ok {
+			b.metric.Add(fd)
+		}
 		return fd
 	case <-ctx.Done():
 		return nil
@@ -126,4 +134,8 @@ func (b *Batch) Get(ctx context.Context) flow.FlowData {
 // IsDrained represents whether there's more data from source side
 func (b *Batch) IsDrained() bool {
 	return b.batchFlow.IsDrained()
+}
+
+func (b *Batch) Metric() *flow.BatchMetric {
+	return b.metric
 }

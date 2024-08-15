@@ -173,6 +173,7 @@ type ConfigInput struct {
 	Filter        string
 	Encoding      string
 	ErrorLimit    shared.ErrorLimit
+	ReadBuffer    int
 }
 
 type ForeignSourceJobConfig struct {

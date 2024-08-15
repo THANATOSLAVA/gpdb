@@ -4,6 +4,7 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 	"github.com/pivotal/gp-stream-server/utils/util"
+	"github.com/pkg/errors"
 )
 
 // OmniKafkaSource is corresponding to KafkaSource in proto
@@ -23,24 +24,36 @@ type OmniKafkaSource struct {
 	RecoverFailingBatch bool                         `yaml:"recover_failing_batch,omitempty" mapstructure:"recover_failing_batch"`
 	Consistency         string                       `yaml:"consistency,omitempty" mapstructure:"consistency"`
 	FallbackOffset      string                       `yaml:"fallback_offset,omitempty" mapstructure:"fallback_offset"`
+	ReadBuffer          int                          `yaml:"read_buffer,omitempty" mapstructure:"read_buffer"`
 }
 
 func (k *OmniKafkaSource) check() (err error) {
 	defer func() { err = util.ErrWrap(err, "OmniKafkaSource check failed") }()
-	if nil == k.ValueContent && nil == k.KeyContent {
+	if k.ValueContent == nil && k.KeyContent == nil {
 		return errContentIsEmpty
 	}
-	if nil != k.ValueContent {
-		err = k.ValueContent.check()
+	if k.ValueContent != nil {
+		if err = k.ValueContent.check(); err != nil {
+			return err
+		}
 	}
-	if nil != k.KeyContent {
-		err = k.KeyContent.check()
+	if k.KeyContent != nil {
+		if err = k.KeyContent.check(); err != nil {
+			return err
+		}
 	}
-	if nil != k.Meta {
-		err = k.Meta.check()
+	if k.Meta != nil {
+		if err = k.Meta.check(); err != nil {
+			return err
+		}
 	}
-	if nil != k.Header {
-		err = k.Header.check()
+	if k.Header != nil {
+		if err = k.Header.check(); err != nil {
+			return err
+		}
+	}
+	if k.ReadBuffer < 0 {
+		return errors.New("read_buffer can't be negative")
 	}
 	return err
 }

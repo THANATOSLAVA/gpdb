@@ -223,6 +223,7 @@ func kafka2Sources(kafka *kafkaconfig.ForeignSourceJobConfig) (sources []*OmniSo
 		Meta:                meta,
 		Header:              kafkaHeader,
 		Transformer:         transformer,
+		ReadBuffer:          input.ReadBuffer,
 	}
 	source := &OmniSource{Kafka: kafkaSource}
 	if err = source.check(); err != nil {

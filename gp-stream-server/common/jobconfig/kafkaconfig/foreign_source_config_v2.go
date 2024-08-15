@@ -24,6 +24,7 @@ type KafkaInputV2 struct {
 	Filter      string                          `yaml:"FILTER,omitempty" default:"NULL"`
 	Encoding    string                          `yaml:"ENCODING,omitempty" default:"UTF8"`
 	ErrorLimit  string                          `yaml:"ERROR_LIMIT,omitempty"`
+	ReadBuffer  int                             `yaml:"READ_BUFFER,omitempty"`
 }
 
 type KafkaV2 struct {
@@ -58,9 +59,11 @@ func (c *ConfigV2) Serialize() (string, error) {
 }
 
 func ParseConfigV2(data []byte) (*ConfigV2, error) {
-	config := ConfigV2{}
-	var err error
-	if err = yaml.UnmarshalStrict([]byte(data), &config); err != nil {
+	var (
+		config = ConfigV2{}
+		err    error
+	)
+	if err = yaml.UnmarshalStrict(data, &config); err != nil {
 		return nil, err
 	}
 	v := reflect.ValueOf(&config).Elem()
@@ -71,31 +74,29 @@ func ParseConfigV2(data []byte) (*ConfigV2, error) {
 		config.Kafka.Metadata.Schema = config.Kafka.Output.Schema
 	}
 
-	key := config.Kafka.Input.Key
-	if key != nil {
+	if key := config.Kafka.Input.Key; key != nil {
 		if len(key.Columns) == 0 {
 			return nil, errors.Errorf("Columns definition for key is required in version 2")
 		}
 		key.Format = strings.ToUpper(key.Format)
 	}
-
-	value := config.Kafka.Input.Value
-	if value != nil {
+	if value := config.Kafka.Input.Value; value != nil {
 		if len(value.Columns) == 0 {
 			return nil, errors.Errorf("Columns definition for value is required in version 2")
 		}
 		value.Format = strings.ToUpper(value.Format)
 	}
-	meta := config.Kafka.Input.Meta
-	if nil != meta {
+	if meta := config.Kafka.Input.Meta; meta != nil {
 		err = meta.Verify()
 	}
-	header := config.Kafka.Input.Header
-	if header != nil {
+	if header := config.Kafka.Input.Header; header != nil {
 		if len(header.Columns) == 0 {
 			return nil, errors.Errorf("Columns definition for header is required in version 2")
 		}
 		header.Format = strings.ToUpper(header.Format)
+	}
+	if buffer := config.Kafka.Input.ReadBuffer; buffer < 0 {
+		return nil, errors.Errorf("READ_BUFFER can't be negative")
 	}
 	return &config, err
 }
@@ -136,6 +137,7 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *ForeignSourceJobConfig, err error) {
 		return
 	}
 	input.Filter = v2.Kafka.Input.Filter
+	input.ReadBuffer = v2.Kafka.Input.ReadBuffer
 
 	var (
 		key    = v2.Kafka.Input.Key
@@ -218,6 +220,7 @@ func BuildV2FromConfig(source *ForeignSourceJobConfig) (v2 *ConfigV2, err error)
 		Filter:      source.GetFilter(),
 		Encoding:    source.GetEncoding(),
 		ErrorLimit:  source.GetErrLimit(),
+		ReadBuffer:  source.Input.ReadBuffer,
 	}
 
 	var output shared.ConfigGreenplumOutput

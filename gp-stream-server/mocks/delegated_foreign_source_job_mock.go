@@ -151,6 +151,20 @@ func (mr *MockForeignSourceJobMockRecorder) GetPrepareTeardownTaskOptions() *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPrepareTeardownTaskOptions", reflect.TypeOf((*MockForeignSourceJob)(nil).GetPrepareTeardownTaskOptions))
 }
 
+// GetReadBuffer mocks base method.
+func (m *MockForeignSourceJob) GetReadBuffer() int {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetReadBuffer")
+	ret0, _ := ret[0].(int)
+	return ret0
+}
+
+// GetReadBuffer indicates an expected call of GetReadBuffer.
+func (mr *MockForeignSourceJobMockRecorder) GetReadBuffer() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetReadBuffer", reflect.TypeOf((*MockForeignSourceJob)(nil).GetReadBuffer))
+}
+
 // InitFormatContainer mocks base method.
 func (m *MockForeignSourceJob) InitFormatContainer() (format.Container, error) {
 	m.ctrl.T.Helper()

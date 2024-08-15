@@ -1,6 +1,8 @@
 package parse
 
 import (
+	"errors"
+
 	"github.com/pivotal/gp-stream-server/common/jobconfig/rabbitmqconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
@@ -19,6 +21,7 @@ type OmniRabbitMQSource struct {
 	Task           *OmniRabbitMQTask            `yaml:"task,omitempty" mapstructure:"task"`
 	Consistency    string                       `yaml:"consistency,omitempty" mapstructure:"consistency"`
 	FallbackOffset string                       `yaml:"fallback_offset,omitempty" mapstructure:"fallback_offset"`
+	ReadBuffer     int                          `yaml:"read_buffer,omitempty" mapstructure:"read_buffer"`
 }
 
 // OmniRabbitMQTask is corresponding to Task in proto
@@ -40,6 +43,9 @@ func (r *OmniRabbitMQSource) check() (err error) {
 		if err = r.DataContent.check(); err != nil {
 			return
 		}
+	}
+	if r.ReadBuffer < 0 {
+		return errors.New("read_buffer can't be negative")
 	}
 	return
 }

@@ -157,7 +157,8 @@ type Batch struct {
 	interval   time.Duration
 	listeners  []BatchListener
 
-	Rows int64
+	Rows   int64
+	metric *flow.BatchMetric
 }
 
 // NewBatch returns a Batch
@@ -166,6 +167,7 @@ func NewBatch(batchSize int64, interval time.Duration) *Batch {
 		batchSize: batchSize,
 		interval:  interval,
 		wait:      make(chan BatchQuitReason),
+		metric:    flow.NewBatchMetric(),
 	}
 	return batch
 }
@@ -199,7 +201,10 @@ func (batch *Batch) AddListener(listener BatchListener) {
 // the method is called by our downstream (pull mode)
 func (batch *Batch) Get(ctx context.Context) flow.FlowData {
 	select {
-	case flowData := <-batch.downstream:
+	case flowData, ok := <-batch.downstream:
+		if ok {
+			batch.metric.Add(flowData)
+		}
 		return flowData
 	case <-ctx.Done():
 		return nil
@@ -262,4 +267,8 @@ func (batch *Batch) execute(batchCtx context.Context) (quitReason BatchQuitReaso
 			return
 		}
 	}
+}
+
+func (batch *Batch) Metric() *flow.BatchMetric {
+	return batch.metric
 }

@@ -190,6 +190,10 @@ func (job *QueueJob) EstimateLoad() (int, error) {
 	return partitions * (1 + transformers), nil
 }
 
+func (job *QueueJob) GetReadBuffer() int {
+	return job.jobConfig.Input.ReadBuffer
+}
+
 func (job *QueueJob) getPrefetchCount() (int, error) {
 	s, ok := job.jobConfig.Properties[prefetchCountPropertyName]
 	if !ok {

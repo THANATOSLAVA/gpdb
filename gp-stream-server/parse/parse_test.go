@@ -8,10 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/fileconfig"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
-
-	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -356,4 +355,20 @@ func columnMappingsEqual(x, y shared.ColumnMappings, sortBeforeCompare bool) boo
 		}
 	}
 	return true
+}
+
+func TestV3ReadBuffer(t *testing.T) {
+	filename := "testdata/" + "v3_kafka_illegal_read_buffer.yaml"
+	content, err := os.ReadFile(filename)
+	assert.NoError(t, err)
+	_, err = OmniParseToV3(content)
+	assert.Error(t, err)
+	assert.Equal(t, true, strings.Contains(err.Error(), "read_buffer can't be negative"))
+
+	filename = "testdata/" + "v3_rabbitmq_illegal_read_buffer.yaml"
+	content, err = os.ReadFile(filename)
+	assert.NoError(t, err)
+	_, err = OmniParseToV3(content)
+	assert.Error(t, err)
+	assert.Equal(t, true, strings.Contains(err.Error(), "read_buffer can't be negative"))
 }

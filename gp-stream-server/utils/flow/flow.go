@@ -2,6 +2,8 @@ package flow
 
 import (
 	"context"
+	"sync/atomic"
+	"time"
 
 	"github.com/pivotal/gp-stream-server/server/format"
 )
@@ -21,6 +23,9 @@ type FlowData interface {
 	// TotalBytes returns the total size in bytes of all rows
 	TotalBytes() int64
 
+	// UpdateTimestamp will set the timestamp of data to time.now() and return the previous timestamp
+	UpdateTimestamp() int64
+
 	// Free will free the underlying memory held by data
 	Free()
 }
@@ -33,6 +38,7 @@ type DefaultFlowData struct {
 	// otherwise there may be a data race when TotalBytes() and Free() is invoked concurrently
 	// and TotalBytes() can't return the correct value
 	totalBytes int64
+	timestamp  int64
 	data       []*format.FData
 }
 
@@ -46,6 +52,10 @@ func (flowData *DefaultFlowData) RowCount() int {
 
 func (flowData *DefaultFlowData) TotalBytes() int64 {
 	return flowData.totalBytes
+}
+
+func (flowData *DefaultFlowData) UpdateTimestamp() int64 {
+	return atomic.SwapInt64(&(flowData.timestamp), time.Now().UnixNano())
 }
 
 func (flowData *DefaultFlowData) Free() {
@@ -68,6 +78,7 @@ func NewDefaultFlowData(data []*format.FData) *DefaultFlowData {
 	return &DefaultFlowData{
 		rowCount:   rowCount,
 		totalBytes: totalBytes,
+		timestamp:  time.Now().UnixNano(),
 		data:       data,
 	}
 }

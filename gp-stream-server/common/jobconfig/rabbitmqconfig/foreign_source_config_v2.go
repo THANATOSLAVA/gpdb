@@ -34,6 +34,7 @@ type ConfigV2 struct {
 			Filter      string                    `yaml:"FILTER" default:"NULL"`
 			Encoding    string                    `yaml:"ENCODING" default:"UTF8"`
 			ErrorLimit  string                    `yaml:"ERROR_LIMIT"`
+			ReadBuffer  int                       `yaml:"READ_BUFFER,omitempty"`
 		} `yaml:"INPUT"`
 		Output     shared.ConfigGreenplumOutput    `yaml:"OUTPUT"`
 		OutPuts    []*shared.ConfigGreenplumOutput `yaml:"OUTPUTS" default:"EMPTY"`
@@ -69,6 +70,9 @@ func ParseConfigV2(data []byte) (*ConfigV2, error) {
 	}
 	if meta := config.Rabbitmq.Input.Meta; meta != nil {
 		err = meta.Verify()
+	}
+	if buffer := config.Rabbitmq.Input.ReadBuffer; buffer < 0 {
+		return nil, errors.Errorf("READ_BUFFER can't be negative")
 	}
 	return &config, err
 }
@@ -106,6 +110,7 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *ForeignSourceJobConfig, err error) {
 		return
 	}
 	input.Filter = v2.Rabbitmq.Input.Filter
+	input.ReadBuffer = v2.Rabbitmq.Input.ReadBuffer
 	data := v2.Rabbitmq.Input.Data
 	meta := v2.Rabbitmq.Input.Meta
 

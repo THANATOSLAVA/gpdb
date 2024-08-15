@@ -3,11 +3,12 @@ package gpfdist
 import (
 	"context"
 	"fmt"
+	"sync"
+	"time"
+
 	"github.com/pivotal/gp-stream-server/services"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/pkg/errors"
-	"sync"
-	"time"
 )
 
 var _ Session = (*ReadSession)(nil)
@@ -55,6 +56,8 @@ type ReadSession struct {
 	inputFlow flow.GetFlow
 	// this is used only for s3 read job currently
 	inputString string
+
+	metric *flow.GpfdistMetric
 }
 
 func (s *ReadSession) GetInput() interface{} {
@@ -85,6 +88,10 @@ func (s *ReadSession) SetInput(input interface{}) {
 
 func (s *ReadSession) SetOutput(output interface{}) {
 	panic("unsupported operation")
+}
+
+func (s *ReadSession) Metric() *flow.GpfdistMetric {
+	return s.metric
 }
 
 type segment struct {
@@ -206,7 +213,10 @@ func (s *WriteSession) UpdateSession(request writeRequest) error {
 }
 
 func NewReadSession(key string) *ReadSession {
-	return &ReadSession{BaseSession: BaseSession{key: key}}
+	return &ReadSession{
+		BaseSession: BaseSession{key: key},
+		metric:      flow.NewGpfdistMetric(),
+	}
 }
 
 func NewWriteSession(key string) *WriteSession {

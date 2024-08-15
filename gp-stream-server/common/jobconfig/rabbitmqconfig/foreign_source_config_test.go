@@ -171,7 +171,7 @@ var _ = Describe("config test", func() {
 	})
 
 	Context("ForeignSourceJobConfig GetFields", func() {
-		It("GetKafkaOutputTable", func() {
+		It("GetRabbitMQOutputTable", func() {
 			cfg := new(ForeignSourceJobConfig)
 			table := "fake_table"
 			output := shared.ConfigGreenplumOutput{
@@ -181,7 +181,7 @@ var _ = Describe("config test", func() {
 			result := cfg.GetRabbitmqOutputTable()
 			Expect(result).To(Equal(table))
 		})
-		It("GetKafkaOutputTables", func() {
+		It("GetRabbitMQOutputTables", func() {
 			cfg := new(ForeignSourceJobConfig)
 			table := "fake_table"
 			table2 := "fake_table2"
@@ -254,7 +254,7 @@ var _ = Describe("config test", func() {
 	})
 
 	Describe("validateConfig test", func() {
-		Describe("validateKafkaConfigInput", func() {
+		Describe("validateRabbitMQConfigInput", func() {
 			It("config file missing column name", func() {
 				data := readConfig("config_test_rabbitmq_miss_column_name.yml")
 				errorMsg := "NAME is missing for Input.Columns"
@@ -281,7 +281,6 @@ var _ = Describe("config test", func() {
 				Expect(err.Error()).To(Equal("Columns definition for value is required in version 2"))
 				Expect(config).To(BeNil())
 			})
-
 			It("config file have columns type", func() {
 				data := readConfig("config_test_rabbitmq_columns_with_type.yml")
 				config, err := ParseConfig(data)
@@ -295,6 +294,12 @@ var _ = Describe("config test", func() {
 					{Name: "c6", Type: "CHAR[]"},
 					{Name: "c7", Type: "CHAR(20)"},
 					{Name: "c8", Type: "CHAR(20)[]"}}))
+			})
+			It("config file illegal READ_BUFFER", func() {
+				data := readConfig("config_test_rabbitmq_illegal_read_buffer.yml")
+				config, err := ParseConfig(data)
+				Expect(err.Error()).To(Equal("READ_BUFFER can't be negative"))
+				Expect(config).To(BeNil())
 			})
 		})
 		Describe("validate rabbitmq config commit", func() {

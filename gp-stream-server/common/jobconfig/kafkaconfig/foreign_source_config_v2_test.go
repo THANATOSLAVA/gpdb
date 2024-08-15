@@ -171,6 +171,13 @@ var _ = Describe("config test v2", func() {
 		Expect(v.Delimiter).To(Equal(`\t`))
 	})
 
+	It("illegal READ_BUFFER", func() {
+		data := readConfig("config_test_v2_illegal_read_buffer.yml")
+		_, err := ParseConfig(data)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(Equal("READ_BUFFER can't be negative"))
+	})
+
 	Describe("config file with TASK", func() {
 		It("Task config", func() {
 			data := readConfig("config_test_v2_task.yml")

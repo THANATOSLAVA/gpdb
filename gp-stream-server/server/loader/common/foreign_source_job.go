@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -65,6 +66,9 @@ type ForeignSourceJob interface {
 
 	// EstimateLoad returns the estimate load of the job
 	EstimateLoad() (int, error)
+
+	// GetReadBuffer returns the read buffer of the job
+	GetReadBuffer() int
 }
 
 // ForeignSourceGreenplumTargetJob is a skeleton job which contains common logic of all different type jobs to import data
@@ -83,14 +87,16 @@ type ForeignSourceGreenplumTargetJob struct {
 	prepareTeardownTask *db.PrepareTeardownTask
 	sourceReader        SourceReader
 	loadEngine          engine.LoadEngine
-	batchFlow           *Batch
+	throttle            *flow.ThrottleImpl
+	batch               *Batch
+	session             *gpfdist.ReadSession
 	batchOffsetRecorder *OffsetRecorder
 	gpfdistServer       gpfdist.Server
 	offsetHistoryStore  OffsetHistoryStore
 	totalAffectedRows   int64
 	totalRejectedRows   int64
 	progress            *StreamProgress
-	plogger             gpss.Logger // The logger for printing progress information
+	progressLogger      gpss.Logger // The logger for printing progress information
 
 	foreignSourceJob ForeignSourceJob
 }
@@ -139,11 +145,11 @@ func (job *ForeignSourceGreenplumTargetJob) Prepare(ctx context.Context, p inter
 	ctx = job.NewContextWithLogger(ctx)
 	job.foreignSourceJob.SetJobLogger(job)
 
-	job.Infof("start job, id:%s, name:%s", job.info.ID, job.info.Name)
+	job.Infof("start job, id: %s, name: %s", job.info.ID, job.info.Name)
 	job.Debugf("job yml:\n%s", util.MaskSensitiveFields(string(job.info.Yaml)))
 
 	// init options, such as: force-reset-offset, quit-at-eof
-	if p == nil {
+	if p == nil || reflect.ValueOf(p).IsNil() {
 		job.initOptions = &gpss.JobInitOptions{}
 	} else {
 		job.initOptions = p.(*gpss.JobInitOptions)
@@ -183,8 +189,9 @@ func (job *ForeignSourceGreenplumTargetJob) Prepare(ctx context.Context, p inter
 
 	// pipeline with push/pull directions:
 	// 		source reader --(push)--> throttleFlow <--(pull)-- batchFlow <--(pull)-- gpfdist
-	throttleFlow := flow.NewThrottle(job.info.Name, 0)
+	throttleFlow := flow.NewThrottle(job.info.Name, job.foreignSourceJob.GetReadBuffer())
 	throttleFlow.SetLogger(job)
+	job.throttle = throttleFlow
 
 	// init batchFlow and link throttleFlow -> batchFlow
 	job.initBatchFlow(throttleFlow)
@@ -197,28 +204,31 @@ func (job *ForeignSourceGreenplumTargetJob) Prepare(ctx context.Context, p inter
 	job.sourceReader.LinkDownstream(throttleFlow)
 
 	if listener, ok := job.sourceReader.(BatchListener); ok {
-		job.batchFlow.AddListener(listener)
-		job.batchFlow.AddListener(job.batchOffsetRecorder)
+		job.batch.AddListener(listener)
+		job.batch.AddListener(job.batchOffsetRecorder)
 	}
 
 	//setup gpfdist
-	uid, err := job.loadEngine.GetEngineUniqueID()
-	if err != nil {
+	var uid string
+	if uid, err = job.loadEngine.GetEngineUniqueID(); err != nil {
 		return
 	}
 	// link batchFlow -> gpfdist server
 	// attach read session to serve segment gpfdist read requests
-	sessionKey := fmt.Sprintf("/%s/%s", job.foreignSourceJob.GetExternalTablePrefix(), uid)
-	session := gpfdist.NewReadSession(sessionKey)
+	var (
+		sessionKey = fmt.Sprintf("/%s/%s", job.foreignSourceJob.GetExternalTablePrefix(), uid)
+		session    = gpfdist.NewReadSession(sessionKey)
+	)
 	session.SetLogger(job)
-	session.SetInput(job.batchFlow)
+	session.SetInput(job.batch)
+	job.session = session
 	job.gpfdistServer.SessionAttach(session)
 
-	if err = job.initPlogger(); nil != err {
+	if err = job.initProgressLogger(); nil != err {
 		return
 	}
 
-	job.progress = NewStreamProgress(job.batchOffsetRecorder, job.plogger)
+	job.progress = NewStreamProgress(job.batchOffsetRecorder, job.progressLogger)
 	job.progress.SetLogger(job)
 	return
 }
@@ -277,11 +287,22 @@ func (job *ForeignSourceGreenplumTargetJob) Do(ctx context.Context) (err error) 
 	var totalLoaded, batchResult map[string]int64
 	totalLoaded = make(map[string]int64)
 
+	var (
+		throttleMetric = job.throttle.Metric()
+		batchMetric    = job.batch.Metric()
+		gpfdistMetric  = job.session.Metric()
+		batchRecorder  = job.batchOffsetRecorder
+	)
 	for {
-		job.batchOffsetRecorder.Reset()
+		//reset all metrics
+		throttleMetric.Reset()
+		batchMetric.Reset()
+		gpfdistMetric.Reset()
+		batchRecorder.Reset()
 		if batchResult, err = job.doJobBatch(ctx, batchNum); err != nil {
 			return
 		}
+		job.Debugf("[metrics] %s -> %s -> %s", throttleMetric, batchMetric, gpfdistMetric)
 		for target, count := range batchResult {
 			if totalCount, ok := totalLoaded[target]; ok {
 				totalLoaded[target] = totalCount + count
@@ -295,7 +316,7 @@ func (job *ForeignSourceGreenplumTargetJob) Do(ctx context.Context) (err error) 
 		}
 		batchNum++
 		//If there are more data in the channel to process
-		if job.batchFlow.IsDrained() {
+		if job.batch.IsDrained() {
 			job.Debugf("Data loading of job %s finished", job.info.Name)
 			break
 		}
@@ -330,10 +351,10 @@ func (job *ForeignSourceGreenplumTargetJob) doJobBatch(ctx context.Context, batc
 	job.Debugf("Start batch %v", batchNum)
 	batchCtx, cancel := context.WithCancel(ctx)
 	job.progress.ResetHistoryRecord()
-	job.batchFlow.Start(batchCtx)
+	job.batch.Start(batchCtx)
 	defer func() {
 		cancel()
-		reason := job.batchFlow.Wait()
+		reason := job.batch.Wait()
 		job.Debugf("batch %v finished,reason:%v", batchNum, reason.String())
 	}()
 
@@ -604,8 +625,8 @@ func (job *ForeignSourceGreenplumTargetJob) initBatchFlow(upstream flow.GetFlow)
 	commitOptions := job.foreignSourceJob.GetBatchCommitOptions()
 	// init batch flow and link throttleFlow -> batch flow
 	interval := time.Duration(commitOptions.Interval) * time.Millisecond
-	job.batchFlow = NewBatch(commitOptions.MaxRow, interval)
-	job.batchFlow.LinkUpstream(upstream)
+	job.batch = NewBatch(commitOptions.MaxRow, interval)
+	job.batch.LinkUpstream(upstream)
 }
 
 func (job *ForeignSourceGreenplumTargetJob) PBInfo() (info *api.JobInfo, err error) {
@@ -677,25 +698,28 @@ func (job *ForeignSourceGreenplumTargetJob) Subscribe(ctx context.Context) (stre
 	return
 }
 
-// initPlogger inits job.plogger.
-// if the job.plogger has already been inited, it will be resused
-// else it will new a plogger.
-func (job *ForeignSourceGreenplumTargetJob) initPlogger() (err error) {
-	if nil != job.plogger {
-		return nil
+// initProgressLogger inits the progress logger of job
+func (job *ForeignSourceGreenplumTargetJob) initProgressLogger() error {
+	var (
+		logName = job.getProgressLogNameByJob()
+		logDir  = job.serverConfig.GetLoggingDir()
+		options = &services.LoggerOption{
+			ProgramName: logName,
+			Dir:         logDir,
+		}
+		progressLogger gpss.Logger
+		err            error
+	)
+	if progressLogger, err = services.NewProgressLogger(options); err != nil {
+		return err
 	}
-	logName := job.getProgressLogNameByJob()
-	pdir := job.serverConfig.GetLoggingDir()
-	plogger, err := services.NewProgressLogger(&services.LoggerOption{ProgramName: logName, Dir: pdir})
-	if nil != err {
-		return
-	}
-	job.plogger = plogger
-	return
+	job.progressLogger = progressLogger
+	return nil
 }
 
-// progress_{jobname}_{jobid}
-// the legnth of jobid is 8 characters at most
+// getProgressLogNameByJob returns the progress log name
+// progress_{jobName}_{jobId}
+// the length of jobId is 8 characters at most
 func (job *ForeignSourceGreenplumTargetJob) getProgressLogNameByJob() string {
 	return ComposeProgressName(job.getName(), job.getID())
 }

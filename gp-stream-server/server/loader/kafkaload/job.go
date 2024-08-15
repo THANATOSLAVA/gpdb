@@ -14,9 +14,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/pivotal/gp-stream-server/utils/gpfdist"
-
 	"github.com/pivotal/gp-stream-server/plugin"
+	"github.com/pivotal/gp-stream-server/utils/gpfdist"
 
 	"google.golang.org/grpc"
 
@@ -67,16 +66,18 @@ var _ gpss.Job = (*KafkaJob)(nil)
 type KafkaJob struct {
 	services.JobLogger
 
-	mu           *sync.Mutex
-	info         *gpss.JobInfo
-	DBConn       db.GPDBConnection
-	CurrentBatch *Batch
-	Reader       *KafkaReader
-	Engine       engine.LoadEngine
-	Format       format.Container
-	offset       *jobOffsetOptions
-	config       *kafkaconfig.ForeignSourceJobConfig
-	useMeta      bool
+	mu       *sync.Mutex
+	info     *gpss.JobInfo
+	DBConn   db.GPDBConnection
+	Reader   *KafkaReader
+	throttle *flow.ThrottleImpl
+	batch    *Batch
+	session  *gpfdist.ReadSession
+	Engine   engine.LoadEngine
+	Format   format.Container
+	offset   *jobOffsetOptions
+	config   *kafkaconfig.ForeignSourceJobConfig
+	useMeta  bool
 	// whether we should extract kafka message headers
 	useHeader       bool
 	gpfdistServer   gpfdist.Server
@@ -329,7 +330,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 			kj.Info("close metadata consumer")
 			kj.Reader.metadataConsumer.Close()
 		}
-		if nil == err {
+		if err == nil {
 			return
 		}
 		// only print final status when err is not nil in Prepare(),
@@ -348,49 +349,52 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	} else {
 		opts = p.(*gpss.JobInitOptions)
 	}
-	kj.offset, err = newJobOffsetOptions(opts.OffsetType, opts.OffsetValue)
-	if nil != err {
+	if kj.offset, err = newJobOffsetOptions(opts.OffsetType, opts.OffsetValue); err != nil {
 		return
 	}
-	config := kj.config
-	kj.DBConn, err = kj.setupDBConn(ctx)
-	if nil != err {
+
+	var (
+		// jc is short for job config
+		jc = kj.config
+		// sc is short for server config
+		sc = kj.serverConfig
+	)
+	if kj.DBConn, err = kj.setupDBConn(ctx); err != nil {
 		return
 	}
 	if err = db.IsDoingRecover(kj.DBConn); err != nil {
 		return
 	}
 
-	if len(config.GetGreenplumOutputs()) > 1 {
+	if len(jc.GetGreenplumOutputs()) > 1 {
 		kj.multipleOutputs = true
 	}
 	engineConfig := &ext.ExternalTableEngineConfig{
 		ExtTableConfig: exttable.ExternalTableConfig{
-			GpfdistAddress: kj.serverConfig.GpfdistAddress(),
-			GpfdistEncrypt: kj.serverConfig.GpfdistUseSSL(),
+			GpfdistAddress: sc.GpfdistAddress(),
+			GpfdistEncrypt: sc.GpfdistUseSSL(),
 			Prefix:         gpkafkaPrefix,
-			JobKey:         getJobKey(config),
-			ServerID:       kj.serverConfig.GetServerID(),
+			JobKey:         getJobKey(jc),
+			ServerID:       sc.GetServerID(),
 			JobInfo:        kj,
 		},
-		Reuse:        kj.serverConfig.ReuseTables(),
-		Staging:      config.Commit.SaveFailingBatch,
-		AutoRecover:  config.Commit.RecoverFailingBatch,
+		Reuse:        sc.ReuseTables(),
+		Staging:      jc.Commit.SaveFailingBatch,
+		AutoRecover:  jc.Commit.RecoverFailingBatch,
 		MultiOutputs: kj.multipleOutputs,
 	}
 	engine := ext.NewExternalTableEngine(kj.DBConn, engineConfig)
 	engine.SetLogger(kj)
 	kj.Engine = engine
-	err = kj.Engine.Init(config, kj.Format)
-	if err != nil {
+	if err = kj.Engine.Init(jc, kj.Format); err != nil {
 		return
 	}
-	if err = kj.DBConn.CreateExtensions(); nil != err {
+	if err = kj.DBConn.CreateExtensions(); err != nil {
 		return
 	}
 	// Do not do explain check if skip-explain is set
 	if !opts.SkipExplain {
-		if err = kj.Engine.Check(); nil != err {
+		if err = kj.Engine.Check(); err != nil {
 			return
 		}
 	}
@@ -400,23 +404,23 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 		return
 	}
 
-	kj.historyStore, err = NewKafkaMetaStore(config, kj.DBConn, false)
-	if err != nil {
+	if kj.historyStore, err = NewKafkaMetaStore(jc, kj.DBConn, false); err != nil {
 		return
 	}
 	kj.historyStore.SetLogger(kj)
 
 	kj.Infof("Start job %s: input<broker:%s topic:%s>, output<host:%s db:%s table:%s.%s>", kj.getName(),
-		kj.config.Source.Brokers, kj.config.Source.Topic,
-		config.DBConnection.Host, config.DBConnection.Database,
-		config.GetGreenplumOutput().Schema, config.GetGreenplumOutput().Table)
+		jc.Source.Brokers, jc.Source.Topic,
+		jc.DBConnection.Host, jc.DBConnection.Database,
+		jc.GetGreenplumOutput().Schema, jc.GetGreenplumOutput().Table)
 
-	throttleFlow := flow.NewThrottle(kj.getName(), 0)
+	throttleFlow := flow.NewThrottle(kj.getName(), jc.Input.ReadBuffer)
 	throttleFlow.SetLogger(kj)
+	kj.throttle = throttleFlow
 
 	// new & init reader
-	builder := NewKafkaConsumerBuilder(config.Source.Brokers, config.Properties, config.Commit.Consistency)
-	kj.Reader = NewKafkaReader(config, kj.Format, kj.getName(), kj.useMeta, kj.useHeader, config.Input.BinaryHeaders, builder, kj.transformer)
+	builder := NewKafkaConsumerBuilder(jc.Source.Brokers, jc.Properties, jc.Commit.Consistency)
+	kj.Reader = NewKafkaReader(jc, kj.Format, kj.getName(), kj.useMeta, kj.useHeader, jc.Input.BinaryHeaders, builder, kj.transformer)
 	kj.Reader.SetLogger(kj)
 	if err = kj.Reader.Init(opts.QuitAtEOF); err != nil {
 		return
@@ -430,8 +434,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	if kj.historyInDB {
 		// lock history table if it is not partial partitions
 		if kj.needLockHistory() {
-			err = kj.historyStore.LockHistory()
-			if err != nil {
+			if err = kj.historyStore.LockHistory(); err != nil {
 				return util.ErrWrap(err, "fail to lock history table")
 			}
 		}
@@ -444,7 +447,7 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 	if err != nil {
 		return
 	}
-	if err = kj.initKafkaReaderOffsets(targetOffsets); nil != err {
+	if err = kj.initKafkaReaderOffsets(targetOffsets); err != nil {
 		return
 	}
 	if err = kj.Reader.InitWorkers(kj.historyStore.GetPartitionOffsets()); err != nil {
@@ -456,29 +459,32 @@ func (kj *KafkaJob) Prepare(ctx context.Context, p interface{}) (err error) {
 
 	idleDuration := time.Duration(0)
 	// Wait for infinite time if kj.config.Commit.IdleDuration is 0 or -1.
-	if kj.config.Commit.IdleDuration > 0 {
-		idleDuration = time.Duration(kj.config.Commit.IdleDuration) * time.Millisecond
+	if jc.Commit.IdleDuration > 0 {
+		idleDuration = time.Duration(jc.Commit.IdleDuration) * time.Millisecond
 	}
 
-	kj.CurrentBatch = NewBatch(kj.config.Commit.MaxRow,
-		time.Duration(kj.config.Commit.Interval)*time.Millisecond,
+	kj.batch = NewBatch(jc.Commit.MaxRow,
+		time.Duration(jc.Commit.Interval)*time.Millisecond,
 		idleDuration,
 		kj.historyStore.ProcessMetadata,
 		throttleFlow)
+
 	//setup gpfdist
-	uid, err := kj.Engine.GetEngineUniqueID()
-	if err != nil {
+	var uid string
+	if uid, err = kj.Engine.GetEngineUniqueID(); err != nil {
 		return
 	}
-
 	// attach read session to serve segment gpfdist read requests
-	sessionKey := fmt.Sprintf("/%s/%s", gpkafkaPrefix, uid)
-	session := gpfdist.NewReadSession(sessionKey)
+	var (
+		sessionKey = fmt.Sprintf("/%s/%s", gpkafkaPrefix, uid)
+		session    = gpfdist.NewReadSession(sessionKey)
+	)
 	session.SetLogger(kj)
-	session.SetInput(kj.CurrentBatch)
+	session.SetInput(kj.batch)
+	kj.session = session
 	kj.gpfdistServer.SessionAttach(session)
 
-	if err = kj.initProgressLogger(); nil != err {
+	if err = kj.initProgressLogger(); err != nil {
 		return
 	}
 	kj.progress = lc.NewStreamProgress(kj.historyStore, kj.progressLogger)
@@ -647,15 +653,25 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 	}
 
 	kj.info.NeedResetRetryTimes = false
-	running := true
+	var (
+		running        = true
+		throttleMetric = kj.throttle.Metric()
+		batchMetric    = kj.batch.Metric()
+		gpfdistMetric  = kj.session.Metric()
+	)
 	for running {
-		batchResult, err = kj.doJobBatch(batchNum)
-		if err != nil {
+		//reset all metrics
+		throttleMetric.Reset()
+		batchMetric.Reset()
+		gpfdistMetric.Reset()
+
+		if batchResult, err = kj.doJobBatch(batchNum); err != nil {
 			return
 		}
+		kj.Debugf("[metrics] %s -> %s -> %s", throttleMetric, batchMetric, gpfdistMetric)
 		// If kj.doJobBatch succeed, reset job's used retry times to 0.
 		kj.info.NeedResetRetryTimes = true
-		if kj.CurrentBatch.empty && kj.config.Commit.IdleDuration > 0 {
+		if kj.batch.empty && kj.config.Commit.IdleDuration > 0 {
 			running = false
 			// Close the reader here to force all reader worker to quit.
 			kj.Reader.Close(true)
@@ -675,7 +691,7 @@ func (kj *KafkaJob) Do(ctx context.Context) (err error) {
 		}
 		batchNum++
 		//If there are more data in the channel to process
-		if kj.CurrentBatch.IsDrained() {
+		if kj.batch.IsDrained() {
 			kj.Debugf("Data loading of job %s finished", kj.getName())
 			break
 		}
@@ -867,7 +883,7 @@ func (kj *KafkaJob) resetEngine(infoCh chan KafkaDataInfo) (err error) {
 func (kj *KafkaJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err error) {
 	kj.Debugf("Start batch %v", batchNum)
 	kj.historyStore.Reset()
-	ready, infoCh := kj.CurrentBatch.Start()
+	ready, infoCh := kj.batch.Start()
 	if kj.config.Commit.IdleDuration == 0 {
 		// By default, we will start the batch SQL eagerly.
 		// Catch the ready signal in another goroutine.
@@ -945,8 +961,7 @@ func (kj *KafkaJob) doJobBatch(batchNum int64) (exeResult map[string]int64, err 
 	}
 	kj.addTotalRejectedRows(rowsRejected)
 
-	err = kj.Engine.Commit()
-	if err != nil {
+	if err = kj.Engine.Commit(); err != nil {
 		return
 	}
 

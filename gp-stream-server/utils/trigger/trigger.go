@@ -57,7 +57,7 @@ func (e *Trigger) Reset() bool {
 	return false
 }
 
-// Listen returns a channel thats closed when triggered
+// Listen returns a channel that will be closed when triggered
 func (e *Trigger) Listen() <-chan struct{} {
 	e.rw.RLock()
 	defer e.rw.RUnlock()
