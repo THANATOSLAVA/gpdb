@@ -3020,12 +3020,11 @@ where
            '''
     filename = 'gpcheckcat.distpolicy.sql'
 
-    if not os.path.exists(filename) :
-        try:
-            with open(filename, 'w') as fp:
-                fp.write(query_sql + "\n")
-        except Exception as e:
-            logger.warning('Unable to generate verify file for {}'.format(filename))
+    try:
+        with open(filename, 'w') as fp:
+            fp.write(query_sql + "\n")
+    except Exception as e:
+        logger.warning('Unable to generate verify file for {}'.format(filename))
 
 # Check if there are both type tables, which use legacy or modern opclass as
 # its distribution policy, in the same database
