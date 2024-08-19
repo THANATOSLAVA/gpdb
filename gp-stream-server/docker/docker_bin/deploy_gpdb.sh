@@ -200,7 +200,15 @@ echo $(hostname) > hosts
 
 # Setup ssh
 # Start sshd
-sudo /usr/sbin/sshd
+if [ -f /etc/redhat-release ]; then
+    if grep -q "CentOS release 6" /etc/redhat-release; then
+        sudo /usr/local/sbin/sshd
+    else
+        sudo /usr/sbin/sshd
+    fi
+else
+    sudo /usr/sbin/sshd
+fi
 # Setup hosts and exchange ssh-keys
 _setup_ssh
 # gpssh-exkeys is basically doing the same thing as _setup_ssh. But it doesn't

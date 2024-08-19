@@ -23,7 +23,7 @@ resources:
     uri: git@github.com:pivotal/gp-stream-server.git
 
 - name: git-env
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-gitenv
     tag: latest
@@ -31,7 +31,7 @@ resources:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 
 - name: gpss-~~images~~
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-~~images~~
     tag: latest
@@ -55,9 +55,12 @@ resources:
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/main/server-rc-(.*)-el8_x86_64.tar.gz
+    regexp: server/published/main/server-rc-(.*)-el8_x86_64.debug.tar.gz
 
 anchors:
+- &gpss_ci_ssh_key
+  PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+  GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
 - &dev_failure
   do:
   - get: git-env
@@ -100,9 +103,11 @@ jobs:
         path: gpss_src/concourse/scripts/set_commit_status.bash
   - task: unit_test_and_coverage
     image: gpss-centos7
-    timeout: 60m
+    timeout: 30m
     config:
       platform: linux
+      params:
+        <<: *gpss_ci_ssh_key
       inputs:
         - name: gpss_src
         - name: gpdb_bin
@@ -135,8 +140,10 @@ jobs:
       resource: bin_~~gpdb~~_~~distro~~
   - task: build
     image: gpss-~~distro~~
-    timeout: 60m
+    timeout: 30m
     config:
+      params:
+        <<: *gpss_ci_ssh_key
       platform: linux
       inputs:
         - name: gpss_src
@@ -149,7 +156,9 @@ jobs:
   - in_parallel:
     - task: test_~~images~~
       image: gpss-~~images~~
-      timeout: 60m
+      timeout: 90m
+      params:
+        <<: *gpss_ci_ssh_key
       config:
         platform: linux
         inputs:
@@ -167,6 +176,8 @@ jobs:
       timeout: 60m
       config:
         platform: linux
+        params:
+          <<: *gpss_ci_ssh_key
         inputs:
           - name: gpss_src_output
             path: gpss_src

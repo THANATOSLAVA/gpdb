@@ -11,7 +11,7 @@ resource_types:
 ##  docker-registry-reader@data-gpdb-dev2.iam.gserviceaccount.com
 
   - name: pull_request
-    type: docker-image
+    type: registry-image
     source:
       repository: teliaoss/github-pr-resource
       tag: v0.21.0
@@ -30,7 +30,7 @@ resources:
     required_review_approvals: 1
 
 - name: gpss-~~images~~
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-~~images~~
     tag: latest
@@ -54,7 +54,7 @@ resources:
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/main/server-rc-(.*)-el8_x86_64.tar.gz
+    regexp: server/published/main/server-rc-(.*)-el8_x86_64.debug.tar.gz
 
 anchors:
 - &pr_failure
@@ -62,6 +62,9 @@ anchors:
   params:
     path: gpss_src
     status: failure
+- &gpss_ci_ssh_key
+  PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+  GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
 
 jobs:
 - name: unit_test_coverage
@@ -80,12 +83,14 @@ jobs:
       resource: bin_gpdb6_centos7
   - task: unit_test_and_coverage
     image: gpss-centos7
-    timeout: 60m
+    timeout: 30m
     config:
       platform: linux
       inputs:
         - name: gpss_src
         - name: gpdb_bin
+      params:
+        <<: *gpss_ci_ssh_key
       run:
         path: gpss_src/docker/docker_bin/task_test_unit_coverage.sh
   on_failure: *pr_failure
@@ -102,7 +107,7 @@ jobs:
       resource: bin_~~gpdb~~_~~distro~~
   - task: build
     image: gpss-~~distro~~
-    timeout: 60m
+    timeout: 30m
     config:
       platform: linux
       inputs:
@@ -111,12 +116,14 @@ jobs:
       outputs:
         - name: gpss_src_output
           path: gpss_src
+      params:
+        <<: *gpss_ci_ssh_key
       run:
         path: gpss_src/docker/docker_bin/task_build.sh
   - in_parallel:
     - task: test_~~images~~
       image: gpss-~~images~~
-      timeout: 60m
+      timeout: 90m
       config:
         platform: linux
         inputs:
@@ -127,6 +134,7 @@ jobs:
           S3-ACCESS-ID: ((dataflow/s3-test-access-id))
           S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           GPDB_MAJOR_VERSION: ~~gpdb~~
+          <<: *gpss_ci_ssh_key
         run:
             path: gpss_src/docker/docker_bin/task_test.sh
     - task: test_gpkafka_~~images~~
@@ -138,6 +146,8 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
+        params:
+          <<: *gpss_ci_ssh_key
         run:
           path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
   on_failure: *pr_failure

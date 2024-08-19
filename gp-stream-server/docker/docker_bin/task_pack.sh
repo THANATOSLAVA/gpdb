@@ -8,6 +8,7 @@ DOCKER_BIN_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd 
 ${DOCKER_BIN_DIR}/prepare_concourse.sh
 
 cd ${GPSS_SRC_PATH}
+source docker/docker_bin/common.sh
 docker/docker_bin/deploy_gpdb.sh
 
 GPDB_VERSION=$(grep GP_MAJOR /usr/local/greenplum-db-devel/include/pg_config.h | awk '{print $3;}' | tr -d \")
@@ -19,6 +20,8 @@ fi
 
 # gppkg needs the python environment
 source  $GPDB_PREFIX/greenplum_path.sh
+# For private go module from github.com/greenplum-db
+setup_gpss_dependency_repo "${PQ_PRIVATE_KEY}" "${GSS_PRIVATE_KEY}"
 
 pushd build
 cmake ..

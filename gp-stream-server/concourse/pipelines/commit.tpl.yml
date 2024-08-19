@@ -8,6 +8,11 @@ resource_types:
     source:
       repository: frodenas/gcs-resource
 
+anchors:
+- &gpss_ci_ssh_key
+  PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+  GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
+
 resources:
 - name: gpss_src
   type: git
@@ -17,7 +22,7 @@ resources:
     uri: git@github.com:pivotal/gp-stream-server.git
 
 - name: ~~images~~
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-~~images~~-abi
     tag: latest
@@ -25,7 +30,7 @@ resources:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 
 - name: gpss-~~images~~
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-~~images~~
     tag: latest
@@ -73,7 +78,7 @@ resources:
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/main/server-rc-(.*)-el9_x86_64.tar.gz
+    regexp: server/published/main/server-rc-(.*)-el9_x86_64.debug.tar.gz
 - name: gppkg_v2_bin
   type: gcs
   source:
@@ -127,9 +132,11 @@ jobs:
       resource: bin_gpdb6_centos7
   - task: unit_test_and_coverage
     image: gpss-centos7
-    timeout: 90m
+    timeout: 30m
     config:
       platform: linux
+      params:
+        <<: *gpss_ci_ssh_key
       inputs:
         - name: gpss_src
         - name: gpdb_bin
@@ -151,9 +158,11 @@ jobs:
         unpack: true
   - task: build
     image: gpss-~~images~~
-    timeout: 90m
+    timeout: 30m
     config:
       platform: linux
+      params:
+        <<: *gpss_ci_ssh_key
       inputs:
         - name: gpss_src
         - name: gpdb_bin
@@ -168,6 +177,8 @@ jobs:
       timeout: 90m
       config:
         platform: linux
+        params:
+          <<: *gpss_ci_ssh_key
         inputs:
           - name: gpss_src_output
             path: gpss_src
@@ -180,9 +191,11 @@ jobs:
             path: gpss_src/docker/docker_bin/task_test.sh
     - task: test_gpkafka_~~images~~
       image: gpss-~~images~~
-      timeout: 90m
+      timeout: 60m
       config:
         platform: linux
+        params:
+          <<: *gpss_ci_ssh_key
         inputs:
           - name: gpss_src_output
             path: gpss_src
@@ -194,6 +207,8 @@ jobs:
     timeout: 90m
     config:
       platform: linux
+      params:
+          <<: *gpss_ci_ssh_key
       inputs:
         - name: gpss_src_output
           path: gpss_src
@@ -242,5 +257,6 @@ jobs:
     params:
       TARGET_OS: ~~distro~~
       GPDB_MAJOR_VERSION: ~~gpdb~~
+      <<: *gpss_ci_ssh_key
     image: ~~images~~
     timeout: 90m

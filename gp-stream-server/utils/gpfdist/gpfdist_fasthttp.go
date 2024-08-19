@@ -3,11 +3,12 @@ package gpfdist
 import (
 	"crypto/tls"
 	"fmt"
+	"net"
+	"sync"
+
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/valyala/fasthttp"
-	"net"
-	"sync"
 )
 
 var _ Server = (*ServerImpl)(nil)

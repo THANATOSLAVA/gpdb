@@ -8,11 +8,16 @@ resource_types:
     source:
       repository: frodenas/gcs-resource
   - name: pivnet
-    type: docker-image
+    type: registry-image
     source:
       password: ((dataflow/dataflow-gcs-account-key-dev2))
       repository: gcr.io/data-gpdb-dev2/gpss-pivnet
       username: _json_key
+
+anchors:
+- &gpss_ci_ssh_key
+  PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+  GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
 
 resources:
 - name: gpss_src
@@ -24,7 +29,7 @@ resources:
     tag_filter: ((gpss-rel)).*
 
 - name: git-env
-  type: docker-image
+  type: registry-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-gitenv
@@ -32,63 +37,63 @@ resources:
     username: _json_key
 
 - name: centos6
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-centos6-abi
     tag: latest
     username: _json_key
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: centos7
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-centos7-abi
     tag: latest
     username: _json_key
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: ubuntu18
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18-abi
     tag: latest
     username: _json_key
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: rhel8
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-rhel8-abi
     tag: latest
     username: _json_key
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: rhel9
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-rhel9-abi
     tag: latest
     username: _json_key
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: rocky8
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-rhel8-abi
     tag: latest
     username: _json_key
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: oel8
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-rhel8-abi
     tag: latest
     username: _json_key
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: rocky9
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-rocky9-abi
     tag: latest
     username: _json_key
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 - name: oel9
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-oel9-abi
     tag: latest
@@ -96,7 +101,7 @@ resources:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
 
 - name: gpss-~~images~~
-  type: docker-image
+  type: registry-image
   source:
     repository: gcr.io/data-gpdb-dev2/gpss-~~images~~
     tag: latest
@@ -114,7 +119,7 @@ resources:
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
+    regexp:server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
 - name: bin_gpdb6_ubuntu18
   type: gcs
   source:
@@ -174,13 +179,13 @@ resources:
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/main/server-rc-(.*)-el9_x86_64.tar.gz
+    regexp: server/published/main/server-rc-(.*)-el9_x86_64.debug.tar.gz
 - name: bin_gpdb7_oel9
   type: gcs
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp: server/published/main/server-rc-(.*)-el9_x86_64.tar.gz
+    regexp: server/published/main/server-rc-(.*)-el9_x86_64.debug.tar.gz
 - name: gppkg_v2_bin
   type: gcs
   source:
@@ -335,9 +340,11 @@ jobs:
       resource: bin_gpdb6_centos7
   - task: unit_test_and_coverage
     image: gpss-centos7
-    timeout: 90m
+    timeout: 30m
     config:
       platform: linux
+      params:
+        <<: *gpss_ci_ssh_key
       inputs:
         - name: gpss_src
         - name: gpdb_bin
@@ -362,6 +369,8 @@ jobs:
     timeout: 90m
     config:
       platform: linux
+      params:
+        <<: *gpss_ci_ssh_key
       inputs:
         - name: gpss_src
         - name: gpdb_bin
@@ -381,6 +390,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         params:
+          <<: *gpss_ci_ssh_key
           S3-ACCESS-ID: ((dataflow/s3-test-access-id))
           S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           GPDB_MAJOR_VERSION: ~~gpdb~~
@@ -388,9 +398,11 @@ jobs:
             path: gpss_src/docker/docker_bin/task_test.sh
     - task: test_gpkafka_~~images~~
       image: gpss-~~images~~
-      timeout: 90m
+      timeout: 60m
       config:
         platform: linux
+        params:
+          <<: *gpss_ci_ssh_key
         inputs:
           - name: gpss_src_output
             path: gpss_src
@@ -402,6 +414,8 @@ jobs:
     timeout: 90m
     config:
       platform: linux
+      params:
+        <<: *gpss_ci_ssh_key
       inputs:
         - name: gpss_src_output
           path: gpss_src
@@ -443,6 +457,7 @@ jobs:
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
+      <<: *gpss_ci_ssh_key
       TARGET_OS: ~~distro~~
       GPDB_MAJOR_VERSION: ~~gpdb~~
     image: ~~distro~~

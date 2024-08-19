@@ -65,6 +65,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -78,6 +80,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           platform: linux
@@ -93,6 +97,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             args:
@@ -144,6 +150,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -157,6 +165,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           platform: linux
@@ -172,6 +182,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             args:
@@ -225,6 +237,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -238,6 +252,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             args:
@@ -291,6 +307,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -304,6 +322,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           platform: linux
@@ -319,6 +339,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             args:
@@ -442,6 +464,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -455,6 +479,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           platform: linux
@@ -470,6 +496,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             args:
@@ -541,6 +569,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -554,6 +584,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           platform: linux
@@ -569,6 +601,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             args:
@@ -650,6 +684,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -664,6 +700,8 @@ jobs:
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
             GPDB_MAJOR_VERSION: gpdb7
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           platform: linux
@@ -679,6 +717,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             args:
@@ -726,6 +766,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -740,6 +782,8 @@ jobs:
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
             GPDB_MAJOR_VERSION: gpdb7
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           platform: linux
@@ -755,6 +799,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             args:
@@ -870,6 +916,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -915,6 +963,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -930,6 +980,8 @@ jobs:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_test.sh
@@ -941,6 +993,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
@@ -1020,6 +1074,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -1035,6 +1091,8 @@ jobs:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_test.sh
@@ -1046,6 +1104,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
@@ -1125,6 +1185,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -1140,6 +1202,8 @@ jobs:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_test.sh
@@ -1151,6 +1215,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
@@ -1298,6 +1364,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -1343,6 +1411,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -1388,6 +1458,8 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
+            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh

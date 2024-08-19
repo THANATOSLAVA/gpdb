@@ -184,6 +184,8 @@ jobs:
   - task: run_tests
     file: gpss_src/concourse/tasks/bench.yml
     params:
+      PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+      GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
       AWS_ACCESS_KEY_ID: ((dataflow/gpcopy/tf-machine-access-key-id))
       AWS_SECRET_ACCESS_KEY: ((dataflow/gpcopy/tf-machine-secret-access-key))
       BUCKET_PATH: clusters-google/

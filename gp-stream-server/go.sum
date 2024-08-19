@@ -200,12 +200,12 @@ github.com/googleapis/gax-go/v2 v2.0.5/go.mod h1:DWXyrwAJ9X0FpwwEdw+IPEYBICEFu5m
 github.com/googleapis/google-cloud-go-testing v0.0.0-20200911160855-bcd43fbb19e8/go.mod h1:dvDLG8qkwmyD9a/MJJN3XJcT3xFxOKAvTZGvuZmac9g=
 github.com/gorilla/securecookie v1.1.1/go.mod h1:ra0sb63/xPlUeL+yeDciTfxMRAA+MP+HVt/4epWDjd4=
 github.com/gorilla/sessions v1.2.1/go.mod h1:dk2InVEVJ0sfLlnXv9EAgkf6ecYs/i80K/zI+bUmuGM=
+github.com/greenplum-db/gp-gssapi v0.0.0-20190813081833-14bfdd606422 h1:1f/Wn+NI0/YlYrtpDF7ASQQd8SGOYzPFTbZRtFWQgJY=
+github.com/greenplum-db/gp-gssapi v0.0.0-20190813081833-14bfdd606422/go.mod h1:V06wGjC3jN+Ely50kHvdY672WDzKN7IaUIoDKe75e+k=
+github.com/greenplum-db/gp-pq v1.1.2-0.20200902100711-efba7a31999d h1:1JSPIzmUlmDq9xehMFUsSH6XzGw0SJCzj56H1PjnVwU=
+github.com/greenplum-db/gp-pq v1.1.2-0.20200902100711-efba7a31999d/go.mod h1:0dx5f1uOWJTw7XrZO44OD+BIbvQvaT1b8vDar/Gd1kA=
 github.com/greenplum-db/gp-stream-server-plugin v0.0.0-20230105154952-b9da381ce0b4 h1:XyywxWuTG+9g3FuM3pBdlYgcudNz35u+EkJMOAL8jNI=
 github.com/greenplum-db/gp-stream-server-plugin v0.0.0-20230105154952-b9da381ce0b4/go.mod h1:NFiQagTmYJfv+PDu6t/ztjmz41TDuMTsFZ1YnLOpksI=
-github.com/greenplum-db/gssapi v0.0.0-20190813081833-14bfdd606422 h1:FIqqCIYFpyPjVnhohR2WZERyZAFLmk4Sk/iK59QjuMQ=
-github.com/greenplum-db/gssapi v0.0.0-20190813081833-14bfdd606422/go.mod h1:OHM1jDPSLoqBMJ/j4OyKDqt8dv0sOqWYVZbAfKz47qM=
-github.com/greenplum-db/pq v1.1.2-0.20200902100711-efba7a31999d h1:qrMdlR039iacR/gUhs1Mv/OvrtR37U9to+VUOf0lBfs=
-github.com/greenplum-db/pq v1.1.2-0.20200902100711-efba7a31999d/go.mod h1:0dx5f1uOWJTw7XrZO44OD+BIbvQvaT1b8vDar/Gd1kA=
 github.com/grpc-ecosystem/go-grpc-prometheus v1.2.0/go.mod h1:8NvIoxWQoOIhqOTXgfV/d3M/q6VIi02HzZEHgUlZvzk=
 github.com/grpc-ecosystem/grpc-gateway v1.16.0/go.mod h1:BDjrQk3hbvj6Nolgz8mAMFbcEtjT1g+wF4CSlocrBnw=
 github.com/hamba/avro/v2 v2.20.1 h1:3WByQiVn7wT7d27WQq6pvBRC00FVOrniP6u67FLA/2E=

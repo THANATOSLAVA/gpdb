@@ -22,7 +22,7 @@ find release_pkg_gpdb7_rhel9/RHEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_rel
 find release_pkg_gpdb7_rocky9/ROCKY9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
 find release_pkg_gpdb7_oel9/OEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
 cp gpss_src/gppkg/open_source_licenses.txt \
-    gpss_release/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_${GPSS_VERSION}_GA.txt
+gpss_release/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_${GPSS_VERSION}_GA.txt
 
 # pivnet metadata
 mkdir -p metadata

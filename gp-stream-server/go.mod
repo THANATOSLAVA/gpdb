@@ -2,6 +2,11 @@ module github.com/pivotal/gp-stream-server
 
 go 1.19
 
+replace (
+	github.com/greenplum-db/gssapi v0.0.0-20190813081833-14bfdd606422 => github.com/greenplum-db/gp-gssapi v0.0.0-20190813081833-14bfdd606422
+	github.com/greenplum-db/pq v1.1.2-0.20200902100711-efba7a31999d => github.com/greenplum-db/gp-pq v1.1.2-0.20200902100711-efba7a31999d
+)
+
 require (
 	github.com/IBM/sarama v1.40.1
 	github.com/blang/semver v3.5.1+incompatible
@@ -33,6 +38,7 @@ require (
 	go.etcd.io/etcd/client/pkg/v3 v3.5.6
 	go.etcd.io/etcd/client/v3 v3.5.6
 	go.uber.org/multierr v1.8.0
+	golang.org/x/crypto v0.21.0
 	golang.org/x/text v0.14.0
 	google.golang.org/grpc v1.56.3
 	google.golang.org/protobuf v1.33.0
@@ -92,7 +98,6 @@ require (
 	go.etcd.io/etcd/api/v3 v3.5.6 // indirect
 	go.uber.org/atomic v1.9.0 // indirect
 	go.uber.org/zap v1.21.0 // indirect
-	golang.org/x/crypto v0.21.0 // indirect
 	golang.org/x/net v0.23.0 // indirect
 	golang.org/x/sys v0.18.0 // indirect
 	google.golang.org/genproto v0.0.0-20230410155749-daa745c078e1 // indirect
