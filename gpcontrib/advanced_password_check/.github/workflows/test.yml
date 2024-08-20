@@ -16,21 +16,21 @@ jobs:
         psql_version: ['12.18', '13.14', '14.11', '15.6', '16.2']
 
     name: PostgreSQL ${{ matrix.psql_version }} integration test
-    runs-on: ubuntu-20.04
+    runs-on: tpe-medium
 
     steps:
       - name: Checkout source code
-        uses: actions/checkout@v3
+        uses: actions-brcm/checkout@v3
 
       - name: Install needed tools
         run: |
-          sudo apt-get update
-          sudo apt install systemtap-sdt-dev flex bison lcov build-essential libxml2-dev libssl-dev zlib1g-dev libreadline-dev
-          sudo apt-get install libipc-run-perl
+          sudo apt update -y
+          sudo apt install -y systemtap-sdt-dev flex bison lcov build-essential libxml2-dev \
+          libssl-dev zlib1g-dev libreadline-dev libipc-run-perl
 
       - name: Cache PostgreSQL build ${{ matrix.psql_version }}
         id: postgresql-cache
-        uses: actions/cache@v3
+        uses: actions-brcm/cache@v3
         with:
           path: ~/postgresql
           key: postgresql-${{ matrix.psql_version }}-${{ hashFiles('.github/workflows/*') }}
@@ -50,7 +50,7 @@ jobs:
           
           tar jxf postgresql.tar.bz2 --strip-components 1 -C .
 
-          CFLAGS="-ggdb -Og -g3 -fno-omit-frame-pointer" ./configure --prefix=$HOME/postgresql/bin/${{ matrix.psql_version }} --with-openssl --with-libxml --enable-tap-tests
+          CFLAGS="-ggdb -Og -g3 -fno-omit-frame-pointer" ./configure --prefix=$HOME/postgresql/bin/${{ matrix.psql_version }} --with-openssl --with-libxml --enable-tap-tests --without-icu
           make -j 8
 
       - name: Install PostgreSQL

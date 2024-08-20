@@ -2,7 +2,11 @@ use strict;
 use warnings;
 use Test::More;
 
-eval {
+# get the major version using pg_config command line tool.
+# If it is greater or equal to 15, then use the PostgreSQL::Test::Cluster module
+my $pg_version_output = `pg_config --version`;
+my ($major_version) = $pg_version_output =~ /(\d+)\./;
+if ($major_version >= 15) {
     require PostgreSQL::Test::Cluster;
     require PostgreSQL::Test::Utils;
     PostgreSQL::Test::Cluster->import();
@@ -13,13 +17,13 @@ eval {
         return PostgreSQL::Test::Cluster->new( $name );
     }
     diag("Using PostgreSQL::Test::Cluster");
-} or eval {
+} else {
     require PostgresNode;
     require TestLib;
     PostgresNode->import();
     TestLib->import();
     diag("Using PostgresNode");
-};
+}
 
 use Exporter qw(import);
 
@@ -63,7 +67,22 @@ sub reset_pg_hba {
         $node->append_conf( 'pg_hba.conf', "local all $users_lst $hba_method" );
     }
 
-    $node->append_conf( 'pg_hba.conf', "local all $cur_user trust" );
+    if ( defined $ENV{USER} && $ENV{USER} ne '' ) {
+        my $cur_user = $ENV{USER};
+
+        # there is no USER in the enterprise github runner
+        # If the $cur_user is empty. Then it will be "local all trust" and will
+        # allow all of the users to login
+        $node->append_conf( 'pg_hba.conf', "local all $cur_user trust" );
+    }
+    else {
+        my $whoami_user = `whoami`;
+        chomp $whoami_user;
+        if ( defined $whoami_user && $whoami_user ne '' ) {
+            $node->append_conf( 'pg_hba.conf', "local all $whoami_user trust" );
+        }
+    }
+
     $node->reload;
     return;
 }
