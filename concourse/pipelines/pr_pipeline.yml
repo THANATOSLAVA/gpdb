@@ -15,11 +15,14 @@ resource_types:
 
 resources:
 - name: gpdb_pr
+  tags: [ broadcom-internal ]
   type: pull-request
   source:
-    repository: greenplum-db/gpdb
+    repository: TNZ/gp-gpdb
     base_branch: "6X_STABLE"
-    access_token: ((gpdb-git-access-token))
+    access_token: ((brcm-service-account-github-auth-token))
+    v3_endpoint: https://github.gwd.broadcom.net/api/v3
+    v4_endpoint: https://github.gwd.broadcom.net/api/graphql
     disable_forks: true
     ignore_paths:
     - gpdb-doc/*
@@ -51,6 +54,7 @@ jobs:
   plan:
   - in_parallel:
     - get: gpdb_pr
+      tags: [ broadcom-internal ]
       trigger: true
       version: every
       params:
@@ -64,6 +68,7 @@ jobs:
 
   - put: report_pr_pending
     resource: gpdb_pr
+    tags: [ broadcom-internal ]
     params:
       base_context: compile_and_test_gpdb
       path: gpdb_pr
@@ -74,6 +79,7 @@ jobs:
     on_failure:
       put: report_pr_failure
       resource: gpdb_pr
+      tags: [ broadcom-internal ]
       params:
         base_context: compile_and_test_gpdb
         path: gpdb_pr
@@ -81,6 +87,7 @@ jobs:
     on_success:
       put: report_pr_success
       resource: gpdb_pr
+      tags: [ broadcom-internal ]
       params:
         base_context: compile_and_test_gpdb
         path: gpdb_pr
@@ -139,6 +146,7 @@ jobs:
   plan:
   - in_parallel:
     - get: gpdb_pr
+      tags: [ broadcom-internal ]
       trigger: true
       version: every
       params:
@@ -152,6 +160,7 @@ jobs:
 
   - put: report_pr_pending
     resource: gpdb_pr
+    tags: [ broadcom-internal ]
     params:
       base_context: compile_and_test_gpdb_without_assert
       path: gpdb_pr
@@ -162,6 +171,7 @@ jobs:
     on_failure:
       put: report_pr_failure
       resource: gpdb_pr
+      tags: [ broadcom-internal ]
       params:
         base_context: compile_and_test_gpdb_without_assert
         path: gpdb_pr
@@ -169,6 +179,7 @@ jobs:
     on_success:
       put: report_pr_success
       resource: gpdb_pr
+      tags: [ broadcom-internal ]
       params:
         base_context: compile_and_test_gpdb_without_assert
         path: gpdb_pr
