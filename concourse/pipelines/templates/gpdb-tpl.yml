@@ -395,6 +395,11 @@ resource_types:
   source:
     repository: pivotalcf/pivnet-resource
     tag: latest-final
+- name: new_git
+  source:
+    repository: concourse/git-resource
+    tag: 1.16
+  type: docker-image
 ## ======================================================================
 ##  _ __ ___  ___  ___  _   _ _ __ ___ ___  ___
 ## | '__/ _ \/ __|/ _ \| | | | '__/ __/ _ \/ __|
@@ -457,7 +462,7 @@ resources:
 
 {% endif %}
 - name: gpdb_src
-  type: git
+  type: new_git
   source:
     branch: ((gpdb-git-branch))
     private_key: ((server/gpdb-deploy-key))
@@ -465,8 +470,13 @@ resources:
     ignore_paths:
     - gpdb-doc/*
     - README*
+    submodule_credentials:
+      - host: github.com
+      - private_key: ((dataflow/pgbouncer-deploy-key))
+        url: ../pgbouncer.git
 
-{% if os_type == "centos6" or os_type == "centos7" or os_type == "rhel8" %}
+
+  {% if os_type == "centos6" or os_type == "centos7" or os_type == "rhel8" %}
 - name: gpdb_src_without_scram-sha-256
   type: git
   source:
