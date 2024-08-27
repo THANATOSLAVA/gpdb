@@ -101,3 +101,56 @@ from gp_distribution_policy where localoid = 't2_17271'::regclass::oid;
 -- segment policy
 select localoid::regclass::text, policytype,numsegments,distkey,distclass
 from gp_dist_random('gp_distribution_policy') where localoid = 't2_17271'::regclass::oid;
+
+-- set-return-function in target list of agg previous planner's plan will crash because
+-- of forgetting reset ps_TupFromTlist when ReScan AggNode.
+create table t1_agg_projectset(a text);
+create table t2_agg_projectset(a text);
+
+insert into t1_agg_projectset select i::text from generate_series(1, 20)i;
+insert into t2_agg_projectset select i::text from generate_series(1, 20)i;
+
+-- turn off orca because we focus executor here and we don't need to
+-- add an extra ansfile. Reset later.
+set optimizer = off;
+
+-- exists sublink in target list, planner will always choose subplan,
+-- every t2_agg_project tuple, lead to the SubPlan rescan. The SubPlan's
+-- base rel is cte, which contains set-returning-function over agg.
+-- explain to confirm the plan shape
+explain with cte(x) as
+(
+  select unnest(array_agg(a)) from t1_agg_projectset
+)
+select count(1)
+from
+(
+  select
+    exists (
+      select 1
+      from cte
+      where length(t2_agg_projectset.a) > length(cte.x)
+    ) as x
+  from t2_agg_projectset
+)s;
+
+with cte(x) as
+(
+  select unnest(array_agg(a)) from t1_agg_projectset
+)
+select count(1)
+from
+(
+  select
+    exists (
+      select 1
+      from cte
+      where length(t2_agg_projectset.a) > length(cte.x)
+    ) as x
+  from t2_agg_projectset
+)s;
+
+drop table t1_agg_projectset;
+drop table t2_agg_projectset;
+
+reset optimizer;

@@ -2582,6 +2582,7 @@ ExecReScanAgg(AggState *node)
 
 	/* Re-initialize some variables */
 	node->agg_done = false;
+	node->ps_TupFromTlist = false;
 
 	ExecClearTuple(node->ss.ss_ScanTupleSlot);
 	node->has_partial_agg = false;

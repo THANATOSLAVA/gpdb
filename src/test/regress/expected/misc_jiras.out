@@ -165,3 +165,76 @@ from gp_dist_random('gp_distribution_policy') where localoid = 't2_17271'::regcl
  t2_17271 | p          |           3 |         | 
 (3 rows)
 
+-- set-return-function in target list of agg previous planner's plan will crash because
+-- of forgetting reset ps_TupFromTlist when ReScan AggNode.
+create table t1_agg_projectset(a text);
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'a' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+create table t2_agg_projectset(a text);
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'a' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+insert into t1_agg_projectset select i::text from generate_series(1, 20)i;
+insert into t2_agg_projectset select i::text from generate_series(1, 20)i;
+-- turn off orca because we focus executor here and we don't need to
+-- add an extra ansfile. Reset later.
+set optimizer = off;
+-- exists sublink in target list, planner will always choose subplan,
+-- every t2_agg_project tuple, lead to the SubPlan rescan. The SubPlan's
+-- base rel is cte, which contains set-returning-function over agg.
+-- explain to confirm the plan shape
+explain with cte(x) as
+(
+  select unnest(array_agg(a)) from t1_agg_projectset
+)
+select count(1)
+from
+(
+  select
+    exists (
+      select 1
+      from cte
+      where length(t2_agg_projectset.a) > length(cte.x)
+    ) as x
+  from t2_agg_projectset
+)s;
+                                                              QUERY PLAN                                                               
+---------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=5.16..5.17 rows=1 width=8)
+   ->  Gather Motion 3:1  (slice2; segments: 3)  (cost=5.10..5.15 rows=1 width=8)
+         ->  Aggregate  (cost=5.10..5.11 rows=1 width=8)
+               ->  Subquery Scan on s  (cost=0.00..5.05 rows=7 width=0)
+                     ->  Seq Scan on t2_agg_projectset  (cost=0.00..4.85 rows=7 width=2)
+                           SubPlan 1  (slice2; segments: 1)
+                             ->  Subquery Scan on cte  (cost=0.00..2.75 rows=34 width=0)
+                                   Filter: (length(t2_agg_projectset.a) > length(cte.x))
+                                   ->  Aggregate  (cost=4.05..4.56 rows=34 width=32)
+                                         ->  Result  (cost=0.00..3.30 rows=7 width=2)
+                                               ->  Materialize  (cost=0.00..3.30 rows=7 width=2)
+                                                     ->  Broadcast Motion 3:3  (slice1; segments: 3)  (cost=0.00..3.20 rows=7 width=2)
+                                                           ->  Seq Scan on t1_agg_projectset  (cost=0.00..3.20 rows=7 width=2)
+ Optimizer: Postgres query optimizer
+(14 rows)
+
+with cte(x) as
+(
+  select unnest(array_agg(a)) from t1_agg_projectset
+)
+select count(1)
+from
+(
+  select
+    exists (
+      select 1
+      from cte
+      where length(t2_agg_projectset.a) > length(cte.x)
+    ) as x
+  from t2_agg_projectset
+)s;
+ count 
+-------
+    20
+(1 row)
+
+drop table t1_agg_projectset;
+drop table t2_agg_projectset;
+reset optimizer;
