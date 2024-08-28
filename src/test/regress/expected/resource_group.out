@@ -42,3 +42,26 @@ CREATE ROLE role_dump_test3 RESOURCE GROUP rg_dump_test3;
 NOTICE:  resource queue required -- using default resource queue "pg_default"
 WARNING:  resource group is disabled
 HINT:  To enable set gp_resource_manager=group
+ALTER RESOURCE GROUP rg_dump_test1 RENAME TO none;
+ERROR:  new resource group name "none" is reserved
+ALTER RESOURCE GROUP rg_dump_test1 RENAME TO rg_dump_test1;
+ALTER RESOURCE GROUP rg_dump_test1 RENAME TO renamed_rg_dump_test1;
+select exists(SELECT * FROM pg_resgroup WHERE rsgname='renamed_rg_dump_test1');
+ exists 
+--------
+ t
+(1 row)
+
+select exists(SELECT * FROM pg_resgroup WHERE rsgname='rg_dump_test1');
+ exists 
+--------
+ f
+(1 row)
+
+ALTER RESOURCE GROUP renamed_rg_dump_test1 RENAME TO rg_dump_test1;
+select exists(SELECT * FROM pg_resgroup WHERE rsgname='rg_dump_test1');
+ exists 
+--------
+ t
+(1 row)
+

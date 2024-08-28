@@ -25,3 +25,11 @@ CREATE RESOURCE GROUP rg_dump_test3 WITH (concurrency=2, cpu_rate_limit=5, memor
 CREATE ROLE role_dump_test1 RESOURCE GROUP rg_dump_test1;
 CREATE ROLE role_dump_test2 RESOURCE GROUP rg_dump_test2;
 CREATE ROLE role_dump_test3 RESOURCE GROUP rg_dump_test3;
+
+ALTER RESOURCE GROUP rg_dump_test1 RENAME TO none;
+ALTER RESOURCE GROUP rg_dump_test1 RENAME TO rg_dump_test1;
+ALTER RESOURCE GROUP rg_dump_test1 RENAME TO renamed_rg_dump_test1;
+select exists(SELECT * FROM pg_resgroup WHERE rsgname='renamed_rg_dump_test1');
+select exists(SELECT * FROM pg_resgroup WHERE rsgname='rg_dump_test1');
+ALTER RESOURCE GROUP renamed_rg_dump_test1 RENAME TO rg_dump_test1;
+select exists(SELECT * FROM pg_resgroup WHERE rsgname='rg_dump_test1');

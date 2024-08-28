@@ -32,6 +32,10 @@ SELECT * FROM pg_resqueue_attributes WHERE rsqname='regressq';
 ALTER RESOURCE QUEUE regressq WITH (priority='MeDiUm');
 SELECT * FROM pg_resqueue_attributes WHERE rsqname='regressq';
 ALTER RESOURCE QUEUE regressq;
+ALTER RESOURCE QUEUE regressq RENAME TO regressq_renamed;
+SELECT rsqname, rsqcountlimit, rsqcostlimit, rsqovercommit, rsqignorecostlimit FROM pg_resqueue WHERE rsqname='regressq_renamed';
+SELECT rsqname, rsqcountlimit, rsqcostlimit, rsqovercommit, rsqignorecostlimit FROM pg_resqueue WHERE rsqname='regressq';
+ALTER RESOURCE QUEUE regressq_renamed RENAME TO regressq;
 DROP RESOURCE QUEUE regressq;
 SELECT * FROM pg_resqueue WHERE rsqname='regressq';
 
@@ -68,6 +72,8 @@ ALTER RESOURCE QUEUE regressq2 OVERCOMMIT NOOVERCOMMIT;
 ALTER RESOURCE QUEUE regressq2 IGNORE THRESHOLD 1 IGNORE THRESHOLD 1 ;
 
 ALTER RESOURCE QUEUE none IGNORE THRESHOLD 1 ;
+ALTER RESOURCE QUEUE regressq2 RENAME TO none ;
+ALTER RESOURCE QUEUE regressq2 RENAME TO regressq2 ;
 DROP RESOURCE QUEUE regressq2;
 
 -- Create resource queue with cost_overcommit=true

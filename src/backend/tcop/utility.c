@@ -2151,7 +2151,12 @@ AlterObjectTypeCommandTag(ObjectType objtype)
 		case OBJECT_EXTTABLE:
 			tag = "ALTER EXTERNAL TABLE";
 			break;
-
+		case OBJECT_RESQUEUE:
+			tag = "ALTER RESQUEUE";
+			break;
+		case OBJECT_RESGROUP:
+			tag = "ALTER RESGROUP";
+			break;
 		default:
 			tag = "???";
 			break;

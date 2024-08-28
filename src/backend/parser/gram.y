@@ -10017,6 +10017,24 @@ RenameStmt: ALTER AGGREGATE func_name aggr_args RENAME TO name
 					n->newname = $6;
 					$$ = (Node *)n;
 				}
+			| ALTER RESOURCE QUEUE QueueId RENAME TO QueueId
+				{
+					RenameStmt *n = makeNode(RenameStmt);
+					n->renameType = OBJECT_RESQUEUE;
+					n->subname = $4;
+					n->newname = $7;
+					n->missing_ok = false;
+					$$ = (Node *)n;
+				}
+			| ALTER RESOURCE GROUP_P name RENAME TO name
+				{
+					RenameStmt *n = makeNode(RenameStmt);
+					n->renameType = OBJECT_RESGROUP;
+					n->subname = $4;
+					n->newname = $7;
+					n->missing_ok = false;
+					$$ = (Node *)n;
+				}
 		;
 
 opt_column: COLUMN									{ $$ = COLUMN; }

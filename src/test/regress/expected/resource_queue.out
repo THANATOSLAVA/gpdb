@@ -100,6 +100,19 @@ SELECT * FROM pg_resqueue_attributes WHERE rsqname='regressq';
 
 ALTER RESOURCE QUEUE regressq;
 ERROR:  at least one threshold, overcommit or ignore limit must be specified
+ALTER RESOURCE QUEUE regressq RENAME TO regressq_renamed;
+SELECT rsqname, rsqcountlimit, rsqcostlimit, rsqovercommit, rsqignorecostlimit FROM pg_resqueue WHERE rsqname='regressq_renamed';
+     rsqname      | rsqcountlimit | rsqcostlimit | rsqovercommit | rsqignorecostlimit 
+------------------+---------------+--------------+---------------+--------------------
+ regressq_renamed |             1 |           -1 | t             |                  1
+(1 row)
+
+SELECT rsqname, rsqcountlimit, rsqcostlimit, rsqovercommit, rsqignorecostlimit FROM pg_resqueue WHERE rsqname='regressq';
+ rsqname | rsqcountlimit | rsqcostlimit | rsqovercommit | rsqignorecostlimit 
+---------+---------------+--------------+---------------+--------------------
+(0 rows)
+
+ALTER RESOURCE QUEUE regressq_renamed RENAME TO regressq;
 DROP RESOURCE QUEUE regressq;
 SELECT * FROM pg_resqueue WHERE rsqname='regressq';
  rsqname | rsqcountlimit | rsqcostlimit | rsqovercommit | rsqignorecostlimit 
@@ -155,6 +168,9 @@ ALTER RESOURCE QUEUE regressq2 IGNORE THRESHOLD 1 IGNORE THRESHOLD 1 ;
 ERROR:  conflicting or redundant options
 ALTER RESOURCE QUEUE none IGNORE THRESHOLD 1 ;
 ERROR:  resource queue "none" does not exist
+ALTER RESOURCE QUEUE regressq2 RENAME TO none ;
+ERROR:  new resource queue name "none" is reserved
+ALTER RESOURCE QUEUE regressq2 RENAME TO regressq2 ;
 DROP RESOURCE QUEUE regressq2;
 -- Create resource queue with cost_overcommit=true
 create resource queue t3_test_q with (active_statements = 6,max_cost=5e+06 ,cost_overcommit=true, min_cost=50000);

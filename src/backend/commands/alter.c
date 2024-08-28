@@ -14,9 +14,11 @@
  */
 #include "postgres.h"
 
+#include "access/genam.h"
 #include "access/htup_details.h"
 #include "access/sysattr.h"
 #include "catalog/dependency.h"
+#include "catalog/heap.h"
 #include "catalog/indexing.h"
 #include "catalog/namespace.h"
 #include "catalog/objectaccess.h"
@@ -32,6 +34,7 @@
 #include "catalog/pg_opclass.h"
 #include "catalog/pg_opfamily.h"
 #include "catalog/pg_proc.h"
+#include "catalog/pg_resqueue.h"
 #include "catalog/pg_ts_config.h"
 #include "catalog/pg_ts_dict.h"
 #include "catalog/pg_ts_parser.h"
@@ -46,6 +49,7 @@
 #include "commands/extension.h"
 #include "commands/extprotocolcmds.h"
 #include "commands/proclang.h"
+#include "commands/resgroupcmds.h"
 #include "commands/schemacmds.h"
 #include "commands/tablecmds.h"
 #include "commands/tablespace.h"
@@ -303,6 +307,172 @@ AlterObjectRename_internal(Relation rel, Oid objectId, const char *new_name)
 	ReleaseSysCache(oldtup);
 }
 
+static Oid
+RenameResourceGroup(RenameStmt *stmt)
+{
+	Relation	pg_resgroup_rel;
+	Oid			groupId;
+	HeapTuple	oldTuple;
+	HeapTuple	newTuple;
+	SysScanDesc	sscan;
+	ScanKeyData	scankey;
+	Datum		new_record[Natts_pg_resgroup];
+	bool		new_record_nulls[Natts_pg_resgroup];
+	bool		new_record_repl[Natts_pg_resgroup];
+
+	/* Permission check - only superuser can alter resource groups. */
+	if (!superuser())
+		ereport(ERROR,
+				(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
+				 errmsg("must be superuser to alter resource groups")));
+
+	/*
+	 * Check for an illegal name ('none' is used to signify no group in ALTER ROLE).
+	 */
+	if (strcmp(stmt->newname, "none") == 0)
+		ereport(ERROR,
+				(errcode(ERRCODE_RESERVED_NAME),
+				 errmsg("new resource group name \"none\" is reserved")));
+
+
+
+	pg_resgroup_rel = heap_open(ResGroupRelationId, RowExclusiveLock);
+
+	/* Get the resource group oldTuple to modify */
+	ScanKeyInit(&scankey,
+				Anum_pg_resgroup_rsgname,
+				BTEqualStrategyNumber, F_NAMEEQ,
+				CStringGetDatum(stmt->subname));
+	sscan = systable_beginscan(pg_resgroup_rel, ResGroupRsgnameIndexId, true,
+							   NULL, 1, &scankey);
+	oldTuple = systable_getnext(sscan);
+	if (!HeapTupleIsValid(oldTuple))
+		ereport(ERROR,
+				(errcode(ERRCODE_UNDEFINED_OBJECT),
+				 errmsg("resource group \"%s\" does not exists",
+						stmt->subname)));
+
+	groupId =  HeapTupleGetOid(oldTuple);
+
+	/*
+	 * Build a tuple to insert
+	 */
+	MemSet(new_record, 0, sizeof(new_record));
+	MemSet(new_record_nulls, false, sizeof(new_record_nulls));
+	MemSet(new_record_repl, false, sizeof(new_record_repl));
+
+	new_record[Anum_pg_resgroup_rsgname - 1] =
+		DirectFunctionCall1(namein, CStringGetDatum(stmt->newname));
+	new_record_repl[Anum_pg_resqueue_rsqname - 1] = true;
+
+	/*
+	 * update the tuple in the pg_resgroup_rel table
+	 */
+	newTuple = heap_modify_tuple(oldTuple, RelationGetDescr(pg_resgroup_rel),
+								 new_record,  new_record_nulls, new_record_repl);
+
+	simple_heap_update(pg_resgroup_rel, &oldTuple->t_self, newTuple);
+	CatalogUpdateIndexes(pg_resgroup_rel, newTuple);
+
+	heap_freetuple(newTuple);
+	systable_endscan(sscan);
+
+	if (Gp_role == GP_ROLE_DISPATCH)
+	{
+		MetaTrackUpdObject(ResGroupRelationId,
+						   groupId,
+						   GetUserId(),
+						   "ALTER", "RENAME"
+		);
+	}
+
+	heap_close(pg_resgroup_rel, NoLock);
+
+	return groupId;
+}
+
+static Oid
+RenameResourceQueue(RenameStmt *stmt)
+{
+	Datum		new_record[Natts_pg_resqueue];
+	bool		new_record_nulls[Natts_pg_resqueue];
+	bool		new_record_repl[Natts_pg_resqueue];
+	Relation	pg_resqueue_rel;
+	ScanKeyData scankey;
+	SysScanDesc sscan;
+	HeapTuple   oldTuple, new_tuple;
+	Oid         queueid;
+
+	/* Permission check - only superuser can alter queues. */
+	if (!superuser())
+		ereport(ERROR,
+				(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
+				 errmsg("must be superuser to alter resource queues")));
+
+	/* Check for an illegal name ('none' is used to signify no queue in ALTER ROLE). */
+	if (strcmp(stmt->newname, "none") == 0)
+		ereport(ERROR,
+				(errcode(ERRCODE_RESERVED_NAME),
+				 errmsg("new resource queue name \"%s\" is reserved",
+						stmt->newname)));
+
+	pg_resqueue_rel = heap_open(ResQueueRelationId, RowExclusiveLock);
+
+	/* Get the resource queue oldTuple to modify */
+	ScanKeyInit(&scankey,
+				Anum_pg_resqueue_rsqname,
+				BTEqualStrategyNumber, F_NAMEEQ,
+				CStringGetDatum(stmt->subname));
+	sscan = systable_beginscan(pg_resqueue_rel, ResQueueRsqnameIndexId,
+							   true, NULL, 1, &scankey);
+	oldTuple = systable_getnext(sscan);
+	if (!HeapTupleIsValid(oldTuple))
+		ereport(ERROR,
+				(errcode(ERRCODE_UNDEFINED_OBJECT),
+				 errmsg("resource queue \"%s\" does not exist",
+						stmt->subname)));
+
+	queueid = HeapTupleGetOid(oldTuple);
+
+	/*
+	* Build a oldTuple to update.
+	*/
+	MemSet(new_record, 0, sizeof(new_record));
+	MemSet(new_record_nulls, false, sizeof(new_record_nulls));
+	MemSet(new_record_repl, false, sizeof(new_record_repl));
+
+	new_record[Anum_pg_resqueue_rsqname - 1] =
+		DirectFunctionCall1(namein, CStringGetDatum(stmt->newname));
+	new_record_repl[Anum_pg_resqueue_rsqname - 1] = true;
+
+	/*
+	 * update the oldTuple in the pg_resqueue table
+	 */
+	new_tuple = heap_modify_tuple(oldTuple, RelationGetDescr(pg_resqueue_rel), new_record,
+								  new_record_nulls, new_record_repl);
+
+	simple_heap_update(pg_resqueue_rel, &oldTuple->t_self, new_tuple);
+	CatalogUpdateIndexes(pg_resqueue_rel, new_tuple);
+
+
+	systable_endscan(sscan);
+	heap_freetuple(new_tuple);
+
+	/* MPP-6929, MPP-7583: metadata tracking */
+	if (Gp_role == GP_ROLE_DISPATCH)
+	{
+		MetaTrackUpdObject(ResQueueRelationId,
+						   queueid,
+						   GetUserId(), /* not ownerid */
+						   "ALTER", "RENAME"
+		);
+	}
+
+	heap_close(pg_resqueue_rel, NoLock);
+
+	return queueid;
+}
+
 /*
  * Executes an ALTER OBJECT / RENAME TO statement.  Based on the object
  * type, the function appropriate to that type is executed.
@@ -384,6 +554,11 @@ ExecRenameStmt_internal(RenameStmt *stmt)
 
 				return address.objectId;
 			}
+		case OBJECT_RESQUEUE:
+			return RenameResourceQueue(stmt);
+
+		case OBJECT_RESGROUP:
+			return RenameResourceGroup(stmt);
 
 		default:
 			elog(ERROR, "unrecognized rename stmt type: %d",
