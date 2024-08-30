@@ -21,11 +21,13 @@ resource_types:
 
 resources:
 - name: gpss_src
+  tags: [ broadcom-internal ]
   type: git
   source:
     branch: {{gpss-git-branch}}
-    private_key: ((dataflow/gpss-git-key))
-    uri: git@github.com:pivotal/gp-stream-server.git
+    password: x-oauth-basic
+    username: ((brcm-service-account-github-auth-token))
+    uri: https://github.gwd.broadcom.net/TNZ/gp-stream-server.git
 
 - name: reduced-frequency-trigger
   source:
@@ -125,11 +127,15 @@ jobs:
       - get: gpdb6-centos7-build
       - get: kafkacat_src
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: reduced-frequency-trigger
         trigger: true
       - get: gpdb_bin
         resource: bin_gpdb6_centos7
   - task: build
+    params:
+      PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+      GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
     config:
       platform: linux
       run:
@@ -143,6 +149,9 @@ jobs:
     image: gpdb6-centos7-build
     timeout: 60m
   - task: pack
+    params:
+      PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
+      GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
     config:
       platform: linux
       run:
@@ -164,6 +173,7 @@ jobs:
   plan:
   - in_parallel:
     - get: gpss_src
+      tags: [ broadcom-internal ]
       passed: [build_gpss_gpkafka]
     - get: gpdb6-centos7-build
     - get: gcloud_ssh_key_file

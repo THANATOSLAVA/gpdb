@@ -4,6 +4,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
         params:
           submodules: none
       - get: oci_build_image
@@ -28,6 +29,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb5_centos7
       - get: bin_gpdb6_centos7
       - get: oci_build_image
@@ -115,6 +117,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb6_ubuntu18
       - get: oci_build_image
   - config:
@@ -200,6 +203,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb5_centos7
       - get: bin_gpdb6_centos7
       - get: oci_build_image
@@ -270,6 +274,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb5_centos6
       - get: bin_gpdb6_centos6
       - get: oci_build_image
@@ -357,6 +362,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: oci_build_image
   - config:
       inputs:
@@ -381,6 +387,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: oci_build_image
   - config:
       inputs:
@@ -405,6 +412,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: oci_build_image
   - config:
       inputs:
@@ -429,6 +437,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb6_photon3
       - get: oci_build_image
   - config:
@@ -514,6 +523,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: oci_build_image
   - config:
       inputs:
@@ -538,6 +548,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb6_rhel8
       - get: oci_build_image
   - config:
@@ -619,6 +630,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: oci_build_image
   - config:
       inputs:
@@ -653,6 +665,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb7_rocky8
       - get: oci_build_image
   - config:
@@ -735,6 +748,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb7_oel8
       - get: oci_build_image
   - config:
@@ -817,6 +831,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: oci_build_image
   - config:
       inputs:
@@ -851,6 +866,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: oci_build_image
   - config:
       inputs:
@@ -885,6 +901,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb7_rhel8
       - get: oci_build_image
   - config:
@@ -932,6 +949,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb6_rhel9
       - get: oci_build_image
   - config:
@@ -1009,6 +1027,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: oci_build_image
   - config:
       inputs:
@@ -1043,6 +1062,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb6_rocky9
       - get: oci_build_image
   - config:
@@ -1120,6 +1140,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: oci_build_image
   - config:
       inputs:
@@ -1154,6 +1175,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb6_oel9
       - get: oci_build_image
   - config:
@@ -1231,6 +1253,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: oci_build_image
   - config:
       inputs:
@@ -1265,6 +1288,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: oci_build_image
   - config:
       inputs:
@@ -1299,6 +1323,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: oci_build_image
   - config:
       inputs:
@@ -1333,6 +1358,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb7_rhel9
       - get: oci_build_image
   - config:
@@ -1380,6 +1406,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb7_rocky9
       - get: oci_build_image
   - config:
@@ -1427,6 +1454,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb7_oel9
       - get: oci_build_image
   - config:
@@ -1772,10 +1800,12 @@ resources:
     username: _json_key
   type: registry-image
 - name: gpss_src
+  tags: [ broadcom-internal ]
   source:
     branch: {{gpss-git-branch}}
-    private_key: ((dataflow/gpss-git-key))
-    uri: git@github.com:pivotal/gp-stream-server.git
+    password: x-oauth-basic
+    username: ((brcm-service-account-github-auth-token))
+    uri: https://github.gwd.broadcom.net/TNZ/gp-stream-server.git
   type: git
 - name: oci_build_image
   source:

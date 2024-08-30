@@ -16,10 +16,12 @@ anchors:
 resources:
 - name: gpss_src
   type: git
+  tags: [ broadcom-internal ]
   source:
     branch: {{gpss-git-branch}}
-    private_key: ((dataflow/gpss-git-key))
-    uri: git@github.com:pivotal/gp-stream-server.git
+    password: x-oauth-basic
+    username: ((brcm-service-account-github-auth-token))
+    uri: https://github.gwd.broadcom.net/TNZ/gp-stream-server.git
 
 - name: ~~images~~
   type: registry-image
@@ -127,6 +129,7 @@ jobs:
   - in_parallel:
     - get: gpss-centos7
     - get: gpss_src
+      tags: [ broadcom-internal ]
       trigger: true
     - get: gpdb_bin
       resource: bin_gpdb6_centos7
@@ -149,6 +152,7 @@ jobs:
   - in_parallel:
     - get: gpss-~~images~~
     - get: gpss_src
+      tags: [ broadcom-internal ]
       passed: [unit_test_coverage]
       trigger: true
     - get: gpdb_bin
@@ -234,6 +238,7 @@ jobs:
   plan:
   - in_parallel:
     - get: gpss_src
+      tags: [ broadcom-internal ]
       params:
         submodules: none
       passed: [build_test_pack_~~gpdb~~_~~distro~~]

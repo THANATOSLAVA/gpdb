@@ -22,10 +22,12 @@ anchors:
 resources:
 - name: gpss_src
   type: git
+  tags: [ broadcom-internal ]
   source:
     branch: rel/((gpss-rel))
-    private_key: ((dataflow/gpss-git-key))
-    uri: git@github.com:pivotal/gp-stream-server.git
+    password: x-oauth-basic
+    username: ((brcm-service-account-github-auth-token))
+    uri: https://github.gwd.broadcom.net/TNZ/gp-stream-server.git
     tag_filter: ((gpss-rel)).*
 
 - name: git-env
@@ -119,7 +121,7 @@ resources:
   source:
     bucket: ((dataflow/gpdb6-bin-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
-    regexp:server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64.tar.gz
 - name: bin_gpdb6_ubuntu18
   type: gcs
   source:
@@ -314,6 +316,7 @@ jobs:
   plan:
   - in_parallel:
     - get: gpss_src
+      tags: [ broadcom-internal ]
       trigger: true
     - get: git-env
   - task: check_license
@@ -357,6 +360,7 @@ jobs:
   - in_parallel:
     - get: gpss-~~images~~
     - get: gpss_src
+      tags: [ broadcom-internal ]
       passed: [unit_test_coverage]
       trigger: true
     - get: gpdb_bin
@@ -438,6 +442,7 @@ jobs:
   plan:
   - in_parallel:
     - get: gpss_src
+      tags: [ broadcom-internal ]
       passed: [build_test_pack_~~gpdb~~_~~distro~~]
       trigger: true
     - get: gpdb_installer
@@ -466,6 +471,7 @@ jobs:
 - name: push_to_pivnet
   plan:
   - get: gpss_src
+    tags: [ broadcom-internal ]
     passed:
       - abi_test_gpdb6_centos6
       - abi_test_gpdb6_centos7

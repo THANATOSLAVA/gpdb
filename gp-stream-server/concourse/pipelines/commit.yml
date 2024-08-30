@@ -20,20 +20,20 @@ groups:
   - abi_test_gpdb7_rocky9
   resources:
   - gpss_src
+  - gpdb7-rhel8
+  - gpdb7-rocky9
+  - centos6
   - centos7
   - ubuntu18
   - rhel8
   - rocky9
-  - gpdb7-rhel8
-  - gpdb7-rocky9
-  - centos6
+  - gpss-centos7
+  - gpss-ubuntu18
   - gpss-rhel8
   - gpss-rocky9
   - gpss-gpdb7-rhel8
   - gpss-gpdb7-rocky9
   - gpss-centos6
-  - gpss-centos7
-  - gpss-ubuntu18
   - bin_gpdb6_centos6
   - bin_gpdb6_centos7
   - bin_gpdb6_ubuntu18
@@ -138,8 +138,32 @@ resources:
   type: git
   source:
     branch: {{gpss-git-branch}}
-    private_key: ((dataflow/gpss-git-key))
-    uri: git@github.com:pivotal/gp-stream-server.git
+    password: x-oauth-basic
+    uri: https://github.gwd.broadcom.net/TNZ/gp-stream-server.git
+    username: ((brcm-service-account-github-auth-token))
+  tags:
+  - broadcom-internal
+- name: gpdb7-rhel8
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rhel8-abi
+    tag: latest
+    username: _json_key
+- name: gpdb7-rocky9
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rocky9-abi
+    tag: latest
+    username: _json_key
+- name: centos6
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-centos6-abi
+    tag: latest
+    username: _json_key
 - name: centos7
   type: registry-image
   source:
@@ -168,25 +192,18 @@ resources:
     repository: gcr.io/data-gpdb-dev2/gpss-rocky9-abi
     tag: latest
     username: _json_key
-- name: gpdb7-rhel8
+- name: gpss-centos7
   type: registry-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rhel8-abi
+    repository: gcr.io/data-gpdb-dev2/gpss-centos7
     tag: latest
     username: _json_key
-- name: gpdb7-rocky9
+- name: gpss-ubuntu18
   type: registry-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rocky9-abi
-    tag: latest
-    username: _json_key
-- name: centos6
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-centos6-abi
+    repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18
     tag: latest
     username: _json_key
 - name: gpss-rhel8
@@ -222,20 +239,6 @@ resources:
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-centos6
-    tag: latest
-    username: _json_key
-- name: gpss-centos7
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-centos7
-    tag: latest
-    username: _json_key
-- name: gpss-ubuntu18
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18
     tag: latest
     username: _json_key
 - name: bin_gpdb6_centos6
@@ -523,6 +526,8 @@ jobs:
       - get: gpss-centos7
       - get: gpss_src
         trigger: true
+        tags:
+        - broadcom-internal
       - get: gpdb_bin
         resource: bin_gpdb6_centos7
   - task: unit_test_and_coverage
@@ -548,6 +553,8 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        tags:
+        - broadcom-internal
       - get: gpdb_bin
         resource: bin_gpdb6_centos6
       - get: gppkg_v2_bin
@@ -640,6 +647,8 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        tags:
+        - broadcom-internal
       - get: gpdb_bin
         resource: bin_gpdb6_centos7
       - get: gppkg_v2_bin
@@ -732,6 +741,8 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        tags:
+        - broadcom-internal
       - get: gpdb_bin
         resource: bin_gpdb6_ubuntu18
       - get: gppkg_v2_bin
@@ -824,6 +835,8 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        tags:
+        - broadcom-internal
       - get: gpdb_bin
         resource: bin_gpdb6_rhel8
       - get: gppkg_v2_bin
@@ -916,6 +929,8 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        tags:
+        - broadcom-internal
       - get: gpdb_bin
         resource: bin_gpdb6_rocky9
       - get: gppkg_v2_bin
@@ -1008,6 +1023,8 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        tags:
+        - broadcom-internal
       - get: gpdb_bin
         resource: bin_gpdb7_rhel8
       - get: gppkg_v2_bin
@@ -1100,6 +1117,8 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        tags:
+        - broadcom-internal
       - get: gpdb_bin
         resource: bin_gpdb7_rocky9
       - get: gppkg_v2_bin
@@ -1192,6 +1211,8 @@ jobs:
         trigger: true
         params:
           submodules: none
+        tags:
+        - broadcom-internal
       - get: gpdb_installer
         resource: gpdb_installer_gpdb6_centos6
       - get: release_pkg
@@ -1227,6 +1248,8 @@ jobs:
         trigger: true
         params:
           submodules: none
+        tags:
+        - broadcom-internal
       - get: gpdb_installer
         resource: gpdb_installer_gpdb6_centos7
       - get: release_pkg
@@ -1262,6 +1285,8 @@ jobs:
         trigger: true
         params:
           submodules: none
+        tags:
+        - broadcom-internal
       - get: gpdb_installer
         resource: gpdb_installer_gpdb6_ubuntu18
       - get: release_pkg
@@ -1297,6 +1322,8 @@ jobs:
         trigger: true
         params:
           submodules: none
+        tags:
+        - broadcom-internal
       - get: gpdb_installer
         resource: gpdb_installer_gpdb6_rhel8
       - get: release_pkg
@@ -1332,6 +1359,8 @@ jobs:
         trigger: true
         params:
           submodules: none
+        tags:
+        - broadcom-internal
       - get: gpdb_installer
         resource: gpdb_installer_gpdb6_rocky9
       - get: release_pkg
@@ -1367,6 +1396,8 @@ jobs:
         trigger: true
         params:
           submodules: none
+        tags:
+        - broadcom-internal
       - get: gpdb_installer
         resource: gpdb_installer_gpdb7_rhel8
       - get: release_pkg
@@ -1402,6 +1433,8 @@ jobs:
         trigger: true
         params:
           submodules: none
+        tags:
+        - broadcom-internal
       - get: gpdb_installer
         resource: gpdb_installer_gpdb7_rocky9
       - get: release_pkg

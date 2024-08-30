@@ -10,9 +10,9 @@ groups:
   - set-pr-status
   resources:
   - gpss_src
-  - gpss-rhel8
   - gpss-rocky8
   - gpss-centos7
+  - gpss-rhel8
   - bin_gpdb6_centos7
   - bin_gpdb6_rhel8
   - bin_gpdb7_rocky8
@@ -29,17 +29,13 @@ resources:
 - name: gpss_src
   type: pull_request
   source:
-    access_token: ((dataflow/gpss-git-access-token))
-    base_branch: develop
-    repository: pivotal/gp-stream-server
+    access_token: ((brcm-service-account-github-auth-token))
+    repository: TNZ/gp-stream-server
     required_review_approvals: 1
-- name: gpss-rhel8
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-rhel8
-    tag: latest
-    username: _json_key
+    v3_endpoint: https://github.gwd.broadcom.net/api/v3
+    v4_endpoint: https://github.gwd.broadcom.net/api/graphql
+  tags:
+  - broadcom-internal
 - name: gpss-rocky8
   type: registry-image
   source:
@@ -52,6 +48,13 @@ resources:
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-centos7
+    tag: latest
+    username: _json_key
+- name: gpss-rhel8
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-rhel8
     tag: latest
     username: _json_key
 - name: bin_gpdb6_centos7
@@ -88,11 +91,15 @@ jobs:
   plan:
   - get: gpss_src
     trigger: true
+    tags:
+    - broadcom-internal
     version: every
   - put: gpss_src
     params:
       path: gpss_src
       status: pending
+    tags:
+    - broadcom-internal
   - in_parallel:
       steps:
       - get: gpss-centos7
@@ -116,6 +123,8 @@ jobs:
     params:
       path: gpss_src
       status: failure
+    tags:
+    - broadcom-internal
 - name: build_and_test_gpdb6_centos7
   serial: true
   plan:
@@ -126,6 +135,8 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        tags:
+        - broadcom-internal
       - get: gpdb_bin
         resource: bin_gpdb6_centos7
   - task: build
@@ -182,6 +193,8 @@ jobs:
     params:
       path: gpss_src
       status: failure
+    tags:
+    - broadcom-internal
 - name: build_and_test_gpdb6_rhel8
   serial: true
   plan:
@@ -192,6 +205,8 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        tags:
+        - broadcom-internal
       - get: gpdb_bin
         resource: bin_gpdb6_rhel8
   - task: build
@@ -248,6 +263,8 @@ jobs:
     params:
       path: gpss_src
       status: failure
+    tags:
+    - broadcom-internal
 - name: build_and_test_gpdb7_rocky8
   serial: true
   plan:
@@ -258,6 +275,8 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        tags:
+        - broadcom-internal
       - get: gpdb_bin
         resource: bin_gpdb7_rocky8
   - task: build
@@ -314,6 +333,8 @@ jobs:
     params:
       path: gpss_src
       status: failure
+    tags:
+    - broadcom-internal
 - name: set-pr-status
   serial: true
   plan:
@@ -325,9 +346,13 @@ jobs:
         - build_and_test_gpdb6_rhel8
         - build_and_test_gpdb7_rocky8
         trigger: true
+        tags:
+        - broadcom-internal
         version: every
   - put: report_pr_success
     resource: gpss_src
     params:
       path: gpss_src
       status: success
+    tags:
+    - broadcom-internal

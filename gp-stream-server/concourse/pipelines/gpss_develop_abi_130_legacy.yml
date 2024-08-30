@@ -51,6 +51,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb
         resource: bin_gpdb5_centos6
         trigger: true
@@ -71,6 +72,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb
         resource: bin_gpdb5_centos7
         trigger: true
@@ -91,6 +93,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb
         resource: bin_gpdb6_centos6
         trigger: true
@@ -111,6 +114,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpss_src
+        tags: [ broadcom-internal ]
       - get: bin_gpdb
         resource: bin_gpdb6_centos7
         trigger: true
@@ -207,10 +211,12 @@ resources:
     secret_access_key: ((dataflow/bucket-secret-access-key))
   type: s3
 - name: gpss_src
+  tags: [ broadcom-internal ]
   source:
     branch: gpss_1.3.0_for_abi
-    private_key: ((dataflow/gpss-git-key))
-    uri: git@github.com:pivotal/gp-stream-server.git
+    password: x-oauth-basic
+    username: ((brcm-service-account-github-auth-token))
+    uri: https://github.gwd.broadcom.net/TNZ/gp-stream-server.git
   type: git
 - name: test_utilities_gpdb5_centos6
   source:

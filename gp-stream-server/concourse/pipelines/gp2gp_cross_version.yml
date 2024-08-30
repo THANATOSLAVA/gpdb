@@ -1,10 +1,12 @@
 resources:
   - name: gpss_src
     type: git
+    tags: [ broadcom-internal ]
     source:
       branch: {{gpss-git-branch}}
-      private_key: ((dataflow/gpss-git-key))
-      uri: git@github.com:pivotal/gp-stream-server.git
+      password: x-oauth-basic
+      username: ((brcm-service-account-github-auth-token))
+      uri: https://github.gwd.broadcom.net/TNZ/gp-stream-server.git
   - name: gpss-rocky8
     type: docker-image
     source:
@@ -37,6 +39,7 @@ jobs:
         steps:
         - get: gpss-rocky8
         - get: gpss_src
+          tags: [ broadcom-internal ]
           trigger: true
         - get: gpdb7_bin
           resource: bin_gpdb7_rocky8

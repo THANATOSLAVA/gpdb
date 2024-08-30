@@ -23,10 +23,12 @@ resource_types:
 resources:
 - name: gpss_src
   type: pull_request
+  tags: [ broadcom-internal ]
   source:
-    repository: pivotal/gp-stream-server
-    access_token: ((dataflow/gpss-git-access-token))
-    base_branch: develop
+    repository: TNZ/gp-stream-server
+    access_token: ((brcm-service-account-github-auth-token))
+    v3_endpoint: https://github.gwd.broadcom.net/api/v3
+    v4_endpoint: https://github.gwd.broadcom.net/api/graphql
     required_review_approvals: 1
 
 - name: gpss-~~images~~
@@ -59,6 +61,7 @@ resources:
 anchors:
 - &pr_failure
   put: gpss_src
+  tags: [ broadcom-internal ]
   params:
     path: gpss_src
     status: failure
@@ -71,9 +74,11 @@ jobs:
   serial: true
   plan:
   - get: gpss_src
+    tags: [ broadcom-internal ]
     version: every
     trigger: true
   - put: gpss_src
+    tags: [ broadcom-internal ]
     params:
       path: gpss_src
       status: pending
@@ -101,6 +106,7 @@ jobs:
   - in_parallel:
     - get: gpss-~~images~~
     - get: gpss_src
+      tags: [ broadcom-internal ]
       passed: [unit_test_coverage]
       trigger: true
     - get: gpdb_bin
@@ -157,12 +163,14 @@ jobs:
   plan:
   - in_parallel:
     - get: gpss_src
+      tags: [ broadcom-internal ]
       version: every
       trigger: true
       passed:
       - build_and_test_~~gpdb~~_~~distro~~
   - put: report_pr_success
     resource: gpss_src
+    tags: [ broadcom-internal ]
     params:
       path: gpss_src
       status: success

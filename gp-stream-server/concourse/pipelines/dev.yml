@@ -35,8 +35,11 @@ resources:
   type: git
   source:
     branch: {{gpss-git-branch}}
-    private_key: ((dataflow/gpss-git-key))
-    uri: git@github.com:pivotal/gp-stream-server.git
+    password: x-oauth-basic
+    uri: https://github.gwd.broadcom.net/TNZ/gp-stream-server.git
+    username: ((brcm-service-account-github-auth-token))
+  tags:
+  - broadcom-internal
 - name: git-env
   type: registry-image
   source:
@@ -100,6 +103,8 @@ jobs:
       steps:
       - get: gpss-centos7
       - get: gpss_src
+        tags:
+        - broadcom-internal
       - get: gpdb_bin
         resource: bin_gpdb6_centos7
       - get: git-env
@@ -153,6 +158,8 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        tags:
+        - broadcom-internal
       - get: gpdb_bin
         resource: bin_gpdb6_centos7
   - task: build
@@ -231,6 +238,8 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        tags:
+        - broadcom-internal
       - get: gpdb_bin
         resource: bin_gpdb6_rhel8
   - task: build
@@ -309,6 +318,8 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        tags:
+        - broadcom-internal
       - get: gpdb_bin
         resource: bin_gpdb7_rocky8
   - task: build
@@ -390,6 +401,8 @@ jobs:
         - build_and_test_gpdb6_rhel8
         - build_and_test_gpdb7_rocky8
         trigger: true
+        tags:
+        - broadcom-internal
   - task: test_success
     config:
       platform: linux
