@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
+	"github.com/blang/semver"
 	"google.golang.org/grpc/credentials/insecure"
 
 	gpss "github.com/pivotal/gp-stream-server"
@@ -31,8 +33,9 @@ const (
 
 // VersionMessage
 const (
-	CliVersionMessage      = "Client version is "
-	ServerVersionMessageNA = "Server Version is NA"
+	CliVersionMessage       = "Client version is "
+	ServerVersionMessageNA  = "Server Version is NA"
+	_envDisableVersionCheck = "GPSS_DISABLE_VERSION_CHECK"
 )
 
 var (
@@ -61,25 +64,71 @@ var gpsscliCmd = &cobra.Command{
 and to view job status, progress, and history.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		if versionFlag {
-			getVersion(context.Background())
+			printVersion(context.Background())
 		} else {
 			_ = cmd.Help()
 		}
 	},
 }
 
-func getVersion(ctx context.Context) {
+func printVersion(ctx context.Context) {
 	initDefaultGpsscliLogger()
 	conn := grpcDial()
-	req := &api.VersionRequest{}
-	client := api.NewManagementServiceClient(conn)
-	resp, err := client.Version(ctx, req)
 	fmt.Printf(CliVersionMessage+"%v\n", version.Version)
-	if nil != err {
+	if version := getServerVersion(ctx, conn); version != "" {
+		fmt.Printf("Server version is %v\n", version)
+	}
+}
+
+func getServerVersion(ctx context.Context, conn *grpc.ClientConn) string {
+	var (
+		req    = &api.VersionRequest{}
+		res    *api.VersionResponse
+		client = api.NewManagementServiceClient(conn)
+		err    error
+	)
+	if res, err = client.Version(ctx, req); err != nil {
 		fmt.Println(ServerVersionMessageNA)
 		gpss.Glogger.Debugf("failed to request server version, err: %v", err)
-	} else {
-		fmt.Printf("Server version is %v\n", resp.GetVersion())
+		return ""
+	}
+	return res.Version
+}
+
+// checkClientAndServerVersions will check gpsscli version and gpss version,
+// if the major versions are different or minor versions are different,
+// it will output a version mismatch log.
+// If env GPSS_DISABLE_VERSION_CHECK is set to true, the check will be skipped
+func checkClientAndServerVersions(ctx context.Context, conn *grpc.ClientConn) {
+	var (
+		s                   = os.Getenv(_envDisableVersionCheck)
+		disableVersionCheck bool
+	)
+	if disableVersionCheck, _ = strconv.ParseBool(s); disableVersionCheck {
+		return
+	}
+	var (
+		clientVersionString = version.Version
+		clientVersion       semver.Version
+		serverVersionString = getServerVersion(ctx, conn)
+		serverVersion       semver.Version
+		err                 error
+	)
+	// if versions are same, return success directly and don't check if they are valid numbers,
+	// because if the versions are all "None", it is legal too.
+	if clientVersionString == serverVersionString {
+		return
+	}
+	if clientVersion, err = semver.Make(clientVersionString); err != nil {
+		fmt.Errorf("error parse client version: %s, err: %v\n", clientVersionString, err)
+		return
+	}
+	if serverVersion, err = semver.Make(serverVersionString); err != nil {
+		fmt.Errorf("error parse server version: %s, err: %v\n", serverVersionString, err)
+		return
+	}
+	if clientVersion.Major != serverVersion.Major || clientVersion.Minor != serverVersion.Minor {
+		fmt.Printf("[WARN] gpsscli version: %s and gpss version: %s mismatch\n", clientVersionString, serverVersionString)
 	}
 }
 
@@ -192,17 +241,19 @@ func updateGpssAddress(conf *common.Config) {
 //
 // if failed, the program will log and exit with status 2
 func grpcDial() *grpc.ClientConn {
-	var err error
+	var (
+		conn *grpc.ClientConn
+		err  error
+	)
 	defer func() {
 		checkErrAndLogExit(err, "grpc dial failed")
+		checkClientAndServerVersions(context.Background(), conn)
 	}()
 	// GRPC Authentication
 	auth := &dataapiutil.Authentication{
 		Username: cliUserName,
 		Password: cliPassword,
 	}
-
-	var conn *grpc.ClientConn
 	if cliConfig != "" {
 		conf, err1 := getConfig(cliConfig)
 		if err1 != nil {

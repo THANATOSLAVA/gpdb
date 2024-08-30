@@ -103,6 +103,10 @@ cmake --build extensions --target install
 # Under the build directory
 cmake --build . -j
 ```
+If need to enter github password, you need to run:
+`go clean -modcache`
+Then add one line after your  ~/.gitconfig
+`[url "git@github.com:"]  insteadOf = https://github.com/`
 
 ### Build kafkacat:
 ```bash
