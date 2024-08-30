@@ -372,3 +372,14 @@ func TestV3ReadBuffer(t *testing.T) {
 	assert.Error(t, err)
 	assert.Equal(t, true, strings.Contains(err.Error(), "read_buffer can't be negative"))
 }
+
+func TestV3RabbitMQPollOptions(t *testing.T) {
+	filename := "testdata/" + "v3_source_rabbitmq_with_poll_options.yaml"
+	content, err := os.ReadFile(filename)
+	assert.NoError(t, err)
+	v3, err := OmniParseToV3(content)
+	assert.NoError(t, err)
+	r := v3.Sources[0].RabbitMQ
+	assert.Equal(t, r.Poll.ReaderPollSize, 51)
+	assert.Equal(t, r.Poll.TimeOut, 101)
+}

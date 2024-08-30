@@ -61,6 +61,20 @@ func (reader *SuperStreamSourceReader) Commit() error {
 
 func (reader *SuperStreamSourceReader) Start(ctx context.Context) (err error) {
 	reader.Infof("rabbitmq super stream reader start")
+	ch := make(chan common.Message)
+	if err = reader.startConsumer(ctx, ch); err != nil {
+		return err
+	}
+	go reader.run(ctx, ch)
+	go func() {
+		<-ctx.Done()
+		reader.downstream.Close()
+	}()
+	return
+}
+
+// startConsumer will start a consumer which will consume messages from super stream, format messages, and then send messages to ch
+func (reader *SuperStreamSourceReader) startConsumer(ctx context.Context, ch chan common.Message) error {
 	var (
 		superStream = reader.superStream
 		options     = reader.consumerOptions
@@ -69,10 +83,10 @@ func (reader *SuperStreamSourceReader) Start(ctx context.Context) (err error) {
 		// lastReceivedTimestamp is used to detect eof
 		lastReceivedTimestamp = time.Now().UnixMilli()
 		singleActiveConsumer  *stream.SingleActiveConsumer
+		err                   error
 	)
-
 	messageHandler := func(consumerContext stream.ConsumerContext, d *amqp.Message) {
-		reader.handleMessage(ctx, &lastReceivedTimestamp, pool, consumerContext.Consumer, d)
+		reader.handleMessage(ctx, &lastReceivedTimestamp, pool, consumerContext.Consumer, d, ch)
 	}
 
 	singleActiveConsumer = stream.NewSingleActiveConsumer(func(partition string, isActive bool) stream.OffsetSpecification {
@@ -99,24 +113,20 @@ func (reader *SuperStreamSourceReader) Start(ctx context.Context) (err error) {
 	})
 	options.SetSingleActiveConsumer(singleActiveConsumer)
 	if reader.consumer, err = env.NewSuperStreamConsumer(superStream, messageHandler, options); err != nil {
-		return
+		return err
 	}
 	if reader.quitAtEof || reader.quitAtEofAfterTimestamp != infiniteTime {
 		// this goroutine will exit if any partition is closed or eof is detected
 		// the size of NotifyPartitionClose channel should be the count of partitions so the sender will not be blocked
 		go reader.detectEOF(&lastReceivedTimestamp, reader.consumer.NotifyPartitionClose(len(reader.partitions)))
 	}
-	go func() {
-		<-ctx.Done()
-		reader.downstream.Close()
-	}()
-	return
+	return nil
 }
 
 // handleMessage handles a received message
 // note: this method will be invoked by multi consumers concurrently
 func (reader *SuperStreamSourceReader) handleMessage(ctx context.Context, lastReceivedTimestamp *int64, pool *format.FPool,
-	consumer *stream.Consumer, d *amqp.Message) {
+	consumer *stream.Consumer, d *amqp.Message, ch chan common.Message) {
 	var (
 		metaBuffer  = &bytes.Buffer{}
 		offset      = consumer.GetOffset()
@@ -150,13 +160,15 @@ func (reader *SuperStreamSourceReader) handleMessage(ctx context.Context, lastRe
 		reader.downstream.Close()
 		return
 	}
-	flowData := common.NewSuperStreamFlowData([]*format.FData{formatData}).
-		WithSuperStream(superStream).
-		WithPartition(partition).
-		WithOffset(offset)
-	if r := reader.downstream.Put(ctx, flowData); r < 0 {
-		// if ctx is done, r<0 and then exits
-		reader.downstream.Close()
+
+	select {
+	case ch <- common.Message{
+		Data:      formatData,
+		Partition: partition,
+		Offset:    offset,
+	}:
+	case <-ctx.Done():
+		return
 	}
 }
 
@@ -176,7 +188,7 @@ func (reader *SuperStreamSourceReader) transform(input []byte, superStream, part
 		err = transformContext.GetError()
 		reader.Infof("super stream source reader stopped because transformer error: %v", err)
 		reader.downstream.Close()
-		return nil, true, err
+		return nil, false, err
 	}
 	// transformer.TransformStatusReject, just drop the message
 	reader.Debugf("rabbitmq transformer rejects a message from super stream: %s, partition: %s",
@@ -226,11 +238,51 @@ func (reader *SuperStreamSourceReader) removeStartOffset(partition string) (offs
 	return offset, ok
 }
 
+// run will read messages from ch and send them to reader's downstream
+func (reader *SuperStreamSourceReader) run(ctx context.Context, ch chan common.Message) {
+	var (
+		batchReader = common.NewBatchReader(reader.pollSize, reader.pollTimeout, ch)
+		superStream = reader.superStream
+		downstream  = reader.downstream
+
+		statistics map[string]*common.PartitionStatistics
+		afterRead  = func(message common.Message) {
+			if ps, ok := statistics[message.Partition]; ok {
+				ps.MessageCount++
+				ps.MessageSize += int64(message.Data.Len())
+				ps.EndOffset = message.Offset
+			} else {
+				ps = &common.PartitionStatistics{
+					MessageCount: 1,
+					MessageSize:  int64(message.Data.Len()),
+					BeginOffset:  message.Offset,
+					EndOffset:    message.Offset,
+				}
+				statistics[message.Partition] = ps
+			}
+		}
+	)
+	for {
+		statistics = make(map[string]*common.PartitionStatistics)
+		data, finished := batchReader.Read(ctx, afterRead)
+		if len(data) > 0 {
+			flowData := common.NewSuperStreamFlowData(data).
+				WithSuperStream(superStream).
+				WithStatistics(statistics)
+			if r := downstream.Put(ctx, flowData); r < 0 {
+				return
+			}
+		}
+		if finished {
+			return
+		}
+	}
+}
+
 func (reader *SuperStreamSourceReader) Close() {
 	reader.mu.Lock()
 	defer reader.mu.Unlock()
 	if reader.closed {
-		reader.Infof("super stream source reader of job has already closed")
 		return
 	}
 	reader.closed = true
@@ -261,13 +313,10 @@ func (reader *SuperStreamSourceReader) AfterSentToDownstream(flowData flow.FlowD
 		// should not reach here...
 		reader.Errorf("can't cast flowData to SuperStreamFlowData")
 	}
-	var (
-		partition     = data.GetPartition()
-		offset        = data.GetOffset()
-		currentOffset int64
-	)
-	if currentOffset = reader.currentOffsets[partition]; offset > currentOffset {
-		reader.currentOffsets[partition] = offset
+	for partition, ps := range data.GetStatistics() {
+		if currentOffset := reader.currentOffsets[partition]; ps.EndOffset > currentOffset {
+			reader.currentOffsets[partition] = ps.EndOffset
+		}
 	}
 }
 

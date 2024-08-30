@@ -151,6 +151,10 @@ type RabbitMQBaseReader struct {
 	// the property can be set via property: eof.when.idle
 	eofWhenIdleInMillis int64
 
+	// poll options
+	pollSize    int
+	pollTimeout time.Duration
+
 	// err is the error encountered during running
 	err error
 
@@ -172,6 +176,12 @@ func (reader *RabbitMQBaseReader) setErr(err error) {
 	reader.mu.Lock()
 	defer reader.mu.Unlock()
 	reader.err = err
+}
+
+func (job *RabbitMQBaseJob) getPollOptions() (int, time.Duration) {
+	poll := job.jobConfig.Poll
+	t := time.Duration(poll.Timeout * int64(time.Millisecond))
+	return poll.BatchSize, t
 }
 
 // getConsumerName return consumer name used for stream client

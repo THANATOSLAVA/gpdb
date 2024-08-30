@@ -56,9 +56,8 @@ func (job *QueueJob) InitSourceReader(initOptions gpss.JobInitOptions, _ common.
 	}
 
 	var quitAtEofAfterTimestamp int64 = infiniteTime
-	if job.jobConfig.Schedule.QuitAtEOFAfter != "" {
-		quitAtEofAfterTimestamp, err = job.parseTimestampByQuitAtEOFAfter(job.jobConfig.Schedule.QuitAtEOFAfter)
-		if err != nil {
+	if q := job.jobConfig.Schedule.QuitAtEOFAfter; q != "" {
+		if quitAtEofAfterTimestamp, err = job.parseTimestampByQuitAtEOFAfter(q); err != nil {
 			return nil, err
 		}
 	}
@@ -70,12 +69,13 @@ func (job *QueueJob) InitSourceReader(initOptions gpss.JobInitOptions, _ common.
 
 	job.warnUnSupportedProperties()
 
-	var conn *amqp.Connection
-	useSSL, useSSLErr := job.getUseSSL()
-	if useSSLErr != nil {
-		return nil, useSSLErr
+	var (
+		conn   *amqp.Connection
+		useSSL bool
+	)
+	if useSSL, err = job.getUseSSL(); err != nil {
+		return nil, err
 	}
-
 	if useSSL {
 		certificate, err := job.getSSLCertificate()
 		if err == nil {
@@ -122,7 +122,6 @@ func (job *QueueJob) InitSourceReader(initOptions gpss.JobInitOptions, _ common.
 	if err != nil {
 		return nil, err
 	}
-
 	// prefetch size is unsupported by server now, always 0 means no limit
 	if prefetch != 0 {
 		if err = channel.Qos(prefetch, 0, false); err != nil {
@@ -156,6 +155,8 @@ func (job *QueueJob) InitSourceReader(initOptions gpss.JobInitOptions, _ common.
 		return nil, err
 	}
 
+	pollSize, pollTimeout := job.getPollOptions()
+
 	var transformerProperties map[string]string
 	if job.jobConfig.Input.Transformer != nil {
 		transformerProperties = job.jobConfig.Input.Transformer.Properties
@@ -168,6 +169,8 @@ func (job *QueueJob) InitSourceReader(initOptions gpss.JobInitOptions, _ common.
 			quitAtEof:               initOptions.QuitAtEOF,
 			quitAtEofAfterTimestamp: quitAtEofAfterTimestamp,
 			eofWhenIdleInMillis:     eofWhenIdle,
+			pollSize:                pollSize,
+			pollTimeout:             pollTimeout,
 			transformer:             job.transformer,
 			transformerProperties:   transformerProperties,
 		},

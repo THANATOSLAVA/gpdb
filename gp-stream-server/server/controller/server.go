@@ -366,26 +366,23 @@ func (sc *ServerController) Shadow(ctx context.Context, password string) (hash s
 func (sc *ServerController) ConvertYamlToV3(ctx context.Context, filename string, editInPlace bool) (replacement []byte, err error) {
 	defer func() { err = util.ErrWrap(err, "singleConvert failed") }()
 	f, err := os.OpenFile(filename, os.O_RDWR, 0644)
-	if nil != err {
+	if err != nil {
 		return
 	}
 
 	defer f.Close()
 	content, err := io.ReadAll(f)
-	if nil != err {
+	if err != nil {
 		return
 	}
 	replacement, err = parse.ConfigConvert(content)
-	if !editInPlace || nil != err {
+	if !editInPlace || err != nil {
 		return
 	}
-
-	err = f.Truncate(0)
-	if nil != err {
+	if err = f.Truncate(0); err != nil {
 		return
 	}
-	_, err = f.Seek(0, 0)
-	if nil != err {
+	if _, err = f.Seek(0, 0); err != nil {
 		return
 	}
 	_, err = f.Write(replacement)

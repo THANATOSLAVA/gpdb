@@ -439,8 +439,7 @@ func (job *ForeignSourceGreenplumTargetJob) doJobBatch(ctx context.Context, batc
 			batchNum, transferred, rowsInserted, rowsRejected, table)
 		job.addTotalAffectedRows(rowsInserted)
 		progressMessage := NewProgressMessage(batchNum, startTime, endTime, transferred, rowsInserted, rowsRejected)
-		err = job.progress.RecordProgressForBatch(progressMessage)
-		if err != nil {
+		if err = job.progress.RecordProgressForBatch(progressMessage); err != nil {
 			return
 		}
 	}

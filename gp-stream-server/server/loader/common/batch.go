@@ -33,16 +33,13 @@ type BatchListener interface {
 
 type StreamFlowData struct {
 	flow.DefaultFlowData
-	Stream string
-	Offset int64
+	Stream      string
+	BeginOffset int64
+	EndOffset   int64
 }
 
 func (data *StreamFlowData) GetStream() string {
 	return data.Stream
-}
-
-func (data *StreamFlowData) GetOffset() int64 {
-	return data.Offset
 }
 
 func (data *StreamFlowData) WithStream(stream string) *StreamFlowData {
@@ -50,8 +47,13 @@ func (data *StreamFlowData) WithStream(stream string) *StreamFlowData {
 	return data
 }
 
-func (data *StreamFlowData) WithOffset(offset int64) *StreamFlowData {
-	data.Offset = offset
+func (data *StreamFlowData) WithBeginOffset(offset int64) *StreamFlowData {
+	data.BeginOffset = offset
+	return data
+}
+
+func (data *StreamFlowData) WithEndOffset(offset int64) *StreamFlowData {
+	data.EndOffset = offset
 	return data
 }
 
@@ -60,23 +62,25 @@ func NewStreamFlowData(data []*format.FData) *StreamFlowData {
 	return &StreamFlowData{DefaultFlowData: *dfd}
 }
 
+type PartitionStatistics struct {
+	BeginOffset  int64
+	EndOffset    int64
+	MessageCount int64
+	MessageSize  int64
+}
+
 type SuperStreamFlowData struct {
 	flow.DefaultFlowData
 	SuperStream string
-	Partition   string
-	Offset      int64
+	Statistics  map[string]*PartitionStatistics
 }
 
 func (data *SuperStreamFlowData) GetSuperStream() string {
 	return data.SuperStream
 }
 
-func (data *SuperStreamFlowData) GetPartition() string {
-	return data.Partition
-}
-
-func (data *SuperStreamFlowData) GetOffset() int64 {
-	return data.Offset
+func (data *SuperStreamFlowData) GetStatistics() map[string]*PartitionStatistics {
+	return data.Statistics
 }
 
 func (data *SuperStreamFlowData) WithSuperStream(superStream string) *SuperStreamFlowData {
@@ -84,13 +88,8 @@ func (data *SuperStreamFlowData) WithSuperStream(superStream string) *SuperStrea
 	return data
 }
 
-func (data *SuperStreamFlowData) WithPartition(partition string) *SuperStreamFlowData {
-	data.Partition = partition
-	return data
-}
-
-func (data *SuperStreamFlowData) WithOffset(offset int64) *SuperStreamFlowData {
-	data.Offset = offset
+func (data *SuperStreamFlowData) WithStatistics(statistics map[string]*PartitionStatistics) *SuperStreamFlowData {
+	data.Statistics = statistics
 	return data
 }
 
@@ -101,16 +100,22 @@ func NewSuperStreamFlowData(data []*format.FData) *SuperStreamFlowData {
 
 type QueueFlowData struct {
 	flow.DefaultFlowData
-	DeliveryTag uint64
 	Queue       string
+	BeginOffset int64
+	EndOffset   int64
 }
 
 func (data *QueueFlowData) GetQueue() string {
 	return data.Queue
 }
 
-func (data *QueueFlowData) WithDeliveryTag(deliveryTag uint64) *QueueFlowData {
-	data.DeliveryTag = deliveryTag
+func (data *QueueFlowData) WithBeginOffset(offset int64) *QueueFlowData {
+	data.BeginOffset = offset
+	return data
+}
+
+func (data *QueueFlowData) WithEndOffset(offset int64) *QueueFlowData {
+	data.EndOffset = offset
 	return data
 }
 

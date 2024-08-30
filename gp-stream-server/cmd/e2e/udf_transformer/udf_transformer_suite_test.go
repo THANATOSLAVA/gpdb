@@ -440,7 +440,6 @@ var _ = Describe("Udf Transformer Test", func() {
 			base := 10
 			for i := 0; i < oldCount; i++ {
 				r := result[i]
-				fmt.Println(r.A, r.B, r.AB, r.C)
 				Expect(r.A).To(Equal(i))
 				//// B and AB are updated
 				// B is updated using input.B directly

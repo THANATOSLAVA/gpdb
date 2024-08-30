@@ -44,7 +44,7 @@ type ConfigV1 struct {
 		Output     shared.ConfigGreenplumOutput `yaml:"OUTPUT"`
 		Commit     ConfigKafkaCommit            `yaml:"COMMIT"`
 		Metadata   shared.ConfigMetadata        `yaml:"METADATA"`
-		Poll       ConfigPoll                   `yaml:"POLL"`
+		Poll       shared.ConfigPoll            `yaml:"POLL"`
 		Task       ConfigTask                   `yaml:"TASK"`
 		Properties map[string]string            `yaml:"PROPERTIES" default:"EMPTY"`
 	} `yaml:"KAFKA"`

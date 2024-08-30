@@ -50,6 +50,12 @@ const (
 	defaultErrorLimitString = "0"
 )
 
+// default poll size and timeout
+const (
+	DefaultPollBatchSizeSeed = 200
+	DefaultPollTimeoutMsSeed = 200
+)
+
 // schema
 const (
 	DefaultSchemaName = "public"
@@ -455,6 +461,32 @@ type ConfigAlert struct {
 	Timeout string `yaml:"TIMEOUT" default:"-1s"`
 	timeout time.Duration
 	Workdir string `yaml:"WORKDIR" default:"NULL"`
+}
+
+// ConfigPoll replace yaml parsing
+type ConfigPoll struct {
+	Timeout   int64 `yaml:"TIMEOUT,omitempty" default:"200"`
+	BatchSize int   `yaml:"BATCHSIZE,omitempty" default:"200"`
+}
+
+// Reset resets maxCount and intervalMs
+// BatchSize = min(BatchSize, maxRow)
+// Timeout = min(Timeout, interval)
+func (cp *ConfigPoll) Reset(maxCount int64, intervalMs int64) {
+	cp.SetBatchSize(int(maxCount))
+	cp.SetTimeout(intervalMs)
+}
+
+func (cp *ConfigPoll) SetBatchSize(maxCount int) {
+	if 0 < maxCount && maxCount < cp.BatchSize {
+		cp.BatchSize = maxCount
+	}
+}
+
+func (cp *ConfigPoll) SetTimeout(intervalMs int64) {
+	if 0 < intervalMs && intervalMs < cp.Timeout {
+		cp.Timeout = intervalMs
+	}
 }
 
 type ConfigCommit struct {

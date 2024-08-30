@@ -153,6 +153,8 @@ func (job *StreamJob) InitSourceReader(initOptions gpss.JobInitOptions, offsetHi
 		return nil, err
 	}
 
+	pollSize, pollTimeout := job.getPollOptions()
+
 	var transformerProperties map[string]string
 	if job.jobConfig.Input.Transformer != nil {
 		transformerProperties = job.jobConfig.Input.Transformer.Properties
@@ -165,6 +167,8 @@ func (job *StreamJob) InitSourceReader(initOptions gpss.JobInitOptions, offsetHi
 			quitAtEof:               initOptions.QuitAtEOF,
 			quitAtEofAfterTimestamp: quitAtEofAfterTimestamp,
 			eofWhenIdleInMillis:     eofWhenIdle,
+			pollSize:                pollSize,
+			pollTimeout:             pollTimeout,
 			transformer:             job.transformer,
 			transformerProperties:   transformerProperties,
 		},

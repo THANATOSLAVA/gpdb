@@ -2,11 +2,11 @@
 
 
 
-# A brief introduction of gpss performance tuning and resource estimation 
+# A brief introduction of gpss performance tuning and resource estimation
 
 ## 1 background
 
-GPSS is the main component to ingest data from kafka/rabbitmq to greenplum. This is a brief blog trying to help customers use GPSS with higher efficiency. 
+GPSS is the main component to ingest data from kafka/rabbitmq to greenplum. This is a brief blog trying to help customers use GPSS with higher efficiency.
 
 ## 2 how gpss works
 
@@ -14,7 +14,7 @@ GPSS is the main component to ingest data from kafka/rabbitmq to greenplum. This
 
 GPSS uses [external table](https://docs.vmware.com/en/VMware-Greenplum/7/greenplum-database/ref_guide-sql_commands-CREATE_EXTERNAL_TABLE.html) to load data. When a job is started, gpss will create an external table (e.g. gpkafkaloadext_1) with gpfdist protocol for it, then gpss acts as a gpfdist server, when executing `insert into target_1 select * from gpkafkaloadext_1`, greenplum segments will send gpfdist request to gpss to pull data.
 
-The above diagram shows how data flows from kafka/rabbitmq source to greenplum. 
+The above diagram shows how data flows from kafka/rabbitmq source to greenplum.
 
 Firstly, reader reads data from kafka/rabbitmq and push the data to throttle. GPSS loads data batch by batch, when a batch starts, a transaction is started too. During batch executing, batch will pull data from throttle until the batch limitation(either time limitation or rows limitation) is reached. Gpfdist will send data to gpdb segment with gpfdist protocol. When a batch is finished, the transaction will be committed too.
 
@@ -37,7 +37,7 @@ This is a log example:
 
 `[metrics] reader(0.054ms, packet: 201.56KB) -> throttle(0.030ms, queue: 3/32) -> batch(0.132ms, 9.61GB, 1.04GB/s) -> gpfdist(0.143ms, wait upstream: 1.934ms)`
 
-here is the detail explanation of what the numbers mean, we use **t(x)** to indicate the timestamp when event **x** happens: 
+here is the detail explanation of what the numbers mean, we use **t(x)** to indicate the timestamp when event **x** happens:
 
 - reader
   - 0.054ms: average latency of reader, it is calculated by **sum(t(packet_leave_reader)-t(packet_enter_reader))/packet_count**
@@ -65,7 +65,7 @@ Here are some examples:
 
 This is an example when trying to load data from kafka topic with only one partition.
 
-We can see the latencies are not large, but gpfdist wait upstream is large, this means greenplum segments pull data faster than upstream, so have to wait about 8ms average to pull a data packet from upstream. 
+We can see the latencies are not large, but gpfdist wait upstream is large, this means greenplum segments pull data faster than upstream, so have to wait about 8ms average to pull a data packet from upstream.
 
 Please refer 3.2 to see how to improve reader.
 
@@ -118,7 +118,7 @@ Please refer 3.5 to see how to improve gpfdist.
 
 ### 3.2 reader improvement
 
-Reader is a kafka/rabbitmq consumer actually and we implement it with official client libraries, we use [confluent-kafka-go](https://github.com/confluentinc/confluent-kafka-go) and [librdkafka](https://github.com/confluentinc/librdkafka) for kafka, [amqp091-go](https://github.com/rabbitmq/amqp091-go) and [rabbitmq-stream-go-client](https://github.com/rabbitmq/rabbitmq-stream-go-client) for rabbitmq. 
+Reader is a kafka/rabbitmq consumer actually and we implement it with official client libraries, we use [confluent-kafka-go](https://github.com/confluentinc/confluent-kafka-go) and [librdkafka](https://github.com/confluentinc/librdkafka) for kafka, [amqp091-go](https://github.com/rabbitmq/amqp091-go) and [rabbitmq-stream-go-client](https://github.com/rabbitmq/rabbitmq-stream-go-client) for rabbitmq.
 
 If reader becomes the bottleneck, we recommend to try the following methods:
 
@@ -221,7 +221,7 @@ sources:
 
 if we enlarge the queue, we will not expect to see the throughput increasing greatly, because if the upstream's speed is faster than downstream's speed, the queue will fill up sooner or later. But it may make the throughput more stable.
 
-> note: enlarge throttle's queue size **will increase** the memory usage, so we recommend to adjust the value gradually and observe the changes of memory usage and throughput 
+> note: enlarge throttle's queue size **will increase** the memory usage, so we recommend to adjust the value gradually and observe the changes of memory usage and throughput
 
 This is an example comparison when queue size is 0 and 256, their peak throughputs are almost same, but job with a larger queue has more stable throughput.
 
@@ -301,7 +301,7 @@ Batch has a rows limitation and time limitation, batch will be finished whenever
 >
 > for example, if rows limitation is set to 5000 and time limitation is set to 10min, the batch starts at 10:00, but there is only 1000 messages in 10:00-10:01 and no messages since then, the 1000 messages will not be committed until 10:10.
 >
-> So it's better to make the batch large, but not too large, it depends on the source's throughput and how much delay can be tolerated. 
+> So it's better to make the batch large, but not too large, it depends on the source's throughput and how much delay can be tolerated.
 
 ### 3.5 gpfdist improvement
 
@@ -318,7 +318,7 @@ Another possible reason is the mapping expressions are quite complicated, in thi
 
 ## 4 resource estimation
 
-The main resource used by gpss are cpu, memory and network io. 
+The main resource used by gpss are cpu, memory and network io.
 
 Generally, when the throughput increases, the resources usage will also increase too, memory usage may also be influenced by message size and throttle queue size.
 
@@ -342,7 +342,7 @@ An idle gpss instance uses 0% cpu and 25MB memory.
 
 > Test message size is 1KB;
 >
-> Memory is RES peak usage; 
+> Memory is RES peak usage;
 >
 > VIRT and SHARE memory are not included;
 >
@@ -394,7 +394,7 @@ KAFKA:
     MINIMAL_INTERVAL: 5000
 ```
 
-The source data format is a nested json. 
+The source data format is a nested json.
 
 Mapping is easier to use, but in this case, it has a performance issue because the json is a little complicated and each time when using expression like `j->'before'->>'a'` in mapping, the json need to be parsed.
 

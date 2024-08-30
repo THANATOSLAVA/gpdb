@@ -43,6 +43,7 @@ type ForeignSourceJobConfig struct {
 	Outputs      []*shared.ConfigGreenplumOutput
 	Commit       shared.ConfigCommit
 	Metadata     shared.ConfigMetadata
+	Poll         shared.ConfigPoll
 	Task         shared.ConfigTask
 	Properties   map[string]string
 	Schedule     shared.ConfigSchedule
@@ -119,7 +120,7 @@ func (cks *ConfigRabbitmqSource) Validate() error {
 }
 
 func validateConfigRabbitmqCommit(commit *shared.ConfigCommit, queue bool) error {
-	if nil == commit {
+	if commit == nil {
 		return nil
 	}
 	// for kafka job, MaxRow > 200?
@@ -178,7 +179,10 @@ func (c *ForeignSourceJobConfig) Standardize() {
 
 // Validate validates kafka ForeignSourceJobConfig
 func (c *ForeignSourceJobConfig) Validate() error {
-	port := c.DBConnection.Port
+	var (
+		port = c.DBConnection.Port
+		err  error
+	)
 	if port <= 0 || port >= 65536 {
 		return errors.Errorf("Invalid config parameter 'Port'")
 	}
@@ -188,31 +192,29 @@ func (c *ForeignSourceJobConfig) Validate() error {
 		if f.Header {
 			return errors.Errorf("Invalid config parameter 'Header'")
 		}
-
 		if f.NewLine != "" {
 			return errors.Errorf("Invalid config parameter 'NewLine'")
 		}
 	}
 
-	err := validateConfigRabbitmqCommit(&c.Commit, c.Source.Queue != "")
-	if err != nil {
+	if err = validateConfigRabbitmqCommit(&c.Commit, c.Source.Queue != ""); err != nil {
 		return err
 	}
-
-	err = c.Source.Validate()
-	if err != nil {
+	if err = c.Source.Validate(); err != nil {
 		return err
 	}
 	outputs := c.GetGreenplumOutputs()
 	for _, output := range outputs {
-		err = output.Validate()
-		if err != nil {
+		if err = output.Validate(); err != nil {
 			return err
 		}
 	}
 
-	if c.Input.Transformer != nil {
-		if c.Input.Transformer.Path == "" {
+	cp := &c.Poll
+	cp.Reset(c.Commit.MaxRow, c.Commit.Interval)
+
+	if t := c.Input.Transformer; t != nil {
+		if t.Path == "" {
 			return errors.Errorf("Transformer path can't be empty")
 		}
 	}
@@ -225,31 +227,25 @@ func ParseConfig(data []byte) (cfg *ForeignSourceJobConfig, err error) {
 		err = util.ErrWrap(err, "Failed to parse config file")
 		return
 	}
-
 	if *version.Version == "2" {
 		var v2 *ConfigV2
-		v2, err = ParseConfigV2(data)
-		if err != nil {
+		if v2, err = ParseConfigV2(data); err != nil {
 			return
 		}
-		cfg, err = BuildConfigFromV2(v2)
-		if err != nil {
+		if cfg, err = BuildConfigFromV2(v2); err != nil {
 			return
 		}
-		err = cfg.Schedule.Validate()
-		if err != nil {
+		if err = cfg.Schedule.Validate(); err != nil {
 			return
 		}
-		err = cfg.Alert.Validate()
-		if err != nil {
+		if err = cfg.Alert.Validate(); err != nil {
 			return
 		}
 	} else {
 		return nil, errors.Errorf("Invalid version number %s", *version.Version)
 	}
 	cfg.Standardize()
-	err = cfg.Validate()
-	if err != nil {
+	if err = cfg.Validate(); err != nil {
 		return nil, err
 	}
 	return cfg, nil

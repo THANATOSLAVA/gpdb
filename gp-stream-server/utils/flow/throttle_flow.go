@@ -33,7 +33,6 @@ func (t *ThrottleImpl) Close() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.closed {
-		t.Warnf("throttle for job:%s already closed", t.consumer)
 		return
 	}
 	close(t.buffer)

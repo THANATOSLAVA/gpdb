@@ -59,28 +59,28 @@ func (k *OmniKafkaSource) check() (err error) {
 }
 
 func (k *OmniKafkaSource) key2Format() shared.SourceDataFormatter {
-	if nil == k.KeyContent {
+	if k.KeyContent == nil {
 		return nil
 	}
 	return k.KeyContent.getReal()
 }
 
 func (k *OmniKafkaSource) value2Format() shared.SourceDataFormatter {
-	if nil == k.ValueContent {
+	if k.ValueContent == nil {
 		return nil
 	}
 	return k.ValueContent.getReal()
 }
 
 func (k *OmniKafkaSource) meta2Format() shared.SourceDataFormatter {
-	if nil == k.Meta {
+	if k.Meta == nil {
 		return nil
 	}
 	return k.Meta.getReal()
 }
 
 func (k *OmniKafkaSource) header2Format() shared.SourceDataFormatter {
-	if nil == k.Header {
+	if k.Header == nil {
 		return nil
 	}
 	return k.Header.getReal()
@@ -109,9 +109,9 @@ func (k *OmniKafkaSource) toConfigKafkaCommit() (kafkaconfig.ConfigKafkaCommit, 
 	return ckc, nil
 }
 
-func (k *OmniKafkaSource) toConfigKafkaPoll() kafkaconfig.ConfigPoll {
+func (k *OmniKafkaSource) toConfigKafkaPoll() shared.ConfigPoll {
 	pollSize, pollTimeout := k.getPollFields()
-	ckp := kafkaconfig.ConfigPoll{
+	ckp := shared.ConfigPoll{
 		BatchSize: pollSize,
 		Timeout:   int64(pollTimeout),
 	}
@@ -119,7 +119,7 @@ func (k *OmniKafkaSource) toConfigKafkaPoll() kafkaconfig.ConfigPoll {
 }
 
 func (k *OmniKafkaSource) getBatchSize() *OmniBatchSize {
-	if nil != k.Task {
+	if k.Task != nil {
 		return k.Task.BatchSize
 	}
 	return nil
@@ -127,7 +127,7 @@ func (k *OmniKafkaSource) getBatchSize() *OmniBatchSize {
 
 func (k *OmniKafkaSource) getBatchSizeFields() (maxCount, intervalMs, idleDuration int) {
 	bs := k.getBatchSize()
-	if nil == bs {
+	if bs == nil {
 		return 0, 0, 0
 	}
 	return bs.MaxCount, bs.IntervalMs, bs.IdleDurationMs
@@ -146,7 +146,7 @@ func (k *OmniKafkaSource) toConfigTask() (kafkaconfig.ConfigTask, error) {
 
 func (k *OmniKafkaSource) getWindowFields() (size int, statement string) {
 	w := k.Task
-	if nil == w {
+	if w == nil {
 		return 0, ""
 	}
 	return w.WindowSize, w.WindowStatement
@@ -154,7 +154,7 @@ func (k *OmniKafkaSource) getWindowFields() (size int, statement string) {
 
 func (k *OmniKafkaSource) getPrepareStatement() (statement string) {
 	w := k.Task
-	if nil == w {
+	if w == nil {
 		return ""
 	}
 	return w.PrepareStatement
@@ -162,15 +162,15 @@ func (k *OmniKafkaSource) getPrepareStatement() (statement string) {
 
 func (k *OmniKafkaSource) getTeardownStatement() (statement string) {
 	w := k.Task
-	if nil == w {
+	if w == nil {
 		return ""
 	}
 	return w.TeardownStatement
 }
 
 func (k *OmniKafkaSource) getPollFields() (size int, timeout int) {
-	size = kafkaconfig.DefaultPollBatchSizeSeed
-	timeout = kafkaconfig.DefaultPollTimeoutMsSeed
+	size = shared.DefaultPollBatchSizeSeed
+	timeout = shared.DefaultPollTimeoutMsSeed
 	p := k.Poll
 
 	if p == nil {

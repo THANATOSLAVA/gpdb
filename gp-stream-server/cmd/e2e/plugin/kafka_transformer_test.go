@@ -26,8 +26,7 @@ var _ = Describe("KafkaTransformerTest", func() {
 		// because plugin can only be loaded once, so we need to restart gpss before every case...
 		gpssCommand, output, err = testutil.StartDefaultGpssServerWithoutTest(suiteContext, testutil.EmptyFlag())
 		go func() {
-			for s := range output {
-				fmt.Println(s)
+			for range output {
 			}
 		}()
 		Expect(err).NotTo(HaveOccurred())

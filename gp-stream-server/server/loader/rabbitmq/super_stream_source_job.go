@@ -113,6 +113,8 @@ func (job *SuperStreamJob) InitSourceReader(initOptions gpss.JobInitOptions, off
 		consumerOptions.SetAutoCommit(stream.NewAutoCommitStrategy())
 	}
 
+	pollSize, pollTimeout := job.getPollOptions()
+
 	if err = job.InitTransformer(); err != nil {
 		return nil, err
 	}
@@ -132,6 +134,8 @@ func (job *SuperStreamJob) InitSourceReader(initOptions gpss.JobInitOptions, off
 			quitAtEof:               initOptions.QuitAtEOF,
 			quitAtEofAfterTimestamp: quitAtEofAfterTimestamp,
 			eofWhenIdleInMillis:     eofWhenIdle,
+			pollSize:                pollSize,
+			pollTimeout:             pollTimeout,
 			transformer:             job.transformer,
 			transformerProperties:   transformerProperties,
 		},

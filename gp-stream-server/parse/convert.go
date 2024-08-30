@@ -394,6 +394,18 @@ func rabbitmq2Sources(rabbitmq *rabbitmqconfig.ForeignSourceJobConfig) (sources 
 	if err != nil {
 		return nil, err
 	}
+
+	// value transformer
+	var transformer *OmniTransformer
+	if input.Transformer != nil {
+		transformer = &OmniTransformer{
+			Path:       input.Transformer.Path,
+			OnInit:     input.Transformer.OnInit,
+			Transform:  input.Transformer.Transform,
+			Properties: input.Transformer.Properties,
+		}
+	}
+
 	// flat fields
 	maxCount := rabbitmq.GetMaxCount()
 	interval := rabbitmq.GetIntervalMs()
@@ -407,6 +419,14 @@ func rabbitmq2Sources(rabbitmq *rabbitmqconfig.ForeignSourceJobConfig) (sources 
 		PrepareStatement:  prepareStatement,
 		TeardownStatement: teardownStatement,
 	}
+
+	readerPollSize := rabbitmq.Poll.BatchSize
+	timeOut := rabbitmq.Poll.Timeout
+	poll := &OmniRabbitMQPoll{
+		ReaderPollSize: readerPollSize,
+		TimeOut:        int(timeOut),
+	}
+
 	rabbitmqSource := &OmniRabbitMQSource{
 		Server:         rabbitmq.GetServer(),
 		Vhost:          rabbitmq.GetVirtualHost(),
@@ -417,7 +437,11 @@ func rabbitmq2Sources(rabbitmq *rabbitmqconfig.ForeignSourceJobConfig) (sources 
 		Meta:           meta,
 		DataContent:    data,
 		Task:           task,
+		Transformer:    transformer,
+		Poll:           poll,
+		Consistency:    rabbitmq.Commit.Consistency,
 		FallbackOffset: rabbitmq.Source.FallbackOffset,
+		ReadBuffer:     input.ReadBuffer,
 	}
 	source := &OmniSource{RabbitMQ: rabbitmqSource}
 	if err = source.check(); err != nil {

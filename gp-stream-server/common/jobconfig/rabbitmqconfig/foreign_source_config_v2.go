@@ -40,6 +40,7 @@ type ConfigV2 struct {
 		OutPuts    []*shared.ConfigGreenplumOutput `yaml:"OUTPUTS" default:"EMPTY"`
 		Commit     shared.ConfigCommit             `yaml:"COMMIT"`
 		Metadata   shared.ConfigMetadata           `yaml:"METADATA"`
+		Poll       shared.ConfigPoll               `yaml:"POLL,omitempty"`
 		Properties map[string]string               `yaml:"PROPERTIES" default:"EMPTY"`
 	} `yaml:"RABBITMQ"`
 	Schedule shared.ConfigSchedule `yaml:"SCHEDULE"`
@@ -105,29 +106,30 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *ForeignSourceJobConfig, err error) {
 
 	input := &c.Input
 	input.Encoding = v2.Rabbitmq.Input.Encoding
-	input.ErrorLimit, err = shared.NewErrorLimit(v2.Rabbitmq.Input.ErrorLimit)
-	if err != nil {
+	if input.ErrorLimit, err = shared.NewErrorLimit(v2.Rabbitmq.Input.ErrorLimit); err != nil {
 		return
 	}
 	input.Filter = v2.Rabbitmq.Input.Filter
 	input.ReadBuffer = v2.Rabbitmq.Input.ReadBuffer
-	data := v2.Rabbitmq.Input.Data
-	meta := v2.Rabbitmq.Input.Meta
 
+	var (
+		data = v2.Rabbitmq.Input.Data
+		meta = v2.Rabbitmq.Input.Meta
+	)
 	if data == nil {
 		return nil, errors.Errorf("Must specify either Key or Value under Rabbitmq.INPUT")
 	}
 
-	input.Data, err = shared.NewSourceDataFormatterFromConfigInputOption(data)
-	if err != nil {
+	if input.Data, err = shared.NewSourceDataFormatterFromConfigInputOption(data); err != nil {
 		return
 	}
-	metaOption := (*shared.ConfigInputOption)(meta)
 
-	input.Meta, err = shared.NewSourceDataFormatterFromConfigInputOption(metaOption)
-	if err != nil {
+	metaOption := (*shared.ConfigInputOption)(meta)
+	if input.Meta, err = shared.NewSourceDataFormatterFromConfigInputOption(metaOption); err != nil {
 		return
 	}
+
+	c.Poll = v2.Rabbitmq.Poll
 	c.Properties = v2.Rabbitmq.Properties
 
 	input.Transformer = v2.Rabbitmq.Input.Transformer

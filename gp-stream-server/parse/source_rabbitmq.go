@@ -18,10 +18,17 @@ type OmniRabbitMQSource struct {
 	Meta           *OmniForeignSourceDataFormat `yaml:"meta,omitempty" mapstructure:"meta"`
 	DataContent    *OmniForeignSourceDataFormat `yaml:"data_content,omitempty" mapstructure:"data_content"`
 	Transformer    *OmniTransformer             `yaml:"transformer,omitempty" mapstructure:"transformer"`
+	Poll           *OmniRabbitMQPoll            `yaml:"poll,omitempty" mapstructure:"poll"`
 	Task           *OmniRabbitMQTask            `yaml:"task,omitempty" mapstructure:"task"`
 	Consistency    string                       `yaml:"consistency,omitempty" mapstructure:"consistency"`
 	FallbackOffset string                       `yaml:"fallback_offset,omitempty" mapstructure:"fallback_offset"`
 	ReadBuffer     int                          `yaml:"read_buffer,omitempty" mapstructure:"read_buffer"`
+}
+
+// OmniRabbitMQPoll is corresponding to Poll in proto
+type OmniRabbitMQPoll struct {
+	ReaderPollSize int `yaml:"reader_poll_size,omitempty" mapstructure:"reader_poll_size"`
+	TimeOut        int `yaml:"time_out,omitempty" mapstructure:"time_out"`
 }
 
 // OmniRabbitMQTask is corresponding to Task in proto
@@ -31,6 +38,23 @@ type OmniRabbitMQTask struct {
 	WindowStatement   string         `yaml:"window_statement,omitempty" mapstructure:"window_statement"`
 	PrepareStatement  string         `yaml:"prepare_statement,omitempty" mapstructure:"prepare_statement"`
 	TeardownStatement string         `yaml:"teardown_statement,omitempty" mapstructure:"teardown_statement"`
+}
+
+func (r *OmniRabbitMQSource) getPollFields() (size int, timeout int) {
+	size = shared.DefaultPollBatchSizeSeed
+	timeout = shared.DefaultPollTimeoutMsSeed
+	p := r.Poll
+	if p == nil {
+		return
+	}
+	// reset invalid value to default
+	if p.ReaderPollSize <= 0 {
+		p.ReaderPollSize = size
+	}
+	if p.TimeOut <= 0 {
+		p.TimeOut = timeout
+	}
+	return p.ReaderPollSize, p.TimeOut
 }
 
 func (r *OmniRabbitMQSource) check() (err error) {
@@ -84,6 +108,15 @@ func (r *OmniRabbitMQSource) toConfigRabbitMQCommit() (shared.ConfigCommit, erro
 		Consistency: r.Consistency,
 	}
 	return c, nil
+}
+
+func (r *OmniRabbitMQSource) toConfigRabbitMQPoll() shared.ConfigPoll {
+	pollSize, pollTimeout := r.getPollFields()
+	ckp := shared.ConfigPoll{
+		BatchSize: pollSize,
+		Timeout:   int64(pollTimeout),
+	}
+	return ckp
 }
 
 func (r *OmniRabbitMQSource) getBatchSize() *OmniBatchSize {

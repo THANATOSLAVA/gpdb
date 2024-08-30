@@ -79,4 +79,12 @@ var _ = Describe("config test v2", func() {
 		Expect(config.Alert.Workdir).To(Equal("/home/gpadmin/"))
 	})
 
+	It("poll options", func() {
+		data := readConfig("config_test_rabbitmq_v2_with_poll_options.yml")
+		config, err := ParseConfig(data)
+		Expect(err).To(BeNil())
+		Expect(config.Poll.Timeout).To(Equal(int64(101)))
+		Expect(config.Poll.BatchSize).To(Equal(51))
+	})
+
 })

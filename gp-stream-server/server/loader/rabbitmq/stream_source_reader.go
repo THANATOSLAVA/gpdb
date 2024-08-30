@@ -37,25 +37,11 @@ func (reader *StreamSourceReader) Commit() error {
 
 func (reader *StreamSourceReader) Start(ctx context.Context) (err error) {
 	reader.Infof("rabbitmq stream reader start")
-	pool := format.NewFPool()
-	metaBuffer := &bytes.Buffer{}
-
-	// lastReceivedTimestamp is used to detect eof
-	lastReceivedTimestamp := time.Now().UnixMilli()
-
-	messageHandler := func(consumerContext stream.ConsumerContext, d *amqp.Message) {
-		reader.handleMessage(ctx, &lastReceivedTimestamp, pool, metaBuffer, consumerContext, d)
+	ch := make(chan common.Message)
+	if err = reader.startConsumer(ctx, ch); err != nil {
+		return err
 	}
-
-	// just start one consumer, even if multi consumers are started, only one is active because of SAC mechanism
-	// see https://blog.rabbitmq.com/posts/2022/07/rabbitmq-3-11-feature-preview-single-active-consumer-for-streams/
-	if reader.consumer, err = reader.environment.NewConsumer(reader.stream, messageHandler, reader.consumerOptions); err != nil {
-		return
-	}
-	if reader.quitAtEof || reader.quitAtEofAfterTimestamp != infiniteTime {
-		// this goroutine will exit if consumer is closed or eof is detected
-		go reader.detectEOF(&lastReceivedTimestamp, reader.consumer.NotifyClose())
-	}
+	go reader.run(ctx, ch)
 	go func() {
 		<-ctx.Done()
 		reader.downstream.Close()
@@ -63,16 +49,42 @@ func (reader *StreamSourceReader) Start(ctx context.Context) (err error) {
 	return
 }
 
+// startConsumer will start a consumer which will consume messages from stream, format messages, and then send messages to ch
+func (reader *StreamSourceReader) startConsumer(ctx context.Context, ch chan common.Message) error {
+	var (
+		pool       = format.NewFPool()
+		metaBuffer = &bytes.Buffer{}
+		// lastReceivedTimestamp is used to detect eof
+		lastReceivedTimestamp = time.Now().UnixMilli()
+		err                   error
+	)
+	messageHandler := func(consumerContext stream.ConsumerContext, d *amqp.Message) {
+		reader.handleMessage(ctx, &lastReceivedTimestamp, pool, metaBuffer, consumerContext, d, ch)
+	}
+	// just start one consumer, even if multi consumers are started, only one is active because of SAC mechanism
+	// see https://blog.rabbitmq.com/posts/2022/07/rabbitmq-3-11-feature-preview-single-active-consumer-for-streams/
+	if reader.consumer, err = reader.environment.NewConsumer(reader.stream, messageHandler, reader.consumerOptions); err != nil {
+		return err
+	}
+	if reader.quitAtEof || reader.quitAtEofAfterTimestamp != infiniteTime {
+		// this goroutine will exit if consumer is closed or eof is detected
+		go reader.detectEOF(&lastReceivedTimestamp, reader.consumer.NotifyClose())
+	}
+	return nil
+}
+
 // handleMessage handles a received message
 func (reader *StreamSourceReader) handleMessage(ctx context.Context, lastReceivedTimestamp *int64, pool *format.FPool,
-	metaBuffer *bytes.Buffer, consumerContext stream.ConsumerContext, d *amqp.Message) {
-	var err error
+	metaBuffer *bytes.Buffer, consumerContext stream.ConsumerContext, d *amqp.Message, ch chan common.Message) {
+	var (
+		offset = consumerContext.Consumer.GetOffset()
+		err    error
+	)
 	defer func() {
 		if err != nil {
 			reader.setErr(err)
 		}
 	}()
-	offset := consumerContext.Consumer.GetOffset()
 	// update the latest timestamp once we receive a new message
 	atomic.StoreInt64(lastReceivedTimestamp, time.Now().UnixMilli())
 	if reader.useMeta {
@@ -83,23 +95,8 @@ func (reader *StreamSourceReader) handleMessage(ctx context.Context, lastReceive
 
 	data := d.GetData()
 	if reader.transformer != nil {
-		transformContext := &plugin.DefaultTransformerContextImpl{}
-		transformContext.SetLogger(reader)
-		transformContext.SetInput(data)
-		transformContext.SetProperties(reader.transformerProperties)
-		reader.transformer.GetTransformFunc()(transformContext)
-
-		transformStatus := transformContext.GetTransformStatus()
-		if transformStatus == transformer.TransformStatusAccept {
-			data = transformContext.GetOutput()
-		} else if transformStatus == transformer.TransformStatusError {
-			err = transformContext.GetError()
-			reader.Infof("stream source reader stopped because transformer error:%v", err)
-			reader.downstream.Close()
-			return
-		} else {
-			// transformer.TransformStatusReject, just drop the message
-			reader.Debugf("rabbitmq transformer rejects a message from stream:%s", reader.stream)
+		var rejected bool
+		if data, rejected, err = reader.transform(data); err != nil || rejected {
 			return
 		}
 	}
@@ -109,11 +106,39 @@ func (reader *StreamSourceReader) handleMessage(ctx context.Context, lastReceive
 		reader.downstream.Close()
 		return
 	}
-	flowData := common.NewStreamFlowData([]*format.FData{formatData}).WithStream(reader.stream).WithOffset(offset)
-	if r := reader.downstream.Put(ctx, flowData); r < 0 {
-		// if ctx is done, r<0 and then exits
-		reader.downstream.Close()
+
+	select {
+	case ch <- common.Message{
+		Data:   formatData,
+		Offset: offset,
+	}:
+	case <-ctx.Done():
+		return
 	}
+}
+
+func (reader *StreamSourceReader) transform(input []byte) (output []byte, rejected bool, err error) {
+	transformContext := &plugin.DefaultTransformerContextImpl{}
+	transformContext.SetLogger(reader)
+	transformContext.SetInput(input)
+	transformContext.SetProperties(reader.transformerProperties)
+	reader.transformer.GetTransformFunc()(transformContext)
+
+	transformStatus := transformContext.GetTransformStatus()
+	if transformStatus == transformer.TransformStatusAccept {
+		output = transformContext.GetOutput()
+		return
+	}
+	if transformStatus == transformer.TransformStatusError {
+		err = transformContext.GetError()
+		reader.Infof("stream source reader stopped because transformer error: %v", err)
+		reader.downstream.Close()
+		return
+	}
+	// transformer.TransformStatusReject, just drop the message
+	reader.Debugf("rabbitmq transformer rejects a message from stream: %s", reader.stream)
+	rejected = true
+	return
 }
 
 // detectEOF detects the eof
@@ -146,11 +171,45 @@ func (reader *StreamSourceReader) detectEOF(lastReceivedTimestamp *int64, consum
 	}
 }
 
+// run will read messages from ch and send them to reader's downstream
+func (reader *StreamSourceReader) run(ctx context.Context, ch chan common.Message) {
+	var (
+		batchReader = common.NewBatchReader(reader.pollSize, reader.pollTimeout, ch)
+		stream      = reader.stream
+		downstream  = reader.downstream
+
+		beginOffset int64
+		endOffset   int64
+		afterRead   = func(message common.Message) {
+			if beginOffset == -1 {
+				beginOffset = message.Offset
+			}
+			endOffset = message.Offset
+		}
+	)
+	for {
+		beginOffset = -1
+		endOffset = 0
+		data, finished := batchReader.Read(ctx, afterRead)
+		if len(data) > 0 {
+			flowData := common.NewStreamFlowData(data).
+				WithStream(stream).
+				WithBeginOffset(beginOffset).
+				WithEndOffset(endOffset)
+			if r := downstream.Put(ctx, flowData); r < 0 {
+				return
+			}
+		}
+		if finished {
+			return
+		}
+	}
+}
+
 func (reader *StreamSourceReader) Close() {
 	reader.mu.Lock()
 	defer reader.mu.Unlock()
 	if reader.closed {
-		reader.Infof("stream source reader of job has already closed")
 		return
 	}
 	reader.closed = true
@@ -171,7 +230,7 @@ func (reader *StreamSourceReader) AfterSentToDownstream(flowData flow.FlowData) 
 	if !ok {
 		reader.Errorf("can't cast flowData to StreamFlowData")
 	}
-	if data.Offset > reader.currentOffset {
-		reader.currentOffset = data.Offset
+	if data.EndOffset > reader.currentOffset {
+		reader.currentOffset = data.EndOffset
 	}
 }

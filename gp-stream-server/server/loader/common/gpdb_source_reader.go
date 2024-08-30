@@ -100,7 +100,6 @@ func (reader *GPDBSourceReader) Close() {
 	reader.mu.Lock()
 	defer reader.mu.Unlock()
 	if reader.closed {
-		reader.Infof("gpdb source reader of job has already closed")
 		return
 	}
 	reader.Infof("close gpdb source reader")

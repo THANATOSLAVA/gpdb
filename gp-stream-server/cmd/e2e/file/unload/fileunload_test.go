@@ -77,7 +77,6 @@ var _ = Describe("file unload end to end integration tests", func() {
 		})
 
 		It("query to csv", func() {
-			var output testutil.CliOutput
 			caseName := "end2end_file_unload_single_query_to_single_csv"
 			defer canl()
 			_ = prepareRows(5)
@@ -86,10 +85,7 @@ var _ = Describe("file unload end to end integration tests", func() {
 			flag = testutil.WithQeof(flag)
 			_, err := loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			output, err = loader.Wait(ctx)
-			for _, l := range output {
-				fmt.Println(l)
-			}
+			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 
 			same, err := testutil.SameFileIgnoreLineOrder(testutil.GetTestDataPath(caseName+".csv"), "/tmp/"+caseName+".csv", testutil.CsvLineEqual)
@@ -110,7 +106,6 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			err = f.Close()
 			Expect(err).To(BeNil())
 
-			var output testutil.CliOutput
 			caseName := "end2end_file_unload_single_query_to_single_csv_alert"
 			defer canl()
 			_ = prepareRows(5)
@@ -119,10 +114,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			flag = testutil.WithQeof(flag)
 			_, err = loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			output, err = loader.Wait(ctx)
-			for _, l := range output {
-				fmt.Println(l)
-			}
+			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 
 			same, err := testutil.SameFileIgnoreLineOrder(testutil.GetTestDataPath(caseName+".csv"), "/tmp/"+caseName+".csv", testutil.CsvLineEqual)
@@ -146,7 +138,6 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 		})
 
 		It("query to csv, custom delimiter", func() {
-			var output testutil.CliOutput
 			caseName := "end2end_file_unload_single_query_to_single_csv_custom_delimiter"
 			defer canl()
 			_ = prepareRows(5)
@@ -155,10 +146,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			flag = testutil.WithQeof(flag)
 			_, err := loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			output, err = loader.Wait(ctx)
-			for _, l := range output {
-				fmt.Println(l)
-			}
+			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 
 			same, err := testutil.SameFileIgnoreLineOrder(testutil.GetTestDataPath(caseName+".csv"), "/tmp/"+caseName+".csv", testutil.CsvLineEqual)
@@ -168,7 +156,6 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 		})
 
 		It("query to csv, no header", func() {
-			var output testutil.CliOutput
 			caseName := "end2end_file_unload_single_query_to_single_csv_no_header"
 			defer canl()
 			_ = prepareRows(5)
@@ -177,10 +164,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			flag = testutil.WithQeof(flag)
 			_, err := loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			output, err = loader.Wait(ctx)
-			for _, l := range output {
-				fmt.Println(l)
-			}
+			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 
 			same, err := testutil.SameFileIgnoreLineOrder(testutil.GetTestDataPath(caseName+".csv"), "/tmp/"+caseName+".csv", testutil.CsvLineEqual)
@@ -190,7 +174,6 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 		})
 
 		It("query to csv, with null", func() {
-			var output testutil.CliOutput
 			caseName := "end2end_file_unload_single_query_to_single_csv_with_null"
 			defer canl()
 
@@ -200,10 +183,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			flag = testutil.WithQeof(flag)
 			_, err := loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			output, err = loader.Wait(ctx)
-			for _, l := range output {
-				fmt.Println(l)
-			}
+			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 
 			same, err := testutil.SameFileIgnoreLineOrder(testutil.GetTestDataPath(caseName+".csv"), "/tmp/"+caseName+".csv", testutil.CsvLineEqual)
@@ -213,7 +193,6 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 		})
 
 		It("query to json", func() {
-			var output testutil.CliOutput
 			caseName := "end2end_file_unload_single_query_to_single_json"
 			defer canl()
 			defer os.Remove("/tmp/" + caseName + ".json")
@@ -223,10 +202,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			flag = testutil.WithQeof(flag)
 			_, err := loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			output, err = loader.Wait(ctx)
-			for _, l := range output {
-				fmt.Println(l)
-			}
+			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 
 			same, err := testutil.SameFileIgnoreLineOrder(testutil.GetTestDataPath(caseName+".json"), "/tmp/"+caseName+".json", testutil.JsonLineEqual)
@@ -235,7 +211,6 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 		})
 
 		It("table to csv ", func() {
-			var output testutil.CliOutput
 			caseName := "end2end_file_unload_single_table_to_single_csv"
 			defer canl()
 			_ = prepareRows(5)
@@ -244,10 +219,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			flag = testutil.WithQeof(flag)
 			_, err := loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			output, err = loader.Wait(ctx)
-			for _, l := range output {
-				fmt.Println(l)
-			}
+			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 
 			same, err := testutil.SameFileIgnoreLineOrder(testutil.GetTestDataPath(caseName+".csv"), "/tmp/"+caseName+".csv", testutil.CsvLineEqual)
@@ -257,7 +229,6 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 		})
 
 		It("table to csv with column alias", func() {
-			var output testutil.CliOutput
 			caseName := "end2end_file_unload_single_table_alias_to_single_csv"
 			defer canl()
 			_ = prepareRows(5)
@@ -266,10 +237,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			flag = testutil.WithQeof(flag)
 			_, err := loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			output, err = loader.Wait(ctx)
-			for _, l := range output {
-				fmt.Println(l)
-			}
+			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 
 			same, err := testutil.SameFileIgnoreLineOrder(testutil.GetTestDataPath(caseName+".csv"), "/tmp/"+caseName+".csv", testutil.CsvLineEqual)
@@ -279,7 +247,6 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 		})
 
 		It("table to json", func() {
-			var output testutil.CliOutput
 			caseName := "end2end_file_unload_single_table_to_single_json"
 			defer canl()
 			defer os.Remove("/tmp/" + caseName + ".json")
@@ -289,10 +256,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			flag = testutil.WithQeof(flag)
 			_, err := loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			output, err = loader.Wait(ctx)
-			for _, l := range output {
-				fmt.Println(l)
-			}
+			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 
 			same, err := testutil.SameFileIgnoreLineOrder(testutil.GetTestDataPath(caseName+".json"), "/tmp/"+caseName+".json", testutil.JsonLineEqual)
@@ -301,7 +265,6 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 		})
 
 		It("table and queries to multi targets", func() {
-			var output testutil.CliOutput
 			caseName := "end2end_file_unload_tables_and_queries_to_multi_target"
 			defer canl()
 			_ = prepareRows(5)
@@ -310,10 +273,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			flag = testutil.WithQeof(flag)
 			_, err := loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			output, err = loader.Wait(ctx)
-			for _, l := range output {
-				fmt.Println(l)
-			}
+			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 
 			same, err := testutil.SameFileIgnoreLineOrder(testutil.GetTestDataPath(caseName+".csv"), "/tmp/"+caseName+".csv", testutil.CsvLineEqual)
@@ -328,7 +288,6 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 		})
 
 		It("table with huge records", func() {
-			var output testutil.CliOutput
 			caseName := "end2end_file_unload_huge_table_records"
 			defer canl()
 
@@ -339,10 +298,7 @@ echo $GPSSJOB_NAME becomes $GPSSJOB_STATUS because $GPSSJOB_DETAIL  >> /home/gpa
 			flag = testutil.WithQeof(flag)
 			_, err := loader.Load(ctx, flag)
 			Expect(err).To(BeNil())
-			output, err = loader.Wait(ctx)
-			for _, l := range output {
-				fmt.Println(l)
-			}
+			_, err = loader.Wait(ctx)
 			Expect(err).To(BeNil())
 
 			generatedRows, err := countFileLines("/tmp/" + caseName + ".csv")

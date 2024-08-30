@@ -55,7 +55,7 @@ var (
 func OmniParseToSubmitRequest(filename string, properties map[string]string) (request *api.SubmitJobRequest, err error) {
 	defer func() { err = util.ErrWrapf(err, "OmniParseToSubmitRequest failed") }()
 	configContent, err := ProcessPropertyAndGetContent(filename, properties)
-	if nil != err {
+	if err != nil {
 		return
 	}
 	request = &api.SubmitJobRequest{
@@ -68,7 +68,7 @@ func OmniParseToSubmitRequest(filename string, properties map[string]string) (re
 func OmniParseToDryRunRequest(filename string, properties map[string]string) (request *api.DryrunRequest, err error) {
 	defer func() { err = util.ErrWrapf(err, "OmniParseToDryRunRequest failed") }()
 	configContent, err := ProcessPropertyAndGetContent(filename, properties)
-	if nil != err {
+	if err != nil {
 		return
 	}
 	request = &api.DryrunRequest{
@@ -81,10 +81,10 @@ func OmniParseToDryRunRequest(filename string, properties map[string]string) (re
 func ProcessPropertyAndGetContent(configFile string, propertyAndValue map[string]string) (data []byte, err error) {
 	defer func() { err = util.ErrWrapf(err, "parse config file failed: %v", configFile) }()
 	content, err := os.ReadFile(configFile)
-	if nil != err {
+	if err != nil {
 		return
 	}
-	if nil == propertyAndValue {
+	if propertyAndValue == nil {
 		return content, nil
 	}
 	pmap := newPropertyMap(propertyAndValue)
@@ -181,14 +181,13 @@ func (pm *propertyMap) isReplaceAll() (ok bool, firstMissingKey string) {
 func OmniParseToJobConfig(fileContent []byte) (jc *jobconfig.JobConfig, err error) {
 	defer func() { err = util.ErrWrapf(err, "OmniParseToJobConfig failed") }()
 	v3, err := parseContentByV3(fileContent)
-	if nil != err {
+	if err != nil {
 		return
 	}
 	if !v3.MatchStyle() {
 		return parseContentByConfigV1AndV2(fileContent)
 	}
-	err = v3.check()
-	if nil != err {
+	if err = v3.check(); err != nil {
 		return
 	}
 	jc, err = v3.toJobConfig()
@@ -198,8 +197,7 @@ func OmniParseToJobConfig(fileContent []byte) (jc *jobconfig.JobConfig, err erro
 // OmniParseToV3 parses config file to v3
 func OmniParseToV3(fileContent []byte) (v3 *V3, err error) {
 	defer func() { err = util.ErrWrapf(err, "OmniParseToJobConfig failed") }()
-	v3, err = parseContentByV3(fileContent)
-	if nil != err {
+	if v3, err = parseContentByV3(fileContent); err != nil {
 		return
 	}
 	if v3.MatchStyle() {
@@ -207,7 +205,7 @@ func OmniParseToV3(fileContent []byte) (v3 *V3, err error) {
 		return
 	}
 	jc, err := parseContentByConfigV1AndV2(fileContent)
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	v3, err = JobConfigToV3(jc)
@@ -218,18 +216,17 @@ func OmniParseToV3(fileContent []byte) (v3 *V3, err error) {
 func OmniParseFileToJobConfig(filename string, properties map[string]string) (jc *jobconfig.JobConfig, err error) {
 	defer func() { err = util.ErrWrapf(err, "OmniParseFileToJobConfig failed") }()
 	configContent, err := ProcessPropertyAndGetContent(filename, properties)
-	if nil != err {
+	if err != nil {
 		return
 	}
 	v3, err := parseContentByV3(configContent)
-	if nil != err {
+	if err != nil {
 		return
 	}
 	if !v3.MatchStyle() {
 		return parseContentByConfigV1AndV2(configContent)
 	}
-	err = v3.check()
-	if nil != err {
+	if err = v3.check(); err != nil {
 		return
 	}
 	jc, err = v3.toJobConfig()
@@ -255,8 +252,7 @@ func parseContentByV3(fileContent []byte) (v3 *V3, err error) {
 	v3 = &V3{}
 	v := viper.NewWithOptions(viper.KeyDelimiter("::"))
 	v.SetConfigType(fileTypeYaml)
-	err = v.ReadConfig(bytes.NewBuffer(fileContent))
-	if err != nil {
+	if err = v.ReadConfig(bytes.NewBuffer(fileContent)); err != nil {
 		return
 	}
 	v3.yamlContent = fileContent
@@ -451,42 +447,41 @@ func (b *V3) toForeignSourceKafkaConfig() (conf *kafkaconfig.ForeignSourceJobCon
 	}
 
 	source, err := s.Kafka.toConfigKafkaSource()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	input, err := b.toKafkaInput()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	output, err := b.toGreenplumOutput()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	outputs, err := b.toGreenplumOutputs()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	commit, err := s.Kafka.toConfigKafkaCommit()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	metadata, err := b.toMetadata()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	task, err := s.Kafka.toConfigTask()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	schedule, err := b.toSchedule()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	alert, err := b.toAlert()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
-
 	conf = &kafkaconfig.ForeignSourceJobConfig{
 		DBConnection: b.toGreenplumConnection(),
 		Source:       source,
@@ -515,31 +510,31 @@ func (b *V3) toForeignSourceFileConfig() (conf *fileconfig.ForeignSourceJobConfi
 	}
 
 	source, err := s.File.toConfigFileSource()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	input, err := b.toFileInput()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	output, err := b.toGreenplumOutputNoEmpty() // for file jobs, we must fill the output field
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	metadata, err := b.toMetadata()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	schedule, err := b.toSchedule()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	alert, err := b.toAlert()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	task, err := s.File.toConfigTask()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	conf = &fileconfig.ForeignSourceJobConfig{
@@ -564,31 +559,31 @@ func (b *V3) toForeignSourceS3Config() (conf *s3config.Config, err error) {
 		return nil, nil
 	}
 	source, err := s.S3.toConfigS3Source()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	input, err := b.toS3Input()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	output, err := b.toGreenplumOutputNoEmpty() // for file jobs, we must fill the output field
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	metadata, err := b.toMetadata()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	schedule, err := b.toSchedule()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	alert, err := b.toAlert()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	task, err := s.S3.toConfigS3Task()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	conf = &s3config.Config{
@@ -614,39 +609,39 @@ func (b *V3) toForeignSourceRabbitMQConfig() (conf *rabbitmqconfig.ForeignSource
 		return nil, nil
 	}
 	source, err := s.RabbitMQ.toConfigRabbitMQSource()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	input, err := b.toRabbitMQInput()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	output, err := b.toGreenplumOutput()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	outputs, err := b.toGreenplumOutputs()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	commit, err := s.RabbitMQ.toConfigRabbitMQCommit()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	metadata, err := b.toMetadata()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	task, err := s.RabbitMQ.toConfigTask()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	schedule, err := b.toSchedule()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	alert, err := b.toAlert()
-	if nil != err {
+	if err != nil {
 		return nil, err
 	}
 	conf = &rabbitmqconfig.ForeignSourceJobConfig{
@@ -657,6 +652,7 @@ func (b *V3) toForeignSourceRabbitMQConfig() (conf *rabbitmqconfig.ForeignSource
 		Outputs:      outputs,
 		Commit:       commit,
 		Metadata:     metadata,
+		Poll:         s.RabbitMQ.toConfigRabbitMQPoll(),
 		Task:         task,
 		Properties:   s.RabbitMQ.Properties,
 		Schedule:     schedule,
@@ -847,7 +843,7 @@ func (b *V3) toS3Input() (s3config.ConfigInput, error) {
 	input := &s3config.ConfigInput{}
 	var err error
 	errLimit, err := gpdb.toErrorLimit()
-	if nil != err {
+	if err != nil {
 		return *input, err
 	}
 	s := b.GetEffectiveSource().S3
@@ -864,7 +860,7 @@ func (b *V3) toFileInput() (fileconfig.ConfigInput, error) {
 	input := &fileconfig.ConfigInput{}
 	var err error
 	errLimit, err := gpdb.toErrorLimit()
-	if nil != err {
+	if err != nil {
 		return *input, err
 	}
 	s := b.GetEffectiveSource().File
@@ -894,7 +890,7 @@ func (b *V3) toKafkaInput() (kafkaconfig.ConfigInput, error) {
 	input := &kafkaconfig.ConfigInput{}
 	var err error
 	errLimit, err := gpdb.toErrorLimit()
-	if nil != err {
+	if err != nil {
 		return *input, err
 	}
 	s := b.GetEffectiveSource().Kafka
@@ -950,14 +946,14 @@ func (b *V3) toRabbitMQInput() (rabbitmqconfig.ConfigInput, error) {
 }
 
 func (b *V3) getOptionSchedule() (schedule *OmniSchedule) {
-	if option := b.JobOption; nil != option {
+	if option := b.JobOption; option != nil {
 		schedule = option.Schedule
 	}
 	return
 }
 
 func (b *V3) getOptionAlert() (alert *OmniAlert) {
-	if option := b.JobOption; nil != option {
+	if option := b.JobOption; option != nil {
 		alert = option.Alert
 	}
 	return
@@ -1039,18 +1035,16 @@ type OmniSchedule struct {
 // OmniParseToS3 parse yaml content to s3config
 func OmniParseToS3(content []byte) (conf *s3config.Config, ok bool) {
 	b, err := parseContentByV3(content)
-	if nil != err {
+	if err != nil {
 		return
 	}
-	err = b.check()
-	if nil != err {
+	if err = b.check(); err != nil {
 		return
 	}
 	if !b.MatchStyle() || !b.Sources[0].isS3() {
 		return
 	}
-	conf, err = b.toForeignSourceS3Config()
-	if err != nil {
+	if conf, err = b.toForeignSourceS3Config(); err != nil {
 		return
 	}
 	ok = true
@@ -1060,18 +1054,16 @@ func OmniParseToS3(content []byte) (conf *s3config.Config, ok bool) {
 // OmniParseToFile parse yaml content to fileconfig
 func OmniParseToFile(content []byte) (conf *fileconfig.ForeignSourceJobConfig, err error) {
 	b, err := parseContentByV3(content)
-	if nil != err {
+	if err != nil {
 		return
 	}
-	err = b.check()
-	if nil != err {
+	if err = b.check(); err != nil {
 		return
 	}
 	if !b.MatchStyle() || !b.Sources[0].isFile() {
 		return
 	}
-	conf, err = b.toForeignSourceFileConfig()
-	if err != nil {
+	if conf, err = b.toForeignSourceFileConfig(); err != nil {
 		return
 	}
 	return

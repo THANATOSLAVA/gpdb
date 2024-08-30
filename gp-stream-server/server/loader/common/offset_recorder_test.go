@@ -14,28 +14,28 @@ var _ = Describe("offset recorder test", func() {
 		Expect(len(begin)).To(Equal(0))
 		Expect(len(end)).To(Equal(0))
 
-		streamFlowData := &common.StreamFlowData{Stream: "s1", Offset: 10}
+		streamFlowData := &common.StreamFlowData{Stream: "s1", BeginOffset: 0, EndOffset: 10}
 		offsetRecorder.AfterSentToDownstream(streamFlowData)
 		begin, end = offsetRecorder.GetOffsets()
 		Expect(len(begin)).To(Equal(1))
 		Expect(len(end)).To(Equal(1))
-		Expect(begin["s1"]).To(Equal(int64(10)))
+		Expect(begin["s1"]).To(Equal(int64(0)))
 		Expect(end["s1"]).To(Equal(int64(10)))
 
-		streamFlowData = &common.StreamFlowData{Stream: "s1", Offset: 15}
+		streamFlowData = &common.StreamFlowData{Stream: "s1", BeginOffset: 11, EndOffset: 15}
 		offsetRecorder.AfterSentToDownstream(streamFlowData)
 		begin, end = offsetRecorder.GetOffsets()
 		Expect(len(begin)).To(Equal(1))
 		Expect(len(end)).To(Equal(1))
-		Expect(begin["s1"]).To(Equal(int64(10)))
+		Expect(begin["s1"]).To(Equal(int64(0)))
 		Expect(end["s1"]).To(Equal(int64(15)))
 
-		streamFlowData = &common.StreamFlowData{Stream: "s2", Offset: 25}
+		streamFlowData = &common.StreamFlowData{Stream: "s2", BeginOffset: 25, EndOffset: 25}
 		offsetRecorder.AfterSentToDownstream(streamFlowData)
 		begin, end = offsetRecorder.GetOffsets()
 		Expect(len(begin)).To(Equal(2))
 		Expect(len(end)).To(Equal(2))
-		Expect(begin["s1"]).To(Equal(int64(10)))
+		Expect(begin["s1"]).To(Equal(int64(0)))
 		Expect(end["s1"]).To(Equal(int64(15)))
 		Expect(begin["s2"]).To(Equal(int64(25)))
 		Expect(end["s2"]).To(Equal(int64(25)))

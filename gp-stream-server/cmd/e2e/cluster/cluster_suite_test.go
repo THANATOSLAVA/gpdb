@@ -132,8 +132,7 @@ func (instance *ClusterInstance) Start() (err error) {
 		return err
 	}
 	go func() {
-		for o := range output {
-			log.Printf("[instance-%d] %s", instance.id, o)
+		for range output {
 		}
 	}()
 	instance.cmd = cmd

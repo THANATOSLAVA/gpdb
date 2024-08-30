@@ -23,13 +23,12 @@ type ThrottleMetric struct {
 }
 
 func (m *ThrottleMetric) Reset() {
-	m.readerLatencySum = 0
-	m.readerPacketSizeSum = 0
-	m.readerPacketCount = 0
-	m.throttleLatencySum = 0
-	m.throttleLatencyCount = 0
-	m.queueSizeSum = 0
-	m.queueSizeCount = 0
+	atomic.StoreUint64(&(m.readerLatencySum), 0)
+	atomic.StoreUint64(&(m.readerPacketSizeSum), 0)
+	atomic.StoreUint64(&(m.readerPacketCount), 0)
+	atomic.StoreUint64(&(m.throttleLatencySum), 0)
+	atomic.StoreUint64(&(m.throttleLatencyCount), 0)
+	atomic.StoreUint64(&(m.queueSizeSum), 0)
 }
 
 func (m *ThrottleMetric) AddReaderLatency(fd FlowData) {
@@ -63,15 +62,15 @@ func (m *ThrottleMetric) String() string {
 		throttleLatencyAvg float64
 		queueSizeAvg       uint64
 	)
-	if c := m.readerPacketCount; c != 0 {
-		readerLatencyAvg = float64(m.readerLatencySum) / float64(c)
-		packetSizeAvg = float64(m.readerPacketSizeSum) / float64(c)
+	if c := atomic.LoadUint64(&(m.readerPacketCount)); c != 0 {
+		readerLatencyAvg = float64(atomic.LoadUint64(&(m.readerLatencySum))) / float64(c)
+		packetSizeAvg = float64(atomic.LoadUint64(&(m.readerPacketSizeSum))) / float64(c)
 	}
-	if c := m.throttleLatencyCount; c != 0 {
-		throttleLatencyAvg = float64(m.throttleLatencySum) / float64(c)
+	if c := atomic.LoadUint64(&(m.throttleLatencyCount)); c != 0 {
+		throttleLatencyAvg = float64(atomic.LoadUint64(&(m.throttleLatencySum))) / float64(c)
 	}
-	if c := m.queueSizeCount; c != 0 {
-		queueSizeAvg = m.queueSizeSum / c
+	if c := atomic.LoadUint64(&(m.queueSizeCount)); c != 0 {
+		queueSizeAvg = atomic.LoadUint64(&(m.queueSizeSum)) / c
 	}
 	return fmt.Sprintf("reader(%.3fms, packet: %s) -> throttle(%.3fms, queue: %d/%d)",
 		readerLatencyAvg, util.ByteFormat(packetSizeAvg), throttleLatencyAvg, queueSizeAvg, m.queueCapacity)

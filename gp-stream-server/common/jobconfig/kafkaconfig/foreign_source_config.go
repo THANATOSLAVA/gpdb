@@ -20,10 +20,7 @@ const (
 	HistoryTablePrefix           = "gpkafka"
 	DeprecatedHistoryTablePrefix = "deprecate"
 	CommonDelimiter              = "_"
-	DefaultLocalPort             = 8080
 	defaultIntervalMS            = 5000
-	DefaultPollBatchSizeSeed     = 200
-	DefaultPollTimeoutMsSeed     = 200
 )
 
 const (
@@ -52,31 +49,6 @@ var (
 
 type ConfigVersion struct {
 	Version *string `yaml:"VERSION" default:"1"`
-}
-
-// ConfigPoll replace yaml parsing
-type ConfigPoll struct {
-	Timeout   int64 `yaml:"TIMEOUT,omitempty" default:"200"`
-	BatchSize int   `yaml:"BATCHSIZE,omitempty" default:"200"`
-}
-
-// BatchSize = min(BatchSize, maxRow)
-// Timeout = min(Timeout, interval)
-func (cp *ConfigPoll) reset(maxCount int64, intervalMs int64) {
-	cp.setBatchSize(int(maxCount))
-	cp.setTimeout(intervalMs)
-}
-
-func (cp *ConfigPoll) setBatchSize(maxCount int) {
-	if 0 < maxCount && maxCount < cp.BatchSize {
-		cp.BatchSize = maxCount
-	}
-}
-
-func (cp *ConfigPoll) setTimeout(intervalMs int64) {
-	if 0 < intervalMs && intervalMs < cp.Timeout {
-		cp.Timeout = intervalMs
-	}
 }
 
 type ConfigKafkaCommit struct {
@@ -184,7 +156,7 @@ type ForeignSourceJobConfig struct {
 	Outputs      []*shared.ConfigGreenplumOutput
 	Commit       ConfigKafkaCommit
 	Metadata     shared.ConfigMetadata
-	Poll         ConfigPoll
+	Poll         shared.ConfigPoll
 	Task         ConfigTask
 	Properties   map[string]string
 	Schedule     shared.ConfigSchedule
@@ -618,7 +590,7 @@ func (c *ForeignSourceJobConfig) Validate() error {
 	}
 
 	cp := &c.Poll
-	cp.reset(c.Commit.MaxRow, c.Commit.Interval)
+	cp.Reset(c.Commit.MaxRow, c.Commit.Interval)
 
 	if c.Input.Transformer != nil {
 		if c.Input.Transformer.Path == "" {

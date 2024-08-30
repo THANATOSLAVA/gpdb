@@ -91,8 +91,7 @@ var _ = BeforeSuite(func() {
 	var output <-chan string
 	gpssCommand, output, err = testutil.StartDefaultGpssServer(suiteContext, testutil.EmptyFlag())
 	go func() {
-		for s := range output {
-			fmt.Println(s)
+		for range output {
 		}
 	}()
 	Expect(err).NotTo(HaveOccurred())

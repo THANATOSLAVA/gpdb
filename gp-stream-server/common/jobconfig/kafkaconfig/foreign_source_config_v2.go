@@ -33,7 +33,7 @@ type KafkaV2 struct {
 	OutPuts    []*shared.ConfigGreenplumOutput `yaml:"OUTPUTS,omitempty" default:"EMPTY"`
 	Commit     ConfigKafkaCommit               `yaml:"COMMIT,omitempty"`
 	Metadata   shared.ConfigMetadata           `yaml:"METADATA,omitempty"`
-	Poll       ConfigPoll                      `yaml:"POLL,omitempty"`
+	Poll       shared.ConfigPoll               `yaml:"POLL,omitempty"`
 	Task       ConfigTask                      `yaml:"TASK,omitempty"`
 	Properties map[string]string               `yaml:"PROPERTIES,omitempty" default:"EMPTY"`
 }

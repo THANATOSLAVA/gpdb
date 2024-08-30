@@ -24,7 +24,7 @@ type OmniSource struct {
 	sourceType int                 // internal use
 }
 
-// check the fields and sets the default value if nessary.
+// check the fields and sets the default value if necessary.
 func (s *OmniSource) check() (err error) {
 	defer func() { err = util.ErrWrap(err, "OmniSource check failed") }()
 	var sourceType int

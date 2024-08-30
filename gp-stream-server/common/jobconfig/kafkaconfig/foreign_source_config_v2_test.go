@@ -34,7 +34,7 @@ var _ = Describe("config test v2", func() {
 		Expect(config.Output.Schema).To(Equal("public"))
 		Expect(len(config.Output.Mapping)).To(Equal(0))
 		Expect(config.Metadata.Schema).To(Equal("public"))
-		Expect(config.Poll.BatchSize).To(Equal(DefaultPollBatchSizeSeed))
+		Expect(config.Poll.BatchSize).To(Equal(shared.DefaultPollBatchSizeSeed))
 		Expect(config.Poll.Timeout).To(Equal(int64(200))) //DefaultLocalPort is 1000, is more than 200
 		//check batch task
 		Expect(config.Task.BatchSQL).To(Equal(""))
