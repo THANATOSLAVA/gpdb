@@ -3,6 +3,7 @@ package common
 import (
 	"crypto/tls"
 	"errors"
+	"os"
 	"path"
 	"testing"
 	"time"
@@ -14,7 +15,10 @@ import (
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
 )
 
+var T *testing.T
+
 func TestCommon(t *testing.T) {
+	T = t
 	RegisterFailHandler(Fail)
 	RunSpecs(t, "Common Suite")
 }
@@ -185,6 +189,26 @@ var _ = Describe("Gpss config test", func() {
 			jsConfig := config.GetJobFileStoreConfig()
 			Expect(jsConfig).ToNot(BeNil())
 			Expect(jsConfig.Directory).To(Equal("/test/path"))
+		})
+
+		It("Test external Port", func() {
+			config := Config{}
+			config.Gpfdist.SetExternlPort(4321)
+			port := config.Gpfdist.GetExternlPort()
+			Expect(int(port)).To(Equal(4321))
+
+			config.Gpfdist.Host = "localhost"
+			config.Gpfdist.Port = 1234
+
+			os.Setenv("KUBERNETES_SERVICE_HOST", "localhost")
+			os.Setenv("KUBERNETES_SERVICE_PORT", "1234")
+
+			addr := config.GpfdistAddress()
+			Expect(addr).To(Equal("localhost:4321"))
+			os.Unsetenv("KUBERNETES_SERVICE_HOST")
+			os.Unsetenv("KUBERNETES_SERVICE_PORT")
+			addr = config.GpfdistAddress()
+			Expect(addr).To(Equal("localhost:1234"))
 		})
 
 		It("GetJobFileStoreConfig returns nil if the configs are omitted", func() {

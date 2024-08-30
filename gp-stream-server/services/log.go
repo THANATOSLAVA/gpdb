@@ -101,7 +101,7 @@ func (cl *RotatableLogger) CloseLogger() {
 		return
 	}
 	// close the file descriptor
-	if file, ok := cl.Logger.Out.(*os.File); ok {
+	if file, ok := cl.Logger.Out.(*os.File); ok && file != os.Stdout {
 		if err := file.Close(); err != nil {
 			gpss.Glogger.Errorf("error close log file:%s, err:%v", file.Name(), err)
 		}
@@ -156,7 +156,7 @@ func (cl *RotatableLogger) Rotate(options RotateOptions) {
 			}
 			if shouldRotate {
 				oldFd := cl.Logger.Out
-				fd, created := createLogFile(cl.name, cl.dir, cl.dateSuffixFormat)
+				fd, created := CreateLogFile(cl.name, cl.dir, cl.dateSuffixFormat)
 				cl.mu.Lock()
 				cl.SetOutput(fd)
 				cl.mu.Unlock()
@@ -387,7 +387,8 @@ func NewLogger(option *LoggerOption) (_ gpss.Logger, err error) {
 		header = LogHeader
 	}
 
-	fd, created := createLogFile(option.ProgramName, option.Dir, datetimeSuffix)
+	// If gpss is running in kubernetes, output the logs into stdout.
+	fd, created := CreateLogFile(option.ProgramName, option.Dir, datetimeSuffix)
 	logger := &RotatableLogger{
 		Logger:           logrus.New(),
 		dir:              option.Dir,
@@ -400,7 +401,8 @@ func NewLogger(option *LoggerOption) (_ gpss.Logger, err error) {
 	logger.SetFormatter(newCSVFormatter(false, true, option.IncludeFields))
 
 	// if gpss is running in daemon, don't enable frontend logs
-	if !gpss.RunAsDaemon() {
+	// if gpss is running in kubernetes, don't enable froutend logs anyway.
+	if !gpss.RunAsDaemon() && !util.InsideKubernetesCluster() {
 		frontHook := newFrontEndHook(fLevel)
 		if !option.EnableFrontendCSVLog {
 			frontHook.SetFormatter(&prettyFormatter{
@@ -426,7 +428,7 @@ func NewProgressLogger(option *LoggerOption) (_ gpss.Logger, err error) {
 	defer func() { err = util.ErrWrap(err, "NewProgressLogger failed") }()
 
 	datetimeSuffix := gpss.DateFormat
-	fd, created := createLogFile(option.ProgramName, option.Dir, datetimeSuffix)
+	fd, created := CreateLogFile(option.ProgramName, option.Dir, datetimeSuffix)
 	if created {
 		if _, err = fd.Write(ProgressLogHeader); err != nil {
 			return nil, err
@@ -457,7 +459,7 @@ func NewJobLogger(option *LoggerOption) (_ gpss.Logger, err error) {
 		return
 	}
 	datetimeSuffix := gpss.DateTimeStampForLogger
-	fd, created := createLogFile(option.ProgramName, option.Dir, datetimeSuffix)
+	fd, created := CreateLogFile(option.ProgramName, option.Dir, datetimeSuffix)
 	if created {
 		if _, err = fd.Write(LogHeaderWithJobId); err != nil {
 			return nil, err
@@ -506,16 +508,20 @@ func closeLoggerOutput(out io.Writer) {
 	if nil == out {
 		return
 	}
-	if fd, ok := out.(*os.File); ok {
+	if fd, ok := out.(*os.File); ok && fd != os.Stdout {
 		fd.Close()
 	}
 }
 
-// createLogFile creates the log file with name: <ProgramName>_<dateSuffix>.log
+// CreateLogFile creates the log file with name: <ProgramName>_<dateSuffix>.log
 // if dateSuffixFormat equals to:
 //  1. gpss.DateFormat -> <ProgramName>_20230412.log
 //  2. gpss.DateTimeStampForLogger -> <ProgramName>_23-04-17_162400.942.log
-func createLogFile(programName string, dir string, dateSuffixFormat string) (fd *os.File, created bool) {
+func CreateLogFile(programName string, dir string, dateSuffixFormat string) (fd *os.File, created bool) {
+	if util.InsideKubernetesCluster() {
+		return os.Stdout, true
+	}
+
 	fullPath := createDirAndGetPath(programName, dir, dateSuffixFormat)
 	if _, err := os.Stat(fullPath); os.IsNotExist(err) {
 		created = true

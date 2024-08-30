@@ -16,6 +16,7 @@ import (
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/utils/util"
 	"google.golang.org/grpc/keepalive"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 // error messages
@@ -24,6 +25,7 @@ const (
 	DefaultGpssPort            = int32(5000)
 	DefaultClusterInternalPort = int32(5001)
 	DefaultGpfdistBindAddress  = "0.0.0.0"
+	DefaultGpssHostOnK8s       = "0.0.0.0"
 	DefaultGpfdistPort         = int32(8080)
 	DefaultReuseTable          = true
 	SplitLogOptionStartTime    = "StartTime"
@@ -129,11 +131,12 @@ type ListenConfig struct {
 
 // GpfdistConfig includes gpfdist server listening address and encryption config
 type GpfdistConfig struct {
-	Host        string
-	Port        int32
-	ReuseTables bool
-	Certificate *SSLConfig
-	BindAddress string
+	Host         string
+	Port         int32
+	externalPort int32 // For gpss on Kubernetes.
+	ReuseTables  bool
+	Certificate  *SSLConfig
+	BindAddress  string
 }
 
 // JobFileStoreConfig represents the job file store config.
@@ -258,6 +261,9 @@ func (c *Config) GrpcAddress() string {
 
 // GpfdistAddress returns gpfdist's listen address
 func (c *Config) GpfdistAddress() string {
+	if util.InsideKubernetesCluster() {
+		return fmt.Sprintf("%s:%v", c.Gpfdist.Host, c.Gpfdist.GetExternlPort())
+	}
 	return fmt.Sprintf("%s:%v", c.Gpfdist.Host, c.Gpfdist.Port)
 }
 
@@ -398,7 +404,11 @@ func (c *Config) Standardize() error {
 		host string
 		err  error
 	)
-	if c.Gpfdist.Host == "" {
+	if util.InsideKubernetesCluster() {
+		if err = setNetworkOnK8s(c); err != nil {
+			return err
+		}
+	} else if c.Gpfdist.Host == "" {
 		if host, err = getFQDN(); err != nil {
 			return err
 		}
@@ -416,6 +426,26 @@ func (c *Config) Standardize() error {
 		fmt.Printf("[WARN] can't reuse tables when cluster mode is enabled, the config will be ignored\n")
 		c.Gpfdist.ReuseTables = false
 	}
+	return nil
+}
+
+func setNetworkOnK8s(c *Config) error {
+	var (
+		k8sClient client.Client
+		err       error
+		host      string
+		port      int32
+	)
+	if k8sClient, err = BuildK8sClient(); err != nil {
+		return err
+	}
+	if host, port, err = GetExternalEndpoint(k8sClient, 300); err != nil {
+		return err
+	}
+	c.Gpfdist.Host = host
+	c.Gpfdist.SetExternlPort(port)
+	c.ListenAddress.Host = DefaultGpssHostOnK8s
+
 	return nil
 }
 
@@ -649,4 +679,12 @@ func (c *Config) GetDatabaseClientSSLConfig() *SSLConfig {
 		return nil
 	}
 	return certificate
+}
+
+func (c *GpfdistConfig) SetExternlPort(port int32) {
+	c.externalPort = port
+}
+
+func (c *GpfdistConfig) GetExternlPort() int32 {
+	return c.externalPort
 }

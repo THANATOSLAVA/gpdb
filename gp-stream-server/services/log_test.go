@@ -378,6 +378,21 @@ func TestJobLogger(t *testing.T) {
 	//logger.Panicln("x")
 }
 
+func TestForKubernetes(t *testing.T) {
+	os.Setenv("KUBERNETES_SERVICE_HOST", "localhost")
+	os.Setenv("KUBERNETES_SERVICE_PORT", "1234")
+
+	fd, isCreated := services.CreateLogFile("kubernetes", "/tmp", "test")
+	assert.True(t, isCreated)
+	assert.True(t, fd == os.Stdout)
+
+	os.Unsetenv("KUBERNETES_SERVICE_HOST")
+	os.Unsetenv("KUBERNETES_SERVICE_PORT")
+	fd, isCreated = services.CreateLogFile("kubernetes", "/tmp", "test")
+	assert.True(t, isCreated)
+	assert.True(t, fd != os.Stdout)
+}
+
 func parseTimeString(s string) time.Time {
 	datetime, _ := time.ParseInLocation("2006-01-02 15:04:05", s, time.Local)
 	return datetime

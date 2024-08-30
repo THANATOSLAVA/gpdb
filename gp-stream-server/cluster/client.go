@@ -170,6 +170,9 @@ func (c *ClientProxy) isClosed() bool {
 	return c.closed
 }
 
+// check inactive client every second asynchronously. If there are, clean them.
+// Keep in mind that cleaning has nothing to do with connection failures,
+// and everything to do with whether the spawned client has not been used for one minute.
 func (c *ClientProxy) tryCleanInactiveClient() {
 	c.mu.Lock()
 	defer c.mu.Unlock()

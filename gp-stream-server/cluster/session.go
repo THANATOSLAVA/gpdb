@@ -90,6 +90,7 @@ func (s *AutoReconnectSession) reconnect() {
 			}
 			s.session = session
 		} else {
+			// Worker will block here, if session is connected.
 			// session is already connected, wait session expired, there may be two reasons:
 			// 1.network is broken, can't send keepalive requests to etcd
 			// 2.AutoReconnectSession is closed(because instance is going to shut down), ctx is canceled

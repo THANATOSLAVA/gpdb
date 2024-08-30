@@ -4,12 +4,12 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"net"
-	"os"
 	"time"
 
 	"github.com/google/uuid"
 	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/utils/util"
 	"go.etcd.io/etcd/client/pkg/v3/transport"
 	v3 "go.etcd.io/etcd/client/v3"
 	"go.etcd.io/etcd/client/v3/concurrency"
@@ -157,19 +157,15 @@ func initEtcdClient(config *common.EtcdConfig) (client *v3.Client, err error) {
 
 // generateInstanceId generates an instance id for current gpss
 func generateInstanceId() string {
-	if InsideKubernetesCluster() {
-		// if current gpss is running inside a kubernetes cluster, we can just use pod id as its instance id
-		return os.Getenv("HOSTNAME")
-	}
 	return uuid.NewString()
 }
 
 func instanceHost(config *common.ClusterConfig) (host string, err error) {
-	if InsideKubernetesCluster() {
+	if util.InsideKubernetesCluster() {
 		// if instance is running inside a k8s cluster, then we should use pod ip directly,
 		// in this scenario, [Client.Host] in config file is meaningless actually,
 		// because pod is ephemeral and created dynamically
-		host = GetPodIP()
+		host = util.GetPodIP()
 		if config.Host != "" {
 			log.Warn("config [Cluster.Host] is ignored, will use pod ip instead")
 		}

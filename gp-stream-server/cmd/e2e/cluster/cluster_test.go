@@ -32,6 +32,7 @@ var _ = Describe("cluster test", func() {
 		testutil.AssertQueryRuns(_testDB, fmt.Sprintf("CREATE TABLE %s(c1 TEXT);", _table))
 		testutil.DropKafkaHistoryTables(_testDB)
 	})
+
 	It("kafka simple job test", func() {
 		var (
 			numLines = 10
