@@ -158,10 +158,20 @@ function check_confluent() {
 function check_openssh() {
     echo "----"
     echo "Checking sshd..."
-    if [ ! -f "/usr/sbin/sshd" ]; then
-        fail "Cannot find '/usr/sbin/sshd'."
+    if [ ! -f "/usr/sbin/sshd" ] && [ ! -f "/usr/local/sbin/sshd" ]; then
+        fail "Cannot find '/usr/sbin/sshd' or '/usr/local/sbin/sshd'."
     fi
-    sudo /usr/sbin/sshd
+
+    if [ -f /etc/redhat-release ]; then
+        if grep -q "CentOS release 6" /etc/redhat-release; then
+            sudo /usr/local/sbin/sshd
+        else
+            sudo /usr/sbin/sshd
+        fi
+    else
+        sudo /usr/sbin/sshd
+    fi
+        
     echo "Checking PasswordAuthentication is disabled..."
     sudo cat /etc/ssh/sshd_config  | grep "^PasswordAuthentication no" || \
         fail "PasswordAuthentication no is not set in '/etc/ssh/sshd_config."

@@ -201,6 +201,7 @@ echo $(hostname) > hosts
 # Setup ssh
 # Start sshd
 if [ -f /etc/redhat-release ]; then
+    # For Centos6 we need to start up updated sshd
     if grep -q "CentOS release 6" /etc/redhat-release; then
         sudo /usr/local/sbin/sshd
     else

@@ -1,8 +1,12 @@
 FROM alpine:latest AS gpss-build
 
 RUN apk update && apk upgrade && \
-    apk add --no-cache bash git openssh
+    apk add --no-cache bash git openssh gcc
 
+ADD https://mirrors.edge.kernel.org/pub/software/scm/git/git-2.36.0.tar.gz /
+ADD https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-8.9p1.tar.gz /
+RUN tar -C /opt -xzf openssh-8.9p1.tar.gz
+RUN tar -C /opt -xzf git-2.36.0.tar.gz
 ADD https://github.com/Kitware/CMake/releases/download/v3.17.2/cmake-3.17.2-Linux-x86_64.sh /
 RUN mkdir -p /opt/cmake-3.17.2 && \
         sh cmake-3.17.2-Linux-x86_64.sh --prefix=/opt/cmake-3.17.2 --skip-license
@@ -30,4 +34,6 @@ RUN tar -C /usr/local/go/bin -xzf /golangci-lint-1.52.2-linux-amd64.tar.gz golan
 ENV ETCD_VER="v3.5.9"
 ADD https://github.com/etcd-io/etcd/releases/download/${ETCD_VER}/etcd-${ETCD_VER}-linux-amd64.tar.gz /
 RUN mkdir -p /usr/local/etcd/bin && tar -C /usr/local/etcd/bin -xzf etcd-${ETCD_VER}-linux-amd64.tar.gz --strip-components 1
+
+
 

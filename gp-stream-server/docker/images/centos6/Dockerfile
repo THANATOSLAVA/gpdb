@@ -9,8 +9,8 @@ FROM gcr.io/data-gpdb-public-images/gpdb6-centos6-test:latest
 # the avro_datagen was linked with gcc6 libstdc++.so, but the system lib64 is at the first of
 # LD_LIBRARY_PATH.
 # libevent and libevent2 are both installed to support different pgbouncer versions.
-RUN yum -y update && yum -y install cyrus-sasl-gssapi xz-devel socat openldap openldap-clients openldap-servers gmp-devel&& \
-        yum -y remove gcc && \
+RUN yum -y update && yum -y install cyrus-sasl-gssapi xz-devel socat openldap openldap-clients openldap-servers gmp-devel gettext && \
+        yum -y remove gcc git && \
         find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
         yum -y install sudo patch rpm-build && \
         yum clean all && \
@@ -25,6 +25,21 @@ RUN useradd -rm -d /home/gpadmin -s /bin/bash -g root -G wheel -p "" -u 1000 gpa
 # Install cmake
 COPY --from=gpss-build /opt/cmake-3.17.2 /opt/cmake-3.17.2
 ENV PATH="/opt/cmake-3.17.2/bin:${PATH}"
+
+# update OpenSSH for centos6
+COPY --from=gpss-build /opt/git-2.36.0 /home/gpadmin/git
+COPY --from=gpss-build /opt/openssh-8.9p1 /home/gpadmin/openssh
+RUN cd /home/gpadmin/openssh && \ 
+    ./configure && \
+    make && \
+    make install
+
+RUN cd /home/gpadmin/git && \
+    make configure && \
+    ./configure --prefix=/usr/local --without-tcltk --without-python && \
+    make all && \
+    make install
+ENV PATH="/usr/local/bin:/usr/local/sbin:${PATH}"
 
 # Install go
 RUN rm -rf /usr/local/go
