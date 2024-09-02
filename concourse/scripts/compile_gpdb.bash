@@ -66,16 +66,6 @@ function git_info() {
 	pushd ${GPDB_SRC_PATH}
 	if [[ -d .git ]]; then
 		"${CWDIR}/git_info.bash" | tee ${GREENPLUM_INSTALL_DIR}/etc/git-info.json
-
-		PREV_TAG=$(git describe --tags --abbrev=0 HEAD^)
-
-		cat >${GREENPLUM_INSTALL_DIR}/etc/git-current-changelog.txt <<-EOF
-			======================================================================
-			Git log since previous release tag (${PREV_TAG})
-			----------------------------------------------------------------------
-		EOF
-
-		git log --abbrev-commit --date=relative "${PREV_TAG}..HEAD" >>${GREENPLUM_INSTALL_DIR}/etc/git-current-changelog.txt
 	fi
 	popd
 }

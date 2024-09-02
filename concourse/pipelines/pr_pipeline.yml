@@ -60,6 +60,7 @@ jobs:
       params:
         submodules: true
         fetch_tags: true
+        git_depth: 10
     - get: postgres_for_fdw
       params:
         unpack: true
@@ -152,6 +153,7 @@ jobs:
       params:
         submodules: true
         fetch_tags: true
+        git_depth: 10
     - get: postgres_for_fdw
       params:
         unpack: true
