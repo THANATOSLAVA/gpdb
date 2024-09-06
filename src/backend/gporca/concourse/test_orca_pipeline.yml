@@ -11,9 +11,11 @@ resource_types:
 resources:
 - name: gporca-commits-to-test
   type: git
+  tags: [broadcom-internal]
   source:
     branch: test-gpdb-6X
-    private_key: ((qp/slack-trigger-git-key))
+    version_depth: 1
+    private_key: ((qp/gp-pipeline-slack-triggers_rsa_read_deploy_key))
     uri: ((slack-trigger-git-remote))
 
 - name: gpdb6-centos7-build
@@ -68,6 +70,7 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
+      tags: [broadcom-internal]
       trigger: true
       version: every
     - get: gpdb6-centos7-build
@@ -86,9 +89,10 @@ jobs:
 
   - do:
     - task: init gpdb_src
+      tags: [broadcom-internal]
       image: gpdb6-centos7-build
       params:
-        GIT_SSH_KEY: ((server/gpdb-deploy-key))
+        GIT_SSH_KEY: ((server/gp-gpdb_rsa_read_deploy_key))
       config:
         platform: linux
         run:
@@ -97,15 +101,12 @@ jobs:
           - -c
           - |
             mkdir -p ~/.ssh
-            ssh-keyscan github.com > ~/.ssh/known_hosts
+            ssh-keyscan github.gwd.broadcom.net > ~/.ssh/known_hosts
             echo "${GIT_SSH_KEY}" > ~/.ssh/id_rsa
             chmod 600 ~/.ssh/id_rsa
             BRANCH=$(cut -d, -f1 gporca-commits-to-test/gpdb_remote_info.txt)
             REMOTE=$(cut -d, -f2 gporca-commits-to-test/gpdb_remote_info.txt)
-            git clone -b $BRANCH --single-branch $REMOTE gpdb_src &&
-            cd gpdb_src &&
-            git fetch git@github.com:greenplum-db/gpdb.git --tags &&
-            git submodule update --init --recursive
+            git clone -b $BRANCH --single-branch $REMOTE gpdb_src
         inputs: [{ name: gporca-commits-to-test }]
         outputs: [{ name: gpdb_src }]
     - task: compile_gpdb_centos7
