@@ -411,6 +411,7 @@ resources:
     branch: ((gp-concourse-cluster-provisioner-git-branch))
     private_key: ((releng/gp-concourse-cluster-provisioner_rsa_read_deploy_key))
     uri: ((gp-concourse-cluster-provisioner-git-remote))
+    version_depth: 10
 
 - name: terraform.d
   source:
@@ -652,6 +653,7 @@ resources:
     branch: main
     private_key: ((releng/gp-greenplum-database-release_rsa_read_deploy_key))
     uri: git@github.gwd.broadcom.net:TNZ/gp-greenplum-database-release.git
+    version_depth: 10
 
 - name: license_file
   type: gcs
@@ -746,6 +748,7 @@ resources:
     branch: ((madlib-git-branch))
     tag_filter: ((madlib-git-tag-filter))
     uri: ((madlib-git-remote))
+    version_depth: 10
 
 - name: madlib_ci
   type: git
@@ -755,6 +758,7 @@ resources:
     tag_filter: ((madlib-ci-tag-filter))
     uri: ((madlib-ci-git-remote))
     private_key: ((gp-madlib-ci_rsa_read_deploy_key))
+    version_depth: 10
 {% if os_type == "ubuntu20.04" %}
 - name: madlib_master_deb
   type: gcs
@@ -1038,6 +1042,7 @@ jobs:
       steps:
       - get: ccp_src
         tags: [ broadcom-internal ]
+        params: { depth: 10 }
       - get: gpdb_src
         tags: [ broadcom-internal ]
         trigger: true
@@ -1480,6 +1485,7 @@ jobs:
       passed: [gate_icw_start]
     - get: ccp_src
       tags: [ broadcom-internal ]
+      params: { depth: 10 }
     - get: ccp-image
     - get: terraform.d
       params:
@@ -1580,6 +1586,7 @@ jobs:
             passed: [icw_planner_[[ os_type ]]]
           - get: ccp_src
             tags: [ broadcom-internal ]
+            params: { depth: 10 }
           - get: terraform.d
             params:
               unpack: true
@@ -1627,6 +1634,7 @@ jobs:
             passed: [icw_planner_[[ os_type ]]]
           - get: ccp_src
             tags: [ broadcom-internal ]
+            params: { depth: 10 }
           - get: ccp-image
           - get: icw_planner_[[ os_type ]]_dump
             passed: [icw_planner_[[ os_type ]]]
@@ -1798,6 +1806,7 @@ jobs:
             passed: [gate_cli_start]
           - get: ccp_src
             tags: [ broadcom-internal ]
+            params: { depth: 10 }
           - get: ccp-image
           - get: terraform.d
             params:
@@ -1879,6 +1888,7 @@ jobs:
         passed: [gate_cli_start]
       - get: ccp_src
         tags: [ broadcom-internal ]
+        params: { depth: 10 }
       - get: ccp-image
       - get: alpine-docker
       - get: terraform.d
@@ -2039,6 +2049,7 @@ jobs:
             passed: [gate_cli_start]
           - get: ccp_src
             tags: [ broadcom-internal ]
+            params: { depth: 10 }
           - get: ccp-image
           - get: binary_swap_gpdb
             passed: [gate_cli_start]
@@ -2142,8 +2153,10 @@ jobs:
       steps:
       - get: madlib_src
         tags: [ broadcom-internal ]
+        params: { depth: 10 }
       - get: madlib_ci
         tags: [ broadcom-internal ]
+        params: { depth: 10 }
       - get: cmake_tar
       - get: pyxb
       - get: eigen
@@ -2175,8 +2188,10 @@ jobs:
       steps:
       - get: madlib_src
         tags: [ broadcom-internal ]
+        params: { depth: 10 }
       - get: madlib_ci
         tags: [ broadcom-internal ]
+        params: { depth: 10 }
       - get: cmake_tar
       - get: pyxb
       - get: eigen
@@ -2218,6 +2233,7 @@ jobs:
       steps:
       - get: madlib_ci
         tags: [ broadcom-internal ]
+        params: { depth: 10 }
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: gpdb_src
         tags: [ broadcom-internal ]
@@ -2229,6 +2245,7 @@ jobs:
       {% if os_type == "ubuntu20.04" %}
       - get: madlib_src
         tags: [ broadcom-internal ]
+        params: { depth: 10 }
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: cmake_tar
       - get: pyxb
@@ -2266,6 +2283,7 @@ jobs:
       steps:
       - get: madlib_ci
         tags: [ broadcom-internal ]
+        params: { depth: 10 }
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: gpdb_src
         tags: [ broadcom-internal ]
@@ -2277,6 +2295,7 @@ jobs:
       {% if os_type == "ubuntu20.04" %}
       - get: madlib_src
         tags: [ broadcom-internal ]
+        params: { depth: 10 }
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: cmake_tar
       - get: pyxb
@@ -2494,6 +2513,7 @@ jobs:
       - get: gpdb6-[[ os_type ]]-build
       - get: greenplum-database-release
         tags: [ broadcom-internal ]
+        params: { depth: 10 }
       - get: license_file
   - task: create_gpdb_rpm_package_[[ os_type ]]
     file: greenplum-database-release/ci/concourse/tasks/build-gpdb-rpm.yml
