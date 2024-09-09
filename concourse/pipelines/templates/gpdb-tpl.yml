@@ -228,10 +228,6 @@ groups:
   - icw_planner_ictcp_[[ os_type ]]
   - icw_mirrorless_[[ os_type ]]
   - icw_gporca_memory_[[ os_type ]]
-  {% if os_type == "centos6" or os_type == "centos7" or os_type == "rhel8" %}
-  - scram-sha-256_abi_test_server_[[ os_type ]]
-  - scram-sha-256_abi_test_clients_[[ os_type ]]
-  {% endif %}
   # Not support enable fips on ubuntu20.04
   {% if os_type != "ubuntu20.04" %}
   - fips_[[ os_type ]]
@@ -325,10 +321,6 @@ groups:
   - icw_planner_ictcp_[[ os_type ]]
   - icw_mirrorless_[[ os_type ]]
   - icw_gporca_memory_[[ os_type ]]
-  {% if os_type == "centos6" or os_type == "centos7" or os_type == "rhel8" %}
-  - scram-sha-256_abi_test_server_[[ os_type ]]
-  - scram-sha-256_abi_test_clients_[[ os_type ]]
-  {% endif %}
   # Not support enable fips on ubuntu20.04
   {% if os_type != "ubuntu20.04" %}
   - fips_[[ os_type ]]
@@ -479,23 +471,6 @@ resources:
       - private_key: ((dataflow/gp-pgbouncer_rsa_read_deploy_key))
         url: ../gp-pgbouncer.git
 
-
-  {% if os_type == "centos6" or os_type == "centos7" or os_type == "rhel8" %}
-- name: gpdb_src_without_scram-sha-256
-  type: git
-  icon: git
-  tags: [ broadcom-internal ]
-  source:
-    branch: ((gpdb-git-branch))
-    private_key: ((server/gp-gpdb_rsa_read_deploy_key))
-    uri: ((gpdb-git-remote))
-    ignore_paths:
-      - gpdb-doc/*
-      - README*
-  version:
-    ref: d1d3a143cf1804552afedaa3be0ad54c14986605
-{% endif %}
-
 {% if os_type == "ubuntu20.04" %}
 - name: gpdb_package_ubuntu20.04
   type: gcs
@@ -548,20 +523,6 @@ resources:
     {% endif %}
   {%endif%}
 
-{% if os_type == "centos6" or os_type == "centos7" or os_type == "rhel8" %}
-- name: gpdb6-[[ os_type ]]-build-without-python3
-  type: registry-image
-  source:
-    tag: "6.22.0"
-    {% if os_type == "rhel8" %}
-    repository: gcr.io/data-gpdb-private-images/gpdb6-[[ os_type ]]-build
-    username: _json_key
-    password: ((data-gpdb-private-images-container-registry-readonly-service-account-key))
-    {% else %}
-    repository: gcr.io/data-gpdb-public-images/gpdb6-[[ os_type ]]-build
-    {% endif %}
-{% endif %}
-
 - name: gpdb6-[[ os_type ]]-test
   type: registry-image
   source:
@@ -595,22 +556,6 @@ resources:
     bucket: ((gcs-bucket-intermediates))
     json_key: ((concourse-gcs-resources-service-account-key))
     versioned_file: ((pipeline-name))/bin_gpdb_clients/bin_gpdb_clients.tar.gz
-
-{% if os_type == "centos6" or os_type == "centos7" or os_type == "rhel8" %}
-- name: bin_gpdb_[[ os_type ]]_without_scram-sha-256
-  type: gcs
-  source:
-    bucket: ((gcs-bucket-intermediates))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    versioned_file: ((pipeline-name))/bin_gpdb_[[ os_type ]]_without_scram-sha-256/bin_gpdb.tar.gz
-
-- name: bin_gpdb_clients_[[ os_type ]]_without_scram-sha-256
-  type: gcs
-  source:
-    bucket: ((gcs-bucket-intermediates))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    versioned_file: ((pipeline-name))/bin_gpdb_clients_[[ os_type ]]_without_scram-sha-256/bin_gpdb_clients.tar.gz
-{% endif %}
 
 {% if "release" in test_sections or directed_release %}
 {% if not directed_release %}
@@ -946,11 +891,6 @@ jobs:
           {% endif %}
         trigger: true
       - get: gpdb6-[[ compile_platform ]]-build
-      {% if os_type == "centos6" or os_type == "centos7" or os_type == "rhel8" %}
-      - get: gpdb_src_without_scram-sha-256
-        tags: [ broadcom-internal ]
-      - get: gpdb6-[[ os_type ]]-build-without-python3
-      {% endif %}
   - task: compile_gpdb
     file: gpdb_src/concourse/tasks/compile_gpdb.yml
     image: gpdb6-[[ compile_platform ]]-build
@@ -966,25 +906,6 @@ jobs:
       - put: bin_gpdb_clients
         params:
           file: gpdb_artifacts/bin_gpdb_clients.tar.gz
-{% if os_type == "centos6" or os_type == "centos7" or os_type == "rhel8" %}
-  - task: compile_gpdb_without_scram-sha-256
-    image: gpdb6-[[ os_type ]]-build-without-python3
-    file: gpdb_src_without_scram-sha-256/concourse/tasks/compile_gpdb.yml
-    params:
-      CONFIGURE_FLAGS: ((configure_flags_with_extensions))
-      BLD_TARGETS: "clients"
-      RC_BUILD_TYPE_GCS: ((rc-build-type-gcs))
-    input_mapping:
-      gpdb_src: gpdb_src_without_scram-sha-256
-  - in_parallel:
-      steps:
-      - put: bin_gpdb_[[ os_type ]]_without_scram-sha-256
-        params:
-          file: gpdb_artifacts/bin_gpdb.tar.gz
-      - put: bin_gpdb_clients_[[ os_type ]]_without_scram-sha-256
-        params:
-          file: gpdb_artifacts/bin_gpdb_clients.tar.gz
-{% endif %}
 
 - name: prepare_binary_swap_gpdb_[[ os_type ]]
   plan:
@@ -1231,16 +1152,6 @@ jobs:
         skip_download: 'true'
       passed: [publish_server_builds]
     {% endif %}
-    {% if os_type == "centos6" or os_type == "centos7" or os_type == "rhel8" %}
-    - get: bin_gpdb_[[ os_type ]]_without_scram-sha-256
-      params:
-        skip_download: 'true'
-      passed: [compile_gpdb_[[ compile_platform ]]]
-    - get: bin_gpdb_clients_[[ os_type ]]_without_scram-sha-256
-      params:
-        skip_download: 'true'
-      passed: [compile_gpdb_[[ compile_platform ]]]
-    {% endif %}
     {% if os_type == default_os_type %}
     - get: bin_gpdb_sles12
       params:
@@ -1286,16 +1197,6 @@ jobs:
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
-    {% if os_type == "centos6" or os_type == "centos7" or os_type == "rhel8" %}
-    - get: bin_gpdb_[[ os_type ]]_without_scram-sha-256
-      params:
-        skip_download: 'true'
-      passed: [ gate_compile_end ]
-    - get: bin_gpdb_clients_[[ os_type ]]_without_scram-sha-256
-      params:
-        skip_download: 'true'
-      passed: [ gate_compile_end ]
-    {% endif %}
     {% if os_type == default_os_type %}
     - get: bin_gpdb_sles12
       params:
@@ -1642,56 +1543,6 @@ jobs:
     <<: *set_failed
 {% endif %}
 
-{% if os_type == "centos6" or os_type == "centos7" or os_type == "rhel8" %}
-- name: scram-sha-256_abi_test_server_[[ os_type ]]
-  plan:
-    - in_parallel:
-        steps:
-          - get: gpdb_src
-            tags: [ broadcom-internal ]
-            trigger: true
-            passed: [ gate_icw_start ]
-          - get: gpdb_src_without_scram-sha-256
-            tags: [ broadcom-internal ]
-          - get: bin_gpdb
-            resource: bin_gpdb_[[ os_type ]]_without_scram-sha-256
-            passed: [ gate_icw_start ]
-          - get: bin_gpdb_clients
-            passed: [ gate_icw_start ]
-          - get: gpdb6-[[ os_type ]]-test
-    - task: run_tests
-      image: gpdb6-[[ os_type ]]-test
-      file: gpdb_src/concourse/tasks/scram-sha-256_abi_test.yml
-      params:
-        TEST_OS: [[ test_os ]]
-      input_mapping:
-        abi_test_src: gpdb_src_without_scram-sha-256
-
-- name: scram-sha-256_abi_test_clients_[[ os_type ]]
-  plan:
-    - in_parallel:
-        steps:
-          - get: gpdb_src
-            tags: [ broadcom-internal ]
-            trigger: true
-            passed: [ gate_icw_start ]
-          - get: gpdb_src_without_scram-sha-256
-            tags: [ broadcom-internal ]
-          - get: bin_gpdb
-            passed: [ gate_icw_start ]
-          - get: bin_gpdb_clients
-            resource: bin_gpdb_clients_[[ os_type ]]_without_scram-sha-256
-            passed: [ gate_icw_start ]
-          - get: gpdb6-[[ os_type ]]-test
-    - task: run_tests
-      image: gpdb6-[[ os_type ]]-test
-      file: gpdb_src/concourse/tasks/scram-sha-256_abi_test.yml
-      params:
-        TEST_OS: [[ test_os ]]
-      input_mapping:
-        abi_test_src: gpdb_src_without_scram-sha-256
-{% endif %}
-
 - name: interconnect_[[ os_type ]]
   plan:
     - in_parallel:
@@ -1822,9 +1673,6 @@ jobs:
         - icw_planner_ictcp_[[ os_type ]]
         - icw_mirrorless_[[ os_type ]]
         - icw_gporca_memory_[[ os_type ]]
-        {% if os_type == "centos6" or os_type == "centos7" or os_type == "rhel8" %}
-        - scram-sha-256_abi_test_clients_[[ os_type ]]
-        {% endif %}
         # Not support enable fips on ubuntu20.04
         {% if os_type != "ubuntu20.04" %}
         - fips_[[ os_type ]]
@@ -1845,10 +1693,6 @@ jobs:
         - icw_planner_ictcp_[[ os_type ]]
         - icw_mirrorless_[[ os_type ]]
         - icw_gporca_memory_[[ os_type ]]
-        {% if os_type == "centos6" or os_type == "centos7" or os_type == "rhel8" %}
-        - scram-sha-256_abi_test_server_[[ os_type ]]
-        - scram-sha-256_abi_test_clients_[[ os_type ]]
-        {% endif %}
         # Not support enable fips on ubuntu20.04
         {% if os_type != "ubuntu20.04" %}
         - fips_[[ os_type ]]
