@@ -23,6 +23,7 @@
 #include "commands/variable.h"
 #include "nodes/execnodes.h"	/* CdbProcess, Slice, SliceTable */
 #include "postmaster/postmaster.h"
+#include "storage/ipc.h"
 #include "tcop/tcopprot.h"
 #include "utils/int8.h"
 #include "utils/sharedsnapshot.h"
@@ -738,8 +739,15 @@ DisconnectAndDestroyAllGangs(bool resetSession)
 	/* destroy cdb_component_dbs, disconnect all connections with QEs */
 	cdbcomponent_destroyCdbComponents();
 
+	/*
+	 * After QEs are destroyed above, any temp tables on QD will be unusable.
+	 * So if QD is not going to reset session, we better make sure that either
+	 * the QD has no temp tables or the QD is exiting too.
+	 */
 	if (resetSession)
 		resetSessionForPrimaryGangLoss();
+	else
+		Assert(!TempNamespaceOidIsValid() || proc_exit_inprogress);
 
 	ELOG_DISPATCHER_DEBUG("DisconnectAndDestroyAllGangs done");
 }
@@ -985,6 +993,13 @@ RecycleGang(Gang *gp, bool forceDestroy)
 		cdbcomponent_recycleIdleQE(segdbDesc, forceDestroy);
 	}
 	RESUME_INTERRUPTS();
+}
+
+void
+ResetAllGangs(void)
+{
+	DisconnectAndDestroyAllGangs(true);
+	CheckForResetSession();
 }
 
 /*

@@ -846,6 +846,10 @@ cdbcomponent_getCdbComponents()
  * occupied by the CdbComponentDatabases
  *
  * callers must clean up QEs used by dispatcher states.
+ *
+ * Also note that any temp tables on QD will be unusable because the same on 
+ * QEs will be gone after QE exit. The caller needs to make sure the QD either
+ * resets session or also exit after this point.
  */
 void
 cdbcomponent_destroyCdbComponents(void)

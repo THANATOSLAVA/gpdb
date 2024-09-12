@@ -1,3 +1,7 @@
+-- start_matchsubs
+-- m/WARNING:.*Any temporary tables for this session have been dropped because the gang was disconnected/
+-- s/session id \=\s*\d+/session id \= DUMMY/gm
+-- end_matchsubs
 SELECT min_val, max_val FROM pg_settings WHERE name = 'gp_resqueue_priority_cpucores_per_segment';
 
 -- Test cursor gang should not be reused if SET command happens.
@@ -187,6 +191,33 @@ select current_setting('datestyle') from gp_dist_random('gp_id');
 
 select gp_inject_fault('all', 'reset', dbid) from gp_segment_configuration;
 set allow_segment_DML to off;
+
+-- Almost same as the above test of query guc rollback, but let the guc rollback
+-- fail too (due to the same 'set_variable_fault' fault). The goal of this test
+-- is to ensure that we would reset session if that happens. Otherwise, if the
+-- user had created temp tables, that table would be dropped on QEs and won't 
+-- be usable.
+create temp table tt_guc_rollback(a int);
+set allow_segment_DML to on;
+set datestyle='german';
+select gp_inject_fault_infinite('set_variable_fault', 'error', dbid)
+from gp_segment_configuration where content=0 and role='p';
+set datestyle='sql, mdy';
+-- will WARN about dropping temp tables
+select 1;
+-- the new gang members will get QD's guc setting which is still 'german'.
+select current_setting('datestyle') from gp_dist_random('gp_id');
+select gp_inject_fault('all', 'reset', dbid) from gp_segment_configuration;
+set allow_segment_DML to off;
+-- the session has reset, so the backend will use a different temp namespace
+-- and won't find the tables.
+select * from tt_guc_rollback;
+-- The temp table will be dropped on QEs but leaked on QD, so we need to drop it.
+-- to avoid polluting other tests. gpcheckcat automatically drops unbound
+-- temp tables/schemas, so use that to clean up.
+-- start_ignore
+\! gpcheckcat regression
+-- end_ignore
 
 -- test for guc dev_opt_unsafe_truncate_in_subtransaction
 -- start_ignore
