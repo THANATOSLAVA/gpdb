@@ -185,7 +185,7 @@ except psutil.NoSuchProcess:
 
 $$ LANGUAGE plpythonu;
 
-CREATE or REPLACE FUNCTION wait_until_segments_are_down(num_segs int)
+CREATE or REPLACE FUNCTION wait_until_segment_status(content_in int, preferred_role_in char, status_in char)
 RETURNS bool AS
 $$
 declare
@@ -193,13 +193,56 @@ retries int; /* in func */
 begin /* in func */
   retries := 1200; /* in func */
   loop /* in func */
-if (select count(*) = num_segs from gp_segment_configuration where status = 'd') then /* in func */
+if (select count(*) = 1 from gp_segment_configuration where content = content_in and preferred_role = preferred_role_in and status = status_in) then /* in func */
       return true; /* in func */
 end if; /* in func */
     if retries <= 0 then /* in func */
       return false; /* in func */
 end if; /* in func */
     perform pg_sleep(0.1); /* in func */
+    perform gp_request_fts_probe_scan(); /* in func */
+    retries := retries - 1; /* in func */
+end loop; /* in func */
+end; /* in func */
+$$ language plpgsql;
+
+CREATE or REPLACE FUNCTION wait_until_double_fault(content_in int, from_time_in timestamp with time zone)
+RETURNS bool AS
+$$
+declare
+retries int; /* in func */
+begin /* in func */
+  retries := 1200; /* in func */
+  loop /* in func */
+if (select count(*) = 1 from gp_configuration_history where time > from_time_in and "desc" like '%double fault detected for content id ' || content_in::text) then /* in func */
+      return true; /* in func */
+end if; /* in func */
+    if retries <= 0 then /* in func */
+      return false; /* in func */
+end if; /* in func */
+    perform pg_sleep(0.1); /* in func */
+    perform gp_request_fts_probe_scan(); /* in func */
+    retries := retries - 1; /* in func */
+end loop; /* in func */
+end; /* in func */
+$$ language plpgsql;
+
+CREATE or REPLACE FUNCTION wait_until_out_of_double_fault(content_in int, from_time_in timestamp with time zone)
+RETURNS bool AS
+$$
+declare
+retries int; /* in func */
+begin /* in func */
+  retries := 1200; /* in func */
+  loop /* in func */
+if (select count(*) = 1 from gp_configuration_history where time > from_time_in and "desc" like '%content id ' || content_in::text || ' is out of double fault%') then /* in func */
+      return true; /* in func */
+end if; /* in func */
+    if retries <= 0 then /* in func */
+      return false; /* in func */
+end if; /* in func */
+    perform pg_sleep(0.1); /* in func */
+    perform gp_request_fts_probe_scan(); /* in func */
     retries := retries - 1; /* in func */
 end loop; /* in func */
 end; /* in func */

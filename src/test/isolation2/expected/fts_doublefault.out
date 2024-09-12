@@ -1,3 +1,4 @@
+-- helpers:
 include: helpers/server_helpers.sql;
 CREATE
 
@@ -79,20 +80,14 @@ select pg_ctl((select datadir from gp_segment_configuration c where c.role='p' a
  OK     
 (1 row)
 
-select gp_request_fts_probe_scan();
- gp_request_fts_probe_scan 
+-- primary is down, and mirror has now been promoted to primary. Verify
+select wait_until_segment_status(0/*content*/, 'p'/*preferred_role*/, 'd'/*status*/);
+ wait_until_segment_status 
 ---------------------------
  t                         
 (1 row)
-
--- primary is down, and mirror has now been promoted to primary. Verify
--1U: select wait_until_segments_are_down(1);
- wait_until_segments_are_down 
-------------------------------
- t                            
-(1 row)
--1U: select dbid, description from gp_configuration_history where time > (select time from last_timestamp) order by time;
- dbid | description                                                                   
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+ dbid | desc                                                                          
 ------+-------------------------------------------------------------------------------
  2    | FTS: update role, status, and mode for dbid 2 with contentid 0 to m, d, and n 
  5    | FTS: update role, status, and mode for dbid 5 with contentid 0 to p, u, and n 
@@ -106,13 +101,13 @@ select pg_ctl((select datadir from gp_segment_configuration c where c.role='p' a
 (1 row)
 
 -- trigger double fault on content 0 (FTS_PROBE_FAILED)
-select gp_request_fts_probe_scan();
- gp_request_fts_probe_scan 
----------------------------
- t                         
+select wait_until_double_fault(0/*content*/, time) from last_timestamp;
+ wait_until_double_fault 
+-------------------------
+ t                       
 (1 row)
--1U: select dbid, description from gp_configuration_history where time > (select time from last_timestamp) order by time;
- dbid | description                                                                   
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+ dbid | desc                                                                          
 ------+-------------------------------------------------------------------------------
  2    | FTS: update role, status, and mode for dbid 2 with contentid 0 to m, d, and n 
  5    | FTS: update role, status, and mode for dbid 5 with contentid 0 to p, u, and n 
@@ -126,13 +121,13 @@ select pg_ctl((select datadir from gp_segment_configuration c where c.role='m' a
  OK     
 (1 row)
 
-select gp_request_fts_probe_scan();
- gp_request_fts_probe_scan 
+select wait_until_segment_status(1/*content*/, 'm'/*preferred_role*/, 'd'/*status*/);
+ wait_until_segment_status 
 ---------------------------
  t                         
 (1 row)
--1U: select dbid, description from gp_configuration_history where time > (select time from last_timestamp) order by time;
- dbid | description                                                                   
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+ dbid | desc                                                                          
 ------+-------------------------------------------------------------------------------
  2    | FTS: update role, status, and mode for dbid 2 with contentid 0 to m, d, and n 
  5    | FTS: update role, status, and mode for dbid 5 with contentid 0 to p, u, and n 
@@ -140,12 +135,6 @@ select gp_request_fts_probe_scan();
  3    | FTS: update role, status, and mode for dbid 3 with contentid 1 to p, u, and n 
  6    | FTS: update role, status, and mode for dbid 6 with contentid 1 to m, d, and n 
 (5 rows)
-
--1U: select wait_until_segments_are_down(2);
- wait_until_segments_are_down 
-------------------------------
- t                            
-(1 row)
 
 -- stop primary in order to trigger double fault for content 1
 select pg_ctl((select datadir from gp_segment_configuration c where c.role='p' and c.content=1), 'stop');
@@ -155,13 +144,13 @@ select pg_ctl((select datadir from gp_segment_configuration c where c.role='p' a
 (1 row)
 
 -- trigger double fault on content 1 (FTS_PROMOTE_FAILED)
-select gp_request_fts_probe_scan();
- gp_request_fts_probe_scan 
----------------------------
- t                         
+select wait_until_double_fault(1/*content*/, time) from last_timestamp;
+ wait_until_double_fault 
+-------------------------
+ t                       
 (1 row)
--1U: select dbid, description from gp_configuration_history where time > (select time from last_timestamp) order by time;
- dbid | description                                                                   
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+ dbid | desc                                                                          
 ------+-------------------------------------------------------------------------------
  2    | FTS: update role, status, and mode for dbid 2 with contentid 0 to m, d, and n 
  5    | FTS: update role, status, and mode for dbid 5 with contentid 0 to p, u, and n 
@@ -171,20 +160,19 @@ select gp_request_fts_probe_scan();
  3    | FTS: double fault detected for content id 1                                   
 (6 rows)
 
-select pg_ctl_start(datadir, port, false) from gp_segment_configuration where role = 'p' and content = 0;
+select pg_ctl_start(datadir, port) from gp_segment_configuration where role = 'p' and content = 0;
  pg_ctl_start     
 ------------------
  server starting
  
 (1 row)
-
-select gp_request_fts_probe_scan();
- gp_request_fts_probe_scan 
----------------------------
- t                         
+select wait_until_out_of_double_fault(0/*content*/, time) from last_timestamp;
+ wait_until_out_of_double_fault 
+--------------------------------
+ t                              
 (1 row)
--1U: select dbid, description from gp_configuration_history where time > (select time from last_timestamp) order by time;
- dbid | description                                                                   
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+ dbid | desc                                                                          
 ------+-------------------------------------------------------------------------------
  2    | FTS: update role, status, and mode for dbid 2 with contentid 0 to m, d, and n 
  5    | FTS: update role, status, and mode for dbid 5 with contentid 0 to p, u, and n 
@@ -195,20 +183,20 @@ select gp_request_fts_probe_scan();
  5    | FTS: content id 0 is out of double fault, dbid 5 is up                        
 (7 rows)
 
-select pg_ctl_start(datadir, port, false) from gp_segment_configuration where role = 'p' and content = 1;
+select pg_ctl_start(datadir, port) from gp_segment_configuration where role = 'p' and content = 1;
  pg_ctl_start     
 ------------------
  server starting
  
 (1 row)
 
-select gp_request_fts_probe_scan();
- gp_request_fts_probe_scan 
----------------------------
- t                         
+select wait_until_out_of_double_fault(1/*content*/, time) from last_timestamp;
+ wait_until_out_of_double_fault 
+--------------------------------
+ t                              
 (1 row)
--1U: select dbid, description from gp_configuration_history where time > (select time from last_timestamp) order by time;
- dbid | description                                                                   
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+ dbid | desc                                                                          
 ------+-------------------------------------------------------------------------------
  2    | FTS: update role, status, and mode for dbid 2 with contentid 0 to m, d, and n 
  5    | FTS: update role, status, and mode for dbid 5 with contentid 0 to p, u, and n 
@@ -236,7 +224,7 @@ select gp_request_fts_probe_scan();
 -- Test for when ftsprobe process is killed
 
 -1U: drop table last_timestamp;
-DROP TABLE
+DROP
 
 select gp_request_fts_probe_scan();
  gp_request_fts_probe_scan 
@@ -246,7 +234,7 @@ select gp_request_fts_probe_scan();
 
 -- note the last_timestamp in gp_configuration_history, we only need to check entries after this one
 -1U: create table last_timestamp as select time from gp_configuration_history order by time desc limit 1;
-SELECT 1
+CREATE 1
 
 -- stop primary in order to promote mirror for content 0
 select pg_ctl((select datadir from gp_segment_configuration c where c.role='p' and c.content=0), 'stop');
@@ -255,20 +243,14 @@ select pg_ctl((select datadir from gp_segment_configuration c where c.role='p' a
  OK     
 (1 row)
 
-select gp_request_fts_probe_scan();
- gp_request_fts_probe_scan 
+-- primary is down, and mirror has now been promoted to primary. Verify
+select wait_until_segment_status(0/*content*/, 'p'/*preferred_role*/, 'd'/*status*/);
+ wait_until_segment_status 
 ---------------------------
  t                         
 (1 row)
-
--- primary is down, and mirror has now been promoted to primary. Verify
--1U: select wait_until_segments_are_down(1);
- wait_until_segments_are_down 
-------------------------------
- t                            
-(1 row)
--1U: select dbid, description from gp_configuration_history where time > (select time from last_timestamp) order by time;
- dbid | description                                                                   
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+ dbid | desc                                                                          
 ------+-------------------------------------------------------------------------------
  2    | FTS: update role, status, and mode for dbid 2 with contentid 0 to m, d, and n 
  5    | FTS: update role, status, and mode for dbid 5 with contentid 0 to p, u, and n 
@@ -282,13 +264,13 @@ select pg_ctl((select datadir from gp_segment_configuration c where c.role='p' a
 (1 row)
 
 -- trigger double fault on content 0 (FTS_PROBE_FAILED)
-select gp_request_fts_probe_scan();
- gp_request_fts_probe_scan 
----------------------------
- t                         
+select wait_until_double_fault(0/*content*/, time) from last_timestamp;
+ wait_until_double_fault 
+-------------------------
+ t                       
 (1 row)
--1U: select dbid, description from gp_configuration_history where time > (select time from last_timestamp) order by time;
- dbid | description                                                                   
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+ dbid | desc                                                                          
 ------+-------------------------------------------------------------------------------
  2    | FTS: update role, status, and mode for dbid 2 with contentid 0 to m, d, and n 
  5    | FTS: update role, status, and mode for dbid 5 with contentid 0 to p, u, and n 
@@ -307,8 +289,8 @@ select gp_request_fts_probe_scan();
 ---------------------------
  t                         
 (1 row)
--1U: select dbid, description from gp_configuration_history where time > (select time from last_timestamp) order by time;
- dbid | description                                                                   
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+ dbid | desc                                                                          
 ------+-------------------------------------------------------------------------------
  2    | FTS: update role, status, and mode for dbid 2 with contentid 0 to m, d, and n 
  5    | FTS: update role, status, and mode for dbid 5 with contentid 0 to p, u, and n 
@@ -316,19 +298,19 @@ select gp_request_fts_probe_scan();
  5    | FTS: double fault detected for content id 0                                   
 (4 rows)
 
-select pg_ctl_start(datadir, port, false) from gp_segment_configuration where role = 'p' and content = 0;
+select pg_ctl_start(datadir, port) from gp_segment_configuration where role = 'p' and content = 0;
  pg_ctl_start     
 ------------------
  server starting
  
 (1 row)
-select gp_request_fts_probe_scan();
- gp_request_fts_probe_scan 
----------------------------
- t                         
+select wait_until_out_of_double_fault(0/*content*/, time) from last_timestamp;
+ wait_until_out_of_double_fault 
+--------------------------------
+ t                              
 (1 row)
--1U: select dbid, description from gp_configuration_history where time > (select time from last_timestamp) order by time;
- dbid | description                                                                   
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+ dbid | desc                                                                          
 ------+-------------------------------------------------------------------------------
  2    | FTS: update role, status, and mode for dbid 2 with contentid 0 to m, d, and n 
  5    | FTS: update role, status, and mode for dbid 5 with contentid 0 to p, u, and n 
@@ -349,7 +331,7 @@ select gp_request_fts_probe_scan();
 (exited with code 0)
 
 -1U: drop table last_timestamp;
-DROP TABLE
+DROP
 
 !\retcode gpconfig -r gp_fts_mark_mirror_down_grace_period;
 -- start_ignore

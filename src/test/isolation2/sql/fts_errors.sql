@@ -67,7 +67,8 @@ select gp_request_fts_probe_scan();
 -- The test expect the following 2 segments to go down:
 -- 1. pg_ctl stop for dbid=3(content 1, primary)
 -- 2. get_dns_cached_address fault injected for dbid=2(content 0, primary)
--1U: select wait_until_segments_are_down(2);
+select wait_until_segment_status(0/*content*/, 'p'/*preferred_role*/, 'd'/*status*/);
+select wait_until_segment_status(1/*content*/, 'p'/*preferred_role*/, 'd'/*status*/);
 
 select gp_inject_fault('get_dns_cached_address', 'reset', 1);
 
