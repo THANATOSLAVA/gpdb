@@ -142,6 +142,18 @@ SET
  1 | complete_before_rp1_1pc 
 (6 rows)
 
+-- smoke test to verify functions that do not need snapshot
+-- with snapshot mode as restorepoint
+-1S: show gp_hot_standby_snapshot_mode;
+ gp_hot_standby_snapshot_mode 
+------------------------------
+ restorepoint                 
+(1 row)
+-1S: select gp_dist_wait_status();
+ gp_dist_wait_status 
+---------------------
+(0 rows)
+
 -- session snapshot mode 'inconsistent' should work with multi-slice
 -- planned queries (represented here with a motion join and a cursor)
 1: create table hs_rp_multi_slice1(a int, b int);
@@ -784,6 +796,18 @@ SET
 (exited with code 0)
 !\retcode gpstop -ar;
 (exited with code 0)
+
+-- smoke test to verify functions that do not need snapshot
+-- with snapshot mode as inconsistent
+-1S: show gp_hot_standby_snapshot_mode;
+ gp_hot_standby_snapshot_mode 
+------------------------------
+ inconsistent                 
+(1 row)
+-1S: select gp_dist_wait_status();
+ gp_dist_wait_status 
+---------------------
+(0 rows)
 
 !\retcode gpconfig -r default_transaction_isolation;
 (exited with code 0)

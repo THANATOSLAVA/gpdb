@@ -198,8 +198,8 @@ static Snapshot GetRestorePointBasedSnapshot(void)
 
 	/*
 	 * Now get the restore point name.
-	 * For QD, it is either specified by GUC or just using the latest restore point.
-	 * For QE, it is passed via distributed snapshot dispatched from QD.
+	 * For QD, it is specified by GUC.
+	 * For QE, it is passed via the DtxContextInfo dispatched from QD, if restore point snapshot mode is effective.
 	 */
 	MemSet(rpname, 0, MAXFNAMELEN);
 	if (IS_HOT_STANDBY_QD())
@@ -220,7 +220,11 @@ static Snapshot GetRestorePointBasedSnapshot(void)
 			strncpy(rpname, gp_hot_standby_snapshot_restore_point_name, MAXFNAMELEN);
 	}
 	else if (IS_HOT_STANDBY_QE())
+	{
+		if (QEDtxContextInfo.gpSnapshotMode != GP_SNAPSHOT_MODE_RESTOREPOINT)
+			return InvalidSnapshot;
 		strncpy(rpname, QEDtxContextInfo.gpSnapshotInfo.rpname, MAXFNAMELEN);
+	}
 
 	/* Now find the restore point hash entry, and import the snapshot */
 	LWLockAcquire(RestorePointSnapshotHashLock, LW_SHARED);

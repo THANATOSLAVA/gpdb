@@ -59,6 +59,11 @@ create extension if not exists gp_pitr;
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp1';
 -1S: select * from hs_rp_basic;
 
+-- smoke test to verify functions that do not need snapshot
+-- with snapshot mode as restorepoint
+-1S: show gp_hot_standby_snapshot_mode;
+-1S: select gp_dist_wait_status();
+
 -- session snapshot mode 'inconsistent' should work with multi-slice
 -- planned queries (represented here with a motion join and a cursor)
 1: create table hs_rp_multi_slice1(a int, b int);
@@ -323,6 +328,11 @@ create extension if not exists gp_pitr;
 !\retcode gpconfig -r gp_enable_gpperfmon;
 !\retcode gpconfig -c gp_hot_standby_snapshot_mode -v inconsistent;
 !\retcode gpstop -ar;
+
+-- smoke test to verify functions that do not need snapshot
+-- with snapshot mode as inconsistent
+-1S: show gp_hot_standby_snapshot_mode;
+-1S: select gp_dist_wait_status();
 
 !\retcode gpconfig -r default_transaction_isolation;
 !\retcode gpconfig -r debug_print_snapshot_dtm --skipvalidation;
