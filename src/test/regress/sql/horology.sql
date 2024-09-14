@@ -127,7 +127,6 @@ set datestyle to ymd;
 INSERT INTO TIMESTAMP_HOROLOGY_TBL VALUES ('97FEB10 5:32:01PM UTC'),
 ('97/02/10 17:32:01 UTC');
 reset datestyle;
-
 CREATE TABLE TIMESTAMPTZ_HOROLOGY_TBL (d1 timestamp(2) with time zone);
 INSERT INTO TIMESTAMPTZ_HOROLOGY_TBL VALUES ('-infinity'),
 ('infinity'),
@@ -202,7 +201,8 @@ reset datestyle;
 --
 --
 SET DateStyle = 'Postgres, MDY';
-
+SHOW TimeZone;  -- Many of these tests depend on the prevailing settings
+SHOW DateStyle;
 --
 -- Test various input formats
 --
