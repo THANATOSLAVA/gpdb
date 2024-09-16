@@ -1788,3 +1788,38 @@ Feature: Incrementally analyze the database
         Then analyzedb should print "-public.mv_test_view" to stdout
         And the user runs "analyzedb -a -t public.mv_test_view -d incr_analyze"
         Then analyzedb should print "-public.mv_test_view" to stdout
+
+    Scenario: Table name with spaces in config file
+        Given schema ""my schema with spaces"" exists in "incr_analyze"
+        And there is a regular "ao" table ""my ao with spaces"" with column name list ""mycol",z" and column type list "int,real" in schema ""my schema with spaces""
+        When the user runs command "printf '"my schema with spaces"."my ao with spaces"' > config_file"
+        And the user runs "analyzedb -l -d incr_analyze -f config_file"
+        Then analyzedb should print "-"my schema with spaces"."my ao with spaces"" to stdout
+
+    Scenario: Column name with spaces included in config file
+        Given schema "my_schema" exists in "incr_analyze"
+        And there is a regular "ao" table ""my_ao"" with column name list ""my col","My Col",z" and column type list "int,text,real" in schema "my_schema"
+        When the user runs command "printf 'my_schema.my_ao -i "my col"' > config_file"
+        And the user runs "analyzedb -l -d incr_analyze -f config_file"
+        Then analyzedb should print "-my_schema.my_ao("my col")" escaped to stdout
+
+    Scenario: Multiple column names with spaces included in config file
+        Given schema "my_schema" exists in "incr_analyze"
+        And there is a regular "ao" table ""my_ao"" with column name list ""my col","My Col",z" and column type list "int,text,real" in schema "my_schema"
+        When the user runs command "printf 'my_schema.my_ao -i "my col","My Col"' > config_file"
+        And the user runs "analyzedb -l -d incr_analyze -f config_file"
+        Then analyzedb should print "-my_schema.my_ao("My Col","my col")" escaped to stdout
+
+    Scenario: Column name with spaces excluded in config file
+        Given schema "my_schema" exists in "incr_analyze"
+        And there is a regular "ao" table ""my_ao"" with column name list ""my col","My Col",z" and column type list "int,text,real" in schema "my_schema"
+        When the user runs command "printf 'my_schema.my_ao -x "my col"' > config_file"
+        And the user runs "analyzedb -l -d incr_analyze -f config_file"
+        Then analyzedb should print "-my_schema.my_ao("My Col",z)" escaped to stdout
+
+    Scenario: Multple column names with spaces excluded in config file
+        Given schema "my_schema" exists in "incr_analyze"
+        And there is a regular "ao" table ""my_ao"" with column name list ""my col","My Col",z" and column type list "int,text,real" in schema "my_schema"
+        When the user runs command "printf 'my_schema.my_ao -x "my col","My Col"' > config_file"
+        And the user runs "analyzedb -l -d incr_analyze -f config_file"
+        Then analyzedb should print "-my_schema.my_ao(z)" escaped to stdout

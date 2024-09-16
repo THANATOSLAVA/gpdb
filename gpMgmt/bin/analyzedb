@@ -594,15 +594,12 @@ class AnalyzeDb(Operation):
             all_root_partitions = run_sql(self.conn, GET_ALL_ROOT_PARTITION_TABLES_SQL)
             cfg_file = open(self.config_file, 'rU')
             for line in cfg_file:
-                # XXX: The file format does not allow listing tables with spaces in the name,
-                # even when quoted
-                toks = line.strip().split()
-                if len(toks) == 0:  # empty line
+                orig_table, _ = parse_line_from_config(line)
+                if orig_table is None:
                     continue
-                orig_table = toks[0]
                 (schema, table) = canonical_tables[orig_table]
-                included_cols = self._get_include_or_exclude_cols(toks, '-i')
-                excluded_cols = self._get_include_or_exclude_cols(toks, '-x')
+                _, included_cols = parse_line_from_config(line, '-i')
+                _, excluded_cols = parse_line_from_config(line, '-x')
                 self._parse_column(col_dict, orig_table, schema, table, included_cols, excluded_cols,
                                    [orig_table] in all_root_partitions)
 
@@ -612,23 +609,6 @@ class AnalyzeDb(Operation):
                 col_dict[(schema_table[0], schema_table[1])] = set(['-1'])
 
         return col_dict.keys()
-
-    def _get_include_or_exclude_cols(self, line_tokens, option_str):
-        """
-        Get included or excluded columns from a line in the config file
-        :param line_tokens: tokenized lien in the config file, e.g., ['<schema>.<table>', '-i', '<col1>,<col2>,...']
-        :param option_str: 'include' or 'exclude'
-        :return: a list of included or excluded columns
-        """
-        pos = line_tokens.index(option_str) if option_str in line_tokens else -1
-        if pos < 0:
-            cols = None
-        else:
-            if pos + 1 >= len(line_tokens):
-                raise Exception("No %s columns specified." % option_str)
-            cols = line_tokens[pos + 1].split(',')
-
-        return cols
 
     def _get_valid_candidates(self, candidates):
         """
@@ -1214,24 +1194,72 @@ def validate_dir(path):
         raise AnalyzeDirNotWritable()
 
 
+def unquote(s):
+    if s.startswith('"') and s.endswith('"'):
+        return s[1:-1]
+    return s
+
+
+def parse_line_from_config(line, option=None):
+    """Returns tablename and list of columns.
+
+    "line" is the input string to be parsed.
+    "option" is "-i" (include_cols), "-x" (exclude_cols), or None to ignore.
+
+    Note that this format is ambiguous.  For example, if line is:
+
+       "my schema"."my table" -i "my col"
+
+    Then tablename could be either 1) 'my table' or 2) 'my table" -i "my col'.
+    That's because tablenames may contain space, double quote, hyphen, and
+    comma characters.
+
+    A similar issue exists with columns.  For example, if line is:
+
+        myschema.mytable -i "my col","your col"
+
+    Then there could be two columns: 'my col', and 'your col'.  Or there could
+    be a single column: 'my col","your col'.
+
+    This function takes care of the ambiguity by assuming that the tablename
+    doesn't contain ' -i ' or ' -x ' substrings.  And that column names don't
+    contain comma characters.
+    """
+    if len(line.strip()) == 0:  # empty line
+        return None, None
+
+    if option and option in line:
+        assert option in ['-i', '-x']
+        tablename, columns = line.strip().split(' ' + option + ' ')
+    elif ' -i ' in line:
+        tablename, columns = line.strip().split(' -i ')[0], None
+    elif ' -x ' in line:
+        tablename, columns = line.strip().split(' -x ')[0], None
+    else:
+        tablename, columns = line.strip(), None
+
+    if '.' not in tablename:
+        raise ExceptionNoStackTraceNeeded("No schema name supplied for table %s" %
+                                          tablename)
+    return tablename, columns and [unquote(c) for c in columns.split(',')]
+
+
 # Parse a list of tables from the config file.
 def parse_tables_from_file(conn, include_file):
     in_file = open(include_file, 'rU')
     line_no = 1
     tables = []
     for line in in_file:
-        toks = line.strip().split()
-        if len(toks) == 0:  # empty line
+        if len(line.strip()) == 0:  # empty line
             continue
-        if len(toks) > 3:  # we are expecting <schema>.<table> --in(ex)clude_column <col1>,<col2>,...
+        table, _ = parse_line_from_config(line)
+        if table is None:  # we are expecting <schema>.<table> --in(ex)clude_column <col1>,<col2>,...
             raise ExceptionNoStackTraceNeeded(
                 "Wrong input arguments in line %d of config file. Please check usage." % line_no)
-        if '.' not in toks[0]:
-            raise ExceptionNoStackTraceNeeded("No schema name supplied for table %s" % toks[0])
-        if toks[0] in tables:
+        if table in tables:
             raise ExceptionNoStackTraceNeeded("Duplicate table name in line %d of config file." % line_no)
 
-        tables.append(toks[0])
+        tables.append(table)
         line_no += 1
     in_file.close()
 
