@@ -21,6 +21,10 @@ MEMORY_SHARED_QUOTA <integer>
 MEMORY_SPILL_RATIO <integer>
 ```
 
+```
+ALTER RESOURCE GROUP <name> RENAME TO <new_name>
+```
+
 ## <a id="section3"></a>Description 
 
 `ALTER RESOURCE GROUP` changes the limits of a resource group. Only a superuser can alter a resource group.
@@ -35,7 +39,9 @@ When you increase the memory limit of a resource group that you create for exter
 
 You can alter one limit type in a single `ALTER RESOURCE GROUP` call.
 
-## <a id="section4"></a>Parameters 
+`ALTER RESOURCE GROUP RENAME TO` changes the name of an existing resource group to the given new name. The stored resource group configuration remains unaffected.
+
+## <a id="section4"></a>Parameters
 
 name
 :   The name of the resource group to alter.
@@ -74,13 +80,16 @@ MEMORY\_SHARED\_QUOTA integer
 MEMORY\_SPILL\_RATIO integer
 :   The memory usage threshold for memory-intensive operators in a transaction. You can specify an integer percentage value from 0 to 100 inclusive. The default `MEMORY_SPILL_RATIO` value is 0. When `MEMORY_SPILL_RATIO` is 0, Greenplum Database uses the [`statement_mem`](../config_params/guc-list.html) server configuration parameter value to control initial query operator memory.
 
+new_name
+:   New name for the resource group.
+
 ## <a id="section5"></a>Notes 
 
 Use [CREATE ROLE](CREATE_ROLE.html) or [ALTER ROLE](ALTER_ROLE.html) to assign a specific resource group to a role \(user\).
 
 You cannot submit an `ALTER RESOURCE GROUP` command in an explicit transaction or sub-transaction.
 
-## <a id="section6"></a>Examples 
+## <a id="section6"></a>Examples
 
 Change the active transaction limit for a resource group:
 
@@ -112,7 +121,13 @@ Reserve CPU core 1 for a resource group on the master host and all segment hosts
 ALTER RESOURCE GROUP rgroup5 SET CPUSET '1;1';
 ```
 
-## <a id="section7"></a>Compatibility 
+To rename an existing resource group:
+
+```
+ALTER RESOURCE GROUP rgroup RENAME TO renamedrgroup;
+```
+
+## <a id="section7"></a>Compatibility
 
 The `ALTER RESOURCE GROUP` statement is a Greenplum Database extension. This command does not exist in standard PostgreSQL.
 

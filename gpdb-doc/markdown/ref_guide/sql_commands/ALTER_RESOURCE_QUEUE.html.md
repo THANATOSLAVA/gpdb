@@ -37,11 +37,17 @@ where queue\_attribute is:
 
 > **Note** A resource queue must have either an `ACTIVE_STATEMENTS` or a `MAX_COST` value. Do not remove both these `queue_attributes` from a resource queue.
 
+```
+ALTER RESOURCE QUEUE <name> RENAME TO <new_name>
+```
+
 ## <a id="section3"></a>Description 
 
 `ALTER RESOURCE QUEUE` changes the limits of a resource queue. Only a superuser can alter a resource queue. A resource queue must have either an `ACTIVE_STATEMENTS` or a `MAX_COST` value \(or it can have both\). You can also set or reset priority for a resource queue to control the relative share of available CPU resources used by queries associated with the queue, or memory limit of a resource queue to control the amount of memory that all queries submitted through the queue can consume on a segment host.
 
 `ALTER RESOURCE QUEUE WITHOUT` removes the specified limits on a resource that were previously set. A resource queue must have either an `ACTIVE_STATEMENTS` or a `MAX_COST` value. Do not remove both these `queue_attributes` from a resource queue.
+
+`ALTER RESOURCE QUEUE RENAME TO` changes the name of an existing resource queue to the given new name. The stored resource queue configuration remains unaffected.
 
 ## <a id="section4"></a>Parameters 
 
@@ -71,6 +77,9 @@ PRIORITY=\{MIN\|LOW\|MEDIUM\|HIGH\|MAX\}
 GPORCA and the Postgres planner utilize different query costing models and may compute different costs for the same query. The Greenplum Database resource queue resource management scheme neither differentiates nor aligns costs between GPORCA and the Postgres Planner; it uses the literal cost value returned from the optimizer to throttle queries.
 
 When resource queue-based resource management is active, use the `MEMORY_LIMIT` and `ACTIVE_STATEMENTS` limits for resource queues rather than configuring cost-based limits. Even when using GPORCA, Greenplum Database may fall back to using the Postgres Planner for certain queries, so using cost-based limits can lead to unexpected results.
+
+new_name
+:   New name for the resource queue.
 
 ## <a id="section6"></a>Examples 
 
@@ -110,6 +119,12 @@ Remove the `MAX_COST` and `MEMORY_LIMIT` limits from a resource queue:
 
 ```
 ALTER RESOURCE QUEUE myqueue WITHOUT (MAX_COST, MEMORY_LIMIT);
+```
+
+To rename an existing resource queue:
+
+```
+ALTER RESOURCE QUEUE myqueue RENAME TO renamedqueue;
 ```
 
 ## <a id="section7"></a>Compatibility 
