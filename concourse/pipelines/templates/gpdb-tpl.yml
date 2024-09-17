@@ -83,6 +83,7 @@ anchors:
 
 - &ccp_destroy
   put: terraform
+  timeout: 24h
   params:
     <<: *destroy_common
     env_name_file: terraform/name
@@ -92,12 +93,14 @@ anchors:
 - &ccp_destroy_two_clusters
   in_parallel:
     - put: terraform_1
+      timeout: 24h
       params:
         <<: *destroy_common
         env_name_file: terraform_1/name
       get_params:
         action: destroy
     - put: terraform_2
+      timeout: 24h
       params:
         <<: *destroy_common
         env_name_file: terraform_2/name
@@ -116,6 +119,7 @@ anchors:
 - &set_failed
   do:
     - task: on_failure_set_failed
+      timeout: 24h
       config:
         platform: linux
         image_resource:
@@ -180,12 +184,14 @@ anchors:
 - &set_failed_two_clusters
   in_parallel:
     - task: on_failure_set_failed-1
+      timeout: 24h
       config:
         <<: *set_failed_two_clusters_common
         inputs:
           - name: ccp_src
           - name: terraform_1
     - task: on_failure_set_failed-2
+      timeout: 24h
       config:
         <<: *set_failed_two_clusters_common
         inputs:
@@ -406,7 +412,7 @@ resources:
 - name: ccp_src
   type: git
   icon: git
-  tags: [ broadcom-internal ]
+  tags: [broadcom-internal]
   source:
     branch: ((gp-concourse-cluster-provisioner-git-branch))
     private_key: ((releng/gp-concourse-cluster-provisioner_rsa_read_deploy_key))
@@ -459,7 +465,7 @@ resources:
 - name: gpdb_src
   type: git
   icon: git
-  tags: [ broadcom-internal ]
+  tags: [broadcom-internal]
   source:
     branch: ((gpdb-git-branch))
     private_key: ((server/gp-gpdb_rsa_read_deploy_key))
@@ -648,7 +654,7 @@ resources:
 - name: greenplum-database-release
   type: git
   icon: git
-  tags: [ broadcom-internal ]
+  tags: [broadcom-internal]
   source:
     branch: main
     private_key: ((releng/gp-greenplum-database-release_rsa_read_deploy_key))
@@ -743,7 +749,7 @@ resources:
 - name: madlib_src
   type: git
   icon: git
-  tags: [ broadcom-internal ]
+  tags: [broadcom-internal]
   source:
     branch: ((madlib-git-branch))
     tag_filter: ((madlib-git-tag-filter))
@@ -753,7 +759,7 @@ resources:
 - name: madlib_ci
   type: git
   icon: git
-  tags: [ broadcom-internal ]
+  tags: [broadcom-internal]
   source:
     tag_filter: ((madlib-ci-tag-filter))
     uri: ((madlib-ci-git-remote))
@@ -859,7 +865,7 @@ jobs:
 - name: gate_compile_start
   plan:
     - get: gpdb_src
-      tags: [ broadcom-internal ]
+      tags: [broadcom-internal]
       params:
         skip_download: 'true'
     {% if os_type != default_os_type and pipeline_target == "prod" %}
@@ -874,10 +880,11 @@ jobs:
 - name: check_format
   plan:
     - get: gpdb_src
-      tags: [ broadcom-internal ]
+      tags: [broadcom-internal]
       trigger: true
       passed: [gate_compile_start]
     - task: check_format
+      timeout: 24h
       file: gpdb_src/concourse/tasks/check_format.yml
 {% endif %}
 
@@ -886,7 +893,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         passed:
           {% if os_type == default_os_type %}
           - check_format
@@ -896,6 +903,7 @@ jobs:
         trigger: true
       - get: gpdb6-[[ compile_platform ]]-build
   - task: compile_gpdb
+    timeout: 24h
     file: gpdb_src/concourse/tasks/compile_gpdb.yml
     image: gpdb6-[[ compile_platform ]]-build
     params:
@@ -905,9 +913,11 @@ jobs:
   - in_parallel:
       steps:
       - put: bin_gpdb
+        timeout: 24h
         params:
           file: gpdb_artifacts/bin_gpdb.tar.gz
       - put: bin_gpdb_clients
+        timeout: 24h
         params:
           file: gpdb_artifacts/bin_gpdb_clients.tar.gz
 
@@ -916,7 +926,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         passed: [compile_gpdb_[[ compile_platform ]]]
       {% if os_type == "ubuntu20.04" %}
@@ -943,9 +953,11 @@ jobs:
       {% endif %}
       - get: gpdb6-[[ compile_platform ]]-build
   - task: generate_previous_bin_gpdb
+    timeout: 24h
     file: gpdb_src/concourse/tasks/extract_package.yml
     image: gpdb6-[[ compile_platform ]]-build
   - put: binary_swap_gpdb_[[ os_type ]]
+    timeout: 24h
     params:
       file: gpdb_artifacts/bin_gpdb.tar.gz
 
@@ -954,7 +966,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [ broadcom-internal ]
+            tags: [broadcom-internal]
             trigger: true
             passed: [compile_gpdb_[[ compile_platform ]]]
           - get: bin_gpdb
@@ -963,6 +975,7 @@ jobs:
             passed: [compile_gpdb_[[ compile_platform ]]]
           - get: gpdb6-[[ os_type ]]-test
     - task: run_tests
+      timeout: 24h
       image: gpdb6-[[ os_type ]]-test
       file: gpdb_src/concourse/tasks/test_gpdb_clients.yml
 
@@ -972,12 +985,13 @@ jobs:
     - in_parallel:
         steps:
         - get: gpdb_src
-          tags: [ broadcom-internal ]
+          tags: [broadcom-internal]
           trigger: true
           passed:
             - check_format
         - get: gpdb6-sles12-build
     - task: compile_gpdb
+      timeout: 24h
       image: gpdb6-sles12-build
       file: gpdb_src/concourse/tasks/compile_gpdb.yml
       params:
@@ -989,9 +1003,11 @@ jobs:
     - in_parallel:
         steps:
         - put: bin_gpdb_sles12
+          timeout: 24h
           params:
             file: gpdb_artifacts/bin_gpdb.tar.gz
         - put: bin_gpdb_clients_sles12
+          timeout: 24h
           params:
             file: gpdb_artifacts/bin_gpdb_clients.tar.gz
 
@@ -1000,7 +1016,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [ broadcom-internal ]
+            tags: [broadcom-internal]
             trigger: true
             passed: [compile_gpdb_sles12]
           - get: bin_gpdb
@@ -1011,6 +1027,7 @@ jobs:
             passed: [compile_gpdb_sles12]
           - get: gpdb6-sles12-build
     - task: run_tests
+      timeout: 24h
       image: gpdb6-sles12-build
       file: gpdb_src/concourse/tasks/test_gpdb_clients.yml
 
@@ -1020,11 +1037,12 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         passed: [check_format]
         trigger: true
       - get: gpdb6-[[ os_type ]]-build
   - task: compile_gpdb_windows_remote
+    timeout: 24h
     file: gpdb_src/concourse/tasks/compile_gpdb_remote_windows.yml
     image: gpdb6-[[ os_type ]]-build
     params:
@@ -1033,6 +1051,7 @@ jobs:
       REMOTE_USER: ((remote_win_user_build))
       REMOTE_KEY: ((remote_win_key_build))
   - put: bin_gpdb_clients_windows
+    timeout: 24h
     params:
       file: "gpdb_artifacts/greenplum-clients-x86_64.tar.gz"
 
@@ -1041,10 +1060,10 @@ jobs:
   - in_parallel:
       steps:
       - get: ccp_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         params: { depth: 10 }
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         passed: [compile_gpdb_clients_windows]
       - get: bin_gpdb_clients_windows
@@ -1052,9 +1071,11 @@ jobs:
       - get: bin_gpdb
         resource: bin_gpdb_centos7_rc
       - get: terraform.d
+        attempts: 10
         params:
           unpack: true
   - put: terraform_windows
+    timeout: 24h
     params:
       action: create
       delete_on_failure: true
@@ -1062,6 +1083,7 @@ jobs:
       plugin_dir: ../../terraform.d/plugin-cache/linux_amd64
       terraform_source: ccp_src/gpdb_windows_client_test/
   - task: run_tests
+    timeout: 24h
     file: gpdb_src/concourse/tasks/windows_remote_test.yml
     params:
       REMOTE_PORT: ((remote_win_port_test))
@@ -1069,6 +1091,7 @@ jobs:
       REMOTE_KEY: ((remote_win_key_test))
   ensure:
     put: terraform_windows
+    timeout: 24h
     params:
       action: destroy
       plugin_dir: ../../terraform.d/plugin-cache/linux_amd64
@@ -1087,7 +1110,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         passed:
         - compile_gpdb_[[ compile_platform ]]
@@ -1095,6 +1118,7 @@ jobs:
         passed: [compile_gpdb_[[ compile_platform ]]]
       - get: gpdb6-[[ os_type ]]-build
   - task: rename_server_build_artifacts
+    timeout: 24h
     image: gpdb6-[[ os_type ]]-build
     config:
       platform: linux
@@ -1114,6 +1138,7 @@ jobs:
             cp bin_gpdb/bin_gpdb.tar.gz "output/server-build-${server_version}-[[ dist ]]_x86_64${RC_BUILD_TYPE_GCS}.tar.gz"
   - in_parallel:
     - put: server-build-[[ os_type ]]
+      timeout: 24h
       params:
         file: output/server-build-*-[[ dist ]]*.tar.gz
 {% endif %}
@@ -1121,7 +1146,7 @@ jobs:
 - name: gate_compile_end
   plan:
     - get: gpdb_src
-      tags: [ broadcom-internal ]
+      tags: [broadcom-internal]
       trigger: true
       params:
         skip_download: 'true'
@@ -1185,7 +1210,7 @@ jobs:
 - name: gate_icw_start
   plan:
     - get: gpdb_src
-      tags: [ broadcom-internal ]
+      tags: [broadcom-internal]
       trigger: true
       params:
         skip_download: 'true'
@@ -1223,7 +1248,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
@@ -1249,6 +1274,7 @@ jobs:
       CONFIGURE_FLAGS: ((configure_flags))
       DUMP_DB: "true"
   - put: icw_planner_[[ os_type ]]_dump
+    timeout: 24h
     params:
       file: sqldump/dump.sql.xz
 
@@ -1257,7 +1283,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
@@ -1283,7 +1309,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
@@ -1309,7 +1335,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
@@ -1335,7 +1361,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
@@ -1360,7 +1386,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
@@ -1395,7 +1421,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
@@ -1423,7 +1449,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         passed: [gate_icw_start]
         trigger: true
       - get: gpdb6-[[ os_type ]]-build
@@ -1450,6 +1476,7 @@ jobs:
         passed: [ gate_icw_start ]
       {% endif %}
   - task: unit_tests_gporca
+    timeout: 24h
     file: gpdb_src/concourse/tasks/unit_tests_gporca.yml
     image: gpdb6-[[ os_type ]]-build
 
@@ -1458,13 +1485,14 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [ broadcom-internal ]
+            tags: [broadcom-internal]
             trigger: true
             passed: [gate_icw_start]
           - get: bin_gpdb
             passed: [gate_icw_start]
           - get: gpdb6-[[ os_type ]]-test
     - task: gpdb_pitr
+      timeout: 24h
       file: gpdb_src/concourse/tasks/gpdb_pitr.yml
       image: gpdb6-[[ os_type ]]-test
       params:
@@ -1477,20 +1505,22 @@ jobs:
   plan:
   - in_parallel:
     - get: gpdb_src
-      tags: [ broadcom-internal ]
+      tags: [broadcom-internal]
       trigger: true
       passed: [gate_icw_start]
     - get: gpdb_binary
       resource: bin_gpdb
       passed: [gate_icw_start]
     - get: ccp_src
-      tags: [ broadcom-internal ]
+      tags: [broadcom-internal]
       params: { depth: 10 }
     - get: ccp-image
     - get: terraform.d
+      attempts: 10
       params:
         unpack: true
   - put: terraform
+    timeout: 24h
     params:
       action: create
       delete_on_failure: true
@@ -1501,6 +1531,7 @@ jobs:
         PLATFORM: [[ os_type ]]-fips
         instance_type: n1-standard-2
   - task: gen_cluster
+    timeout: 24h
     file: ccp_src/ci/tasks/gen_cluster.yml
     params:
       AWS_ACCESS_KEY_ID: ((tf-machine-access-key-id))
@@ -1511,10 +1542,12 @@ jobs:
       CLOUD_PROVIDER: google
       PLATFORM: [[ os_type ]]-fips
   - task: gpinitsystem
+    timeout: 24h
     file: ccp_src/ci/tasks/gpinitsystem.yml
     params:
       PLATFORM: [[ os_type ]]-fips
   - task: test_fips
+    timeout: 24h
     config:
       platform: linux
       image_resource:
@@ -1554,13 +1587,14 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [ broadcom-internal ]
+            tags: [broadcom-internal]
             trigger: true
             passed: [gate_icw_start]
           - get: bin_gpdb
             passed: [gate_icw_start]
           - get: gpdb6-[[ os_type ]]-test
     - task: ic_gpdb
+      timeout: 24h
       file: gpdb_src/concourse/tasks/ic_gpdb.yml
       image: gpdb6-[[ os_type ]]-test
       params:
@@ -1577,7 +1611,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [ broadcom-internal ]
+            tags: [broadcom-internal]
             trigger: true
             passed: [icw_planner_[[ os_type ]]]
           - get: bin_gpdb
@@ -1585,12 +1619,14 @@ jobs:
           - get: icw_planner_[[ os_type ]]_dump
             passed: [icw_planner_[[ os_type ]]]
           - get: ccp_src
-            tags: [ broadcom-internal ]
+            tags: [broadcom-internal]
             params: { depth: 10 }
           - get: terraform.d
+            attempts: 10
             params:
               unpack: true
     - put: terraform
+      timeout: 24h
       params:
         <<: *ccp_default_params
         vars:
@@ -1598,20 +1634,24 @@ jobs:
           instance_type: n1-highmem-4
           number_of_nodes: 2
     - task: gen_cluster
+      timeout: 24h
       file: ccp_src/ci/tasks/gen_cluster.yml
       params:
         <<: *ccp_gen_cluster_default_params
       input_mapping:
         gpdb_binary: bin_gpdb
     - task: set_gpinitsystem_config
+      timeout: 24h
       file: gpdb_src/concourse/tasks/set_gpinitsystem_config.yml
       params:
         GPINITSYSTEM_CONFIG: gpdb_src/concourse/scripts/configurations/pg_upgrade_gpinitsystem_config
     - task: gpinitsystem
+      timeout: 24h
       file: ccp_src/ci/tasks/gpinitsystem.yml
       params:
         PLATFORM: [[ os_type ]]
     - task: test_upgrade
+      timeout: 24h
       file: gpdb_src/concourse/tasks/test_upgrade.yml
       input_mapping:
         sqldump: icw_planner_[[ os_type ]]_dump
@@ -1623,7 +1663,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [ broadcom-internal ]
+            tags: [broadcom-internal]
             trigger: true
             params:
               submodules:
@@ -1633,15 +1673,17 @@ jobs:
             resource: bin_gpdb
             passed: [icw_planner_[[ os_type ]]]
           - get: ccp_src
-            tags: [ broadcom-internal ]
+            tags: [broadcom-internal]
             params: { depth: 10 }
           - get: ccp-image
           - get: icw_planner_[[ os_type ]]_dump
             passed: [icw_planner_[[ os_type ]]]
           - get: terraform.d
+            attempts: 10
             params:
               unpack: true
     - put: terraform
+      timeout: 24h
       params:
         <<: *ccp_default_params
         vars:
@@ -1649,16 +1691,19 @@ jobs:
           instance_type: n1-standard-4
           number_of_nodes: 5
     - task: gen_cluster
+      timeout: 24h
       file: ccp_src/ci/tasks/gen_cluster.yml
       params:
         <<: *ccp_gen_cluster_default_params
     - task: pre_run_test_setup
+      timeout: 24h
       file: gpdb_src/concourse/tasks/setup_for_gpexpand_to_make_new_gpdb.yml
       image: ccp-image
       input_mapping: {sqldump: icw_planner_[[ os_type ]]_dump}
       params:
         SUDO_CDW_USERNAME: [[ os_username ]]
     - task: run_tests
+      timeout: 24h
       file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
       params:
         BEHAVE_FLAGS: --tags=gpexpand
@@ -1691,7 +1736,7 @@ jobs:
         - gpexpand_[[ os_type ]]
         - pg_upgrade_[[ os_type ]]
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed:
@@ -1731,6 +1776,7 @@ jobs:
       {% endif %}
 {% if not directed_release and "release" in test_sections %}
   - put: bin_gpdb_icw_green
+    timeout: 24h
     params:
       file: bin_gpdb/bin_gpdb.tar.gz
 {% endif %}
@@ -1750,7 +1796,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed:
@@ -1772,13 +1818,14 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         passed: [gate_cli_start]
       - get: bin_gpdb
         passed: [gate_cli_start]
       - get: gpdb6-[[ os_type ]]-test
   - task: check_[[ os_type ]]
+    timeout: 24h
     file: gpdb_src/concourse/tasks/gpMgmt_check_gpdb.yml
     image: gpdb6-[[ os_type ]]-test
     params:
@@ -1790,7 +1837,7 @@ jobs:
     - in_parallel:
         steps:
         - get: gpdb_src
-          tags: [ broadcom-internal ]
+          tags: [broadcom-internal]
           trigger: true
           params:
             submodules:
@@ -1805,13 +1852,15 @@ jobs:
             resource: bin_gpdb
             passed: [gate_cli_start]
           - get: ccp_src
-            tags: [ broadcom-internal ]
+            tags: [broadcom-internal]
             params: { depth: 10 }
           - get: ccp-image
           - get: terraform.d
+            attempts: 10
             params:
               unpack: true
           - put: terraform
+            timeout: 24h
             params:
               <<: *ccp_default_params
               vars:
@@ -1819,12 +1868,14 @@ jobs:
                 instance_type: n1-standard-2
                 [[ test.additional_ccp_vars ]]
           - task: gen_cluster
+            timeout: 24h
             file: ccp_src/ci/tasks/gen_cluster.yml
             params:
               <<: *ccp_gen_cluster_default_params
           {% if test.reserve_spare_hosts %}
           - get: alpine-docker
           - task: reserve_spare_hosts
+            timeout: 24h
             image: alpine-docker
             config:
               platform: linux
@@ -1842,10 +1893,12 @@ jobs:
                     head -n -2 cluster_env_files/hostfile_init_orig > cluster_env_files/hostfile_init
           {% endif %}
           - task: gpinitsystem
+            timeout: 24h
             file: ccp_src/ci/tasks/gpinitsystem.yml
             params:
               PLATFORM: [[ os_type ]]
           - task: [[ test.name ]]_concourse_cluster_tests
+            timeout: 24h
             file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
             image: ccp-image
             params:
@@ -1865,6 +1918,7 @@ jobs:
             passed: [gate_cli_start]
             trigger: [[ test_trigger ]]
           - task: [[ test.name ]]_demo_cluster_tests
+            timeout: 24h
             file: gpdb_src/concourse/tasks/behave_gpdb.yml
             image: gpdb6-[[ os_type ]]-test
             params:
@@ -1876,7 +1930,7 @@ jobs:
   plan:
     - in_parallel:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         params:
           submodules:
@@ -1887,14 +1941,16 @@ jobs:
         resource: bin_gpdb
         passed: [gate_cli_start]
       - get: ccp_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         params: { depth: 10 }
       - get: ccp-image
       - get: alpine-docker
       - get: terraform.d
+        attempts: 10
         params:
           unpack: true
     - task: generate-ssh-keys
+      timeout: 24h
       image: alpine-docker
       config:
         platform: linux
@@ -1912,6 +1968,7 @@ jobs:
     - in_parallel:
       - do:
         - put: terraform_1
+          timeout: 24h
           params:
             <<: *ccp_default_params
             vars:
@@ -1921,6 +1978,7 @@ jobs:
               cluster_suffix: '-1'
               custom_ssh_key: "/tmp/build/put/ssh-extra-key/key"
         - task: gen_cluster_1
+          timeout: 24h
           file: ccp_src/ci/tasks/gen_cluster.yml
           params:
             <<: *ccp_gen_cluster_default_params
@@ -1930,6 +1988,7 @@ jobs:
             cluster_env_files: cluster_1
       - do:
         - put: terraform_2
+          timeout: 24h
           params:
             <<: *ccp_default_params
             vars:
@@ -1939,6 +1998,7 @@ jobs:
               cluster_suffix: '-2'
               custom_ssh_key: "/tmp/build/put/ssh-extra-key/key"
         - task: gen_cluster_2
+          timeout: 24h
           file: ccp_src/ci/tasks/gen_cluster.yml
           params:
             <<: *ccp_gen_cluster_default_params
@@ -1947,6 +2007,7 @@ jobs:
           output_mapping:
             cluster_env_files: cluster_2
     - task: exchange_keys
+      timeout: 24h
       image: alpine-docker
       config:
         platform: linux
@@ -1976,6 +2037,7 @@ jobs:
                   ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/known_hosts" < cluster_1/.ssh/known_hosts
               done < cluster_2/etc_hostfile
     - task: combine_cluster_config_files
+      timeout: 24h
       image: alpine-docker
       config:
         platform: linux
@@ -2000,11 +2062,13 @@ jobs:
               cat cluster_2/.ssh/config >> cluster_env_files/.ssh/config
               sed -i '/^Host cdw-1/ s/$/ cdw/' cluster_env_files/.ssh/config
     - task: gpinitsystem
+      timeout: 24h
       file: ccp_src/ci/tasks/gpinitsystem.yml
       params:
         GPINIT_STANDBY_COORDINATOR: '-s cdw-2'
         PLATFORM: [[ os_type ]]
     - task: cross_subnet_tests
+      timeout: 24h
       file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
       image: ccp-image
       params:
@@ -2021,7 +2085,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [ broadcom-internal ]
+            tags: [broadcom-internal]
             passed: [gate_cli_start]
             trigger: true
             params:
@@ -2031,6 +2095,7 @@ jobs:
             passed: [gate_cli_start]
           - get: gpdb6-[[ os_type ]]-test
     - task: gpperfmon
+      timeout: 24h
       file: gpdb_src/concourse/tasks/behave_gpdb.yml
       image: gpdb6-[[ os_type ]]-test
       params:
@@ -2041,37 +2106,42 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [ broadcom-internal ]
+            tags: [broadcom-internal]
             trigger: true
             passed: [gate_cli_start]
           - get: gpdb_binary
             resource: bin_gpdb
             passed: [gate_cli_start]
           - get: ccp_src
-            tags: [ broadcom-internal ]
+            tags: [broadcom-internal]
             params: { depth: 10 }
           - get: ccp-image
           - get: binary_swap_gpdb
             passed: [gate_cli_start]
             resource: binary_swap_gpdb_[[ os_type ]]
           - get: terraform.d
+            attempts: 10
             params:
               unpack: true
     - put: terraform
+      timeout: 24h
       params:
         <<: *ccp_default_params
         vars:
           <<: *ccp_default_vars
           instance_type: n1-standard-2
     - task: gen_cluster
+      timeout: 24h
       file: ccp_src/ci/tasks/gen_cluster.yml
       params:
         <<: *ccp_gen_cluster_default_params
     - task: gpinitsystem
+      timeout: 24h
       file: ccp_src/ci/tasks/gpinitsystem.yml
       params:
         PLATFORM: [[ os_type ]]
     - task: run_tests
+      timeout: 24h
       file: gpdb_src/concourse/tasks/ic_gpdb_resgroup.yml
       image: ccp-image
       params:
@@ -2086,7 +2156,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [ broadcom-internal ]
+            tags: [broadcom-internal]
             trigger: true
             params:
               skip_download: 'true'
@@ -2134,7 +2204,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed:
@@ -2152,17 +2222,17 @@ jobs:
   - in_parallel:
       steps:
       - get: madlib_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         params: { depth: 10 }
       - get: madlib_ci
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         params: { depth: 10 }
       - get: cmake_tar
       - get: pyxb
       - get: eigen
       - get: boost
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         passed: [gate_advanced_analytics_start]
       - get: bin_gpdb
@@ -2170,6 +2240,7 @@ jobs:
       - get: gpdb6-[[ os_type ]]-test
   - in_parallel:
     - task: build_madlib_debian
+      timeout: 24h
       file: madlib_ci/concourse/tasks/madlib_master_build_ubuntu.yml
       image: gpdb6-[[ os_type ]]-test
       params:
@@ -2179,6 +2250,7 @@ jobs:
         GCC_VERSION: "gcc6"
   - in_parallel:
     - put: madlib_master_deb
+      timeout: 24h
       params:
         file: madlib_master_deb/madlib-*ubuntu18*.deb
 {% else %}
@@ -2187,17 +2259,17 @@ jobs:
   - in_parallel:
       steps:
       - get: madlib_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         params: { depth: 10 }
       - get: madlib_ci
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         params: { depth: 10 }
       - get: cmake_tar
       - get: pyxb
       - get: eigen
       - get: boost
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         passed: [gate_advanced_analytics_start]
       - get: bin_gpdb
@@ -2209,6 +2281,7 @@ jobs:
       {% endif %}
   - in_parallel:
     - task: build_madlib_gppkg_from_source_[[ os_type ]]
+      timeout: 24h
       file: madlib_ci/concourse/tasks/madlib_build_gppkg_from_source.yml
       {% if os_type == "centos6" or os_type == "centos7" %}
       image: gpdb6-[[ os_type ]]-build
@@ -2223,6 +2296,7 @@ jobs:
         CMAKE_BUILD_TYPE: Release
   - in_parallel:
     - put: madlib_gppkg_[[ os_type ]]
+      timeout: 24h
       params:
         file: madlib_master_artifacts_[[ os_type ]]/madlib-*.gppkg
 {% endif %}
@@ -2232,11 +2306,11 @@ jobs:
   - in_parallel:
       steps:
       - get: madlib_ci
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         params: { depth: 10 }
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: bin_gpdb
@@ -2244,7 +2318,7 @@ jobs:
       - get: gpdb6-[[ os_type ]]-test
       {% if os_type == "ubuntu20.04" %}
       - get: madlib_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         params: { depth: 10 }
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: cmake_tar
@@ -2258,6 +2332,7 @@ jobs:
       {% endif %}
         passed: [madlib_build_gppkg_[[ os_type ]]]
   - task: madlib_test
+    timeout: 24h
     {% if os_type == "ubuntu20.04" %}
     file: madlib_ci/concourse/tasks/madlib_master_ic_gpdb_ubuntu.yml
     image: gpdb6-[[ os_type ]]-test
@@ -2282,11 +2357,11 @@ jobs:
   - in_parallel:
       steps:
       - get: madlib_ci
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         params: { depth: 10 }
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: bin_gpdb
@@ -2294,7 +2369,7 @@ jobs:
       - get: gpdb6-[[ os_type ]]-test
       {% if os_type == "ubuntu20.04" %}
       - get: madlib_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         params: { depth: 10 }
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: cmake_tar
@@ -2308,6 +2383,7 @@ jobs:
       {% endif %}
         passed: [madlib_build_gppkg_[[ os_type ]]]
   - task: madlib_test
+    timeout: 24h
     {% if os_type == "ubuntu20.04" %}
     file: madlib_ci/concourse/tasks/madlib_master_ic_gpdb_ubuntu.yml
     image: gpdb6-[[ os_type ]]-test
@@ -2331,7 +2407,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [ broadcom-internal ]
+            tags: [broadcom-internal]
             params:
               skip_download: 'true'
             passed:
@@ -2362,7 +2438,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         params:
           skip_download: 'true'
@@ -2403,7 +2479,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
         passed: [gate_release_candidate_start]
 {% if not directed_release %}
@@ -2425,6 +2501,7 @@ jobs:
       steps:
 {% if not directed_release %}
       - task: rename_rc_artifacts
+        timeout: 24h
         image: gpdb6-[[ os_type ]]-build
         config:
           platform: linux
@@ -2457,9 +2534,11 @@ jobs:
                 cp bin_gpdb_clients_windows/greenplum-clients-x86_64.msi release_candidates/clients-rc-${gpdb_semver}-windows_x86_64${RC_BUILD_TYPE_GCS}.msi
                 {% endif %}
       - task: verify_gpdb_versions
+        timeout: 24h
         file: gpdb_src/concourse/tasks/verify_gpdb_versions.yml
 {% endif %}
       - task: tar_git_repo
+        timeout: 24h
         file: gpdb_src/concourse/tasks/tar_git_repo.yml
         params:
 {% if directed_release %}
@@ -2472,22 +2551,27 @@ jobs:
       steps:
 {% if not directed_release %}
       - put: bin_gpdb_[[ os_type ]]_rc
+        timeout: 24h
         params:
           file: "release_candidates/server-rc-*[[ dist ]]*.tar.gz"
       - put: bin_gpdb_clients_[[ os_type ]]_rc
+        timeout: 24h
         params:
           file: "release_candidates/clients-rc-*[[ dist ]]*.tar.gz"
       {% if os_type == default_os_type %}
       - put: bin_gpdb_clients_windows_rc
+        timeout: 24h
         params:
           file: "release_candidates/clients-rc-*-windows*.msi"
       - put: bin_gpdb_clients_sles12_rc
+        timeout: 24h
         params:
           file: "release_candidates/clients-rc-*sles12*.tar.gz"
      {% endif %}
 {% endif %}
       {% if os_type == default_os_type %}
       - put: server_src_rc
+        timeout: 24h
         params:
           file: "server_tar/*server-src-rc-*.tar.gz"
       {% endif %}
@@ -2501,7 +2585,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         trigger: true
 {% if not build_test_rc_rpm %}
         passed: [gate_release_candidate_start]
@@ -2512,10 +2596,11 @@ jobs:
 {% endif %}
       - get: gpdb6-[[ os_type ]]-build
       - get: greenplum-database-release
-        tags: [ broadcom-internal ]
+        tags: [broadcom-internal]
         params: { depth: 10 }
       - get: license_file
   - task: create_gpdb_rpm_package_[[ os_type ]]
+    timeout: 24h
     file: greenplum-database-release/ci/concourse/tasks/build-gpdb-rpm.yml
     image: gpdb6-[[ os_type ]]-build
     output_mapping:
@@ -2528,6 +2613,7 @@ jobs:
       GPDB_URL: https://support.broadcom.com
       GPDB_OSS: false
   - task: rename_rc_artifacts
+    timeout: 24h
     image: gpdb6-[[ os_type ]]-build
     config:
       platform: linux
@@ -2554,6 +2640,7 @@ jobs:
   - in_parallel:
       steps:
       - put: gpdb_rpm_installer_[[ os_type ]]
+        timeout: 24h
         params:
           file: renamed_gpdb_rpm_[[ os_type ]]/*.rpm
 {% endif %}
