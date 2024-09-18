@@ -211,7 +211,9 @@ groups:
   jobs:
   - gate_compile_start
   - compile_gpdb_[[ compile_platform ]]
+  {% if os_type != "oel7-uek" %}
   - prepare_binary_swap_gpdb_[[ os_type ]]
+  {% endif %}
   - test_gpdb_clients_[[ os_type ]]
   {% if os_type == compile_platform  %}
   - publish_server_builds
@@ -235,7 +237,7 @@ groups:
   - icw_mirrorless_[[ os_type ]]
   - icw_gporca_memory_[[ os_type ]]
   # Not support enable fips on ubuntu20.04
-  {% if os_type != "ubuntu20.04" %}
+  {% if os_type != "ubuntu20.04" and os_type != "oel7-uek" %}
   - fips_[[ os_type ]]
   {% endif %}
   - unit_tests_gporca_[[ os_type ]]
@@ -299,7 +301,9 @@ groups:
   jobs:
   - gate_compile_start
   - compile_gpdb_[[ compile_platform ]]
+  {% if os_type != "oel7-uek" %}
   - prepare_binary_swap_gpdb_[[ os_type ]]
+  {% endif %}
   - test_gpdb_clients_[[ os_type ]]
   {% if os_type == compile_platform  %}
   - publish_server_builds
@@ -328,7 +332,7 @@ groups:
   - icw_mirrorless_[[ os_type ]]
   - icw_gporca_memory_[[ os_type ]]
   # Not support enable fips on ubuntu20.04
-  {% if os_type != "ubuntu20.04" %}
+  {% if os_type != "ubuntu20.04" and os_type != "oel7-uek" %}
   - fips_[[ os_type ]]
   {% endif %}
   - unit_tests_gporca_[[ os_type ]]
@@ -492,7 +496,7 @@ resources:
     bucket: pivotal-gpdb-concourse-resources-intermediates-prod
     json_key: ((concourse-gcs-resources-service-account-key))
     versioned_file: gpdb-package-testing/rpm_gpdb_rocky9/gpdb6/greenplum-db-6-rhel9-x86_64.rpm
-{% else %}
+{% elif os_type != "oel7-uek" %}
 - name: previous_gpdb
   type: gcs
   source:
@@ -525,6 +529,8 @@ resources:
     repository: gcr.io/data-gpdb-private-images/gpdb6-[[ os_type ]]-build
     username: _json_key
     password: ((data-gpdb-private-images-container-registry-readonly-service-account-key))
+    {% elif os_type == "oel7-uek" %}
+    repository: gcr.io/data-gpdb-public-images/gpdb6-[[ compile_platform ]]-build
     {% else %}
     repository: gcr.io/data-gpdb-public-images/gpdb6-[[ os_type ]]-build
     {% endif %}
@@ -538,6 +544,8 @@ resources:
     repository: gcr.io/data-gpdb-private-images/gpdb6-[[ os_type ]]-test
     username: _json_key
     password: ((data-gpdb-private-images-container-registry-readonly-service-account-key))
+    {% elif os_type == "oel7-uek" %}
+    repository: gcr.io/data-gpdb-public-images/gpdb6-[[ compile_platform ]]-test
     {% else %}
     repository: gcr.io/data-gpdb-public-images/gpdb6-[[ os_type ]]-test
     {% endif %}
@@ -672,12 +680,14 @@ resources:
 {% endif %}
 {% endif %}
 
+{% if os_type != "oel7-uek" %}
 - name: binary_swap_gpdb_[[ os_type ]]
   type: gcs
   source:
     bucket: ((gcs-bucket-intermediates))
     json_key: ((concourse-gcs-resources-service-account-key))
     versioned_file: ((pipeline-name))/binary_swap_gpdb_[[ os_type ]]/bin_gpdb.tar.gz
+{% endif %}
 
 {% if os_type == compile_platform  %}
 - name: server-build-[[ os_type ]]
@@ -921,6 +931,7 @@ jobs:
         params:
           file: gpdb_artifacts/bin_gpdb_clients.tar.gz
 
+{% if os_type != "oel7-uek" %}
 - name: prepare_binary_swap_gpdb_[[ os_type ]]
   plan:
   - in_parallel:
@@ -960,6 +971,7 @@ jobs:
     timeout: 24h
     params:
       file: gpdb_artifacts/bin_gpdb.tar.gz
+{% endif %}
 
 - name: test_gpdb_clients_[[ os_type ]]
   plan:
@@ -1151,7 +1163,9 @@ jobs:
       params:
         skip_download: 'true'
       passed:
+        {% if os_type != "oel7-uek" %}
         - prepare_binary_swap_gpdb_[[ os_type ]]
+        {% endif %}
         - test_gpdb_clients_[[ os_type ]]
         {% if os_type == compile_platform  %}
         - publish_server_builds
@@ -1172,10 +1186,12 @@ jobs:
       params:
         skip_download: 'true'
       passed: [test_gpdb_clients_[[ os_type ]]]
+    {% if os_type != "oel7-uek" %}
     - get: binary_swap_gpdb_[[ os_type ]]
       params:
         skip_download: 'true'
       passed: [ prepare_binary_swap_gpdb_[[ os_type ]] ]
+    {% endif %}
     {% if os_type == compile_platform  %}
     - get: server-build-[[ os_type ]]
       params:
@@ -1219,10 +1235,12 @@ jobs:
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
+    {% if os_type != "oel7-uek" %}
     - get: binary_swap_gpdb_[[ os_type ]]
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
+    {% endif %}
     - get: bin_gpdb_clients
       params:
         skip_download: 'true'
@@ -1242,7 +1260,6 @@ jobs:
       passed: [ gate_compile_end ]
     {% endif %}
 
-
 - name: icw_planner_[[ os_type ]]
   plan:
   - in_parallel:
@@ -1253,9 +1270,11 @@ jobs:
         passed: [gate_icw_start]
       - get: bin_gpdb
         passed: [gate_icw_start]
+      {% if os_type != "oel7-uek" %}
       - get: binary_swap_gpdb
         passed: [gate_icw_start]
         resource: binary_swap_gpdb_[[ os_type ]]
+      {% endif %}
       - get: postgres_for_fdw
         params:
           unpack: true
@@ -1270,7 +1289,9 @@ jobs:
     params:
       MAKE_TEST_COMMAND: -k PGOPTIONS='-c optimizer=off' installcheck-world
       TEST_OS: [[ test_os ]]
+      {% if os_type != "oel7-uek" %}
       TEST_BINARY_SWAP: ((test-binary-swap))
+      {% endif %}
       CONFIGURE_FLAGS: ((configure_flags))
       DUMP_DB: "true"
   - put: icw_planner_[[ os_type ]]_dump
@@ -1500,7 +1521,7 @@ jobs:
         TEST_OS: [[ test_os ]]
         CONFIGURE_FLAGS: ((configure_flags))
 
-{% if os_type != "ubuntu20.04" %}
+{% if os_type != "ubuntu20.04" and os_type != "oel7-uek" %}
 - name: fips_[[ os_type ]]
   plan:
   - in_parallel:
@@ -1727,7 +1748,7 @@ jobs:
         - icw_mirrorless_[[ os_type ]]
         - icw_gporca_memory_[[ os_type ]]
         # Not support enable fips on ubuntu20.04
-        {% if os_type != "ubuntu20.04" %}
+        {% if os_type != "ubuntu20.04" and os_type != "oel7-uek" %}
         - fips_[[ os_type ]]
         {% endif %}
         - unit_tests_gporca_[[ os_type ]]
@@ -1747,7 +1768,7 @@ jobs:
         - icw_mirrorless_[[ os_type ]]
         - icw_gporca_memory_[[ os_type ]]
         # Not support enable fips on ubuntu20.04
-        {% if os_type != "ubuntu20.04" %}
+        {% if os_type != "ubuntu20.04" and os_type != "oel7-uek" %}
         - fips_[[ os_type ]]
         {% endif %}
         - unit_tests_gporca_[[ os_type ]]
@@ -1807,11 +1828,13 @@ jobs:
           skip_download: 'true'
         passed:
         - gate_compile_end
+      {% if os_type != "oel7-uek" %}
       - get: binary_swap_gpdb_[[ os_type ]]
         params:
           skip_download: 'true'
         passed:
           - gate_compile_end
+      {% endif %}
 
 - name: check_[[ os_type ]]
   plan:
@@ -2116,9 +2139,11 @@ jobs:
             tags: [broadcom-internal]
             params: { depth: 10 }
           - get: ccp-image
+          {% if os_type != "oel7-uek" %}
           - get: binary_swap_gpdb
             passed: [gate_cli_start]
             resource: binary_swap_gpdb_[[ os_type ]]
+          {% endif %}
           - get: terraform.d
             attempts: 10
             params:
@@ -2183,11 +2208,13 @@ jobs:
             {% endfor %}
             - check_[[ os_type ]]
             - resource_group_[[ os_type ]]
+          {% if os_type != "oel7-uek" %}
           - get: binary_swap_gpdb_[[ os_type ]]
             params:
               skip_download: 'true'
             passed:
             - resource_group_[[ os_type ]]
+          {% endif %}
 
 {% endif %} # end cli test_sections
 
@@ -2342,6 +2369,13 @@ jobs:
       ORCA: "off"
       CMAKE_BUILD_TYPE: Release
       GCC_VERSION: "gcc6"
+    {% elif os_type == "oel7-uek" %}
+    file: madlib_ci/concourse/tasks/madlib_test_gppkg.yml
+    image: gpdb6-[[ os_type ]]-test
+    params:
+      TEST_OS: [[ compile_platform ]]
+      ORCA: "off"
+      DBVER: gpdb6
     {% else %}
     file: madlib_ci/concourse/tasks/madlib_test_gppkg.yml
     image: gpdb6-[[ os_type ]]-test
@@ -2393,6 +2427,13 @@ jobs:
       ORCA: "on"
       CMAKE_BUILD_TYPE: Release
       GCC_VERSION: "gcc6"
+    {% elif os_type == "oel7-uek" %}
+    file: madlib_ci/concourse/tasks/madlib_test_gppkg.yml
+    image: gpdb6-[[ os_type ]]-test
+    params:
+      TEST_OS: [[ compile_platform ]]
+      ORCA: "on"
+      DBVER: gpdb6
     {% else %}
     file: madlib_ci/concourse/tasks/madlib_test_gppkg.yml
     image: gpdb6-[[ os_type ]]-test
