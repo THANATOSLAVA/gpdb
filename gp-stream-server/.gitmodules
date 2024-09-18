@@ -1,0 +1,6 @@
+[submodule "internal_modules/gp-gssapi"]
+	path = internal_modules/gp-gssapi
+	url = https://github.gwd.broadcom.net/TNZ/gp-gssapi.git
+[submodule "internal_modules/gp-pq"]
+	path = internal_modules/gp-pq
+	url = https://github.gwd.broadcom.net/TNZ/gp-pq.git

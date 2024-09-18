@@ -120,11 +120,11 @@ func checkClientAndServerVersions(ctx context.Context, conn *grpc.ClientConn) {
 		return
 	}
 	if clientVersion, err = semver.Make(clientVersionString); err != nil {
-		fmt.Errorf("error parse client version: %s, err: %v\n", clientVersionString, err)
+		fmt.Printf("error parse client version: %s, err: %v\n", clientVersionString, err)
 		return
 	}
 	if serverVersion, err = semver.Make(serverVersionString); err != nil {
-		fmt.Errorf("error parse server version: %s, err: %v\n", serverVersionString, err)
+		fmt.Printf("error parse server version: %s, err: %v\n", serverVersionString, err)
 		return
 	}
 	if clientVersion.Major != serverVersion.Major || clientVersion.Minor != serverVersion.Minor {

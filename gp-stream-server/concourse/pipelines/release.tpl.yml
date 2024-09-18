@@ -6,18 +6,13 @@ resource_types:
   - name: gcs
     type: docker-image
     source:
-      repository: frodenas/gcs-resource
+      repository: mirror.gcr.io/frodenas/gcs-resource
   - name: pivnet
     type: registry-image
     source:
       password: ((dataflow/dataflow-gcs-account-key-dev2))
       repository: gcr.io/data-gpdb-dev2/gpss-pivnet
       username: _json_key
-
-anchors:
-- &gpss_ci_ssh_key
-  PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-  GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
 
 resources:
 - name: gpss_src
@@ -318,6 +313,10 @@ jobs:
     - get: gpss_src
       tags: [ broadcom-internal ]
       trigger: true
+      params:
+        submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
     - get: git-env
   - task: check_license
     image: git-env
@@ -346,8 +345,6 @@ jobs:
     timeout: 30m
     config:
       platform: linux
-      params:
-        <<: *gpss_ci_ssh_key
       inputs:
         - name: gpss_src
         - name: gpdb_bin
@@ -363,6 +360,10 @@ jobs:
       tags: [ broadcom-internal ]
       passed: [unit_test_coverage]
       trigger: true
+      params:
+        submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
     - get: gpdb_bin
       resource: bin_~~gpdb~~_~~distro~~
     - get: gppkg_v2_bin
@@ -373,8 +374,6 @@ jobs:
     timeout: 90m
     config:
       platform: linux
-      params:
-        <<: *gpss_ci_ssh_key
       inputs:
         - name: gpss_src
         - name: gpdb_bin
@@ -394,7 +393,6 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         params:
-          <<: *gpss_ci_ssh_key
           S3-ACCESS-ID: ((dataflow/s3-test-access-id))
           S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           GPDB_MAJOR_VERSION: ~~gpdb~~
@@ -405,8 +403,6 @@ jobs:
       timeout: 60m
       config:
         platform: linux
-        params:
-          <<: *gpss_ci_ssh_key
         inputs:
           - name: gpss_src_output
             path: gpss_src
@@ -418,8 +414,6 @@ jobs:
     timeout: 90m
     config:
       platform: linux
-      params:
-        <<: *gpss_ci_ssh_key
       inputs:
         - name: gpss_src_output
           path: gpss_src
@@ -445,6 +439,10 @@ jobs:
       tags: [ broadcom-internal ]
       passed: [build_test_pack_~~gpdb~~_~~distro~~]
       trigger: true
+      params:
+        submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
     - get: gpdb_installer
       resource: gpdb_installer_~~gpdb~~_~~distro~~
     - get: release_pkg
@@ -462,7 +460,6 @@ jobs:
   - task: gpss_test
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
-      <<: *gpss_ci_ssh_key
       TARGET_OS: ~~distro~~
       GPDB_MAJOR_VERSION: ~~gpdb~~
     image: ~~distro~~
@@ -487,6 +484,10 @@ jobs:
       - abi_test_gpdb7_oel9
       - abi_test_gpdb7_rhel9
     trigger: true
+    params:
+        submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
   - in_parallel:
     - get: git-env
     - get: release_pkg_gpdb6_centos6

@@ -105,9 +105,12 @@ cmake --build . -j
 ```
 If need to enter github password, you need to run:
 `go clean -modcache`
-Then add one line after your  ~/.gitconfig
-`[url "git@github.com:"]  insteadOf = https://github.com/`
 
+Then execute the following:
+```
+export GOPRIVATE=*.gwd.broadcom.net/*
+git config --global --add url."git@github.gwd.broadcom.net:".insteadOf "https://github.gwd.broadcom.net/"
+```
 ### Build kafkacat:
 ```bash
 # Under the build directory

@@ -6,7 +6,9 @@ jobs:
       - get: gpss_src
         tags: [ broadcom-internal ]
         params:
-          submodules: none
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: oci_build_image
   - config:
       inputs:
@@ -30,6 +32,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb5_centos7
       - get: bin_gpdb6_centos7
       - get: oci_build_image
@@ -67,8 +73,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -82,8 +86,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           platform: linux
@@ -99,8 +101,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             args:
@@ -118,6 +118,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb6_ubuntu18
       - get: oci_build_image
   - config:
@@ -153,8 +157,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -168,8 +170,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           platform: linux
@@ -185,8 +185,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             args:
@@ -204,6 +202,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb5_centos7
       - get: bin_gpdb6_centos7
       - get: oci_build_image
@@ -241,8 +243,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -256,8 +256,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             args:
@@ -275,6 +273,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb5_centos6
       - get: bin_gpdb6_centos6
       - get: oci_build_image
@@ -312,8 +314,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -327,8 +327,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           platform: linux
@@ -344,8 +342,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             args:
@@ -363,6 +359,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: oci_build_image
   - config:
       inputs:
@@ -388,6 +388,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: oci_build_image
   - config:
       inputs:
@@ -413,6 +417,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: oci_build_image
   - config:
       inputs:
@@ -438,6 +446,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb6_photon3
       - get: oci_build_image
   - config:
@@ -473,8 +485,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -488,8 +498,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           platform: linux
@@ -505,8 +513,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             args:
@@ -524,6 +530,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: oci_build_image
   - config:
       inputs:
@@ -549,6 +559,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb6_rhel8
       - get: oci_build_image
   - config:
@@ -580,8 +594,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -595,8 +607,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           platform: linux
@@ -612,8 +622,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             args:
@@ -631,6 +639,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: oci_build_image
   - config:
       inputs:
@@ -666,6 +678,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb7_rocky8
       - get: oci_build_image
   - config:
@@ -697,8 +713,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -713,8 +727,6 @@ jobs:
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
             GPDB_MAJOR_VERSION: gpdb7
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           platform: linux
@@ -730,8 +742,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             args:
@@ -749,6 +759,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb7_oel8
       - get: oci_build_image
   - config:
@@ -780,8 +794,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -796,8 +808,6 @@ jobs:
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
             GPDB_MAJOR_VERSION: gpdb7
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           platform: linux
@@ -813,8 +823,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             args:
@@ -832,6 +840,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: oci_build_image
   - config:
       inputs:
@@ -867,6 +879,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: oci_build_image
   - config:
       inputs:
@@ -902,6 +918,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb7_rhel8
       - get: oci_build_image
   - config:
@@ -933,8 +953,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -950,6 +968,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb6_rhel9
       - get: oci_build_image
   - config:
@@ -981,8 +1003,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -998,8 +1018,6 @@ jobs:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_test.sh
@@ -1011,8 +1029,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
@@ -1028,6 +1044,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: oci_build_image
   - config:
       inputs:
@@ -1063,6 +1083,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb6_rocky9
       - get: oci_build_image
   - config:
@@ -1094,8 +1118,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -1111,8 +1133,6 @@ jobs:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_test.sh
@@ -1124,8 +1144,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
@@ -1141,6 +1159,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: oci_build_image
   - config:
       inputs:
@@ -1176,6 +1198,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb6_oel9
       - get: oci_build_image
   - config:
@@ -1207,8 +1233,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -1224,8 +1248,6 @@ jobs:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_test.sh
@@ -1237,8 +1259,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb6.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
@@ -1254,6 +1274,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: oci_build_image
   - config:
       inputs:
@@ -1289,6 +1313,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: oci_build_image
   - config:
       inputs:
@@ -1324,6 +1352,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: oci_build_image
   - config:
       inputs:
@@ -1359,6 +1391,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb7_rhel9
       - get: oci_build_image
   - config:
@@ -1390,8 +1426,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -1407,6 +1441,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb7_rocky9
       - get: oci_build_image
   - config:
@@ -1438,8 +1476,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh
@@ -1455,6 +1491,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb7_oel9
       - get: oci_build_image
   - config:
@@ -1486,8 +1526,6 @@ jobs:
             path: gpss_src
           params:
             GPDB_BIN_PATH: /home/gpadmin/gpdb7.tar.gz
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
           platform: linux
           run:
             path: gpss_src/docker/docker_bin/task_build.sh

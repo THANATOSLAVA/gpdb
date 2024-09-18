@@ -133,6 +133,7 @@ var _ = Describe("libpq test suite", func() {
 	// postgresql.crt, postgresql.key, root.crt must present at ~/.postgresql/
 	It("Connection with SSL mutual authentication", func() {
 		dsn := db.NewDataSourceName("testdb", "ssltestuser", "", "", 0, "mutual_ssl")
+		dsn.CustomSSLCerts("/home/gpadmin/.postgresql/postgresql.crt", "/home/gpadmin/.postgresql/postgresql.key", "/home/gpadmin/.postgresql/root.crt")
 		dsn.EnableFullSSL()
 		conn, err := dsn.Open()
 		Expect(err).To(BeNil())

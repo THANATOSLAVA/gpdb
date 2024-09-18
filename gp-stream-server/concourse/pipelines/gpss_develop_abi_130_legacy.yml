@@ -52,6 +52,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb
         resource: bin_gpdb5_centos6
         trigger: true
@@ -73,6 +77,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb
         resource: bin_gpdb5_centos7
         trigger: true
@@ -94,6 +102,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb
         resource: bin_gpdb6_centos6
         trigger: true
@@ -115,6 +127,10 @@ jobs:
       steps:
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: bin_gpdb
         resource: bin_gpdb6_centos7
         trigger: true

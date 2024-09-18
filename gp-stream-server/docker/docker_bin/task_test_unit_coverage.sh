@@ -19,8 +19,6 @@ pushd build
 # I would be very happy to move this stupid source statement to cmake
 source $GPDB_PREFIX/greenplum_path.sh
 cmake .. -DUSE_GPDB_SSL=on
-# For private go module from github.com/greenplum-db
-setup_gpss_dependency_repo "${PQ_PRIVATE_KEY}" "${GSS_PRIVATE_KEY}"
 cmake --build . --target install_test -j
 cmake --build . --target lint
 cmake --build . --target coverage

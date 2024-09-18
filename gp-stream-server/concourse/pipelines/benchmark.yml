@@ -128,14 +128,15 @@ jobs:
       - get: kafkacat_src
       - get: gpss_src
         tags: [ broadcom-internal ]
+        params:
+          submodules:
+            - internal_modules/gp-gssapi
+            - internal_modules/gp-pq
       - get: reduced-frequency-trigger
         trigger: true
       - get: gpdb_bin
         resource: bin_gpdb6_centos7
   - task: build
-    params:
-      PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-      GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
     config:
       platform: linux
       run:
@@ -149,9 +150,6 @@ jobs:
     image: gpdb6-centos7-build
     timeout: 60m
   - task: pack
-    params:
-      PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-      GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
     config:
       platform: linux
       run:
@@ -175,6 +173,10 @@ jobs:
     - get: gpss_src
       tags: [ broadcom-internal ]
       passed: [build_gpss_gpkafka]
+      params:
+        submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
     - get: gpdb6-centos7-build
     - get: gcloud_ssh_key_file
     - get: rpm_gpdb6_centos7
@@ -194,8 +196,6 @@ jobs:
   - task: run_tests
     file: gpss_src/concourse/tasks/bench.yml
     params:
-      PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-      GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
       AWS_ACCESS_KEY_ID: ((dataflow/gpcopy/tf-machine-access-key-id))
       AWS_SECRET_ACCESS_KEY: ((dataflow/gpcopy/tf-machine-secret-access-key))
       BUCKET_PATH: clusters-google/

@@ -7,7 +7,6 @@ groups:
   - build_and_test_gpdb6_centos7
   - build_and_test_gpdb6_rhel8
   - build_and_test_gpdb7_rocky8
-  - set_commit_status
   resources:
   - meta
   - gpss_src
@@ -90,11 +89,11 @@ resource_types:
 - name: gcs
   type: docker-image
   source:
-    repository: frodenas/gcs-resource
+    repository: mirror.gcr.io/frodenas/gcs-resource
 - name: meta
   type: docker-image
   source:
-    repository: swce/metadata-resource
+    repository: mirror.gcr.io/swce/metadata-resource
 jobs:
 - name: unit_test_coverage
   serial: true
@@ -103,30 +102,19 @@ jobs:
       steps:
       - get: gpss-centos7
       - get: gpss_src
+        params:
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_bin
         resource: bin_gpdb6_centos7
       - get: git-env
       - get: meta
-  - task: test_started
-    config:
-      platform: linux
-      params:
-        API_TOKEN: {{github-access-token}}
-        STATUS: pending
-      run:
-        path: gpss_src/concourse/scripts/set_commit_status.bash
-      inputs:
-      - name: gpss_src
-      - name: meta
-    image: git-env
   - task: unit_test_and_coverage
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_test_unit_coverage.sh
       inputs:
@@ -134,20 +122,6 @@ jobs:
       - name: gpdb_bin
     image: gpss-centos7
     timeout: 30m
-  on_failure:
-    do:
-    - task: test_failed
-      config:
-        platform: linux
-        params:
-          API_TOKEN: {{github-access-token}}
-          STATUS: failure
-        run:
-          path: gpss_src/concourse/scripts/set_commit_status.bash
-        inputs:
-        - name: gpss_src
-        - name: meta
-      image: git-env
 - name: build_and_test_gpdb6_centos7
   serial: true
   plan:
@@ -158,6 +132,10 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        params:
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_bin
@@ -165,9 +143,6 @@ jobs:
   - task: build
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_build.sh
       inputs:
@@ -193,17 +168,11 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
-        params:
-          GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-          PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
         image: gpss-centos7
-        timeout: 90m
+        timeout: 150m
       - task: test_gpkafka_centos7
         config:
           platform: linux
-          params:
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
           inputs:
@@ -211,23 +180,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-centos7
-        timeout: 60m
-  on_failure:
-    do:
-    - get: git-env
-    - get: meta
-    - task: test_failed
-      config:
-        platform: linux
-        params:
-          API_TOKEN: {{github-access-token}}
-          STATUS: failure
-        run:
-          path: gpss_src/concourse/scripts/set_commit_status.bash
-        inputs:
-        - name: gpss_src
-        - name: meta
-      image: git-env
+        timeout: 90m
 - name: build_and_test_gpdb6_rhel8
   serial: true
   plan:
@@ -238,6 +191,10 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        params:
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_bin
@@ -245,9 +202,6 @@ jobs:
   - task: build
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_build.sh
       inputs:
@@ -273,17 +227,11 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
-        params:
-          GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-          PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
         image: gpss-rhel8
-        timeout: 90m
+        timeout: 150m
       - task: test_gpkafka_rhel8
         config:
           platform: linux
-          params:
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
           inputs:
@@ -291,23 +239,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-rhel8
-        timeout: 60m
-  on_failure:
-    do:
-    - get: git-env
-    - get: meta
-    - task: test_failed
-      config:
-        platform: linux
-        params:
-          API_TOKEN: {{github-access-token}}
-          STATUS: failure
-        run:
-          path: gpss_src/concourse/scripts/set_commit_status.bash
-        inputs:
-        - name: gpss_src
-        - name: meta
-      image: git-env
+        timeout: 90m
 - name: build_and_test_gpdb7_rocky8
   serial: true
   plan:
@@ -318,6 +250,10 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        params:
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_bin
@@ -325,9 +261,6 @@ jobs:
   - task: build
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_build.sh
       inputs:
@@ -353,17 +286,11 @@ jobs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
-        params:
-          GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-          PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
         image: gpss-rocky8
-        timeout: 90m
+        timeout: 150m
       - task: test_gpkafka_rocky8
         config:
           platform: linux
-          params:
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
           inputs:
@@ -371,47 +298,4 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-rocky8
-        timeout: 60m
-  on_failure:
-    do:
-    - get: git-env
-    - get: meta
-    - task: test_failed
-      config:
-        platform: linux
-        params:
-          API_TOKEN: {{github-access-token}}
-          STATUS: failure
-        run:
-          path: gpss_src/concourse/scripts/set_commit_status.bash
-        inputs:
-        - name: gpss_src
-        - name: meta
-      image: git-env
-- name: set_commit_status
-  serial: true
-  plan:
-  - in_parallel:
-      steps:
-      - get: git-env
-      - get: meta
-      - get: gpss_src
-        passed:
-        - build_and_test_gpdb6_centos7
-        - build_and_test_gpdb6_rhel8
-        - build_and_test_gpdb7_rocky8
-        trigger: true
-        tags:
-        - broadcom-internal
-  - task: test_success
-    config:
-      platform: linux
-      params:
-        API_TOKEN: {{github-access-token}}
-        STATUS: success
-      run:
-        path: gpss_src/concourse/scripts/set_commit_status.bash
-      inputs:
-      - name: gpss_src
-      - name: meta
-    image: git-env
+        timeout: 90m

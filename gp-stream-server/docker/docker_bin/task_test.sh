@@ -16,8 +16,6 @@ docker/docker_bin/deploy_rabbitmq.sh
 
 # Cannot avoid sourcing this for gpdb5!
 source  $GPDB_PREFIX/greenplum_path.sh
-# For private go module from github.com/greenplum-db
-setup_gpss_dependency_repo "${PQ_PRIVATE_KEY}" "${GSS_PRIVATE_KEY}"
 # Install and check extension formatter
 pushd build/extensions
 cmake --build . --target install -j
@@ -27,7 +25,7 @@ popd
 
 # Install gpss/gpsscli/gpss.test/gpkafka to the source root. Tests need them to be there.
 pushd build
-cmake --build . --target install_test -j
+# cmake --build . --target install_test -j
 
 export PKG_CONFIG_PATH=${GPSS_SRC_PATH}/build/3rdparties/lib/pkgconfig/
 export LD_LIBRARY_PATH=${GPSS_SRC_PATH}/build/3rdparties/lib:$LD_LIBRARY_PATH

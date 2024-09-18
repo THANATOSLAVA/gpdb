@@ -20,20 +20,20 @@ groups:
   - abi_test_gpdb7_rocky9
   resources:
   - gpss_src
+  - rocky9
   - gpdb7-rhel8
   - gpdb7-rocky9
   - centos6
   - centos7
   - ubuntu18
   - rhel8
-  - rocky9
+  - gpss-gpdb7-rocky9
+  - gpss-centos6
   - gpss-centos7
   - gpss-ubuntu18
   - gpss-rhel8
   - gpss-rocky9
   - gpss-gpdb7-rhel8
-  - gpss-gpdb7-rocky9
-  - gpss-centos6
   - bin_gpdb6_centos6
   - bin_gpdb6_centos7
   - bin_gpdb6_ubuntu18
@@ -143,6 +143,13 @@ resources:
     username: ((brcm-service-account-github-auth-token))
   tags:
   - broadcom-internal
+- name: rocky9
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-rocky9-abi
+    tag: latest
+    username: _json_key
 - name: gpdb7-rhel8
   type: registry-image
   source:
@@ -185,11 +192,18 @@ resources:
     repository: gcr.io/data-gpdb-dev2/gpss-rhel8-abi
     tag: latest
     username: _json_key
-- name: rocky9
+- name: gpss-gpdb7-rocky9
   type: registry-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-rocky9-abi
+    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rocky9
+    tag: latest
+    username: _json_key
+- name: gpss-centos6
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-centos6
     tag: latest
     username: _json_key
 - name: gpss-centos7
@@ -225,20 +239,6 @@ resources:
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rhel8
-    tag: latest
-    username: _json_key
-- name: gpss-gpdb7-rocky9
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rocky9
-    tag: latest
-    username: _json_key
-- name: gpss-centos6
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-centos6
     tag: latest
     username: _json_key
 - name: bin_gpdb6_centos6
@@ -517,7 +517,7 @@ resource_types:
 - name: gcs
   type: docker-image
   source:
-    repository: frodenas/gcs-resource
+    repository: mirror.gcr.io/frodenas/gcs-resource
 jobs:
 - name: unit_test_coverage
   plan:
@@ -526,6 +526,10 @@ jobs:
       - get: gpss-centos7
       - get: gpss_src
         trigger: true
+        params:
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_bin
@@ -533,9 +537,6 @@ jobs:
   - task: unit_test_and_coverage
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_test_unit_coverage.sh
       inputs:
@@ -553,6 +554,10 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        params:
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_bin
@@ -563,9 +568,6 @@ jobs:
   - task: build
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_build.sh
       inputs:
@@ -583,8 +585,6 @@ jobs:
           platform: linux
           params:
             GPDB_MAJOR_VERSION: gpdb6
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -598,9 +598,6 @@ jobs:
       - task: test_gpkafka_centos6
         config:
           platform: linux
-          params:
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
           inputs:
@@ -612,9 +609,6 @@ jobs:
   - task: pack
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_pack.sh
       inputs:
@@ -647,6 +641,10 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        params:
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_bin
@@ -657,9 +655,6 @@ jobs:
   - task: build
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_build.sh
       inputs:
@@ -677,8 +672,6 @@ jobs:
           platform: linux
           params:
             GPDB_MAJOR_VERSION: gpdb6
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -692,9 +685,6 @@ jobs:
       - task: test_gpkafka_centos7
         config:
           platform: linux
-          params:
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
           inputs:
@@ -706,9 +696,6 @@ jobs:
   - task: pack
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_pack.sh
       inputs:
@@ -741,6 +728,10 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        params:
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_bin
@@ -751,9 +742,6 @@ jobs:
   - task: build
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_build.sh
       inputs:
@@ -771,8 +759,6 @@ jobs:
           platform: linux
           params:
             GPDB_MAJOR_VERSION: gpdb6
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -786,9 +772,6 @@ jobs:
       - task: test_gpkafka_ubuntu18
         config:
           platform: linux
-          params:
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
           inputs:
@@ -800,9 +783,6 @@ jobs:
   - task: pack
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_pack.sh
       inputs:
@@ -835,6 +815,10 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        params:
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_bin
@@ -845,9 +829,6 @@ jobs:
   - task: build
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_build.sh
       inputs:
@@ -865,8 +846,6 @@ jobs:
           platform: linux
           params:
             GPDB_MAJOR_VERSION: gpdb6
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -880,9 +859,6 @@ jobs:
       - task: test_gpkafka_rhel8
         config:
           platform: linux
-          params:
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
           inputs:
@@ -894,9 +870,6 @@ jobs:
   - task: pack
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_pack.sh
       inputs:
@@ -929,6 +902,10 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        params:
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_bin
@@ -939,9 +916,6 @@ jobs:
   - task: build
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_build.sh
       inputs:
@@ -959,8 +933,6 @@ jobs:
           platform: linux
           params:
             GPDB_MAJOR_VERSION: gpdb6
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -974,9 +946,6 @@ jobs:
       - task: test_gpkafka_rocky9
         config:
           platform: linux
-          params:
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
           inputs:
@@ -988,9 +957,6 @@ jobs:
   - task: pack
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_pack.sh
       inputs:
@@ -1023,6 +989,10 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        params:
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_bin
@@ -1033,9 +1003,6 @@ jobs:
   - task: build
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_build.sh
       inputs:
@@ -1053,8 +1020,6 @@ jobs:
           platform: linux
           params:
             GPDB_MAJOR_VERSION: gpdb7
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -1068,9 +1033,6 @@ jobs:
       - task: test_gpkafka_gpdb7-rhel8
         config:
           platform: linux
-          params:
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
           inputs:
@@ -1082,9 +1044,6 @@ jobs:
   - task: pack
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_pack.sh
       inputs:
@@ -1117,6 +1076,10 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        params:
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_bin
@@ -1127,9 +1090,6 @@ jobs:
   - task: build
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_build.sh
       inputs:
@@ -1147,8 +1107,6 @@ jobs:
           platform: linux
           params:
             GPDB_MAJOR_VERSION: gpdb7
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -1162,9 +1120,6 @@ jobs:
       - task: test_gpkafka_gpdb7-rocky9
         config:
           platform: linux
-          params:
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
           inputs:
@@ -1176,9 +1131,6 @@ jobs:
   - task: pack
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_pack.sh
       inputs:
@@ -1210,7 +1162,9 @@ jobs:
         - build_test_pack_gpdb6_centos6
         trigger: true
         params:
-          submodules: none
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_installer
@@ -1233,8 +1187,6 @@ jobs:
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
       GPDB_MAJOR_VERSION: gpdb6
-      GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-      PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       TARGET_OS: centos6
     image: centos6
     timeout: 90m
@@ -1247,7 +1199,9 @@ jobs:
         - build_test_pack_gpdb6_centos7
         trigger: true
         params:
-          submodules: none
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_installer
@@ -1270,8 +1224,6 @@ jobs:
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
       GPDB_MAJOR_VERSION: gpdb6
-      GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-      PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       TARGET_OS: centos7
     image: centos7
     timeout: 90m
@@ -1284,7 +1236,9 @@ jobs:
         - build_test_pack_gpdb6_ubuntu18
         trigger: true
         params:
-          submodules: none
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_installer
@@ -1307,8 +1261,6 @@ jobs:
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
       GPDB_MAJOR_VERSION: gpdb6
-      GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-      PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       TARGET_OS: ubuntu18
     image: ubuntu18
     timeout: 90m
@@ -1321,7 +1273,9 @@ jobs:
         - build_test_pack_gpdb6_rhel8
         trigger: true
         params:
-          submodules: none
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_installer
@@ -1344,8 +1298,6 @@ jobs:
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
       GPDB_MAJOR_VERSION: gpdb6
-      GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-      PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       TARGET_OS: rhel8
     image: rhel8
     timeout: 90m
@@ -1358,7 +1310,9 @@ jobs:
         - build_test_pack_gpdb6_rocky9
         trigger: true
         params:
-          submodules: none
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_installer
@@ -1381,8 +1335,6 @@ jobs:
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
       GPDB_MAJOR_VERSION: gpdb6
-      GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-      PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       TARGET_OS: rocky9
     image: rocky9
     timeout: 90m
@@ -1395,7 +1347,9 @@ jobs:
         - build_test_pack_gpdb7_rhel8
         trigger: true
         params:
-          submodules: none
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_installer
@@ -1418,8 +1372,6 @@ jobs:
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
       GPDB_MAJOR_VERSION: gpdb7
-      GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-      PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       TARGET_OS: rhel8
     image: gpdb7-rhel8
     timeout: 90m
@@ -1432,7 +1384,9 @@ jobs:
         - build_test_pack_gpdb7_rocky9
         trigger: true
         params:
-          submodules: none
+          submodules:
+          - internal_modules/gp-gssapi
+          - internal_modules/gp-pq
         tags:
         - broadcom-internal
       - get: gpdb_installer
@@ -1455,8 +1409,6 @@ jobs:
     file: gpss_src/concourse/tasks/gpss_abi_test.yml
     params:
       GPDB_MAJOR_VERSION: gpdb7
-      GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-      PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       TARGET_OS: rocky9
     image: gpdb7-rocky9
     timeout: 90m

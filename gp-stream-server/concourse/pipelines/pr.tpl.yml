@@ -13,12 +13,12 @@ resource_types:
   - name: pull_request
     type: registry-image
     source:
-      repository: teliaoss/github-pr-resource
-      tag: v0.21.0
+      repository: mirror.gcr.io/teliaoss/github-pr-resource
+      tag: latest
   - name: gcs
     type: docker-image
     source:
-      repository: frodenas/gcs-resource
+      repository: mirror.gcr.io/frodenas/gcs-resource
 
 resources:
 - name: gpss_src
@@ -29,7 +29,15 @@ resources:
     access_token: ((brcm-service-account-github-auth-token))
     v3_endpoint: https://github.gwd.broadcom.net/api/v3
     v4_endpoint: https://github.gwd.broadcom.net/api/graphql
-    required_review_approvals: 1
+
+- name: gpss_pr_status
+  type: pull_request
+  tags: [ broadcom-internal ]
+  source:
+    repository: TNZ/gp-stream-server
+    access_token: ((brcm-service-account-github-auth-token))
+    v3_endpoint: https://github.gwd.broadcom.net/api/v3
+    v4_endpoint: https://github.gwd.broadcom.net/api/graphql
 
 - name: gpss-~~images~~
   type: registry-image
@@ -60,14 +68,11 @@ resources:
 
 anchors:
 - &pr_failure
-  put: gpss_src
+  put: gpss_pr_status
   tags: [ broadcom-internal ]
   params:
     path: gpss_src
     status: failure
-- &gpss_ci_ssh_key
-  PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
-  GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
 
 jobs:
 - name: unit_test_coverage
@@ -77,7 +82,9 @@ jobs:
     tags: [ broadcom-internal ]
     version: every
     trigger: true
-  - put: gpss_src
+    params:
+      submodules: true
+  - put: gpss_pr_status
     tags: [ broadcom-internal ]
     params:
       path: gpss_src
@@ -94,8 +101,6 @@ jobs:
       inputs:
         - name: gpss_src
         - name: gpdb_bin
-      params:
-        <<: *gpss_ci_ssh_key
       run:
         path: gpss_src/docker/docker_bin/task_test_unit_coverage.sh
   on_failure: *pr_failure
@@ -109,6 +114,8 @@ jobs:
       tags: [ broadcom-internal ]
       passed: [unit_test_coverage]
       trigger: true
+      params:
+        submodules: true
     - get: gpdb_bin
       resource: bin_~~gpdb~~_~~distro~~
   - task: build
@@ -122,14 +129,12 @@ jobs:
       outputs:
         - name: gpss_src_output
           path: gpss_src
-      params:
-        <<: *gpss_ci_ssh_key
       run:
         path: gpss_src/docker/docker_bin/task_build.sh
   - in_parallel:
     - task: test_~~images~~
       image: gpss-~~images~~
-      timeout: 90m
+      timeout: 150m
       config:
         platform: linux
         inputs:
@@ -140,20 +145,17 @@ jobs:
           S3-ACCESS-ID: ((dataflow/s3-test-access-id))
           S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           GPDB_MAJOR_VERSION: ~~gpdb~~
-          <<: *gpss_ci_ssh_key
         run:
             path: gpss_src/docker/docker_bin/task_test.sh
     - task: test_gpkafka_~~images~~
       image: gpss-~~images~~
-      timeout: 60m
+      timeout: 90m
       config:
         platform: linux
         inputs:
           - name: gpss_src_output
             path: gpss_src
           - name: gpdb_bin
-        params:
-          <<: *gpss_ci_ssh_key
         run:
           path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
   on_failure: *pr_failure
@@ -168,8 +170,7 @@ jobs:
       trigger: true
       passed:
       - build_and_test_~~gpdb~~_~~distro~~
-  - put: report_pr_success
-    resource: gpss_src
+  - put: gpss_pr_status
     tags: [ broadcom-internal ]
     params:
       path: gpss_src

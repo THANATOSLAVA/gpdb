@@ -3,8 +3,8 @@ module github.com/pivotal/gp-stream-server
 go 1.19
 
 replace (
-	github.com/greenplum-db/gssapi v0.0.0-20190813081833-14bfdd606422 => github.com/greenplum-db/gp-gssapi v0.0.0-20190813081833-14bfdd606422
-	github.com/greenplum-db/pq v1.1.2-0.20200902100711-efba7a31999d => github.com/greenplum-db/gp-pq v1.1.2-0.20200902100711-efba7a31999d
+	github.com/greenplum-db/gssapi => ./internal_modules/gp-gssapi
+	github.com/greenplum-db/pq => ./internal_modules/gp-pq
 )
 
 require (

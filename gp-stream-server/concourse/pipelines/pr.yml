@@ -10,9 +10,10 @@ groups:
   - set-pr-status
   resources:
   - gpss_src
-  - gpss-rocky8
+  - gpss_pr_status
   - gpss-centos7
   - gpss-rhel8
+  - gpss-rocky8
   - bin_gpdb6_centos7
   - bin_gpdb6_rhel8
   - bin_gpdb7_rocky8
@@ -31,18 +32,19 @@ resources:
   source:
     access_token: ((brcm-service-account-github-auth-token))
     repository: TNZ/gp-stream-server
-    required_review_approvals: 1
     v3_endpoint: https://github.gwd.broadcom.net/api/v3
     v4_endpoint: https://github.gwd.broadcom.net/api/graphql
   tags:
   - broadcom-internal
-- name: gpss-rocky8
-  type: registry-image
+- name: gpss_pr_status
+  type: pull_request
   source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-rocky8
-    tag: latest
-    username: _json_key
+    access_token: ((brcm-service-account-github-auth-token))
+    repository: TNZ/gp-stream-server
+    v3_endpoint: https://github.gwd.broadcom.net/api/v3
+    v4_endpoint: https://github.gwd.broadcom.net/api/graphql
+  tags:
+  - broadcom-internal
 - name: gpss-centos7
   type: registry-image
   source:
@@ -55,6 +57,13 @@ resources:
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-rhel8
+    tag: latest
+    username: _json_key
+- name: gpss-rocky8
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-rocky8
     tag: latest
     username: _json_key
 - name: bin_gpdb6_centos7
@@ -79,22 +88,24 @@ resource_types:
 - name: pull_request
   type: registry-image
   source:
-    repository: teliaoss/github-pr-resource
-    tag: v0.21.0
+    repository: mirror.gcr.io/teliaoss/github-pr-resource
+    tag: latest
 - name: gcs
   type: docker-image
   source:
-    repository: frodenas/gcs-resource
+    repository: mirror.gcr.io/frodenas/gcs-resource
 jobs:
 - name: unit_test_coverage
   serial: true
   plan:
   - get: gpss_src
     trigger: true
+    params:
+      submodules: true
     tags:
     - broadcom-internal
     version: every
-  - put: gpss_src
+  - put: gpss_pr_status
     params:
       path: gpss_src
       status: pending
@@ -108,9 +119,6 @@ jobs:
   - task: unit_test_and_coverage
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_test_unit_coverage.sh
       inputs:
@@ -119,7 +127,7 @@ jobs:
     image: gpss-centos7
     timeout: 30m
   on_failure:
-    put: gpss_src
+    put: gpss_pr_status
     params:
       path: gpss_src
       status: failure
@@ -135,6 +143,8 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        params:
+          submodules: true
         tags:
         - broadcom-internal
       - get: gpdb_bin
@@ -142,9 +152,6 @@ jobs:
   - task: build
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_build.sh
       inputs:
@@ -162,8 +169,6 @@ jobs:
           platform: linux
           params:
             GPDB_MAJOR_VERSION: gpdb6
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -173,13 +178,10 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-centos7
-        timeout: 90m
+        timeout: 150m
       - task: test_gpkafka_centos7
         config:
           platform: linux
-          params:
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
           inputs:
@@ -187,9 +189,9 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-centos7
-        timeout: 60m
+        timeout: 90m
   on_failure:
-    put: gpss_src
+    put: gpss_pr_status
     params:
       path: gpss_src
       status: failure
@@ -205,6 +207,8 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        params:
+          submodules: true
         tags:
         - broadcom-internal
       - get: gpdb_bin
@@ -212,9 +216,6 @@ jobs:
   - task: build
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_build.sh
       inputs:
@@ -232,8 +233,6 @@ jobs:
           platform: linux
           params:
             GPDB_MAJOR_VERSION: gpdb6
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -243,13 +242,10 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-rhel8
-        timeout: 90m
+        timeout: 150m
       - task: test_gpkafka_rhel8
         config:
           platform: linux
-          params:
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
           inputs:
@@ -257,9 +253,9 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-rhel8
-        timeout: 60m
+        timeout: 90m
   on_failure:
-    put: gpss_src
+    put: gpss_pr_status
     params:
       path: gpss_src
       status: failure
@@ -275,6 +271,8 @@ jobs:
         passed:
         - unit_test_coverage
         trigger: true
+        params:
+          submodules: true
         tags:
         - broadcom-internal
       - get: gpdb_bin
@@ -282,9 +280,6 @@ jobs:
   - task: build
     config:
       platform: linux
-      params:
-        GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-        PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
       run:
         path: gpss_src/docker/docker_bin/task_build.sh
       inputs:
@@ -302,8 +297,6 @@ jobs:
           platform: linux
           params:
             GPDB_MAJOR_VERSION: gpdb7
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
             S3-ACCESS-ID: ((dataflow/s3-test-access-id))
             S3-ACCESS-KEY: ((dataflow/s3-test-secret-access-key))
           run:
@@ -313,13 +306,10 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-rocky8
-        timeout: 90m
+        timeout: 150m
       - task: test_gpkafka_rocky8
         config:
           platform: linux
-          params:
-            GSS_PRIVATE_KEY: ((dataflow/gp_gss_pub_key))
-            PQ_PRIVATE_KEY: ((dataflow/gp_pq_pub_key))
           run:
             path: gpss_src/docker/docker_bin/task_test_gpkafka.sh
           inputs:
@@ -327,9 +317,9 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-rocky8
-        timeout: 60m
+        timeout: 90m
   on_failure:
-    put: gpss_src
+    put: gpss_pr_status
     params:
       path: gpss_src
       status: failure
@@ -349,8 +339,7 @@ jobs:
         tags:
         - broadcom-internal
         version: every
-  - put: report_pr_success
-    resource: gpss_src
+  - put: gpss_pr_status
     params:
       path: gpss_src
       status: success

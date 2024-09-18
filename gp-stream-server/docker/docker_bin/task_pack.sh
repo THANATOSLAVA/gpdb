@@ -20,8 +20,6 @@ fi
 
 # gppkg needs the python environment
 source  $GPDB_PREFIX/greenplum_path.sh
-# For private go module from github.com/greenplum-db
-setup_gpss_dependency_repo "${PQ_PRIVATE_KEY}" "${GSS_PRIVATE_KEY}"
 
 pushd build
 cmake ..
