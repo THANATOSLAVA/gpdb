@@ -1228,13 +1228,16 @@ def parse_line_from_config(line, option=None):
     if len(line.strip()) == 0:  # empty line
         return None, None
 
+    # When "option" is None, the caller doesn't require the column names.
+    # Those cases are handled in the elif/else conditions below. In that
+    # scenario we only need to parse the table name.
     if option and option in line:
         assert option in ['-i', '-x']
-        tablename, columns = line.strip().split(' ' + option + ' ')
+        tablename, columns = [i.strip() for i in line.split(' ' + option + ' ')]
     elif ' -i ' in line:
-        tablename, columns = line.strip().split(' -i ')[0], None
+        tablename, columns = line.split(' -i ')[0].strip(), None
     elif ' -x ' in line:
-        tablename, columns = line.strip().split(' -x ')[0], None
+        tablename, columns = line.split(' -x ')[0].strip(), None
     else:
         tablename, columns = line.strip(), None
 

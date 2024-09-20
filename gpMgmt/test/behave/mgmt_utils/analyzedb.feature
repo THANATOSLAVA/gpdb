@@ -1817,9 +1817,16 @@ Feature: Incrementally analyze the database
         And the user runs "analyzedb -l -d incr_analyze -f config_file"
         Then analyzedb should print "-my_schema.my_ao("My Col",z)" escaped to stdout
 
-    Scenario: Multple column names with spaces excluded in config file
+    Scenario: Multiple column names with spaces excluded in config file
         Given schema "my_schema" exists in "incr_analyze"
         And there is a regular "ao" table ""my_ao"" with column name list ""my col","My Col",z" and column type list "int,text,real" in schema "my_schema"
         When the user runs command "printf 'my_schema.my_ao -x "my col","My Col"' > config_file"
         And the user runs "analyzedb -l -d incr_analyze -f config_file"
         Then analyzedb should print "-my_schema.my_ao(z)" escaped to stdout
+
+    Scenario: Extra spaces separating option in config file
+        Given schema "my_schema" exists in "incr_analyze"
+        And there is a regular "ao" table ""my_ao"" with column name list ""my col","My Col",z" and column type list "int,text,real" in schema "my_schema"
+        When the user runs command "printf 'my_schema.my_ao          -i            "my col"' > config_file"
+        And the user runs "analyzedb -l -d incr_analyze -f config_file"
+        Then analyzedb should print "-my_schema.my_ao("my col")" escaped to stdout
