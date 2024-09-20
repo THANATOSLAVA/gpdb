@@ -73,9 +73,6 @@ private:
 										CRange **pprangeResidual,
 										CRangeArray *pdrgprngResidual);
 
-	// type of this interval
-	IMDId *MdidType();
-
 	// construct scalar expression
 	virtual CExpression *PexprConstructScalar(CMemoryPool *mp) const;
 
@@ -152,6 +149,9 @@ public:
 	{
 		return m_fIncludesNull;
 	}
+
+	// type of this interval
+	IMDId *MdidType();
 
 	// is this constraint a contradiction
 	virtual BOOL FContradiction() const;

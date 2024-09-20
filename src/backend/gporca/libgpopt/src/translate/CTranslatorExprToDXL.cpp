@@ -5984,6 +5984,30 @@ CTranslatorExprToDXL::GetDXLDirectDispatchInfo(CExpression *pexprDML)
 		dynamic_cast<CConstraintInterval *>(pcnstrDistrCol);
 	GPOS_ASSERT(1 >= pci->Pdrgprng()->Size());
 
+	// Check if the opfamily of the distribution key in the target DML table matches
+	// the opfamily of the direct dispatch constant stored in CConstraintInterval.
+	// If they match, we can perform direct dispatch; otherwise, we need to execute
+	// the DML operation on each segment.
+	if (GPOS_FTRACE(EopttraceConsiderOpfamiliesForDistribution))
+	{
+		GPOS_ASSERT(pci->Pcr() != NULL);
+
+		CMDAccessor *mda = COptCtxt::PoctxtFromTLS()->Pmda();
+		const IMdIdArray *pdrgpcolfamilyDist = ptabdesc->DistrOpfamilies();
+
+		GPOS_ASSERT(1 == pdrgpcolfamilyDist->Size());
+		IMDId *pcolfamily = (*pdrgpcolfamilyDist)[0];
+
+		IMDId *pcitype = pci->MdidType();
+		IMDId *pcifamily = mda->RetrieveType(pcitype)->GetDistrOpfamilyMdid();
+
+		if (!CUtils::Equals(pcolfamily, pcifamily))
+		{
+			CRefCount::SafeRelease(pcnstrDistrCol);
+			return NULL;
+		}
+	}
+
 	CDXLDatumArray *pdrgpdxldatum = GPOS_NEW(m_mp) CDXLDatumArray(m_mp);
 	CDXLDatum *dxl_datum = NULL;
 

@@ -38,6 +38,10 @@ create unique index direct_test_uk on direct_test_partition(trans_id);
 create table direct_test_range_partition (a int, b int, c int, d int) distributed by (a) partition by range(d) (start(1) end(10) every(1));
 insert into direct_test_range_partition select i, i+1, i+2, i+3 from generate_series(1, 2) i;
 
+drop table if exists tt1;
+drop table if exists tt2;
+create table tt1(a date, b int) distributed by(a);
+create table tt2(a date, b int) distributed by(a);
 commit;
 
 -- enable printing of printing info
@@ -421,6 +425,32 @@ insert into t_14887 values('A'),('a');
 explain select * from t_14887 where a = 'a'::text;
 select * from t_14887 where a = 'a'::text;
 
+-- Test the opfamily match in DML direct dispatch.
+-- Cases including insert/delete of inconsistant opfamily with distribution key.
+insert into tt2 values('2024-08-23'::timestamp, 1);
+insert into tt1 select * from tt2 where a = '2024-08-23'::timestamp;
+explain(costs off) insert into tt1 select * from tt2 where a = '2024-08-23'::timestamp;
+select * from tt1;
+
+explain(costs off) delete from tt2 using tt1 where tt1.a = tt2.a and tt1.a = '2024-08-23'::timestamp;
+delete from tt2 using tt1 where tt1.a = tt2.a and tt1.a = '2024-08-23'::timestamp;
+delete from tt1 where tt1.a = '2024-08-23'::timestamp;
+
+select * from tt1;
+select * from tt2;
+
+-- Test the source and destination of the insertion being the same table.
+insert into tt1 values('2024-08-23', 1);
+explain(costs off) insert into tt1 select * from tt1 where a = '2024-08-23'::timestamp;
+insert into tt1 select * from tt1 where a = '2024-08-23'::timestamp;
+select * from tt1;
+
+-- Test NULL case.
+insert into tt2 values(NULL, 1);
+explain(costs off) insert into tt1 select * from tt2 where a is NULL;
+insert into tt1 select * from tt2 where a is NULL;
+select * from tt1;
+
 -- cleanup
 set test_print_direct_dispatch_info=off;
 
@@ -433,6 +463,8 @@ drop table if exists direct_test_range_partition;
 drop table if exists direct_dispatch_foo;
 drop table if exists direct_dispatch_bar;
 drop table if exists t_14887;
+drop table if exists tt1;
+drop table if exists tt2;
 drop EXTENSION citext;
 
 drop table if exists MPP_22019_a;
