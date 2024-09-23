@@ -246,3 +246,21 @@ Feature: gpconfig integration tests
        When the user runs "gpconfig --debug -c optimizer -v on"
        Then gpconfig should return a return code of 0
         And gpconfig should print "WorkerPool() initialized with 1 workers" escaped to stdout
+
+    @concourse_cluster
+    @demo_cluster
+    Scenario: pass an invalid GUC to gpconfig
+       Given the database is running
+       And the gpconfig context is setup
+
+       And the user runs "gpconfig -c invalid_guc -v invalid_value"
+       Then gpconfig should return a return code of 1
+       And gpconfig should print "not a valid GUC: invalid_guc" escaped to stdout
+
+       Then the user runs "gpconfig -s invalid_guc"
+       And gpconfig should return a return code of 1
+       And gpconfig should print "Failed to retrieve GUC information, guc does not exist: invalid_guc" escaped to stdout
+
+       Then the user runs "gpconfig -s invalid_guc --file-compare"
+       And gpconfig should return a return code of 1
+       And gpconfig should print "Failed to retrieve GUC information, guc does not exist: invalid_guc" escaped to stdout
