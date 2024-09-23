@@ -128,7 +128,17 @@ def get_parameter(filename, name):
         for line in reversed(f.readlines()):
             parts = line.split("=", 1)
             if len(parts) > 1 and parts[0].lstrip().startswith(name):
-                return parts[1].strip()
+                # Some GUC values can be enclosed in single quotes and can contain spaces and special characters.
+                # Extract the values in such cases.
+                valueLine = parts[1].strip()
+                if valueLine.startswith("'") and "'" in valueLine[1:]:
+                    match = re.match(r"'.*'", valueLine)
+                    if match:
+                        value = match.group(0)
+                else:
+                    # Remove spaces, tabs and comments from the value
+                    value = re.split(r'\s+#', valueLine, 1)[0]
+                return value.strip()
 
 
 def main():

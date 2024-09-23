@@ -231,7 +231,7 @@ class MultiValueGuc(SegmentGuc):
         invalid (not properly quoted in the file), this always returns False.
         """
         try:
-            return MultiValueGuc._unquote(file_guc) == db_guc
+            return MultiValueGuc._unquote(file_guc).lower() == db_guc.lower()
         except MultiValueGuc.ParseError:
             return False
 
