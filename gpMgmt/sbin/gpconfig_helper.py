@@ -18,6 +18,8 @@ try:
     import shutil
     import sys
     import tempfile
+    import datetime
+    import re
 
     from optparse import Option, OptionParser
     from gppylib.gpparseopts import OptParser, OptChecker
@@ -110,9 +112,10 @@ def add_parameter(filename, name, value):
         for line in lines:
             outfile.write(line)
             new_lines = new_lines + 1
-        outfile.write(bytes(name) + '=' +
-                      bytes(pickle.loads(base64.urlsafe_b64decode(value))) +
-                      os.linesep)
+        # Add timestamp when a GUC value is changed.
+        time = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        outfile.write(name + '=' + pickle.loads(
+            base64.urlsafe_b64decode(value)) + "   #gpconfig updated this parameter on " + time + os.linesep)
         new_lines = new_lines + 1
 
     if new_lines == len(lines) + 1:

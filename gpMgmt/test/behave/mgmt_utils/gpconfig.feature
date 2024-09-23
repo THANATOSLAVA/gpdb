@@ -24,20 +24,20 @@ Feature: gpconfig integration tests
        # set same value on master and segments
        When the user runs "gpconfig -c <guc> -v <value>"
        Then gpconfig should return a return code of 0
-        And verify that the last line of the file "postgresql.conf" in the master data directory should contain the string "<guc>=<file_value>" escaped
-        And verify that the last line of the file "postgresql.conf" in each segment data directory should contain the string "<guc>=<file_value>"
+       And verify that the last line of the file "postgresql.conf" in the master data directory should contain the string "<guc>=<file_value>   #gpconfig updated this parameter on" escaped
+       And verify that the last line of the file "postgresql.conf" in each segment data directory should contain the string "<guc>=<file_value>   #gpconfig updated this parameter on"
 
        # set value on master only, leaving segments the same
        When the user runs "gpconfig -c <guc> -v <value_master_only> --masteronly "
        Then gpconfig should return a return code of 0
-        And verify that the last line of the file "postgresql.conf" in the master data directory should contain the string "<guc>=<file_value_master_only>" escaped
-        And verify that the last line of the file "postgresql.conf" in each segment data directory should contain the string "<guc>=<file_value>"
+        And verify that the last line of the file "postgresql.conf" in the master data directory should contain the string "<guc>=<file_value_master_only>   #gpconfig updated this parameter on" escaped
+        And verify that the last line of the file "postgresql.conf" in each segment data directory should contain the string "<guc>=<file_value>   #gpconfig updated this parameter on"
 
        # set value on master with a different value from the segments
        When the user runs "gpconfig -c <guc> -v <value> -m <value_master>"
        Then gpconfig should return a return code of 0
-        And verify that the last line of the file "postgresql.conf" in the master data directory should contain the string "<guc>=<file_value_master>" escaped
-        And verify that the last line of the file "postgresql.conf" in each segment data directory should contain the string "<guc>=<file_value>"
+        And verify that the last line of the file "postgresql.conf" in the master data directory should contain the string "<guc>=<file_value_master>   #gpconfig updated this parameter on" escaped
+        And verify that the last line of the file "postgresql.conf" in each segment data directory should contain the string "<guc>=<file_value>   #gpconfig updated this parameter on"
 
        # now make sure the last changes took full effect as seen by gpconfig
        When the user runs "gpconfig -s <guc> --file"
