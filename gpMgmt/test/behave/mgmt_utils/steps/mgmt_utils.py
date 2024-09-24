@@ -4860,6 +4860,34 @@ def impl(context):
         cmd.run(validateAfter=True)
 
 
+@given('{guc_name} GUC value is updated to {guc_value}')
+@when('{guc_name} GUC value is updated to {guc_value}')
+@then('{guc_name} GUC value is updated to {guc_value}')
+def impl(context, guc_name, guc_value):
+    cmd = "gpconfig -s {}".format(guc_name, guc_value)
+    run_command(context, cmd)
+    if context.ret_code != 0:
+        raise Exception("cannot run %s: %s, stdout: %s" % (cmd, context.error_message, context.stdout_message))
+
+    old_value = context.stdout_message.split(":")[-1].strip()
+
+    if not hasattr(context, 'guc'):
+        context.guc = dict()
+    context.guc[guc_name] = old_value
+
+    cmd = "gpconfig -c {} -v {}".format(guc_name, guc_value)
+    run_command(context, cmd)
+    if context.ret_code != 0:
+        raise Exception("cannot run %s: %s, stdout: %s" % (cmd, context.error_message, context.stdout_message))
+
+    # let all config take effects
+    cmd = "gpstop -au"
+    run_command(context, cmd)
+    if context.ret_code != 0:
+        raise Exception("cannot run %s: %s, stdout: %s" % (cmd, context.error_message, context.stdout_message))
+
+
+
 @when('{guc_name} GUC value is restored')
 @then('{guc_name} GUC value is restored')
 def impl(context, guc_name):

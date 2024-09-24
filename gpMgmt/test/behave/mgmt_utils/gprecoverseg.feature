@@ -2598,3 +2598,29 @@ Scenario Outline: <scenario> gprecoverseg -c content should succeed when one or 
         | incremental   | -a                  |
         | differential  | -a --differential   |
         | full          | -aF                 |
+  @demo_cluster
+  @concourse_cluster
+  Scenario: Rebalance operation should provide info if mirror promotion is taking time
+    Given the database is running
+      And all the segments are running
+      And the segments are synchronized
+      And all files in gpAdminLogs directory are deleted on all hosts in the cluster
+      And user immediately stops all primary processes for content 0
+      And user can start transactions
+     When the user runs "gprecoverseg -a"
+     Then gprecoverseg should return a return code of 0
+      And verify that mirror on content 0 is up
+      And recovery_min_apply_delay GUC value is updated to 30min for mirror with content 0
+      And the user immediately restarts mirror 0
+      And gp_segment_connect_timeout GUC value is updated to 1s
+      And the user runs sql "DROP TABLE IF EXISTS test_recoverseg; CREATE TABLE test_recoverseg AS SELECT generate_series(1,100000000) AS a;" in "postgres" on primary segment with content 0
+      And wal file is switched 10 times on primary 0
+     When the user runs "gprecoverseg -ar"
+     Then gprecoverseg should return a return code of 0
+      And verify that mirror on content 0 is up
+      And the segments are synchronized
+     Then gprecoverseg should print "Triggering segment reconfiguration" to stdout
+      And gprecoverseg should print "One or more mirror segments are in reset/recovery mode" to stdout
+      And gprecoverseg should print "Please track the progress of mirror promotion using the mirror's log file" to stdout
+      And recovery.conf is restored
+      And gp_segment_connect_timeout GUC value is restored

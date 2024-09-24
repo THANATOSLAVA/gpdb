@@ -31,6 +31,7 @@ class SegmentReconfigurer:
         dburl = dbconn.DbURL()
         self._trigger_fts_probe(dburl)
         start_time = time.time()
+        infoLogged = False
         while True:
             try:
                 # Empty block of 'BEGIN' and 'END' won't start a distributed transaction,
@@ -40,6 +41,11 @@ class SegmentReconfigurer:
                 conn.cursor().execute('CREATE TEMP TABLE temp_test(a int)')
                 conn.cursor().execute('COMMIT')
             except Exception as e:
+                # log info to user if mirror promotion is taking time due to wal replay
+                if not infoLogged and "Segments are in reset/recovery mode" in str(e):
+                    self.logger.info("One or more mirror segments are in reset/recovery mode.")
+                    self.logger.info("Please track the progress of mirror promotion using the mirror's log file.")
+                    infoLogged = True
                 now = time.time()
                 if now < start_time + self.timeout:
                     continue
