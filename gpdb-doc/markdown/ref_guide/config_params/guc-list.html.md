@@ -2408,6 +2408,19 @@ For information about GPORCA, see [About GPORCA](../../admin_guide/query/topics/
 When GPORCA is enabled \(the default\), this parameter determines whether or not GPORCA generates a query plan for ordered aggregates. This parameter is deactivated by default; GPORCA does not generate a plan for a query that includes an ordered aggregate, and the query falls back to the Postgres Planner.
 
 You can set this parameter for a database system, an individual database, or a session or query.
+
+## <a id="optimizer_enable_query_parameter"></a>optimizer\_enable\_query\_parameter
+
+When GPORCA is enabled \(the default\), this parameter determines whether or not GPORCA generates a query plan for queries containing parameters.
+
+The default value is `off`, GPORCA falls back to the Postgres Planner for parameterized queries and for queries with a query parameter.
+
+You can set this parameter for a database system, an individual database, or a session or query.
+
+|Value Range|Default|Set Classifications|
+|-----------|-------|-------------------|
+|Boolean|off|coordinator, session, reload|
+
 ## <a id="optimizer_enable_replicated_table"></a>optimizer\_enable\_replicated\_table 
 
 When GPORCA is enabled \(the default\), this parameter controls GPORCA's behavior when it encounters DML operations on a replicated table.
@@ -2420,7 +2433,7 @@ For information about GPORCA, see [About GPORCA](../../admin_guide/query/topics/
 
 |Value Range|Default|Set Classifications|
 |-----------|-------|-------------------|
-|Boolean|off|master, session, reload|
+|Boolean|on|master, session, reload|
 
 ## <a id="optimizer_force_agg_skew_avoidance"></a>optimizer\_force\_agg\_skew\_avoidance 
 
