@@ -46,6 +46,8 @@ reduced-frequency-trigger-start-oel9: 7:00 PM
 reduced-frequency-trigger-stop-oel9: 7:59 PM
 reduced-frequency-trigger-start-rocky9: 11:00 PM
 reduced-frequency-trigger-stop-rocky9: 11:59 PM
+reduced-frequency-trigger-start-oel8-uek: 11:00 AM
+reduced-frequency-trigger-stop-oel8-uek: 11:59 AM
 gpdb_src-trigger-flag: true
 configure_flags: "--enable-cassert --enable-tap-tests"
 configure_flags_with_extensions: "--enable-cassert --enable-tap-tests --enable-debug-extensions"
