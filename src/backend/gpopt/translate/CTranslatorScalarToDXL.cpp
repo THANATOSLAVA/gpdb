@@ -326,7 +326,7 @@ CTranslatorScalarToDXL::TranslateScalarToDXL(
 				GPOS_RAISE(
 					gpdxl::ExmaDXL, gpdxl::ExmiQuery2DXLUnsupportedFeature,
 					GPOS_WSZ_LIT(
-						"Use optimizer_enable_query_parameter to enable Orca with query parameters"));
+						"Query Parameters. Use optimizer_enable_query_parameter to enable Orca with query parameters"));
 			}
 			return CTranslatorScalarToDXL::TranslateParamToDXL(
 				expr, var_colid_mapping);
