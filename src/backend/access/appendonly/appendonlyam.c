@@ -3133,10 +3133,13 @@ appendonly_insert_finish(AppendOnlyInsertDesc aoInsertDesc)
  *
  * This function, in other words, answers the following question - "If
  * I were a heap relation, about how many blocks would I have had?"
+ *
+ * Check for integer overflow, since this could be used to calculate the
+ * aggregated size among many segments which as we had seen in production. 
  */
 BlockNumber
 RelationGuessNumberOfBlocks(double totalbytes)
 {
 	/* for now it's very simple */
-	return (BlockNumber) ceil(totalbytes / BLCKSZ);
+	return Min(UINT32_MAX, ceil(totalbytes / BLCKSZ));
 }

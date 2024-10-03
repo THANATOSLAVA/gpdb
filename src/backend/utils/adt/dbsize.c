@@ -32,6 +32,7 @@
 #include "storage/fd.h"
 #include "utils/acl.h"
 #include "utils/builtins.h"
+#include "utils/faultinjector.h"
 #include "utils/int8.h"
 #include "utils/inval.h"
 #include "utils/lsyscache.h"
@@ -455,6 +456,19 @@ pg_relation_size(PG_FUNCTION_ARGS)
 	 */
 	if (rel == NULL)
 		PG_RETURN_NULL();
+
+#ifdef FAULT_INJECTOR
+	if (FaultInjector_InjectFaultIfSet(
+								   "pg_relation_size_return_int32max_pages",
+								   DDLNotSpecified,
+								   "",	/* databaseName */
+								   RelationGetRelationName(rel) /* tableName */)
+			== FaultInjectorTypeSkip)
+	{
+		relation_close(rel, AccessShareLock);
+		PG_RETURN_INT64((int64)INT32_MAX * BLCKSZ);
+	}
+#endif
 
 	forkNumber = forkname_to_number(text_to_cstring(forkName));
 

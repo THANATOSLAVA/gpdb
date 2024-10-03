@@ -1822,6 +1822,9 @@ vac_update_relstats(Relation relation,
 
 	bool ifUpdate = ! (IS_QUERY_DISPATCHER() && Gp_role == GP_ROLE_UTILITY);
 
+	/* check for overflow as pg_class.relpages is int32 */
+	num_pages = Min(num_pages, INT32_MAX);
+
 	dirty = false;
 	if (pgcform->relpages != (int32) num_pages && ifUpdate)
 	{

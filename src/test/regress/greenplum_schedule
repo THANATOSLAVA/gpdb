@@ -32,6 +32,8 @@ test: copy_eol
 test: gp_toolkit
 test: log_guc
 
+test: relstats_update
+
 # test planner unique_rowid path, with fault inject
 test: gp_unique_rowid
 
