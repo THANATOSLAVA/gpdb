@@ -170,6 +170,8 @@ static HTAB *crashRecoverPostCheckpointPreparedTransactions_map_ht = NULL;
 
 static void add_recover_post_checkpoint_prepared_transactions_map_entry(TransactionId xid, XLogRecPtr *m);
 
+static prpt_map * get_recover_post_checkpoint_prepared_transactions_map_entry(TransactionId xid);
+
 static void remove_recover_post_checkpoint_prepared_transactions_map_entry(TransactionId xid);
 
 static TwoPhaseStateData *TwoPhaseState;
@@ -260,6 +262,20 @@ add_recover_post_checkpoint_prepared_transactions_map_entry(TransactionId xid, X
 	 */
 	memcpy(&entry->xlogrecptr, m, sizeof(XLogRecPtr));
 }  /* end add_recover_post_checkpoint_prepared_transactions_map_entry */
+
+static prpt_map *
+get_recover_post_checkpoint_prepared_transactions_map_entry(TransactionId xid)
+{
+	Assert(!IsUnderPostmaster || AmStartupProcess());
+
+	if (crashRecoverPostCheckpointPreparedTransactions_map_ht == NULL) {
+		return NULL;
+	}
+	return hash_search(crashRecoverPostCheckpointPreparedTransactions_map_ht,
+				&xid,
+				HASH_FIND,
+				NULL);
+}  /* end get_recover_post_checkpoint_prepared_transactions_map_entry */
 
 /*
  * Remove a mapping from the recover post checkpoint prepared transactions hash table.
@@ -1275,36 +1291,18 @@ RegisterTwoPhaseRecord(TwoPhaseRmgrId rmid, uint16 info,
  * Confirms an xid is prepared, during recovery
  */
 bool
-StandbyTransactionIdIsPrepared(TransactionId xid)
-{
-	/*
-	 * XXX: Not implemented in GPDB. We don't use the two-phase state
-	 * files, so we cannot use ReadTwoPhaseFile() here. Fortunately, this
-	 * isn't needed until we try to use Hot Standby.
-	 */
-	elog(ERROR, "Hot Standby not supported");
-#if 0
-	char	   *buf;
-	TwoPhaseFileHeader *hdr;
-	bool		result;
-
+StandbyTransactionIdIsPrepared(TransactionId xid) {
 	Assert(TransactionIdIsValid(xid));
 
 	if (max_prepared_xacts <= 0)
-		return false;			/* nothing to do */
+		return false;            /* nothing to do */
 
-	/* Read and validate file */
-	buf = ReadTwoPhaseFile(xid, false);
-	if (buf == NULL)
-		return false;
-
-	/* Check header also */
-	hdr = (TwoPhaseFileHeader *) buf;
-	result = TransactionIdEquals(hdr->xid, xid);
-	pfree(buf);
-
-	return result;
-#endif
+	/*
+	 * GPDB: Unlike upstream, to get the 2PC header for a prepared transaction 'xid',
+	 * we rely on the crashRecoverPostCheckpointPreparedTransactions_map_ht hash
+	 * table instead of two-phase state files
+	 */
+	return get_recover_post_checkpoint_prepared_transactions_map_entry(xid) != NULL;
 }
 
 
@@ -1866,11 +1864,12 @@ GetOldestPreparedTransaction()
 
 /*
  * StandbyRecoverPreparedTransactions
- *
- * Scan the pg_twophase directory and setup all the required information to
- * allow standby queries to treat prepared transactions as still active.
- * This is never called at the end of recovery - we use
- * RecoverPreparedTransactions() at that point.
+ * GPDB: Unlike upstream, to get the 2PC header for prepared transactions, we
+ * rely on the crashRecoverPostCheckpointPreparedTransactions_map_ht hash table
+ * instead of two-phase state files. This hash table will be used to set up all
+ * the required information to allow standby queries to treat prepared
+ * transactions as still active. This is never called at the end of recovery - we
+ * use RecoverPreparedTransactions() at that point.
  *
  * Currently we simply call SubTransSetParent() for any subxids of prepared
  * transactions. If overwriteOK is true, it's OK if some XIDs have already
@@ -1879,7 +1878,87 @@ GetOldestPreparedTransaction()
 void
 StandbyRecoverPreparedTransactions(bool overwriteOK)
 {
-	elog(ERROR, "Hot Standby not supported");
+	prpt_map *entry = NULL;
+	XLogRecPtr tfXLogRecPtr = InvalidXLogRecPtr;
+	XLogRecord *tfRecord = NULL;
+	HASH_SEQ_STATUS hsStatus;
+	XLogReaderState *xlogreader;
+	char *errormsg;
+
+	xlogreader = XLogReaderAllocate(&read_local_xlog_page, NULL);
+	if (!xlogreader)
+		ereport(ERROR,
+				(errcode(ERRCODE_OUT_OF_MEMORY),
+						errmsg("out of memory"),
+						errdetail("Failed while allocating an XLog reading processor.")));
+
+	if (crashRecoverPostCheckpointPreparedTransactions_map_ht != NULL)
+	{
+		hash_seq_init(&hsStatus, crashRecoverPostCheckpointPreparedTransactions_map_ht);
+
+		entry = (prpt_map *) hash_seq_search(&hsStatus);
+
+		if (entry != NULL)
+			tfXLogRecPtr = entry->xlogrecptr;
+	}
+
+	while (tfXLogRecPtr != InvalidXLogRecPtr)
+	{
+		TransactionId xid;
+		char *buf;
+		TwoPhaseFileHeader *hdr;
+		TransactionId *subxids;
+		int i;
+
+		tfRecord = XLogReadRecord(xlogreader, tfXLogRecPtr, &errormsg);
+		if (!tfRecord)
+		{
+			ereport(ERROR,
+					(errcode(ERRCODE_DATA_CORRUPTED),
+							errmsg("xlog record is invalid"),
+							errdetail("%s", errormsg)));
+		}
+
+		buf = XLogRecGetData(tfRecord);
+
+		/* Deconstruct header */
+		hdr = (TwoPhaseFileHeader *) buf;
+		xid = hdr->xid;
+
+		/* Already processed? */
+		if (TransactionIdDidCommit(xid) || TransactionIdDidAbort(xid))
+		{
+			ereport(WARNING,
+					(errmsg("removing stale two-phase state from memory for transaction %u",
+							xid)));
+			remove_recover_post_checkpoint_prepared_transactions_map_entry(xid);
+			continue;
+		}
+
+		/*
+		 * Examine subtransaction XIDs ... they should all follow main
+		 * XID.
+		 */
+		subxids = (TransactionId *)
+				(buf + MAXALIGN(sizeof(TwoPhaseFileHeader)));
+		for (i = 0; i < hdr->nsubxacts; i++)
+		{
+			TransactionId subxid = subxids[i];
+
+			Assert(TransactionIdFollows(subxid, xid));
+			SubTransSetParent(subxid, xid, overwriteOK);
+		}
+
+		/* Get the next entry */
+		entry = (prpt_map *) hash_seq_search(&hsStatus);
+
+		if (entry != NULL)
+			tfXLogRecPtr = entry->xlogrecptr;
+		else
+			tfXLogRecPtr = InvalidXLogRecPtr;
+	}
+
+	XLogReaderFree(xlogreader);
 }
 
 /*
