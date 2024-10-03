@@ -97,7 +97,12 @@ def run_cmd(command):
 def run_command_remote(context, command, host, source_file, export_mdd, validateAfter=True):
     cmd = Command(name='run command %s' % command,
                   cmdStr='gpssh -h %s -e \'source %s; %s; %s\'' % (host, source_file, export_mdd, command))
-    cmd.run(validateAfter=validateAfter)
+    try:
+        cmd.run(validateAfter=validateAfter)
+    except ExecutionError as e:
+        context.exception = e
+        raise
+
     result = cmd.get_results()
     context.ret_code = result.rc
     context.stdout_message = result.stdout

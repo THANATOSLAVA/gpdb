@@ -108,3 +108,99 @@ Feature: Tests for gpinitstandby feature
         When the user sets banner on host
         And the user runs gpinitstandby with options " "
         Then gpinitstandby should return a return code of 0
+
+    Scenario: gpinitstandby with -A option should succeed
+        Given the database is running
+        And the standby is not initialized
+        And the user runs gpinitstandby with options "-A 127.0.0.1"
+        Then gpinitstandby should return a return code of 0
+        And verify the standby master entries in catalog
+        And the user runs gpinitstandby with options "-n"
+        And gpinitstandby should print "Standy master is already up and running" to stdout
+        When the standby master goes down
+        And the user runs gpinitstandby with options "-n"
+        Then gpinitstandby should return a return code of 0
+        And verify the standby master entries in catalog
+        And gpinitstandby should print "Successfully started standby master" to stdout
+
+     Scenario: gpinitstandby with -A localhost option should succeed
+        Given the database is running
+        And the standby is not initialized
+        And the user runs gpinitstandby with options "-A localhost"
+        Then gpinitstandby should return a return code of 0
+        And verify the standby master entries in catalog
+        And the user runs gpinitstandby with options "-n"
+        And gpinitstandby should print "Standy master is already up and running" to stdout
+        When the standby master goes down
+        And the user runs gpinitstandby with options "-n"
+        Then gpinitstandby should return a return code of 0
+        And verify the standby master entries in catalog
+        And gpinitstandby should print "Successfully started standby master" to stdout
+
+    Scenario: gpinitstandby with -A invalid address
+        Given the database is running
+        And the standby is not initialized
+        And the user runs gpinitstandby with options "-A 10.0.1.300"
+        Then gpinitstandby should return a return code of 2
+        And gpinitstandby should print "Invalid standby address 10.0.1.300" to stdout
+        Then verify the standby master entries are not in catalog
+
+    Scenario: gpinitstandby with -A and -r option should return error
+        Given the database is running
+        And the standby is not initialized
+        And the user runs gpinitstandby with multiple options "-A 127.0.0.1 -r"
+        Then gpinitstandby should return a return code of 2
+        And gpinitstandby should print "Options -A and -r cannot be specified together" to stdout
+
+    Scenario: gpinitstandby with -A and without -s hostname option
+        Given the database is running
+        And the standby is not initialized
+        And the user runs gpinitstandby with multiple options "-A 127.0.0.1 -S /tmp/gpinitstandby"
+        Then gpinitstandby should return a return code of 2
+        And gpinitstandby should print "Options -A should be specified with -s option" to stdout
+
+    @concourse_cluster
+    Scenario: gpinitstandby should create pg_hba entry to segment primary
+        Given the database is not running
+        And a working directory of the test as '/tmp/gpinitstandby'
+        And a cluster is created with mirrors on "cdw" and "sdw1"
+        And the standby is not initialized
+        When running gpinitstandby on host "cdw" to create a standby on host "sdw1"
+        Then gpinitstandby should return a return code of 0
+        And verify the standby master entries in catalog
+        And verify that pg_hba.conf file has "standby" entries in each segment data directories
+
+    @concourse_cluster
+    Scenario: gpinitstandby with -A option
+        Given the database is not running
+        And a working directory of the test as '/tmp/gpinitstandby'
+        And a cluster is created with mirrors on "cdw" and "sdw1"
+        And the standby is not initialized
+        When running gpinitstandby on host "cdw" to create a standby on host "sdw1" with -A "none" option
+        Then gpinitstandby should return a return code of 0
+        And verify the standby master entries in catalog
+        And verify that pg_hba.conf file has "standby" entries in each segment data directories
+
+    @concourse_cluster
+    Scenario: gpinitstandby with -A option <invalid_ip> option
+        Given the database is not running
+        And a working directory of the test as '/tmp/gpinitstandby'
+        And a cluster is created with mirrors on "cdw" and "sdw1"
+        And the standby is not initialized
+        When running gpinitstandby on host "cdw" to create a standby on host "sdw1" with -A "10.0.1.300" option
+        Then gpinitstandby should return a return code of 2
+        Then verify the standby master entries are not in catalog
+        And gpinitstandby should print "Invalid standby address 10.0.1.300" to stdout
+
+
+    @concourse_cluster
+    Scenario: gpinitstandby with -A hostname option
+        Given the database is not running
+        And a working directory of the test as '/tmp/gpinitstandby'
+        And a cluster is created with mirrors on "cdw" and "sdw1"
+        And the standby is not initialized
+        When running gpinitstandby on host "cdw" to create a standby on host "sdw1" with -A "sdw1" option
+        Then gpinitstandby should return a return code of 0
+        And verify the standby master entries in catalog
+        And verify that pg_hba.conf file has "standby" entries in each segment data directories
+

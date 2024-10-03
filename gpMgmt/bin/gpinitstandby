@@ -126,6 +126,8 @@ def parseargs():
                       'need to shutdown the GPDB array to be able to complete the request')
     optgrp.add_option('', '--hba-hostnames', action='store_true', dest='hba_hostnames',
                       help='use hostnames instead of CIDR in pg_hba.conf')
+    optgrp.add_option('-A', '--standby-address', type='string', dest='standby_address',
+                      help='host address of system to create standby master on')
 
     # XXX - This option is added to keep backward compatibility with DCA tools.
     # But this option plays no role in the whole process, its a No-Op
@@ -155,6 +157,11 @@ def parseargs():
         logger.error('Options -s and -n cannot be specified together.')
         parser.exit(2, None)
 
+    # -A and -n are exclusive
+    if options.standby_address and options.no_update:
+        logger.error('Options -A and -n cannot be specified together.')
+        parser.exit(2, None)
+
     # -S and -n are exclusive
     if options.standby_datadir and options.no_update:
         logger.error('Options -S and -n cannot be specified together.')
@@ -163,6 +170,16 @@ def parseargs():
     # -s and -r are exclusive
     if options.standby_host and options.remove:
         logger.error('Options -s and -r cannot be specified together.')
+        parser.exit(2, None)
+
+    # -A and -r are exclusive
+    if options.standby_address and options.remove:
+        logger.error('Options -A and -r cannot be specified together.')
+        parser.exit(2, None)
+
+    # -A should be specified with -s option
+    if options.standby_address and not options.standby_host:
+        logger.error('Options -A should be specified with -s option.')
         parser.exit(2, None)
 
     # we either need to delete or create or start
@@ -177,6 +194,18 @@ def parseargs():
             gp.Ping.local('check new standby up', options.standby_host)
         except:
             logger.error('Unable to ping new standby host %s' % options.standby_host)
+            parser.exit(2, None)
+
+    if options.standby_address:
+
+        if not validate_standby_address(options):
+            logger.error('Invalid standby address %s. Provided address does not resolve to standby host %s' % (options.standby_address, options.standby_host))
+            parser.exit(2, None)
+
+        try:
+            gp.Ping.local('check new standby up', options.standby_address)
+        except:
+            logger.error('Unable to ping new standby host %s' % options.standby_address)
             parser.exit(2, None)
 
     return options, args
@@ -204,6 +233,9 @@ def print_summary(options, array, standby_datadir):
     else:
         logger.info('Greenplum standby master hostname       = %s' \
                         % options.standby_host)
+        if options.standby_address:
+            logger.info('Greenplum standby master host address     = %s' \
+                        % options.standby_address)
 
     if array.standbyMaster:
         standby_port = array.standbyMaster.getSegmentPort()
@@ -640,9 +672,12 @@ def add_standby_to_catalog(options, standby_datadir):
         conn = dbconn.connect(dburl, utility=True)
     
         logger.info('Adding standby master to catalog...')
-    
+
+        # Assign standby_host to standby_address if standby_address is not provided
+        options.standby_address = options.standby_address or options.standby_host
+
         sql = get_add_standby_sql(options.standby_host,
-                                  options.standby_host,
+                                  options.standby_address,
                                   standby_datadir,
                                   options.standby_port)
     
@@ -755,7 +790,35 @@ def undo_catalog_update(options, array):
         # Can't undo because the update never occured.  Ok to 
         # ignore this exception and continue
         pass
-        
+
+# Validate if the IP address provided by the user is valid.
+def validate_standby_address(options):
+    """Validates if the user provided address exists."""
+
+    # Retrieve list of addresses for the standby host
+    standby_ips = gp.IfAddrs.list_addrs(options.standby_host)
+
+    # Get the database URL and initialize the GpArray object
+
+    try:
+        dburl = getDbUrlForInitStandby()
+        array = gparray.GpArray.initFromCatalog(dburl, utility=True)
+
+    except:
+        logger.error('Failed to retrieve configuration information from the master.')
+        raise
+
+    # Append both IPv4 and IPv6 loopback addresses to support both protocols.
+    # This will also handle the scenario where the FQDN is provided as input to -A,
+    # as it resolves to these IPs
+    standby_ips.extend(['127.0.0.1', '::1'])
+
+    # Resolve the input to an IP, If the input is an IP, IP itself is returned
+    resolved_ip = gp.IfAddrs.resolve_to_ip(options.standby_address)
+
+    # Check if the resolved IP matches any of the local IP addresses
+    return resolved_ip in standby_ips
+
 #-------------------------------------------------------------------------
 def undo_update_pg_hba_conf(array):
     """Undoes the pg_hba.conf update."""

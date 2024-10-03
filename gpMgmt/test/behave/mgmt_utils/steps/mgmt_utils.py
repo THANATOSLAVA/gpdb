@@ -1165,17 +1165,40 @@ def get_standby_host():
     else:
         return []
 
+def run_gpinitstandby_multiple_options(context, options):
+
+    cmd = "gpinitstandby %s" % options
+
+    run_gpcommand(context, cmd)
 
 def run_gpinitstandby(context, hostname, port, standby_data_dir, options='', remote=False):
-    if '-n' in options:
+
+    option_list = options.split() if options else []
+    arg1 = option_list[0] if len(option_list) > 0 else ''
+    arg2 = option_list[1] if len(option_list) > 1 else ''
+
+    # Handle '-n' option directly
+    if arg1 == '-n':
         cmd = "gpinitstandby -a"
+
+    # Handle remote case (auto-gathering port and data dir)
     elif remote:
-        #if standby_data_dir exists on $hostname, remove it
+        # Remove and recreate the data directory on the remote host
         remove_dir(hostname, standby_data_dir)
-        # create the data dir on $hostname
         create_dir(hostname, os.path.dirname(standby_data_dir))
         # We do not set port nor data dir here to test gpinitstandby's ability to autogather that info
         cmd = "gpinitstandby -a -s %s" % hostname
+
+    #Handle -A option, with or without arguments
+    elif arg1 == '-A':
+        # User can specify an address with -A or choose an automated way to select address
+        standby_address = arg2 or context.standby_address
+        cmd = "gpinitstandby -a -s {hostname} -A {standby_address} -P {port} -S {standby_data_dir}".format(
+            hostname=hostname, standby_address=standby_address, port=port, standby_data_dir=standby_data_dir
+        )
+        options = ""
+
+     #Handle case when there are no options given
     else:
         cmd = "gpinitstandby -a -s %s -P %s -S %s" % (hostname, port, standby_data_dir)
 
@@ -1211,7 +1234,8 @@ def init_standby(context, master_hostname, options, segment_hostname):
             context.standby_data_dir = master_data_dir
         else:
             context.standby_data_dir = tempfile.mkdtemp() + "/standby_datadir"
-    run_gpinitstandby(context, context.standby_hostname, context.standby_port, context.standby_data_dir, options,
+
+    run_gpinitstandby(context, context.standby_hostname,context.standby_port, context.standby_data_dir, options,
                       remote)
     context.master_hostname = master_hostname
     context.master_port = os.environ.get("PGPORT")
@@ -1242,6 +1266,49 @@ def impl(context, master, standby):
     context.stdout_position = 0
     context.master_port = os.environ.get("PGPORT")
     context.standby_was_initialized = True
+
+@when('running gpinitstandby on host "{master}" to create a standby on host "{standby}" with -A "{standby_address}" option')
+@given('running gpinitstandby on host "{master}" to create a standby on host "{standby}" with -A "{standby_address}" option')
+def impl(context,master, standby, standby_address):
+
+    context.master_hostname = master
+    context.standby_hostname = standby
+    context.standby_port = os.environ.get("PGPORT")
+    context.standby_data_dir = master_data_dir
+    address = ""
+
+    #get the standby IP
+
+    if standby_address == "none":
+        standby_ips = gp.IfAddrs.list_addrs(context.standby_hostname)
+        if standby_ips:
+            address = standby_ips[0]
+            validateAfter = True
+    else:
+        #Test case for invalid standby address
+        address = standby_address
+        validateAfter = False
+
+    remove_dir(standby, context.standby_data_dir)
+    create_dir(standby, os.path.dirname(context.standby_data_dir))
+
+    # We do not set port nor data dir here to test gpinitstandby's ability to autogather that info
+    cmd = "gpinitstandby -a -s %s -A %s" % (standby, address)
+
+    run_command_remote(context,
+                       cmd,
+                       context.master_hostname,
+                       os.getenv("GPHOME") + '/greenplum_path.sh',
+                       'export MASTER_DATA_DIRECTORY=%s' % context.standby_data_dir,
+                        validateAfter)
+
+    context.stdout_position = 0
+    context.master_port = os.environ.get("PGPORT")
+    context.standby_was_initialized = True
+
+@given('the user runs gpinitstandby with multiple options "{options}"')
+def impl(context, options):
+    run_gpinitstandby_multiple_options(context, options)
 
 @when('the user runs gpinitstandby with options "{options}"')
 @then('the user runs gpinitstandby with options "{options}"')
@@ -1910,6 +1977,30 @@ def impl(context):
 	if len(segconfig) != 1:
 		raise Exception("gp_segment_configuration did not have standby master acting as new master")
 
+@given('verify the standby masterentries are not in catalog')
+@then('verify the standby master entries are not in catalog')
+def impl(context):
+    check_segment_config_query = "SELECT * FROM gp_segment_configuration WHERE content = -1 AND role = 'm'"
+    check_stat_replication_query = "SELECT * FROM pg_stat_replication"
+    with closing(dbconn.connect(dbconn.DbURL(dbname='postgres'), unsetSearchPath=False)) as conn:
+        segconfig = dbconn.execSQL(conn, check_segment_config_query).fetchall()
+        statrep = dbconn.execSQL(conn, check_stat_replication_query).fetchall()
+
+    if len(segconfig) == 1:
+        raise Exception("gp_segment_configuration should not have standby master entry")
+
+    if len(statrep) == 1:
+        raise Exception("pg_stat_replication should not have standby master entry")
+
+@then('verify the standby coordinator is now acting as coordinator')
+def impl(context):
+	check_segment_config_query = "SELECT * FROM gp_segment_configuration WHERE content = -1 AND role = 'p' AND preferred_role = 'p' AND dbid = %s" % context.standby_dbid
+	with dbconn.connect(dbconn.DbURL(hostname=context.standby_hostname, dbname='postgres', port=context.standby_port), unsetSearchPath=False) as conn:
+		segconfig = dbconn.execSQL(conn, check_segment_config_query).fetchall()
+
+	if len(segconfig) != 1:
+		raise Exception("gp_segment_configuration did not have standby master acting as new master")
+
 @then('verify that the schema "{schema_name}" exists in "{dbname}"')
 def impl(context, schema_name, dbname):
     schema_exists = check_schema_exists(context, schema_name, dbname)
@@ -2002,6 +2093,49 @@ def impl(context, filename):
                         continue
                     raise Exception("'%s' is not valid FQDN" % hostname)
 
+@given('verify that pg_hba.conf file has "{type}" entries in each segment data directories')
+@then('verify that pg_hba.conf file has "{type}" entries in each segment data directories')
+def impl(context, type):
+    conn = dbconn.connect(dbconn.DbURL(dbname='template1'), unsetSearchPath=False)
+    try:
+         curs = dbconn.execSQL(conn,
+                        "SELECT hostname, datadir FROM gp_segment_configuration WHERE role='p' AND content > -1;")
+         result = curs.fetchall()
+         segment_info = [(result[s][0], result[s][1]) for s in range(len(result))]
+    except Exception as e:
+        raise Exception("Could not retrieve segment information: %s" % str(e))
+
+    finally:
+        conn.close()
+
+    if (type == 'standby'):
+        checkForStandby = True
+    elif (type == 'replication'):
+        checkForStandby = False
+    else:
+        raise Exception("only 'standby' and 'replication' are valid inputs")
+    for info in segment_info:
+        host, datadir = info
+        filename = 'pg_hba.conf'
+        if checkForStandby:
+            standby_host = get_standby_host()
+            standby_host_address = gp.IfAddrs.list_addrs(standby_host)[0]
+            output = "host.*all.*" + standby_host_address + ".*trust"
+        else:
+            output = "host.*replication.*.*trust"
+
+        filepath = os.path.join(datadir, filename)
+        regex = "%s%s" % ("^[%s]*", output)
+        cmd_str = 'ssh %s "grep -c %s %s"' % (host, regex, filepath)
+        cmd = Command(name='Running remote command: %s' % cmd_str, cmdStr=cmd_str)
+        cmd.run(validateAfter=False)
+        try:
+             val = int(cmd.get_stdout().strip())
+             if not val:
+                 raise Exception(
+                     'File %s on host %s does not have %s entry with "%s"(val error: %s)' % (filepath, host, type, output, val))
+        except:
+             raise Exception('File %s on host %s does not have %s entry start with "%s"(parse error)' % (filepath, host, type, output))
 
 # For any pg_hba.conf line with `host ... trust`, its address should only contain CIDR
 @then('verify that the file "{filename}" contains CIDR only for trusted host')

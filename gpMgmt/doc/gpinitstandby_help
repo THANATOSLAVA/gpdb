@@ -7,9 +7,9 @@ Adds and/or initializes a standby master host for a Greenplum Database system.
 SYNOPSIS
 *****************************************************
 
-gpinitstandby { -s <standby_hostname> [-P <port>] | -r | -n } 
+gpinitstandby { -s <standby_hostname> [-P <port>] | -r | -n }
 
-[-a] [-q] [-D] [-S <standby data directory>] [-l <logfile_directory>]
+[-a] [-q] [-D] [-S <standby data directory>] [-l <logfile_directory>] [-A <standby_hostaddress>]
 
 gpinitstandby -? | -v
 
@@ -126,6 +126,11 @@ OPTIONS
 -s <standby_hostname> 
 
  The host name of the standby master host. 
+
+-A <standby_hostaddress>
+
+ The host address of the standby coordinator host. If the standby address is not
+specified it will default to standby hostname.
 
 --hba-hostnames
 

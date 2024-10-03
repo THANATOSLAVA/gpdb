@@ -1675,6 +1675,40 @@ class IfAddrs:
         result = subprocess.check_output(args)
         return result.split('START_CMD_OUTPUT\n')[1].splitlines()
 
+    @staticmethod
+    def validate_ip(ip):
+        try:
+            # Check if it's a valid IPv4 address
+            socket.inet_pton(socket.AF_INET, ip)
+            return ip
+        except socket.error:
+            pass  # If not IPv4, try IPv6
+
+        try:
+            # Check if it's a valid IPv6 address
+            socket.inet_pton(socket.AF_INET6, ip)
+            return ip
+        except socket.error:
+            return None  # Not a valid IPv4 or IPv6 address
+
+    @staticmethod
+    def resolve_to_ip(hostname):
+        # Return the IP directly if it's already a valid IPv4 or IPv6 address
+        if IfAddrs.validate_ip(hostname):
+            return hostname
+
+        try:
+            # Attempt to resolve the hostname to an IP (supports both IPv4 and IPv6)
+            info = socket.getaddrinfo(hostname, None, socket.AF_UNSPEC, socket.SOCK_STREAM)
+            # Filter the results to return the first valid address (IPv4 or IPv6)
+            for result in info:
+                ip_address = result[4][0]
+                if IfAddrs.validate_ip(ip_address):
+                    return ip_address
+
+        except socket.gaierror:
+            return None
+
 if __name__ == '__main__':
 
     import doctest
