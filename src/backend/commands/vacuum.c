@@ -883,7 +883,8 @@ vacuumStatement_Relation(VacuumStmt *vacstmt, Oid relid,
 				{
 					/*
 					 * There is nothing left to do for this relation. Proceed to
-					 * the cleanup phase.
+					 * the cleanup phase, where we will reuse the existing
+					 * transaction, from this compaction phase.
 					 */
 					break;
 				}
@@ -991,30 +992,33 @@ vacuumStatement_Relation(VacuumStmt *vacstmt, Oid relid,
 			onerel = NULL;
 
 			if (!gp_appendonly_compaction)
+			{
+				/* Skip to cleanup phase. But set up for it first */
+				StartTransactionCommand();
+				PushActiveSnapshot(GetTransactionSnapshot());
+				onerel = try_relation_open(relid, lmode, false /* dontwait */);
 				break;
+			}
 		}
 
 		/*
 		 * 4. Cleanup phase.
 		 *
 		 * This vacuums all the auxiliary tables, like TOAST, AO segment tables etc.
-		 *
-		 * We can skip this, if we didn't compact anything. XXX: Really? Shouldn't we
-		 * still process the aux tables?
+		 * Needs a transaction to have started already, in a previous phase and
+		 * for the relcache entry to be open.
 		 */
-		if (list_length(compactedSegmentFileList) > 0)
-		{
-			/* Provide the list of all compacted segment numbers with it */
-			vacuum_rel_ao_phase(onerel, relid, vacstmt, lmode, for_wraparound,
-								insertedSegmentFileList,
-								compactedSegmentFileList,
-								AOVAC_CLEANUP);
-			PopActiveSnapshot();
-			if (Gp_role != GP_ROLE_EXECUTE)
-				CommitTransactionCommand();
+		Assert(IsTransactionState());
+		Assert(RelationIsValid(onerel));
+		vacuum_rel_ao_phase(onerel, relid, vacstmt, lmode, for_wraparound,
+							insertedSegmentFileList,
+							compactedSegmentFileList,
+							AOVAC_CLEANUP);
+		PopActiveSnapshot();
+		if (Gp_role != GP_ROLE_EXECUTE)
+			CommitTransactionCommand();
 
-			onerel = NULL;
-		}
+		onerel = NULL;
 	}
 
 	if (lmode != NoLock)
