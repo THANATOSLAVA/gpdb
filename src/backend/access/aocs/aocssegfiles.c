@@ -1121,7 +1121,7 @@ aocsvpinfo_decode(PG_FUNCTION_ARGS)
 PG_MODULE_MAGIC;
 
 
-
+/* Workforce for gp_aocsseg(). Retrieve the aocsseg info for one CO table. */
 static Datum
 gp_aocsseg_internal(PG_FUNCTION_ARGS, Oid aocsRelOid)
 {
@@ -1295,6 +1295,232 @@ gp_aocsseg_internal(PG_FUNCTION_ARGS, Oid aocsRelOid)
 	SRF_RETURN_DONE(funcctx);
 }
 
+/* Workforce for gp_aocsseg_all(). Retrieve the aocsseg info for ALL CO tables. */
+static Datum
+gp_aocsseg_all_internal(PG_FUNCTION_ARGS)
+{
+	MemoryContext 		oldcontext;
+
+	typedef struct Context
+	{
+		List 			*rels;
+		Oid 			aocsRelOid;
+
+		struct AOCSFileSegInfo **aocsSegfileArray;
+		int			totalAocsSegFiles;
+		int			segfileArrayIndex;
+
+		int			relnatts;
+		int			columnNum;
+	} Context;
+
+	FuncCallContext *funcctx;
+	Context    *context;
+
+	if (SRF_IS_FIRSTCALL())
+	{
+		TupleDesc	tupdesc;
+		MemoryContext oldcontext;
+		Relation 		classRel;
+		HeapScanDesc 	classScan;
+		HeapTuple 		classTup;
+
+		/* create a function context for cross-call persistence */
+		funcctx = SRF_FIRSTCALL_INIT();
+
+		/*
+		 * switch to memory context appropriate for multiple function calls
+		 */
+		oldcontext = MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
+
+		/* build tupdesc for result tuples */
+		tupdesc = CreateTemplateTupleDesc(11, false);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 1, "aocsrelid",
+						   OIDOID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 2, "segment_id",
+						   INT4OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 3, "segno",
+						   INT4OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 4, "column_num",
+						   INT2OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 5, "physical_segno",
+						   INT4OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 6, "tupcount",
+						   INT8OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 7, "eof",
+						   INT8OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 8, "eof_uncompressed",
+						   INT8OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 9, "modcount",
+						   INT8OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 10, "formatversion",
+						   INT2OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 11, "state",
+						   INT2OID, -1, 0);
+
+		funcctx->tuple_desc = BlessTupleDesc(tupdesc);
+
+		/*
+		 * Collect all the locking information that we will format and send
+		 * out as a result set.
+		 */
+		context = (Context *) palloc0(sizeof(Context));
+		funcctx->user_fctx = (void *) context;
+
+		classRel = heap_open(RelationRelationId, AccessShareLock);
+		classScan = heap_beginscan_catalog(classRel, 0, NULL);
+
+		/* Scan and add to the list of rels. */
+		while ((classTup = heap_getnext(classScan, ForwardScanDirection)) != NULL)
+		{
+			Form_pg_class 	classForm = (Form_pg_class) GETSTRUCT(classTup);
+
+			/* This is not a CO table with storage (so non-partitioned table), skip. */
+			if (classForm->relstorage != RELSTORAGE_AOCOLS)
+				continue;
+
+			context->rels = lappend_oid(context->rels, HeapTupleGetOid(classTup));
+		}
+
+		heap_endscan(classScan);
+		heap_close(classRel, AccessShareLock);
+
+		MemoryContextSwitchTo(oldcontext);
+	}
+
+	funcctx = SRF_PERCALL_SETUP();
+	context = (Context *) funcctx->user_fctx;
+
+	oldcontext = MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
+
+	/*
+	 * If we are just started, or we are done with the current table,
+	 * open a new one.
+	 */
+	while (context->rels && context->segfileArrayIndex >= context->totalAocsSegFiles)
+	{
+		Snapshot		snapshot;
+		Relation 		aocsRel;
+		Relation 		aocssegRel;
+		Oid				segrelid;
+
+		/* cleanup the previous aoseg array */
+		if (context->aocsSegfileArray)
+		{
+			FreeAllAOCSSegFileInfo(context->aocsSegfileArray, context->totalAocsSegFiles);
+			pfree(context->aocsSegfileArray);
+			context->totalAocsSegFiles = 0;
+			context->aocsSegfileArray = NULL;
+		}
+
+		/* pop the first in the list */
+		context->aocsRelOid = lfirst_oid(list_head(context->rels));
+		context->rels = list_delete_first(context->rels);
+
+		aocsRel = heap_open(context->aocsRelOid, AccessShareLock);
+
+		/* Remember the number of columns. */
+		context->relnatts = aocsRel->rd_rel->relnatts;
+
+		snapshot = RegisterSnapshot(GetLatestSnapshot());
+
+		GetAppendOnlyEntryAuxOids(context->aocsRelOid,
+										snapshot,
+										&segrelid,
+										NULL, NULL,
+										NULL, NULL);
+
+		aocssegRel = heap_open(segrelid, AccessShareLock);
+
+		context->aocsSegfileArray = GetAllAOCSFileSegInfo_pg_aocsseg_rel(
+																		 aocsRel->rd_rel->relnatts,
+																		 RelationGetRelationName(aocsRel),
+																		 aocssegRel,
+																		 snapshot,
+																		 &context->totalAocsSegFiles);
+
+		/* Iteration positions. */
+		context->segfileArrayIndex = 0;
+		context->columnNum = 0;
+
+		funcctx->user_fctx = (void *) context;
+
+		UnregisterSnapshot(snapshot);
+
+		heap_close(aocssegRel, AccessShareLock);
+		heap_close(aocsRel, AccessShareLock);
+	}
+
+	MemoryContextSwitchTo(oldcontext);
+
+	/* We have pending seg to return. Return it. */
+	if (context->segfileArrayIndex < context->totalAocsSegFiles)
+	{
+		Datum		values[11];
+		bool		nulls[11];
+		HeapTuple	tuple;
+		Datum		result;
+		struct AOCSFileSegInfo *aocsSegfile;
+		int64		eof;
+		int64		eof_uncompressed;
+
+		/*
+		 * Form tuple with appropriate data.
+		 */
+		MemSet(values, 0, sizeof(values));
+		MemSet(nulls, false, sizeof(nulls));
+
+		aocsSegfile = context->aocsSegfileArray[context->segfileArrayIndex];
+
+		if (context->columnNum >= aocsSegfile->vpinfo.nEntry)
+		{
+			/*
+			 * AWAITING_DROP segments might be missing information for some
+			 * (newly-added) columns.
+			 */
+			eof = -1;
+			eof_uncompressed = -1;
+		}
+		else
+		{
+			AOCSVPInfoEntry *entry;
+
+			entry = getAOCSVPEntry(aocsSegfile, context->columnNum);
+			eof = entry->eof;
+			eof_uncompressed = entry->eof_uncompressed;
+		}
+
+		values[0] = Int32GetDatum(context->aocsRelOid);
+		values[1] = Int32GetDatum(GpIdentity.segindex);
+		values[2] = Int32GetDatum(aocsSegfile->segno);
+		values[3] = Int16GetDatum(context->columnNum);
+		values[4] = Int32GetDatum(context->columnNum * AOTupleId_MultiplierSegmentFileNum + aocsSegfile->segno);
+		values[5] = Int64GetDatum(aocsSegfile->total_tupcount);
+		values[6] = Int64GetDatum(eof);
+		values[7] = Int64GetDatum(eof_uncompressed);
+		values[8] = Int64GetDatum(aocsSegfile->modcount);
+		values[9] = Int16GetDatum(aocsSegfile->formatversion);
+		values[10] = Int16GetDatum(aocsSegfile->state);
+
+		tuple = heap_form_tuple(funcctx->tuple_desc, values, nulls);
+		result = HeapTupleGetDatum(tuple);
+
+		/* Indicate we emitted one column. */
+		context->columnNum++;
+
+		/* Finished with the current segment number. */
+		if (context->columnNum >= context->relnatts)
+		{
+			context->segfileArrayIndex++;
+			context->columnNum = 0;
+		}
+
+		SRF_RETURN_NEXT(funcctx, result);
+	}
+
+	SRF_RETURN_DONE(funcctx);
+}
+
 PG_FUNCTION_INFO_V1(gp_aocsseg);
 
 extern Datum gp_aocsseg(PG_FUNCTION_ARGS);
@@ -1305,6 +1531,16 @@ gp_aocsseg(PG_FUNCTION_ARGS)
 	int			aocsRelOid = PG_GETARG_OID(0);
 
 	return gp_aocsseg_internal(fcinfo, aocsRelOid);
+}
+
+PG_FUNCTION_INFO_V1(gp_aocsseg_all);
+
+extern Datum gp_aocsseg_all(PG_FUNCTION_ARGS);
+
+Datum
+gp_aocsseg_all(PG_FUNCTION_ARGS)
+{
+	return gp_aocsseg_all_internal(fcinfo);
 }
 
 PG_FUNCTION_INFO_V1(gp_aocsseg_history);

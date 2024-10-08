@@ -44,7 +44,13 @@ extern Datum
 gp_aocsseg(PG_FUNCTION_ARGS);
 
 extern Datum
+gp_aocsseg_all(PG_FUNCTION_ARGS);
+
+extern Datum
 gp_aoseg(PG_FUNCTION_ARGS);
+
+extern Datum
+gp_aoseg_all(PG_FUNCTION_ARGS);
 
 extern Datum
 gp_aocsseg_history(PG_FUNCTION_ARGS);
@@ -78,8 +84,6 @@ extern Datum
 gp_aoseg_history_wrapper(PG_FUNCTION_ARGS);
 extern Datum
 gp_aoseg_wrapper(PG_FUNCTION_ARGS);
-extern Datum
-gp_aocsseg_wrapper(PG_FUNCTION_ARGS);
 extern Datum
 gp_aocsseg_wrapper(PG_FUNCTION_ARGS);
 extern Datum
@@ -131,7 +135,8 @@ gp_aoseg_history_wrapper(PG_FUNCTION_ARGS)
 /* ---------------------------------------------------------------------
  * Interface to gp_aocsseg_wrapper function.
  *
- * The gp_aocsseg_wrapper function is a wrapper around the gp_aocsseg function.
+ * The gp_aocsseg_wrapper function is a wrapper around the gp_aocsseg(oid relid)
+ * or gp_aocsseg_all(void) functions.
  * It can be invoked by creating a function via psql that references it.
  * For example,
  *
@@ -152,7 +157,11 @@ gp_aoseg_history_wrapper(PG_FUNCTION_ARGS)
 Datum
 gp_aocsseg_wrapper(PG_FUNCTION_ARGS)
 {
-  Datum returnValue = gp_aocsseg(fcinfo);
+  Datum returnValue;
+  if (PG_NARGS() == 0)
+    returnValue = gp_aocsseg_all(fcinfo);
+  else
+    returnValue = gp_aocsseg(fcinfo);
 
   PG_RETURN_DATUM(returnValue);
 }
@@ -160,7 +169,8 @@ gp_aocsseg_wrapper(PG_FUNCTION_ARGS)
 /* ---------------------------------------------------------------------
  * Interface to gp_aoseg_wrapper function.
  *
- * The gp_wrapper function is a wrapper around the gp_aoseg function.
+ * The gp_wrapper function is a wrapper around the gp_aoseg(oid relid) or
+ * or gp_aoseg_all(void) functions.
  * It can be invoked by creating a function via psql that references it.
  * For example,
  *
@@ -180,7 +190,11 @@ gp_aocsseg_wrapper(PG_FUNCTION_ARGS)
 Datum
 gp_aoseg_wrapper(PG_FUNCTION_ARGS)
 {
-  Datum returnValue = gp_aoseg(fcinfo);
+  Datum returnValue;
+  if (PG_NARGS() == 0)
+    returnValue = gp_aoseg_all(fcinfo);
+  else
+    returnValue = gp_aoseg(fcinfo);
 
   PG_RETURN_DATUM(returnValue);
 }

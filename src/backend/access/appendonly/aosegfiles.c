@@ -26,6 +26,7 @@
 #include "access/aosegfiles.h"
 #include "access/appendonlytid.h"
 #include "access/appendonlywriter.h"
+#include "catalog/catalog.h"
 #include "catalog/pg_appendonly_fn.h"
 #include "catalog/pg_type.h"
 #include "catalog/pg_proc.h"
@@ -1526,6 +1527,197 @@ gp_update_ao_master_stats(PG_FUNCTION_ARGS)
 	heap_close(parentrel, RowExclusiveLock);
 
 	PG_RETURN_INT64(result);
+}
+
+PG_FUNCTION_INFO_V1(gp_aoseg_all);
+
+extern Datum gp_aoseg_all(PG_FUNCTION_ARGS);
+
+/*
+ * UDF to get aoseg information of ALL AO tables
+ */
+Datum
+gp_aoseg_all(PG_FUNCTION_ARGS)
+{
+	MemoryContext 		oldcontext;
+
+	typedef struct Context
+	{
+		List 			*rels;
+
+		Oid 			aoRelOid;
+
+		FileSegInfo **aoSegfileArray;
+		int			totalAoSegFiles;
+		int			segfileArrayIndex;
+	} Context;
+
+	FuncCallContext 	*funcctx;
+	Context    			*context;
+
+	if (SRF_IS_FIRSTCALL())
+	{
+		TupleDesc		tupdesc;
+		Relation 		classRel;
+		HeapScanDesc 	classScan;
+		HeapTuple 		classTup;
+
+		/* create a function context for cross-call persistence */
+		funcctx = SRF_FIRSTCALL_INIT();
+
+		/*
+		 * switch to memory context appropriate for multiple function calls
+		 */
+		oldcontext = MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
+
+		/* build tupdesc for result tuples */
+		tupdesc = CreateTemplateTupleDesc(10, false);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 1, "aorelid",
+						   OIDOID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 2, "segment_id",
+						   INT4OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 3, "segno",
+						   INT4OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 4, "eof",
+						   INT8OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 5, "tupcount",
+						   INT8OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 6, "varblockcount",
+						   INT8OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 7, "eofuncompressed",
+						   INT8OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 8, "modcount",
+						   INT8OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 9, "formatversion",
+						   INT2OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 10, "state",
+						   INT2OID, -1, 0);
+
+		funcctx->tuple_desc = BlessTupleDesc(tupdesc);
+
+		context = (Context *) palloc0(sizeof(Context));
+		funcctx->user_fctx = (void *) context;
+
+		classRel = heap_open(RelationRelationId, AccessShareLock);
+		classScan = heap_beginscan_catalog(classRel, 0, NULL);
+
+		/* Scan and add to the list of rels. */
+		while ((classTup = heap_getnext(classScan, ForwardScanDirection)) != NULL)
+		{
+			Form_pg_class 	classForm = (Form_pg_class) GETSTRUCT(classTup);
+
+			/* This is not an AO table with storage (so non-partitioned table), skip. */
+			if (classForm->relstorage != RELSTORAGE_AOROWS)
+				continue;
+
+			context->rels = lappend_oid(context->rels, HeapTupleGetOid(classTup));
+		}
+
+		heap_endscan(classScan);
+		heap_close(classRel, AccessShareLock);
+
+		MemoryContextSwitchTo(oldcontext);
+	}
+
+	funcctx = SRF_PERCALL_SETUP();
+	context = (Context *) funcctx->user_fctx;
+
+	oldcontext = MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
+
+	/*
+	 * If we are just started, or we are done with the current table,
+	 * open a new one.
+	 */
+	while (context->rels && context->segfileArrayIndex >= context->totalAoSegFiles)
+	{
+		Snapshot		snapshot;
+		Relation 		aoRel;
+		Relation 		aosegRel;
+		Oid				segrelid;
+
+		/* cleanup the previous aoseg array */
+		if (context->aoSegfileArray)
+		{
+			FreeAllSegFileInfo(context->aoSegfileArray, context->totalAoSegFiles);
+			pfree(context->aoSegfileArray);
+			context->totalAoSegFiles = 0;
+			context->aoSegfileArray = NULL;
+		}
+
+		/* open the first in the list */
+		context->aoRelOid = lfirst_oid(list_head(context->rels));
+		aoRel = heap_open(context->aoRelOid, AccessShareLock);
+
+		context->rels = list_delete_first(context->rels);
+
+		snapshot = RegisterSnapshot(GetLatestSnapshot());
+
+		GetAppendOnlyEntryAuxOids(context->aoRelOid,
+										snapshot,
+										&segrelid,
+										NULL, NULL,
+										NULL, NULL);
+
+		aosegRel = heap_open(segrelid, AccessShareLock);
+
+		context->aoSegfileArray = GetAllFileSegInfo_pg_aoseg_rel(RelationGetRelationName(aoRel),
+										   aosegRel,
+										   snapshot,
+										   &context->totalAoSegFiles);
+		UnregisterSnapshot(snapshot);
+
+		heap_close(aosegRel, AccessShareLock);
+		heap_close(aoRel, AccessShareLock);
+
+		/* Iteration position. */
+		context->segfileArrayIndex = 0;
+
+		funcctx->user_fctx = (void *) context;
+	}
+	MemoryContextSwitchTo(oldcontext);
+
+	/* We have pending seg to return. Return it. */
+	if (context->segfileArrayIndex < context->totalAoSegFiles)
+	{
+		Datum		values[10];
+		bool		nulls[10];
+		HeapTuple	tuple;
+		Datum		result;
+
+		struct FileSegInfo *aoSegfile;
+
+		/*
+		 * Form tuple with appropriate data.
+		 */
+		MemSet(values, 0, sizeof(values));
+		MemSet(nulls, false, sizeof(nulls));
+
+		aoSegfile = context->aoSegfileArray[context->segfileArrayIndex];
+
+		values[0] = ObjectIdGetDatum(context->aoRelOid);
+		values[1] = Int32GetDatum(GpIdentity.segindex);
+		values[2] = Int32GetDatum(aoSegfile->segno);
+		values[3] = Int64GetDatum(aoSegfile->eof);
+		values[4] = Int64GetDatum(aoSegfile->total_tupcount);
+		values[5] = Int64GetDatum(aoSegfile->varblockcount);
+		values[6] = Int64GetDatum(aoSegfile->eof_uncompressed);
+		values[7] = Int64GetDatum(aoSegfile->modcount);
+		values[8] = Int64GetDatum(aoSegfile->formatversion);
+		values[9] = Int16GetDatum(aoSegfile->state);
+
+		tuple = heap_form_tuple(funcctx->tuple_desc, values, nulls);
+		result = HeapTupleGetDatum(tuple);
+
+		/* Indicate we emitted one segment file. */
+		context->segfileArrayIndex++;
+
+		SRF_RETURN_NEXT(funcctx, result);
+	}
+
+	pfree(context);
+	funcctx->user_fctx = NULL;
+
+	SRF_RETURN_DONE(funcctx);
 }
 
 typedef struct
