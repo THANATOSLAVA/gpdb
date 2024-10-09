@@ -5,12 +5,12 @@ resource_types:
 - name: gcs
   type: registry-image
   source:
-    repository: frodenas/gcs-resource
+    repository: gcr.io/data-gpdb-public-images/gcs-resource
 
 - name: git-lfs
   type: registry-image
   source:
-     repository: concourse/git-resource
+     repository: gcr.io/data-gpdb-public-images/git-resource
 
 resources:
 - name: gporca-commits-to-test
@@ -25,6 +25,7 @@ resources:
 - name: gp_workloads
   type: git-lfs
   tags: [broadcom-internal]
+  check_every: 24h0m0s
   source:
     branch: main
     private_key: ((qp/gp-workloads_rsa_read_deploy_key))
@@ -67,15 +68,15 @@ resources:
 - name: bin_gpdb_centos7_branch
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/bin_gpdb_centos7/bin_gpdb.tar.gz
 
 - name: bin_gpdb_centos7_baseline
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/bin_gpdb_centos7/bin_gpdb_baseline.tar.gz
 
 - name: gpdb_main_src  # used for yml task files
@@ -94,132 +95,132 @@ resources:
 - name: explain_output_((workload1))_branch
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload1))_branch.tar.gz
 
 - name: explain_output_((workload1))_baseline
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload1))_baseline.tar.gz
 
 - name: explain_((workload1))_results
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_results/explain_((workload1))_results.tar.gz
 
 ## resources for workload2
 - name: explain_output_((workload2))_branch
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload2))_branch.tar.gz
 
 - name: explain_output_((workload2))_baseline
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload2))_baseline.tar.gz
 
 - name: explain_((workload2))_results
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_results/explain_((workload2))_results.tar.gz
 
 ## resources for workload 3
 - name: explain_output_((workload3))_branch
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload3))_branch.tar.gz
 
 - name: explain_output_((workload3))_baseline
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload3))_baseline.tar.gz
 
 - name: explain_((workload3))_results
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_results/explain_((workload3))_results.tar.gz
 
 ## resources for workload 4
 - name: explain_output_((workload4))_branch
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload4))_branch.tar.gz
 
 - name: explain_output_((workload4))_baseline
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload4))_baseline.tar.gz
 
 - name: explain_((workload4))_results
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_results/explain_((workload4))_results.tar.gz
 
 ## resources for workload 5
 - name: explain_output_((workload5))_branch
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload5))_branch.tar.gz
 
 - name: explain_output_((workload5))_baseline
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload5))_baseline.tar.gz
 
 - name: explain_((workload5))_results
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_results/explain_((workload5))_results.tar.gz
 
 ## resources for workload 6
 - name: explain_output_((workload6))_branch
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload6))_branch.tar.gz
 
 - name: explain_output_((workload6))_baseline
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload6))_baseline.tar.gz
 
 - name: explain_((workload6))_results
   type: gcs
   source:
-    bucket: ((gcs-bucket-orca))
-    json_key: ((qp/concourse-gcs-resources-orca-service-account-key))
+    bucket: ((qp/gcs-bucket-qpa))
+    json_key: ((google-service-account-key/dev))
     versioned_file: ((pipeline-name))/explain_results/explain_((workload6))_results.tar.gz
 
 ## ======================================================================
