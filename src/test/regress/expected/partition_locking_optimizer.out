@@ -357,11 +357,11 @@ select * from locktest_master where coalesce not like 'gp_%' and coalesce not li
 (10 rows)
 
 select * from locktest_segments where coalesce not like 'gp_%' and coalesce not like 'pg_%';
-        coalesce         |       mode       | locktype |    node    
--------------------------+------------------+----------+------------
- partlockt               | RowExclusiveLock | relation | n segments
- partlockt_1_prt_4       | AccessShareLock  | relation | n segments
- partlockt_1_prt_4_i_idx | AccessShareLock  | relation | n segments
+        coalesce         |       mode       | locktype |   node    
+-------------------------+------------------+----------+-----------
+ partlockt_1_prt_4_i_idx | AccessShareLock  | relation | 1 segment
+ partlockt               | RowExclusiveLock | relation | 1 segment
+ partlockt_1_prt_4       | AccessShareLock  | relation | 1 segment
 (3 rows)
 
 commit;

@@ -771,10 +771,10 @@ explain (costs off) select gp_segment_id, * from bar_randDistr where col1 in (1,
 (4 rows)
 
 -- Case5: Scenarios with special conditions
-create function afunc() returns integer as $$ begin return 42; end; $$ language plpgsql;
+create function afunc() returns integer as $$ begin return 2; end; $$ language plpgsql;
 INFO:  Distributed transaction command 'Distributed Prepare' to ALL contents: 0 1 2
 INFO:  Distributed transaction command 'Distributed Commit Prepared' to ALL contents: 0 1 2
-create function immutable_func() returns integer as $$ begin return 42; end; $$ language plpgsql immutable;
+create function immutable_func() returns integer as $$ begin return 2; end; $$ language plpgsql immutable;
 INFO:  Distributed transaction command 'Distributed Prepare' to ALL contents: 0 1 2
 INFO:  Distributed transaction command 'Distributed Commit Prepared' to ALL contents: 0 1 2
 explain (costs off) select * from bar_randDistr where col1 = 1;
@@ -800,7 +800,7 @@ explain (costs off) select * from bar_randDistr where gp_segment_id=immutable_fu
 ------------------------------------------
  Gather Motion 1:1  (slice1; segments: 1)
    ->  Seq Scan on bar_randdistr
-         Filter: (gp_segment_id = 42)
+         Filter: (gp_segment_id = 2)
  Optimizer: Postgres query optimizer
 (4 rows)
 
@@ -1342,8 +1342,240 @@ INFO:  (slice 1) Dispatch command to ALL contents: 0 1 2
             | 1
 (3 rows)
 
+drop table if exists rand1, rand2;
+NOTICE:  table "rand1" does not exist, skipping
+NOTICE:  table "rand2" does not exist, skipping
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to ALL contents: 0 1 2
+create table rand1(col1 int, col2 int) distributed randomly;
+INFO:  Distributed transaction command 'Distributed Prepare' to ALL contents: 0 1 2
+INFO:  Distributed transaction command 'Distributed Commit Prepared' to ALL contents: 0 1 2
+create table rand2 (col1 int, col2 int) distributed randomly;
+INFO:  Distributed transaction command 'Distributed Prepare' to ALL contents: 0 1 2
+INFO:  Distributed transaction command 'Distributed Commit Prepared' to ALL contents: 0 1 2
+-------------------------
+-- DML direct dispatch --
+-------------------------
+-- Tests `DELETE` direct dispatch if the table is randomly distributed and the
+-- filter has condition on gp_segment_id
+-- Predicates on gp_segment_id
+delete from rand1 where gp_segment_id=2;
+INFO:  (slice 0) Dispatch command to SINGLE content
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to SINGLE content
+delete from rand1 where gp_segment_id IN (0, 1);
+INFO:  (slice 0) Dispatch command to PARTIAL contents: 1 0
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to PARTIAL contents: 1 0
+delete from rand1 where gp_segment_id=0 or gp_segment_id=1;
+INFO:  (slice 0) Dispatch command to PARTIAL contents: 1 0
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to PARTIAL contents: 1 0
+-- Predicates on gp_segment_id and column
+delete from rand1 where gp_segment_id=2 and col1=1;
+INFO:  (slice 0) Dispatch command to SINGLE content
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to SINGLE content
+delete from rand1 where gp_segment_id=2 or col1=1;
+INFO:  (slice 0) Dispatch command to ALL contents: 0 1 2
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to ALL contents: 0 1 2
+-- Predicates containing functions
+-- Immutable functions are evaluated during optimization so predicates containing
+-- immutable functions may qualify for direct dispatch (see explain plans)
+explain (costs off) delete from rand1 where gp_segment_id=afunc();
+                QUERY PLAN                 
+-------------------------------------------
+ Delete on rand1
+   ->  Seq Scan on rand1
+         Filter: (gp_segment_id = afunc())
+ Optimizer: Postgres query optimizer
+(4 rows)
+
+delete from rand1 where gp_segment_id=afunc();
+INFO:  (slice 0) Dispatch command to ALL contents: 0 1 2
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to ALL contents: 0 1 2
+explain (costs off) delete from rand1 where gp_segment_id=immutable_func();
+             QUERY PLAN              
+-------------------------------------
+ Delete on rand1
+   ->  Seq Scan on rand1
+         Filter: (gp_segment_id = 2)
+ Optimizer: Postgres query optimizer
+(4 rows)
+
+delete from rand1 where gp_segment_id=immutable_func();
+INFO:  (slice 0) Dispatch command to SINGLE content
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to SINGLE content
+-- Direct dispatch is currently not supported in `UPDATE` in ORCA
+update rand1 set col1=1 where gp_segment_id=0;
+INFO:  (slice 0) Dispatch command to SINGLE content
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to SINGLE content
+-- Tests `DELETE` direct dispatch if the table is hash distributed and the
+-- filter has condition on gp_segment_id
+create table dist1(id int);
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'id' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+INFO:  Distributed transaction command 'Distributed Prepare' to ALL contents: 0 1 2
+INFO:  Distributed transaction command 'Distributed Commit Prepared' to ALL contents: 0 1 2
+insert into dist1 select * from generate_series(1, 6);
+INFO:  (slice 0) Dispatch command to ALL contents: 0 1 2
+INFO:  (slice 1) Dispatch command to SINGLE content
+INFO:  Distributed transaction command 'Distributed Prepare' to ALL contents: 0 1 2
+INFO:  Distributed transaction command 'Distributed Commit Prepared' to ALL contents: 0 1 2
+create table dist2(a int, b int);
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'a' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+INFO:  Distributed transaction command 'Distributed Prepare' to ALL contents: 0 1 2
+INFO:  Distributed transaction command 'Distributed Commit Prepared' to ALL contents: 0 1 2
+insert into dist2 select i,i from generate_series(1, 10)i;
+INFO:  (slice 0) Dispatch command to ALL contents: 0 1 2
+INFO:  (slice 1) Dispatch command to SINGLE content
+INFO:  Distributed transaction command 'Distributed Prepare' to ALL contents: 0 1 2
+INFO:  Distributed transaction command 'Distributed Commit Prepared' to ALL contents: 0 1 2
+-- Predicates on gp_segment_id
+delete from dist1 where gp_segment_id=2;
+INFO:  (slice 0) Dispatch command to SINGLE content
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to SINGLE content
+delete from dist1 where gp_segment_id in (0, 1);
+INFO:  (slice 0) Dispatch command to PARTIAL contents: 1 0
+INFO:  Distributed transaction command 'Distributed Prepare' to PARTIAL contents: 1 0
+INFO:  Distributed transaction command 'Distributed Commit Prepared' to PARTIAL contents: 1 0
+delete from dist1 where gp_segment_id=0 or gp_segment_id=1;
+INFO:  (slice 0) Dispatch command to PARTIAL contents: 1 0
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to PARTIAL contents: 1 0
+-- Predicates on gp_segment_id and column
+delete from dist1 where gp_segment_id=2 and id=15;
+INFO:  (slice 0) Dispatch command to SINGLE content
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to SINGLE content
+delete from dist1 where gp_segment_id=2 or id=15;
+INFO:  (slice 0) Dispatch command to ALL contents: 0 1 2
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to ALL contents: 0 1 2
+-- Direct dispatch is currently not supported in `UPDATE` in ORCA
+update dist1 set id=1 where gp_segment_id=0;
+INFO:  (slice 0) Dispatch command to ALL contents: 0 1 2
+INFO:  (slice 1) Dispatch command to SINGLE content
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to ALL contents: 0 1 2
+-- Tests `INSERT` direct dispatch
+--
+-- In ORCA we formed the premise that insertion into a randomly
+-- distributed table enforces a redistribution motion to shuffle
+-- the data, so that data is more scattered across the segments.
+-- This is not a necessity because "random" doesn't enforce any
+-- distribution policy. However, this is generally a good practice
+-- because it avoids data skew and improves query performance. Note,
+-- this practice isn't adopted by Postgres based planner.
+-- A redistribution motion disables direct dispatch. Therefore, we
+-- should never observe direct dispatch in `INSERT` into a randomly
+-- distributed table.
+explain (costs off) insert into rand2 select * from rand1 where gp_segment_id=0;
+                      QUERY PLAN                      
+------------------------------------------------------
+ Insert on rand2
+   ->  Redistribute Motion 3:3  (slice1; segments: 3)
+         ->  Seq Scan on rand1
+               Filter: (gp_segment_id = 0)
+ Optimizer: Postgres query optimizer
+(5 rows)
+
+insert into rand2 select * from rand1 where gp_segment_id=0;
+INFO:  (slice 1) Dispatch command to ALL contents: 0 1 2
+INFO:  (slice 0) Dispatch command to ALL contents: 0 1 2
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to ALL contents: 0 1 2
+explain (costs off) insert into rand1 select * from dist2 where gp_segment_id=0;
+                      QUERY PLAN                      
+------------------------------------------------------
+ Insert on rand1
+   ->  Redistribute Motion 3:3  (slice1; segments: 3)
+         ->  Seq Scan on dist2
+               Filter: (gp_segment_id = 0)
+ Optimizer: Postgres query optimizer
+(5 rows)
+
+insert into rand1 select * from dist2 where gp_segment_id=0;
+INFO:  (slice 1) Dispatch command to ALL contents: 0 1 2
+INFO:  (slice 0) Dispatch command to ALL contents: 0 1 2
+INFO:  Distributed transaction command 'Distributed Prepare' to ALL contents: 0 1 2
+INFO:  Distributed transaction command 'Distributed Commit Prepared' to ALL contents: 0 1 2
+explain (costs off) insert into rand1 select * from dist2 where a=0;
+                      QUERY PLAN                      
+------------------------------------------------------
+ Insert on rand1
+   ->  Redistribute Motion 3:3  (slice1; segments: 3)
+         ->  Seq Scan on dist2
+               Filter: (a = 0)
+ Optimizer: Postgres query optimizer
+(5 rows)
+
+insert into rand1 select * from dist2 where a=0;
+INFO:  (slice 1) Dispatch command to ALL contents: 0 1 2
+INFO:  (slice 0) Dispatch command to ALL contents: 0 1 2
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to ALL contents: 0 1 2
+-- Similarly, inserting into a distributed table when the source
+-- data follows a different distribution policy will trigger a
+-- redistribution motion before the insertion. As a result, direct
+-- dispatch is not applicable.
+-- Delete data from rand1's 0th segment so that GPDB handles the
+-- query consistently via a one-phase commits.
+delete from rand1 where gp_segment_id=0;
+INFO:  (slice 0) Dispatch command to SINGLE content
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to SINGLE content
+explain (costs off) insert into dist2 select * from rand1 where gp_segment_id=0;
+                      QUERY PLAN                      
+------------------------------------------------------
+ Insert on dist2
+   ->  Redistribute Motion 3:3  (slice1; segments: 3)
+         Hash Key: rand1.col1
+         ->  Seq Scan on rand1
+               Filter: (gp_segment_id = 0)
+ Optimizer: Postgres query optimizer
+(6 rows)
+
+insert into dist2 select * from rand1 where gp_segment_id=0;
+INFO:  (slice 1) Dispatch command to ALL contents: 0 1 2
+INFO:  (slice 0) Dispatch command to ALL contents: 0 1 2
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to ALL contents: 0 1 2
+-- `INSERT` into a hash-distributed table qualifies for direct
+-- dispatch if the source table is also distributed, and the
+-- equality predicate is on the segment id or distribution key.
+-- In the latter case, the source and destination distribution
+-- key must have the same data type.
+explain (costs off) insert into dist2 select * from dist1 where gp_segment_id=0;
+             QUERY PLAN              
+-------------------------------------
+ Insert on dist2
+   ->  Seq Scan on dist1
+         Filter: (gp_segment_id = 0)
+ Optimizer: Postgres query optimizer
+(4 rows)
+
+insert into dist2 select * from dist1 where gp_segment_id=0;
+INFO:  (slice 0) Dispatch command to ALL contents: 0 1 2
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to ALL contents: 0 1 2
+explain (costs off) insert into dist1 select a from dist2 where a=0;
+             QUERY PLAN              
+-------------------------------------
+ Insert on dist1
+   ->  Seq Scan on dist2
+         Filter: (a = 0)
+ Optimizer: Postgres query optimizer
+(4 rows)
+
+insert into dist1 select a from dist2 where a=0;
+INFO:  (slice 0) Dispatch command to ALL contents: 0 1 2
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to ALL contents: 0 1 2
+-- Since the predicates on the segment id takes priority over
+-- those on the distribution key, the query is dispatched to
+-- both segment 0 and 1.
+explain (costs off) insert into dist1 select * from dist1 where (gp_segment_id=0 or gp_segment_id=1) and id=1;
+                                 QUERY PLAN                                  
+-----------------------------------------------------------------------------
+ Insert on dist1
+   ->  Seq Scan on dist1 dist1_1
+         Filter: ((id = 1) AND ((gp_segment_id = 0) OR (gp_segment_id = 1)))
+ Optimizer: Postgres query optimizer
+(4 rows)
+
+insert into dist1 select * from dist1 where (gp_segment_id=0 or gp_segment_id=1) and id=1;
+INFO:  (slice 0) Dispatch command to ALL contents: 0 1 2
+INFO:  Distributed transaction command 'Distributed Commit (one-phase)' to ALL contents: 0 1 2
 -- cleanup
 set test_print_direct_dispatch_info=off;
+drop table if exists dist1, dist2, rand1, rand2;
 begin;
 drop table if exists direct_test;
 drop table if exists direct_test_two_column;

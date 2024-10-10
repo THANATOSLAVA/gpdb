@@ -4481,7 +4481,8 @@ CTranslatorDXLToPlStmt::TranslateDXLDml(
 	plan->nMotionNodes = child_plan->nMotionNodes;
 	plan->plan_node_id = m_dxl_to_plstmt_context->GetNextPlanId();
 
-	if (CMD_INSERT == m_cmd_type && 0 == plan->nMotionNodes)
+	if ((CMD_INSERT == m_cmd_type || CMD_DELETE == m_cmd_type) &&
+		0 == plan->nMotionNodes)
 	{
 		List *direct_dispatch_segids = TranslateDXLDirectDispatchInfo(
 			phy_dml_dxlop->GetDXLDirectDispatchInfo());

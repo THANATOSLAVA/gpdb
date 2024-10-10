@@ -324,8 +324,8 @@ explain (costs off) select gp_segment_id, * from bar_randDistr where col1 in (1,
 explain (costs off) select gp_segment_id, * from bar_randDistr where col1 in (1,5) and gp_segment_id in (0,1);
 
 -- Case5: Scenarios with special conditions
-create function afunc() returns integer as $$ begin return 42; end; $$ language plpgsql;
-create function immutable_func() returns integer as $$ begin return 42; end; $$ language plpgsql immutable;
+create function afunc() returns integer as $$ begin return 2; end; $$ language plpgsql;
+create function immutable_func() returns integer as $$ begin return 2; end; $$ language plpgsql immutable;
 
 explain (costs off) select * from bar_randDistr where col1 = 1;
 explain (costs off) select * from bar_randDistr where gp_segment_id % 2 = 0;
@@ -451,8 +451,110 @@ explain(costs off) insert into tt1 select * from tt2 where a is NULL;
 insert into tt1 select * from tt2 where a is NULL;
 select * from tt1;
 
+drop table if exists rand1, rand2;
+create table rand1(col1 int, col2 int) distributed randomly;
+create table rand2 (col1 int, col2 int) distributed randomly;
+
+-------------------------
+-- DML direct dispatch --
+-------------------------
+
+-- Tests `DELETE` direct dispatch if the table is randomly distributed and the
+-- filter has condition on gp_segment_id
+
+-- Predicates on gp_segment_id
+delete from rand1 where gp_segment_id=2;
+delete from rand1 where gp_segment_id IN (0, 1);
+delete from rand1 where gp_segment_id=0 or gp_segment_id=1;
+
+-- Predicates on gp_segment_id and column
+delete from rand1 where gp_segment_id=2 and col1=1;
+delete from rand1 where gp_segment_id=2 or col1=1;
+
+-- Predicates containing functions
+-- Immutable functions are evaluated during optimization so predicates containing
+-- immutable functions may qualify for direct dispatch (see explain plans)
+explain (costs off) delete from rand1 where gp_segment_id=afunc();
+delete from rand1 where gp_segment_id=afunc();
+explain (costs off) delete from rand1 where gp_segment_id=immutable_func();
+delete from rand1 where gp_segment_id=immutable_func();
+
+-- Direct dispatch is currently not supported in `UPDATE` in ORCA
+update rand1 set col1=1 where gp_segment_id=0;
+
+-- Tests `DELETE` direct dispatch if the table is hash distributed and the
+-- filter has condition on gp_segment_id
+
+create table dist1(id int);
+insert into dist1 select * from generate_series(1, 6);
+
+create table dist2(a int, b int);
+insert into dist2 select i,i from generate_series(1, 10)i;
+
+-- Predicates on gp_segment_id
+delete from dist1 where gp_segment_id=2;
+delete from dist1 where gp_segment_id in (0, 1);
+delete from dist1 where gp_segment_id=0 or gp_segment_id=1;
+
+-- Predicates on gp_segment_id and column
+delete from dist1 where gp_segment_id=2 and id=15;
+delete from dist1 where gp_segment_id=2 or id=15;
+
+-- Direct dispatch is currently not supported in `UPDATE` in ORCA
+update dist1 set id=1 where gp_segment_id=0;
+
+-- Tests `INSERT` direct dispatch
+--
+-- In ORCA we formed the premise that insertion into a randomly
+-- distributed table enforces a redistribution motion to shuffle
+-- the data, so that data is more scattered across the segments.
+-- This is not a necessity because "random" doesn't enforce any
+-- distribution policy. However, this is generally a good practice
+-- because it avoids data skew and improves query performance. Note,
+-- this practice isn't adopted by Postgres based planner.
+-- A redistribution motion disables direct dispatch. Therefore, we
+-- should never observe direct dispatch in `INSERT` into a randomly
+-- distributed table.
+explain (costs off) insert into rand2 select * from rand1 where gp_segment_id=0;
+insert into rand2 select * from rand1 where gp_segment_id=0;
+
+explain (costs off) insert into rand1 select * from dist2 where gp_segment_id=0;
+insert into rand1 select * from dist2 where gp_segment_id=0;
+
+explain (costs off) insert into rand1 select * from dist2 where a=0;
+insert into rand1 select * from dist2 where a=0;
+
+-- Similarly, inserting into a distributed table when the source
+-- data follows a different distribution policy will trigger a
+-- redistribution motion before the insertion. As a result, direct
+-- dispatch is not applicable.
+-- Delete data from rand1's 0th segment so that GPDB handles the
+-- query consistently via a one-phase commits.
+delete from rand1 where gp_segment_id=0;
+explain (costs off) insert into dist2 select * from rand1 where gp_segment_id=0;
+insert into dist2 select * from rand1 where gp_segment_id=0;
+
+-- `INSERT` into a hash-distributed table qualifies for direct
+-- dispatch if the source table is also distributed, and the
+-- equality predicate is on the segment id or distribution key.
+-- In the latter case, the source and destination distribution
+-- key must have the same data type.
+explain (costs off) insert into dist2 select * from dist1 where gp_segment_id=0;
+insert into dist2 select * from dist1 where gp_segment_id=0;
+
+explain (costs off) insert into dist1 select a from dist2 where a=0;
+insert into dist1 select a from dist2 where a=0;
+
+-- Since the predicates on the segment id takes priority over
+-- those on the distribution key, the query is dispatched to
+-- both segment 0 and 1.
+explain (costs off) insert into dist1 select * from dist1 where (gp_segment_id=0 or gp_segment_id=1) and id=1;
+insert into dist1 select * from dist1 where (gp_segment_id=0 or gp_segment_id=1) and id=1;
+
 -- cleanup
 set test_print_direct_dispatch_info=off;
+
+drop table if exists dist1, dist2, rand1, rand2;
 
 begin;
 drop table if exists direct_test;

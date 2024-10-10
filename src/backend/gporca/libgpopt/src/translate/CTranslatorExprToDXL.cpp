@@ -5990,7 +5990,7 @@ CTranslatorExprToDXL::GetDXLDirectDispatchInfo(CExpression *pexprDML)
 
 	const CColRef *pcrDistrCol = (*popDML->PdrgpcrSource())[ulPos];
 	CConstraint *pcnstrDistrCol = pcnstr->Pcnstr(m_mp, pcrDistrCol);
-	// Avoid direct dispatch if constraint on pcrDistrCol is'nt a constant value
+	// Avoid direct dispatch if constraint on pcrDistrCol isn't a constant value
 	if (!CPredicateUtils::FConstColumn(pcnstrDistrCol, pcrDistrCol))
 	{
 		CRefCount::SafeRelease(pcnstrDistrCol);
