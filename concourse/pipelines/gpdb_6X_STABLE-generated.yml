@@ -343,21 +343,21 @@ resource_types:
 - name: terraform
   type: registry-image
   source:
-    repository: ljfranklin/terraform-resource
+    repository: gcr.io/data-gpdb-public-images/terraform-resource
     tag: 0.11.14
 - name: gcs
   type: registry-image
   source:
-    repository: frodenas/gcs-resource
+    repository: gcr.io/data-gpdb-public-images/gcs-resource
 - name: pivnet
   type: registry-image
   source:
-    repository: pivotalcf/pivnet-resource
+    repository: gcr.io/data-gpdb-public-images/pivnet-resource
     tag: latest-final
 - name: git
   source:
-    repository: concourse/git-resource
-    tag: 1.16
+    repository: gcr.io/data-gpdb-public-images/git-resource
+    tag: latest
   type: docker-image
 ## ======================================================================
 ##  _ __ ___  ___  ___  _   _ _ __ ___ ___  ___
@@ -405,7 +405,7 @@ resources:
 - name: alpine-docker
   type: registry-image
   source:
-    repository: alpine
+    repository: gcr.io/data-gpdb-public-images/alpine
     tag: latest
 
 - name: icw_planner_rocky8_dump
