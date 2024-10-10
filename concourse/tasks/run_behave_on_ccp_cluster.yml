@@ -96,4 +96,10 @@ run:
         source /home/gpadmin/gpdb_src/concourse/scripts/common.bash
         $CUSTOM_ENV bash /home/gpadmin/gpdb_src/concourse/scripts/run_behave_test.sh \"$BEHAVE_FLAGS\"
     "
+    
+    # cleanup the nodes
+    while read -r host; do
+        ssh -n "$host" "rm -rf /data/gpdata/coordinator/* /data/gpdata/primary/* /data/gpdata/mirror/*"
+    done < cluster_env_files/hostfile_all
+
 

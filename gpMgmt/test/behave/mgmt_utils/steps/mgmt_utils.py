@@ -38,7 +38,7 @@ from gppylib.operations.detect_unreachable_hosts import get_unreachable_segment_
 from gppylib.operations.unix import ListRemoteFilesByPattern, CheckRemoteFile
 from test.behave_utils.gpfdist_utils.gpfdist_mgmt import Gpfdist
 from test.behave_utils.utils import *
-from test.behave_utils.cluster_setup import TestCluster, reset_hosts
+from test.behave_utils.cluster_setup import TestCluster, reset_hosts, GpDeleteSystem
 from test.behave_utils.cluster_expand import Gpexpand
 from test.behave_utils.gpexpand_dml import TestDML
 from gppylib.commands.base import Command, REMOTE
@@ -4721,3 +4721,89 @@ def impl(context, segment, contentids):
                                    pipes.quote(os.environ.get("GPHOME")), pipes.quote(seg.getSegmentDataDirectory()))
                                ])
 
+@given('the user deletes the cluster')
+@when('the user deletes the cluster')
+@then('the user deletes the cluster')
+def impl(context):
+    try:
+        start_database_if_not_started(context)
+    except:
+        pass
+    cmd = GpDeleteSystem(master_data_dir)
+    cmd.run(validate=False)
+
+@given('user stores the gpAdminLogs in {dir} directory')
+@when('user stores the gpAdminLogs in {dir} directory')
+@then('user stores the gpAdminLogs in {dir} directory')
+def impl(context, dir):
+    logfile_path = os.path.join(dir, context.feature.tags[0])
+    cmd_str = 'mkdir -p %s' % (logfile_path)
+    cmd = Command(name='Running command: %s' % cmd_str, cmdStr=cmd_str)
+    cmd.run(validateAfter=True)
+    cmd_str = 'cp -r %s %s' % (_get_gpAdminLogs_directory(), logfile_path)
+    cmd = Command(name='Running command: %s' % cmd_str, cmdStr=cmd_str)
+    cmd.run(validateAfter=True)
+
+@given('user stores the segment logs in {dir} directory')
+@when('user stores the segment logs in {dir} directory')
+@then('user stores the segment logs in {dir} directory')
+def impl(context, dir):
+    try:
+        with closing(dbconn.connect(dbconn.DbURL(dbname='template1'), unsetSearchPath=False)) as conn:
+            curs = dbconn.execSQL(conn,
+                                "SELECT hostname, datadir, role, content FROM gp_segment_configuration;")
+            result = curs.fetchall()
+            segment_info = [(result[s][0], result[s][1], result[s][2], result[s][3]) for s in range(len(result))]
+    except Exception as e:
+        print("Not able to connect to database, segment logs can not be saved")
+        return
+
+    cmd = "gpstop -a"
+    run_command(context, cmd)
+    if context.ret_code != 0:
+        print("Failed to stop the database, segment logs can not be saved")
+        return
+
+    logfile_path = os.path.join(dir, context.feature.tags[0])
+    cmd_str = 'mkdir -p %s' % (logfile_path)
+    cmd = Command(name='Running command: %s' % cmd_str, cmdStr=cmd_str)
+    cmd.run(validateAfter=False)
+    if cmd.get_return_code()!=0:
+        print("Failed to create log dir, segment logs can not be saved")
+        return
+
+
+    for info in segment_info:
+        error_found = False
+        host, datadir, role, content = info
+        if role=='m':
+            compressed_dir = "mirror_{}".format(content)
+        else:
+            compressed_dir = "primary_{}".format(content)
+        cmd_str = 'tar -cf ~/%s %s' % (compressed_dir, datadir)
+        cmd = Command(name='Running remote command: %s' % cmd_str, cmdStr=cmd_str, remoteHost=host, ctxt=REMOTE)
+        cmd.run(validateAfter=False)
+        if cmd.get_return_code() != 0:
+            error_found = True
+        cmd = Command(name="Copy tar to coordinator",
+                      cmdStr='rsync %s:~/%s %s' % (host, compressed_dir, logfile_path ))
+        cmd.run(validateAfter=False)
+        if cmd.get_return_code() != 0:
+            error_found = True
+
+        if error_found:
+            print("Could not save log of segment {}_{} on host {} due to some error".format(role,content, host))
+
+    # restart the cluster
+    cmd = "gpstart -a"
+    run_command(context, cmd)
+
+@given('the segment directories are cleaned up on all hosts')
+@when('the segment directories are cleaned up on all hosts')
+@then('the segment directories are cleaned up on all hosts')
+def impl(context):
+    hosts = {"cdw", "sdw1", "sdw2", "sdw3"}
+    for host in hosts:
+        cmd_str = 'rm -rf /data/gpdata/coordinator/* /data/gpdata/primary/* /data/gpdata/mirror/*'
+        cmd = Command(name='Running remote command: %s' % cmd_str, cmdStr=cmd_str, remoteHost=host, ctxt=REMOTE)
+        cmd.run(validateAfter=False)

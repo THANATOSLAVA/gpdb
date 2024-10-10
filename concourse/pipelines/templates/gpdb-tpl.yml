@@ -1,53 +1,61 @@
 {% set CLI_BEHAVE_TESTS = [
-                      {'name': 'gpmovemirrors',
-                       'use_concourse_cluster': true,
-                       'additional_ccp_vars': 'number_of_nodes: 4'},
-                      {'name': 'gppkg',
-                       'use_concourse_cluster': true},
-                      {'name': 'analyzedb',
-                       'use_concourse_cluster': false},
-                      {'name': 'gpreload',
-                       'use_concourse_cluster': false},
-                      {'name': 'gpinitsystem',
-                       'use_concourse_cluster': false},
-                      {'name': 'gpstate',
-                       'use_concourse_cluster': true},
                       {'name': 'replication_slots',
                        'use_concourse_cluster': false},
-                      {'name': 'gpactivatestandby',
-                       'use_concourse_cluster': true},
-                      {'name': 'gpinitstandby',
-                       'use_concourse_cluster': false},
-                      {'name': 'gp_bash_functions.sh',
-                       'use_concourse_cluster': false},
-                      {'name': 'gpcheckcat',
-                       'use_concourse_cluster': true},
-                      { 'name': 'gpcheckperf',
-                       'use_concourse_cluster': true,
-                       'sudo_access_on_hosts': true},
-                      {'name': 'gprecoverseg',
-                       'use_concourse_cluster': true,
-                       'additional_ccp_vars': 'number_of_nodes: 3',
-                       'sudo_access_on_hosts': true },
-                      {'name': 'gprecoverseg_newhost',
-                       'use_concourse_cluster': true,
-                       'additional_ccp_vars': 'number_of_nodes: 7',
-                       'reserve_spare_hosts': true,
-                       'sudo_access_on_hosts': true},
-                      {'name': 'gpaddmirrors',
-                       'use_concourse_cluster': true,
-                       'additional_ccp_vars': 'number_of_nodes: 4'},
-                      {'name': 'gpconfig',
-                       'use_concourse_cluster': true,
-                       'env': 'LC_CTYPE: en_US.UTF-8'},
-                      {'name': 'gpssh-exkeys',
-                       'use_concourse_cluster': true,
-                       'additional_ccp_vars': 'number_of_nodes: 4'},
-                      {'name': 'gpstart',
-                       'use_concourse_cluster': true},
-                      {'name': 'gpstop',
-                       'use_concourse_cluster': true},
+                      { 'name': 'analyzedb',
+                        'use_concourse_cluster': false },
+                      { 'name': 'gpreload',
+                        'use_concourse_cluster': false },
+                      { 'name': 'gpinitsystem',
+                        'use_concourse_cluster': false },
+                      { 'name': 'gpcheckcat',
+                        'use_concourse_cluster': false },
+                      { 'name': 'gp_bash_functions.sh',
+                        'use_concourse_cluster': false },
+                      { 'name': 'gpinitstandby',
+                        'use_concourse_cluster': false },
+                      { 'name': 'gprecoverseg',
+                        'use_concourse_cluster': true,
+                        'additional_ccp_vars': 'number_of_nodes: 3',
+                        'sudo_access_on_hosts': true },
+                      { 'name': 'gprecoverseg_newhost',
+                        'use_concourse_cluster': true,
+                        'additional_ccp_vars': 'number_of_nodes: 7',
+                        'reserve_spare_hosts': true,
+                        'sudo_access_on_hosts': true,
+                        'set_max_connections': true },
                     ] %}
+
+{% set CLI_TESTS_GROUP1 = [
+                      { 'name': 'gpssh-exkeys',
+                        'use_concourse_cluster': true,
+                        'additional_ccp_vars': 'number_of_nodes: 4' },
+                      { 'name': 'gpmovemirrors',
+                        'use_concourse_cluster': true,
+                        'additional_ccp_vars': 'number_of_nodes: 4',
+                        'sudo_access_on_hosts': true },
+                      { 'name': 'gpaddmirrors',
+                        'use_concourse_cluster': true,
+                        'additional_ccp_vars': 'number_of_nodes: 4' },
+                    ] %}
+
+{% set CLI_TESTS_GROUP2 = [
+                      { 'name': 'gpstate',
+                        'use_concourse_cluster': true },
+                      { 'name': 'gpstart',
+                        'use_concourse_cluster': true },
+                      { 'name': 'gpstop',
+                        'use_concourse_cluster': true },
+                      { 'name': 'gpconfig',
+                        'use_concourse_cluster': true,
+                        'env': 'LC_CTYPE: en_US.utf8' },
+                      { 'name': 'gpcheckperf',
+                        'use_concourse_cluster': true,
+                        'sudo_access_on_hosts': true },
+                      { 'name': 'gpactivatestandby',
+                        'use_concourse_cluster': true,
+                        'set_max_connections': true },
+                    ] %}
+
 
 ## ======================================================================
 ##                   _
@@ -258,6 +266,8 @@ groups:
 {% for test in CLI_BEHAVE_TESTS %}
   - [[ test.name ]]_[[ os_type ]]
 {% endfor %}
+  - gpmovemirrors_gpaddmirrors_gpssh-exkeys_[[ os_type ]]
+  - gpstart_gpstop_gpstate_gpinitstandby_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
   - check_[[ os_type ]]
   - resource_group_[[ os_type ]]
   - gate_cli_end
@@ -357,6 +367,8 @@ groups:
   {% for test in CLI_BEHAVE_TESTS %}
   - [[ test.name ]]_[[ os_type ]]
   {% endfor %}
+  - gpmovemirrors_gpaddmirrors_gpssh-exkeys_[[ os_type ]]
+  - gpstart_gpstop_gpstate_gpinitstandby_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
   - check_[[ os_type ]]
   - resource_group_[[ os_type ]]
   - gate_cli_end
@@ -1948,6 +1960,162 @@ jobs:
               BEHAVE_FLAGS: --tags=[[ test.name ]] --tags=~concourse_cluster,demo_cluster
               [[ test.env ]]
 {% endfor %}
+
+- name: gpmovemirrors_gpaddmirrors_gpssh-exkeys_[[ os_type ]]
+  plan:
+    - in_parallel:
+        steps:
+        - get: gpdb_src
+          tags: [broadcom-internal]
+          trigger: true
+          params:
+            submodules:
+              - gpMgmt/bin/pythonSrc/ext
+          passed: [gate_cli_start]
+        - get: gpdb6-[[ os_type ]]-test
+    - in_parallel:
+        steps:
+        - do:
+          - get: gpdb_binary
+            resource: bin_gpdb
+            passed: [gate_cli_start]
+          - get: ccp_src
+            tags: [broadcom-internal]
+            params: { depth: 10 }
+          - get: ccp-image
+          - get: terraform.d
+            attempts: 10
+            params:
+              unpack: true
+          - put: terraform
+            timeout: 24h
+            params:
+              <<: *ccp_default_params
+              vars:
+                <<: *ccp_default_vars
+                instance_type: n1-standard-2
+                number_of_nodes: 4
+          - task: gen_cluster
+            timeout: 24h
+            file: ccp_src/ci/tasks/gen_cluster.yml
+            params:
+              <<: *ccp_gen_cluster_default_params
+          {% for test in CLI_TESTS_GROUP1 %}
+          - task: gpinitsystem
+            timeout: 24h
+            file: ccp_src/ci/tasks/gpinitsystem.yml
+            params:
+              PLATFORM: [[ os_type ]]
+          - task: [[ test.name ]]_concourse_cluster_tests
+            timeout: 24h
+            file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
+            image: ccp-image
+            params:
+              {% if test.sudo_access_on_hosts %}
+              SUDO_ACCESS_ON_HOSTS: 1
+              SUDO_CDW_USERNAME: [[ os_username ]]
+              {% endif %}
+              BEHAVE_FLAGS: --tags=[[ test.name ]] --tags=concourse_cluster
+              [[ test.env ]]
+          {% endfor %}
+          on_success:
+            <<: *ccp_destroy
+          ensure:
+            <<: *set_failed
+        - do:
+          - get: bin_gpdb
+            passed: [gate_cli_start]
+            trigger: [[ test_trigger ]]
+          - in_parallel:
+              steps:
+              {% for test in CLI_TESTS_GROUP1 %}
+              - do:
+                - task: [[ test.name ]]_demo_cluster_tests
+                  timeout: 24h
+                  file: gpdb_src/concourse/tasks/behave_gpdb.yml
+                  image: gpdb6-[[ os_type ]]-test
+                  params:
+                    BEHAVE_FLAGS: --tags=[[ test.name ]] --tags=~concourse_cluster,demo_cluster
+                    [[ test.env ]]
+              {% endfor %}
+
+- name: gpstart_gpstop_gpstate_gpinitstandby_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
+  plan:
+    - in_parallel:
+        steps:
+        - get: gpdb_src
+          tags: [broadcom-internal]
+          trigger: true
+          params:
+            submodules:
+              - gpMgmt/bin/pythonSrc/ext
+          passed: [gate_cli_start]
+        - get: gpdb6-[[ os_type ]]-test
+    - in_parallel:
+        steps:
+        - do:
+          - get: gpdb_binary
+            resource: bin_gpdb
+            passed: [gate_cli_start]
+          - get: ccp_src
+            tags: [broadcom-internal]
+            params: { depth: 10 }
+          - get: ccp-image
+          - get: terraform.d
+            attempts: 10
+            params:
+              unpack: true
+          - put: terraform
+            timeout: 24h
+            params:
+              <<: *ccp_default_params
+              vars:
+                <<: *ccp_default_vars
+                instance_type: n1-standard-2
+                number_of_nodes: 2
+          - task: gen_cluster
+            timeout: 24h
+            file: ccp_src/ci/tasks/gen_cluster.yml
+            params:
+              <<: *ccp_gen_cluster_default_params
+          {% for test in CLI_TESTS_GROUP2 %}
+          - task: gpinitsystem
+            timeout: 24h
+            file: ccp_src/ci/tasks/gpinitsystem.yml
+            params:
+              PLATFORM: [[ os_type ]]
+          - task: [[ test.name ]]_concourse_cluster_tests
+            timeout: 24h
+            file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
+            image: ccp-image
+            params:
+              {% if test.sudo_access_on_hosts %}
+              SUDO_ACCESS_ON_HOSTS: 1
+              SUDO_CDW_USERNAME: [[ os_username ]]
+              {% endif %}
+              BEHAVE_FLAGS: --tags=[[ test.name ]] --tags=concourse_cluster
+              [[ test.env ]]
+          {% endfor %}
+          on_success:
+            <<: *ccp_destroy
+          ensure:
+            <<: *set_failed
+        - do:
+          - get: bin_gpdb
+            passed: [gate_cli_start]
+            trigger: [[ test_trigger ]]
+          - in_parallel:
+              steps:
+              {% for test in CLI_TESTS_GROUP2 %}
+              - do:
+                - task: [[ test.name ]]_demo_cluster_tests
+                  timeout: 24h
+                  file: gpdb_src/concourse/tasks/behave_gpdb.yml
+                  image: gpdb6-[[ os_type ]]-test
+                  params:
+                    BEHAVE_FLAGS: --tags=[[ test.name ]] --tags=~concourse_cluster,demo_cluster
+                    [[ test.env ]]
+              {% endfor %}
 
 - name: cli_cross_subnet_[[ os_type ]]
   plan:

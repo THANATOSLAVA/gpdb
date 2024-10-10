@@ -94,6 +94,13 @@ def after_feature(context, feature):
             Then the user runs "gpstop -ar"
             And gpstop should return a return code of 0
             ''')
+    if 'cross_subnet' not in feature.tags:
+        context.execute_steps(u'''
+                 Then user stores the gpAdminLogs in /tmp/ directory
+                 And user stores the segment logs in /tmp/ directory
+                 And the user deletes the cluster
+                 And the segment directories are cleaned up on all hosts
+                ''')
 
 def before_scenario(context, scenario):
     if "skip" in scenario.effective_tags:
