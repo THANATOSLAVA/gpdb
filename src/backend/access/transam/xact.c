@@ -6310,26 +6310,24 @@ xact_redo_commit_compact(xl_xact_commit_compact *xlrec,
 }
 
 /*
- * Be careful with the order of execution, as with xact_redo_commit().
- * The two functions are similar but differ in key places.
- *
- * Note also that an abort can be for a subtransaction and its children,
- * not just for a top level abort. That means we have to consider
- * topxid != xid, whereas in commit we would find topxid == xid always
- * because subtransaction commit is never WAL logged.
+ * If the xid is valid, call xact_redo_commit with the same args. The xid can
+ * be invalid if the distributed transaction was read-only for the Query
+ * Dispatcher (e.g. a DML operation like INSERT which only writes data on the
+ * Query Executors). Regardless, we end with recording the gxid into
+ * shmCommittedGxidArray which will later be removed by replaying the
+ * corresponding distributed forget record or resolved during promotion during
+ * dtx recovery.
  */
 static void
-xact_redo_distributed_commit(xl_xact_commit *xlrec, TransactionId xid)
+xact_redo_distributed_commit(xl_xact_commit *xlrec, TransactionId xid, XLogRecPtr lsn)
 {
 	TransactionId *sub_xids;
 	SharedInvalidationMessage *msgs;
 	DbDirNode *deldbs;
 	TMGXACT_LOG *gxact_log;
 
-	TransactionId max_xid;
 	DistributedTransactionTimeStamp	distribTimeStamp;
 	DistributedTransactionId 		distribXid;
-	int			i;
 
 	sub_xids = (TransactionId *) &xlrec->xnodes[xlrec->nrels];
 	msgs = (SharedInvalidationMessage *) &sub_xids[xlrec->nsubxacts];
@@ -6345,61 +6343,12 @@ xact_redo_distributed_commit(xl_xact_commit *xlrec, TransactionId xid)
 			&distribXid);
 
 	if (gxact_log->gxid != distribXid)
-		elog(ERROR, 
-		     "Distributed xid %u does not match %u in distributed commit redo record",
-		     gxact_log->gxid, distribXid);
+		elog(ERROR,
+			 "Distributed xid %u does not match %u in distributed commit redo record",
+			 gxact_log->gxid, distribXid);
 
 	if (TransactionIdIsValid(xid))
-	{
-		/*
-		 * Mark the distributed transaction committed before we
-		 * update the CLOG in xact_redo_commit.
-		 */
-		/*
-		 * Make room in the DistributedLog, if necessary.
-		 */
-		if (TransactionIdFollowsOrEquals(xid,
-										 ShmemVariableCache->nextXid))
-		{
-			ShmemVariableCache->nextXid = xid;
-			TransactionIdAdvance(ShmemVariableCache->nextXid);
-		}
-
-		/*
-		 * Now update the CLOG and do local commit actions.
-		 *
-		 * NOTE: The following logic is a copy of xact_redo_commit, with the
-		 * only addition being redo of DistributeLog updates to subtransaction
-		 * log.
-		 */
-
-		/* Mark the transaction committed in pg_clog */
-		/* Add the committed subtransactions to the DistributedLog, too. */
-		DistributedLog_SetCommittedTree(xid, xlrec->nsubxacts, sub_xids,
-										distribTimeStamp,
-										gxact_log->gxid,
-										/* isRedo */ true);
-
-		TransactionIdCommitTree(xid, xlrec->nsubxacts, sub_xids);
-
-		/* Make sure nextXid is beyond any XID mentioned in the record */
-		max_xid = xid;
-		for (i = 0; i < xlrec->nsubxacts; i++)
-		{
-			if (TransactionIdPrecedes(max_xid, sub_xids[i]))
-				max_xid = sub_xids[i];
-		}
-		if (TransactionIdFollowsOrEquals(max_xid,
-										 ShmemVariableCache->nextXid))
-		{
-			ShmemVariableCache->nextXid = max_xid;
-			TransactionIdAdvance(ShmemVariableCache->nextXid);
-		}
-
-		DropRelationFiles(xlrec->xnodes, xlrec->nrels, true);
-		DropDatabaseDirectories(deldbs, xlrec->ndeldbs, true);
-		DoTablespaceDeletionForRedoXlog(xlrec->tablespace_oid_to_delete_on_commit);
-	}
+		xact_redo_commit(xlrec, xid, lsn, distribXid, distribTimeStamp);
 
 	/*
 	 * If asked by the primary (because someone is waiting for a synchronous
@@ -6409,9 +6358,6 @@ xact_redo_distributed_commit(xl_xact_commit *xlrec, TransactionId xid)
 	if (XactCompletionApplyFeedback(xlrec->xinfo))
 		XLogRequestWalReceiverReply();
 
-	/*
-	 * End copy of xact_redo_commit logic.
-	 */
 	redoDistributedCommitRecord(gxact_log);
 }
 
@@ -6541,7 +6487,7 @@ xact_redo(XLogRecPtr beginLoc __attribute__((unused)), XLogRecPtr lsn __attribut
 	{
 		xl_xact_commit *xlrec = (xl_xact_commit *) XLogRecGetData(record);
 
-		xact_redo_distributed_commit(xlrec, record->xl_xid);
+		xact_redo_distributed_commit(xlrec, record->xl_xid, lsn);
 	}
 	else if (info == XLOG_XACT_DISTRIBUTED_FORGET)
 	{
