@@ -2,8 +2,8 @@ platform: linux
 image_resource:
   type: registry-image
   source:
-    repository: gcr.io/data-orca/clang-toolchain
-    tag: 0.2
+    repository: gcr.io/data-gpdb-public-images/clang-toolchain
+    tag: v0.2
 
 inputs:
   - name: gpdb_src
