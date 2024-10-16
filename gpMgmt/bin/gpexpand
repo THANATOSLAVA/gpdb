@@ -2566,7 +2566,6 @@ def sig_handler(sig, arg):
         _gp_expand.shutdown()
 
     signal.signal(signal.SIGTERM, signal.SIG_DFL)
-    signal.signal(signal.SIGHUP, signal.SIG_DFL)
 
     # raise sig
     os.kill(os.getpid(), sig)
@@ -2580,9 +2579,11 @@ def main(options, args, parser):
 
     remove_pid = True
     try:
-        # setup signal handlers so we can clean up correctly
+        # setup signal handler so we can clean up correctly on TERM
         signal.signal(signal.SIGTERM, sig_handler)
-        signal.signal(signal.SIGHUP, sig_handler)
+        # gpexpand typically entails long running operations. We don't want
+        # shell death to automatically correspond to gpexpand being shut down.
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
 
         logger = get_default_logger()
         setup_tool_logging(EXECNAME, getLocalHostname(), getUserName())
