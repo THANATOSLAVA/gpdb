@@ -133,6 +133,8 @@ test: index_constraint_naming index_constraint_naming_partition index_constraint
 # hold locks.
 test: partition_locking
 test: vacuum_gp
+# The following test injects faults, so cannot be run in parallel.
+test: vacuum_update_datfrozenxid
 
 test: sreh
 

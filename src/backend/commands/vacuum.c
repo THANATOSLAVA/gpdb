@@ -425,7 +425,27 @@ vacuum(VacuumStmt *vacstmt, Oid relid, bool do_toast,
 		StartTransactionCommand();
 	}
 
-	if ((vacstmt->options & VACOPT_VACUUM) && !IsAutoVacuumWorkerProcess())
+	/*
+	 * Upstream: We only update the datfrozenxid once at the end of a
+	 * multi-relation VACUUM (VACUUM without arguments), or once at the end of a
+	 * singleton VACUUM carried out by a user backend.
+	 *
+	 * GPDB:
+	 *
+	 * (1) We dispatch multi-relation VACUUMs piecemeal. So, on the QEs, we
+	 * flow through vacuum() and not vacuum_rel(). So, that means we will end
+	 * up updating the datfrozenxid once here for each dispatch, on the QEs.
+	 * There is currently no way to avoid that. On the QD, the situation is the
+	 * same as upstream.
+	 *
+	 * (2) The situation is considerably worse for AO tables, as for even a
+	 * single AO table, we have multiple dispatches, depending on the phases and
+	 * the number of segment files involved in each phase. Thus, we make it so
+	 * that this gets called only once for an AO table singleton VACUUM (during
+	 * the cleanup phase).
+	 */
+	if ((vacstmt->options & VACOPT_VACUUM) && !IsAutoVacuumWorkerProcess() &&
+		(vacstmt->appendonly_phase == AOVAC_NONE || vacstmt->appendonly_phase == AOVAC_CLEANUP))
 	{
 		/*
 		 * Update pg_database.datfrozenxid, and truncate pg_clog if possible.
@@ -1966,6 +1986,8 @@ vac_update_datfrozenxid(void)
 	MultiXactId lastSaneMinMulti;
 	bool		bogus = false;
 	bool		dirty = false;
+
+	SIMPLE_FAULT_INJECTOR("vac_update_datfrozenxid");
 
 	/*
 	 * Initialize the "min" calculation with GetOldestXmin, which is a
