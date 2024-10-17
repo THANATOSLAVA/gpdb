@@ -22,12 +22,12 @@ SELECT application_name, state FROM pg_stat_replication;
 -- Switch to a new WAL segment file.  Two pg_switch_xlog() invocations
 -- with a command that generates WAL in between the invocations are
 -- suffice to generate new WAL file.
-CREATE TEMP TABLE xlogfile(fname text) DISTRIBUTED BY (fname);
-INSERT INTO xlogfile SELECT pg_xlogfile_name(pg_switch_xlog());
+-1U: CREATE TEMP TABLE xlogfile(fname text) DISTRIBUTED BY (fname);
+-1U: INSERT INTO xlogfile SELECT pg_xlogfile_name(pg_switch_xlog());
 CREATE TABLE master_xlog_dummy();
 -- This should return false, indicating current WAL segment is
 -- different than what was previously recorded xlogfile table.
-SELECT fname = pg_xlogfile_name(pg_switch_xlog()) FROM xlogfile;
+-1U: SELECT fname = pg_xlogfile_name(pg_switch_xlog()) FROM xlogfile;
 
 -- Checkpoint should retain WAL that is still needed by basebackup.
 CHECKPOINT;
