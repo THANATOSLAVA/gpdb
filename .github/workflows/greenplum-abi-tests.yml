@@ -99,6 +99,8 @@ jobs:
           yum install -y abi-dumper
 
       - name: Build Greenplum
+        env: 
+          GIT_SERVICE_ACCOUNT_PAT: ${{secrets.GIT_SERVICE_ACCOUNT_PAT}}
         run: |
           ## TODO: Since abi-dumper requires debug info and it's hard to inject CFLAGS via the script for
           ## releasing Greenplum, we have to manually configure it here. Probably we can improve it in future.
@@ -112,6 +114,9 @@ jobs:
                       --with-libraries="" --disable-rpath \
                       --prefix=/usr/local/greenplum-db-devel \
                       --mandir=/usr/local/greenplum-db-devel/man
+          git config --global \
+            url."https://oauth2:${GIT_SERVICE_ACCOUNT_PAT}@github.gwd.broadcom.net/TNZ".insteadOf \
+            "https://github.gwd.broadcom.net/TNZ"
           make -j`nproc` && make install
 
       - name: Dump ABI
