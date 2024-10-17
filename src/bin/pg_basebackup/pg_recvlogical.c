@@ -894,7 +894,7 @@ main(int argc, char **argv)
 					progname, replication_slot);
 
 		if (!CreateReplicationSlot(conn, replication_slot, plugin,
-								   &startpos, false))
+								   &startpos, /* reserve_wal= */ false, false))
 			disconnect_and_exit(1);
 	}
 

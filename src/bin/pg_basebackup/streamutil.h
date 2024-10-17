@@ -19,7 +19,7 @@ extern PGconn *GetConnection(void);
 /* Replication commands */
 extern bool CreateReplicationSlot(PGconn *conn, const char *slot_name,
 								  const char *plugin, XLogRecPtr *startpos,
-								  bool is_physical);
+								  bool reserve_wal, bool is_physical);
 extern bool DropReplicationSlot(PGconn *conn, const char *slot_name);
 extern bool RunIdentifySystem(PGconn *conn, char **sysid,
 							  TimeLineID *starttli,

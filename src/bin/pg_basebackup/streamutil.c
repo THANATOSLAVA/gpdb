@@ -360,7 +360,7 @@ replication_slot_already_exists_error(PGresult *result)
  */
 bool
 CreateReplicationSlot(PGconn *conn, const char *slot_name, const char *plugin,
-					  XLogRecPtr *startpos, bool is_physical)
+					  XLogRecPtr *startpos, bool reserve_wal, bool is_physical)
 {
 	PQExpBuffer query;
 	PGresult   *res;
@@ -373,8 +373,12 @@ CreateReplicationSlot(PGconn *conn, const char *slot_name, const char *plugin,
 
 	/* Build query */
 	if (is_physical)
+	{
 		appendPQExpBuffer(query, "CREATE_REPLICATION_SLOT \"%s\" PHYSICAL",
 						  slot_name);
+		if (reserve_wal)
+			appendPQExpBuffer(query, " RESERVE_WAL");
+	}
 	else
 		appendPQExpBuffer(query, "CREATE_REPLICATION_SLOT \"%s\" LOGICAL \"%s\"",
 						  slot_name, plugin);

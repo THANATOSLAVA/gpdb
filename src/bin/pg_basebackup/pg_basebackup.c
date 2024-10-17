@@ -1878,12 +1878,13 @@ BaseBackup(const char *argv0)
 
 	/*
 	 * Greenplum only: create replication slot.  This replication slot is used
-	 * for primary/mirror and master/standby WAL replication.
+	 * for primary/mirror and master/standby WAL replication. This mechanism is
+	 * a replacement for the --create-slot option available in higher versions
+	 * of PG. Like in higher versions of upstream, we also signal immediate WAL
+	 * reservation for the created slot.
 	 */
 	if (replication_slot)
-	{
-		CreateReplicationSlot(conn, replication_slot, NULL, NULL, true);
-	}
+		CreateReplicationSlot(conn, replication_slot, NULL, NULL, /* reserve_wal= */ true, true);
 
 	/*
 	 * Start the actual backup
