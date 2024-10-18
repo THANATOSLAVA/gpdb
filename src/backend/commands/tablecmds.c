@@ -9280,6 +9280,7 @@ ATAddForeignKeyConstraint(AlteredTableInfo *tab, Relation rel,
 	Oid			constrOid;
 	bool		old_check_ok;
 	ListCell   *old_pfeqop_item = list_head(fkconstraint->old_conpfeqop);
+	bool 		no_pk_specified = false;
 
 	/*
 	 * Grab an exclusive lock on the pk table, so that someone doesn't delete
@@ -9380,6 +9381,7 @@ ATAddForeignKeyConstraint(AlteredTableInfo *tab, Relation rel,
 	 */
 	if (fkconstraint->pk_attrs == NIL)
 	{
+		no_pk_specified = true;
 		numpks = transformFkeyGetPrimaryKey(pkrel, &indexOid,
 											&fkconstraint->pk_attrs,
 											pkattnum, pktypoid,
@@ -9669,6 +9671,19 @@ ATAddForeignKeyConstraint(AlteredTableInfo *tab, Relation rel,
 	 * Close pk table, but keep lock until we've committed.
 	 */
 	heap_close(pkrel, NoLock);
+
+	/*
+	 * GPDB: if user didn't supply the PK columns of the source table, we need
+	 * to remove the ones we populated, before we pass the same constraint
+	 * definition to QEs. Otherwise, the QEs will use transformFkeyCheckAttrs
+	 * to pick any unique key to use, which might be inconsistent with QD.
+	 */
+	if (no_pk_specified)
+	{
+		Assert(fkconstraint->pk_attrs);
+		pfree(fkconstraint->pk_attrs);
+		fkconstraint->pk_attrs = NIL;
+	}
 }
 
 /*
