@@ -196,6 +196,65 @@ cluster clstr_temp using clstr_temp_pkey;
 select * from clstr_temp;
 drop table clstr_temp;
 
+-- CLUSTER on mapped non-shared relations
+
+-- Reset the session auth as clustr_user doesn't own system tables.
+RESET SESSION AUTHORIZATION;
+
+-- Before we begin, establish with the following query that pg_class tuples are
+-- not ordered by oid on the coordinator or segment.
+WITH rows AS (
+    SELECT oid, ctid,
+           LAG(ctid) OVER (ORDER BY oid) AS prev_ctid
+    FROM pg_class
+)
+SELECT count(*) > 1 AS not_ordered
+FROM rows
+WHERE prev_ctid IS NOT NULL
+  AND prev_ctid >= ctid;
+
+WITH rows AS (
+    SELECT oid, ctid,
+           LAG(ctid) OVER (ORDER BY oid) AS prev_ctid
+    FROM gp_dist_random('pg_class') where gp_segment_id = 0
+)
+SELECT count(*) > 1 AS not_ordered
+FROM rows
+WHERE prev_ctid IS NOT NULL
+  AND prev_ctid >= ctid;
+
+CLUSTER pg_class USING pg_class_oid_index;
+
+-- Now re-check. Only one row will be out of order, which we will report.
+-- This one exception to the ordering would be the tuple for pg_class itself.
+-- See finish_heap_swap() for details.
+WITH rows AS (
+    SELECT oid, ctid,
+           LAG(ctid) OVER (ORDER BY oid) AS prev_ctid
+    FROM pg_class
+)
+SELECT count(*) = 1 AS only_one_out_of_order
+FROM rows
+WHERE prev_ctid IS NOT NULL
+  AND prev_ctid >= ctid;
+
+WITH rows AS (
+    SELECT oid, ctid,
+           LAG(ctid) OVER (ORDER BY oid) AS prev_ctid
+    FROM gp_dist_random('pg_class') where gp_segment_id = 0
+)
+SELECT count(*) = 1 AS only_one_out_of_order
+FROM rows
+WHERE prev_ctid IS NOT NULL
+  AND prev_ctid >= ctid;
+-- Confirm that the out of order one is pg_class and the last tuple.
+SELECT -1 AS gp_segment_id, relname = 'pg_class' FROM pg_class ORDER BY ctid DESC LIMIT 1;
+SELECT gp_segment_id, relname = 'pg_class' FROM gp_dist_random('pg_class')
+    WHERE gp_segment_id = 0 ORDER BY ctid DESC LIMIT 1;
+
+-- CLUSTER on shared relations is disallowed
+CLUSTER pg_database USING pg_database_oid_index;
+
 -- clean up
 \c -
 DROP TABLE clustertest;

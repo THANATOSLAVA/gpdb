@@ -198,8 +198,7 @@ cluster(ClusterStmt *stmt, bool isTopLevel)
 		{
 			CdbDispatchUtilityStatement((Node *) stmt,
 										DF_CANCEL_ON_ERROR|
-										DF_WITH_SNAPSHOT|
-										DF_NEED_TWO_PHASE,
+										DF_WITH_SNAPSHOT,
 										GetAssignedOidsForDispatch(),
 										NULL);
 		}
