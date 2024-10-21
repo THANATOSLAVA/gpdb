@@ -10,19 +10,19 @@
 #
 #    Pause all jobs in a specific Concourse pipeline.
 #
-#    -p, --pipeline
+#    -p
 #        Name of the pipeline, required
 #
-#    -t, --target
+#    -t
 #        Fly target, defaults to "dev"
 #
-#    -a, --action
+#    -a
 #        Action, can be either "pause" or "unpause", defaults to "pause"
 #
-#    -e, --exclude-file
+#    -e
 #        File of newline separated job names to exclude from the "action"
 #
-#    -h, --help
+#    -h
 #           Output this documentation.
 #
 # EXAMPLES
@@ -116,20 +116,16 @@ FLY_TARGET="dev"
 FLY_ACTION="pause"
 FLY_EXCLUDE_LIST=""
 
-OPTS=$(getopt -n pause-jobs -o p:t:a:e:h -l pipeline:,target:,action:,exclude-file:,help -- "$@")
-if [ $? != 0 ] ; then echo "Terminating..." >&2 ; exit 1 ; fi
-eval set -- "$OPTS"
+OPTS="p:t:a:e:h"
 
-while true; do
-    case "$1" in
-        -p|--pipeline) PIPELINE="$2"; shift 2 ;;
-        -t|--target) FLY_TARGET="$2"; shift 2 ;;
-        -a|--action) FLY_ACTION="$2"; shift 2 ;;
-        -e|--exclude-file) FLY_EXCLUDE_LIST="$2"; shift 2 ;;
-
-        -h|--help) usage ;;
-        --) shift; break ;;
-        *) echo "Error: $1"; exit 1;;
+while getopts ${OPTS} opt; do
+    case ${opt} in
+        p) PIPELINE="$OPTARG";;
+        t) FLY_TARGET="$OPTARG";;
+        a) FLY_ACTION="$OPTARG";;
+        e) FLY_EXCLUDE_LIST="$OPTARG";;
+        h) usage ;;
+        *) echo "Invalid option: $1"; exit 1;;
     esac
 done
 
