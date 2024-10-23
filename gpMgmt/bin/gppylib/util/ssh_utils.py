@@ -9,6 +9,10 @@ import os
 import sys
 import socket
 import threading
+import struct
+import fcntl
+import termios
+
 from gppylib.commands.base import WorkerPool, REMOTE
 from gppylib.commands.unix import Hostname, Echo
 from gpssh_modules import gppxssh_wrapper
@@ -47,6 +51,41 @@ def get_hosts(hostsfile):
     hostlist.parseFile(hostsfile)
     return hostlist.get()
 
+
+def get_terminal_size():
+    """ It will give current login ssh terminal session size in rows and column .
+    return (row, columns) , Default (24, 80 )
+    """
+    # Default row and column size
+    default_row = 24
+    default_column = 80
+    execute_ioct_status = True
+    rows, column = 0, 0
+
+    # Use ioctl system call to get terminal size
+    try:
+        rows, column, hp, wp = struct.unpack(
+            'HHHH',
+            fcntl.ioctl(0, termios.TIOCGWINSZ, struct.pack('HHHH', 0, 0, 0, 0))
+        )
+    except Exception:
+        execute_ioct_status = False
+
+    # if ioctl system call failed , used stty size command to get current shell size
+    if not execute_ioct_status and sys.stdin.isatty():
+        try:
+            rows, column = os.popen('stty size', 'r').read().split()
+            rows, column = int(rows), int(column)
+        except Exception:
+            rows, column = default_row, default_column
+
+    # Set default minimum value , if current pty size less than default .
+    if rows < default_row:
+        rows = default_row
+    if column < default_column:
+        column = default_column
+
+    return int(rows), int(column)
 
 class HostList():
     def __init__(self):
@@ -191,6 +230,8 @@ class Session(cmd.Cmd):
 
         good_list = []
         print_lock = threading.Lock()
+        # Get current tty size , default (24,80)
+        rows, cols = get_terminal_size()
 
         def connect_host(hostname):
             retry_login = True
@@ -206,7 +247,8 @@ class Session(cmd.Cmd):
                 try:
                     # The sync_multiplier value is passed onto pexpect.pxssh which is used to determine timeout
                     # values for prompt verification after an ssh connection is established.
-                    p.login(hostname, self.userName, sync_multiplier=sync_multiplier)
+                    p.login(hostname, self.userName, sync_multiplier=sync_multiplier,
+                            terminal_size=(rows,cols))
                     p.x_peer = hostname
                     p.x_pid = p.pid
                     good_list.append(p)

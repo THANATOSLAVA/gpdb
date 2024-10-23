@@ -12,7 +12,7 @@ try:
         raise Exception("GPHOME not set")
     location = "%s/bin/lib" % gphome
     sys.path.append(location)
-    from gppylib.util.ssh_utils import HostList, Session, pxssh
+    from gppylib.util.ssh_utils import HostList, Session, pxssh, get_terminal_size
 except Exception as e:
     print "PYTHON PATH: %s" % ":".join(sys.path)
     print str(e)
@@ -61,14 +61,16 @@ class SshUtilsTestCase(unittest.TestCase):
         '''
         test that sync_multiplier is changed properly
         '''
+        # terminal_size to ensure that unit test case passed in different terminal size
+        term_size = get_terminal_size()
         with mock.patch.object(pxssh.pxssh, 'login', return_value=None) as mock_login:
             session1 = Session()
             session1.login(['localhost'], 'gpadmin', 0.05, 1.0)
-            mock_login.assert_called_with('localhost', 'gpadmin', sync_multiplier=1.0)
+            mock_login.assert_called_with('localhost', 'gpadmin', sync_multiplier=1.0, terminal_size=term_size)
 
             session2 = Session()
             session2.login(['localhost'], 'gpadmin', 1.0, 4.0)
-            mock_login.assert_called_with('localhost', 'gpadmin', sync_multiplier=4.0)
+            mock_login.assert_called_with('localhost', 'gpadmin', sync_multiplier=4.0, terminal_size=term_size)
 
     @patch('sys.stdout', new_callable=StringIO)
     def test04_exceptions(self, mock_stdout):

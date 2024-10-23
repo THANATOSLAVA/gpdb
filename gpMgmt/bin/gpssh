@@ -119,12 +119,7 @@ def parseConfigFile():
         if GV.opt['-v']:
             print '[WARN] Reference default values as $MASTER_DATA_DIRECTORY/gpssh.conf could not be found'
 
-        if GV.DELAY_BEFORE_SEND is None:
-            GV.DELAY_BEFORE_SEND = 0.05
-        if GV.PROMPT_VALIDATION_TIMEOUT is None:
-            GV.PROMPT_VALIDATION_TIMEOUT = 1.0
-        if GV.SYNC_RETRIES is None:
-            GV.SYNC_RETRIES = 3
+        set_default()
 
     if GV.DELAY_BEFORE_SEND < 0.0:
         print '[ERROR] delaybeforesend cannot be negative'
@@ -141,6 +136,16 @@ def parseConfigFile():
     if GV.opt['-v']:
         print 'Using delaybeforesend %s and prompt_validation_timeout %s' % (GV.DELAY_BEFORE_SEND,
                                                                              GV.PROMPT_VALIDATION_TIMEOUT)
+
+
+def set_default():
+    """This function sets default values for various ssh session parameters if not set already ."""
+    if GV.DELAY_BEFORE_SEND is None:
+        GV.DELAY_BEFORE_SEND = 0.05
+    if GV.PROMPT_VALIDATION_TIMEOUT is None:
+        GV.PROMPT_VALIDATION_TIMEOUT = 1.0
+    if GV.SYNC_RETRIES is None:
+        GV.SYNC_RETRIES = 3
 
 
 def sessionCleanup():
@@ -238,6 +243,9 @@ def main():
 
         # Parse gpssh.conf file
         parseConfigFile()
+
+        # Initialize variable with  default values if it is not set via cli or config file
+        set_default()
 
         # Acquire the list of hosts from command line arguments
         hostlist = ssh_utils.HostList()

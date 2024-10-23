@@ -1,6 +1,7 @@
 @gpssh
 Feature: gpssh behave tests
 
+    @demo_cluster
     Scenario: gpssh -d and -t options
         When the user runs "gpssh -v -h localhost hostname"
         Then gpssh should return a return code of 0
@@ -15,6 +16,7 @@ Feature: gpssh behave tests
         Then gpssh should return a return code of 1
         And gpssh should print "prompt_validation_timeout cannot be negative or zero" to stdout
 
+    @demo_cluster
     Scenario: gpssh exceptions
         When the user runs "gpssh -h xfoobarx hostname"
         Then gpssh should return a return code of 0
@@ -24,6 +26,8 @@ Feature: gpssh behave tests
         And gpssh should print "unable to login to localhost" to stdout
         And gpssh should print "could not synchronize with original prompt" to stdout
 
+    # tc tool need to be installed to run bellow test scenario on host machine .
+    @skip
     Scenario: gpssh succeeds when network has latency
         When the user runs command "sudo tc qdisc add dev lo root netem delay 4000ms"
         Then sudo should return a return code of 0
@@ -31,3 +35,9 @@ Feature: gpssh behave tests
         Then gpssh should return a return code of 0
         And gpssh should print "hello I am testing" to stdout
         # We depend on environment.py#after_scenario() to delete the artificial latency
+
+    @demo_cluster
+    Scenario: gpssh login terminal session size check
+        When the user runs remote command "stty rows 25 && stty cols 85 && gpssh -h localhost stty size" on host "localhost"
+        Then stty should return a return code of 0
+        And stty should print "25 85" to stdout

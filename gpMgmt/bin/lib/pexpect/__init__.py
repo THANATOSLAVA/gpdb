@@ -576,11 +576,17 @@ class spawn(object):
         s.append('delayafterterminate: ' + str(self.delayafterterminate))
         return '\n'.join(s)
 
-    def _spawn(self, command, args=[]):
+    def _spawn(self, command, args=[], dimensions=None):
         '''This starts the given command in a child process. This does all the
         fork/exec type of stuff for a pty. This is called by __init__. If args
         is empty then command will be parsed (split on spaces) and args will be
-        set to parsed arguments. '''
+        set to parsed arguments.
+
+        The dimensions attribute specifies the size of the pseudo-terminal as
+        seen by the subprocess, and is specified as a two-entry tuple (rows,
+        columns). If this is unspecified, the defaults (24, 80 ) will apply.
+        dimension = (24, 80 ) , where 24 is number of lines/rows and 80 is number columns
+         '''
 
         # The pid and child_fd of this object get set by this method.
         # Note that it is difficult for this method to fail.
@@ -609,6 +615,10 @@ class spawn(object):
             self.args = args[:]
             self.args.insert(0, command)
             self.command = command
+
+        # Set Default value for pseudo-terminal of child process .
+        if dimensions is None:
+            dimensions = (24, 80) # (rows,cols)
 
         command_with_path = which(self.command)
         if command_with_path is None:
@@ -642,7 +652,7 @@ class spawn(object):
 
             # set default window size of 24 rows by 80 columns
             try:
-                self.setwinsize(24, 80)
+                self.setwinsize(*dimensions)
             except IOError as err:
                 if err.args[0] not in (errno.EINVAL, errno.ENOTTY):
                     raise
@@ -671,7 +681,7 @@ class spawn(object):
 
         # Parent
         try:
-            self.setwinsize(24, 80)
+            self.setwinsize(*dimensions)
         except IOError as err:
             if err.args[0] not in (errno.EINVAL, errno.ENOTTY):
                 raise
