@@ -267,7 +267,7 @@ groups:
   - [[ test.name ]]_[[ os_type ]]
 {% endfor %}
   - gpmovemirrors_gpaddmirrors_gpssh-exkeys_[[ os_type ]]
-  - gpstart_gpstop_gpstate_gpinitstandby_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
+  - gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
   - check_[[ os_type ]]
   - resource_group_[[ os_type ]]
   - gate_cli_end
@@ -368,7 +368,7 @@ groups:
   - [[ test.name ]]_[[ os_type ]]
   {% endfor %}
   - gpmovemirrors_gpaddmirrors_gpssh-exkeys_[[ os_type ]]
-  - gpstart_gpstop_gpstate_gpinitstandby_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
+  - gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
   - check_[[ os_type ]]
   - resource_group_[[ os_type ]]
   - gate_cli_end
@@ -2039,7 +2039,7 @@ jobs:
                     [[ test.env ]]
               {% endfor %}
 
-- name: gpstart_gpstop_gpstate_gpinitstandby_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
+- name: gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
   plan:
     - in_parallel:
         steps:
