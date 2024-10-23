@@ -88,13 +88,10 @@ def parseargs():
     parser.add_option('-l', '--log-file-directory', dest="logfile_directory",
                       help='The directory where the gpmovemirrors log file should be put. \
                             The default location is ~/gpAdminLogs.')
-    parser.add_option('-C', '--continue', dest='continue_move', action='store_true',
-                      help='Continue moving mirrors')
     parser.add_option('', '--hba-hostnames', action='store_true', dest='hba_hostnames',
                      help='use hostnames instead of CIDR in pg_hba.conf')
     parser.add_option('-h', '-?', '--help', action='help',
                       help='show this help message and exit.')
-    parser.add_option('--usage', action="briefhelp")
 
     parser.set_defaults(verbose=False, filters=[], slice=(None, None))
 
@@ -148,8 +145,6 @@ def logOptionValues(options):
     logger.info("  --segment-batch-size    = " + str(options.segment_batch_size))
     if options.verbose != None:
         logger.info("  --verbose               = " + str(options.verbose))
-    if options.continue_move != None:
-        logger.info("  --continue              = " + str(options.continue_move))
     logger.info("")
 
 
