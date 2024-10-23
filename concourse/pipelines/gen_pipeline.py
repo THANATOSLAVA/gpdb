@@ -324,7 +324,7 @@ def main():
         '--user',
         action='store',
         dest='user',
-        default=getpass.getuser(),
+        default=subprocess.check_output(["git", "config", "--get", "user.name"]).decode('utf-8').replace(" ", "").rstrip(),
         help='Developer userid to use for pipeline name and filename.'
     )
 
@@ -396,10 +396,10 @@ def main():
     # if generating a dev pipeline but didn't specify an output,
     # don't overwrite the 6X_STABLE pipeline
     if args.pipeline_target != 'prod' and not output_path_is_set:
-        pipeline_file_suffix = suggested_git_branch()
         if args.user != getpass.getuser():
             pipeline_file_suffix = args.user
-        default_dev_output_filename = 'gpdb-' + args.pipeline_target + '-' + pipeline_file_suffix + '-' + args.os_type + '.yml'
+        pipeline_file_suffix = pipeline_file_suffix.replace("/", "_") + '-' + suggested_git_branch()
+        default_dev_output_filename = 'gpdb6-' + args.pipeline_target + '-' + args.os_type + '-' + pipeline_file_suffix + '.yml'
         args.output_filepath = os.path.join(PIPELINES_DIR, default_dev_output_filename)
 
     if args.directed_release:
