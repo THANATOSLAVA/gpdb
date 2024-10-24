@@ -649,11 +649,15 @@ PortalStart(Portal portal, ParamListInfo params,
 		{
 			case PORTAL_ONE_SELECT:
 
+				SIMPLE_FAULT_INJECTOR("select_before_qd_create_snapshot");
+
 				/* Must set snapshot before starting executor. */
 				if (snapshot)
 					PushActiveSnapshot(snapshot);
 				else
 					PushActiveSnapshot(GetTransactionSnapshot());
+
+				SIMPLE_FAULT_INJECTOR("select_after_qd_create_snapshot");
 
 				/*
 				 * Create QueryDesc in portal's context; for the moment, set

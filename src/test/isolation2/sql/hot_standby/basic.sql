@@ -2,8 +2,9 @@
 
 CREATE EXTENSION gp_internal_tools;
 
--- must show on
+-- hot standby must show on and the sync mode is remote_apply for the tests to make sense
 -1S: show hot_standby;
+-1S: show synchronous_commit;
 
 -- will be checking if QD/QE info looks good
 -1S: select id, type, content, port from gp_backend_info();
@@ -13,10 +14,14 @@ CREATE EXTENSION gp_internal_tools;
 ----------------------------------------------------------------
 create table hs_t1(a int);
 create table hs_t2(a int);
-insert into hs_t1 select * from generate_series(1,10);
 
--- standby should see the result
+-- standby should see the results for 2pc immediately.
+insert into hs_t1 select * from generate_series(1,10);
 -1S: select * from hs_t1;
+-- For 6X, we will see the 1pc result immediately since there is no
+-- transaction isolation
+insert into hs_t2 values(1);
+-1S: select * from hs_t2;
 
 -- we have three QEs launched on the mirror segments.
 -- note that the first QE on a segment is still a "writer" because we

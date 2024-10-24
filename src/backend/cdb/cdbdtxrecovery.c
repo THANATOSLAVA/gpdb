@@ -199,6 +199,10 @@ recoverInDoubtTransactions(void)
 
 	for (i = 0; i < *shmNumCommittedGxacts; i++)
 	{
+		/*
+		 * No need to acquire CommittedGxidArrayLock since dtx recovery
+		 * only happens on primary.
+		 */
 		TMGXACT_LOG *gxact_log = &shmCommittedGxactArray[i];
 
 		Assert(gxact_log->gxid != InvalidDistributedTransactionId);
@@ -596,6 +600,10 @@ redoDistributedCommitRecord(TMGXACT_LOG *gxact_log)
 		return;
 	}
 
+	/*
+	 * Only the startup process can be modifying shmNumCommittedGxacts
+	 * and shmCommittedGxidArray. So should be OK reading the value w/o lock.
+	 */
 	for (i = 0; i < *shmNumCommittedGxacts; i++)
 	{
 		if (strcmp(gxact_log->gid, shmCommittedGxactArray[i].gid) == 0)
@@ -649,6 +657,8 @@ redoDistributedForgetCommitRecord(TMGXACT_LOG *gxact_log)
 {
 	int			i;
 
+	SIMPLE_FAULT_INJECTOR("redoDistributedForgetCommitRecord");
+
 	if (Gp_role == GP_ROLE_UTILITY)
 	{
 		elogif(Debug_print_full_dtm, LOG,
@@ -657,6 +667,10 @@ redoDistributedForgetCommitRecord(TMGXACT_LOG *gxact_log)
 		return;
 	}
 
+	/*
+	 * Only the startup process can be modifying shmNumCommittedGxacts
+	 * and shmCommittedGxidArray. So should be OK reading the value w/o lock.
+	 */
 	for (i = 0; i < *shmNumCommittedGxacts; i++)
 	{
 		if (strcmp(gxact_log->gid, shmCommittedGxactArray[i].gid) == 0)

@@ -1728,8 +1728,10 @@ getDtxCheckPointInfo(char **result, int *result_size)
 	gxact_log_array = &gxact_checkpoint->committedGxactArray[0];
 
 	actual = 0;
+	LWLockAcquire(CommittedGxidArrayLock, LW_SHARED);
 	for (; actual < *shmNumCommittedGxacts; actual++)
 		gxact_log_array[actual] = shmCommittedGxactArray[actual];
+	LWLockRelease(CommittedGxidArrayLock);
 
 	SIMPLE_FAULT_INJECTOR("checkpoint_dtx_info");
 
@@ -2328,7 +2330,14 @@ GetSnapshotData(Snapshot snapshot, DtxContext distributedTransactionContext)
 	 * including distributed transactions in the local snapshot via their
 	 * local xids.
 	 */
-	if (distributedTransactionContext == DTX_CONTEXT_QD_DISTRIBUTED_CAPABLE)
+	/* We don't need to create a distributed snapshot for hot standby since
+	 * distributed txn isolation isn't supported in hot standby.
+	 * FIXME: Ideally, we would have wanted to set the distributed txn context
+	 * to "DTX_CONTEXT_LOCAL_ONLY" for hot standby and then we wouldn't have to
+	 * add this special hot standby check. But this needs a bit more work, so the
+	 * guard will do for now.
+	 */
+	if (!IS_HOT_STANDBY_QD() && distributedTransactionContext == DTX_CONTEXT_QD_DISTRIBUTED_CAPABLE)
 	{
 		snapshot->haveDistribSnapshot = CreateDistributedSnapshot(
 			ds,
