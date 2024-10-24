@@ -151,7 +151,6 @@ def create_pipeline(args, git_remote, git_branch):
     context = {
         'template_filename': args.template_filename,
         'generator_filename': os.path.basename(__file__),
-        'timestamp': datetime.datetime.now(),
         'os_type': args.os_type,
         'default_os_type': default_os_type,
         'os_username': os_username[args.os_type],
