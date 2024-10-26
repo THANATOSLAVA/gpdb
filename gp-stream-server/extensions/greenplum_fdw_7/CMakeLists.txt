@@ -32,4 +32,6 @@ install (
 install (
     FILES
     greenplum_fdw--1.0.sql
+    greenplum_fdw--1.0--1.1.sql
+    greenplum_fdw--1.1.sql
     DESTINATION "${PG_SHARE_DIR}/extension")
