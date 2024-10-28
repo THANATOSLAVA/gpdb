@@ -845,7 +845,15 @@ resources:
     regexp: gp-internal-artifacts/postgres-fdw-dependencies/postgresql-(10.4).tar.gz
 {% endif %}
 
-{% if os_type != default_os_type and pipeline_target == "prod" %}
+{% if pipeline_target == "prod" and os_type == "default_os_type" and without_asserts == "True" %}
+- name: reduced-frequency-trigger
+  type: time
+  source:
+    location: Asia/Kolkata
+    start: ((reduced-frequency-trigger-start-[[ os_type ]]))
+    stop: ((reduced-frequency-trigger-stop-[[ os_type ]]))
+    days: [ Monday, Tuesday, Wednesday, Thursday, Friday ]
+{% elif pipeline_target == "prod" and os_type != default_os_type %}
 - name: reduced-frequency-trigger
   type: time
   source:
@@ -892,11 +900,11 @@ jobs:
       tags: [broadcom-internal]
       params:
         skip_download: 'true'
-    {% if os_type != default_os_type and pipeline_target == "prod" %}
-      trigger: false
-    - get: reduced-frequency-trigger
+    {% if os_type == default_os_type and pipeline_target == "prod" and without_asserts == "False" %}
       trigger: true
-    {% else %}
+    {% endif %}
+    {% if os_type != default_os_type and pipeline_target == "prod" or without_asserts == "True" %}
+    - get: reduced-frequency-trigger
       trigger: true
     {% endif %}
 

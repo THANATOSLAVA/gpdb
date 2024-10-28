@@ -26,8 +26,10 @@ gpdb-git-branch: 6X_STABLE
 gpdb-git-remote: git@github.gwd.broadcom.net:TNZ/gp-gpdb.git
 rc-build-type: debug
 rc-build-type-gcs: ".debug"
-reduced-frequency-trigger-start-rhel8: 0:00 AM
-reduced-frequency-trigger-stop-rhel8: 0:59 AM
+reduced-frequency-trigger-start-rocky8: 0:00 AM
+reduced-frequency-trigger-stop-rocky8: 0:59 AM
+reduced-frequency-trigger-start-rhel8: 1:00 AM
+reduced-frequency-trigger-stop-rhel8: 2:59 AM
 reduced-frequency-trigger-start-ubuntu20.04: 2:30 AM
 reduced-frequency-trigger-stop-ubuntu20.04: 3:29 AM
 reduced-frequency-trigger-start-centos7: 5:00 AM

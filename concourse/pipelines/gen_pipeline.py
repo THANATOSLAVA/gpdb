@@ -161,6 +161,7 @@ def create_pipeline(args, git_remote, git_branch):
         'compile_platform': compile_platform[args.os_type],
         'pipeline_target': args.pipeline_target,
         'test_sections': args.test_sections,
+        'without_asserts': args.without_asserts,
         'use_ICW_workers': args.use_ICW_workers,
         'build_test_rc_rpm': args.build_test_rc_rpm,
         'directed_release': args.directed_release,
@@ -213,6 +214,7 @@ def header(args):
   Template file ............ : %s
   OS Type .................. : %s
   Test sections ............ : %s
+  Asserts ...................: %s
   use_ICW_workers .......... : %s
   build_test_rc_rpm ........ : %s
   directed_release ......... : %s
@@ -222,6 +224,7 @@ def header(args):
        args.template_filename,
        args.os_type,
        args.test_sections,
+       args.without_asserts,
        args.use_ICW_workers,
        args.build_test_rc_rpm,
        args.directed_release
@@ -243,10 +246,13 @@ def print_fly_commands(args, git_remote, git_branch):
         pipeline_name = "gpdb_%s" % BASE_BRANCH if BASE_BRANCH == "main" else BASE_BRANCH
         if args.os_type != default_os_type:
             pipeline_name += "_" + args.os_type
-        print(gen_pipeline(args, pipeline_name, ["common_prod.yml"],
-                           git_remote, BASE_BRANCH))
-        print(gen_pipeline(args, "%s_without_asserts" % pipeline_name, ["common_prod.yml", "without_asserts_common_prod.yml"],
-                           git_remote, BASE_BRANCH))
+        if args.without_asserts == 'False':
+            print(gen_pipeline(args, pipeline_name, ["common_prod.yml"],
+                               git_remote, BASE_BRANCH))
+        else:
+            print(gen_pipeline(args, "%s_without_asserts" % pipeline_name,
+                               ["common_prod.yml", "without_asserts_common_prod.yml"],
+                               git_remote, BASE_BRANCH))
         return
 
     else:
@@ -329,6 +335,20 @@ def main():
     )
 
     parser.add_argument(
+        '-w',
+        '--without-asserts',
+        action='store',
+        dest='without_asserts',
+        choices=[
+            'True',
+            'False',
+        ],
+        default='False',
+        help='Generates a pipeline for without asserts. This flag is mostly used with prod target & on default '
+             'platform only.'
+    )
+
+    parser.add_argument(
         '-U',
         '--use_ICW_workers',
         action='store_true',
@@ -363,6 +383,10 @@ def main():
 
     if args.pipeline_target != 'prod' and args.directed_release:
         raise Exception('--directed flag can be used only with prod target')
+
+    if args.os_type != "rocky8" and args.os_type != "centos7" and args.os_type != "rocky9" and args.without_asserts == 'True':
+        raise Exception('--without asserts flag = \'True\' can be used only with default platforms rocky8,centos7 & '
+                        'rocky9 !')
 
     output_path_is_set = os.path.basename(args.output_filepath) != default_output_filename
     if (args.user != getpass.getuser() and output_path_is_set):
