@@ -389,7 +389,7 @@ def main():
                         'rocky9 !')
 
     output_path_is_set = os.path.basename(args.output_filepath) != default_output_filename
-    if (args.user != getpass.getuser() and output_path_is_set):
+    if (args.user != subprocess.check_output(["git", "config", "--get", "user.name"]).decode('utf-8').replace(" ", "").rstrip() and output_path_is_set):
         print("You can only use one of --output or --user.")
         exit(1)
 
