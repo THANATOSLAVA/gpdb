@@ -110,11 +110,6 @@ ssl_cert_login_from              = common_name' >  /etc/rabbitmq/rabbitmq.conf
 		sudo /usr/sbin/rabbitmq-plugins enable rabbitmq_auth_mechanism_ssl
 		nohup sudo /usr/sbin/rabbitmq-server &
 		;;
-	ubuntu18.04)
-		sudo /usr/sbin/rabbitmq-plugins enable rabbitmq_stream
-		sudo /usr/sbin/rabbitmq-plugins enable rabbitmq_auth_mechanism_ssl
-		sudo /usr/sbin/rabbitmq-server -detached
-		;;
 	*)  
 		echo "The system does not support rabbitmq."
         return 0
@@ -155,7 +150,7 @@ _config-rabbitmq() {
 main() {
 	_start-rabbitmq
 	case ${OS} in
-	rhel7|rhel8|ubuntu18.04)
+	rhel7|rhel8)
 		_config-rabbitmq
 		echo "deploy rabbitmq server successfully"
 		;;
