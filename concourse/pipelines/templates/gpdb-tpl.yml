@@ -845,7 +845,7 @@ resources:
     regexp: gp-internal-artifacts/postgres-fdw-dependencies/postgresql-(10.4).tar.gz
 {% endif %}
 
-{% if pipeline_target == "prod" and os_type == "default_os_type" and without_asserts == "True" %}
+{% if pipeline_target == "prod" and ( os_type == default_os_type and without_asserts == "True" ) %}
 - name: reduced-frequency-trigger
   type: time
   source:
@@ -900,10 +900,10 @@ jobs:
       tags: [broadcom-internal]
       params:
         skip_download: 'true'
-    {% if os_type == default_os_type and pipeline_target == "prod" and without_asserts == "False" %}
+    {% if pipeline_target == "prod" and os_type == default_os_type and without_asserts == "False" %}
       trigger: true
     {% endif %}
-    {% if os_type != default_os_type and pipeline_target == "prod" or without_asserts == "True" %}
+    {% if pipeline_target == "prod" and ( os_type != default_os_type or without_asserts == "True" ) %}
     - get: reduced-frequency-trigger
       trigger: true
     {% endif %}
