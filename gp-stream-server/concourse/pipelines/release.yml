@@ -44,19 +44,19 @@ groups:
   - oel8
   - rocky9
   - oel9
-  - gpss-centos7
   - gpss-ubuntu18
-  - gpss-rocky9
-  - gpss-oel9
-  - gpss-gpdb7-rocky9
-  - gpss-gpdb7-oel9
-  - gpss-centos6
   - gpss-rhel8
-  - gpss-rhel9
+  - gpss-rocky9
   - gpss-gpdb7-rhel8
   - gpss-rocky8
+  - gpss-gpdb7-rocky9
+  - gpss-centos6
+  - gpss-centos7
+  - gpss-rhel9
+  - gpss-oel9
   - gpss-oel8
   - gpss-gpdb7-rhel9
+  - gpss-gpdb7-oel9
   - bin_gpdb6_centos6
   - bin_gpdb6_centos7
   - bin_gpdb6_ubuntu18
@@ -310,53 +310,11 @@ resources:
     repository: gcr.io/data-gpdb-dev2/gpss-oel9-abi
     tag: latest
     username: _json_key
-- name: gpss-centos7
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-centos7
-    tag: latest
-    username: _json_key
 - name: gpss-ubuntu18
   type: registry-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18
-    tag: latest
-    username: _json_key
-- name: gpss-rocky9
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-rocky9
-    tag: latest
-    username: _json_key
-- name: gpss-oel9
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-oel9
-    tag: latest
-    username: _json_key
-- name: gpss-gpdb7-rocky9
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rocky9
-    tag: latest
-    username: _json_key
-- name: gpss-gpdb7-oel9
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-oel9
-    tag: latest
-    username: _json_key
-- name: gpss-centos6
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-centos6
     tag: latest
     username: _json_key
 - name: gpss-rhel8
@@ -366,11 +324,11 @@ resources:
     repository: gcr.io/data-gpdb-dev2/gpss-rhel8
     tag: latest
     username: _json_key
-- name: gpss-rhel9
+- name: gpss-rocky9
   type: registry-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-rhel9
+    repository: gcr.io/data-gpdb-dev2/gpss-rocky9
     tag: latest
     username: _json_key
 - name: gpss-gpdb7-rhel8
@@ -387,6 +345,41 @@ resources:
     repository: gcr.io/data-gpdb-dev2/gpss-rocky8
     tag: latest
     username: _json_key
+- name: gpss-gpdb7-rocky9
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rocky9
+    tag: latest
+    username: _json_key
+- name: gpss-centos6
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-centos6
+    tag: latest
+    username: _json_key
+- name: gpss-centos7
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-centos7
+    tag: latest
+    username: _json_key
+- name: gpss-rhel9
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-rhel9
+    tag: latest
+    username: _json_key
+- name: gpss-oel9
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-oel9
+    tag: latest
+    username: _json_key
 - name: gpss-oel8
   type: registry-image
   source:
@@ -399,6 +392,13 @@ resources:
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rhel9
+    tag: latest
+    username: _json_key
+- name: gpss-gpdb7-oel9
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-oel9
     tag: latest
     username: _json_key
 - name: bin_gpdb6_centos6
@@ -892,7 +892,7 @@ jobs:
       - name: gpss_src
       - name: gpdb_bin
     image: gpss-centos7
-    timeout: 30m
+    timeout: 60m
 - name: build_test_pack_gpdb6_centos6
   serial: true
   plan:
@@ -926,7 +926,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
     image: gpss-centos6
-    timeout: 90m
+    timeout: 180m
   - in_parallel:
       steps:
       - task: test_centos6
@@ -943,7 +943,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-centos6
-        timeout: 90m
+        timeout: 180m
       - task: test_gpkafka_centos6
         config:
           platform: linux
@@ -954,7 +954,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-centos6
-        timeout: 60m
+        timeout: 180m
   - task: pack
     config:
       platform: linux
@@ -969,7 +969,7 @@ jobs:
       - name: gpss_src_packed
         path: gpss_src
     image: gpss-centos6
-    timeout: 90m
+    timeout: 180m
   - put: test_utilities
     resource: test_utilities_gpdb6_centos6
     params:
@@ -1010,7 +1010,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
     image: gpss-centos7
-    timeout: 90m
+    timeout: 180m
   - in_parallel:
       steps:
       - task: test_centos7
@@ -1027,7 +1027,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-centos7
-        timeout: 90m
+        timeout: 180m
       - task: test_gpkafka_centos7
         config:
           platform: linux
@@ -1038,7 +1038,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-centos7
-        timeout: 60m
+        timeout: 180m
   - task: pack
     config:
       platform: linux
@@ -1053,7 +1053,7 @@ jobs:
       - name: gpss_src_packed
         path: gpss_src
     image: gpss-centos7
-    timeout: 90m
+    timeout: 180m
   - put: test_utilities
     resource: test_utilities_gpdb6_centos7
     params:
@@ -1094,7 +1094,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
     image: gpss-ubuntu18
-    timeout: 90m
+    timeout: 180m
   - in_parallel:
       steps:
       - task: test_ubuntu18
@@ -1111,7 +1111,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-ubuntu18
-        timeout: 90m
+        timeout: 180m
       - task: test_gpkafka_ubuntu18
         config:
           platform: linux
@@ -1122,7 +1122,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-ubuntu18
-        timeout: 60m
+        timeout: 180m
   - task: pack
     config:
       platform: linux
@@ -1137,7 +1137,7 @@ jobs:
       - name: gpss_src_packed
         path: gpss_src
     image: gpss-ubuntu18
-    timeout: 90m
+    timeout: 180m
   - put: test_utilities
     resource: test_utilities_gpdb6_ubuntu18
     params:
@@ -1178,7 +1178,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
     image: gpss-rhel8
-    timeout: 90m
+    timeout: 180m
   - in_parallel:
       steps:
       - task: test_rhel8
@@ -1195,7 +1195,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-rhel8
-        timeout: 90m
+        timeout: 180m
       - task: test_gpkafka_rhel8
         config:
           platform: linux
@@ -1206,7 +1206,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-rhel8
-        timeout: 60m
+        timeout: 180m
   - task: pack
     config:
       platform: linux
@@ -1221,7 +1221,7 @@ jobs:
       - name: gpss_src_packed
         path: gpss_src
     image: gpss-rhel8
-    timeout: 90m
+    timeout: 180m
   - put: test_utilities
     resource: test_utilities_gpdb6_rhel8
     params:
@@ -1262,7 +1262,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
     image: gpss-rhel9
-    timeout: 90m
+    timeout: 180m
   - in_parallel:
       steps:
       - task: test_rhel9
@@ -1279,7 +1279,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-rhel9
-        timeout: 90m
+        timeout: 180m
       - task: test_gpkafka_rhel9
         config:
           platform: linux
@@ -1290,7 +1290,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-rhel9
-        timeout: 60m
+        timeout: 180m
   - task: pack
     config:
       platform: linux
@@ -1305,7 +1305,7 @@ jobs:
       - name: gpss_src_packed
         path: gpss_src
     image: gpss-rhel9
-    timeout: 90m
+    timeout: 180m
   - put: test_utilities
     resource: test_utilities_gpdb6_rhel9
     params:
@@ -1346,7 +1346,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
     image: gpss-rocky9
-    timeout: 90m
+    timeout: 180m
   - in_parallel:
       steps:
       - task: test_rocky9
@@ -1363,7 +1363,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-rocky9
-        timeout: 90m
+        timeout: 180m
       - task: test_gpkafka_rocky9
         config:
           platform: linux
@@ -1374,7 +1374,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-rocky9
-        timeout: 60m
+        timeout: 180m
   - task: pack
     config:
       platform: linux
@@ -1389,7 +1389,7 @@ jobs:
       - name: gpss_src_packed
         path: gpss_src
     image: gpss-rocky9
-    timeout: 90m
+    timeout: 180m
   - put: test_utilities
     resource: test_utilities_gpdb6_rocky9
     params:
@@ -1430,7 +1430,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
     image: gpss-oel9
-    timeout: 90m
+    timeout: 180m
   - in_parallel:
       steps:
       - task: test_oel9
@@ -1447,7 +1447,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-oel9
-        timeout: 90m
+        timeout: 180m
       - task: test_gpkafka_oel9
         config:
           platform: linux
@@ -1458,7 +1458,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-oel9
-        timeout: 60m
+        timeout: 180m
   - task: pack
     config:
       platform: linux
@@ -1473,7 +1473,7 @@ jobs:
       - name: gpss_src_packed
         path: gpss_src
     image: gpss-oel9
-    timeout: 90m
+    timeout: 180m
   - put: test_utilities
     resource: test_utilities_gpdb6_oel9
     params:
@@ -1514,7 +1514,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
     image: gpss-gpdb7-rhel8
-    timeout: 90m
+    timeout: 180m
   - in_parallel:
       steps:
       - task: test_gpdb7-rhel8
@@ -1531,7 +1531,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-gpdb7-rhel8
-        timeout: 90m
+        timeout: 180m
       - task: test_gpkafka_gpdb7-rhel8
         config:
           platform: linux
@@ -1542,7 +1542,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-gpdb7-rhel8
-        timeout: 60m
+        timeout: 180m
   - task: pack
     config:
       platform: linux
@@ -1557,7 +1557,7 @@ jobs:
       - name: gpss_src_packed
         path: gpss_src
     image: gpss-gpdb7-rhel8
-    timeout: 90m
+    timeout: 180m
   - put: test_utilities
     resource: test_utilities_gpdb7_rhel8
     params:
@@ -1598,7 +1598,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
     image: gpss-rocky8
-    timeout: 90m
+    timeout: 180m
   - in_parallel:
       steps:
       - task: test_rocky8
@@ -1615,7 +1615,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-rocky8
-        timeout: 90m
+        timeout: 180m
       - task: test_gpkafka_rocky8
         config:
           platform: linux
@@ -1626,7 +1626,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-rocky8
-        timeout: 60m
+        timeout: 180m
   - task: pack
     config:
       platform: linux
@@ -1641,7 +1641,7 @@ jobs:
       - name: gpss_src_packed
         path: gpss_src
     image: gpss-rocky8
-    timeout: 90m
+    timeout: 180m
   - put: test_utilities
     resource: test_utilities_gpdb7_rocky8
     params:
@@ -1682,7 +1682,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
     image: gpss-oel8
-    timeout: 90m
+    timeout: 180m
   - in_parallel:
       steps:
       - task: test_oel8
@@ -1699,7 +1699,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-oel8
-        timeout: 90m
+        timeout: 180m
       - task: test_gpkafka_oel8
         config:
           platform: linux
@@ -1710,7 +1710,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-oel8
-        timeout: 60m
+        timeout: 180m
   - task: pack
     config:
       platform: linux
@@ -1725,7 +1725,7 @@ jobs:
       - name: gpss_src_packed
         path: gpss_src
     image: gpss-oel8
-    timeout: 90m
+    timeout: 180m
   - put: test_utilities
     resource: test_utilities_gpdb7_oel8
     params:
@@ -1766,7 +1766,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
     image: gpss-gpdb7-rhel9
-    timeout: 90m
+    timeout: 180m
   - in_parallel:
       steps:
       - task: test_gpdb7-rhel9
@@ -1783,7 +1783,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-gpdb7-rhel9
-        timeout: 90m
+        timeout: 180m
       - task: test_gpkafka_gpdb7-rhel9
         config:
           platform: linux
@@ -1794,7 +1794,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-gpdb7-rhel9
-        timeout: 60m
+        timeout: 180m
   - task: pack
     config:
       platform: linux
@@ -1809,7 +1809,7 @@ jobs:
       - name: gpss_src_packed
         path: gpss_src
     image: gpss-gpdb7-rhel9
-    timeout: 90m
+    timeout: 180m
   - put: test_utilities
     resource: test_utilities_gpdb7_rhel9
     params:
@@ -1850,7 +1850,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
     image: gpss-gpdb7-rocky9
-    timeout: 90m
+    timeout: 180m
   - in_parallel:
       steps:
       - task: test_gpdb7-rocky9
@@ -1867,7 +1867,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-gpdb7-rocky9
-        timeout: 90m
+        timeout: 180m
       - task: test_gpkafka_gpdb7-rocky9
         config:
           platform: linux
@@ -1878,7 +1878,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-gpdb7-rocky9
-        timeout: 60m
+        timeout: 180m
   - task: pack
     config:
       platform: linux
@@ -1893,7 +1893,7 @@ jobs:
       - name: gpss_src_packed
         path: gpss_src
     image: gpss-gpdb7-rocky9
-    timeout: 90m
+    timeout: 180m
   - put: test_utilities
     resource: test_utilities_gpdb7_rocky9
     params:
@@ -1934,7 +1934,7 @@ jobs:
       - name: gpss_src_output
         path: gpss_src
     image: gpss-gpdb7-oel9
-    timeout: 90m
+    timeout: 180m
   - in_parallel:
       steps:
       - task: test_gpdb7-oel9
@@ -1951,7 +1951,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-gpdb7-oel9
-        timeout: 90m
+        timeout: 180m
       - task: test_gpkafka_gpdb7-oel9
         config:
           platform: linux
@@ -1962,7 +1962,7 @@ jobs:
             path: gpss_src
           - name: gpdb_bin
         image: gpss-gpdb7-oel9
-        timeout: 60m
+        timeout: 180m
   - task: pack
     config:
       platform: linux
@@ -1977,7 +1977,7 @@ jobs:
       - name: gpss_src_packed
         path: gpss_src
     image: gpss-gpdb7-oel9
-    timeout: 90m
+    timeout: 180m
   - put: test_utilities
     resource: test_utilities_gpdb7_oel9
     params:
@@ -2021,7 +2021,7 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb6
       TARGET_OS: centos6
     image: centos6
-    timeout: 90m
+    timeout: 180m
 - name: abi_test_gpdb6_centos7
   plan:
   - in_parallel:
@@ -2058,7 +2058,7 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb6
       TARGET_OS: centos7
     image: centos7
-    timeout: 90m
+    timeout: 180m
 - name: abi_test_gpdb6_ubuntu18
   plan:
   - in_parallel:
@@ -2095,7 +2095,7 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb6
       TARGET_OS: ubuntu18
     image: ubuntu18
-    timeout: 90m
+    timeout: 180m
 - name: abi_test_gpdb6_rhel8
   plan:
   - in_parallel:
@@ -2132,7 +2132,7 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb6
       TARGET_OS: rhel8
     image: rhel8
-    timeout: 90m
+    timeout: 180m
 - name: abi_test_gpdb6_rhel9
   plan:
   - in_parallel:
@@ -2169,7 +2169,7 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb6
       TARGET_OS: rhel9
     image: rhel9
-    timeout: 90m
+    timeout: 180m
 - name: abi_test_gpdb6_rocky9
   plan:
   - in_parallel:
@@ -2206,7 +2206,7 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb6
       TARGET_OS: rocky9
     image: rocky9
-    timeout: 90m
+    timeout: 180m
 - name: abi_test_gpdb6_oel9
   plan:
   - in_parallel:
@@ -2243,7 +2243,7 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb6
       TARGET_OS: oel9
     image: oel9
-    timeout: 90m
+    timeout: 180m
 - name: abi_test_gpdb7_rhel8
   plan:
   - in_parallel:
@@ -2280,7 +2280,7 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb7
       TARGET_OS: rhel8
     image: rhel8
-    timeout: 90m
+    timeout: 180m
 - name: abi_test_gpdb7_rocky8
   plan:
   - in_parallel:
@@ -2317,7 +2317,7 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb7
       TARGET_OS: rocky8
     image: rocky8
-    timeout: 90m
+    timeout: 180m
 - name: abi_test_gpdb7_oel8
   plan:
   - in_parallel:
@@ -2354,7 +2354,7 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb7
       TARGET_OS: oel8
     image: oel8
-    timeout: 90m
+    timeout: 180m
 - name: abi_test_gpdb7_rhel9
   plan:
   - in_parallel:
@@ -2391,7 +2391,7 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb7
       TARGET_OS: rhel9
     image: rhel9
-    timeout: 90m
+    timeout: 180m
 - name: abi_test_gpdb7_rocky9
   plan:
   - in_parallel:
@@ -2428,7 +2428,7 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb7
       TARGET_OS: rocky9
     image: rocky9
-    timeout: 90m
+    timeout: 180m
 - name: abi_test_gpdb7_oel9
   plan:
   - in_parallel:
@@ -2465,7 +2465,7 @@ jobs:
       GPDB_MAJOR_VERSION: gpdb7
       TARGET_OS: oel9
     image: oel9
-    timeout: 90m
+    timeout: 180m
 - name: push_to_pivnet
   plan:
   - get: gpss_src

@@ -1847,5 +1847,5 @@ resources:
   type: git
 - name: oci_build_image
   source:
-    repository: vito/oci-build-task
+    repository: mirror.gcr.io/vito/oci-build-task
   type: docker-image
