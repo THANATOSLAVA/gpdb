@@ -1,7 +1,7 @@
 #ifndef PASSWORD_CHECK_MODEL_H
 #define PASSWORD_CHECK_MODEL_H
 
-#include "password_check_common.h"
+#include "common.h"
 
 extern char *password_json_dir;
 

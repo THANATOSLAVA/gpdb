@@ -1,4 +1,4 @@
-#include "password_check_allowlist.h"
+#include "allowlist.h"
 
 /*
  * Check whether "roleid" is in allow list for feature "key"

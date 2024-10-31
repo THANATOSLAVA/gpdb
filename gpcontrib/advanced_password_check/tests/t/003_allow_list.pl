@@ -8,10 +8,10 @@ use JSON::PP;
 use Utils::utils;
 
 if ($windows_os) {
-    plan skip_all => "authentication tests cannot run on Windows";
+  plan skip_all => "authentication tests cannot run on Windows";
 }
 else {
-    plan tests => 13;
+  plan tests => 13;
 }
 
 # block user only by rolename
@@ -29,12 +29,13 @@ add_setting_conf( $node, 'advanced_password_check.password_reuse_history = 1' );
 my $user_name = 'dev_user';
 
 test_sql_stmt( $node, "CREATE ROLE $user_name WITH login password 'a';",
-    0, "create role $user_name" );
+  0, "create role $user_name" );
 
 my $file_name =
   'gp_extensions/advanced_password_check/gp_password_allowlist.json';
 
 my $reuse_history = 'password_reuse_history';
+
 # Add 2 times to allow list for a user, remove once
 test_manage_exception( $node, 'add', $user_name, $reuse_history );
 test_allowlist_records_num( $node, $file_name, 1, "add 1 user to allow list" );
@@ -44,13 +45,13 @@ test_manage_exception( $node, 'add', $user_name, $reuse_history );
 
 # expect to be the same as above
 test_allowlist_records_num( $node, $file_name, 1,
-    "add the same user to allow list" );
+  "add the same user to allow list" );
 
 test_manage_exception( $node, 'remove', $user_name, $reuse_history );
 
 # expect empty
 test_allowlist_records_num( $node, $file_name, 0,
-    "remove 1 user to allow list" );
+  "remove 1 user to allow list" );
 
 # Add a user to allow list, remove twice
 test_manage_exception( $node, 'add', $user_name, $reuse_history );
@@ -62,10 +63,10 @@ test_manage_exception( $node, 'remove', $user_name, $reuse_history );
 
 # expect empty
 test_allowlist_records_num( $node, $file_name, 0,
-    "remove 1 user to allow list" );
+  "remove 1 user to allow list" );
 
 test_manage_exception( $node, 'remove', $user_name, $reuse_history );
 
 # expect empty
 test_allowlist_records_num( $node, $file_name, 0,
-    "remove the same user to allow list" );
+  "remove the same user to allow list" );

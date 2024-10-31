@@ -1,4 +1,4 @@
-#include "password_check_history.h"
+#include "history.h"
 
 /*
  * Compare the supplied password with the password used in history for the user

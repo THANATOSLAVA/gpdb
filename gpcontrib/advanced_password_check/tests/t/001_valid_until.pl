@@ -71,8 +71,10 @@ $node->safe_psql( $db_name,
 test_role( $node, 'dev_user', 'md5', 2 );
 
 # JSON file is corrupted. User can still login if authentication passed
-my $expiration_file = 'gp_extensions/advanced_password_check/gp_password_expiration.json';
-write_to_file( $node, $expiration_file, '{xxx', "write to file $expiration_file" );
+my $expiration_file =
+  'gp_extensions/advanced_password_check/gp_password_expiration.json';
+write_to_file( $node, $expiration_file, '{xxx',
+    "write to file $expiration_file" );
 
 # expect login succeed. User can still login if authentication passed even if JSON file is corrupted
 # there will be warning in pg_log

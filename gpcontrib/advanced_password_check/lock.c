@@ -1,4 +1,4 @@
-#include "password_check_lock.h"
+#include "lock.h"
 
 /*
  * Required locks: login_block_lock

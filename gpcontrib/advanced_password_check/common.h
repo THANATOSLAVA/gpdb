@@ -15,6 +15,8 @@
 #include "storage/lwlock.h"
 #include "utils/acl.h"
 #include "libpq/libpq.h"
+#include "fmgr.h"
+#include "funcapi.h"
 
 /* GUC variables */
 extern int   password_min_len;
@@ -45,6 +47,8 @@ extern LWLock *login_block_lock;
 
 extern const char *const feature_key_history_n;
 extern const char *const feature_key_password_reuse_days;
+extern const char *const feature_key_valid_until;
+extern const char *const feature_key_password_login_attempts;
 
 /* Cache fields for password_history and password_expiration when CREATE ROLE */
 typedef struct pcheck_saved
@@ -158,5 +162,8 @@ typedef enum
 	} while (false)
 
 char *GetUserNameFromIdMisingOk(Oid roleid);
+
+Datum _int_to_text_datum(int val);
+Datum _bool_to_text_datum(bool val);
 
 #endif // PASSWORD_CHECK_COMMON_H

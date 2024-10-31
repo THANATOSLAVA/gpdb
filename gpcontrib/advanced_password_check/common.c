@@ -1,4 +1,4 @@
-#include "password_check_common.h"
+#include "common.h"
 
 /* GUC variables */
 int   password_min_len       = 8;
@@ -28,8 +28,10 @@ LWLock *password_history_lock;
 LWLock *password_expiration_lock;
 LWLock *login_block_lock;
 
-const char *const feature_key_history_n           = "password_reuse_history";
-const char *const feature_key_password_reuse_days = "password_reuse_days";
+const char *const feature_key_history_n               = "password_reuse_history";
+const char *const feature_key_password_reuse_days     = "password_reuse_days";
+const char *const feature_key_valid_until             = "password_max_age";
+const char *const feature_key_password_login_attempts = "password_login_attempts";
 
 pcheck_saved at_create_role;
 
@@ -52,4 +54,18 @@ GetUserNameFromIdMisingOk(Oid roleid)
 
 	ReleaseSysCache(tuple);
 	return result;
+}
+
+Datum
+_int_to_text_datum(int val)
+{
+	char int32_str[INT32_LENGTH];
+	pg_ltoa(val, int32_str);
+	return CStringGetTextDatum(int32_str);
+}
+
+Datum
+_bool_to_text_datum(bool val)
+{
+	return CStringGetTextDatum(val ? "t" : "f");
 }

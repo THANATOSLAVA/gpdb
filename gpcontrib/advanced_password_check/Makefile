@@ -1,6 +1,6 @@
 MODULE_big = advanced_password_check
-OBJS = advanced_password_check.o password_check_common.o password_check_model.o password_check_allowlist.o \
-	password_check_history.o password_check_expire.o password_check_lock.o $(WIN32RES) yyjson.o
+OBJS = advanced_password_check.o common.o model.o allowlist.o \
+	history.o expire.o lock.o udf.o $(WIN32RES) yyjson.o
 PGFILEDESC = "advanced_password_check - strengthen user password checks"
 EXTENSION = advanced_password_check
 DATA = advanced_password_check--1.0.sql advanced_password_check--1.1.sql advanced_password_check--1.2.sql \

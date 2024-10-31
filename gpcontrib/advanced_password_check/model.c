@@ -1,4 +1,4 @@
-#include "password_check_model.h"
+#include "model.h"
 
 char *password_json_dir = "gp_extensions/advanced_password_check";
 

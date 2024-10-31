@@ -8,10 +8,10 @@ use JSON::PP;
 use Utils::utils;
 
 if ($windows_os) {
-    plan skip_all => "authentication tests cannot run on Windows";
+  plan skip_all => "authentication tests cannot run on Windows";
 }
 else {
-    plan tests => 31;
+  plan tests => 31;
 }
 
 # block user only by rolename
@@ -31,15 +31,15 @@ my $user_name = 'advanced_password_check_test_block_user';
 # allow user to login with password locally
 reset_pg_hba( $node, $auth_method, [$user_name] );
 add_setting_conf( $node,
-    'advanced_password_check.password_login_attempts = 3' );
+  'advanced_password_check.password_login_attempts = 3' );
 
 $node->safe_psql( $db_name, drop_role($user_name) );
 
 test_sql_stmt( $node, "CREATE ROLE $user_name WITH login password 'a';",
-    0, "create role $user_name" );
+  0, "create role $user_name" );
 
 test_sql_stmt( $node, "show advanced_password_check.password_login_attempts;",
-    0, "show password_login_attempts" );
+  0, "show password_login_attempts" );
 
 # expect to fail
 $ENV{'PGPASSWORD'} = 'b';
@@ -56,10 +56,10 @@ test_role( $node, $user_name, $auth_method, 2 );
 
 # add user to allowlist
 test_sql_stmt(
-    $node,
+  $node,
 "SELECT advanced_password_check.manage_exception_list('add', 'advanced_password_check_test_block_user', 'password_login_attempts');",
-    0,
-    "add user to allowlist"
+  0,
+  "add user to allowlist"
 );
 
 # expect to succeed. User is in allowlist
@@ -67,35 +67,34 @@ test_role( $node, $user_name, $auth_method, 0 );
 
 # remove user from allowlist
 test_sql_stmt(
-    $node,
+  $node,
 "SELECT advanced_password_check.manage_exception_list('remove', 'advanced_password_check_test_block_user', 'password_login_attempts');",
-    0,
-    "remove user from allowlist"
+  0,
+  "remove user from allowlist"
 );
 
 # expect to fail. error message: user is blocked
 test_role( $node, $user_name, $auth_method, 2 );
 
 # turn off feature password_login_attempts
-remove_setting_conf( $node,
-    'advanced_password_check.password_login_attempts' );
+remove_setting_conf( $node, 'advanced_password_check.password_login_attempts' );
 
 # expect to succeed. Because feature password_login_attempts is off
 test_role( $node, $user_name, $auth_method, 0 );
 
 # turn on feature password_login_attempts
 add_setting_conf( $node,
-    'advanced_password_check.password_login_attempts = 3' );
+  'advanced_password_check.password_login_attempts = 3' );
 
 # expect to fail. error message: user is blocked
 test_role( $node, $user_name, $auth_method, 2 );
 
 # unblock user
 test_sql_stmt(
-    $node,
+  $node,
 "SELECT advanced_password_check.unblock_account('advanced_password_check_test_block_user');",
-    0,
-    "unblock user"
+  0,
+  "unblock user"
 );
 
 # expect to succeed
@@ -111,7 +110,7 @@ my $events_file =
 
 # expect to have 2 records in the events array
 test_records_num( $node, $events_file, 2,
-    "expect to have 2 records in the events array" );
+  "expect to have 2 records in the events array" );
 
 # expect to succeed
 $ENV{'PGPASSWORD'} = 'a';
@@ -135,10 +134,10 @@ test_role( $node, $user_name, $auth_method, 2 );
 
 # set blocking for the user expired
 test_sql_stmt(
-    $node,
+  $node,
 "SELECT advanced_password_check.change_block_until_for_user('advanced_password_check_test_block_user', '', 2, 1);",
-    0,
-    "set blocking for the user expired"
+  0,
+  "set blocking for the user expired"
 );
 
 # blocking is expired, the user should have another 3-1 attempts to try before succeed
