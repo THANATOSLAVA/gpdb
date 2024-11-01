@@ -3359,20 +3359,6 @@ freeDisorderedPackets(MotionConn *conn)
 }
 
 /*
- * chunkTransportStateEntryInitialized
- *  	Check whether the transport state entry is initialized.
- */
-static bool
-chunkTransportStateEntryInitialized(ChunkTransportState *transportStates,
-									int16 motNodeID)
-{
-	if (motNodeID > transportStates->size || !transportStates->states[motNodeID - 1].valid)
-		return false;
-
-	return true;
-}
-
-/*
  * computeNetworkStatistics
  * 		Compute the max/min/avg network statistics.
  */

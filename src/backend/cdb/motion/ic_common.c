@@ -71,6 +71,20 @@ static interconnect_handle_t *allocate_interconnect_handle(void);
 static void destroy_interconnect_handle(interconnect_handle_t *h);
 static interconnect_handle_t *find_interconnect_handle(ChunkTransportState *icContext);
 
+/*
+ * chunkTransportStateEntryInitialized
+ *  	Check whether the transport state entry is initialized.
+ */
+bool
+chunkTransportStateEntryInitialized(ChunkTransportState *transportStates,
+									int16 motNodeID)
+{
+	if (motNodeID > transportStates->size || !transportStates->states[motNodeID - 1].valid)
+		return false;
+
+	return true;
+}
+
 static void
 logChunkParseDetails(MotionConn *conn, uint32 ic_instance_id)
 {

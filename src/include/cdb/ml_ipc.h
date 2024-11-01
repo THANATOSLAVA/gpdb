@@ -222,6 +222,9 @@ extern void readPacket(MotionConn *conn, ChunkTransportState *transportStates);
  */
 extern void  MlPutRxBufferIFC(ChunkTransportState *transportStates, int motNodeID, int route);
 
+/* check whether transport state for a motion node is valid */
+extern bool chunkTransportStateEntryInitialized(ChunkTransportState *transportStates, int16 motNodeID);
+
 #define getChunkTransportState(transportState, motNodeID, ppEntry) \
 	do { \
 		Assert((transportState) != NULL);		\

@@ -2038,6 +2038,12 @@ TeardownTCPInterconnect(ChunkTransportState *transportStates, bool hasErrors)
 
 		aSlice = (Slice *) list_nth(transportStates->sliceTable->slices, childId);
 
+		SIMPLE_FAULT_INJECTOR("cleanup_receiving_motion_nodes");
+
+		/* We might've already cleaned this up (e.g. reentry after ERROR). */
+		if (!chunkTransportStateEntryInitialized(transportStates, aSlice->sliceIndex))
+			continue;
+
 		getChunkTransportState(transportStates, aSlice->sliceIndex, &pEntry);
 
 		if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
