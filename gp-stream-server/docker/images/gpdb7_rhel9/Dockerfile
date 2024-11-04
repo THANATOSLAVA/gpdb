@@ -10,7 +10,7 @@ RUN yum -y install cyrus-sasl-gssapi patch iputils sudo hostname rpm-build libst
 RUN useradd -rm -d /home/gpadmin -s /bin/bash -g root -G wheel -p "" -u 1000 gpadmin
 
 # Add python command
-# RUN sudo ln -s /usr/bin/python3 /usr/bin/python
+RUN sudo ln -s /usr/bin/python3 /usr/bin/python
 
 # Install cmake
 COPY --from=gpss-build /opt/cmake-3.17.2 /opt/cmake-3.17.2

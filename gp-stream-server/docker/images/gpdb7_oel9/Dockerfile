@@ -10,6 +10,9 @@ RUN dnf -y install epel-release && \
 # Add gpadmin
 RUN useradd -rm -d /home/gpadmin -s /bin/bash -g root -G wheel -p "" -u 1000 gpadmin
 
+# Add python command
+RUN sudo ln -s /usr/bin/python3 /usr/bin/python
+
 # Install cmake
 COPY --from=gpss-build /opt/cmake-3.17.2 /opt/cmake-3.17.2
 ENV PATH="/opt/cmake-3.17.2/bin:${PATH}"
