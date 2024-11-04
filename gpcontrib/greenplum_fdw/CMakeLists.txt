@@ -27,9 +27,8 @@ install (
     greenplum_fdw.control
     DESTINATION "${PG_SHARE_DIR}/extension"
 )
+file(GLOB GREENPLUM_FDW_SQLS "${CMAKE_CURRENT_SOURCE_DIR}/*.sql")
 install (
     FILES
-    greenplum_fdw--1.0.sql
-    greenplum_fdw--1.0--1.1.sql
-    greenplum_fdw--1.1.sql
+    ${GREENPLUM_FDW_SQLS}
     DESTINATION "${PG_SHARE_DIR}/extension")

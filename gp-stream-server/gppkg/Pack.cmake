@@ -75,6 +75,7 @@ install(
     DESTINATION share/postgresql/extension
     COMPONENT extcomp)
 
+file(GLOB GREENPLUM_FDW_SQLS "${CMAKE_CURRENT_SOURCE_DIR}/extensions/greenplum_fdw_${GP_MAJOR_VERSION}/*.sql")
 if (NOT ${GP_MAJOR_VERSION} EQUAL 5)
     install(
         FILES
@@ -83,7 +84,7 @@ if (NOT ${GP_MAJOR_VERSION} EQUAL 5)
         COMPONENT extcomp)
     install(
         FILES
-        ${CMAKE_CURRENT_SOURCE_DIR}/extensions/greenplum_fdw_${GP_MAJOR_VERSION}/greenplum_fdw--1.0.sql
+        ${GREENPLUM_FDW_SQLS}
         DESTINATION share/postgresql/extension
         COMPONENT extcomp)
     install(
