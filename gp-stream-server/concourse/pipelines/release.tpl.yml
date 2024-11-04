@@ -7,12 +7,6 @@ resource_types:
     type: docker-image
     source:
       repository: mirror.gcr.io/frodenas/gcs-resource
-  - name: pivnet
-    type: registry-image
-    source:
-      password: ((dataflow/dataflow-gcs-account-key-dev2))
-      repository: gcr.io/data-gpdb-dev2/gpss-pivnet
-      username: _json_key
 
 resources:
 - name: gpss_src
@@ -299,13 +293,6 @@ resources:
     json_key: ((dataflow/gpss-concourse-resource-prod))
     regexp: gpss_release/gpss_release_(.*).tar.gz
 
-- name: gpss_pivnet
-  type: pivnet
-  source:
-    api_token: ((dataflow/gpss-pivnet-uaa-token))
-    product_slug: greenplum-streaming-server
-    endpoint: https://network.tanzu.vmware.com
-
 jobs:
 - name: unit_test_coverage
   plan:
@@ -465,7 +452,7 @@ jobs:
     image: ~~distro~~
     timeout: 180m
 
-- name: push_to_pivnet
+- name: push_to_release_pkg
   plan:
   - get: gpss_src
     tags: [ broadcom-internal ]
@@ -555,7 +542,7 @@ jobs:
         - abi_test_gpdb7_oel9
       params:
         unpack: true
-  - task: prepare_pivnet
+  - task: prepare_realease_pkg
     config:
       platform: linux
       inputs:
@@ -583,78 +570,73 @@ jobs:
   - put: release_pkg
     params:
       file: gpss_release_tarball/*.tar.gz
-  - put: gpss_pivnet
-    params:
-      reuse: true
-      file_glob: gpss_release/*
-      metadata_file: metadata/metadata.yml
 
 - name: push_to_gpdb_release
   plan:
   - in_parallel:
     - get: release_pkg_gpdb6_centos6
       passed:
-        - push_to_pivnet
+        - push_to_release_pkg
       params:
         unpack: true
     - get: release_pkg_gpdb6_centos7
       passed:
-        - push_to_pivnet
+        - push_to_release_pkg
       params:
         unpack: true
     - get: release_pkg_gpdb6_rhel8
       passed:
-      - push_to_pivnet
+      - push_to_release_pkg
       params:
         unpack: true
     - get: release_pkg_gpdb6_rhel9
       passed:
-      - push_to_pivnet
+      - push_to_release_pkg
       params:
         unpack: true
     - get: release_pkg_gpdb6_rocky9
       passed:
-      - push_to_pivnet
+      - push_to_release_pkg
       params:
         unpack: true
     - get: release_pkg_gpdb6_oel9
       passed:
-      - push_to_pivnet
+      - push_to_release_pkg
       params:
         unpack: true
     - get: release_pkg_gpdb6_ubuntu18
       passed:
-        - push_to_pivnet
+        - push_to_release_pkg
       params:
         unpack: true
     - get: release_pkg_gpdb7_rhel8
       passed:
-        - push_to_pivnet
+        - push_to_release_pkg
       params:
         unpack: true
     - get: release_pkg_gpdb7_rhel9
       passed:
-        - push_to_pivnet
+        - push_to_release_pkg
       params:
         unpack: true
     - get: release_pkg_gpdb7_rocky8
       passed:
-        - push_to_pivnet
+        - push_to_release_pkg
       params:
         unpack: true
     - get: release_pkg_gpdb7_oel8
       passed:
-        - push_to_pivnet
+        - push_to_release_pkg
       params:
         unpack: true
     - get: release_pkg_gpdb7_rocky9
       passed:
-        - push_to_pivnet
+        - push_to_release_pkg
       params:
         unpack: true
     - get: release_pkg_gpdb7_oel9
       passed:
-        - push_to_pivnet
+        - push_to_release_pkg
       params:
         unpack: true
   - in_parallel:
