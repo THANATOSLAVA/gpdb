@@ -58,10 +58,11 @@ print_result_attributes(PGconn *conn, PGresult *res)
 	for (int i=0; i<PQnfields(res); i++)
 	{
 		printf("Attribute resno=%d name=%s tableoid='%s'::regclass::oid "
-				"typeoid=%d size=%d\n",
+				"columnid=%d typeoid=%d size=%d\n",
 			   i,
 			   PQfname(res, i),
 			   oid_to_tablename(conn, PQftable(res, i)),
+			   PQftablecol(res, i),
 			   PQftype(res, i),
 			   PQfsize(res, i));
 	}
@@ -101,17 +102,21 @@ main(int argc, char **argv)
 	res = run_query(conn, "SELECT 42 FROM pg_settings LIMIT 1;");
 	print_result_attributes(conn, res);
 
-	res = run_query(conn, "SELECT col from my_const_view;");
+	res = run_query(conn, "SELECT col1 from my_const_view;");
 	print_result_attributes(conn, res);
 
-	res = run_query(conn, "SELECT col from my_tvf_view;");
+	res = run_query(conn, "SELECT col1 from my_tvf_view;");
 	print_result_attributes(conn, res);
 
-	res = run_query(conn, "SELECT col from my_tvf_view GROUP BY col;");
+	res = run_query(conn, "SELECT col1 from my_tvf_view GROUP BY col1;");
 	print_result_attributes(conn, res);
 
-	res = run_query(conn, "SELECT v2.col, v1.col from my_tvf_view AS v1, "
+	res = run_query(conn, "SELECT v2.col1, v1.col1 from my_tvf_view AS v1, "
 					"my_const_view AS v2;");
+	print_result_attributes(conn, res);
+
+	res = run_query(conn, "SELECT v2.col1, v1.col1, v2.col2, v1.col2 "
+					"from my_tvf_view AS v1, my_const_view AS v2;");
 	print_result_attributes(conn, res);
 
 	PQclear(res);

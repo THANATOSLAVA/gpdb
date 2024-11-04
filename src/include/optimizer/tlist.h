@@ -41,6 +41,8 @@ extern bool tlist_same_exprs(List *tlist1, List *tlist2);
 extern bool tlist_same_datatypes(List *tlist, List *colTypes, bool junkOK);
 extern bool tlist_same_collations(List *tlist, List *colCollations, bool junkOK);
 
+extern void apply_tlist_labeling(List *dest_tlist, List *src_tlist);
+
 extern TargetEntry *get_sortgroupref_tle(Index sortref,
 					 List *targetList);
 extern TargetEntry *get_sortgroupclause_tle(SortGroupClause *sgClause,

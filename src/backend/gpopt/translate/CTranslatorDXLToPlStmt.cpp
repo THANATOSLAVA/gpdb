@@ -26,6 +26,7 @@ extern "C" {
 #include "nodes/nodes.h"
 #include "nodes/plannodes.h"
 #include "nodes/primnodes.h"
+#include "optimizer/tlist.h"
 #include "utils/guc.h"
 #include "utils/lsyscache.h"
 #include "utils/typcache.h"
@@ -67,25 +68,42 @@ ULONG CTranslatorDXLToPlStmt::m_external_scan_counter = 0;
 
 static bool update_unknown_locale_walker(Node *node, void *context);
 
+static List *
+filter_out_resjunk_columns(List *targetlist)
+{
+	List *result = NIL;
+
+	ListCell *lc = NULL;
+	ForEach(lc, targetlist)
+	{
+		TargetEntry *te = (TargetEntry *) lfirst(lc);
+		if (!te->resjunk)
+		{
+			result = lappend(result, te);
+		}
+	}
+	return result;
+}
+
 // Fix up "to" target entry list
 //
 // A couple operations are performed here:
-//  1. Assign resorigtbl in "to" target entry based on original "from" target
-//     entry.
+//  1. Reattach attributes in final "to" target entry based on original "from"
+//     target entry.
 //  2. Resolve "UNKNOWN" resname using the original query.
 static void
 UpdateTargetEntryList(List *to, List *from, const Query *query)
 {
+	if (query && query->commandType == CMD_SELECT)
+	{
+		// Update final targetlist. This is relevant for SELECT on VIEW
+		apply_tlist_labeling(to, filter_out_resjunk_columns(from));
+	}
+
 	ListCell *lc_to = NULL;
-	ListCell *lc_from = NULL;
-	ForBoth(lc_to, to, lc_from, from)
+	ForEach(lc_to, to)
 	{
 		TargetEntry *te_to = (TargetEntry *) lfirst(lc_to);
-		TargetEntry *te_from = (TargetEntry *) lfirst(lc_from);
-		if (te_to->resorigtbl == 0)
-		{
-			te_to->resorigtbl = te_from->resorigtbl;
-		}
 
 		// ORCA represents strings using wide characters. That can
 		// require converting from multibyte characters using
