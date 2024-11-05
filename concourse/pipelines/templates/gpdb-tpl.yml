@@ -1,6 +1,6 @@
 {% set CLI_BEHAVE_TESTS = [
                       { 'name': 'gpinitstandby',
-                        'use_concourse_cluster': false },
+                        'use_concourse_cluster': true },
                       { 'name': 'gprecoverseg',
                         'use_concourse_cluster': true,
                         'additional_ccp_vars': 'number_of_nodes: 3',
