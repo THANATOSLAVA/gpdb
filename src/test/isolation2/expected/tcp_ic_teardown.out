@@ -67,7 +67,7 @@ DETAIL:  1 connection(s) with pending response after 3 seconds
 -- teardown interconnect again during ABORT, and ERROR again. That would loop
 -- forever until ERRORDATA_STACK_SIZE is reached.
 create table tcp_ic_teardown2(a int, b int, c int);
-CREATE TABLE
+CREATE
 -- On a segment, suspend a slice that's going to cleanup the transport state of
 -- its receiving motion nodes.
 select gp_inject_fault('cleanup_receiving_motion_nodes', 'suspend',dbid) from gp_segment_configuration where content=0 and role='p';
@@ -85,7 +85,7 @@ select gp_inject_fault('waitOnOutbound', 'skip',dbid) from gp_segment_configurat
 1: begin;
 BEGIN
 1: declare c1 cursor for select * from tcp_ic_teardown2 a join tcp_ic_teardown2 b using(b) join tcp_ic_teardown2 c using (b);
-DECLARE CURSOR
+DECLARE
 -- Wait until the 3 children have finished calling waitOnOutbound().
 -- Then, inject an ERROR for the parent slice.
 select gp_wait_until_triggered_fault('waitOnOutbound', 3, dbid) FROM gp_segment_configuration where content=0 and role='p';
