@@ -33,6 +33,7 @@
 #include "gpopt/minidump/CSerializableStackTrace.h"
 #include "gpopt/operators/CExpression.h"
 #include "gpopt/operators/CExpressionHandle.h"
+#include "gpopt/operators/CExpressionPostprocessor.h"
 #include "gpopt/operators/CLogical.h"
 #include "gpopt/operators/CPattern.h"
 #include "gpopt/operators/CPatternLeaf.h"
@@ -1835,6 +1836,8 @@ CEngine::PexprExtractPlan()
 										  m_pqc->Prpp(),
 										  m_search_stage_array->Size());
 	}
+
+	pexpr = CExpressionPostprocessor::PexprPostprocess(m_mp, pexpr);
 
 	if (NULL == pexpr)
 	{
