@@ -126,6 +126,87 @@ nextFailedState(FtsMessageState state)
 	return result;
 }
 
+static char *
+ftsMessageStateEnumToStr(FtsMessageState state)
+{
+	char	   *result = NULL;
+
+	switch (state)
+	{
+		case FTS_PROBE_SEGMENT:
+			result = "FTS_PROBE_SEGMENT";
+			break;
+		case FTS_SYNCREP_OFF_SEGMENT:
+			result = "FTS_SYNCREP_OFF_SEGMENT";
+			break;
+		case FTS_PROMOTE_SEGMENT:
+			result = "FTS_PROMOTE_SEGMENT";
+			break;
+		case FTS_PROBE_RETRY_WAIT:
+			result = "FTS_PROBE_RETRY_WAIT";
+			break;
+		case FTS_SYNCREP_OFF_RETRY_WAIT:
+			result = "FTS_SYNCREP_OFF_RETRY_WAIT";
+			break;
+		case FTS_PROMOTE_RETRY_WAIT:
+			result = "FTS_PROMOTE_RETRY_WAIT";
+			break;
+		case FTS_PROBE_SUCCESS:
+			result = "FTS_PROBE_SUCCESS";
+			break;
+		case FTS_SYNCREP_OFF_SUCCESS:
+			result = "FTS_SYNCREP_OFF_SUCCESS";
+			break;
+		case FTS_PROMOTE_SUCCESS:
+			result = "FTS_PROMOTE_SUCCESS";
+			break;
+		case FTS_PROBE_FAILED:
+			result = "FTS_PROBE_FAILED";
+			break;
+		case FTS_SYNCREP_OFF_FAILED:
+			result = "FTS_SYNCREP_OFF_FAILED";
+			break;
+		case FTS_PROMOTE_FAILED:
+			result = "FTS_PROMOTE_FAILED";
+			break;
+		case FTS_RESPONSE_PROCESSED:
+			result = "FTS_RESPONSE_PROCESSED";
+			break;
+		default:
+			ereport(ERROR, (errmsg("unknown state of fts message state (%d)", state)));
+	}
+	Assert(result != NULL);
+
+	return result;
+}
+
+
+static char *
+ftsPMRestartStateEnumToStr(PMRestartState restart_state) {
+	char *result = NULL;
+
+	switch (restart_state)
+	{
+		case PM_NOT_IN_RESTART:
+			result = "PM_NOT_IN_RESTART";
+			break;
+		case PM_IN_RECOVERY_MAKING_PROGRESS:
+			result = "PM_IN_RECOVERY_MAKING_PROGRESS";
+			break;
+		case PM_IN_RECOVERY_NOT_MAKING_PROGRESS:
+			result = "PM_IN_RECOVERY_NOT_MAKING_PROGRESS";
+			break;
+		case PM_IN_RESETTING:
+			result = "PM_IN_RESETTING";
+			break;
+		default:
+			ereport(ERROR, (errmsg("unknown state of primary segment restart state (%d)", restart_state)));
+	}
+	Assert(result != NULL);
+
+	return result;
+}
+
 static bool
 allDone(fts_context *context)
 {
@@ -176,10 +257,11 @@ ftsConnectStart(fts_segment_info *ftsInfo)
 	}
 	if (ftsInfo->conn->status == CONNECTION_BAD)
 	{
-		elog(LOG, "FTS: cannot establish libpq connection to "
-			 "(content=%d, dbid=%d): %s",
-			 ftsInfo->primary_cdbinfo->config->segindex, ftsInfo->primary_cdbinfo->config->dbid,
-			 PQerrorMessage(ftsInfo->conn));
+		elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
+			   "FTS: cannot establish libpq connection to (content=%d, dbid=%d): %s",
+			   ftsInfo->primary_cdbinfo->config->segindex,
+			   ftsInfo->primary_cdbinfo->config->dbid,
+			   PQerrorMessage(ftsInfo->conn));
 		return false;
 	}
 
@@ -223,14 +305,14 @@ checkIfFailedDueToNormalRestart(fts_segment_info *ftsInfo)
 #ifdef USE_ASSERT_CHECKING
 			elog(ERROR,
 #else
-			elog(LOG,
+			elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
 #endif
 				"invalid in-recovery message %s "
-				"(content=%d, dbid=%d) state=%d",
+				"(content=%d, dbid=%d) state=%s",
 				PQerrorMessage(ftsInfo->conn),
 				ftsInfo->primary_cdbinfo->config->segindex,
 				ftsInfo->primary_cdbinfo->config->dbid,
-				ftsInfo->state);
+				ftsMessageStateEnumToStr(ftsInfo->state));
 			return;
 		}
 		tmpptr = ((uint64) tmp_xlogid) << 32 | (uint64) tmp_xrecoff;
@@ -260,11 +342,12 @@ checkIfFailedDueToNormalRestart(fts_segment_info *ftsInfo)
 		else if (tmpptr <= ftsInfo->xlogrecptr)
 		{
 			ftsInfo->restart_state = PM_IN_RECOVERY_NOT_MAKING_PROGRESS;
-			elog(LOG, "FTS: detected segment is in recovery mode and not making progress (content=%d) "
-				 "primary dbid=%d, mirror dbid=%d",
-				 ftsInfo->primary_cdbinfo->config->segindex,
-				 ftsInfo->primary_cdbinfo->config->dbid,
-				 ftsInfo->mirror_cdbinfo->config->dbid);
+			elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
+				   "FTS: detected segment is in recovery mode and not making progress (content=%d) "
+				   "primary dbid=%d, mirror dbid=%d",
+				   ftsInfo->primary_cdbinfo->config->segindex,
+				   ftsInfo->primary_cdbinfo->config->dbid,
+				   ftsInfo->mirror_cdbinfo->config->dbid);
 		}
 		else
 		{
@@ -283,11 +366,12 @@ checkIfFailedDueToNormalRestart(fts_segment_info *ftsInfo)
 	else if (strstr(PQerrorMessage(ftsInfo->conn), _(POSTMASTER_IN_RESET_MSG)))
 	{
 		ftsInfo->restart_state = PM_IN_RESETTING;
-		elog(LOG, "FTS: detected segment is in RESET state (content=%d) "
-				   "primary dbid=%d, mirror dbid=%d",
-				   ftsInfo->primary_cdbinfo->config->segindex,
-				   ftsInfo->primary_cdbinfo->config->dbid,
-				   ftsInfo->mirror_cdbinfo->config->dbid);
+		elogif(gp_log_fts >= GPVARS_VERBOSITY_VERBOSE, LOG,
+			   "FTS: detected segment is in RESET state (content=%d) "
+			   "primary dbid=%d, mirror dbid=%d",
+			   ftsInfo->primary_cdbinfo->config->segindex,
+			   ftsInfo->primary_cdbinfo->config->dbid,
+			   ftsInfo->mirror_cdbinfo->config->dbid);
 	}
 }
 
@@ -309,15 +393,9 @@ ftsConnect(fts_context *context)
 	for (i = 0; i < context->num_pairs; i++)
 	{
 		fts_segment_info *ftsInfo = &context->perSegInfos[i];
-		elogif(gp_log_fts == GPVARS_VERBOSITY_DEBUG, LOG,
-			   "FTS: ftsConnect (content=%d, dbid=%d) state=%d, "
-			   "retry_count=%d, conn->status=%d",
-			   ftsInfo->primary_cdbinfo->config->segindex,
-			   ftsInfo->primary_cdbinfo->config->dbid,
-			   ftsInfo->state, ftsInfo->retry_count,
-			   ftsInfo->conn ? ftsInfo->conn->status : -1);
 		if (ftsInfo->conn && PQstatus(ftsInfo->conn) == CONNECTION_OK)
 			continue;
+
 		switch(ftsInfo->state)
 		{
 			case FTS_PROBE_SEGMENT:
@@ -335,6 +413,14 @@ ftsConnect(fts_context *context)
 								ftsInfo->retry_count <= gp_fts_probe_retries);
 					if (!ftsConnectStart(ftsInfo))
 						ftsInfo->state = nextFailedState(ftsInfo->state);
+
+					elogif((gp_log_fts >= GPVARS_VERBOSITY_DEBUG && ftsInfo->state != FTS_RESPONSE_PROCESSED), LOG,
+						   "FTS: ftsConnect (content=%d, dbid=%d) state=%s, restart_state=%s, "
+						   "retry_count=%d, conn->status=%d",
+						   ftsInfo->primary_cdbinfo->config->segindex,
+						   ftsInfo->primary_cdbinfo->config->dbid,
+						   ftsMessageStateEnumToStr(ftsInfo->state), ftsPMRestartStateEnumToStr(ftsInfo->restart_state), ftsInfo->retry_count,
+						   ftsInfo->conn ? ftsInfo->conn->status : -1);
 				}
 				else if (ftsInfo->poll_revents & (POLLOUT | POLLIN))
 				{
@@ -347,13 +433,13 @@ ftsConnect(fts_context *context)
 							 * completed.  Next step should now be able to send
 							 * the appropriate FTS message.
 							 */
-							elogif(gp_log_fts == GPVARS_VERBOSITY_DEBUG, LOG,
+							elogif(gp_log_fts >= GPVARS_VERBOSITY_DEBUG, LOG,
 								   "FTS: established libpq connection "
-								   "(content=%d, dbid=%d) state=%d, "
+								   "(content=%d, dbid=%d) state=%s, "
 								   "retry_count=%d, conn->status=%d",
 								   ftsInfo->primary_cdbinfo->config->segindex,
 								   ftsInfo->primary_cdbinfo->config->dbid,
-								   ftsInfo->state, ftsInfo->retry_count,
+								   ftsMessageStateEnumToStr(ftsInfo->state), ftsInfo->retry_count,
 								   ftsInfo->conn->status);
 							ftsInfo->poll_events = POLLOUT;
 							break;
@@ -378,12 +464,13 @@ ftsConnect(fts_context *context)
 						case PGRES_POLLING_FAILED:
 							ftsInfo->state = nextFailedState(ftsInfo->state);
 							checkIfFailedDueToNormalRestart(ftsInfo);
-							elog(LOG, "FTS: cannot establish libpq connection "
-								 "(content=%d, dbid=%d): %s, retry_count=%d",
-								 ftsInfo->primary_cdbinfo->config->segindex,
-								 ftsInfo->primary_cdbinfo->config->dbid,
-								 PQerrorMessage(ftsInfo->conn),
-								 ftsInfo->retry_count);
+							elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
+								   "FTS: cannot establish libpq connection "
+								   "(content=%d, dbid=%d): %s, retry_count=%d",
+								   ftsInfo->primary_cdbinfo->config->segindex,
+								   ftsInfo->primary_cdbinfo->config->dbid,
+								   PQerrorMessage(ftsInfo->conn),
+								   ftsInfo->retry_count);
 							break;
 
 						default:
@@ -396,12 +483,12 @@ ftsConnect(fts_context *context)
 					}
 				}
 				else
-					elogif(gp_log_fts >= GPVARS_VERBOSITY_VERBOSE, LOG,
-						   "FTS: ftsConnect (content=%d, dbid=%d) state=%d, "
+					elogif(gp_log_fts >= GPVARS_VERBOSITY_DEBUG, LOG,
+						   "FTS: ftsConnect (content=%d, dbid=%d) state=%s, "
 						   "retry_count=%d, conn->status=%d pollfd.revents unset",
 						   ftsInfo->primary_cdbinfo->config->segindex,
 						   ftsInfo->primary_cdbinfo->config->dbid,
-						   ftsInfo->state, ftsInfo->retry_count,
+						   ftsMessageStateEnumToStr(ftsInfo->state), ftsInfo->retry_count,
 						   ftsInfo->conn ? ftsInfo->conn->status : -1);
 				break;
 			case FTS_PROBE_SUCCESS:
@@ -431,7 +518,7 @@ ftsCheckTimeout(fts_segment_info *ftsInfo, pg_time_t now)
 	if (!IsFtsMessageStateSuccess(ftsInfo->state) &&
 		(int) (now - ftsInfo->startTime) > gp_fts_probe_timeout)
 	{
-		elog(LOG,
+		elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
 			 "FTS timeout detected for (content=%d, dbid=%d) "
 			 "state=%d, retry_count=%d,",
 			 ftsInfo->primary_cdbinfo->config->segindex,
@@ -472,7 +559,7 @@ ftsPoll(fts_context *context)
 	{
 		if (errno == EINTR)
 		{
-			elogif(gp_log_fts == GPVARS_VERBOSITY_DEBUG, LOG,
+			elogif(gp_log_fts >= GPVARS_VERBOSITY_DEBUG, LOG,
 				   "FTS: ftsPoll() interrupted, nfds %d", nfds);
 		}
 		else
@@ -480,15 +567,15 @@ ftsPoll(fts_context *context)
 	}
 	else if (nready == 0)
 	{
-		elogif(gp_log_fts == GPVARS_VERBOSITY_DEBUG, LOG,
+		elogif(gp_log_fts == GPVARS_VERBOSITY_VERBOSE, LOG,
 			   "FTS: ftsPoll() timed out, nfds %d", nfds);
 	}
 
-	elogif(gp_log_fts == GPVARS_VERBOSITY_DEBUG, LOG,
-		   "FTS: ftsPoll() found %d out of %d sockets ready",
-		   nready, nfds);
-
 	pg_time_t now = (pg_time_t) time(NULL);
+
+	elogif(gp_log_fts >= GPVARS_VERBOSITY_DEBUG, LOG,
+		   "FTS: ftsPoll found %d out of %d sockets ready ",
+		   nready, nfds);
 
 	/* Record poll() response poll_revents for each "per_segment" object. */
 	for (i = 0; i < context->num_pairs; i++)
@@ -506,31 +593,38 @@ ftsPoll(fts_context *context)
 			 */
 			if (ftsInfo->poll_revents & ftsInfo->poll_events)
 			{
+				elogif((gp_log_fts >= GPVARS_VERBOSITY_DEBUG && ftsInfo->state != FTS_RESPONSE_PROCESSED), LOG,
+					   "FTS: ftsPoll (content=%d, dbid=%d) found socket ready "
+					   " (revents=%d, events=%d) state=%s, retry_count=%d, conn->status=%d",
+					   ftsInfo->primary_cdbinfo->config->segindex, ftsInfo->primary_cdbinfo->config->dbid,
+					   ftsInfo->poll_revents, ftsInfo->poll_events,
+					   ftsMessageStateEnumToStr(ftsInfo->state),
+					   ftsInfo->retry_count, ftsInfo->conn ? ftsInfo->conn->status : -1);
 				ftsInfo->poll_events = 0;
 			}
 			else if (ftsInfo->poll_revents & (POLLHUP | POLLERR))
 			{
 				ftsInfo->state = nextFailedState(ftsInfo->state);
-				elog(LOG,
+				elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
 					 "FTS poll failed (revents=%d, events=%d) for "
-					 "(content=%d, dbid=%d) state=%d, retry_count=%d, "
+					 "(content=%d, dbid=%d) state=%s, retry_count=%d, "
 					 "libpq status=%d, asyncStatus=%d",
 					 ftsInfo->poll_revents, ftsInfo->poll_events,
 					 ftsInfo->primary_cdbinfo->config->segindex,
-					 ftsInfo->primary_cdbinfo->config->dbid, ftsInfo->state,
+					 ftsInfo->primary_cdbinfo->config->dbid, ftsMessageStateEnumToStr(ftsInfo->state),
 					 ftsInfo->retry_count, ftsInfo->conn->status,
 					 ftsInfo->conn->asyncStatus);
 			}
 			else if (ftsInfo->poll_revents)
 			{
 				ftsInfo->state = nextFailedState(ftsInfo->state);
-				elog(LOG,
+				elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
 					 "FTS unexpected events (revents=%d, events=%d) for "
-					 "(content=%d, dbid=%d) state=%d, retry_count=%d, "
+					 "(content=%d, dbid=%d) state=%s, retry_count=%d, "
 					 "libpq status=%d, asyncStatus=%d",
 					 ftsInfo->poll_revents, ftsInfo->poll_events,
 					 ftsInfo->primary_cdbinfo->config->segindex,
-					 ftsInfo->primary_cdbinfo->config->dbid, ftsInfo->state,
+					 ftsInfo->primary_cdbinfo->config->dbid, ftsMessageStateEnumToStr(ftsInfo->state),
 					 ftsInfo->retry_count, ftsInfo->conn->status,
 					 ftsInfo->conn->asyncStatus);
 			}
@@ -554,13 +648,6 @@ ftsSend(fts_context *context)
 	for (i = 0; i < context->num_pairs; i++)
 	{
 		ftsInfo = &context->perSegInfos[i];
-		elogif(gp_log_fts == GPVARS_VERBOSITY_DEBUG, LOG,
-			   "FTS: ftsSend (content=%d, dbid=%d) state=%d, "
-			   "retry_count=%d, conn->asyncStatus=%d",
-			   ftsInfo->primary_cdbinfo->config->segindex,
-			   ftsInfo->primary_cdbinfo->config->dbid,
-			   ftsInfo->state, ftsInfo->retry_count,
-			   ftsInfo->conn ? ftsInfo->conn->asyncStatus : -1);
 		switch(ftsInfo->state)
 		{
 			case FTS_PROBE_SEGMENT:
@@ -595,19 +682,20 @@ ftsSend(fts_context *context)
 					 */
 					ftsInfo->poll_events = POLLIN;
 					elogif(gp_log_fts >= GPVARS_VERBOSITY_VERBOSE, LOG,
-						   "FTS sent %s to (content=%d, dbid=%d), retry_count=%d",
+						   "FTS: sent %s to (content=%d, dbid=%d), state=%s, retry_count=%d",
 						   message, ftsInfo->primary_cdbinfo->config->segindex,
-						   ftsInfo->primary_cdbinfo->config->dbid, ftsInfo->retry_count);
+						   ftsInfo->primary_cdbinfo->config->dbid,
+						   ftsMessageStateEnumToStr(ftsInfo->state), ftsInfo->retry_count);
 				}
 				else
 				{
-					elog(LOG,
+					elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
 						 "FTS: failed to send %s to segment (content=%d, "
-						 "dbid=%d) state=%d, retry_count=%d, "
+						 "dbid=%d) state=%s, retry_count=%d, "
 						 "conn->asyncStatus=%d %s", message,
 						 ftsInfo->primary_cdbinfo->config->segindex,
 						 ftsInfo->primary_cdbinfo->config->dbid,
-						 ftsInfo->state, ftsInfo->retry_count,
+						 ftsMessageStateEnumToStr(ftsInfo->state), ftsInfo->retry_count,
 						 ftsInfo->conn->asyncStatus,
 						 PQerrorMessage(ftsInfo->conn));
 					ftsInfo->state = nextFailedState(ftsInfo->state);
@@ -643,7 +731,7 @@ probeRecordResponse(fts_segment_info *ftsInfo, PGresult *result)
 	ftsInfo->result.retryRequested = *PQgetvalue(result, 0,
 			Anum_fts_message_response_request_retry);
 
-	elogif(gp_log_fts >= GPVARS_VERBOSITY_DEBUG, LOG,
+	elogif(gp_log_fts >= GPVARS_VERBOSITY_VERBOSE, LOG,
 		   "FTS: segment (content=%d, dbid=%d, role=%c) reported "
 		   "isMirrorUp %d, isInSync %d, isSyncRepEnabled %d, "
 		   "isRoleMirror %d, and retryRequested %d to the prober.",
@@ -672,13 +760,6 @@ ftsReceive(fts_context *context)
 	for (i = 0; i < context->num_pairs; i++)
 	{
 		ftsInfo = &context->perSegInfos[i];
-		elogif(gp_log_fts == GPVARS_VERBOSITY_DEBUG, LOG,
-			   "FTS: ftsReceive (content=%d, dbid=%d) state=%d, "
-			   "retry_count=%d, conn->asyncStatus=%d",
-			   ftsInfo->primary_cdbinfo->config->segindex,
-			   ftsInfo->primary_cdbinfo->config->dbid,
-			   ftsInfo->state, ftsInfo->retry_count,
-			   ftsInfo->conn ? ftsInfo->conn->asyncStatus : -1);
 		switch(ftsInfo->state)
 		{
 			case FTS_PROBE_SEGMENT:
@@ -694,13 +775,15 @@ ftsReceive(fts_context *context)
 				/* Read the response that has arrived. */
 				if (!PQconsumeInput(ftsInfo->conn))
 				{
-					elog(LOG, "FTS: failed to read from (content=%d, dbid=%d)"
-						 " state=%d, retry_count=%d, conn->asyncStatus=%d %s",
-						 ftsInfo->primary_cdbinfo->config->segindex,
-						 ftsInfo->primary_cdbinfo->config->dbid,
-						 ftsInfo->state, ftsInfo->retry_count,
-						 ftsInfo->conn->asyncStatus,
-						 PQerrorMessage(ftsInfo->conn));
+					elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
+						   "FTS: failed to read from (content=%d, dbid=%d)"
+						   " state=%s, retry_count=%d, conn->asyncStatus=%d %s",
+						   ftsInfo->primary_cdbinfo->config->segindex,
+						   ftsInfo->primary_cdbinfo->config->dbid,
+						   ftsMessageStateEnumToStr(ftsInfo->state),
+						   ftsInfo->retry_count,
+						   ftsInfo->conn->asyncStatus,
+						   PQerrorMessage(ftsInfo->conn));
 					ftsInfo->state = nextFailedState(ftsInfo->state);
 					break;
 				}
@@ -720,28 +803,32 @@ ftsReceive(fts_context *context)
 
 				if (!result || PQstatus(ftsInfo->conn) == CONNECTION_BAD)
 				{
-					elog(LOG, "FTS: error getting results from (content=%d, "
-						 "dbid=%d) state=%d, retry_count=%d, "
-						 "conn->asyncStatus=%d conn->status=%d %s",
-						 ftsInfo->primary_cdbinfo->config->segindex,
-						 ftsInfo->primary_cdbinfo->config->dbid,
-						 ftsInfo->state, ftsInfo->retry_count,
-						 ftsInfo->conn->asyncStatus,
-						 ftsInfo->conn->status,
-						 PQerrorMessage(ftsInfo->conn));
+					elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
+						   "FTS: error getting results from (content=%d, "
+						   "dbid=%d) state=%s, retry_count=%d, "
+						   "conn->asyncStatus=%d conn->status=%d %s",
+						   ftsInfo->primary_cdbinfo->config->segindex,
+						   ftsInfo->primary_cdbinfo->config->dbid,
+						   ftsMessageStateEnumToStr(ftsInfo->state),
+						   ftsInfo->retry_count,
+						   ftsInfo->conn->asyncStatus,
+						   ftsInfo->conn->status,
+						   PQerrorMessage(ftsInfo->conn));
 					ftsInfo->state = nextFailedState(ftsInfo->state);
 					break;
 				}
 
 				if (PQresultStatus(result) != PGRES_TUPLES_OK)
 				{
-					elog(LOG, "FTS: error response from (content=%d, dbid=%d)"
-						 " state=%d, retry_count=%d, conn->asyncStatus=%d %s",
-						 ftsInfo->primary_cdbinfo->config->segindex,
-						 ftsInfo->primary_cdbinfo->config->dbid,
-						 ftsInfo->state, ftsInfo->retry_count,
-						 ftsInfo->conn->asyncStatus,
-						 PQresultErrorMessage(result));
+					elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
+						   "FTS: error response from (content=%d, dbid=%d)"
+						   " state=%s, retry_count=%d, conn->asyncStatus=%d %s",
+						   ftsInfo->primary_cdbinfo->config->segindex,
+						   ftsInfo->primary_cdbinfo->config->dbid,
+						   ftsMessageStateEnumToStr(ftsInfo->state),
+						   ftsInfo->retry_count,
+						   ftsInfo->conn->asyncStatus,
+						   PQresultErrorMessage(result));
 					ftsInfo->state = nextFailedState(ftsInfo->state);
 					break;
 				}
@@ -754,14 +841,18 @@ ftsReceive(fts_context *context)
 					 * XXX: Investigate: including conn->asyncStatus generated
 					 * a format string warning at compile time.
 					 */
-					elog(LOG, "FTS: invalid response from (content=%d, dbid=%d)"
-						 " state=%d, retry_count=%d, expected %d tuple with "
-						 "%d fields, got %d tuples with %d fields",
-						 ftsInfo->primary_cdbinfo->config->segindex,
-						 ftsInfo->primary_cdbinfo->config->dbid,
-						 ftsInfo->state, ftsInfo->retry_count,
-						 FTS_MESSAGE_RESPONSE_NTUPLES,
-						 Natts_fts_message_response, ntuples, nfields);
+					elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
+						   "FTS: invalid response from (content=%d, dbid=%d)"
+						   " state=%s, retry_count=%d, expected %d tuple with "
+						   "%d fields, got %d tuples with %d fields",
+						   ftsInfo->primary_cdbinfo->config->segindex,
+						   ftsInfo->primary_cdbinfo->config->dbid,
+						   ftsMessageStateEnumToStr(ftsInfo->state),
+						   ftsInfo->retry_count,
+						   FTS_MESSAGE_RESPONSE_NTUPLES,
+						   Natts_fts_message_response,
+						   ntuples,
+						   nfields);
 					ftsInfo->state = nextFailedState(ftsInfo->state);
 					break;
 				}
@@ -794,11 +885,13 @@ retryForFtsFailed(fts_segment_info *ftsInfo, pg_time_t now)
 {
 	if (ftsInfo->retry_count == gp_fts_probe_retries)
 	{
-		elog(LOG, "FTS max (%d) retries exhausted "
-			"(content=%d, dbid=%d) state=%d",
-			ftsInfo->retry_count,
-			ftsInfo->primary_cdbinfo->config->segindex,
-			ftsInfo->primary_cdbinfo->config->dbid, ftsInfo->state);
+		elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
+			   "FTS max (%d) retries exhausted "
+			   "(content=%d, dbid=%d) state=%s",
+			   ftsInfo->retry_count,
+			   ftsInfo->primary_cdbinfo->config->segindex,
+			   ftsInfo->primary_cdbinfo->config->dbid,
+			   ftsMessageStateEnumToStr(ftsInfo->state));
 		return;
 	}
 
@@ -821,12 +914,12 @@ retryForFtsFailed(fts_segment_info *ftsInfo, pg_time_t now)
 	if (ftsInfo->restart_state == PM_IN_RESETTING ||
 		ftsInfo->restart_state == PM_IN_RECOVERY_MAKING_PROGRESS)
 	{
-		elogif(gp_log_fts == GPVARS_VERBOSITY_DEBUG, LOG,
+		elogif(gp_log_fts >= GPVARS_VERBOSITY_DEBUG, LOG,
 			   "FTS: probe failure ignored since segment is in %s state"
-			   "(content=%d, dbid=%d) state=%d",
+			   "(content=%d, dbid=%d) state=%s",
 			   ftsInfo->restart_state == PM_IN_RESETTING ? "resetting" : "recovery making progress",
 			   ftsInfo->primary_cdbinfo->config->segindex,
-			   ftsInfo->primary_cdbinfo->config->dbid, ftsInfo->state);
+			   ftsInfo->primary_cdbinfo->config->dbid, ftsMessageStateEnumToStr(ftsInfo->state));
 		return;
 	}
 
@@ -841,11 +934,11 @@ retryForFtsFailed(fts_segment_info *ftsInfo, pg_time_t now)
 	else
 		ftsInfo->state = FTS_PROMOTE_RETRY_WAIT;
 	ftsInfo->retryStartTime = now;
-	elogif(gp_log_fts == GPVARS_VERBOSITY_DEBUG, LOG,
+	elogif(gp_log_fts >= GPVARS_VERBOSITY_DEBUG, LOG,
 		"FTS initialized retry start time to now "
-		"(content=%d, dbid=%d) state=%d",
+		"(content=%d, dbid=%d) state=%s",
 		ftsInfo->primary_cdbinfo->config->segindex,
-		ftsInfo->primary_cdbinfo->config->dbid, ftsInfo->state);
+		ftsInfo->primary_cdbinfo->config->dbid, ftsMessageStateEnumToStr(ftsInfo->state));
 
 	PQfinish(ftsInfo->conn);
 	ftsInfo->conn = NULL;
@@ -869,6 +962,7 @@ processRetry(fts_context *context)
 	for (i = 0; i < context->num_pairs; i++)
 	{
 		ftsInfo = &context->perSegInfos[i];
+
 		switch(ftsInfo->state)
 		{
 			case FTS_PROBE_SUCCESS:
@@ -898,9 +992,9 @@ processRetry(fts_context *context)
 				 */
 				elogif(gp_log_fts >= GPVARS_VERBOSITY_VERBOSE, LOG,
 					   "FTS retrying attempt %d (content=%d, dbid=%d) "
-					   "state=%d", ftsInfo->retry_count,
+					   "state=%s", ftsInfo->retry_count,
 					   ftsInfo->primary_cdbinfo->config->segindex,
-					   ftsInfo->primary_cdbinfo->config->dbid, ftsInfo->state);
+					   ftsInfo->primary_cdbinfo->config->dbid, ftsMessageStateEnumToStr(ftsInfo->state));
 				if (ftsInfo->state == FTS_PROBE_RETRY_WAIT)
 					ftsInfo->state = FTS_PROBE_SEGMENT;
 				else if (ftsInfo->state == FTS_SYNCREP_OFF_RETRY_WAIT)
@@ -1047,6 +1141,14 @@ processResponse(fts_context *context)
 
 		/* If primary and mirror are in sync, then both have to be ALIVE. */
 		AssertImply(IsInSync, IsPrimaryAlive && IsMirrorAlive);
+
+		elogif(gp_log_fts >= GPVARS_VERBOSITY_DEBUG, LOG,
+			   "FTS: processResponse (content=%d, dbid=%d) "
+			   "state=%s restart_state=%s IsPrimaryAlive:%s IsMirrorAlive:%s   IsInSync:%s",
+			   ftsInfo->primary_cdbinfo->config->segindex,
+			   ftsInfo->primary_cdbinfo->config->dbid, ftsMessageStateEnumToStr(ftsInfo->state),
+			   ftsPMRestartStateEnumToStr(ftsInfo->restart_state),
+			   IsPrimaryAlive ? "true" : "false", IsMirrorAlive ? "true" : "false", IsInSync ? "true" : "false");
 
 		switch(ftsInfo->state)
 		{
@@ -1367,10 +1469,10 @@ FtsWalRepMessageSegments(CdbComponentDatabases *cdbs)
 		if (context.perSegInfos[i].conn != NULL)
 			elog(ERROR,
 				 "FTS libpq connection left open (content=%d, dbid=%d)"
-				 " state=%d, retry_count=%d, conn->status=%d",
+				 " state=%s, retry_count=%d, conn->status=%d",
 				 context.perSegInfos[i].primary_cdbinfo->config->segindex,
 				 context.perSegInfos[i].primary_cdbinfo->config->dbid,
-				 context.perSegInfos[i].state,
+				 ftsMessageStateEnumToStr(context.perSegInfos[i].state),
 				 context.perSegInfos[i].retry_count,
 				 context.perSegInfos[i].conn->status);
 	}

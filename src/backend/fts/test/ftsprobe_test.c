@@ -1366,6 +1366,13 @@ main(int argc, char* argv[])
 {
 	cmockery_parse_arguments(argc, argv);
 
+	/*
+	 * Set the gp_log_fts  guc to terse, in lot of test cases the PQerrorMessage
+	 * is validated to be emptied, which happens when the value is fetched to output
+	 * in log, which by default occurs in GPVARS_VERBOSITY_TERSE mode.
+	 */
+	gp_log_fts = GPVARS_VERBOSITY_TERSE;
+
 	const UnitTest tests[] = {
 		unit_test(test_ftsConnect_FTS_PROBE_SEGMENT),
 		unit_test(test_ftsConnect_one_failure_one_success),

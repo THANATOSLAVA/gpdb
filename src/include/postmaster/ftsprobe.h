@@ -26,7 +26,10 @@ typedef struct
 	bool retryRequested;
 } fts_result;
 
-/* States used by FTS main loop for probing segments. */
+/*
+ * States used by FTS main loop for probing segments.
+ * Note: Keep ftsMessageStateEnumToStr() updated when adding new states.
+ */
 typedef enum
 {
 	FTS_PROBE_SEGMENT,         /* send probe message */
@@ -56,7 +59,10 @@ typedef enum
 								*/
 } FtsMessageState;
 
-/* States indicating what status PM is in restarting. */
+/*
+ * States indicating what status PM is in restarting.
+ * Note: Keep ftsPMRestartStateEnumToStr() updated when adding new states.
+ */
 typedef enum PMRestartState
 {
 	PM_NOT_IN_RESTART, /* PM is not restarting */
