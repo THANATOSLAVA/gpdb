@@ -119,7 +119,7 @@ select pg_file_write('gp_extensions/advanced_password_check/gp_password_allowlis
 
 -- expect failed since JSON file is corrupted
 SELECT advanced_password_check.manage_exception_list('show', '', '');
-ERROR:  advanced_password_check: There are some errors in file gp_password_allowlist.json (4): unexpected content after document (advanced_password_check.c:1982)
+ERROR:  advanced_password_check: There are some errors in file gp_password_allowlist.json (4): unexpected content after document (udf.c:236)
 -- clean file
 \! rm $(psql -d postgres -X -t -c 'show data_directory')/gp_extensions/advanced_password_check/gp_password_allowlist.json 
 DROP ROLE if EXISTS dev_user;

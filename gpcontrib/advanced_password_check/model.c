@@ -7,6 +7,7 @@ const char *password_expiration_file = "gp_password_expiration.json";
 const char *password_allowlist_file  = "gp_password_allowlist.json";
 const char *login_events_file        = "gp_failed_login_events.json";
 const char *block_list_file          = "gp_block_list.json";
+const char *policy_file              = "gp_policy.json";
 
 /*
  * ========================================
@@ -234,13 +235,14 @@ update_password_expiration_json(Oid roleid, TimestampTz validuntil_time, bool va
 		yyjson_mut_obj_add(top_root, roleid_jstr, role_obj);
 	}
 
-	current_ts    = GetCurrentTimestamp();
-	expiration_ts = TimestampTzPlusMilliseconds(current_ts, (int64)password_max_age * SECS_PER_DAY * 1000);
+	current_ts = GetCurrentTimestamp();
+	expiration_ts =
+		TimestampTzPlusMilliseconds(current_ts, (int64)password_check_policy_role.max_age * SECS_PER_DAY * 1000);
 
 	if (!validuntil_null)
 	{
-		/* VALID UNTIL option is not empty, use the earlier time */
-		if (validuntil_time < expiration_ts) expiration_ts = validuntil_time;
+		/* VALID UNTIL option is not empty, use the given time anyway */
+		expiration_ts = validuntil_time;
 	}
 
 	/* set created_at field */
@@ -322,7 +324,7 @@ check_last_n_password_json(const char *username, Oid roleid, const char *client_
 		}
 
 		size_t arr_size = yyjson_arr_size(passwords_arr);
-		size_t last_n   = password_reuse_history;
+		size_t last_n   = password_check_policy_role.reuse_history;
 		size_t first_m  = 0;
 
 		if (last_n < arr_size)
@@ -369,7 +371,8 @@ check_password_within_days_json(const char *username, Oid roleid, const char *cl
 	yyjson_doc *doc;
 
 	current_ts = GetCurrentTimestamp();
-	begin_ts   = TimestampTzPlusMilliseconds(current_ts, -(int64)password_reuse_days * SECS_PER_DAY * 1000);
+	begin_ts   = TimestampTzPlusMilliseconds(current_ts,
+											-(int64)password_check_policy_role.reuse_days * SECS_PER_DAY * 1000);
 
 	doc = open_history_file(err);
 	return_bool_if_err(err, false);
@@ -741,11 +744,12 @@ count_failed_login_json(Oid roleid, char *remote_host, password_check_err *err)
 	{
 		// If lockout_duration is enabled, we need to check the timestamp in events
 		// If current_ts - lockout_duration * SECS_PER_MINUTE * 1000 > ts, then we can skip this event
-		if (lockout_duration > 0)
+		if (password_check_policy_role.lockout_duration > 0)
 		{
 			TimestampTz ts         = yyjson_get_uint(yyjson_obj_get(val, "ts"));
 			TimestampTz current_ts = GetCurrentTimestamp();
-			if (TimestampDifferenceExceeds(ts, current_ts, lockout_duration * SECS_PER_MINUTE * 1000))
+			if (TimestampDifferenceExceeds(ts, current_ts,
+												password_check_policy_role.lockout_duration * SECS_PER_MINUTE * 1000))
 			{
 				continue;
 			}
@@ -754,12 +758,12 @@ count_failed_login_json(Oid roleid, char *remote_host, password_check_err *err)
 		if (enable_password_login_attempts_role_only || yyjson_equals_str(yyjson_obj_get(val, "ip"), remote_host))
 		{
 			++match_count;
-			if (match_count >= password_login_attempts) break;
+			if (match_count >= password_check_policy_role.login_attempts) break;
 		}
 	}
 
 	yyjson_doc_free(doc);
-	return match_count >= password_login_attempts;
+	return match_count >= password_check_policy_role.login_attempts;
 }
 
 /*
@@ -837,11 +841,11 @@ append_block_list_json(Oid roleid, char *remote_host, password_check_err *err)
 	else
 		yyjson_mut_obj_add_uint(doc, client_obj, "type", BLOCK_BY_ROLE_IP);
 
-	if (lockout_duration > 0)
+	if (password_check_policy_role.lockout_duration > 0)
 	{
-		current_ts = GetCurrentTimestamp();
-		TimestampTz block_until_ts =
-		        TimestampTzPlusMilliseconds(current_ts, (int64)lockout_duration * SECS_PER_MINUTE * 1000);
+		current_ts                 = GetCurrentTimestamp();
+		TimestampTz block_until_ts = TimestampTzPlusMilliseconds(
+		        current_ts, (int64)password_check_policy_role.lockout_duration * SECS_PER_MINUTE * 1000);
 		yyjson_mut_obj_add_uint(doc, client_obj, "until", block_until_ts);
 	}
 
@@ -1209,4 +1213,269 @@ get_password_expiration_tuplestore(Oid roleid, Tuplestorestate *tupstore, TupleD
 	}
 
 	yyjson_doc_free(doc);
+}
+
+/*
+ * password policy for user
+ {
+    "16761": {
+        "special_chars": "!@#",
+        "restrict_lower": true,
+        "restrict_upper": true,
+        "restrict_numbers": true,
+        "restrict_special": true,
+
+        "minimum_length": 8,
+        "maximum_length": 15,
+        "password_max_age": 30,
+        "password_reuse_days": 60,
+        "password_reuse_history": 3,
+        "password_login_attempts": 5,
+        "lockout_duration": 5
+    }
+ }
+ */
+yyjson_doc *
+open_policy_file(password_check_err *err)
+{
+	return open_json_file(policy_file, err);
+}
+
+/*
+ * Get the password policy for a role from the file
+ * If there is not setting for a feature, use the global setting
+ */
+password_check_policy
+get_policy_for_role(Oid roleid, bool with_default, password_check_err *err)
+{
+	password_check_policy policy;
+
+	if (with_default) init_password_check_policy(&policy);
+
+	yyjson_doc *doc;
+	yyjson_val *top_root;
+	yyjson_val *role_obj;
+	char        roleid_str[OID_LENGTH];
+
+	doc = open_policy_file(err);
+	if (err->code) return policy;
+
+	top_root = yyjson_doc_get_root(doc);
+
+	pg_ltoa(roleid, roleid_str);
+	role_obj = yyjson_obj_get(top_root, roleid_str);
+
+	if (role_obj)
+	{
+		yyjson_val *value = yyjson_obj_get(role_obj, "special_chars");
+		if (value)
+		{
+			const char *_special_chars = yyjson_get_str(value);
+			policy.special_chars       = pstrdup(_special_chars);
+		}
+
+		value = yyjson_obj_get(role_obj, "restrict_lower");
+		if (value) policy.lower_case = yyjson_get_bool(value);
+
+		value = yyjson_obj_get(role_obj, "restrict_upper");
+		if (value) policy.upper_case = yyjson_get_bool(value);
+
+		value = yyjson_obj_get(role_obj, "restrict_numbers");
+		if (value) policy.numbers = yyjson_get_bool(value);
+
+		value = yyjson_obj_get(role_obj, "restrict_special");
+		if (value) policy.special = yyjson_get_bool(value);
+
+		value = yyjson_obj_get(role_obj, "minimum_length");
+		if (value) policy.min_len = yyjson_get_uint(value);
+
+		value = yyjson_obj_get(role_obj, "maximum_length");
+		if (value) policy.max_len = yyjson_get_uint(value);
+
+		value = yyjson_obj_get(role_obj, "password_max_age");
+		if (value) policy.max_age = yyjson_get_uint(value);
+
+		value = yyjson_obj_get(role_obj, "password_reuse_days");
+		if (value) policy.reuse_days = yyjson_get_uint(value);
+
+		value = yyjson_obj_get(role_obj, "password_reuse_history");
+		if (value) policy.reuse_history = yyjson_get_uint(value);
+
+		value = yyjson_obj_get(role_obj, "password_login_attempts");
+		if (value) policy.login_attempts = yyjson_get_uint(value);
+
+		value = yyjson_obj_get(role_obj, "lockout_duration");
+		if (value) policy.lockout_duration = yyjson_get_uint(value);
+	}
+
+	yyjson_doc_free(doc);
+	return policy;
+}
+
+/*
+ * remove the policy if the typ = POLICY_TYPE_INVALID and value = NULL
+ * this function will remove all setting for the role if the key is "all"
+ */
+void
+update_policy_json(Oid roleid, const char *key, PolicyValueType typ, void *value, password_check_err *err)
+{
+	yyjson_doc *doc_im = open_policy_file(err);
+	return_if_err(err);
+
+	yyjson_mut_doc *doc      = yyjson_doc_mut_copy(doc_im, NULL);
+	yyjson_mut_val *top_root = yyjson_mut_doc_get_root(doc);
+
+	char roleid_str[OID_LENGTH];
+	pg_ltoa(roleid, roleid_str);
+	yyjson_mut_val *role_obj = yyjson_mut_obj_get(top_root, roleid_str);
+	if (!role_obj)
+	{
+		if (typ == POLICY_TYPE_INVALID && value == NULL)
+		{
+			/* If the value is NULL, then we do not need to update the policy file */
+			return;
+		}
+
+		role_obj                    = yyjson_mut_obj(doc);
+		yyjson_mut_val *roleid_jstr = yyjson_mut_str(doc, roleid_str);
+		yyjson_mut_obj_add(top_root, roleid_jstr, role_obj);
+	}
+
+	yyjson_mut_val *value_obj = NULL;
+	yyjson_mut_val *key_obj   = yyjson_mut_str(doc, key);
+
+	switch (typ)
+	{
+		case POLICY_TYPE_STRING:
+			value_obj = yyjson_mut_str(doc, (char *)value);
+			break;
+		case POLICY_TYPE_BOOLEAN:
+			value_obj = yyjson_mut_bool(doc, *(bool *)value);
+			break;
+		case POLICY_TYPE_INTEGER:
+			value_obj = yyjson_mut_uint(doc, *(uint64 *)value);
+			break;
+		case POLICY_TYPE_INVALID:
+			if (NULL == value)
+			{
+				/* we do not allow null value. If value is null, we will remove the setting */
+				if (strcmp(key, "all") == 0)
+				{
+					/* if key is all, then remove the whole object for role */
+					yyjson_mut_obj_remove_str(top_root, roleid_str);
+					free_doc_if_werr(policy_file, err);
+					return;
+				}
+
+				yyjson_mut_obj_remove(role_obj, key_obj);
+				free_doc_if_werr(policy_file, err);
+				return;
+			}
+	}
+
+	yyjson_mut_obj_put(role_obj, key_obj, value_obj);
+
+	free_doc_if_werr(policy_file, err);
+}
+
+/*
+Get the policy settings for a role and put them the into tuplestore
+
+The table is like:
+|rolename | policy_name | policy_value|
+|---------|-------------|-------------|
+|role1    | special_chars | !@#       |
+*/
+void
+get_password_policy_tuplestore_json(Oid role_id, Tuplestorestate *tupstore, TupleDesc *tupdesc, password_check_err *err)
+{
+	yyjson_doc *doc_im;
+
+	doc_im = open_policy_file(err);
+	if (err->code) return;
+
+	yyjson_val *top_root = yyjson_doc_get_root(doc_im);
+
+	size_t      idx, idx_max;
+	yyjson_val *key, *val;
+
+	yyjson_obj_foreach(top_root, idx, idx_max, key, val)
+	{
+		const char *_roleid   = yyjson_get_str(key);
+		Oid         role_id_i = atoll(_roleid);
+
+		if (role_id != InvalidOid && role_id != role_id_i) continue;
+
+		yyjson_obj_foreach(val, idx, idx_max, key, val)
+		{
+			const char *_key = yyjson_get_str(key);
+
+			Datum values[3];
+			bool  nulls[3] = {false};
+
+			MemSet(values, 0, sizeof(values));
+
+			char *username = GetUserNameFromIdMisingOk(role_id_i);
+			values[0]      = CStringGetTextDatum(username);
+			pfree(username);
+			values[1] = CStringGetTextDatum(_key);
+
+			if (yyjson_is_bool(val))
+			{
+				values[2] = _bool_to_text_datum(yyjson_get_bool(val));
+			}
+			else if (yyjson_is_int(val))
+			{
+				values[2] = _int_to_text_datum(yyjson_get_int(val));
+			}
+			else if (yyjson_is_str(val))
+			{
+				values[2] = CStringGetTextDatum(yyjson_get_str(val));
+			}
+			else
+			{
+				nulls[2] = true;
+			}
+
+			tuplestore_putvalues(tupstore, *tupdesc, values, nulls);
+		}
+	}
+
+	yyjson_doc_free(doc_im);
+}
+
+void
+remove_password_policy_json(Oid roleid, password_check_err *err)
+{
+	yyjson_doc *doc_im = open_policy_file(err);
+	if (err->code) return;
+
+	yyjson_mut_doc *doc      = yyjson_doc_mut_copy(doc_im, NULL);
+	yyjson_mut_val *top_root = yyjson_mut_doc_get_root(doc);
+
+	char roleid_str[OID_LENGTH];
+	pg_ltoa(roleid, roleid_str);
+	yyjson_mut_obj_remove_str(top_root, roleid_str);
+
+	free_doc_if_werr(policy_file, err);
+}
+
+void
+reload_password_policy(Oid roleid)
+{
+	password_check_err err = {0};
+
+	LWLockAcquire(password_policy_lock, LW_EXCLUSIVE);
+
+	password_check_policy_role = get_policy_for_role(roleid, true, &err);
+
+	if (err.code)
+	{
+		/* If there is some error for the policy file. We raise a warning and continue.
+		   In this case, all of the uses will use the global settings
+		 */
+		ereport(WARNING, (errmsg(file_err_msg, policy_file, err.code, err.msg)));
+	}
+
+	LWLockRelease(password_policy_lock);
 }

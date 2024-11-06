@@ -6,12 +6,35 @@ use Test::More;
 # If it is greater or equal to 15, then use the PostgreSQL::Test::Cluster module
 my $pg_version_output = `pg_config --version`;
 my ($major_version) = $pg_version_output =~ /(\d+)\./;
-if ($major_version >= 15) {
+
+# Check if the environment is GPDB or PostgreSQL using pg_config --gp_version
+my $is_gpdb = 0;
+my $gp_major_version = 0;
+
+my $gp_version_output = `pg_config --gp_version 2>&1`;
+if ($? == 0) {
+    $is_gpdb = 1;
+    diag("Detected Greenplum Database: $gp_version_output");
+
+    if ($gp_version_output =~ /Greenplum\s+(\d+)\./) {
+        $gp_major_version = $1;
+        diag("Greenplum major version: $gp_major_version");
+    } else {
+        diag("Failed to extract Greenplum major version from output: $gp_version_output");
+    }
+} else {
+    diag("Detected PostgreSQL: $pg_version_output");
+}
+
+# pg_config --gp_version
+# Greenplum 6.27.1+dev.87.g8789d853468 build dev
+
+if ($major_version >= 15 || ($is_gpdb && $gp_major_version >= 7)) {
     require PostgreSQL::Test::Cluster;
     require PostgreSQL::Test::Utils;
     PostgreSQL::Test::Cluster->import();
     PostgreSQL::Test::Utils->import();
-    
+
     sub get_new_node {
         my $name = shift;
         return PostgreSQL::Test::Cluster->new( $name );

@@ -44,6 +44,7 @@ extern LWLock *password_allowlist_lock;
 extern LWLock *password_history_lock;
 extern LWLock *password_expiration_lock;
 extern LWLock *login_block_lock;
+extern LWLock *password_policy_lock;
 
 extern const char *const feature_key_history_n;
 extern const char *const feature_key_password_reuse_days;
@@ -84,6 +85,36 @@ typedef enum
 	BLOCK_BY_ROLE_IP = 1, /* block user by roleid and IP */
 	BLOCK_BY_ROLE         /* block user only by roleid */
 } BlockUserType;
+
+typedef struct password_check_policy
+{
+	int   min_len;
+	int   max_len;
+	bool  lower_case;
+	bool  upper_case;
+	bool  special;
+	bool  numbers;
+	char *special_chars;
+
+	int max_age;
+	int reuse_days;
+	int reuse_history;
+	int login_attempts;
+	int lockout_duration;
+} password_check_policy;
+
+void init_password_check_policy(password_check_policy *policy);
+
+extern password_check_policy password_check_policy_role;
+
+// Enum for value types
+typedef enum
+{
+	POLICY_TYPE_STRING,
+	POLICY_TYPE_INTEGER,
+	POLICY_TYPE_BOOLEAN,
+	POLICY_TYPE_INVALID
+} PolicyValueType;
 
 /* helper macros to make code shorter */
 #define _apc_free_text1(_p1) \
@@ -161,7 +192,23 @@ typedef enum
 		PG_RETURN_VOID();                                 \
 	} while (false)
 
+#define _err_release_lock(_err, _filename, _reset, _lock)                                 \
+	do                                                                                    \
+	{                                                                                     \
+		if ((_err).code)                                                                  \
+		{                                                                                 \
+			LWLockRelease(_lock);                                                         \
+			if (_reset) at_create_role = (pcheck_saved){0};                               \
+			ereport(WARNING, (errmsg(file_err_msg, _filename, (_err).code, (_err).msg))); \
+			return;                                                                       \
+		}                                                                                 \
+	} while (false)
+
 char *GetUserNameFromIdMisingOk(Oid roleid);
+
+bool            array_contains(const char *arr[], int size, const char *str);
+bool            is_valid_policy_name(const char *name);
+PolicyValueType get_policy_type(const char *name);
 
 Datum _int_to_text_datum(int val);
 Datum _bool_to_text_datum(bool val);

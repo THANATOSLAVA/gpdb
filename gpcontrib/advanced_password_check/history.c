@@ -12,8 +12,8 @@ void
 check_password_history(const char *username, Oid roleid, const char *shadow_pass, const char *plain_pass)
 {
 	TimestampTz current_ts;
-	bool        enable_password_reuse_days    = (password_reuse_days > 0);
-	bool        enable_password_reuse_history = (password_reuse_history > 0);
+	bool        enable_password_reuse_days    = (password_check_policy_role.reuse_days > 0);
+	bool        enable_password_reuse_history = (password_check_policy_role.reuse_history > 0);
 
 	current_ts = GetCurrentTimestamp();
 
@@ -49,8 +49,9 @@ check_password_history(const char *username, Oid roleid, const char *shadow_pass
 				warn_if_file_err(err, password_history_file, NULL);
 
 				/* check does not pass */
-				ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-				                errmsg("Cannot use the last %d used passwords", password_reuse_history)));
+				ereport(ERROR,
+					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					 errmsg("Cannot use the last %d used passwords", password_check_policy_role.reuse_history)));
 			}
 		}
 	}
@@ -74,7 +75,7 @@ check_password_history(const char *username, Oid roleid, const char *shadow_pass
 				/* check does not pass */
 				ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 				                errmsg("Cannot use the same password as the password used in the last %d days",
-				                       password_reuse_days)));
+				                       password_check_policy_role.reuse_days)));
 			}
 		}
 	}

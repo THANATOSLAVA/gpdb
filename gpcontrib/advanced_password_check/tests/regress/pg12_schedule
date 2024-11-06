@@ -3,4 +3,5 @@ test: advanced_password_check
 test: role
 test: allow_list
 test: status
+test: policy
 test: cleanup

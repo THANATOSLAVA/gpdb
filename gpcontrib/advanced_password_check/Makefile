@@ -5,7 +5,7 @@ PGFILEDESC = "advanced_password_check - strengthen user password checks"
 EXTENSION = advanced_password_check
 DATA = advanced_password_check--1.0.sql advanced_password_check--1.1.sql advanced_password_check--1.2.sql \
 		advanced_password_check--1.3.sql advanced_password_check--1.0--1.2.sql advanced_password_check--1.1--1.2.sql \
-		advanced_password_check--1.2--1.3.sql
+		advanced_password_check--1.2--1.3.sql advanced_password_check--1.4.sql advanced_password_check--1.3--1.4.sql
 PG_CFLAGS = -Wno-declaration-after-statement
 CUR_ROOT_DIR := $(dir $(realpath $(lastword $(MAKEFILE_LIST))))
 
@@ -23,6 +23,7 @@ include $(PGXS)
 clean_expected:
 	rm -rf tests/regress/expected
 	rm -rf tests/regress/schedule
+	rm -rf tests/regress/*.bak
 	rm -rf tests/isolation2/sql_isolation_testcase.py
 
 clean: clean_expected

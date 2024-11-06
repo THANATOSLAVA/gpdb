@@ -5,14 +5,14 @@
 \! ./scripts/change_hba.sh dev_user
 --start_ignore
 \! gpconfig -c advanced_password_check.password_max_age -v 192
-20240724:17:43:21:1580679 gpconfig:RockyLinux:gpadmin-[INFO]:-completed successfully with parameters '-c advanced_password_check.password_max_age -v 192'
+20240821:15:21:35:3677662 gpconfig:RockyLinux:gpadmin-[INFO]:-completed successfully with parameters '-c advanced_password_check.password_max_age -v 192'
 \! gpstop -a -u
-20240724:17:43:21:1588333 gpstop:RockyLinux:gpadmin-[INFO]:-Starting gpstop with args: -a -u
-20240724:17:43:21:1588333 gpstop:RockyLinux:gpadmin-[INFO]:-Gathering information and validating the environment...
-20240724:17:43:21:1588333 gpstop:RockyLinux:gpadmin-[INFO]:-Obtaining Greenplum Master catalog information
-20240724:17:43:21:1588333 gpstop:RockyLinux:gpadmin-[INFO]:-Obtaining Segment details from master...
-20240724:17:43:21:1588333 gpstop:RockyLinux:gpadmin-[INFO]:-Greenplum Version: 'postgres (Greenplum Database) 6.27.1+dev.87.g8789d853468 build dev'
-20240724:17:43:21:1588333 gpstop:RockyLinux:gpadmin-[INFO]:-Signalling all postmaster processes to reload
+20240821:15:21:35:3684691 gpstop:RockyLinux:gpadmin-[INFO]:-Starting gpstop with args: -a -u
+20240821:15:21:35:3684691 gpstop:RockyLinux:gpadmin-[INFO]:-Gathering information and validating the environment...
+20240821:15:21:35:3684691 gpstop:RockyLinux:gpadmin-[INFO]:-Obtaining Greenplum Master catalog information
+20240821:15:21:35:3684691 gpstop:RockyLinux:gpadmin-[INFO]:-Obtaining Segment details from master...
+20240821:15:21:35:3684691 gpstop:RockyLinux:gpadmin-[INFO]:-Greenplum Version: 'postgres (Greenplum Database) 6.27.1+dev.87.g8789d853468 build dev'
+20240821:15:21:35:3684691 gpstop:RockyLinux:gpadmin-[INFO]:-Signalling all postmaster processes to reload
 --end_ignore
 \i ./sql/common.sql
 -- common GUC settings used for several test file
@@ -22,34 +22,6 @@ SET advanced_password_check.restrict_numbers TO false;
 SET advanced_password_check.minimum_length TO 1;
 SET advanced_password_check.maximum_length TO 100;
 SET advanced_password_check.restrict_special TO FALSE;
-CREATE OR replace FUNCTION create_valid_until(name TEXT, n INTEGER)
-  RETURNS void
-  LANGUAGE plpgsql
-AS
-$$
-  DECLARE
-	ts TIMESTAMP := now() + format('%s days', n)::interval;
-  BEGIN
-	EXECUTE format('CREATE ROLE %I WITH login password ''a'' valid until %L', name, ts);
-  END;
-$$;
-CREATE OR replace FUNCTION alter_valid_until(name TEXT, n INTEGER, pass TEXT)
-  RETURNS void
-  LANGUAGE plpgsql
-AS
-$$
-  DECLARE
-	stmt TEXT;
-	ts TIMESTAMP := now() + format('%s days', n)::INTERVAL;
-  BEGIN
-	IF LENGTH(pass) > 0 THEN
-	  stmt := format('ALTER ROLE %I WITH PASSWORD %L VALID UNTIL %L', name, pass, ts);
-	ELSE
-	  stmt := format('ALTER ROLE %I WITH VALID UNTIL %L', name, ts);
-	END IF;
-	EXECUTE stmt;
-  END;
-$$;
 DROP ROLE IF EXISTS dev_user1;
 NOTICE:  role "dev_user1" does not exist, skipping
 DROP ROLE IF EXISTS dev_user;
@@ -57,7 +29,7 @@ NOTICE:  role "dev_user" does not exist, skipping
 -- (1) 'valid until' > password_max_age. expect to succeed
 SELECT create_valid_until('dev_user1', 199);
 NOTICE:  resource queue required -- using default resource queue "pg_default"
-CONTEXT:  SQL statement "CREATE ROLE dev_user1 WITH login password 'a' valid until 'Sat Feb 08 02:43:21.272575 2025'"
+CONTEXT:  SQL statement "CREATE ROLE dev_user1 WITH login password 'a' valid until 'Sat Mar 08 00:21:35.362101 2025'"
 PL/pgSQL function create_valid_until(text,integer) line 5 at EXECUTE statement
  create_valid_until 
 --------------------
@@ -71,10 +43,10 @@ NOTICE:  resource queue required -- using default resource queue "pg_default"
 -- (3) 'valid until' is within the required range. expect to succeed with a warning message
 SELECT create_valid_until('dev_user', 190);
 WARNING:  The role expiration time is earlier than the password expiration time, please check if you need this extension
-CONTEXT:  SQL statement "CREATE ROLE dev_user WITH login password 'a' valid until 'Thu Jan 30 02:43:21.28122 2025'"
+CONTEXT:  SQL statement "CREATE ROLE dev_user WITH login password 'a' valid until 'Thu Feb 27 00:21:35.376011 2025'"
 PL/pgSQL function create_valid_until(text,integer) line 5 at EXECUTE statement
 NOTICE:  resource queue required -- using default resource queue "pg_default"
-CONTEXT:  SQL statement "CREATE ROLE dev_user WITH login password 'a' valid until 'Thu Jan 30 02:43:21.28122 2025'"
+CONTEXT:  SQL statement "CREATE ROLE dev_user WITH login password 'a' valid until 'Thu Feb 27 00:21:35.376011 2025'"
 PL/pgSQL function create_valid_until(text,integer) line 5 at EXECUTE statement
  create_valid_until 
 --------------------
@@ -148,7 +120,7 @@ ALTER ROLE dev_user WITH PASSWORD 'a' VALID UNTIL 'infinity';
 -- (3) 'valid until' is within the required range. expect to succeed with a warning message
 SELECT alter_valid_until('dev_user', 190, 'a');
 WARNING:  The role expiration time is earlier than the password expiration time, please check if you need this extension
-CONTEXT:  SQL statement "ALTER ROLE dev_user WITH PASSWORD 'a' VALID UNTIL 'Thu Jan 30 02:43:21.344317 2025'"
+CONTEXT:  SQL statement "ALTER ROLE dev_user WITH PASSWORD 'a' VALID UNTIL 'Thu Feb 27 00:21:35.437807 2025'"
 PL/pgSQL function alter_valid_until(text,integer,text) line 11 at EXECUTE statement
  alter_valid_until 
 -------------------
@@ -179,7 +151,7 @@ SET advanced_password_check.password_max_age TO 0;
 DROP ROLE IF EXISTS dev_user1;
 SELECT create_valid_until('dev_user1', 199);
 NOTICE:  resource queue required -- using default resource queue "pg_default"
-CONTEXT:  SQL statement "CREATE ROLE dev_user1 WITH login password 'a' valid until 'Sat Feb 08 02:43:21.355261 2025'"
+CONTEXT:  SQL statement "CREATE ROLE dev_user1 WITH login password 'a' valid until 'Sat Mar 08 00:21:35.448838 2025'"
 PL/pgSQL function create_valid_until(text,integer) line 5 at EXECUTE statement
  create_valid_until 
 --------------------
@@ -189,7 +161,7 @@ PL/pgSQL function create_valid_until(text,integer) line 5 at EXECUTE statement
 -- (2) 'valid until' is within the required range, password_max_age feature is off. expect to succeed
 SELECT create_valid_until('dev_user', 190);
 NOTICE:  resource queue required -- using default resource queue "pg_default"
-CONTEXT:  SQL statement "CREATE ROLE dev_user WITH login password 'a' valid until 'Thu Jan 30 02:43:21.357199 2025'"
+CONTEXT:  SQL statement "CREATE ROLE dev_user WITH login password 'a' valid until 'Thu Feb 27 00:21:35.450608 2025'"
 PL/pgSQL function create_valid_until(text,integer) line 5 at EXECUTE statement
  create_valid_until 
 --------------------
@@ -235,7 +207,7 @@ DROP ROLE IF EXISTS dev_user;
 DROP ROLE IF EXISTS dev_user1;
 --start_ignore
 \! gpconfig -r advanced_password_check.password_max_age
-20240724:17:43:24:1588459 gpconfig:RockyLinux:gpadmin-[INFO]:-completed successfully with parameters '-r advanced_password_check.password_max_age'
+20240821:15:21:38:3684804 gpconfig:RockyLinux:gpadmin-[INFO]:-completed successfully with parameters '-r advanced_password_check.password_max_age'
 --end_ignore
 -- When the feature is disabled, CREATE ROLE will not insert to expiration JSON file
 DROP ROLE if EXISTS dev_user;

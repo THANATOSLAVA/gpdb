@@ -8,4 +8,5 @@ test: role
 test: block_role
 test: allow_list
 test: status
+test: policy
 test: cleanup

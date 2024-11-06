@@ -15,7 +15,7 @@ check_valid_until(Oid roleid, Datum validuntil_time, bool validuntil_null)
 {
 	TimestampTz validuntil_ts;
 	TimestampTz current_ts;
-	bool        enable_password_max_age = (password_max_age > 0);
+	bool        enable_password_max_age = (password_check_policy_role.max_age > 0);
 
 	if (!enable_password_max_age)
 	{
@@ -26,8 +26,9 @@ check_valid_until(Oid roleid, Datum validuntil_time, bool validuntil_null)
 	validate_valid_until(validuntil_time, validuntil_null);
 
 	/* Default value for valid until */
-	current_ts    = GetCurrentTimestamp();
-	validuntil_ts = TimestampTzPlusMilliseconds(current_ts, (int64)password_max_age * SECS_PER_DAY * 1000);
+	current_ts = GetCurrentTimestamp();
+	validuntil_ts =
+	        TimestampTzPlusMilliseconds(current_ts, (int64)password_check_policy_role.max_age * SECS_PER_DAY * 1000);
 
 	/* CREATE ROLE */
 	if (roleid == InvalidOid)
@@ -58,7 +59,7 @@ validate_valid_until(Datum validuntil_time, bool validuntil_null)
 	TimestampTz validuntil_ts;
 	long        secs;
 	int         microsecs;
-	bool        enable_password_max_age = (password_max_age > 0);
+	bool        enable_password_max_age = (password_check_policy_role.max_age > 0);
 
 	if (validuntil_null) return;
 
@@ -69,7 +70,7 @@ validate_valid_until(Datum validuntil_time, bool validuntil_null)
 		validuntil_ts = DatumGetTimestampTz(validuntil_time);
 		TimestampDifference(current_ts, validuntil_ts, &secs, &microsecs);
 
-		if (secs < (int64)password_max_age * SECS_PER_DAY)
+		if (secs < (int64)password_check_policy_role.max_age * SECS_PER_DAY)
 		{
 			ereport(WARNING, (errmsg("The role expiration time is earlier than the password expiration time, please "
 			                         "check if you need this extension")));

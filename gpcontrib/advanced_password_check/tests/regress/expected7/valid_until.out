@@ -5,14 +5,14 @@
 \! ./scripts/change_hba.sh dev_user
 --start_ignore
 \! gpconfig -c advanced_password_check.password_max_age -v 192
-20240724:14:57:19:4140936 gpconfig:RockyLinux:gpadmin-[INFO]:-completed successfully with parameters '-c advanced_password_check.password_max_age -v 192'
+20240821:15:51:07:834054 gpconfig:RockyLinux:gpadmin-[INFO]:-completed successfully with parameters '-c advanced_password_check.password_max_age -v 192'
 \! gpstop -a -u
-20240724:14:57:20:4143214 gpstop:RockyLinux:gpadmin-[INFO]:-Starting gpstop with args: -a -u
-20240724:14:57:20:4143214 gpstop:RockyLinux:gpadmin-[INFO]:-Gathering information and validating the environment...
-20240724:14:57:20:4143214 gpstop:RockyLinux:gpadmin-[INFO]:-Obtaining Greenplum Coordinator catalog information
-20240724:14:57:20:4143214 gpstop:RockyLinux:gpadmin-[INFO]:-Obtaining Segment details from coordinator...
-20240724:14:57:20:4143214 gpstop:RockyLinux:gpadmin-[INFO]:-Greenplum Version: 'postgres (Greenplum Database) 7.2.0+dev.89.g4ebaa25faf build dev'
-20240724:14:57:20:4143214 gpstop:RockyLinux:gpadmin-[INFO]:-Signalling all postmaster processes to reload
+20240821:15:51:07:835722 gpstop:RockyLinux:gpadmin-[INFO]:-Starting gpstop with args: -a -u
+20240821:15:51:07:835722 gpstop:RockyLinux:gpadmin-[INFO]:-Gathering information and validating the environment...
+20240821:15:51:07:835722 gpstop:RockyLinux:gpadmin-[INFO]:-Obtaining Greenplum Coordinator catalog information
+20240821:15:51:07:835722 gpstop:RockyLinux:gpadmin-[INFO]:-Obtaining Segment details from coordinator...
+20240821:15:51:07:835722 gpstop:RockyLinux:gpadmin-[INFO]:-Greenplum Version: 'postgres (Greenplum Database) 7.2.0+dev.140.g95247f6fcb build dev'
+20240821:15:51:07:835722 gpstop:RockyLinux:gpadmin-[INFO]:-Signalling all postmaster processes to reload
 --end_ignore
 \i ./sql/common.sql
 -- common GUC settings used for several test file
@@ -22,34 +22,6 @@ SET advanced_password_check.restrict_numbers TO false;
 SET advanced_password_check.minimum_length TO 1;
 SET advanced_password_check.maximum_length TO 100;
 SET advanced_password_check.restrict_special TO FALSE;
-CREATE OR replace FUNCTION create_valid_until(name TEXT, n INTEGER)
-  RETURNS void
-  LANGUAGE plpgsql
-AS
-$$
-  DECLARE
-	ts TIMESTAMP := now() + format('%s days', n)::interval;
-  BEGIN
-	EXECUTE format('CREATE ROLE %I WITH login password ''a'' valid until %L', name, ts);
-  END;
-$$;
-CREATE OR replace FUNCTION alter_valid_until(name TEXT, n INTEGER, pass TEXT)
-  RETURNS void
-  LANGUAGE plpgsql
-AS
-$$
-  DECLARE
-	stmt TEXT;
-	ts TIMESTAMP := now() + format('%s days', n)::INTERVAL;
-  BEGIN
-	IF LENGTH(pass) > 0 THEN
-	  stmt := format('ALTER ROLE %I WITH PASSWORD %L VALID UNTIL %L', name, pass, ts);
-	ELSE
-	  stmt := format('ALTER ROLE %I WITH VALID UNTIL %L', name, ts);
-	END IF;
-	EXECUTE stmt;
-  END;
-$$;
 DROP ROLE IF EXISTS dev_user1;
 NOTICE:  role "dev_user1" does not exist, skipping
 DROP ROLE IF EXISTS dev_user;
@@ -217,7 +189,7 @@ DROP ROLE IF EXISTS dev_user;
 DROP ROLE IF EXISTS dev_user1;
 --start_ignore
 \! gpconfig -r advanced_password_check.password_max_age
-20240724:14:57:21:4143323 gpconfig:RockyLinux:gpadmin-[INFO]:-completed successfully with parameters '-r advanced_password_check.password_max_age'
+20240821:15:51:09:835826 gpconfig:RockyLinux:gpadmin-[INFO]:-completed successfully with parameters '-r advanced_password_check.password_max_age'
 --end_ignore
 -- When the feature is disabled, CREATE ROLE will not insert to expiration JSON file
 DROP ROLE if EXISTS dev_user;

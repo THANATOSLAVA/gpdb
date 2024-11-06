@@ -123,6 +123,11 @@ check_password(const char *username, const char *password, PasswordType password
 		(*original_check_password_hook)(username, password, password_type, validuntil_time, validuntil_null);
 	}
 
+	/* When CREATE ROLE, roleid will be InvalidOid */
+	roleid = get_role_oid(username, true);
+
+	reload_password_policy(roleid);
+
 #ifdef _IS_GREENPLUM
 	if (!IsUnderPostmaster || (Gp_role != GP_ROLE_DISPATCH && Gp_role != GP_ROLE_UTILITY)) return;
 #else
@@ -131,8 +136,6 @@ check_password(const char *username, const char *password, PasswordType password
 
 	check_password_strength(username, password, password_type);
 
-	/* When CREATE ROLE, roleid will be InvalidOid */
-	roleid         = get_role_oid(username, true);
 	at_create_role = (pcheck_saved){0};
 
 #if GP_VERSION_NUM >= 70000 || PG_VERSION_NUM >= 120000
@@ -224,7 +227,7 @@ shmem_request_lwlock_hook(void)
 {
 	if (prev_shmem_request_hook) prev_shmem_request_hook();
 
-	RequestNamedLWLockTranche("AdvancedPasswordCheckLocks", 4);
+	RequestNamedLWLockTranche("AdvancedPasswordCheckLocks", 5);
 }
 #endif
 
@@ -250,9 +253,9 @@ _PG_init(void)
 
 #if PG_VERSION_NUM < 150000
 #if GP_VERSION_NUM >= 70000 || PG_VERSION_NUM >= 120000
-	RequestNamedLWLockTranche("AdvancedPasswordCheckLocks", 4);
+	RequestNamedLWLockTranche("AdvancedPasswordCheckLocks", 5);
 #else
-	RequestAddinLWLocks(4);
+	RequestAddinLWLocks(5);
 #endif
 #else
 	prev_shmem_request_hook = shmem_request_hook;
@@ -314,11 +317,11 @@ check_password_strength(const char *username, const char *password, PasswordType
 			 */
 
 			/* enforce minimum length */
-			if (pwdlen < password_min_len)
+			if (pwdlen < password_check_policy_role.min_len)
 				ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("password is too short")));
 
 			/* enforce maximum length */
-			if (pwdlen > password_max_len)
+			if (pwdlen > password_check_policy_role.max_len)
 				ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("password is too long")));
 
 			/* check if the password contains the username */
@@ -336,7 +339,7 @@ check_password_strength(const char *username, const char *password, PasswordType
 					password_flag |= PASSWORD_HAS_LOWER;
 				else if (isdigit((unsigned char)password[i]))
 					password_flag |= PASSWORD_HAS_NUMBER;
-				else if (strchr(password_special_chars, (unsigned char)password[i]) != NULL)
+				else if (strchr(password_check_policy_role.special_chars, (unsigned char)password[i]) != NULL)
 					password_flag |= PASSWORD_HAS_SPECIAL;
 				else
 					ereport(ERROR,
@@ -347,14 +350,14 @@ check_password_strength(const char *username, const char *password, PasswordType
 			initStringInfo(&buf);
 
 			/* Lower-case character missing? */
-			if (password_lower_case && (password_flag & PASSWORD_HAS_LOWER) == 0)
+			if (password_check_policy_role.lower_case && (password_flag & PASSWORD_HAS_LOWER) == 0)
 			{
 				appendStringInfo(&buf, "lower-case character missing");
 				set_comma = true;
 			}
 
 			/* Upper-case character missing? */
-			if (password_upper_case && (password_flag & PASSWORD_HAS_UPPER) == 0)
+			if (password_check_policy_role.upper_case && (password_flag & PASSWORD_HAS_UPPER) == 0)
 			{
 				if (set_comma) appendStringInfo(&buf, ", ");
 				appendStringInfo(&buf, "upper-case character missing");
@@ -362,7 +365,7 @@ check_password_strength(const char *username, const char *password, PasswordType
 			}
 
 			/* Number missing? */
-			if (password_numbers && (password_flag & PASSWORD_HAS_NUMBER) == 0)
+			if (password_check_policy_role.numbers && (password_flag & PASSWORD_HAS_NUMBER) == 0)
 			{
 				if (set_comma) appendStringInfo(&buf, ", ");
 				appendStringInfo(&buf, "number missing");
@@ -370,13 +373,13 @@ check_password_strength(const char *username, const char *password, PasswordType
 			}
 
 			/* Special character missing */
-			if (password_special && (password_flag & PASSWORD_HAS_SPECIAL) == 0)
+			if (password_check_policy_role.special && (password_flag & PASSWORD_HAS_SPECIAL) == 0)
 			{
 				if (set_comma) appendStringInfo(&buf, ", ");
 				appendStringInfo(&buf,
 				                 "special character missing "
 				                 "(needs to be one listed in \"%s\")",
-				                 password_special_chars);
+				                 password_check_policy_role.special_chars);
 			}
 
 			/*
@@ -406,12 +409,17 @@ check_password_strength(const char *username, const char *password, PasswordType
 static void
 custom_client_auth_hook(Port *port, int status)
 {
-	Oid                roleid;
+	Oid roleid;
+	/* roleid must be valid when ClientAuthentication */
+	roleid = get_role_oid(port->user_name, false);
+
+	reload_password_policy(roleid);
+
 	bool               in_expiration_allowlist        = false;
 	bool               in_block_role_allowlist        = false;
 	password_check_err err                            = {0, NULL};
-	bool               enable_password_max_age        = (password_max_age > 0);
-	bool               enable_password_login_attempts = (password_login_attempts > 0);
+	bool               enable_password_max_age        = (password_check_policy_role.max_age > 0);
+	bool               enable_password_login_attempts = (password_check_policy_role.login_attempts > 0);
 
 	if (original_client_auth_hook) original_client_auth_hook(port, status);
 
@@ -422,9 +430,6 @@ custom_client_auth_hook(Port *port, int status)
 		// we'll only check the three types of auth methods above and ignore others
 		return;
 	}
-
-	/* roleid must be valid when ClientAuthentication */
-	roleid = get_role_oid(port->user_name, false);
 
 	in_block_role_allowlist = roleid_in_allowlist(roleid, feature_key_password_login_attempts, &err);
 
@@ -480,11 +485,13 @@ apc_shmem_startup(void)
 	password_expiration_lock = &lock_base[1].lock;
 	password_allowlist_lock  = &lock_base[2].lock;
 	login_block_lock         = &lock_base[3].lock;
+	password_policy_lock     = &lock_base[4].lock;
 #else
 	password_history_lock    = LWLockAssign();
 	password_expiration_lock = LWLockAssign();
 	password_allowlist_lock  = LWLockAssign();
 	login_block_lock         = LWLockAssign();
+	password_policy_lock     = LWLockAssign();
 #endif
 
 	LWLockRelease(AddinShmemInitLock);
@@ -501,7 +508,8 @@ apc_shmem_startup(void)
  * For CREATE ROLE: we need to insert to password_history, update password_expiration
  * For DROP ROLE: we need to delete record for the role in password_history and password_expiration
  *
- * Required locks: password_history_lock, password_expiration_lock, password_allowlist_lock, login_block_lock
+ * Required locks: password_history_lock, password_expiration_lock, password_allowlist_lock,
+ * login_block_lock, password_policy_lock
  */
 static void
 object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, int subId, void *arg)
@@ -514,20 +522,8 @@ object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, in
 	if (classId != AuthIdRelationId) return;
 #endif
 
-#define _err_release_lock(_err, _filename, _reset, _lock)                                 \
-	do                                                                                    \
-	{                                                                                     \
-		if ((_err).code)                                                                  \
-		{                                                                                 \
-			LWLockRelease(_lock);                                                         \
-			if (_reset) at_create_role = (pcheck_saved){0};                               \
-			ereport(WARNING, (errmsg(file_err_msg, _filename, (_err).code, (_err).msg))); \
-			return;                                                                       \
-		}                                                                                 \
-	} while (false)
-
 	password_check_err err                     = {0, NULL};
-	bool               enable_password_max_age = (password_max_age > 0);
+	bool               enable_password_max_age = (password_check_policy_role.max_age > 0);
 
 	if (access == OAT_POST_CREATE && at_create_role.shadow_pass)
 	{
@@ -619,5 +615,13 @@ object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, in
 		_err_release_lock(err, block_list_file, false, login_block_lock);
 
 		LWLockRelease(login_block_lock);
+
+		/* remove password policy for the user */
+		LWLockAcquire(password_policy_lock, LW_EXCLUSIVE);
+
+		remove_password_policy_json(objectId, &err);
+		_err_release_lock(err, policy_file, false, password_policy_lock);
+
+		LWLockRelease(password_policy_lock);
 	}
 }

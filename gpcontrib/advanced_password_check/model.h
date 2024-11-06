@@ -11,6 +11,7 @@ extern const char *password_expiration_file;
 extern const char *password_allowlist_file;
 extern const char *login_events_file;
 extern const char *block_list_file;
+extern const char *policy_file;
 
 /* data access functions */
 void        create_empty_json_file(const char *file_path, yyjson_write_err *err);
@@ -20,6 +21,7 @@ yyjson_doc *open_block_list_file(password_check_err *err);
 yyjson_doc *open_login_events_file(password_check_err *err);
 yyjson_doc *open_allowlist_file(password_check_err *err);
 yyjson_doc *open_expiration_file(password_check_err *err);
+yyjson_doc *open_policy_file(password_check_err *err);
 
 void delete_roleid_json_file(Oid roleid, const char *file_path, password_check_err *err);
 
@@ -55,7 +57,15 @@ void update_login_events_ts_json(Oid roleid, const char *remote_host, BlockUserT
 void update_block_list_until_json(Oid roleid, const char *remote_host, BlockUserType btype, TimestampTz until_ts,
                                   password_check_err *err);
 
+/* Get customized password policy for a role */
+password_check_policy get_policy_for_role(Oid roleid, bool with_default, password_check_err *err);
+void update_policy_json(Oid roleid, const char *key, PolicyValueType typ, void *value, password_check_err *err);
+
 void get_password_expiration_tuplestore(Oid roleid, Tuplestorestate *tupstore, TupleDesc *tupdesc,
                                         password_check_err *err);
+void get_password_policy_tuplestore_json(Oid role_id, Tuplestorestate *tupstore, TupleDesc *tupdesc,
+                                         password_check_err *err);
+void remove_password_policy_json(Oid roleid, password_check_err *err);
+void reload_password_policy(Oid roleid);
 
 #endif // PASSWORD_CHECK_MODEL_H

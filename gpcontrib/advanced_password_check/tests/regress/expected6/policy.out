@@ -1,0 +1,121 @@
+\i ./sql/common.sql
+-- common GUC settings used for several test file
+SET advanced_password_check.restrict_lower TO false;
+SET advanced_password_check.restrict_upper TO false;
+SET advanced_password_check.restrict_numbers TO false;
+SET advanced_password_check.minimum_length TO 1;
+SET advanced_password_check.maximum_length TO 100;
+SET advanced_password_check.restrict_special TO FALSE;
+DROP ROLE IF EXISTS dev_user;
+NOTICE:  role "dev_user" does not exist, skipping
+DROP ROLE IF EXISTS dev_user1;
+NOTICE:  role "dev_user1" does not exist, skipping
+-- set password_max_age to 60 days
+set advanced_password_check.password_max_age to 60;
+create role dev_user with login password 'aaa';
+NOTICE:  resource queue required -- using default resource queue "pg_default"
+create role dev_user1 with login password 'aaa';
+NOTICE:  resource queue required -- using default resource queue "pg_default"
+-- should be 60 days for both of them. Result will be empty since the
+-- UDF only returns the customized setting for a user
+select * from advanced_password_check.show_password_policy('dev_user');
+ role_name | policy_name | policy_value 
+-----------+-------------+--------------
+(0 rows)
+
+select * from advanced_password_check.show_password_policy('dev_user1');
+ role_name | policy_name | policy_value 
+-----------+-------------+--------------
+(0 rows)
+
+select advanced_password_check.update_password_policy('password_max_age', 30, 'dev_user1');
+ update_password_policy 
+------------------------
+ 
+(1 row)
+
+-- should be 30 days for dev_user1
+select * from advanced_password_check.show_password_policy('dev_user1');
+ role_name |   policy_name    | policy_value 
+-----------+------------------+--------------
+ dev_user1 | password_max_age | 30
+(1 row)
+
+-- empty result for dev_user
+select * from advanced_password_check.show_password_policy('dev_user');
+ role_name | policy_name | policy_value 
+-----------+-------------+--------------
+(0 rows)
+
+-- add number restriction to dev_user1
+select advanced_password_check.update_password_policy('restrict_numbers', true, 'dev_user1');
+ update_password_policy 
+------------------------
+ 
+(1 row)
+
+select * from advanced_password_check.show_password_policy('dev_user1');
+ role_name |   policy_name    | policy_value 
+-----------+------------------+--------------
+ dev_user1 | password_max_age | 30
+ dev_user1 | restrict_numbers | t
+(2 rows)
+
+-- should fail since it does not contain numbers
+alter role dev_user1 with password 'bbb';
+ERROR:  Incorrect password format: number missing
+-- should succeed since there is no restrict_numbers for dev_user
+alter role dev_user with password 'ccc';
+-- should succeed since it contains numbers
+alter role dev_user1 with password 'bbb123';
+-- remove policy for dev_user1
+select advanced_password_check.remove_password_policy('restrict_numbers', 'dev_user1');
+ remove_password_policy 
+------------------------
+ 
+(1 row)
+
+select advanced_password_check.remove_password_policy('password_max_age', 'dev_user1');
+ remove_password_policy 
+------------------------
+ 
+(1 row)
+
+-- empty result for dev_user1
+select * from advanced_password_check.show_password_policy('dev_user1');
+ role_name | policy_name | policy_value 
+-----------+-------------+--------------
+(0 rows)
+
+select advanced_password_check.update_password_policy('password_max_age', 80, 'dev_user1');
+ update_password_policy 
+------------------------
+ 
+(1 row)
+
+-- succeed with a warning since it uses 80 as password_max_age
+select alter_valid_until('dev_user1', 70, 'aaa');
+WARNING:  The role expiration time is earlier than the password expiration time, please check if you need this extension
+CONTEXT:  SQL statement "ALTER ROLE dev_user1 WITH PASSWORD 'aaa' VALID UNTIL 'Mon Jan 13 00:55:46.788846 2025'"
+PL/pgSQL function alter_valid_until(text,integer,text) line 11 at EXECUTE statement
+ alter_valid_until 
+-------------------
+ 
+(1 row)
+
+-- no warning
+select alter_valid_until('dev_user1', 90, 'aaa');
+ alter_valid_until 
+-------------------
+ 
+(1 row)
+
+-- succeed without warning since it uses 60 as password_max_age
+select alter_valid_until('dev_user', 70, 'aaa');
+ alter_valid_until 
+-------------------
+ 
+(1 row)
+
+drop role if exists dev_user;
+drop role if exists dev_user1;
