@@ -115,7 +115,7 @@ def create_pipeline(args, git_remote, git_branch):
         "rocky9" : "rhel9",
         "oel8" : "rhel8",
         "oel8-uek" : "rhel8",
-        "oel7" : "oel7",
+        "oel7" : "rhel7",
         "oel7-uek" : "oel7",
         "rhel9" : "rhel9",
         "oel9": "rhel9"
