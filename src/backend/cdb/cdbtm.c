@@ -1058,12 +1058,6 @@ rollbackDtxTransaction(void)
 		 */
 		DisconnectAndDestroyAllGangs(true);
 
-		/*
-		 * This call will at a minimum change the session id so we will not
-		 * have SharedSnapshotAdd colissions.
-		 */
-		CheckForResetSession();
-
 		clearAndResetGxact();
 		return;
 	}

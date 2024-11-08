@@ -43,6 +43,19 @@ select gp_inject_fault('make_dispatch_result_error', 'reset', dbid) from gp_segm
 1q:
 2q:
 
+-- Test for the potential the previous session was reset logs.
+1: BEGIN;
+1: select i as for_reset_session_regression from generate_series(1, 1) i;
+1q:
+select count(*) from gp_toolkit.__gp_log_master_ext
+where logseverity = 'LOG' and logmessage like 'The previous session was reset%'
+    and logtime > (select logsessiontime from gp_toolkit.__gp_log_master_ext
+                   where logmessage like 'statement: select i as for_reset_session_regression from generate_series(1, 1) i;'
+                   order by logtime desc limit 1)
+    and logpid = (select logpid from gp_toolkit.__gp_log_master_ext
+                  where logmessage like 'statement: select i as for_reset_session_regression from generate_series(1, 1) i;'
+                  order by logtime desc limit 1);
+
 --
 -- Test for issue https://github.com/greenplum-db/gpdb/issues/12703
 --
