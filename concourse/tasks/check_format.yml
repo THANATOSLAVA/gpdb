@@ -1,10 +1,12 @@
 platform: linux
 image_resource:
   type: registry-image
+  tags: [broadcom-internal]
   source:
-    repository: gcr.io/data-gpdb-public-images/clang-toolchain
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/clang-toolchain"
     tag: v0.2
-
+    username: ((brcm-service-account-jfrog-user))
+    password: ((brcm-service-account-jfrog-identity-token))
 inputs:
   - name: gpdb_src
     path: .

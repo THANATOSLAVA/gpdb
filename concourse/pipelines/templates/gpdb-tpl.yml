@@ -127,6 +127,10 @@ anchors:
   CLOUD_PROVIDER: google
   <<: *default_platform
 
+- &brcm_jfrog_svc_account_credentials
+  username: ((brcm-service-account-jfrog-user))
+  password: ((brcm-service-account-jfrog-identity-token))
+
 - &set_failed
   do:
     - task: on_failure_set_failed
@@ -135,9 +139,11 @@ anchors:
         platform: linux
         image_resource:
           type: registry-image
+          tags: [broadcom-internal]
           source:
-            repository: gcr.io/data-gpdb-public-images/ccp
+            repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp
             tag: "latest"
+            <<: *brcm_jfrog_svc_account_credentials
         inputs:
           - name: ccp_src
           - name: terraform
@@ -158,9 +164,11 @@ anchors:
   platform: linux
   image_resource:
     type: registry-image
+    tags: [broadcom-internal]
     source:
-      repository: gcr.io/data-gpdb-public-images/ccp
+      repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp
       tag: "latest"
+      <<: *brcm_jfrog_svc_account_credentials
   run:
     path: 'ccp_src/google/ccp_failed_test.sh'
   params:
@@ -414,27 +422,28 @@ groups:
 resource_types:
 - name: terraform
   type: registry-image
+  tags: [broadcom-internal]
   check_every: 24h
   source:
-    repository: gcr.io/data-gpdb-public-images/terraform-resource
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/terraform-resource
     tag: 0.11.14
+    <<: *brcm_jfrog_svc_account_credentials
 - name: gcs
   type: registry-image
+  tags: [broadcom-internal]
   check_every: 24h
   source:
-    repository: gcr.io/data-gpdb-public-images/gcs-resource
-- name: pivnet
-  type: registry-image
-  check_every: 24h
-  source:
-    repository: gcr.io/data-gpdb-public-images/pivnet-resource
-    tag: latest-final
-- name: git
-  type: docker-image
-  check_every: 24h
-  source:
-    repository: gcr.io/data-gpdb-public-images/git-resource
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gcs-resource
     tag: latest
+    <<: *brcm_jfrog_svc_account_credentials
+- name: git
+  type: registry-image
+  tags: [broadcom-internal]
+  check_every: 24h
+  source:
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/git-resource
+    tag: latest
+    <<: *brcm_jfrog_svc_account_credentials
 
 ## ======================================================================
 ##  _ __ ___  ___  ___  _   _ _ __ ___ ___  ___
@@ -472,9 +481,11 @@ resources:
 
 - name: ccp-image
   type: registry-image
+  tags: [broadcom-internal]
   source:
-    repository: gcr.io/data-gpdb-public-images/ccp
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp
     tag: 'latest'
+    <<: *brcm_jfrog_svc_account_credentials
 {% endif %}
 
 {% if "cli_ccp" in test_sections %}
@@ -486,9 +497,11 @@ resources:
 
 - name: alpine-docker
   type: registry-image
+  tags: [broadcom-internal]
   source:
-    repository: gcr.io/data-gpdb-public-images/alpine
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/alpine
     tag: latest
+    <<: *brcm_jfrog_svc_account_credentials
 {% endif %}
 
 {% if "icw" in test_sections %}
@@ -542,14 +555,14 @@ resources:
 {% if os_type != compile_platform  %}
 - name: gpdb6-[[ compile_platform ]]-build
   type: registry-image
+  tags: [broadcom-internal]
   source:
     tag: latest
+    <<: *brcm_jfrog_svc_account_credentials
     {% if compile_platform == "rhel8" or compile_platform == "rhel9" %}
-    repository: gcr.io/data-gpdb-private-images/gpdb6-[[ compile_platform ]]-build
-    username: _json_key
-    password: ((data-gpdb-private-images-container-registry-readonly-service-account-key))
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-[[ compile_platform ]]-build
     {% else %}
-    repository: gcr.io/data-gpdb-public-images/gpdb6-[[ compile_platform ]]-build
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ compile_platform ]]-build
     {% endif %}
 {% endif %}
 
@@ -557,40 +570,40 @@ resources:
    # for os_type oel8 and rhel8, gpdb6-oel8-build and gpdb6-rhel8-build is only used in icw job: unit_tests_gporca_[[os_type]]
 - name: gpdb6-[[ os_type ]]-build
   type: registry-image
+  tags: [broadcom-internal]
   source:
     tag: latest
+    <<: *brcm_jfrog_svc_account_credentials
     {% if os_type == "rhel8" or os_type == "rhel9" %}
-    repository: gcr.io/data-gpdb-private-images/gpdb6-[[ os_type ]]-build
-    username: _json_key
-    password: ((data-gpdb-private-images-container-registry-readonly-service-account-key))
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-[[ os_type ]]-build
     {% elif os_type == "oel7-uek" or os_type == "oel8-uek" %}
-    repository: gcr.io/data-gpdb-public-images/gpdb6-[[ compile_platform ]]-build
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ compile_platform ]]-build
     {% else %}
-    repository: gcr.io/data-gpdb-public-images/gpdb6-[[ os_type ]]-build
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ os_type ]]-build
     {% endif %}
   {%endif%}
 
 - name: gpdb6-[[ os_type ]]-test
   type: registry-image
+  tags: [broadcom-internal]
   source:
     tag: latest
+    <<: *brcm_jfrog_svc_account_credentials
     {% if os_type == "rhel8" or os_type == "rhel9" %}
-    repository: gcr.io/data-gpdb-private-images/gpdb6-[[ os_type ]]-test
-    username: _json_key
-    password: ((data-gpdb-private-images-container-registry-readonly-service-account-key))
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-[[ os_type ]]-test
     {% elif os_type == "oel7-uek" or os_type == "oel8-uek" %}
-    repository: gcr.io/data-gpdb-public-images/gpdb6-[[ compile_platform ]]-test
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ compile_platform ]]-test
     {% else %}
-    repository: gcr.io/data-gpdb-public-images/gpdb6-[[ os_type ]]-test
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ os_type ]]-test
     {% endif %}
 {% if os_type == default_os_type %}
 - name: gpdb6-sles12-build
   type: registry-image
+  tags: [broadcom-internal]
   source:
-    repository: gcr.io/data-gpdb-private-images/gpdb6-sles12-build
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-sles12-build
     tag: latest
-    username: _json_key
-    password: ((data-gpdb-private-images-container-registry-readonly-service-account-key))
+    <<: *brcm_jfrog_svc_account_credentials
 {% endif %}
 - name: bin_gpdb
   type: gcs
@@ -951,6 +964,7 @@ jobs:
           {% endif %}
         trigger: true
       - get: gpdb6-[[ compile_platform ]]-build
+        tags: [broadcom-internal]
   - task: compile_gpdb
     timeout: 24h
     file: gpdb_src/concourse/tasks/compile_gpdb.yml
@@ -1002,6 +1016,7 @@ jobs:
           {% endif %}
       {% endif %}
       - get: gpdb6-[[ compile_platform ]]-build
+        tags: [broadcom-internal]
   - task: generate_previous_bin_gpdb
     timeout: 24h
     file: gpdb_src/concourse/tasks/extract_package.yml
@@ -1025,6 +1040,7 @@ jobs:
           - get: bin_gpdb_clients
             passed: [compile_gpdb_[[ compile_platform ]]]
           - get: gpdb6-[[ os_type ]]-test
+            tags: [broadcom-internal]
     - task: run_tests
       timeout: 24h
       image: gpdb6-[[ os_type ]]-test
@@ -1041,6 +1057,7 @@ jobs:
           passed:
             - check_format
         - get: gpdb6-sles12-build
+          tags: [broadcom-internal]
     - task: compile_gpdb
       timeout: 24h
       image: gpdb6-sles12-build
@@ -1077,6 +1094,7 @@ jobs:
             resource: bin_gpdb_clients_sles12
             passed: [compile_gpdb_sles12]
           - get: gpdb6-sles12-build
+            tags: [broadcom-internal]
     - task: run_tests
       timeout: 24h
       image: gpdb6-sles12-build
@@ -1092,6 +1110,7 @@ jobs:
         passed: [check_format]
         trigger: true
       - get: gpdb6-[[ os_type ]]-build
+        tags: [broadcom-internal]
   - task: compile_gpdb_windows_remote
     timeout: 24h
     file: gpdb_src/concourse/tasks/compile_gpdb_remote_windows.yml
@@ -1168,6 +1187,7 @@ jobs:
       - get: bin_gpdb
         passed: [compile_gpdb_[[ compile_platform ]]]
       - get: gpdb6-[[ os_type ]]-build
+        tags: [broadcom-internal]
   - task: rename_server_build_artifacts
     timeout: 24h
     image: gpdb6-[[ os_type ]]-build
@@ -1318,6 +1338,7 @@ jobs:
         params:
           unpack: true
       - get: gpdb6-[[ os_type ]]-test
+        tags: [broadcom-internal]
   - task: ic_gpdb
     {% if use_ICW_workers %}
     tags: [icw-worker]
@@ -1352,6 +1373,7 @@ jobs:
         params:
           unpack: true
       - get: gpdb6-[[ os_type ]]-test
+        tags: [broadcom-internal]
   - task: ic_gpdb
     {% if use_ICW_workers %}
     tags: [icw-worker]
@@ -1378,6 +1400,7 @@ jobs:
         params:
           unpack: true
       - get: gpdb6-[[ os_type ]]-test
+        tags: [broadcom-internal]
   - task: ic_gpdb
     {% if use_ICW_workers %}
     tags: [icw-worker]
@@ -1404,6 +1427,7 @@ jobs:
         params:
           unpack: true
       - get: gpdb6-[[ os_type ]]-test
+        tags: [broadcom-internal]
   - task: ic_gpdb
     {% if use_ICW_workers %}
     tags: [icw-worker]
@@ -1430,6 +1454,7 @@ jobs:
         params:
           unpack: true
       - get: gpdb6-[[ os_type ]]-test
+        tags: [broadcom-internal]
   - task: ic_gpdb
     {% if use_ICW_workers %}
     tags: [icw-worker]
@@ -1455,6 +1480,7 @@ jobs:
         params:
           unpack: true
       - get: gpdb6-[[ os_type ]]-test
+        tags: [broadcom-internal]
   - task: ic_gpdb
     {% if use_ICW_workers %}
     tags: [icw-worker]
@@ -1490,6 +1516,7 @@ jobs:
         params:
           unpack: true
       - get: gpdb6-[[ os_type ]]-test
+        tags: [broadcom-internal]
   - task: ic_gpdb
     {% if use_ICW_workers %}
     tags: [icw-worker]
@@ -1513,6 +1540,7 @@ jobs:
         passed: [gate_icw_start]
         trigger: true
       - get: gpdb6-[[ os_type ]]-build
+        tags: [broadcom-internal]
       - get: bin_gpdb
         params:
           skip_download: 'true'
@@ -1551,6 +1579,7 @@ jobs:
           - get: bin_gpdb
             passed: [gate_icw_start]
           - get: gpdb6-[[ os_type ]]-test
+            tags: [broadcom-internal]
     - task: gpdb_pitr
       timeout: 24h
       file: gpdb_src/concourse/tasks/gpdb_pitr.yml
@@ -1575,6 +1604,7 @@ jobs:
       tags: [broadcom-internal]
       params: { depth: 10 }
     - get: ccp-image
+      tags: [broadcom-internal]
     - get: terraform.d
       attempts: 10
       params:
@@ -1612,9 +1642,11 @@ jobs:
       platform: linux
       image_resource:
         type: registry-image
+        tags: [broadcom-internal]
         source:
-          repository: gcr.io/data-gpdb-public-images/ccp
+          repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp
           tag: "latest"
+          <<: *brcm_jfrog_svc_account_credentials
       inputs:
         - name: ccp_src
         - name: cluster_env_files
@@ -1653,6 +1685,7 @@ jobs:
           - get: bin_gpdb
             passed: [gate_icw_start]
           - get: gpdb6-[[ os_type ]]-test
+            tags: [broadcom-internal]
     - task: ic_gpdb
       timeout: 24h
       file: gpdb_src/concourse/tasks/ic_gpdb.yml
@@ -1736,6 +1769,7 @@ jobs:
             tags: [broadcom-internal]
             params: { depth: 10 }
           - get: ccp-image
+            tags: [broadcom-internal]
           - get: icw_planner_[[ os_type ]]_dump
             passed: [icw_planner_[[ os_type ]]]
           - get: terraform.d
@@ -1889,6 +1923,7 @@ jobs:
               - gpMgmt/bin/pythonSrc/ext
           passed: [gate_cli_ccp_start]
         - get: gpdb6-[[ os_type ]]-test
+          tags: [broadcom-internal]
     - in_parallel:
         steps:
       {% if test.use_concourse_cluster %}
@@ -1900,6 +1935,7 @@ jobs:
             tags: [broadcom-internal]
             params: { depth: 10 }
           - get: ccp-image
+            tags: [broadcom-internal]
           - get: terraform.d
             attempts: 10
             params:
@@ -1919,6 +1955,7 @@ jobs:
               <<: *ccp_gen_cluster_default_params
           {% if test.reserve_spare_hosts %}
           - get: alpine-docker
+            tags: [broadcom-internal]
           - task: reserve_spare_hosts
             timeout: 24h
             image: alpine-docker
@@ -1983,6 +2020,7 @@ jobs:
               - gpMgmt/bin/pythonSrc/ext
           passed: [gate_cli_ccp_start]
         - get: gpdb6-[[ os_type ]]-test
+          tags: [broadcom-internal]
     - in_parallel:
         steps:
         - do:
@@ -1993,6 +2031,7 @@ jobs:
             tags: [broadcom-internal]
             params: { depth: 10 }
           - get: ccp-image
+            tags: [broadcom-internal]
           - get: terraform.d
             attempts: 10
             params:
@@ -2061,6 +2100,7 @@ jobs:
               - gpMgmt/bin/pythonSrc/ext
           passed: [gate_cli_ccp_start]
         - get: gpdb6-[[ os_type ]]-test
+          tags: [broadcom-internal]
     - in_parallel:
         steps:
         - do:
@@ -2071,6 +2111,7 @@ jobs:
             tags: [broadcom-internal]
             params: { depth: 10 }
           - get: ccp-image
+            tags: [broadcom-internal]
           - get: terraform.d
             attempts: 10
             params:
@@ -2138,6 +2179,7 @@ jobs:
             - gpMgmt/bin/pythonSrc/ext
         passed: [gate_cli_ccp_start]
       - get: gpdb6-[[ os_type ]]-test
+        tags: [broadcom-internal]
       - get: gpdb_binary
         resource: bin_gpdb
         passed: [gate_cli_ccp_start]
@@ -2145,7 +2187,9 @@ jobs:
         tags: [broadcom-internal]
         params: { depth: 10 }
       - get: ccp-image
+        tags: [broadcom-internal]
       - get: alpine-docker
+        tags: [broadcom-internal]
       - get: terraform.d
         attempts: 10
         params:
@@ -2295,6 +2339,7 @@ jobs:
           - get: bin_gpdb
             passed: [gate_cli_ccp_start]
           - get: gpdb6-[[ os_type ]]-test
+            tags: [broadcom-internal]
     - task: gpperfmon
       timeout: 24h
       file: gpdb_src/concourse/tasks/behave_gpdb.yml
@@ -2317,6 +2362,7 @@ jobs:
             tags: [broadcom-internal]
             params: { depth: 10 }
           - get: ccp-image
+            tags: [broadcom-internal]
           {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
           - get: binary_swap_gpdb
             passed: [gate_cli_ccp_start]
@@ -2531,6 +2577,7 @@ jobs:
       - get: bin_gpdb
         passed: [gate_advanced_analytics_start]
       - get: gpdb6-[[ os_type ]]-test
+        tags: [broadcom-internal]
   - in_parallel:
     - task: build_madlib_debian
       timeout: 24h
@@ -2569,8 +2616,10 @@ jobs:
         passed: [gate_advanced_analytics_start]
       {% if os_type == "centos6" or os_type == "centos7" %}
       - get: gpdb6-[[ os_type ]]-build
+        tags: [broadcom-internal]
       {% else %}
       - get: gpdb6-[[ os_type ]]-test
+        tags: [broadcom-internal]
       {% endif %}
   - in_parallel:
     - task: build_madlib_gppkg_from_source_[[ os_type ]]
@@ -2609,6 +2658,7 @@ jobs:
       - get: bin_gpdb
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: gpdb6-[[ os_type ]]-test
+        tags: [broadcom-internal]
       {% if os_type == "ubuntu20.04" %}
       - get: madlib_src
         tags: [broadcom-internal]
@@ -2667,6 +2717,7 @@ jobs:
       - get: bin_gpdb
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: gpdb6-[[ os_type ]]-test
+        tags: [broadcom-internal]
       {% if os_type == "ubuntu20.04" %}
       - get: madlib_src
         tags: [broadcom-internal]
@@ -2805,6 +2856,7 @@ jobs:
         passed: [gate_release_candidate_start]
      {% endif %}
       - get: gpdb6-[[ os_type ]]-build
+        tags: [broadcom-internal]
 {% endif %}
   - in_parallel:
       steps:
@@ -2904,6 +2956,7 @@ jobs:
         passed: [gate_release_candidate_start]
 {% endif %}
       - get: gpdb6-[[ os_type ]]-build
+        tags: [broadcom-internal]
       - get: greenplum-database-release
         tags: [broadcom-internal]
         params: { depth: 10 }

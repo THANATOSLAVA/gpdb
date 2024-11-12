@@ -3,9 +3,12 @@ platform: linux
 
 image_resource:
   type: registry-image
+  tags: [broadcom-internal]
   source:
-    repository: centos
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/centos"
     tag: "7"
+    username: ((brcm-service-account-jfrog-user))
+    password: ((brcm-service-account-jfrog-identity-token))
 
 inputs:
 - name: gpdb_src

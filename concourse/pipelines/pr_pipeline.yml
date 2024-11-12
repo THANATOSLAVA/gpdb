@@ -1,3 +1,11 @@
+##############################
+# Anchors
+##############################
+anchors:
+- &brcm_jfrog_svc_account_credentials
+  username: ((brcm-service-account-jfrog-user))
+  password: ((brcm-service-account-jfrog-identity-token))
+
 ## ======================================================================
 ## resources
 ## ======================================================================
@@ -5,13 +13,18 @@
 resource_types:
 - name: pull-request
   type: registry-image
+  tags: [broadcom-internal]
   source:
-    repository: gcr.io/data-gpdb-public-images/github-pr-resource
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/github-pr-resource"
     tag: v0.23.0
+    <<: *brcm_jfrog_svc_account_credentials
 - name: gcs
   type: registry-image
+  tags: [broadcom-internal]
   source:
-    repository: gcr.io/data-gpdb-public-images/gcs-resource
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gcs-resource"
+    tag: latest
+    <<: *brcm_jfrog_svc_account_credentials
 
 resources:
 - name: gpdb_pr
@@ -30,15 +43,19 @@ resources:
 
 - name: gpdb6-rocky8-build
   type: registry-image
+  tags: [broadcom-internal]
   source:
-    repository: gcr.io/data-gpdb-public-images/gpdb6-rocky8-build
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-build"
     tag: latest
+    <<: *brcm_jfrog_svc_account_credentials
 
 - name: gpdb6-rocky8-test
   type: registry-image
+  tags: [broadcom-internal]
   source:
-    repository: gcr.io/data-gpdb-public-images/gpdb6-rocky8-test
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test"
     tag: latest
+    <<: *brcm_jfrog_svc_account_credentials
 
 - name: postgres_for_fdw
   type: gcs
@@ -65,7 +82,9 @@ jobs:
       params:
         unpack: true
     - get: gpdb6-rocky8-build
+      tags: [broadcom-internal]
     - get: gpdb6-rocky8-test
+      tags: [broadcom-internal]
 
   - put: report_pr_pending
     resource: gpdb_pr
@@ -158,7 +177,9 @@ jobs:
       params:
         unpack: true
     - get: gpdb6-rocky8-build
+      tags: [broadcom-internal]
     - get: gpdb6-rocky8-test
+      tags: [broadcom-internal]
 
   - put: report_pr_pending
     resource: gpdb_pr
