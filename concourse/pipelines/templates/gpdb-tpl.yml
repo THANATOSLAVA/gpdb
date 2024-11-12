@@ -1,16 +1,4 @@
 {% set CLI_BEHAVE_TESTS = [
-                      {'name': 'replication_slots',
-                       'use_concourse_cluster': false},
-                      { 'name': 'analyzedb',
-                        'use_concourse_cluster': false },
-                      { 'name': 'gpreload',
-                        'use_concourse_cluster': false },
-                      { 'name': 'gpinitsystem',
-                        'use_concourse_cluster': false },
-                      { 'name': 'gpcheckcat',
-                        'use_concourse_cluster': false },
-                      { 'name': 'gp_bash_functions.sh',
-                        'use_concourse_cluster': false },
                       { 'name': 'gpinitstandby',
                         'use_concourse_cluster': false },
                       { 'name': 'gprecoverseg',
@@ -54,6 +42,21 @@
                       { 'name': 'gpactivatestandby',
                         'use_concourse_cluster': true,
                         'set_max_connections': true },
+                    ] %}
+
+{% set CLI_TESTS_GROUP3 = [
+                      {'name': 'replication_slots',
+                       'use_concourse_cluster': false},
+                      { 'name': 'analyzedb',
+                        'use_concourse_cluster': false },
+                      { 'name': 'gpreload',
+                        'use_concourse_cluster': false },
+                      { 'name': 'gpinitsystem',
+                        'use_concourse_cluster': false },
+                      { 'name': 'gpcheckcat',
+                        'use_concourse_cluster': false },
+                      { 'name': 'gp_bash_functions.sh',
+                        'use_concourse_cluster': false },
                     ] %}
 
 
@@ -256,9 +259,9 @@ groups:
   - gate_icw_end
 {% endif %}
 
-{% if "cli" in test_sections %}
+{% if "cli_ccp" in test_sections %}
   ## --------------------------------------------------------------------
-  - gate_cli_start
+  - gate_cli_ccp_start
   {% if os_type == "centos6" or os_type == "centos7" %}
   - gpperfmon_[[ os_type ]]
   {% endif %}
@@ -270,8 +273,13 @@ groups:
   - gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
   - check_[[ os_type ]]
   - resource_group_[[ os_type ]]
-  - gate_cli_end
+  - gate_cli_ccp_end
 {% endif %}
+{% if "cli" in test_sections %}
+  - gate_cli_start
+  - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_[[ os_type ]]
+  - check_[[ os_type ]]
+  - gate_cli_end
 
 {% if "aa" in test_sections %}
   ## --------------------------------------------------------------------
@@ -290,6 +298,7 @@ groups:
   jobs:
 {% if "release" in test_sections or directed_release %}
   - gate_icw_end
+  - gate_cli_ccp_end
   - gate_cli_end
   - gate_advanced_analytics_end
   - gate_release_candidate_start
@@ -353,13 +362,13 @@ groups:
   - gate_icw_end
 {% endif %}
 
-{% if "cli" in test_sections %}
+{% if "cli_ccp" in test_sections %}
 ## ======================================================================
 
-- name: cli
+- name: cli_ccp
   jobs:
   - gate_compile_end
-  - gate_cli_start
+  - gate_cli_ccp_start
   {% if os_type == "centos6" or os_type == "centos7" %}
   - gpperfmon_[[ os_type ]]
   {% endif %}
@@ -369,8 +378,16 @@ groups:
   {% endfor %}
   - gpmovemirrors_gpaddmirrors_gpssh-exkeys_[[ os_type ]]
   - gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
-  - check_[[ os_type ]]
   - resource_group_[[ os_type ]]
+  - gate_cli_ccp_end
+{% endif %}
+
+{% if "cli" in test_sections %}
+- name: cli
+  jobs:
+  - gate_cli_start
+  - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_[[ os_type ]]
+  - check_[[ os_type ]]
   - gate_cli_end
 {% endif %}
 
@@ -449,7 +466,7 @@ resources:
     versioned_file: plugin-cache.tgz
   type: s3
 {% endif %}
-{% if "cli" in test_sections or "icw" in test_sections %}
+{% if "cli_ccp" in test_sections or "icw" in test_sections %}
 - name: terraform
   <<: *terraform_cluster
 
@@ -460,7 +477,7 @@ resources:
     tag: 'latest'
 {% endif %}
 
-{% if "cli" in test_sections %}
+{% if "cli_ccp" in test_sections %}
 - name: terraform_1
   <<: *terraform_cluster
 
@@ -1825,7 +1842,8 @@ jobs:
 {% endif %}
 {% endif %}
 
-{% if "cli" in test_sections %}
+###CLI_CCP###
+{% if "cli_ccp" in test_sections %}
 ## ======================================================================
 ##   ____ _     ___
 ##  / ___| |   |_ _|
@@ -1834,7 +1852,7 @@ jobs:
 ##  \____|_____|___|
 ## ======================================================================
 
-- name: gate_cli_start
+- name: gate_cli_ccp_start
   plan:
   - in_parallel:
       steps:
@@ -1858,24 +1876,6 @@ jobs:
           - gate_compile_end
       {% endif %}
 
-- name: check_[[ os_type ]]
-  plan:
-  - in_parallel:
-      steps:
-      - get: gpdb_src
-        tags: [broadcom-internal]
-        trigger: true
-        passed: [gate_cli_start]
-      - get: bin_gpdb
-        passed: [gate_cli_start]
-      - get: gpdb6-[[ os_type ]]-test
-  - task: check_[[ os_type ]]
-    timeout: 24h
-    file: gpdb_src/concourse/tasks/gpMgmt_check_gpdb.yml
-    image: gpdb6-[[ os_type ]]-test
-    params:
-      TEST_OS: [[ test_os ]]
-
 {% for test in CLI_BEHAVE_TESTS %}
 - name: [[ test.name ]]_[[ os_type ]]
   plan:
@@ -1887,7 +1887,7 @@ jobs:
           params:
             submodules:
               - gpMgmt/bin/pythonSrc/ext
-          passed: [gate_cli_start]
+          passed: [gate_cli_ccp_start]
         - get: gpdb6-[[ os_type ]]-test
     - in_parallel:
         steps:
@@ -1895,7 +1895,7 @@ jobs:
         - do:
           - get: gpdb_binary
             resource: bin_gpdb
-            passed: [gate_cli_start]
+            passed: [gate_cli_ccp_start]
           - get: ccp_src
             tags: [broadcom-internal]
             params: { depth: 10 }
@@ -1960,7 +1960,7 @@ jobs:
         {% endif %}
         - do:
           - get: bin_gpdb
-            passed: [gate_cli_start]
+            passed: [gate_cli_ccp_start]
             trigger: [[ test_trigger ]]
           - task: [[ test.name ]]_demo_cluster_tests
             timeout: 24h
@@ -1981,14 +1981,14 @@ jobs:
           params:
             submodules:
               - gpMgmt/bin/pythonSrc/ext
-          passed: [gate_cli_start]
+          passed: [gate_cli_ccp_start]
         - get: gpdb6-[[ os_type ]]-test
     - in_parallel:
         steps:
         - do:
           - get: gpdb_binary
             resource: bin_gpdb
-            passed: [gate_cli_start]
+            passed: [gate_cli_ccp_start]
           - get: ccp_src
             tags: [broadcom-internal]
             params: { depth: 10 }
@@ -2034,7 +2034,7 @@ jobs:
             <<: *set_failed
         - do:
           - get: bin_gpdb
-            passed: [gate_cli_start]
+            passed: [gate_cli_ccp_start]
             trigger: [[ test_trigger ]]
           - in_parallel:
               steps:
@@ -2059,14 +2059,14 @@ jobs:
           params:
             submodules:
               - gpMgmt/bin/pythonSrc/ext
-          passed: [gate_cli_start]
+          passed: [gate_cli_ccp_start]
         - get: gpdb6-[[ os_type ]]-test
     - in_parallel:
         steps:
         - do:
           - get: gpdb_binary
             resource: bin_gpdb
-            passed: [gate_cli_start]
+            passed: [gate_cli_ccp_start]
           - get: ccp_src
             tags: [broadcom-internal]
             params: { depth: 10 }
@@ -2112,7 +2112,7 @@ jobs:
             <<: *set_failed
         - do:
           - get: bin_gpdb
-            passed: [gate_cli_start]
+            passed: [gate_cli_ccp_start]
             trigger: [[ test_trigger ]]
           - in_parallel:
               steps:
@@ -2136,11 +2136,11 @@ jobs:
         params:
           submodules:
             - gpMgmt/bin/pythonSrc/ext
-        passed: [gate_cli_start]
+        passed: [gate_cli_ccp_start]
       - get: gpdb6-[[ os_type ]]-test
       - get: gpdb_binary
         resource: bin_gpdb
-        passed: [gate_cli_start]
+        passed: [gate_cli_ccp_start]
       - get: ccp_src
         tags: [broadcom-internal]
         params: { depth: 10 }
@@ -2287,13 +2287,13 @@ jobs:
         steps:
           - get: gpdb_src
             tags: [broadcom-internal]
-            passed: [gate_cli_start]
+            passed: [gate_cli_ccp_start]
             trigger: true
             params:
               submodules:
                 - gpMgmt/bin/pythonSrc/ext
           - get: bin_gpdb
-            passed: [gate_cli_start]
+            passed: [gate_cli_ccp_start]
           - get: gpdb6-[[ os_type ]]-test
     - task: gpperfmon
       timeout: 24h
@@ -2309,17 +2309,17 @@ jobs:
           - get: gpdb_src
             tags: [broadcom-internal]
             trigger: true
-            passed: [gate_cli_start]
+            passed: [gate_cli_ccp_start]
           - get: gpdb_binary
             resource: bin_gpdb
-            passed: [gate_cli_start]
+            passed: [gate_cli_ccp_start]
           - get: ccp_src
             tags: [broadcom-internal]
             params: { depth: 10 }
           - get: ccp-image
           {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
           - get: binary_swap_gpdb
-            passed: [gate_cli_start]
+            passed: [gate_cli_ccp_start]
             resource: binary_swap_gpdb_[[ os_type ]]
           {% endif %}
           - get: terraform.d
@@ -2354,7 +2354,7 @@ jobs:
   ensure:
     <<: *set_failed
 
-- name: gate_cli_end
+- name: gate_cli_ccp_end
   plan:
     - in_parallel:
         steps:
@@ -2371,7 +2371,6 @@ jobs:
             {% for test in CLI_BEHAVE_TESTS %}
             - [[ test.name ]]_[[ os_type ]]
             {% endfor %}
-            - check_[[ os_type ]]
             - resource_group_[[ os_type ]]
           - get: bin_gpdb
             params:
@@ -2384,7 +2383,6 @@ jobs:
             {% for test in CLI_BEHAVE_TESTS %}
             - [[ test.name ]]_[[ os_type ]]
             {% endfor %}
-            - check_[[ os_type ]]
             - resource_group_[[ os_type ]]
           {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
           - get: binary_swap_gpdb_[[ os_type ]]
@@ -2394,6 +2392,96 @@ jobs:
             - resource_group_[[ os_type ]]
           {% endif %}
 
+{% endif %} # end cli_ccp test_sections
+
+###CLI###
+{% if "cli" in test_sections %}
+- name: gate_cli_start
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        tags: [broadcom-internal]
+        params:
+          skip_download: 'true'
+          submodules: none
+        passed:
+        - gate_compile_end
+        trigger: true
+      - get: bin_gpdb
+        params:
+          skip_download: 'true'
+        passed:
+        - gate_compile_end
+
+- name: gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_[[ os_type ]]
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        tags: [broadcom-internal]
+        params:
+          depth: 10
+          submodules:
+            - gpMgmt/bin/pythonSrc/ext
+        passed: [gate_cli_start]
+      - get: gpdb6-[[ os_type ]]-test
+      - get: bin_gpdb
+        passed: [gate_cli_start]
+        trigger: true
+  - in_parallel:
+      steps:
+      {% for test in CLI_TESTS_GROUP3 %}
+      - do:
+        - task: [[ test.name ]]_demo_cluster_tests
+          file: gpdb_src/concourse/tasks/behave_gpdb.yml
+          image: gpdb6-[[ os_type ]]-test
+          params:
+            {% if test.sudo_access_on_hosts %}
+            SUDO_ACCESS_ON_HOSTS: 1
+            SUDO_CDW_USERNAME: [[ os_username ]]
+            {% endif %}
+            BEHAVE_FLAGS: --tags=[[ test.name ]] --tags=~concourse_cluster,demo_cluster
+            [[ test.env ]]
+      {% endfor %}
+
+- name: check_[[ os_type ]]
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        tags: [broadcom-internal]
+        trigger: true
+        passed: [gate_cli_start]
+      - get: bin_gpdb
+        passed: [gate_cli_start]
+      - get: gpdb6-[[ os_type ]]-test
+  - task: check_[[ os_type ]]
+    timeout: 24h
+    file: gpdb_src/concourse/tasks/gpMgmt_check_gpdb.yml
+    image: gpdb6-[[ os_type ]]-test
+    params:
+      TEST_OS: [[ test_os ]]
+
+- name: gate_cli_end
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            tags: [broadcom-internal]
+            params:
+              skip_download: 'true'
+              submodules: none
+            passed:
+              - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_[[ os_type ]]
+              - check_[[ os_type ]]
+            trigger: true
+          - get: bin_gpdb
+            params:
+              skip_download: 'true'
+            passed:
+              - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_[[ os_type ]]
+              - check_[[ os_type ]]
 {% endif %} # end cli test_sections
 
 {% if "aa" in test_sections %}
@@ -2663,6 +2751,7 @@ jobs:
           skip_download: 'true'
         passed:
         - gate_icw_end
+        - gate_cli_ccp_end
         - gate_cli_end
         - gate_advanced_analytics_end
       - get: bin_gpdb
@@ -2670,6 +2759,7 @@ jobs:
           skip_download: 'true'
         passed:
         - gate_icw_end
+        - gate_cli_ccp_end
         - gate_cli_end
         - gate_advanced_analytics_end
       - get: bin_gpdb_clients
@@ -2862,6 +2952,7 @@ jobs:
         timeout: 24h
         params:
           file: renamed_gpdb_rpm_[[ os_type ]]/*.rpm
+{% endif %}
 {% endif %}
 {% endif %}
 {% endif %}
