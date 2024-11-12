@@ -12,7 +12,17 @@ create function py_get_num_logical_cores(logical boolean) returns int
 as
 $$
 import psutil
-return psutil.cpu_count(logical=logical)
+nlog = psutil.cpu_count(logical=True)
+if logical:
+    return nlog
+import subprocess
+import re
+proc = subprocess.Popen(["lscpu"], stdout=subprocess.PIPE)
+stdout = proc.communicate()[0]
+proc.wait()
+pt = re.compile(r"Thread[(]s[)] per core.*(\d+)")
+c = int(pt.findall(stdout)[0])
+return int(nlog/c)
 $$
 language plpythonu;
 select py_get_num_logical_cores(true) = gp_get_num_logical_cores();

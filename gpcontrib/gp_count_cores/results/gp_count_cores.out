@@ -1,0 +1,154 @@
+-- Test design
+--  1. run this within icw for each OS gpdb supported
+--  2. run the fundamental UDF test
+--  3. check the plan to make sure algorithm is correct
+--  4. run the view and just check result is not null and
+--     also has the same value as the PythonVersion Algorithm
+-- orca does not support gp_dist_random now
+set optimizer = off;
+create extension gp_count_cores;
+create or replace language plpythonu;
+create function py_get_num_logical_cores(logical boolean) returns int
+as
+$$
+import psutil
+nlog = psutil.cpu_count(logical=True)
+if logical:
+    return nlog
+import subprocess
+import re
+proc = subprocess.Popen(["lscpu"], stdout=subprocess.PIPE)
+stdout = proc.communicate()[0]
+proc.wait()
+pt = re.compile(r"Thread[(]s[)] per core.*(\d+)")
+c = int(pt.findall(stdout)[0])
+return int(nlog/c)
+$$
+language plpythonu;
+select py_get_num_logical_cores(true) = gp_get_num_logical_cores();
+ ?column? 
+----------
+ t
+(1 row)
+
+explain (costs off, verbose)
+select * from gp_num_physical_cores;
+                                                                      QUERY PLAN                                                                       
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate
+   Output: sum((count(DISTINCT s.core_cpus)))
+   ->  GroupAggregate
+         Output: gsc.hostname, count(DISTINCT s.core_cpus)
+         Group Key: gsc.hostname
+         ->  Sort
+               Output: gsc.hostname, s.core_cpus
+               Sort Key: gsc.hostname
+               ->  Hash Join
+                     Output: gsc.hostname, s.core_cpus
+                     Hash Cond: (s.dbid = gsc.dbid)
+                     ->  Subquery Scan on s
+                           Output: s.core_cpus, s.dbid
+                           ->  Append
+                                 ->  Result
+                                       Output: gp_execution_dbid(), gp_get_cpu_core_string(generate_series(0, (gp_get_num_logical_cores() - 1)))
+                                       ->  Seq Scan on pg_catalog.gp_id
+                                 ->  Gather Motion 3:1  (slice1; segments: 3)
+                                       Output: (gp_execution_dbid()), (gp_get_cpu_core_string(generate_series(0, (gp_get_num_logical_cores() - 1))))
+                                       ->  Result
+                                             Output: gp_execution_dbid(), gp_get_cpu_core_string(generate_series(0, (gp_get_num_logical_cores() - 1)))
+                                             ->  Seq Scan on pg_catalog.gp_id gp_id_1
+                     ->  Hash
+                           Output: gsc.hostname, gsc.dbid
+                           ->  Seq Scan on pg_catalog.gp_segment_configuration gsc
+                                 Output: gsc.hostname, gsc.dbid
+ Optimizer: Postgres query optimizer
+ Settings: optimizer=off
+(28 rows)
+
+explain (costs off, verbose)
+select * from gp_num_physical_cores_segments;
+                                                                                     QUERY PLAN                                                                                      
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate
+   Output: pg_catalog.sum((sum(x.n_cores)))
+   ->  Gather Motion 3:1  (slice4; segments: 3)
+         Output: (sum(x.n_cores))
+         ->  Aggregate
+               Output: sum(x.n_cores)
+               ->  Subquery Scan on x
+                     Output: x.n_cores
+                     ->  GroupAggregate
+                           Output: gsc.hostname, count((count(DISTINCT s.core_cpus)))
+                           Group Key: gsc.hostname
+                           ->  Sort
+                                 Output: gsc.hostname, (count(DISTINCT s.core_cpus))
+                                 Sort Key: gsc.hostname
+                                 ->  Redistribute Motion 3:3  (slice3; segments: 3)
+                                       Output: gsc.hostname, (count(DISTINCT s.core_cpus))
+                                       Hash Key: gsc.hostname
+                                       ->  GroupAggregate
+                                             Output: gsc.hostname, count(DISTINCT s.core_cpus)
+                                             Group Key: gsc.hostname
+                                             ->  Sort
+                                                   Output: gsc.hostname, s.core_cpus
+                                                   Sort Key: gsc.hostname
+                                                   ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                                                         Output: gsc.hostname, s.core_cpus
+                                                         Hash Key: s.core_cpus
+                                                         ->  Hash Join
+                                                               Output: gsc.hostname, s.core_cpus
+                                                               Hash Cond: (s.dbid = gsc.dbid)
+                                                               ->  Subquery Scan on s
+                                                                     Output: s.core_cpus, s.dbid
+                                                                     ->  Result
+                                                                           Output: gp_execution_dbid(), gp_get_cpu_core_string(generate_series(0, (gp_get_num_logical_cores() - 1)))
+                                                                           ->  Seq Scan on pg_catalog.gp_id
+                                                               ->  Hash
+                                                                     Output: gsc.hostname, gsc.dbid
+                                                                     ->  Broadcast Motion 1:3  (slice1)
+                                                                           Output: gsc.hostname, gsc.dbid
+                                                                           ->  Seq Scan on pg_catalog.gp_segment_configuration gsc
+                                                                                 Output: gsc.hostname, gsc.dbid
+ Optimizer: Postgres query optimizer
+ Settings: optimizer=off
+(42 rows)
+
+-- psutil version view
+create view py_num_physical_cores_per_host as
+select
+  distinct on (gsc.hostname)
+  gsc.hostname as hostname,
+  s.n_cores as n_cores
+from
+(
+  select
+    gp_execution_dbid() as dbid,
+    py_get_num_logical_cores(false) n_cores
+  from gp_id
+  union all
+  select
+    gp_execution_dbid() as dbid,
+    py_get_num_logical_cores(false) n_cores
+  from gp_dist_random('gp_id')
+)s, gp_segment_configuration gsc
+where gsc.dbid = s.dbid;
+select * from py_num_physical_cores_per_host except
+select * from gp_num_physical_cores_per_host;
+ hostname | n_cores 
+----------+---------
+(0 rows)
+
+select * from gp_num_physical_cores_per_host except
+select * from py_num_physical_cores_per_host;
+ hostname | n_cores 
+----------+---------
+(0 rows)
+
+select count(1) > 0 from gp_num_physical_cores_per_host;
+ ?column? 
+----------
+ t
+(1 row)
+
+drop extension gp_count_cores;
+reset optimizer;
