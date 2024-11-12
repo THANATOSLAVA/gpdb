@@ -3022,16 +3022,30 @@ groupHashNew(Oid groupId)
 	Assert(LWLockHeldExclusiveByMe(ResGroupLock));
 	Assert(groupId != InvalidOid);
 
+	entry = (ResGroupHashEntry *)
+		hash_search(pResGroupControl->htbl, (void *) &groupId, HASH_FIND, &found);
+
+	/*
+	 * The entry could exist already, if a previous backend had loaded it
+	 * but failed before it could finishing loading all.
+	 */
+	if (found)
+		return &pResGroupControl->groups[entry->index];
+
 	for (i = 0; i < pResGroupControl->nGroups; i++)
 	{
 		if (pResGroupControl->groups[i].groupId == InvalidOid)
 			break;
 	}
-	Assert(i < pResGroupControl->nGroups);
+
+	if (i >= pResGroupControl->nGroups)
+		ereport(FATAL,
+				(errcode(ERRCODE_INTERNAL_ERROR),
+				 errmsg("cannot find available slot to create new resource group %d",
+						groupId)));
 
 	entry = (ResGroupHashEntry *)
 		hash_search(pResGroupControl->htbl, (void *) &groupId, HASH_ENTER, &found);
-	/* caller should test that the group does not exist already */
 	Assert(!found);
 	entry->index = i;
 
