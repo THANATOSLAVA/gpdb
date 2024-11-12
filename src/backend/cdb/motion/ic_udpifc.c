@@ -37,6 +37,7 @@
 #include "port/atomics.h"
 #include "port/pg_crc32c.h"
 #include "postmaster/postmaster.h"
+#include "storage/ipc.h"
 #include "storage/latch.h"
 #include "storage/pmsignal.h"
 #include "utils/builtins.h"
@@ -133,8 +134,10 @@ int
 };
 #define TIMEOUT(try) ((try) < MAX_TRY ? (timeoutArray[(try)]) : (timeoutArray[MAX_TRY]))
 
+#ifndef RX_THREAD_POLL_TIMEOUT
 /* 1/4 sec in msec */
 #define RX_THREAD_POLL_TIMEOUT (250)
+#endif
 
 /*
  * Flags definitions for flag-field of UDP-messages
@@ -632,8 +635,13 @@ typedef struct ICStatistics
 /* Statistics for UDP interconnect. */
 static ICStatistics ic_statistics;
 
-/* Cached sockaddr of the listening udp socket */
-static struct sockaddr_storage udp_dummy_packet_sockaddr;
+/* used to access array of file descriptors in rx thread polling*/
+#define UDP_RX_POLL_FD_LISTENER   (0)
+#define UDP_RX_POLL_FD_PIPE_READ  (1)
+
+/* self-pipe to detect shutdown for the UDP IC rx thread */
+static int udp_rx_pipefd_read = -1;
+static int udp_rx_pipefd_write = -1;
 
 /*=========================================================================
  * STATIC FUNCTIONS declarations
@@ -654,18 +662,13 @@ static void setMainThreadWaiting(ThreadWaitingState *state, int motNodeId, int r
 static void checkRxThreadError(void);
 static void setRxThreadError(int eno);
 static void resetRxThreadError(void);
-static void SendDummyPacket(void);
 
 static void ConvertToIPv4MappedAddr(struct sockaddr_storage *sockaddr, socklen_t *o_len);
-#if defined(__darwin__)
-#define	s6_addr32 __u6_addr.__u6_addr32
-static void ConvertIPv6WildcardToLoopback(struct sockaddr_storage* dest);
-#endif
 static void getSockAddr(struct sockaddr_storage *peer, socklen_t *peer_len, const char *listenerAddr, int listenerPort);
 static void setXmitSocketOptions(int txfd);
 static uint32 setSocketBufferSize(int fd, int type, int expectedSize, int leastSize);
-static void setupUDPListeningSocket(int *listenerSocketFd, uint16 *listenerPort,
-							int *txFamily, struct sockaddr_storage *listenerSockaddr);
+static void setupUDPListeningSocket(int *listenerSocketFd, uint16 *listenerPort, int *txFamily);
+static void setupUDPReceiverSelfPipe(void);
 static ChunkTransportStateEntry *startOutgoingUDPConnections(ChunkTransportState *transportStates,
 							Slice *sendSlice,
 							int *pOutgoingCount);
@@ -710,6 +713,7 @@ static inline TupleChunkListItem RecvTupleChunkFromUDPIFC_Internal(ChunkTranspor
 								  int16 srcRoute);
 static void TeardownUDPIFCInterconnect_Internal(ChunkTransportState *transportStates,
 									bool hasErrors);
+static void sendSelfPipeByteUDPIFC(void);
 
 static void freeDisorderedPackets(MotionConn *conn);
 
@@ -1166,7 +1170,7 @@ resetRxThreadError()
  * 		Setup udp listening socket.
  */
 static void
-setupUDPListeningSocket(int *listenerSocketFd, uint16 *listenerPort, int *txFamily, struct sockaddr_storage *listenerSockaddr)
+setupUDPListeningSocket(int *listenerSocketFd, uint16 *listenerPort, int *txFamily)
 {
 	int			errnoSave;
 	int			fd = -1;
@@ -1333,13 +1337,6 @@ setupUDPListeningSocket(int *listenerSocketFd, uint16 *listenerPort, int *txFami
 	else
 		*listenerPort = ntohs(((struct sockaddr_in *) &our_addr)->sin_port);
 
-	/*
-	 * cache the successful sockaddr of the listening socket, so
-	 * we can use this information to connect to the listening socket.
-	 */
-	if (listenerSockaddr != NULL)
-		memcpy(listenerSockaddr, &our_addr, sizeof(struct sockaddr_storage));
-
 	setXmitSocketOptions(fd);
 
 	return;
@@ -1354,6 +1351,53 @@ error:
 			 errmsg("interconnect error: Could not set up udp listener socket"),
 			 errdetail("%s: %m", fun)));
 	return;
+}
+
+/*
+ * Setup a self-pipe as a way for the IC main thread to wake the IC receiver thread
+ * from its poll(). To achieve this, the main thread will write a byte into the write end,
+ * during process teardown. See WaitInterconnectQuitUDPIFC().
+ * The receiver thread will monitor the read end  in its poll() and thus, see the notification.
+ * See rxThreadFunc().
+ *
+ * Note: This construct is heavily inspired by the self-pipe used for latches.
+ */
+static void
+setupUDPReceiverSelfPipe(void)
+{
+	int udp_rx_pipefd[2];
+	if (pipe(udp_rx_pipefd) == -1)
+		ereport(ERROR,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+				 errmsg("failed to create pipe fd for UDP receiver thread"),
+				 errdetail("%m")));
+
+	if (fcntl(udp_rx_pipefd[0], F_SETFL, O_NONBLOCK) == -1)
+		ereport(ERROR,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+				 errmsg("read pipe: failed to set O_NONBLOCK for UDP receiver thread"),
+				 errdetail("%m")));
+
+	if (fcntl(udp_rx_pipefd[1], F_SETFL, O_NONBLOCK) == -1)
+		ereport(ERROR,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+				 errmsg("write pipe: failed to set O_NONBLOCK for UDP receiver thread"),
+				 errdetail("%m")));
+
+	if (fcntl(udp_rx_pipefd[0], F_SETFD, FD_CLOEXEC) == -1)
+		ereport(ERROR,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+				 errmsg("read pipe: failed to set FD_CLOEXEC for UDP receiver thread"),
+				 errdetail("%m")));
+
+	if (fcntl(udp_rx_pipefd[1], F_SETFD, FD_CLOEXEC) == -1)
+		ereport(ERROR,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+				 errmsg("write pipe: failed to set FD_CLOEXEC for UDP receiver thread"),
+				 errdetail("%m")));
+
+	udp_rx_pipefd_read = udp_rx_pipefd[0];
+	udp_rx_pipefd_write = udp_rx_pipefd[1];
 }
 
 /*
@@ -1456,8 +1500,9 @@ InitMotionUDPIFC(int *listenerSocketFd, uint16 *listenerPort)
 	/*
 	 * setup listening socket and sending socket for Interconnect.
 	 */
-	setupUDPListeningSocket(listenerSocketFd, listenerPort, &txFamily, &udp_dummy_packet_sockaddr);
-	setupUDPListeningSocket(&ICSenderSocket, &ICSenderPort, &ICSenderFamily, NULL);
+	setupUDPListeningSocket(listenerSocketFd, listenerPort, &txFamily);
+	setupUDPListeningSocket(&ICSenderSocket, &ICSenderPort, &ICSenderFamily);
+	setupUDPReceiverSelfPipe();
 
 	/* Initialize receive control data. */
 	resetMainThreadWaiting(&rx_control_info.mainWaitingState);
@@ -1559,7 +1604,12 @@ CleanupMotionUDPIFC(void)
 	ICSenderPort = 0;
 	ICSenderFamily = 0;
 
-	memset(&udp_dummy_packet_sockaddr, 0, sizeof(udp_dummy_packet_sockaddr));
+	if (udp_rx_pipefd_read >= 0)
+		close(udp_rx_pipefd_read);
+	if (udp_rx_pipefd_write >= 0)
+		close(udp_rx_pipefd_write);
+	udp_rx_pipefd_read = -1;
+	udp_rx_pipefd_write = -1;
 
 #ifdef USE_ASSERT_CHECKING
 
@@ -6167,7 +6217,7 @@ rxThreadFunc(void *arg)
 
 	for (;;)
 	{
-		struct pollfd nfd;
+		struct pollfd fds[2];
 		int			n;
 
 		/* check shutdown condition */
@@ -6196,11 +6246,35 @@ rxThreadFunc(void *arg)
 
 		if (!skip_poll)
 		{
-			/* Do we have inbound traffic to handle ? */
-			nfd.fd = UDP_listenerFd;
-			nfd.events = POLLIN;
 
-			n = poll(&nfd, 1, RX_THREAD_POLL_TIMEOUT);
+			Assert(UDP_listenerFd > 0);
+			Assert(udp_rx_pipefd_read > 0);
+
+			/*
+			 * Do we have inbound traffic to handle?
+			 * Or perhaps we have been asked to shut down shop?
+			 */
+			fds[UDP_RX_POLL_FD_LISTENER].fd = UDP_listenerFd;
+			fds[UDP_RX_POLL_FD_LISTENER].events = POLLIN;
+			fds[UDP_RX_POLL_FD_LISTENER].revents = 0;
+			fds[UDP_RX_POLL_FD_PIPE_READ].fd = udp_rx_pipefd_read;
+			fds[UDP_RX_POLL_FD_PIPE_READ].events = POLLIN;
+			fds[UDP_RX_POLL_FD_PIPE_READ].revents = 0;
+
+			n = poll(fds, 2, RX_THREAD_POLL_TIMEOUT);
+
+#ifdef USE_ASSERT_CHECKING
+			if ((n >= 1) && (fds[UDP_RX_POLL_FD_PIPE_READ].revents & POLLIN))
+			{
+				if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
+					write_log("received byte from main thread on UDP self-pipe");
+				/*
+				 * If we received a byte from the pipe, shutdown must have been
+				 * signalled by the main thread. We will hit that branch just below.
+				 */
+				Assert(pg_atomic_read_u32(&ic_control_info.shutdown) == 1);
+			}
+#endif
 
 			if (pg_atomic_read_u32(&ic_control_info.shutdown) == 1)
 			{
@@ -6232,7 +6306,7 @@ rxThreadFunc(void *arg)
 				continue;
 		}
 
-		if (skip_poll || (n == 1 && (nfd.events & POLLIN)))
+		if (skip_poll || ((n >= 1) && (fds[UDP_RX_POLL_FD_LISTENER].revents & POLLIN)))
 		{
 			/* we've got something interesting to read */
 			/* handle incoming */
@@ -6877,6 +6951,47 @@ dumpConnections(ChunkTransportStateEntry *pEntry, const char *fname)
 	fclose(ofile);
 }
 
+/* this function is heavily inspired by sendSelfPipeByte() in latch.c*/
+static void
+sendSelfPipeByteUDPIFC(void)
+{
+	int			rc;
+	char		dummy = 0;
+
+	/* We should have set the shutdown flag prior to signalling via the self-pipe */
+#ifdef USE_ASSERT_CHECKING
+	Assert(pg_atomic_read_u32(&ic_control_info.shutdown) == 1);
+#endif
+	/* This is currently only meant to be called while exiting. */
+	Assert(proc_exit_inprogress);
+	Assert(udp_rx_pipefd_write > 0);
+
+retry:
+	rc = write(udp_rx_pipefd_write, &dummy, 1);
+	if (rc < 0)
+	{
+		/* If interrupted by signal, just retry */
+		if (errno == EINTR)
+			goto retry;
+
+		/*
+		 * If the pipe is full, we don't need to retry, the data that's there
+		 * already is enough to wake up poll().
+		 */
+		if (errno == EAGAIN || errno == EWOULDBLOCK)
+			return;
+
+		/*
+		 * Oops, the write() failed for some other reason. We can log and move
+		 * on, and let the poll() timeout expire in rxThreadFunc(). We are exiting
+		 * anyway from the process.
+		 */
+		elogif(gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG,
+			   DEBUG1, "failed to write byte to udp self-pipe: %m")
+			return;
+	}
+}
+
 void
 WaitInterconnectQuitUDPIFC(void)
 {
@@ -6890,7 +7005,7 @@ WaitInterconnectQuitUDPIFC(void)
 
 	if (ic_control_info.threadCreated)
 	{
-		SendDummyPacket();
+		sendSelfPipeByteUDPIFC();
 		pthread_join(ic_control_info.threadHandle, NULL);
 	}
 	ic_control_info.threadCreated = false;
@@ -6927,92 +7042,16 @@ ConvertToIPv4MappedAddr(struct sockaddr_storage *sockaddr, socklen_t *o_len)
 
 	((uint16 *) &in6_new->sin6_addr)[5] = 0xffff;
 
+#if defined(__darwin__)
+#define       s6_addr32 __u6_addr.__u6_addr32
+#endif
+
 	in6_new->sin6_addr.s6_addr32[3] = in->sin_addr.s_addr;
 	in6_new->sin6_scope_id = 0;
 
 	/* copy it back */
 	*sockaddr = temp;
 	*o_len = sizeof(struct sockaddr_in6);
-}
-
-#if defined(__darwin__)
-/* macos does not accept :: as the destination, we will need to covert this to the IPv6 loopback */
-static void
-ConvertIPv6WildcardToLoopback(struct sockaddr_storage* dest)
-{
-	char address[INET6_ADDRSTRLEN];
-	/* we want to terminate our own process, so this should be local */
-	const struct sockaddr_in6 *in6 = (const struct sockaddr_in6 *) &udp_dummy_packet_sockaddr;
-	inet_ntop(AF_INET6, &in6->sin6_addr, address, sizeof(address));
-	if (strcmp("::", address) == 0)
-		((struct sockaddr_in6 *)dest)->sin6_addr = in6addr_loopback;
-}
-#endif
-
-/*
- * Send a dummy packet to interconnect thread to exit poll() immediately
- */
-static void
-SendDummyPacket(void)
-{
-	int					ret;
-	char				*dummy_pkt = "stop it";
-	int					counter;
-	struct sockaddr_storage dest;
-	socklen_t	dest_len;
-
-	Assert(udp_dummy_packet_sockaddr.ss_family == AF_INET || udp_dummy_packet_sockaddr.ss_family == AF_INET6);
-	Assert(ICSenderFamily == AF_INET || ICSenderFamily == AF_INET6);
-
-	dest = udp_dummy_packet_sockaddr;
-	dest_len = (ICSenderFamily == AF_INET) ? sizeof(struct sockaddr_in) : sizeof(struct sockaddr_in6);
-
-#if defined(__darwin__)
-	if (ICSenderFamily == AF_INET6)
-	{
-#if defined(__darwin__)
-		if (udp_dummy_packet_sockaddr.ss_family == AF_INET6)
-			ConvertIPv6WildcardToLoopback(&dest);
-#endif
-		if (udp_dummy_packet_sockaddr.ss_family == AF_INET)
-			ConvertToIPv4MappedAddr(&dest, &dest_len);
-	}
-#endif
-
-	if (ICSenderFamily == AF_INET && udp_dummy_packet_sockaddr.ss_family == AF_INET6)
-	{
-		/* the size of AF_INET6 is bigger than the side of IPv4, so
-		 * converting from IPv6 to IPv4 may potentially not work. */
-		ereport(LOG, (errmsg("sending dummy packet failed: cannot send from AF_INET to receiving on AF_INET6")));
-		return;
-	}
-
-	/*
-	 * Send a dummy package to the interconnect listener, try 10 times.
-	 * We don't want to close the socket at the end of this function, since
-	 * the socket will eventually close during the motion layer cleanup.
-	 */
-	counter = 0;
-	while (counter < 10)
-	{
-		counter++;
-		ret = sendto(ICSenderSocket, dummy_pkt, strlen(dummy_pkt), 0, (struct sockaddr *) &dest, dest_len);
-		if (ret < 0)
-		{
-			if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)
-				continue;
-			else
-			{
-				ereport(LOG, (errmsg("send dummy packet failed, sendto failed: %m")));
-				return;
-			}
-		}
-		break;
-	}
-
-	if (counter >= 10)
-		ereport(LOG, (errmsg("send dummy packet failed, sendto failed with 10 times: %m")));
-
 }
 
 uint32
