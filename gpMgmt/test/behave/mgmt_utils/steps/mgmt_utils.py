@@ -694,7 +694,7 @@ def impl(context):
 @then('the user asynchronously sets up to end {process_name} process in {secs} seconds')
 def impl(context, process_name, secs):
     if process_name == 'that':
-        command = "sleep %d; kill -9 %d" % (int(secs), context.asyncproc.pid)
+        command = ("sleep %d; kill -9 %d") % (int(secs), context.asyncproc.pid)
     else:
         command = "sleep %d; ps ux | grep %s | awk '{print $2}' | xargs kill" % (int(secs), process_name)
     run_async_command(context, command)
@@ -740,6 +740,12 @@ def impl(context):
     then sleep 1 && ps ux | grep [g]pcreateseg |awk '{print \$2}' | xargs kill ;
     break 2; fi; done" """
     run_async_command(context, command)
+
+
+def run_gpcommand_async(context, command):
+        cmd = Command(name='run %s' % command, cmdStr='$GPHOME/bin/%s' % (command))
+        asyncproc = cmd.runNoWait()
+        context.asyncproc = asyncproc
 
 
 @given('the user asynchronously runs "{command}" and the process is saved')
@@ -3010,7 +3016,6 @@ def impl(context, has, expected_file):
     if (not files_found) and (has == 'has'):
         raise Exception("expected %s file in %s, but not found" % (expected_file, log_dir))
 
-
 @then('gpAdminLogs directory has "{expected_file}" files on respective hosts only for content {content_ids}')
 def impl(context, expected_file, content_ids):
     content_list = [int(c) for c in content_ids.split(',')]
@@ -4988,6 +4993,33 @@ def impl(context):
         cmd_str = 'rm -rf /data/gpdata/coordinator/* /data/gpdata/primary/* /data/gpdata/mirror/*'
         cmd = Command(name='Running remote command: %s' % cmd_str, cmdStr=cmd_str, remoteHost=host, ctxt=REMOTE)
         cmd.run(validateAfter=False)
+
+@when('the user would run "{command}" and terminate the process with SIGINT and selects "{input}" {delay} delay')
+def impl(context, command, input, delay):
+    p = Popen(command.split(), stdout=PIPE, stdin=PIPE, stderr=PIPE)
+    context.execute_steps(u'''Then verify that pg_basebackup is running for content 0''')
+    p.send_signal(signal.SIGINT)
+    if delay == "with":
+        context.execute_steps(u'''When the user waits until mirror on content 0 is up''')
+    p.stdin.write(input.encode("utf-8"))
+    p.stdin.flush()
+    if input == "n":
+        context.execute_steps(u'''Then the user reset the walsender on the primary on content 0''')
+    stdout, stderr = p.communicate()
+    context.ret_code = p.returncode
+    context.stdout_message = stdout.decode()
+    context.error_message = stderr.decode()
+
+@when('the user would run "{command}" and terminate the process with SIGTERM')
+def impl(context, command):
+    p = Popen(command.split(), stdout=PIPE, stdin=PIPE, stderr=PIPE)
+    context.execute_steps(u'''Then the user just waits until recovery_progress.file is created in gpAdminLogs''')
+    p.send_signal(signal.SIGTERM)
+    stdout, stderr = p.communicate()
+    context.ret_code = p.returncode
+    context.stdout_message = stdout.decode()
+    context.error_message = stderr.decode()
+
 
 
 @given('the master pg_hba entries are removed from primary with content {contentids}')

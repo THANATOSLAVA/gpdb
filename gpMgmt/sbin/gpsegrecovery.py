@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 import os
+import signal
 import sys
 
 from gppylib.recoveryinfo import RecoveryErrorType
@@ -16,6 +17,7 @@ from gppylib.db.catalog import RemoteQueryCommand
 from gppylib.operations.get_segments_in_recovery import is_seg_in_backup_mode
 from gppylib.operations.segment_tablespace_locations import get_segment_tablespace_oid_locations
 from gppylib.commands.unix import get_remote_link_path
+from gppylib.commands.unix import terminate_proc_tree
 
 
 class FullRecovery(Command):
@@ -350,8 +352,26 @@ class SegRecovery(object):
 
     def main(self):
         recovery_base = RecoveryBase(__file__)
-        recovery_base.main(self.get_recovery_cmds(recovery_base.seg_recovery_info_list, recovery_base.options.forceoverwrite,
-                                                  recovery_base.logger, recovery_base.options.era))
+
+        def signal_handler(sig, frame):
+            recovery_base.logger.warning("Recieved termination signal, stopping gpsegrecovery")
+            recovery_base.termination_requested = True
+
+            while not recovery_base.pool.isDone():
+                # Ignore the signal once the signal handler is invoked to
+                # prevent multiple triggers of the signal handler.
+                signal.signal(signal.SIGTERM, signal.SIG_IGN)
+
+                # gpsegrecovery will be the parent for all the child processes (pg_basebackup/pg_rewind/rsync)
+                # NOTE: Since we are ignoring the SIGTERM above, the child will also inherit the same behaviour,
+                # hence use a different signal to terminate.
+                terminate_proc_tree(pid=os.getpid(), sig=signal.SIGINT, timeout=60, include_parent=False)
+
+        signal.signal(signal.SIGTERM, signal_handler)
+
+        recovery_base.main(
+            self.get_recovery_cmds(recovery_base.seg_recovery_info_list, recovery_base.options.forceoverwrite,
+                                   recovery_base.logger, recovery_base.options.era))
 
     def get_recovery_cmds(self, seg_recovery_info_list, forceoverwrite, logger, era):
         cmd_list = []

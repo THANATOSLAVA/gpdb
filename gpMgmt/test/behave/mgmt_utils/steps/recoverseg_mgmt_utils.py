@@ -13,7 +13,7 @@ from behave import given, when, then
 from gppylib.utils import writeLinesToFile
 from gppylib.parseutils import canonicalize_address
 from gppylib.programs.clsRecoverSegment_triples import get_segments_with_running_basebackup, is_pg_rewind_running
-
+from gppylib.operations.get_segments_in_recovery import is_seg_in_backup_mode
 
 #TODO remove duplication of these functions
 def _get_gpAdminLogs_directory():
@@ -218,9 +218,9 @@ def impl(context, utility, output, segment_type):
         expected = r'\(dbid {}\): {}'.format(segment.dbid, output)
         check_stdout_msg(context, expected)
 
-@then('{utility} should print "{recovery_type}" errors to stdout for content {content_ids}')
-@when('{utility} should print "{recovery_type}" errors to stdout for content {content_ids}')
-def impl(context, utility, recovery_type, content_ids):
+@then('{utility} should print "{recovery_type}" errors to {output} for content {content_ids}')
+@when('{utility} should print "{recovery_type}" errors to {output} for content {content_ids}')
+def impl(context, utility, recovery_type, output, content_ids):
     if content_ids == "None":
         return
     if recovery_type not in ("incremental", "full", "differential", "start"):
@@ -243,6 +243,12 @@ def impl(context, utility, recovery_type, content_ids):
         elif recovery_type == 'start':
             expected = r'hostname: {}; port: {}; datadir: {}'.format(segment.getSegmentHostName(), segment.getSegmentPort(),
                                                                      segment.getSegmentDataDirectory())
+        if output == "logfile":
+            context.execute_steps(u'''
+                    Then {0} should print "{1}" regex to logfile
+                    '''.format(utility, expected))
+            return
+
         check_stdout_msg(context, expected)
 
 
@@ -361,8 +367,8 @@ def impl(context, host):
     content_id_str = ','.join(str(i) for i in content_ids_on_host)
     recovery_fail_check(context, recovery_type='full', content_ids=content_id_str)
 
-@then('check if moving the mirrors from {original_host} to {new_host} failed')
-def impl(context, original_host, new_host):
+@then('check if moving the mirrors from {original_host} to {new_host} failed {user_termination} user termination')
+def impl(context, original_host, new_host, user_termination):
     all_segments = GpArray.initFromCatalog(dbconn.DbURL()).getDbList()
     segments = filter(lambda seg: seg.getSegmentRole() == ROLE_MIRROR and
                                   seg.getSegmentHostName() == original_host, all_segments)
@@ -373,12 +379,16 @@ def impl(context, original_host, new_host):
     Then gprecoverseg should return a return code of 1
     And user can start transactions
     And gprecoverseg should print "Initiating segment recovery." to stdout
-    And gprecoverseg should print "pg_basebackup: could not access directory" to stdout for mirrors with content {content_ids}
     And gprecoverseg should print "Failed to recover the following segments" to stdout
     And verify that mirror on content {content_ids} is down
     And gprecoverseg should print "gprecoverseg failed. Please check the output" to stdout
     And gprecoverseg should not print "Segments successfully recovered" to stdout
     '''.format(content_ids=content_id_str))
+
+    if user_termination == "without":
+        context.execute_steps(u'''
+            Then gprecoverseg should print "pg_basebackup: could not access directory" to stdout for mirrors with content {content_ids}
+            '''.format(content_ids=content_id_str))
 
     #TODO add this step
     #And gpAdminLogs directory has "pg_basebackup*" files on {new_host} only for content {content_ids}
@@ -389,6 +399,27 @@ def impl(context, original_host, new_host):
                    r'recoverytype: full'.format(new_host, os.path.expanduser("~"), segment.getSegmentDbId())
         check_stdout_msg(context, expected)
 
+@then('verify that differential {action} running for content {content_ids}')
+def impl(context, action, content_ids):
+    qry = "SELECT hostname, port FROM gp_segment_configuration WHERE status='u' AND role='p' AND content IN ({0})".format(content_ids)
+    rows = getRows('postgres', qry)
+
+    attempt = 0
+    num_retries = 600
+    while attempt < num_retries:
+        attempt += 1
+
+        if action == "is not":
+            if not any(is_seg_in_backup_mode(row[0], row[1]) for row in rows):
+                return
+
+        if action == "is":
+            if all(is_seg_in_backup_mode(row[0], row[1]) for row in rows):
+                return
+
+        time.sleep(0.1)
+        if attempt == num_retries:
+            raise Exception('Timed out after {} retries'.format(num_retries))
 
 
 @then('check if start failed for full recovery for mirrors with hostname {host}')
@@ -830,6 +861,10 @@ def impl(context, action, filter, value):
 
         if action == "is":
             if all(content in content_ids_running_basebackup for content in content_ids_to_check):
+                return
+
+        if action == "any":
+            if any(content in content_ids_running_basebackup for content in content_ids_to_check):
                 return
 
         time.sleep(0.1)

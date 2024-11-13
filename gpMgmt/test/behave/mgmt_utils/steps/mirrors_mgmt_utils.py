@@ -457,7 +457,7 @@ def impl(context, content, mode):
             mirror = seg.mirrorDB
             valid_config = '{}|{}|{}'.format(mirror.getSegmentHostName(),
                                              mirror.getSegmentPort(),
-                                             mirror.getSegmentDataDirectory())
+                                                 mirror.getSegmentDataDirectory())
             context.old_data_dirs[content] = [mirror.getSegmentHostName(), mirror.getSegmentDataDirectory()]
 
             make_temp_dir_on_remote(context, mirror.getSegmentHostName(), '/tmp', mode)

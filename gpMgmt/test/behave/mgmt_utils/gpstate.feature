@@ -653,7 +653,6 @@ Feature: gpstate tests
         And gpstate prints info message related to startup recovery to stdout
         And the user reset the replay on the mirror on content 0
         And the user asynchronously sets up to end gprecoverseg process with SIGTERM
-        And user immediately stops all mirror processes for content 0
         Then recovery.conf is restored
         When the user immediately restarts mirror 0
         And the gprecoverseg lock directory is removed
@@ -689,7 +688,6 @@ Feature: gpstate tests
             | \S+             | [0-9]+ | Not started yet                     | [1-9][0-9]+                      | \S+    | [0-9]+ |
         And gpstate prints info message related to startup recovery to stdout
         And the user asynchronously sets up to end gprecoverseg process with SIGTERM
-        And user immediately stops all mirror processes for content 1
         And recovery.conf is restored
         When the user immediately restarts mirror 1
         And the gprecoverseg lock directory is removed
