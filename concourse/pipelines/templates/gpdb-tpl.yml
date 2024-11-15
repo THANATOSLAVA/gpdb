@@ -2472,6 +2472,7 @@ jobs:
             - gpMgmt/bin/pythonSrc/ext
         passed: [gate_cli_start]
       - get: gpdb6-[[ os_type ]]-test
+        tags: [broadcom-internal]
       - get: bin_gpdb
         passed: [gate_cli_start]
         trigger: true
@@ -2502,6 +2503,7 @@ jobs:
       - get: bin_gpdb
         passed: [gate_cli_start]
       - get: gpdb6-[[ os_type ]]-test
+        tags: [broadcom-internal]
   - task: check_[[ os_type ]]
     timeout: 24h
     file: gpdb_src/concourse/tasks/gpMgmt_check_gpdb.yml
