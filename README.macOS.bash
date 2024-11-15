@@ -22,6 +22,9 @@ brew install apr-util # gpperfmon
 brew link --force apr
 brew link --force apr-util
 
+# gprecoverseg uses 'setsid' which is available in this package
+brew install util-linux 
+
 # Installing Golang
 mkdir -p ~/go/src
 brew install go # Or get the latest from https://golang.org/dl/
@@ -83,6 +86,11 @@ EOF
 cat >> ~/.bash_profile << EOF
 export GOPATH=\$HOME/go
 export PATH=\$HOME/go/bin:\$PATH
+EOF
+
+# Step: Configure
+cat >> ~/.bashrc << EOF
+export PATH="/usr/local/opt/util-linux/sbin:/usr/local/opt/util-linux/bin:$PATH"
 EOF
 
 # Step: install any optional tools

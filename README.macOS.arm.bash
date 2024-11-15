@@ -46,6 +46,9 @@ brew link --force apr
 brew link --force apr-util
 brew link libxml2 --force
 
+# gprecoverseg uses 'setsid' which is available in this package
+brew install util-linux
+
 # Installing Golang
 mkdir -p ~/go/src
 brew install go # Or get the latest from https://golang.org/dl/
@@ -133,6 +136,11 @@ export GOPATH=\$HOME/go
 export PATH=\$HOME/go/bin:\$PATH
 EOF
 source ~/.bash_profile
+
+# Step: Configure
+cat >> ~/.bashrc << EOF
+export PATH="/usr/local/opt/util-linux/sbin:/usr/local/opt/util-linux/bin:$PATH"
+EOF
 
 #Softlinks for openssl
 ln -s /opt/homebrew/opt/openssl@1.0/include/openssl /usr/local/include/openssl
