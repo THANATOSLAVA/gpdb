@@ -51,10 +51,10 @@ The R package for PivotalR can be found at [https://cran.r-project.org/web/packa
 
 MADlib requires the `m4` macro processor version 1.4.13 or later. Ensure that you have access to, or superuser permissions to install, this package on each Greenplum Database host.
 
-MADlib 2.x requires Python 3. If you are installing version 2.x, you must also set up the Python 3 environment by registering the `python3u` extension in all databases that will use MADlib:
+MADlib 2.x requires Python 3. If you are installing version 2.x, you must also set up the Python 3 environment by registering the `plpython3u` extension in all databases that will use MADlib:
 
 ```
-CREATE EXTENSION python3u;
+CREATE EXTENSION plpython3u;
 ```
 
 You must register the extension before you install MADlib 2.x.
@@ -94,48 +94,59 @@ Before you install the MADlib package, make sure that your Greenplum database is
 5.  Install the software package by running the `gppkg` command. For example:
 
     To install version 1.21:
- 
+
     ```
     $ gppkg -i ./madlib-1.21.0+1-gp6-rhel7-x86_64/madlib-1.21.0+1-gp6-rhel7-x86_64.gppkg
     ```
 
-    To install version 2.1.0:
+    To install version 2.2.0:
 
     ```
-    $ gppkg -i ./madlib-2.1.0-gp6-rhel8-x86_64/madlib-2.1.0-gp6-rhel8-x86_64.gppkg
+    $ gppkg -i ./madlib-2.2.0-gp6-rhel8-x86_64/madlib-2.2.0-gp6-rhel8-x86_64.gppkg
     ```
 
-### <a id="topic5"></a>Adding MADlib Functions to a Database 
+### <a id="topic5"></a>Creating MADlib Extension in a Database (MADlib 2.2.0 onwards)
 
-After installing the MADlib package, run the `madpack` command to add MADlib functions to Greenplum Database. `madpack` is in `$GPHOME/madlib/bin`.
+After installing the MADlib package, you must run `CREATE EXTENSION` to enable MADlib functions in the Greenplum database.
 
-```
-$ madpack [-s <schema_name>] -p greenplum -c <user>@<host>:<port>/<database> install
-```
+  ```
+  $ psql testdb
+  testdb=# CREATE EXTENSION IF NOT EXISTS plpython3u;
+  testdb=# CREATE EXTENSION madlib;
+  ```
 
-For example, this command creates MADlib functions in the Greenplum database `testdb` running on server `mdw` on port `5432`. The `madpack` command logs in as the user `gpadmin` and prompts for password. The target schema is `madlib`.
+  > **Note** We need to explicitly add the `plpython3u` extension, as it is a prerequisite for the MADlib extension.
 
-```
-$ madpack -s madlib -p greenplum -c gpadmin@mdw:5432/testdb install
-```
-
-After installing the functions, The Greenplum Database `gpadmin` superuser role should grant all privileges on the target schema \(in the example `madlib`\) to users who will be accessing MADlib functions. Users without access to the functions will get the error `ERROR: permission denied for schema MADlib`.
-
-The madpack `install-check` option runs test using Madlib modules to check the MADlib installation:
+After installing the functions, The Greenplum database `gpadmin` superuser role should grant all privileges on the target schema \(in the example `madlib`\) to users who will be accessing MADlib functions. Users without access to the functions will get the the following error:
 
 ```
-$ madpack -s madlib -p greenplum -c gpadmin@mdw:5432/testdb install-check
+ERROR: permission denied for schema MADlib
 ```
 
-> **Note** The command `madpack -h` displays information for the utility.
+### <a id="6x_madlib_legacy_install"></a>Legacy MADlib 1.X, 2.1.0 Installation
+
+Run the `madpack` command to add MADlib functions to the Greenplum database. `madpack` is stored in `$GPHOME/madlib/bin`.
+
+  ```
+  $ madpack [-s <schema_name>] -p greenplum -c <user>@<host>:<port>/<database> install
+  ```
+
+  For example, the following command installs MADlib functions in the Greenplum database `testdb`, hosted on server `mdw` and port `5432`. The `madpack` utility connects using the `gpadmin` user and prompts for a password. The functions are installed in the `madlib` schema.
+
+  ```
+  $ madpack -s madlib -p greenplum -c gpadmin@mdw:5432/testdb install
+  ```
+
+  > **Note** The command `madpack -h` displays information for the utility.
+
 
 ## <a id="topic_eqm_klx_hw"></a>Upgrading MADlib
 
-> **Important** Greenplum Database does not support directly upgrading from MADlib 1.x to version 2.x. You must back up your MADlib models, uninstall version 1.x, install version 2.x, and reload the models.
+> **Important** Greenplum database does not support a direct upgrade from MADlib 1.x to versions 2.0.0 or 2.1.0. To upgrade, you must first back up your MADlib models, uninstall version 1.x, install version 2.x, and then reload the models.
 
-You upgrade an installed MADlib version 1.x or 2.x package with the Greenplum Database `gppkg` utility and the MADlib `madpack` command.
+To upgrade an installed MADlib 1.x or 2.x package in Greenplum Database, follow the steps below.
 
-For information about the upgrade paths that MADlib supports, see the MADlib support and upgrade matrix in the [MADlib FAQ page](https://cwiki.apache.org/confluence/display/MADLIB/FAQ#FAQ-Q1-2WhatdatabaseplatformsdoesMADlibsupportandwhatistheupgradematrix?).
+For more information about the upgrade paths that MADlib supports, see the MADlib support and upgrade matrix in the [MADlib FAQ page](https://cwiki.apache.org/confluence/display/MADLIB/FAQ#FAQ-Q1-2WhatdatabaseplatformsdoesMADlibsupportandwhatistheupgradematrix?).
 
 ### <a id="topic_tb3_2gd_3w"></a>Upgrading a MADlib 1.x Package
 
@@ -157,7 +168,23 @@ To upgrade MADlib, run the `gppkg` utility with the `-u` option. This command up
 $ gppkg -u madlib-2.1.0-gp6-rhel8-x86_64.gppkg
 ```
 
-### <a id="topic_bql_bgd_3w"></a>Upgrading MADlib Functions 
+### <a id="topic_bql_bgd_3w1"></a>Upgrading MADlib Functions to 2.2.0
+
+> **Important**  This version supports upgrading MADlib functions from 1.x to 2.2.0, but it is recommended to back up your MADlib models, uninstall version 1.x, install version 2.x, and reload the models.
+
+After upgrading the MADlib package, run the `CREATE EXTENSION` command for upgrading to version 2.2.0 MADlib functions.
+
+```
+$ psql testdb
+testdb=# CREATE EXTENSION IF NOT EXISTS plpython3u;
+testdb=# CREATE EXTENSION IF NOT EXISTS madlib FROM 'unpackaged';
+```
+
+> **Note** We need to explicitly add the `plpython3u` extension, as it is a prerequisite for the MADlib extension.
+
+This updates all existing MADlib functions—originally installed using `madpack`—to be included as part of the MADlib extension on both the coordinator and all segments.
+
+### <a id="topic_bql_bgd_3w"></a>Upgrading Legacy MADlib Functions (1.x)
 
 After you upgrade the MADlib package from one minor version to another, run `madpack upgrade` to upgrade the MADlib functions in a database schema.
 
@@ -169,24 +196,36 @@ This example command upgrades the MADlib functions in the schema `madlib` of the
 madpack -s madlib -p greenplum -c gpadmin@mdw:5432/testdb upgrade
 ```
 
-## <a id="topic6"></a>Uninstalling MADlib 
+## <a id="topic6"></a>Uninstalling MADlib
 
--   [Remove MADlib objects from the database](#topic7)
+-   [Remove MADlib objects from the database (MADlib 2.2.0 onwards)](#topic7)
+-   [Remove Legacy MADlib objects (MADlib 1.x, 2.1.0)](#6x_madlib_legacy_uninstall)
 -   [Uninstall the Greenplum Database MADlib Package](#topic8)
 
 When you remove MADlib support from a database, routines that you created in the database that use MADlib functionality will no longer work.
 
-### <a id="topic7"></a>Remove MADlib objects from the database 
+### <a id="topic7"></a>Remove MADlib Objects From the Database (MADlib 2.2.0 onwards)
+
+Use the `DROP EXTENSION` command to remove MADlib objects from a Greenplum database. For example, the following command removes MADlib objects from the database `testdb`.
+
+```
+$ psql testdb
+testdb=# DROP EXTENSION madlib CASCADE;
+```
+
+> **Note** `CASCADE` will remove any objects associated with madlib objects (like types, operators, opclass etc.) including any references to these objects.
+
+### <a id="6x_madlib_legacy_uninstall"></a>Remove Legacy MADlib Objects (1.x, 2.1.0)
 
 Use the `madpack uninstall` command to remove MADlib objects from a Greenplum database. For example, this command removes MADlib objects from the database `testdb`.
 
-```
-$ madpack  -s madlib -p greenplum -c gpadmin@mdw:5432/testdb uninstall
-```
+  ```
+  $ madpack  -s madlib -p greenplum -c gpadmin@mdw:5432/testdb uninstall
+  ```
 
-### <a id="topic8"></a>Uninstall the Greenplum Database MADlib Package 
+### <a id="topic8"></a>Uninstall the Greenplum Database MADlib Package
 
-If no databases use the MADlib functions, use the Greenplum `gppkg` utility with the `-r` option to uninstall the MADlib package. When removing the package you must specify the package and version. For example:
+If no databases use the MADlib functions, use the Greenplum `gppkg` utility with the `-r` option to uninstall the MADlib package. While removing the package, you must specify the package and version. For example:
 
 To uninstall MADlib package version 1.21.0:
 
@@ -194,10 +233,10 @@ To uninstall MADlib package version 1.21.0:
 $ gppkg -r madlib-1.21.0+1-gp6-rhel7-x86_64
 ```
 
-To uninstall MADlib package version 2.1.0:
+To uninstall MADlib package version 2.2.0:
 
 ```
-$ gppkg -r madlib-2.1.0-gp6-rhel8-x86_64
+$ gppkg -r madlib-2.2.0-gp6-rhel8-x86_64
 ```
 
 You can run the `gppkg` utility with the options `-q --all` to list the installed extensions and their versions.
