@@ -279,7 +279,6 @@ groups:
 {% endfor %}
   - gpmovemirrors_gpaddmirrors_gpssh-exkeys_[[ os_type ]]
   - gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
-  - check_[[ os_type ]]
   - resource_group_[[ os_type ]]
   - gate_cli_ccp_end
 {% endif %}
