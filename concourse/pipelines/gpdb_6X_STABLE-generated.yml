@@ -205,6 +205,7 @@ groups:
   - gate_icw_start
   - icw_gporca_rocky8
   - icw_planner_rocky8
+  - icw_gpexpand_rocky8
   - icw_gporca_icproxy_rocky8
   - icw_planner_icproxy_rocky8
   - icw_planner_ictcp_rocky8
@@ -215,7 +216,6 @@ groups:
   - unit_tests_gporca_rocky8
   - gpdb_pitr_rocky8
   - interconnect_rocky8
-  - gpexpand_rocky8
   - pg_upgrade_rocky8
   - gate_icw_end
 
@@ -226,12 +226,13 @@ groups:
   - gprecoverseg_rocky8
   - gprecoverseg_newhost_rocky8
   - gpmovemirrors_gpaddmirrors_gpssh-exkeys_rocky8
+  - gpexpand_rocky8
   - gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_rocky8
-  - check_rocky8
   - resource_group_rocky8
   - gate_cli_ccp_end
   - gate_cli_start
   - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_rocky8
+  - gpexpand_demo_rocky8
   - check_rocky8
   - gate_cli_end
 
@@ -290,7 +291,7 @@ groups:
   - unit_tests_gporca_rocky8
   - gpdb_pitr_rocky8
   - interconnect_rocky8
-  - gpexpand_rocky8
+  - icw_gpexpand_rocky8
   - pg_upgrade_rocky8
   - gate_icw_end
 
@@ -306,12 +307,14 @@ groups:
   - gprecoverseg_newhost_rocky8
   - gpmovemirrors_gpaddmirrors_gpssh-exkeys_rocky8
   - gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_rocky8
+  - gpexpand_rocky8
   - resource_group_rocky8
   - gate_cli_ccp_end
 
 - name: cli
   jobs:
   - gate_cli_start
+  - gpexpand_demo_rocky8
   - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_rocky8
   - check_rocky8
   - gate_cli_end
@@ -1399,6 +1402,60 @@ jobs:
           BUILD_TYPE=((rc-build-type)) -C src/test/regress installcheck-icudp
         TEST_OS: centos
 
+- name: icw_gpexpand_rocky8
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            tags: [broadcom-internal]
+            params:
+              depth: 10
+              submodules:
+                - gpMgmt/bin/pythonSrc/ext
+            passed: [icw_planner_rocky8]
+          - get: gpdb_binary
+            resource: bin_gpdb
+            passed: [icw_planner_rocky8]
+            trigger: true
+          - get: ccp_src
+            tags: [broadcom-internal]
+            params: { depth: 10 }
+          - get: ccp-image
+            tags: [broadcom-internal]
+          - get: icw_planner_rocky8_dump
+            passed: [icw_planner_rocky8]
+          - get: terraform.d
+            attempts: 10
+            params:
+              unpack: true
+    - put: terraform
+      timeout: 24h
+      params:
+        <<: *ccp_default_params
+        vars:
+          <<: *ccp_default_vars
+          instance_type: n1-standard-4
+          number_of_nodes: 5
+    - task: gen_cluster
+      file: ccp_src/ci/tasks/gen_cluster.yml
+      params:
+        <<: *ccp_gen_cluster_default_params
+    - task: pre_run_test_setup
+      file: gpdb_src/concourse/tasks/setup_for_icw_gpexpand_to_make_new_gpdb.yml
+      image: ccp-image
+      input_mapping: {sqldump: icw_planner_rocky8_dump}
+      params:
+        SUDO_CDW_USERNAME: rocky
+    - task: run_tests
+      file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
+      params:
+        BEHAVE_FLAGS: --tags=gpexpand --tags=icw_db_concourse
+      image: ccp-image
+      on_success:
+        <<: *ccp_destroy
+  ensure:
+    <<: *set_failed
+
 - name: pg_upgrade_rocky8
   ensure:
     <<: *set_failed
@@ -1455,63 +1512,6 @@ jobs:
       params:
         NUMBER_OF_NODES: 2
 
-- name: gpexpand_rocky8
-  plan:
-    - in_parallel:
-        steps:
-          - get: gpdb_src
-            tags: [broadcom-internal]
-            trigger: true
-            params:
-              submodules:
-                - gpMgmt/bin/pythonSrc/ext
-            passed: [icw_planner_rocky8]
-          - get: gpdb_binary
-            resource: bin_gpdb
-            passed: [icw_planner_rocky8]
-          - get: ccp_src
-            tags: [broadcom-internal]
-            params: { depth: 10 }
-          - get: ccp-image
-            tags: [broadcom-internal]
-          - get: icw_planner_rocky8_dump
-            passed: [icw_planner_rocky8]
-          - get: terraform.d
-            attempts: 10
-            params:
-              unpack: true
-    - put: terraform
-      timeout: 24h
-      params:
-        <<: *ccp_default_params
-        vars:
-          <<: *ccp_default_vars
-          instance_type: n1-standard-4
-          number_of_nodes: 5
-    - task: gen_cluster
-      timeout: 24h
-      file: ccp_src/ci/tasks/gen_cluster.yml
-      params:
-        <<: *ccp_gen_cluster_default_params
-    - task: pre_run_test_setup
-      timeout: 24h
-      file: gpdb_src/concourse/tasks/setup_for_gpexpand_to_make_new_gpdb.yml
-      image: ccp-image
-      input_mapping: {sqldump: icw_planner_rocky8_dump}
-      params:
-        SUDO_CDW_USERNAME: rocky
-    - task: run_tests
-      timeout: 24h
-      file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
-      params:
-        BEHAVE_FLAGS: --tags=gpexpand
-        SUDO_CDW_USERNAME: rocky
-      image: ccp-image
-      on_success:
-        <<: *ccp_destroy
-  ensure:
-    <<: *set_failed
-
 - name: gate_icw_end
   plan:
   - in_parallel:
@@ -1528,8 +1528,8 @@ jobs:
         - fips_rocky8
         - unit_tests_gporca_rocky8
         - gpdb_pitr_rocky8
+        - icw_gpexpand_rocky8
         - interconnect_rocky8
-        - gpexpand_rocky8
         - pg_upgrade_rocky8
       - get: gpdb_src
         tags: [broadcom-internal]
@@ -1547,7 +1547,7 @@ jobs:
         - unit_tests_gporca_rocky8
         - gpdb_pitr_rocky8
         - interconnect_rocky8
-        - gpexpand_rocky8
+        - icw_gpexpand_rocky8
         - pg_upgrade_rocky8
         trigger: true
       - get: bin_gpdb_clients
@@ -1901,6 +1901,57 @@ jobs:
                   params:
                     BEHAVE_FLAGS: --tags=gpaddmirrors --tags=~concourse_cluster,demo_cluster
                     
+
+- name: gpexpand_rocky8
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            tags: [broadcom-internal]
+            params:
+              depth: 10
+              submodules:
+                - gpMgmt/bin/pythonSrc/ext
+            passed: [ gate_cli_ccp_start ]
+          - get: gpdb_binary
+            resource: bin_gpdb
+            trigger: true
+            passed: [ gate_cli_ccp_start ]
+          - get: ccp_src
+            tags: [broadcom-internal]
+            params: { depth: 10 }
+          - get: ccp-image
+            tags: [broadcom-internal]
+          - get: terraform.d
+            attempts: 10
+            params:
+              unpack: true
+    - put: terraform
+      timeout: 24h
+      params:
+        <<: *ccp_default_params
+        vars:
+          <<: *ccp_default_vars
+          instance_type: n1-standard-4
+          number_of_nodes: 5
+    - task: gen_cluster
+      file: ccp_src/ci/tasks/gen_cluster.yml
+      params:
+        <<: *ccp_gen_cluster_default_params
+    - task: pre_run_test_setup
+      file: gpdb_src/concourse/tasks/setup_for_gpexpand_to_make_new_gpdb.yml
+      image: ccp-image
+      params:
+        SUDO_CDW_USERNAME: rocky
+    - task: run_tests
+      file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
+      params:
+        BEHAVE_FLAGS: --tags=gpexpand --tags=concourse_cluster
+      image: ccp-image
+      on_success:
+        <<: *ccp_destroy
+  ensure:
+    <<: *set_failed
 
 - name: gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_rocky8
   plan:
@@ -2298,6 +2349,7 @@ jobs:
             - gprecoverseg_rocky8
             - gprecoverseg_newhost_rocky8
             - resource_group_rocky8
+            - gpexpand_rocky8
           - get: bin_gpdb
             params:
               skip_download: 'true'
@@ -2307,6 +2359,7 @@ jobs:
             - gprecoverseg_rocky8
             - gprecoverseg_newhost_rocky8
             - resource_group_rocky8
+            - gpexpand_rocky8
           - get: binary_swap_gpdb_rocky8
             params:
               skip_download: 'true'
@@ -2395,6 +2448,28 @@ jobs:
             BEHAVE_FLAGS: --tags=gp_bash_functions.sh --tags=~concourse_cluster,demo_cluster
             
 
+- name: gpexpand_demo_rocky8
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            tags: [broadcom-internal]
+            params:
+              depth: 10
+              submodules:
+                - gpMgmt/bin/pythonSrc/ext
+            passed: [gate_cli_start]
+          - get: gpdb6-rocky8-test
+            tags: [broadcom-internal]
+          - get: bin_gpdb
+            passed: [ gate_cli_start ]
+            trigger: true
+    - task: gpexpand_demo_cluster_tests
+      file: gpdb_src/concourse/tasks/behave_gpdb.yml
+      image: gpdb6-rocky8-test
+      params:
+        BEHAVE_FLAGS: --tags=gpexpand --tags=demo_cluster
+
 - name: check_rocky8
   plan:
   - in_parallel:
@@ -2426,12 +2501,14 @@ jobs:
             passed:
               - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_rocky8
               - check_rocky8
+              - gpexpand_demo_rocky8
             trigger: true
           - get: bin_gpdb
             params:
               skip_download: 'true'
             passed:
               - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_rocky8
+              - gpexpand_demo_rocky8
               - check_rocky8
  # end cli test_sections
 

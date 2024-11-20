@@ -3,6 +3,7 @@ Feature: expand the cluster by adding more segments
 
     @gpexpand_no_mirrors
     @gpexpand_timing
+    @concourse_cluster
     Scenario: after resuming a duration interrupted redistribution, tables are restored
 	Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -31,6 +32,7 @@ Feature: expand the cluster by adding more segments
     @gpexpand_no_mirrors
     @gpexpand_timing
     @gpexpand_standby
+    @concourse_cluster
     Scenario: after a duration interrupted redistribution, state file on standby matches master
     	Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -53,6 +55,7 @@ Feature: expand the cluster by adding more segments
 
     @gpexpand_no_mirrors
     @gpexpand_timing
+    @concourse_cluster
     Scenario: after resuming an end time interrupted redistribution, tables are restored
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -78,6 +81,7 @@ Feature: expand the cluster by adding more segments
 
     @gpexpand_no_mirrors
     @gpexpand_segment
+    @concourse_cluster
     Scenario: expand a cluster that has no mirrors
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -95,6 +99,7 @@ Feature: expand the cluster by adding more segments
 
     @gpexpand_no_mirrors
     @gpexpand_host
+    @concourse_cluster
     Scenario: expand a cluster that has no mirrors with one new hosts
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -113,6 +118,7 @@ Feature: expand the cluster by adding more segments
 
     @gpexpand_no_mirrors
     @gpexpand_host_and_segment
+    @concourse_cluster
     Scenario: expand a cluster that has no mirrors with one new hosts
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -131,6 +137,7 @@ Feature: expand the cluster by adding more segments
 
     @gpexpand_mirrors
     @gpexpand_segment
+    @concourse_cluster
     Scenario: expand a cluster that has mirrors
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -147,6 +154,7 @@ Feature: expand the cluster by adding more segments
 
     @gpexpand_mirrors
     @gpexpand_segment
+    @concourse_cluster
     Scenario: expand a cluster that has mirrors and recover a failed segment
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -169,6 +177,7 @@ Feature: expand the cluster by adding more segments
 
     @gpexpand_mirrors
     @gpexpand_host
+    @concourse_cluster
     Scenario: expand a cluster that has mirrors with one new hosts
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -188,6 +197,7 @@ Feature: expand the cluster by adding more segments
     @gpexpand_mirrors
     @gpexpand_host_and_segment
     @gpexpand_standby
+    @concourse_cluster
     Scenario: expand a cluster that has mirrors with one new host
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -208,6 +218,7 @@ Feature: expand the cluster by adding more segments
     @gpexpand_mirrors
     @gpexpand_host_and_segment
     @gpexpand_standby
+    @concourse_cluster
     Scenario: expand a cluster with tablespace that has mirrors with one new host
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -230,6 +241,7 @@ Feature: expand the cluster by adding more segments
 	Then the tablespace is valid after gpexpand
 
     @gpexpand_no_mirrors
+    @concourse_cluster
     Scenario: expand a cluster with tablespace when there is no tablespace configuration file
         Given the database is not running
         And a working directory of the test as '/data/gpdata/gpexpand'
@@ -257,6 +269,7 @@ Feature: expand the cluster by adding more segments
         Then the tablespace is valid after gpexpand
 
     @gpexpand_icproxy
+    @concourse_cluster
     Scenario: Cluster expansion failed (no new proxy address) with IC proxy mode enabled
         Given the database is not running
         And a working directory of the test as '/data/gpdata/gpexpand'
@@ -274,6 +287,7 @@ Feature: expand the cluster by adding more segments
         And gpexpand should print "Checking ICProxy addresses failed" to stdout
 
     @gpexpand_icproxy
+    @concourse_cluster
     Scenario: Cluster expansion failed (bind an wrong proxy address) with IC proxy mode enabled
         Given the database is not running
         And a working directory of the test as '/data/gpdata/gpexpand'
@@ -292,6 +306,7 @@ Feature: expand the cluster by adding more segments
         And gpexpand should print "The ic_proxy process failed to bind or listen" to stdout
 
     @gpexpand_icproxy
+    @concourse_cluster
     Scenario: Cluster expansion successful with IC proxy mode enabled
         Given the database is not running
         And a working directory of the test as '/data/gpdata/gpexpand'
@@ -325,12 +340,13 @@ Feature: expand the cluster by adding more segments
         And gpexpand should print "Recommended that run gpconfig to set gp_interconnect_proxy_addresses" to stdout
 
     @gpexpand_verify_redistribution
+    @demo_cluster
     Scenario: Verify data is correctly redistributed after expansion
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
         And the user runs command "rm -rf ~/gpAdminLogs/gpinitsystem*"
-        And a working directory of the test as '/data/gpdata/gpexpand'
-        And a temporary directory under "/data/gpdata/gpexpand/expandedData" to expand into
+        And a working directory of the test as '/home/gpadmin/gpexpand'
+        And a temporary directory under "/home/gpadmin/gpexpand/expandedData" to expand into
         And the cluster is generated with "1" primaries only
         And database "gptest" exists
         And the user connects to "gptest" with named connection "default"
@@ -349,12 +365,13 @@ Feature: expand the cluster by adding more segments
         Then distribution information from table "public.redistribute" with data in "gptest" is verified against saved data
 
     @gpexpand_verify_writable_external_redistribution
+    @demo_cluster
     Scenario: Verify policy of writable external table is correctly updated after redistribution
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
         And the user runs command "rm -rf ~/gpAdminLogs/gpinitsystem*"
-        And a working directory of the test as '/data/gpdata/gpexpand'
-        And a temporary directory under "/data/gpdata/gpexpand/expandedData" to expand into
+        And a working directory of the test as '/home/gpadmin/gpexpand'
+        And a temporary directory under "/home/gpadmin/gpexpand/expandedData" to expand into
         And the cluster is generated with "1" primaries only
         And database "gptest" exists
         And the user create a writable external table with name "ext_test"
@@ -367,7 +384,7 @@ Feature: expand the cluster by adding more segments
         When the user runs gpexpand to redistribute
         Then the numsegments of table "ext_test" is 4
 
-    @gpexpand_icw_db_concourse
+    @icw_db_concourse
     Scenario: Use a dump of the ICW database for expansion
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -388,6 +405,7 @@ Feature: expand the cluster by adding more segments
     @gpexpand_no_mirrors
     @gpexpand_no_restart
     @gpexpand_catalog_copied
+    @concourse_cluster
     Scenario: expand a cluster without restarting db and catalog has been copied
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -414,6 +432,7 @@ Feature: expand the cluster by adding more segments
     @gpexpand_no_mirrors
     @gpexpand_no_restart
     @gpexpand_conf_copied
+    @concourse_cluster
     Scenario: expand a cluster without restarting db and conf has been copie
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -438,6 +457,7 @@ Feature: expand the cluster by adding more segments
     @gpexpand_no_mirrors
     @gpexpand_no_restart
     @gpexpand_long_run_read_only
+    @concourse_cluster
     Scenario: expand a cluster without restarting db with long-run read-only transaction
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -465,6 +485,7 @@ Feature: expand the cluster by adding more segments
     @gpexpand_no_mirrors
     @gpexpand_no_restart
     @gpexpand_change_catalog_abort
+    @concourse_cluster
     Scenario: expand a cluster without restarting db and any transaction which wants to change the catalog must be aborted
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -490,6 +511,7 @@ Feature: expand the cluster by adding more segments
     @gpexpand_no_mirrors
     @gpexpand_no_restart
     @gpexpand_dml
+    @concourse_cluster
     Scenario: expand a cluster without restarting db and any transaction which wants to do dml work well
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -547,6 +569,7 @@ Feature: expand the cluster by adding more segments
 
     @gpexpand_no_mirrors
     @gpexpand_with_special_character
+    @concourse_cluster
     Scenario: create database,schema,table with special character
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -590,10 +613,11 @@ Feature: expand the cluster by adding more segments
         Then gpexpand should return a return code of 0
 
     @gpexpand_verify_partition_external_table
+    @demo_cluster
     Scenario: Gpexpand should succeed when partition table contain an external table as child partition
         Given the database is not running
-        And a working directory of the test as '/data/gpdata/gpexpand'
-        And a temporary directory under "/data/gpdata/gpexpand/expandedData" to expand into
+        And a working directory of the test as '/home/gpadmin/gpexpand'
+        And a temporary directory under "/home/gpadmin/gpexpand/expandedData" to expand into
         And the cluster is generated with "1" primaries only
 		And database "gptest" exists
 		And the user create an external table with name "ext_test" in partition table t
@@ -607,10 +631,11 @@ Feature: expand the cluster by adding more segments
         Then the numsegments of table "ext_test" is 4
 
     @gpexpand_verify_matview
+    @demo_cluster
     Scenario: Gpexpand should succeed when expand materialized view
         Given the database is not running
-        And a working directory of the test as '/data/gpdata/gpexpand'
-        And a temporary directory under "/data/gpdata/gpexpand/expandedData" to expand into
+        And a working directory of the test as '/home/gpadmin/gpexpand'
+        And a temporary directory under "/home/gpadmin/gpexpand/expandedData" to expand into
         And the cluster is generated with "1" primaries only
         And database "gptest" exists
         And the user runs psql with "-c 'CREATE TABLE public.test_matview_base AS SELECT i FROM generate_series(1,10000) i DISTRIBUTED BY (i)'" against database "gptest"
@@ -626,10 +651,11 @@ Feature: expand the cluster by adding more segments
         And distribution information from table "public.test_matview" and "public.test_matview_base" in "gptest" are the same
 
     @gpexpand_verify_partition_table
+    @demo_cluster
     Scenario: Verify should succeed when expand partition table
         Given the database is not running
-        And a working directory of the test as '/data/gpdata/gpexpand'
-        And a temporary directory under "/data/gpdata/gpexpand/expandedData" to expand into
+        And a working directory of the test as '/home/gpadmin/gpexpand'
+        And a temporary directory under "/home/gpadmin/gpexpand/expandedData" to expand into
         And the cluster is generated with "1" primaries only
         And database "gptest" exists
         And the user create a partition table with name "partition_test"
@@ -645,6 +671,7 @@ Feature: expand the cluster by adding more segments
         Then distribution information from table "partition_test" with data in "gptest" is verified against saved data
 
     @gpexpand_segment
+    @concourse_cluster
     Scenario: on expand check if one or more cluster is down
         Given the database is not running
         And a working directory of the test as '/data/gpdata/gpexpand'
@@ -663,6 +690,7 @@ Feature: expand the cluster by adding more segments
         Then gpexpand should print "One or more segments are either down or not in preferred role." to stdout
 
     @gpexpand_segment
+    @concourse_cluster
     Scenario: on expand check if one or more cluster is not in their preferred role
         Given the database is not running
         And a working directory of the test as '/data/gpdata/gpexpand'
@@ -686,6 +714,7 @@ Feature: expand the cluster by adding more segments
 
     @gpexpand_no_mirrors
     @gpexpand_segment
+    @concourse_cluster
     Scenario: expand a cluster and verify necessary catalog tables are copied to new segments
         Given the database is not running
         And a working directory of the test as '/data/gpdata/gpexpand'
@@ -709,6 +738,7 @@ Feature: expand the cluster by adding more segments
     @gpexpand_mirrors
     @gpexpand_segment
     @gpexpand_verify_catalogs
+    @concourse_cluster
     Scenario: expand a cluster that has mirrors and check that gpexpand does not copy extra data directories from master
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -731,6 +761,7 @@ Feature: expand the cluster by adding more segments
 
     @gpexpand_no_mirrors
     @gpexpand_segment
+    @concourse_cluster
     Scenario: gpexpand should skip already expanded and dropped tables when redistributing and flag tables having errors
         Given the database is not running
         And a working directory of the test as '/data/gpdata/gpexpand'
@@ -768,12 +799,13 @@ Feature: expand the cluster by adding more segments
     @gpexpand_no_mirrors
     @gpexpand_segment
     @gpexpand_verify_dtx
+    @demo_cluster
     Scenario: Gpexpand should succeed when xlog has DTX info
         Given the database is not running
         And the user runs command "rm -rf ~/gpAdminLogs/gpinitsystem*"
-        And a working directory of the test as '/data/gpdata/gpexpand'
-        And the user runs command "rm -rf /data/gpdata/gpexpand/*"
-        And a temporary directory under "/data/gpdata/gpexpand/expandedData" to expand into
+        And a working directory of the test as '/home/gpadmin/gpexpand'
+        And the user runs command "rm -rf /home/gpadmin/gpexpand/*"
+        And a temporary directory under "/home/gpadmin/gpexpand/expandedData" to expand into
         And the cluster is generated with "3" primaries only
         And database "gptest" exists
         And the user runs psql with "-c 'create extension IF NOT EXISTS gp_inject_fault;create table ttt(tc1 int);'" against database "gptest"

@@ -250,6 +250,7 @@ groups:
   - gate_icw_start
   - icw_gporca_[[ os_type ]]
   - icw_planner_[[ os_type ]]
+  - icw_gpexpand_[[ os_type ]]
   - icw_gporca_icproxy_[[ os_type ]]
   - icw_planner_icproxy_[[ os_type ]]
   - icw_planner_ictcp_[[ os_type ]]
@@ -262,7 +263,6 @@ groups:
   - unit_tests_gporca_[[ os_type ]]
   - gpdb_pitr_[[ os_type ]]
   - interconnect_[[ os_type ]]
-  - gpexpand_[[ os_type ]]
   - pg_upgrade_[[ os_type ]]
   - gate_icw_end
 {% endif %}
@@ -278,6 +278,7 @@ groups:
   - [[ test.name ]]_[[ os_type ]]
 {% endfor %}
   - gpmovemirrors_gpaddmirrors_gpssh-exkeys_[[ os_type ]]
+  - gpexpand_[[ os_type ]]
   - gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
   - resource_group_[[ os_type ]]
   - gate_cli_ccp_end
@@ -285,6 +286,7 @@ groups:
 {% if "cli" in test_sections %}
   - gate_cli_start
   - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_[[ os_type ]]
+  - gpexpand_demo_[[ os_type ]]
   - check_[[ os_type ]]
   - gate_cli_end
 {% endif %}
@@ -365,7 +367,7 @@ groups:
   - unit_tests_gporca_[[ os_type ]]
   - gpdb_pitr_[[ os_type ]]
   - interconnect_[[ os_type ]]
-  - gpexpand_[[ os_type ]]
+  - icw_gpexpand_[[ os_type ]]
   - pg_upgrade_[[ os_type ]]
   - gate_icw_end
 {% endif %}
@@ -386,6 +388,7 @@ groups:
   {% endfor %}
   - gpmovemirrors_gpaddmirrors_gpssh-exkeys_[[ os_type ]]
   - gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
+  - gpexpand_[[ os_type ]]
   - resource_group_[[ os_type ]]
   - gate_cli_ccp_end
 {% endif %}
@@ -394,6 +397,7 @@ groups:
 - name: cli
   jobs:
   - gate_cli_start
+  - gpexpand_demo_[[ os_type ]]
   - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_[[ os_type ]]
   - check_[[ os_type ]]
   - gate_cli_end
@@ -1695,6 +1699,60 @@ jobs:
           BUILD_TYPE=((rc-build-type)) -C src/test/regress installcheck-icudp
         TEST_OS: [[ test_os ]]
 
+- name: icw_gpexpand_[[ os_type ]]
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            tags: [broadcom-internal]
+            params:
+              depth: 10
+              submodules:
+                - gpMgmt/bin/pythonSrc/ext
+            passed: [icw_planner_[[ os_type ]]]
+          - get: gpdb_binary
+            resource: bin_gpdb
+            passed: [icw_planner_[[ os_type ]]]
+            trigger: true
+          - get: ccp_src
+            tags: [broadcom-internal]
+            params: { depth: 10 }
+          - get: ccp-image
+            tags: [broadcom-internal]
+          - get: icw_planner_[[ os_type ]]_dump
+            passed: [icw_planner_[[ os_type ]]]
+          - get: terraform.d
+            attempts: 10
+            params:
+              unpack: true
+    - put: terraform
+      timeout: 24h
+      params:
+        <<: *ccp_default_params
+        vars:
+          <<: *ccp_default_vars
+          instance_type: n1-standard-4
+          number_of_nodes: 5
+    - task: gen_cluster
+      file: ccp_src/ci/tasks/gen_cluster.yml
+      params:
+        <<: *ccp_gen_cluster_default_params
+    - task: pre_run_test_setup
+      file: gpdb_src/concourse/tasks/setup_for_icw_gpexpand_to_make_new_gpdb.yml
+      image: ccp-image
+      input_mapping: {sqldump: icw_planner_[[ os_type ]]_dump}
+      params:
+        SUDO_CDW_USERNAME: [[ os_username ]]
+    - task: run_tests
+      file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
+      params:
+        BEHAVE_FLAGS: --tags=gpexpand --tags=icw_db_concourse
+      image: ccp-image
+      on_success:
+        <<: *ccp_destroy
+  ensure:
+    <<: *set_failed
+
 - name: pg_upgrade_[[ os_type ]]
   ensure:
     <<: *set_failed
@@ -1751,63 +1809,6 @@ jobs:
       params:
         NUMBER_OF_NODES: 2
 
-- name: gpexpand_[[ os_type ]]
-  plan:
-    - in_parallel:
-        steps:
-          - get: gpdb_src
-            tags: [broadcom-internal]
-            trigger: true
-            params:
-              submodules:
-                - gpMgmt/bin/pythonSrc/ext
-            passed: [icw_planner_[[ os_type ]]]
-          - get: gpdb_binary
-            resource: bin_gpdb
-            passed: [icw_planner_[[ os_type ]]]
-          - get: ccp_src
-            tags: [broadcom-internal]
-            params: { depth: 10 }
-          - get: ccp-image
-            tags: [broadcom-internal]
-          - get: icw_planner_[[ os_type ]]_dump
-            passed: [icw_planner_[[ os_type ]]]
-          - get: terraform.d
-            attempts: 10
-            params:
-              unpack: true
-    - put: terraform
-      timeout: 24h
-      params:
-        <<: *ccp_default_params
-        vars:
-          <<: *ccp_default_vars
-          instance_type: n1-standard-4
-          number_of_nodes: 5
-    - task: gen_cluster
-      timeout: 24h
-      file: ccp_src/ci/tasks/gen_cluster.yml
-      params:
-        <<: *ccp_gen_cluster_default_params
-    - task: pre_run_test_setup
-      timeout: 24h
-      file: gpdb_src/concourse/tasks/setup_for_gpexpand_to_make_new_gpdb.yml
-      image: ccp-image
-      input_mapping: {sqldump: icw_planner_[[ os_type ]]_dump}
-      params:
-        SUDO_CDW_USERNAME: [[ os_username ]]
-    - task: run_tests
-      timeout: 24h
-      file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
-      params:
-        BEHAVE_FLAGS: --tags=gpexpand
-        SUDO_CDW_USERNAME: [[ os_username ]]
-      image: ccp-image
-      on_success:
-        <<: *ccp_destroy
-  ensure:
-    <<: *set_failed
-
 - name: gate_icw_end
   plan:
   - in_parallel:
@@ -1826,8 +1827,8 @@ jobs:
         {% endif %}
         - unit_tests_gporca_[[ os_type ]]
         - gpdb_pitr_[[ os_type ]]
+        - icw_gpexpand_[[ os_type ]]
         - interconnect_[[ os_type ]]
-        - gpexpand_[[ os_type ]]
         - pg_upgrade_[[ os_type ]]
       - get: gpdb_src
         tags: [broadcom-internal]
@@ -1847,7 +1848,7 @@ jobs:
         - unit_tests_gporca_[[ os_type ]]
         - gpdb_pitr_[[ os_type ]]
         - interconnect_[[ os_type ]]
-        - gpexpand_[[ os_type ]]
+        - icw_gpexpand_[[ os_type ]]
         - pg_upgrade_[[ os_type ]]
         trigger: true
       - get: bin_gpdb_clients
@@ -2087,6 +2088,57 @@ jobs:
                     BEHAVE_FLAGS: --tags=[[ test.name ]] --tags=~concourse_cluster,demo_cluster
                     [[ test.env ]]
               {% endfor %}
+
+- name: gpexpand_[[ os_type ]]
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            tags: [broadcom-internal]
+            params:
+              depth: 10
+              submodules:
+                - gpMgmt/bin/pythonSrc/ext
+            passed: [ gate_cli_ccp_start ]
+          - get: gpdb_binary
+            resource: bin_gpdb
+            trigger: true
+            passed: [ gate_cli_ccp_start ]
+          - get: ccp_src
+            tags: [broadcom-internal]
+            params: { depth: 10 }
+          - get: ccp-image
+            tags: [broadcom-internal]
+          - get: terraform.d
+            attempts: 10
+            params:
+              unpack: true
+    - put: terraform
+      timeout: 24h
+      params:
+        <<: *ccp_default_params
+        vars:
+          <<: *ccp_default_vars
+          instance_type: n1-standard-4
+          number_of_nodes: 5
+    - task: gen_cluster
+      file: ccp_src/ci/tasks/gen_cluster.yml
+      params:
+        <<: *ccp_gen_cluster_default_params
+    - task: pre_run_test_setup
+      file: gpdb_src/concourse/tasks/setup_for_gpexpand_to_make_new_gpdb.yml
+      image: ccp-image
+      params:
+        SUDO_CDW_USERNAME: [[ os_username ]]
+    - task: run_tests
+      file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
+      params:
+        BEHAVE_FLAGS: --tags=gpexpand --tags=concourse_cluster
+      image: ccp-image
+      on_success:
+        <<: *ccp_destroy
+  ensure:
+    <<: *set_failed
 
 - name: gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
   plan:
@@ -2418,6 +2470,7 @@ jobs:
             - [[ test.name ]]_[[ os_type ]]
             {% endfor %}
             - resource_group_[[ os_type ]]
+            - gpexpand_[[ os_type ]]
           - get: bin_gpdb
             params:
               skip_download: 'true'
@@ -2430,6 +2483,7 @@ jobs:
             - [[ test.name ]]_[[ os_type ]]
             {% endfor %}
             - resource_group_[[ os_type ]]
+            - gpexpand_[[ os_type ]]
           {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
           - get: binary_swap_gpdb_[[ os_type ]]
             params:
@@ -2492,6 +2546,28 @@ jobs:
             [[ test.env ]]
       {% endfor %}
 
+- name: gpexpand_demo_[[ os_type ]]
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            tags: [broadcom-internal]
+            params:
+              depth: 10
+              submodules:
+                - gpMgmt/bin/pythonSrc/ext
+            passed: [gate_cli_start]
+          - get: gpdb6-[[ os_type ]]-test
+            tags: [broadcom-internal]
+          - get: bin_gpdb
+            passed: [ gate_cli_start ]
+            trigger: true
+    - task: gpexpand_demo_cluster_tests
+      file: gpdb_src/concourse/tasks/behave_gpdb.yml
+      image: gpdb6-[[ os_type ]]-test
+      params:
+        BEHAVE_FLAGS: --tags=gpexpand --tags=demo_cluster
+
 - name: check_[[ os_type ]]
   plan:
   - in_parallel:
@@ -2523,12 +2599,14 @@ jobs:
             passed:
               - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_[[ os_type ]]
               - check_[[ os_type ]]
+              - gpexpand_demo_[[ os_type ]]
             trigger: true
           - get: bin_gpdb
             params:
               skip_download: 'true'
             passed:
               - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_[[ os_type ]]
+              - gpexpand_demo_[[ os_type ]]
               - check_[[ os_type ]]
 {% endif %} # end cli test_sections
 
