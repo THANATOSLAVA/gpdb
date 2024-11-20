@@ -288,6 +288,7 @@ groups:
   - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_[[ os_type ]]
   - check_[[ os_type ]]
   - gate_cli_end
+{% endif %}
 
 {% if "aa" in test_sections %}
   ## --------------------------------------------------------------------
@@ -3007,7 +3008,6 @@ jobs:
         timeout: 24h
         params:
           file: renamed_gpdb_rpm_[[ os_type ]]/*.rpm
-{% endif %}
 {% endif %}
 {% endif %}
 {% endif %}
