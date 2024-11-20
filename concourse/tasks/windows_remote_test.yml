@@ -1,14 +1,15 @@
 platform: linux
 image_resource:
   type: registry-image
-  tags: [broadcom-internal]
+  tags: [ broadcom-internal ]
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-centos7-test"
     tag: latest
     username: ((brcm-service-account-jfrog-user))
     password: ((brcm-service-account-jfrog-identity-token))
+
 inputs:
-  - name: terraform_windows
+  - name: terraform
   - name: gpdb_src
   - name: bin_gpdb
   - name: bin_gpdb_clients_windows

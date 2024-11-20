@@ -1,12 +1,8 @@
 ---
 # usage: fly set-pipeline -p 6X_STABLE -l common_prod.yml
 # Originally from gp-continuous-integration/secrets/gpdb_common-ci-secrets.yml
-########## AWS #############
-aws-region: us-west-2
-aws-bucket: gpdb5-assert-concourse-builds
-tf-machine-region: us-west-2
-tf-bucket-name: gpdb5-pipeline-dynamic-terraform
 ########## GOOGLE #############
+tf-bucket-name: gpdb-pipeline-dynamic-terraform
 google-project-id: data-gpdb-ci
 google-zone: us-central1-a
 google-region: us-central1
@@ -54,7 +50,7 @@ gpdb_src-trigger-flag: true
 configure_flags: "--enable-cassert --enable-tap-tests"
 configure_flags_with_extensions: "--enable-cassert --enable-tap-tests --enable-debug-extensions"
 ########## Compile gpdb clients on windows #############
-remote_win_host_build: 10.0.42.5
+remote_win_host_build: 34.170.0.97
 remote_win_user_build: buildbot
 remote_win_port_build: 22
 remote_win_user_test: buildbot

@@ -76,8 +76,12 @@ def render_template(template_filename, context):
 
 def create_pipeline(args, git_remote, git_branch):
     """Generate OS specific pipeline sections"""
-
-    variables_type = args.pipeline_target
+    if args.pipeline_target == 'tpe-prod':
+        variables_type = "prod"
+    elif args.pipeline_target == 'tpe-dev':
+        variables_type = "dev"
+    else:
+        variables_type = args.pipeline_target
     os_username = {
         "centos6" : "centos",
         "centos7" : "centos",
@@ -174,7 +178,14 @@ def create_pipeline(args, git_remote, git_branch):
     with open(args.output_filepath, 'w') as output:
         header = render_template('pipeline_header.yml', context)
         output.write(header)
-        output.write(pipeline_yml)
+        if args.pipeline_target in ['tpe-prod', 'tpe-dev']:
+            for line in pipeline_yml.splitlines():
+                bi_match = re.search("broadcom-internal", line)
+                iw_match = re.search("icw-worker", line)
+                if not (bi_match or iw_match):
+                    output.write(line + "\n")
+        else:
+            output.write(pipeline_yml)
 
     return True
 
@@ -191,9 +202,10 @@ def gen_pipeline(args, pipeline_name, variable_files, git_remote, git_branch):
         'variables': variables,
         'remote': git_remote,
         'branch': git_branch,
+        'fly_cmd': args.fly_cmd,
     }
 
-    return '''fly -t {target} \
+    return '''{fly_cmd} -t {target} \
 set-pipeline \
 -p {name} \
 -c {output_path} \
@@ -217,6 +229,7 @@ def header(args):
   use_ICW_workers .......... : %s
   build_test_rc_rpm ........ : %s
   directed_release ......... : %s
+  fly_cmd .................. : %s
 ======================================================================
 ''' % (args.pipeline_target,
        args.output_filepath,
@@ -226,7 +239,8 @@ def header(args):
        args.without_asserts,
        args.use_ICW_workers,
        args.build_test_rc_rpm,
-       args.directed_release
+       args.directed_release,
+       args.fly_cmd
        )
 
 
@@ -240,7 +254,7 @@ def print_fly_commands(args, git_remote, git_branch):
                            git_remote, git_branch))
         return
 
-    if args.pipeline_target == 'prod':
+    if args.pipeline_target == 'prod' or args.pipeline_target == 'tpe-prod':
         print('NOTE: You can set the production pipelines with the following:\n')
         pipeline_name = "gpdb_%s" % BASE_BRANCH if BASE_BRANCH == "main" else BASE_BRANCH
         if args.os_type != default_os_type:
@@ -303,7 +317,7 @@ def main():
         action='store',
         dest='pipeline_target',
         default='dev',
-        help='Concourse target supported: prod, dev, dev2, cm, ud, or dp. '
+        help='Concourse target supported: prod, dev, tpe-prod, tpe-dev, dev2, or ud. '
              'The Pipeline target value is also used to identify the CI '
              'project specific common file in the vars directory.'
     )
@@ -374,6 +388,14 @@ def main():
         help='Generates a pipeline for directed releases. '
              'This flag can be used only with the prod target.'
     )
+    parser.add_argument(
+        '-f',
+        '--fly-cmd',
+        action='store',
+        dest='fly_cmd',
+        default='fly',
+        help='Specify the concourse fly binary to use'
+    )
 
     args = parser.parse_args()
 
@@ -398,7 +420,7 @@ def main():
     if args.pipeline_target in ['prod', 'dev', 'cm']:
         args.use_ICW_workers = True
 
-    if args.pipeline_target in ['prod'] :
+    if args.pipeline_target == 'prod' or args.pipeline_target == 'tpe-prod':
         args.test_sections = [
             'icw',
             'cli_ccp',
@@ -421,7 +443,7 @@ def main():
 
     # if generating a dev pipeline but didn't specify an output,
     # don't overwrite the 6X_STABLE pipeline
-    if args.pipeline_target != 'prod' and not output_path_is_set:
+    if (args.pipeline_target != 'prod' and args.pipeline_target != 'tpe-prod') and not output_path_is_set:
         if args.user != getpass.getuser():
             pipeline_file_suffix = args.user
         pipeline_file_suffix = pipeline_file_suffix.replace("/", "_") + '-' + suggested_git_branch()

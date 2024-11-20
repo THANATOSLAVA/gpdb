@@ -143,7 +143,7 @@ function gpadmin_run_tests(){
     if [ -z "$REMOTE_PORT" ]; then
         REMOTE_PORT=22
     fi
-    REMOTE_HOST=$(jq -r '."gpdb-clients-ip"' terraform_windows/metadata)
+    REMOTE_HOST=$(jq -r '."gpdb-clients-ip"' terraform/metadata)
     export REMOTE_HOST
     export REMOTE_PORT
     export REMOTE_USER

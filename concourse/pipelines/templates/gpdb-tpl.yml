@@ -77,7 +77,6 @@ anchors:
   action: create
   delete_on_failure: true
   generate_random_name: true
-  plugin_dir: ../../terraform.d/plugin-cache/linux_amd64
   terraform_source: ccp_src/google/
 
 - &ccp_default_vars
@@ -86,11 +85,7 @@ anchors:
 
 - &destroy_common
   action: destroy
-  plugin_dir: ../../terraform.d/plugin-cache/linux_amd64
   terraform_source: ccp_src/google/
-  vars:
-    aws_instance-node-instance_type: t2.micro #t2.micro is ignored in destroy, but aws_instance-node-instance_type is required.
-    aws_ebs_volume_type: standard
 
 - &ccp_destroy
   put: terraform
@@ -119,9 +114,10 @@ anchors:
         action: destroy
 
 - &ccp_gen_cluster_default_params
-  AWS_ACCESS_KEY_ID: ((tf-machine-access-key-id))
-  AWS_SECRET_ACCESS_KEY: ((tf-machine-secret-access-key))
-  AWS_DEFAULT_REGION: ((aws-region))
+  GOOGLE_CREDENTIALS: ((google-service-account-key/[[ variables_type ]]))
+  GOOGLE_PROJECT_ID: ((google-project-id))
+  GOOGLE_ZONE: ((google-zone))
+  GOOGLE_SERVICE_ACCOUNT: ((google-service-account/[[ variables_type ]]))
   BUCKET_PATH: clusters-google/
   BUCKET_NAME: ((tf-bucket-name))
   CLOUD_PROVIDER: google
@@ -141,7 +137,7 @@ anchors:
           type: registry-image
           tags: [broadcom-internal]
           source:
-            repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp
+            repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
             tag: "latest"
             <<: *brcm_jfrog_svc_account_credentials
         inputs:
@@ -154,9 +150,6 @@ anchors:
           GOOGLE_PROJECT_ID: ((google-project-id))
           GOOGLE_ZONE: ((google-zone))
           GOOGLE_SERVICE_ACCOUNT: ((google-service-account/[[ variables_type ]]))
-          AWS_ACCESS_KEY_ID: ((tf-machine-access-key-id))
-          AWS_SECRET_ACCESS_KEY: ((tf-machine-secret-access-key))
-          AWS_DEFAULT_REGION: ((tf-machine-region))
           BUCKET_PATH: clusters-google/
           BUCKET_NAME: ((tf-bucket-name))
 
@@ -166,7 +159,7 @@ anchors:
     type: registry-image
     tags: [broadcom-internal]
     source:
-      repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp
+      repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
       tag: "latest"
       <<: *brcm_jfrog_svc_account_credentials
   run:
@@ -176,9 +169,6 @@ anchors:
     GOOGLE_PROJECT_ID: ((google-project-id))
     GOOGLE_ZONE: ((google-zone))
     GOOGLE_SERVICE_ACCOUNT: ((google-service-account/[[ variables_type ]]))
-    AWS_ACCESS_KEY_ID: ((tf-machine-access-key-id))
-    AWS_SECRET_ACCESS_KEY: ((tf-machine-secret-access-key))
-    AWS_DEFAULT_REGION: ((tf-machine-region))
     BUCKET_PATH: clusters-google/
     BUCKET_NAME: ((tf-bucket-name))
 
@@ -186,19 +176,18 @@ anchors:
   type: terraform
   source:
     env:
-      AWS_ACCESS_KEY_ID: ((tf-machine-access-key-id))
-      AWS_SECRET_ACCESS_KEY: ((tf-machine-secret-access-key))
       GOOGLE_CREDENTIALS: ((google-service-account-key/[[ variables_type ]]))
     vars:
       project_id: ((google-project-id))
-    storage:
-      access_key_id: ((tf-machine-access-key-id))
-      secret_access_key: ((tf-machine-secret-access-key))
-      region_name: ((aws-region))
+      region: ((google-region))
+      zone: ((google-zone))
+    backend_type: gcs
+    backend_config:
       # This is not parameterized, on purpose. All tfstates will go to this spot,
-      # and different teams will place there clusters' tfstate files under different paths
-      bucket: gpdb5-pipeline-dynamic-terraform
-      bucket_path: clusters-google/
+      # and different teams will place their clusters' tfstate files under different paths
+      bucket: gpdb-pipeline-dynamic-terraform
+      prefix: clusters-google/
+      credentials: ((google-service-account-key/[[ variables_type ]]))
 
 - &set_failed_two_clusters
   in_parallel:
@@ -429,15 +418,15 @@ resource_types:
   tags: [broadcom-internal]
   check_every: 24h
   source:
-    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/terraform-resource
-    tag: 0.11.14
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/terraform-resource"
+    tag: 1.9.4
     <<: *brcm_jfrog_svc_account_credentials
 - name: gcs
   type: registry-image
   tags: [broadcom-internal]
   check_every: 24h
   source:
-    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gcs-resource
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gcs-resource"
     tag: latest
     <<: *brcm_jfrog_svc_account_credentials
 - name: git
@@ -445,7 +434,7 @@ resource_types:
   tags: [broadcom-internal]
   check_every: 24h
   source:
-    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/git-resource
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/git-resource"
     tag: latest
     <<: *brcm_jfrog_svc_account_credentials
 
@@ -465,30 +454,30 @@ resources:
   icon: git
   tags: [broadcom-internal]
   source:
-    branch: ((gp-concourse-cluster-provisioner-git-branch))
+    branch: main
     private_key: ((releng/gp-concourse-cluster-provisioner_rsa_read_deploy_key))
     uri: ((gp-concourse-cluster-provisioner-git-remote))
     version_depth: 10
 
-- name: terraform.d
-  source:
-    access_key_id: ((aws-bucket-access-key-id))
-    bucket: ccp-terraform-provider-plugins
-    region_name: ((aws-region))
-    secret_access_key: ((aws-bucket-secret-access-key))
-    versioned_file: plugin-cache.tgz
-  type: s3
-{% endif %}
-{% if "cli_ccp" in test_sections or "icw" in test_sections %}
 - name: terraform
   <<: *terraform_cluster
+{% endif %}
 
+{% if "cli_ccp" in test_sections or "icw" in test_sections %}
 - name: ccp-image
   type: registry-image
   tags: [broadcom-internal]
   source:
-    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
     tag: 'latest'
+    <<: *brcm_jfrog_svc_account_credentials
+
+- name: alpine-docker
+  type: registry-image
+  tags: [broadcom-internal]
+  source:
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/alpine"
+    tag: latest
     <<: *brcm_jfrog_svc_account_credentials
 {% endif %}
 
@@ -498,14 +487,6 @@ resources:
 
 - name: terraform_2
   <<: *terraform_cluster
-
-- name: alpine-docker
-  type: registry-image
-  tags: [broadcom-internal]
-  source:
-    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/alpine
-    tag: latest
-    <<: *brcm_jfrog_svc_account_credentials
 {% endif %}
 
 {% if "icw" in test_sections %}
@@ -564,9 +545,9 @@ resources:
     tag: latest
     <<: *brcm_jfrog_svc_account_credentials
     {% if compile_platform == "rhel8" or compile_platform == "rhel9" %}
-    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-[[ compile_platform ]]-build
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-[[ compile_platform ]]-build"
     {% else %}
-    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ compile_platform ]]-build
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ compile_platform ]]-build"
     {% endif %}
 {% endif %}
 
@@ -579,11 +560,11 @@ resources:
     tag: latest
     <<: *brcm_jfrog_svc_account_credentials
     {% if os_type == "rhel8" or os_type == "rhel9" %}
-    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-[[ os_type ]]-build
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-[[ os_type ]]-build"
     {% elif os_type == "oel7-uek" or os_type == "oel8-uek" %}
-    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ compile_platform ]]-build
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ compile_platform ]]-build"
     {% else %}
-    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ os_type ]]-build
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ os_type ]]-build"
     {% endif %}
   {%endif%}
 
@@ -594,18 +575,18 @@ resources:
     tag: latest
     <<: *brcm_jfrog_svc_account_credentials
     {% if os_type == "rhel8" or os_type == "rhel9" %}
-    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-[[ os_type ]]-test
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-[[ os_type ]]-test"
     {% elif os_type == "oel7-uek" or os_type == "oel8-uek" %}
-    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ compile_platform ]]-test
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ compile_platform ]]-test"
     {% else %}
-    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ os_type ]]-test
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ os_type ]]-test"
     {% endif %}
 {% if os_type == default_os_type %}
 - name: gpdb6-sles12-build
   type: registry-image
   tags: [broadcom-internal]
   source:
-    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-sles12-build
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-sles12-build"
     tag: latest
     <<: *brcm_jfrog_svc_account_credentials
 {% endif %}
@@ -627,14 +608,11 @@ resources:
 {% if not directed_release %}
 
 - name: bin_gpdb_icw_green
-  type: s3
+  type: gcs
   source:
-    access_key_id: ((aws-bucket-access-key-id))
-    bucket: ((aws-bucket))
-    region_name: ((aws-region))
-    secret_access_key: ((aws-bucket-secret-access-key))
-    versioned_file: bin_gpdb/gpdb_branch_6X_STABLE/icw_green/bin_gpdb.tar.gz
-
+    bucket: ((gcs-bucket-intermediates))
+    json_key: ((concourse-gcs-resources-service-account-key))
+    versioned_file: ((pipeline-name))/icw_green/bin_gpdb.tar.gz
 
 {% if os_type == compile_platform  %}
 - name: bin_gpdb_clients_[[ os_type ]]_rc
@@ -775,25 +753,14 @@ resources:
     json_key: ((concourse-gcs-resources-service-account-key))
     versioned_file: ((pipeline-name))/bin_gpdb_clients_windows/greenplum-clients-x86_64.tar.gz
 
-- name: terraform_windows
-  type: terraform
+- name: clang-toolchain
+  type: registry-image
+  tags: [broadcom-internal]
+  check_every: 24h
   source:
-    env:
-      AWS_ACCESS_KEY_ID: ((tf-machine-access-key-id))
-      AWS_SECRET_ACCESS_KEY: ((tf-machine-secret-access-key))
-      GOOGLE_CREDENTIALS: ((google-service-account-key/[[ variables_type ]]))
-    vars:
-      project: ((google-project-id))
-      region: ((google-region))
-      region_zone: ((google-zone))
-    storage:
-      access_key_id: ((tf-machine-access-key-id))
-      secret_access_key: ((tf-machine-secret-access-key))
-      region_name: ((aws-region))
-      # This is not parameterized, on purpose. All tfstates will go to this spot,
-      # and different teams will place there clusters' tfstate files under different paths
-      bucket: gpdb5-pipeline-dynamic-terraform
-      bucket_path: gp-clients-windows-tests-google/
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/clang-toolchain"
+    tag: v0.3
+    <<: *brcm_jfrog_svc_account_credentials
 {% endif %}
 
 {% if not directed_release %}
@@ -879,7 +846,7 @@ resources:
     regexp: gp-internal-artifacts/postgres-fdw-dependencies/postgresql-(10.4).tar.gz
 {% endif %}
 
-{% if pipeline_target == "prod" and ( os_type == default_os_type and without_asserts == "True" ) %}
+{% if ( pipeline_target == "prod" or pipeline_target == "tpe-prod") and ( os_type == default_os_type and without_asserts == "True" ) %}
 - name: reduced-frequency-trigger
   type: time
   source:
@@ -887,7 +854,7 @@ resources:
     start: ((reduced-frequency-trigger-start-[[ os_type ]]))
     stop: ((reduced-frequency-trigger-stop-[[ os_type ]]))
     days: [ Monday, Tuesday, Wednesday, Thursday, Friday ]
-{% elif pipeline_target == "prod" and os_type != default_os_type %}
+{% elif (pipeline_target == "prod" or pipeline_target == "tpe-prod") and os_type != default_os_type %}
 - name: reduced-frequency-trigger
   type: time
   source:
@@ -934,10 +901,10 @@ jobs:
       tags: [broadcom-internal]
       params:
         skip_download: 'true'
-    {% if pipeline_target == "prod" and os_type == default_os_type and without_asserts == "False" %}
+    {% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") and os_type == default_os_type and without_asserts == "False" %}
       trigger: true
     {% endif %}
-    {% if pipeline_target == "prod" and ( os_type != default_os_type or without_asserts == "True" ) %}
+    {% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") and ( os_type != default_os_type or without_asserts == "True" ) %}
     - get: reduced-frequency-trigger
       trigger: true
     {% endif %}
@@ -949,7 +916,10 @@ jobs:
       tags: [broadcom-internal]
       trigger: true
       passed: [gate_compile_start]
+    - get: clang-toolchain
+      tags: [broadcom-internal]
     - task: check_format
+      image: clang-toolchain
       timeout: 24h
       file: gpdb_src/concourse/tasks/check_format.yml
 {% endif %}
@@ -1144,17 +1114,12 @@ jobs:
         passed: [compile_gpdb_clients_windows]
       - get: bin_gpdb
         resource: bin_gpdb_centos7_rc
-      - get: terraform.d
-        attempts: 10
-        params:
-          unpack: true
-  - put: terraform_windows
+  - put: terraform
     timeout: 24h
     params:
       action: create
       delete_on_failure: true
       generate_random_name: true
-      plugin_dir: ../../terraform.d/plugin-cache/linux_amd64
       terraform_source: ccp_src/gpdb_windows_client_test/
   - task: run_tests
     timeout: 24h
@@ -1164,16 +1129,12 @@ jobs:
       REMOTE_USER: ((remote_win_user_test))
       REMOTE_KEY: ((remote_win_key_test))
   ensure:
-    put: terraform_windows
+    put: terraform
     timeout: 24h
     params:
       action: destroy
-      plugin_dir: ../../terraform.d/plugin-cache/linux_amd64
-      env_name_file: terraform_windows/name
+      env_name_file: terraform/name
       terraform_source: ccp_src/gpdb_windows_client_test/
-      vars:
-        aws_instance-node-instance_type: t2.micro #t2.micro is ignored in destroy, but aws_instance-node-instance_type is required.
-        aws_ebs_volume_type: standard
     get_params:
       action: destroy
 {% endif %}
@@ -1609,33 +1570,25 @@ jobs:
       params: { depth: 10 }
     - get: ccp-image
       tags: [broadcom-internal]
-    - get: terraform.d
-      attempts: 10
-      params:
-        unpack: true
   - put: terraform
     timeout: 24h
     params:
       action: create
       delete_on_failure: true
       generate_random_name: true
-      plugin_dir: ../../terraform.d/plugin-cache/linux_amd64
       terraform_source: ccp_src/google/
       vars:
         PLATFORM: [[ os_type ]]-fips
         instance_type: n1-standard-2
   - task: gen_cluster
+    image: ccp-image
     timeout: 24h
     file: ccp_src/ci/tasks/gen_cluster.yml
     params:
-      AWS_ACCESS_KEY_ID: ((tf-machine-access-key-id))
-      AWS_SECRET_ACCESS_KEY: ((tf-machine-secret-access-key))
-      AWS_DEFAULT_REGION: ((aws-region))
-      BUCKET_PATH: clusters-google/
-      BUCKET_NAME: ((tf-bucket-name))
-      CLOUD_PROVIDER: google
+      <<: *ccp_gen_cluster_default_params
       PLATFORM: [[ os_type ]]-fips
   - task: gpinitsystem
+    image: ccp-image
     timeout: 24h
     file: ccp_src/ci/tasks/gpinitsystem.yml
     params:
@@ -1648,7 +1601,7 @@ jobs:
         type: registry-image
         tags: [broadcom-internal]
         source:
-          repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp
+          repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
           tag: "latest"
           <<: *brcm_jfrog_svc_account_credentials
       inputs:
@@ -1721,10 +1674,6 @@ jobs:
             tags: [broadcom-internal]
           - get: icw_planner_[[ os_type ]]_dump
             passed: [icw_planner_[[ os_type ]]]
-          - get: terraform.d
-            attempts: 10
-            params:
-              unpack: true
     - put: terraform
       timeout: 24h
       params:
@@ -1735,6 +1684,7 @@ jobs:
           number_of_nodes: 5
     - task: gen_cluster
       file: ccp_src/ci/tasks/gen_cluster.yml
+      image: ccp-image
       params:
         <<: *ccp_gen_cluster_default_params
     - task: pre_run_test_setup
@@ -1772,10 +1722,10 @@ jobs:
           - get: ccp_src
             tags: [broadcom-internal]
             params: { depth: 10 }
-          - get: terraform.d
-            attempts: 10
-            params:
-              unpack: true
+          - get: ccp-image
+            tags: [broadcom-internal]
+          - get: alpine-docker
+            tags: [broadcom-internal]
     - put: terraform
       timeout: 24h
       params:
@@ -1785,6 +1735,7 @@ jobs:
           instance_type: n1-highmem-4
           number_of_nodes: 2
     - task: gen_cluster
+      image: ccp-image
       timeout: 24h
       file: ccp_src/ci/tasks/gen_cluster.yml
       params:
@@ -1792,11 +1743,13 @@ jobs:
       input_mapping:
         gpdb_binary: bin_gpdb
     - task: set_gpinitsystem_config
+      image: alpine-docker
       timeout: 24h
       file: gpdb_src/concourse/tasks/set_gpinitsystem_config.yml
       params:
         GPINITSYSTEM_CONFIG: gpdb_src/concourse/scripts/configurations/pg_upgrade_gpinitsystem_config
     - task: gpinitsystem
+      image: ccp-image
       timeout: 24h
       file: ccp_src/ci/tasks/gpinitsystem.yml
       params:
@@ -1804,6 +1757,7 @@ jobs:
     - task: test_upgrade
       timeout: 24h
       file: gpdb_src/concourse/tasks/test_upgrade.yml
+      image: ccp-image
       input_mapping:
         sqldump: icw_planner_[[ os_type ]]_dump
       params:
@@ -1937,10 +1891,6 @@ jobs:
             params: { depth: 10 }
           - get: ccp-image
             tags: [broadcom-internal]
-          - get: terraform.d
-            attempts: 10
-            params:
-              unpack: true
           - put: terraform
             timeout: 24h
             params:
@@ -1950,6 +1900,7 @@ jobs:
                 instance_type: n1-standard-2
                 [[ test.additional_ccp_vars ]]
           - task: gen_cluster
+            image: ccp-image
             timeout: 24h
             file: ccp_src/ci/tasks/gen_cluster.yml
             params:
@@ -1976,6 +1927,7 @@ jobs:
                     head -n -2 cluster_env_files/hostfile_init_orig > cluster_env_files/hostfile_init
           {% endif %}
           - task: gpinitsystem
+            image: ccp-image
             timeout: 24h
             file: ccp_src/ci/tasks/gpinitsystem.yml
             params:
@@ -2033,10 +1985,6 @@ jobs:
             params: { depth: 10 }
           - get: ccp-image
             tags: [broadcom-internal]
-          - get: terraform.d
-            attempts: 10
-            params:
-              unpack: true
           - put: terraform
             timeout: 24h
             params:
@@ -2046,12 +1994,14 @@ jobs:
                 instance_type: n1-standard-2
                 number_of_nodes: 4
           - task: gen_cluster
+            image: ccp-image
             timeout: 24h
             file: ccp_src/ci/tasks/gen_cluster.yml
             params:
               <<: *ccp_gen_cluster_default_params
           {% for test in CLI_TESTS_GROUP1 %}
           - task: gpinitsystem
+            image: ccp-image
             timeout: 24h
             file: ccp_src/ci/tasks/gpinitsystem.yml
             params:
@@ -2109,10 +2059,6 @@ jobs:
             params: { depth: 10 }
           - get: ccp-image
             tags: [broadcom-internal]
-          - get: terraform.d
-            attempts: 10
-            params:
-              unpack: true
     - put: terraform
       timeout: 24h
       params:
@@ -2123,6 +2069,7 @@ jobs:
           number_of_nodes: 5
     - task: gen_cluster
       file: ccp_src/ci/tasks/gen_cluster.yml
+      image: ccp-image
       params:
         <<: *ccp_gen_cluster_default_params
     - task: pre_run_test_setup
@@ -2164,10 +2111,6 @@ jobs:
             params: { depth: 10 }
           - get: ccp-image
             tags: [broadcom-internal]
-          - get: terraform.d
-            attempts: 10
-            params:
-              unpack: true
           - put: terraform
             timeout: 24h
             params:
@@ -2177,12 +2120,14 @@ jobs:
                 instance_type: n1-standard-2
                 number_of_nodes: 2
           - task: gen_cluster
+            image: ccp-image
             timeout: 24h
             file: ccp_src/ci/tasks/gen_cluster.yml
             params:
               <<: *ccp_gen_cluster_default_params
           {% for test in CLI_TESTS_GROUP2 %}
           - task: gpinitsystem
+            image: ccp-image
             timeout: 24h
             file: ccp_src/ci/tasks/gpinitsystem.yml
             params:
@@ -2242,10 +2187,6 @@ jobs:
         tags: [broadcom-internal]
       - get: alpine-docker
         tags: [broadcom-internal]
-      - get: terraform.d
-        attempts: 10
-        params:
-          unpack: true
     - task: generate-ssh-keys
       timeout: 24h
       image: alpine-docker
@@ -2275,6 +2216,7 @@ jobs:
               cluster_suffix: '-1'
               custom_ssh_key: "/tmp/build/put/ssh-extra-key/key"
         - task: gen_cluster_1
+          image: ccp-image
           timeout: 24h
           file: ccp_src/ci/tasks/gen_cluster.yml
           params:
@@ -2295,6 +2237,7 @@ jobs:
               cluster_suffix: '-2'
               custom_ssh_key: "/tmp/build/put/ssh-extra-key/key"
         - task: gen_cluster_2
+          image: ccp-image
           timeout: 24h
           file: ccp_src/ci/tasks/gen_cluster.yml
           params:
@@ -2324,7 +2267,7 @@ jobs:
                   ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/config && chmod 0600 ~/.ssh/config" < cluster_2/.ssh/config
                   ssh $opts [[ os_username ]]@"$ip" -- "sudo bash -c 'cat - >> /etc/hosts'" < cluster_2/etc_hostfile
                   ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/known_hosts" < cluster_2/.ssh/known_hosts
-              done < cluster_1/etc_hostfile
+              done < cluster_1/ssh_config_hostfile
 
               opts="-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -i cluster_2/private_key.pem"
               while read -r ip host extra; do
@@ -2332,7 +2275,7 @@ jobs:
                   ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/config && chmod 0600 ~/.ssh/config" < cluster_1/.ssh/config
                   ssh $opts [[ os_username ]]@"$ip" -- "sudo bash -c 'cat - >> /etc/hosts'" < cluster_1/etc_hostfile
                   ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/known_hosts" < cluster_1/.ssh/known_hosts
-              done < cluster_2/etc_hostfile
+              done < cluster_2/ssh_config_hostfile
     - task: combine_cluster_config_files
       timeout: 24h
       image: alpine-docker
@@ -2359,6 +2302,7 @@ jobs:
               cat cluster_2/.ssh/config >> cluster_env_files/.ssh/config
               sed -i '/^Host cdw-1/ s/$/ cdw/' cluster_env_files/.ssh/config
     - task: gpinitsystem
+      image: ccp-image
       timeout: 24h
       file: ccp_src/ci/tasks/gpinitsystem.yml
       params:
@@ -2420,10 +2364,6 @@ jobs:
             passed: [gate_cli_ccp_start]
             resource: binary_swap_gpdb_[[ os_type ]]
           {% endif %}
-          - get: terraform.d
-            attempts: 10
-            params:
-              unpack: true
     - put: terraform
       timeout: 24h
       params:
@@ -2432,11 +2372,13 @@ jobs:
           <<: *ccp_default_vars
           instance_type: n1-standard-2
     - task: gen_cluster
+      image: ccp-image
       timeout: 24h
       file: ccp_src/ci/tasks/gen_cluster.yml
       params:
         <<: *ccp_gen_cluster_default_params
     - task: gpinitsystem
+      image: ccp-image
       timeout: 24h
       file: ccp_src/ci/tasks/gpinitsystem.yml
       params:
@@ -2977,10 +2919,12 @@ jobs:
       - task: verify_gpdb_versions
         timeout: 24h
         file: gpdb_src/concourse/tasks/verify_gpdb_versions.yml
+        image: gpdb6-[[ os_type ]]-build
 {% endif %}
       - task: tar_git_repo
         timeout: 24h
         file: gpdb_src/concourse/tasks/tar_git_repo.yml
+        image: gpdb6-[[ os_type ]]-build
         params:
 {% if directed_release %}
           SERVER_SRC_RC_PREFIX: ((gpdb-git-branch))-
