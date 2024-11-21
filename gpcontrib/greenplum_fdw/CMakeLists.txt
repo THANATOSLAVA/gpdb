@@ -14,6 +14,17 @@ set_target_properties(greenplum_fdw
     C_STANDARD 99
     LINKER_LANGUAGE "C"
     )
+
+# avoid to link with backend libpq, and static link wich frontend libpq
+# target_link_options(-Wl,--exclude-libs=libpq.a) will prevent the compiler to link with backend libpq
+# target_link_libraries(${PG_LIB_DIR}/libpq.a) will tell the compiler link with frontend libpq,
+# and the file name ends with .a, cmake will use static link
+target_link_options(greenplum_fdw BEFORE
+    PRIVATE
+    -Wl,--exclude-libs=libpq.a
+)
+target_link_libraries(greenplum_fdw PRIVATE ${PG_LIB_DIR}/libpq.a)
+
 target_include_directories(greenplum_fdw PRIVATE ${PG_INCLUDE_DIR})
 target_include_directories(greenplum_fdw PRIVATE ${dep_INCLUDE_DIR})
 

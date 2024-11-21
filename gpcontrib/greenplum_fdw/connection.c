@@ -386,6 +386,11 @@ connect_pg_server(ForeignServer *server, UserMapping *user, bool is_gp_retrieve)
 		/* verify connection parameters and make connection */
 		check_conn_params(keywords, values);
 
+		/* ensure we are using frontend libpq */
+#ifndef LIBPQ_FE_H
+#error "fdw should link with frontend libpq"
+#endif /* LIBPQ_FE_H */
+
 		conn = PQconnectdbParams(keywords, values, false);
 		if (!conn || PQstatus(conn) != CONNECTION_OK)
 		{

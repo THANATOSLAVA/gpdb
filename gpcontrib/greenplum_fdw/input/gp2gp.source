@@ -22,6 +22,7 @@ DO $d$
     BEGIN
         EXECUTE $$CREATE SERVER loopback FOREIGN DATA WRAPPER greenplum_fdw
             OPTIONS (dbname '$$||current_database()||$$',
+                     host '127.0.0.1',
                      port '$$||current_setting('port')||$$',
                      mpp_execute 'all segments'
             )$$;
@@ -471,3 +472,31 @@ SELECT
  WHERE pg_catalog.family(inet(ipaddr)) = 4 or pg_catalog.family(inet(ipaddr)) = 6) as all_ipaddr_are_valid;
 ABORT;
 DROP TABLE l_tbl_validate_ipaddr;
+
+-- ===================================================================
+-- test greenplum_fdw libPQ connection is remote
+-- ===================================================================
+CREATE ROLE fdw_user with login password 'changeme';
+
+CREATE SERVER mdw_localqd FOREIGN DATA WRAPPER greenplum_fdw OPTIONS
+   (host '127.0.0.1', port '15432', dbname 'postgres', mpp_execute 'all segments', num_segments '3');
+CREATE USER MAPPING FOR fdw_user SERVER mdw_localqd OPTIONS (user 'fdw_user', password 'changeme');
+CREATE FOREIGN TABLE gp_id_fdw(gpname name, numsegments smallint, dbid smallint, content smallint)
+    SERVER mdw_localqd OPTIONS (schema_name 'pg_catalog', table_name 'gp_id');
+GRANT ALL on table gp_id_fdw to fdw_user;
+
+\! psql -d postgres -c "create extension gp_parallel_retrieve_cursor"
+\! psql -d postgres -c "grant all on table gp_endpoints to fdw_user"
+\! cp $(psql -d postgres -t -c "show data_directory")/pg_hba.conf /tmp/pg_hba_test_fdw.bak
+\! cp /tmp/pg_hba_test_fdw.bak /tmp/pg_hba_test_fdw
+\! echo "local regression fdw_user md5" >> /tmp/pg_hba_test_fdw
+\! echo "host postgres fdw_user 127.0.0.1/32 md5" >> /tmp/pg_hba_test_fdw
+\!cp /tmp/pg_hba_test_fdw $(psql -d postgres -t -c "show data_directory")/pg_hba.conf
+
+select pg_reload_conf();
+set role to fdw_user;
+select count(1) from gp_id_fdw;
+reset role;
+\! psql -d postgres -c "drop extension gp_parallel_retrieve_cursor"
+\!cp /tmp/pg_hba_test_fdw.bak $(psql -d postgres -t -c "show data_directory")/pg_hba.conf
+select pg_reload_conf();
