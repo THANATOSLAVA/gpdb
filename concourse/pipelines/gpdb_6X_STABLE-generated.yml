@@ -2694,6 +2694,13 @@ jobs:
           params:
             BEHAVE_FLAGS: --tags=gp_bash_functions.sh --tags=~concourse_cluster,demo_cluster
             
+      - do:
+        - task: gpssh_demo_cluster_tests
+          file: gpdb_src/concourse/tasks/behave_gpdb.yml
+          image: gpdb6-rocky8-test
+          params:
+            BEHAVE_FLAGS: --tags=gpssh --tags=~concourse_cluster,demo_cluster
+            
 
 - name: gpexpand_demo_rocky8
   build_logs_to_retain: 50

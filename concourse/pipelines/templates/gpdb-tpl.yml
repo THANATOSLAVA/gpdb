@@ -57,6 +57,8 @@
                         'use_concourse_cluster': false },
                       { 'name': 'gp_bash_functions.sh',
                         'use_concourse_cluster': false },
+                      { 'name': 'gpssh',
+                        'use_concourse_cluster': false },
                     ] %}
 
 
