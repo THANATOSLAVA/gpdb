@@ -1,6 +1,6 @@
 open_source_licenses.txt
 
-VMware Greenplum Streaming Server 1.10.0 GA
+VMware Greenplum Streaming Server 2.0.0 GA
 ======================================================================
 
 The following copyright statements and licenses apply to various open
