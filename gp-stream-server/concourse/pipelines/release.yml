@@ -31,6 +31,7 @@ groups:
   - abi_test_gpdb7_rocky9
   - abi_test_gpdb7_oel9
   - push_to_release_pkg
+  - push_to_gpdb_client_release
   - push_to_gpdb_release
   resources:
   - gpss_src
@@ -44,19 +45,19 @@ groups:
   - oel8
   - rocky9
   - oel9
+  - gpss-centos7
   - gpss-ubuntu18
+  - gpss-gpdb7-rhel8
+  - gpss-gpdb7-oel9
+  - gpss-oel9
   - gpss-rocky8
   - gpss-oel8
-  - gpss-centos6
-  - gpss-centos7
-  - gpss-rocky9
-  - gpss-oel9
-  - gpss-gpdb7-rhel8
   - gpss-gpdb7-rhel9
-  - gpss-gpdb7-rocky9
-  - gpss-gpdb7-oel9
+  - gpss-centos6
   - gpss-rhel8
   - gpss-rhel9
+  - gpss-rocky9
+  - gpss-gpdb7-rocky9
   - bin_gpdb6_centos6
   - bin_gpdb6_centos7
   - bin_gpdb6_ubuntu18
@@ -71,19 +72,59 @@ groups:
   - bin_gpdb7_rocky9
   - bin_gpdb7_oel9
   - gppkg_v2_bin
-  - component_gpss_gpdb6_centos6
-  - component_gpss_gpdb6_centos7
-  - component_gpss_gpdb6_rhel8
-  - component_gpss_gpdb6_rhel9
-  - component_gpss_gpdb6_oel9
-  - component_gpss_gpdb6_rocky9
-  - component_gpss_gpdb6_ubuntu18
-  - component_gpss_gpdb7_rhel8
-  - component_gpss_gpdb7_rhel9
-  - component_gpss_gpdb7_rocky8
-  - component_gpss_gpdb7_oel8
-  - component_gpss_gpdb7_rocky9
-  - component_gpss_gpdb7_oel9
+  - component_client_gpss_gpdb6_centos6
+  - component_tar_gpss_gpdb6_centos6
+  - component_rpm_gpss_gpdb6_centos6
+  - component_pkg_gpss_gpdb6_centos6
+  - component_client_gpss_gpdb6_centos7
+  - component_tar_gpss_gpdb6_centos7
+  - component_rpm_gpss_gpdb6_centos7
+  - component_pkg_gpss_gpdb6_centos7
+  - component_client_gpss_gpdb6_rhel8
+  - component_tar_gpss_gpdb6_rhel8
+  - component_rpm_gpss_gpdb6_rhel8
+  - component_pkg_gpss_gpdb6_rhel8
+  - component_client_gpss_gpdb6_rhel9
+  - component_tar_gpss_gpdb6_rhel9
+  - component_rpm_gpss_gpdb6_rhel9
+  - component_pkg_gpss_gpdb6_rhel9
+  - component_client_gpss_gpdb6_oel9
+  - component_tar_gpss_gpdb6_oel9
+  - component_rpm_gpss_gpdb6_oel9
+  - component_pkg_gpss_gpdb6_oel9
+  - component_client_gpss_gpdb6_rocky9
+  - component_tar_gpss_gpdb6_rocky9
+  - component_rpm_gpss_gpdb6_rocky9
+  - component_pkg_gpss_gpdb6_rocky9
+  - component_client_gpss_gpdb6_ubuntu18
+  - component_tar_gpss_gpdb6_ubuntu18
+  - component_rpm_gpss_gpdb6_ubuntu18
+  - component_pkg_gpss_gpdb6_ubuntu18
+  - component_client_gpss_gpdb7_rhel8
+  - component_tar_gpss_gpdb7_rhel8
+  - component_rpm_gpss_gpdb7_rhel8
+  - component_pkg_gpss_gpdb7_rhel8
+  - component_client_gpss_gpdb7_rhel9
+  - component_tar_gpss_gpdb7_rhel9
+  - component_rpm_gpss_gpdb7_rhel9
+  - component_pkg_gpss_gpdb7_rhel9
+  - component_client_gpss_gpdb7_rocky8
+  - component_tar_gpss_gpdb7_rocky8
+  - component_rpm_gpss_gpdb7_rocky8
+  - component_pkg_gpss_gpdb7_rocky8
+  - component_client_gpss_gpdb7_oel8
+  - component_tar_gpss_gpdb7_oel8
+  - component_rpm_gpss_gpdb7_oel8
+  - component_pkg_gpss_gpdb7_oel8
+  - component_client_gpss_gpdb7_rocky9
+  - component_tar_gpss_gpdb7_rocky9
+  - component_rpm_gpss_gpdb7_rocky9
+  - component_pkg_gpss_gpdb7_rocky9
+  - component_client_gpss_gpdb7_oel9
+  - component_tar_gpss_gpdb7_oel9
+  - component_rpm_gpss_gpdb7_oel9
+  - component_pkg_gpss_gpdb7_oel9
+  - component_license
   - test_utilities_gpdb6_centos6
   - test_utilities_gpdb6_centos7
   - test_utilities_gpdb6_ubuntu18
@@ -309,11 +350,39 @@ resources:
     repository: gcr.io/data-gpdb-dev2/gpss-oel9-abi
     tag: latest
     username: _json_key
+- name: gpss-centos7
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-centos7
+    tag: latest
+    username: _json_key
 - name: gpss-ubuntu18
   type: registry-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-ubuntu18
+    tag: latest
+    username: _json_key
+- name: gpss-gpdb7-rhel8
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rhel8
+    tag: latest
+    username: _json_key
+- name: gpss-gpdb7-oel9
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-oel9
+    tag: latest
+    username: _json_key
+- name: gpss-oel9
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-oel9
     tag: latest
     username: _json_key
 - name: gpss-rocky8
@@ -330,41 +399,6 @@ resources:
     repository: gcr.io/data-gpdb-dev2/gpss-oel8
     tag: latest
     username: _json_key
-- name: gpss-centos6
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-centos6
-    tag: latest
-    username: _json_key
-- name: gpss-centos7
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-centos7
-    tag: latest
-    username: _json_key
-- name: gpss-rocky9
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-rocky9
-    tag: latest
-    username: _json_key
-- name: gpss-oel9
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-oel9
-    tag: latest
-    username: _json_key
-- name: gpss-gpdb7-rhel8
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rhel8
-    tag: latest
-    username: _json_key
 - name: gpss-gpdb7-rhel9
   type: registry-image
   source:
@@ -372,18 +406,11 @@ resources:
     repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rhel9
     tag: latest
     username: _json_key
-- name: gpss-gpdb7-rocky9
+- name: gpss-centos6
   type: registry-image
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rocky9
-    tag: latest
-    username: _json_key
-- name: gpss-gpdb7-oel9
-  type: registry-image
-  source:
-    password: ((dataflow/dataflow-gcs-account-key-dev2))
-    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-oel9
+    repository: gcr.io/data-gpdb-dev2/gpss-centos6
     tag: latest
     username: _json_key
 - name: gpss-rhel8
@@ -398,6 +425,20 @@ resources:
   source:
     password: ((dataflow/dataflow-gcs-account-key-dev2))
     repository: gcr.io/data-gpdb-dev2/gpss-rhel9
+    tag: latest
+    username: _json_key
+- name: gpss-rocky9
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-rocky9
+    tag: latest
+    username: _json_key
+- name: gpss-gpdb7-rocky9
+  type: registry-image
+  source:
+    password: ((dataflow/dataflow-gcs-account-key-dev2))
+    repository: gcr.io/data-gpdb-dev2/gpss-gpdb7-rocky9
     tag: latest
     username: _json_key
 - name: bin_gpdb6_centos6
@@ -484,84 +525,324 @@ resources:
     bucket: pivotal-gpdb-concourse-resources-prod
     json_key: ((concourse-gcs-resources-service-account-key))
     regexp: gppkg/released/gpdb7/gppkg-(.*).tar.gz
-- name: component_gpss_gpdb6_centos6
+- name: component_client_gpss_gpdb6_centos6
   type: gcs
   source:
     bucket: ((dataflow/gpdb6-gpss-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: clients/published/gpdb6/gpss-(.*)-rhel6_x86_64.tar.gz
-- name: component_gpss_gpdb6_centos7
+- name: component_tar_gpss_gpdb6_centos6
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-rhel6-x86_64.tar.gz
+- name: component_rpm_gpss_gpdb6_centos6
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-rhel6-x86_64.rpm
+- name: component_pkg_gpss_gpdb6_centos6
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-rhel6-x86_64.gppkg
+- name: component_client_gpss_gpdb6_centos7
   type: gcs
   source:
     bucket: ((dataflow/gpdb6-gpss-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: clients/published/gpdb6/gpss-(.*)-rhel7_x86_64.tar.gz
-- name: component_gpss_gpdb6_rhel8
+- name: component_tar_gpss_gpdb6_centos7
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-rhel7-x86_64.tar.gz
+- name: component_rpm_gpss_gpdb6_centos7
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-rhel7-x86_64.rpm
+- name: component_pkg_gpss_gpdb6_centos7
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-rhel7-x86_64.gppkg
+- name: component_client_gpss_gpdb6_rhel8
   type: gcs
   source:
     bucket: ((dataflow/gpdb6-gpss-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: clients/published/gpdb6/gpss-(.*)-rhel8_x86_64.tar.gz
-- name: component_gpss_gpdb6_rhel9
+- name: component_tar_gpss_gpdb6_rhel8
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-rhel8-x86_64.tar.gz
+- name: component_rpm_gpss_gpdb6_rhel8
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-rhel8-x86_64.rpm
+- name: component_pkg_gpss_gpdb6_rhel8
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-rhel8-x86_64.gppkg
+- name: component_client_gpss_gpdb6_rhel9
   type: gcs
   source:
     bucket: ((dataflow/gpdb6-gpss-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: clients/published/gpdb6/gpss-(.*)-rhel9_x86_64.tar.gz
-- name: component_gpss_gpdb6_oel9
+- name: component_tar_gpss_gpdb6_rhel9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-rhel9-x86_64.tar.gz
+- name: component_rpm_gpss_gpdb6_rhel9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-rhel9-x86_64.rpm
+- name: component_pkg_gpss_gpdb6_rhel9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-rhel9-x86_64.gppkg
+- name: component_client_gpss_gpdb6_oel9
   type: gcs
   source:
     bucket: ((dataflow/gpdb6-gpss-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: clients/published/gpdb6/gpss-(.*)-oel9_x86_64.tar.gz
-- name: component_gpss_gpdb6_rocky9
+- name: component_tar_gpss_gpdb6_oel9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-oel9-x86_64.tar.gz
+- name: component_rpm_gpss_gpdb6_oel9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-oel9-x86_64.rpm
+- name: component_pkg_gpss_gpdb6_oel9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-oel9-x86_64.gppkg
+- name: component_client_gpss_gpdb6_rocky9
   type: gcs
   source:
     bucket: ((dataflow/gpdb6-gpss-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: clients/published/gpdb6/gpss-(.*)-rocky9_x86_64.tar.gz
-- name: component_gpss_gpdb6_ubuntu18
+- name: component_tar_gpss_gpdb6_rocky9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-rocky9-x86_64.tar.gz
+- name: component_rpm_gpss_gpdb6_rocky9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-rocky9-x86_64.rpm
+- name: component_pkg_gpss_gpdb6_rocky9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-rocky9-x86_64.gppkg
+- name: component_client_gpss_gpdb6_ubuntu18
   type: gcs
   source:
     bucket: ((dataflow/gpdb6-gpss-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: clients/published/gpdb6/gpss-(.*)-ubuntu18.04_x86_64.tar.gz
-- name: component_gpss_gpdb7_rhel8
+- name: component_tar_gpss_gpdb6_ubuntu18
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-ubuntu18.04-x86_64.tar.gz
+- name: component_rpm_gpss_gpdb6_ubuntu18
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-ubuntu18.04-x86_64.deb
+- name: component_pkg_gpss_gpdb6_ubuntu18
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb6-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb6/gpss-(.*)-ubuntu18.04-x86_64.gppkg
+- name: component_client_gpss_gpdb7_rhel8
   type: gcs
   source:
     bucket: ((dataflow/gpdb7-gpss-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: clients/published/gpdb7/gpss-(.*)-rhel8_x86_64.tar.gz
-- name: component_gpss_gpdb7_rhel9
+- name: component_tar_gpss_gpdb7_rhel8
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-rhel8-x86_64.tar.gz
+- name: component_rpm_gpss_gpdb7_rhel8
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-rhel8-x86_64.rpm
+- name: component_pkg_gpss_gpdb7_rhel8
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-rhel8-x86_64.gppkg
+- name: component_client_gpss_gpdb7_rhel9
   type: gcs
   source:
     bucket: ((dataflow/gpdb7-gpss-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: clients/published/gpdb7/gpss-(.*)-rhel9_x86_64.tar.gz
-- name: component_gpss_gpdb7_rocky8
+- name: component_tar_gpss_gpdb7_rhel9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-rhel9-x86_64.tar.gz
+- name: component_rpm_gpss_gpdb7_rhel9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-rhel9-x86_64.rpm
+- name: component_pkg_gpss_gpdb7_rhel9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-rhel9-x86_64.gppkg
+- name: component_client_gpss_gpdb7_rocky8
   type: gcs
   source:
     bucket: ((dataflow/gpdb7-gpss-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: clients/published/gpdb7/gpss-(.*)-rocky8_x86_64.tar.gz
-- name: component_gpss_gpdb7_oel8
+- name: component_tar_gpss_gpdb7_rocky8
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-rocky8-x86_64.tar.gz
+- name: component_rpm_gpss_gpdb7_rocky8
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-rocky8-x86_64.rpm
+- name: component_pkg_gpss_gpdb7_rocky8
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-rocky8-x86_64.gppkg
+- name: component_client_gpss_gpdb7_oel8
   type: gcs
   source:
     bucket: ((dataflow/gpdb7-gpss-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: clients/published/gpdb7/gpss-(.*)-oel8_x86_64.tar.gz
-- name: component_gpss_gpdb7_rocky9
+- name: component_tar_gpss_gpdb7_oel8
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-oel8-x86_64.tar.gz
+- name: component_rpm_gpss_gpdb7_oel8
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-oel8-x86_64.rpm
+- name: component_pkg_gpss_gpdb7_oel8
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-oel8-x86_64.gppkg
+- name: component_client_gpss_gpdb7_rocky9
   type: gcs
   source:
     bucket: ((dataflow/gpdb7-gpss-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: clients/published/gpdb7/gpss-(.*)-rocky9_x86_64.tar.gz
-- name: component_gpss_gpdb7_oel9
+- name: component_tar_gpss_gpdb7_rocky9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-rocky9-x86_64.tar.gz
+- name: component_rpm_gpss_gpdb7_rocky9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-rocky9-x86_64.rpm
+- name: component_pkg_gpss_gpdb7_rocky9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-rocky9-x86_64.gppkg
+- name: component_client_gpss_gpdb7_oel9
   type: gcs
   source:
     bucket: ((dataflow/gpdb7-gpss-bucket-name))
     json_key: ((dataflow/concourse-gcs-resources-service-account-key))
     regexp: clients/published/gpdb7/gpss-(.*)-oel9_x86_64.tar.gz
+- name: component_tar_gpss_gpdb7_oel9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-oel9-x86_64.tar.gz
+- name: component_rpm_gpss_gpdb7_oel9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-oel9-x86_64.rpm
+- name: component_pkg_gpss_gpdb7_oel9
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/gpss-(.*)-oel9-x86_64.gppkg
+- name: component_license
+  type: gcs
+  source:
+    bucket: ((dataflow/gpdb7-gpss-bucket-name))
+    json_key: ((dataflow/concourse-gcs-resources-service-account-key))
+    regexp: gpss/published/gpdb7/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_(.*)_GA.txt
 - name: test_utilities_gpdb6_centos6
   type: gcs
   source:
@@ -2573,6 +2854,119 @@ jobs:
   - put: release_pkg
     params:
       file: gpss_release_tarball/*.tar.gz
+  - put: component_license
+    params:
+      file: gpss_release/*.txt
+- name: push_to_gpdb_client_release
+  plan:
+  - in_parallel:
+      steps:
+      - get: release_pkg_gpdb6_centos6
+        passed:
+        - push_to_release_pkg
+        params:
+          unpack: true
+      - get: release_pkg_gpdb6_centos7
+        passed:
+        - push_to_release_pkg
+        params:
+          unpack: true
+      - get: release_pkg_gpdb6_rhel8
+        passed:
+        - push_to_release_pkg
+        params:
+          unpack: true
+      - get: release_pkg_gpdb6_rhel9
+        passed:
+        - push_to_release_pkg
+        params:
+          unpack: true
+      - get: release_pkg_gpdb6_rocky9
+        passed:
+        - push_to_release_pkg
+        params:
+          unpack: true
+      - get: release_pkg_gpdb6_oel9
+        passed:
+        - push_to_release_pkg
+        params:
+          unpack: true
+      - get: release_pkg_gpdb6_ubuntu18
+        passed:
+        - push_to_release_pkg
+        params:
+          unpack: true
+      - get: release_pkg_gpdb7_rhel8
+        passed:
+        - push_to_release_pkg
+        params:
+          unpack: true
+      - get: release_pkg_gpdb7_rhel9
+        passed:
+        - push_to_release_pkg
+        params:
+          unpack: true
+      - get: release_pkg_gpdb7_rocky8
+        passed:
+        - push_to_release_pkg
+        params:
+          unpack: true
+      - get: release_pkg_gpdb7_oel8
+        passed:
+        - push_to_release_pkg
+        params:
+          unpack: true
+      - get: release_pkg_gpdb7_rocky9
+        passed:
+        - push_to_release_pkg
+        params:
+          unpack: true
+      - get: release_pkg_gpdb7_oel9
+        passed:
+        - push_to_release_pkg
+        params:
+          unpack: true
+  - in_parallel:
+      steps:
+      - put: component_client_gpss_gpdb6_centos6
+        params:
+          file: release_pkg_gpdb6_centos6/RHEL6/gpdb6/*.tar.gz
+      - put: component_client_gpss_gpdb6_centos7
+        params:
+          file: release_pkg_gpdb6_centos7/RHEL7/gpdb6/*.tar.gz
+      - put: component_client_gpss_gpdb6_rhel8
+        params:
+          file: release_pkg_gpdb6_rhel8/RHEL8/gpdb6/*.tar.gz
+      - put: component_client_gpss_gpdb6_rhel9
+        params:
+          file: release_pkg_gpdb6_rhel9/RHEL9/gpdb6/*.tar.gz
+      - put: component_client_gpss_gpdb6_ubuntu18
+        params:
+          file: release_pkg_gpdb6_ubuntu18/UBUNTU1804/gpdb6/*.tar.gz
+      - put: component_client_gpss_gpdb6_rocky9
+        params:
+          file: release_pkg_gpdb6_rocky9/ROCKY9/gpdb6/*.tar.gz
+      - put: component_client_gpss_gpdb6_oel9
+        params:
+          file: release_pkg_gpdb6_oel9/OEL9/gpdb6/*.tar.gz
+      - put: component_client_gpss_gpdb7_rhel8
+        params:
+          file: release_pkg_gpdb7_rhel8/RHEL8/gpdb7/*.tar.gz
+      - put: component_client_gpss_gpdb7_rhel9
+        params:
+          file: release_pkg_gpdb7_rhel9/RHEL9/gpdb7/*.tar.gz
+      - put: component_client_gpss_gpdb7_rocky8
+        params:
+          file: release_pkg_gpdb7_rocky8/ROCKY8/gpdb7/*.tar.gz
+      - put: component_client_gpss_gpdb7_oel8
+        params:
+          file: release_pkg_gpdb7_oel8/OEL8/gpdb7/*.tar.gz
+      - put: component_client_gpss_gpdb7_rocky9
+        params:
+          file: release_pkg_gpdb7_rocky9/ROCKY9/gpdb7/*.tar.gz
+      - put: component_client_gpss_gpdb7_oel9
+        params:
+          file: release_pkg_gpdb7_oel9/OEL9/gpdb7/*.tar.gz
 - name: push_to_gpdb_release
   plan:
   - in_parallel:
@@ -2644,42 +3038,130 @@ jobs:
           unpack: true
   - in_parallel:
       steps:
-      - put: component_gpss_gpdb6_centos6
+      - put: component_tar_gpss_gpdb6_centos6
         params:
-          file: release_pkg_gpdb6_centos6/RHEL6/gpdb6/*.tar.gz
-      - put: component_gpss_gpdb6_centos7
+          file: release_pkg_gpdb6_centos6/RHEL6/*.tar.gz
+      - put: component_rpm_gpss_gpdb6_centos6
         params:
-          file: release_pkg_gpdb6_centos7/RHEL7/gpdb6/*.tar.gz
-      - put: component_gpss_gpdb6_rhel8
+          file: release_pkg_gpdb6_centos6/RHEL6/*.rpm
+      - put: component_pkg_gpss_gpdb6_centos6
         params:
-          file: release_pkg_gpdb6_rhel8/RHEL8/gpdb6/*.tar.gz
-      - put: component_gpss_gpdb6_rhel9
+          file: release_pkg_gpdb6_centos6/RHEL6/*.gppkg
+      - put: component_tar_gpss_gpdb6_centos7
         params:
-          file: release_pkg_gpdb6_rhel9/RHEL9/gpdb6/*.tar.gz
-      - put: component_gpss_gpdb6_ubuntu18
+          file: release_pkg_gpdb6_centos7/RHEL7/*.tar.gz
+      - put: component_rpm_gpss_gpdb6_centos7
         params:
-          file: release_pkg_gpdb6_ubuntu18/UBUNTU1804/gpdb6/*.tar.gz
-      - put: component_gpss_gpdb6_rocky9
+          file: release_pkg_gpdb6_centos7/RHEL7/*.rpm
+      - put: component_pkg_gpss_gpdb6_centos7
         params:
-          file: release_pkg_gpdb6_rocky9/ROCKY9/gpdb6/*.tar.gz
-      - put: component_gpss_gpdb6_oel9
+          file: release_pkg_gpdb6_centos7/RHEL7/*.gppkg
+  - in_parallel:
+      steps:
+      - put: component_tar_gpss_gpdb6_rhel8
         params:
-          file: release_pkg_gpdb6_oel9/OEL9/gpdb6/*.tar.gz
-      - put: component_gpss_gpdb7_rhel8
+          file: release_pkg_gpdb6_rhel8/RHEL8/*.tar.gz
+      - put: component_rpm_gpss_gpdb6_rhel8
         params:
-          file: release_pkg_gpdb7_rhel8/RHEL8/gpdb7/*.tar.gz
-      - put: component_gpss_gpdb7_rhel9
+          file: release_pkg_gpdb6_rhel8/RHEL8/*.rpm
+      - put: component_pkg_gpss_gpdb6_rhel8
         params:
-          file: release_pkg_gpdb7_rhel9/RHEL9/gpdb7/*.tar.gz
-      - put: component_gpss_gpdb7_rocky8
+          file: release_pkg_gpdb6_rhel8/RHEL8/*.gppkg
+      - put: component_tar_gpss_gpdb6_rhel9
         params:
-          file: release_pkg_gpdb7_rocky8/ROCKY8/gpdb7/*.tar.gz
-      - put: component_gpss_gpdb7_oel8
+          file: release_pkg_gpdb6_rhel9/RHEL9/*.tar.gz
+      - put: component_rpm_gpss_gpdb6_rhel9
         params:
-          file: release_pkg_gpdb7_oel8/OEL8/gpdb7/*.tar.gz
-      - put: component_gpss_gpdb7_rocky9
+          file: release_pkg_gpdb6_rhel9/RHEL9/*.rpm
+      - put: component_pkg_gpss_gpdb6_rhel9
         params:
-          file: release_pkg_gpdb7_rocky9/ROCKY9/gpdb7/*.tar.gz
-      - put: component_gpss_gpdb7_oel9
+          file: release_pkg_gpdb6_rhel9/RHEL9/*.gppkg
+  - in_parallel:
+      steps:
+      - put: component_tar_gpss_gpdb6_ubuntu18
         params:
-          file: release_pkg_gpdb7_oel9/OEL9/gpdb7/*.tar.gz
+          file: release_pkg_gpdb6_ubuntu18/UBUNTU1804/*.tar.gz
+      - put: component_rpm_gpss_gpdb6_ubuntu18
+        params:
+          file: release_pkg_gpdb6_ubuntu18/UBUNTU1804/*.deb
+      - put: component_pkg_gpss_gpdb6_ubuntu18
+        params:
+          file: release_pkg_gpdb6_ubuntu18/UBUNTU1804/*.gppkg
+      - put: component_tar_gpss_gpdb6_rocky9
+        params:
+          file: release_pkg_gpdb6_rocky9/ROCKY9/*.tar.gz
+      - put: component_rpm_gpss_gpdb6_rocky9
+        params:
+          file: release_pkg_gpdb6_rocky9/ROCKY9/*.rpm
+      - put: component_pkg_gpss_gpdb6_rocky9
+        params:
+          file: release_pkg_gpdb6_rocky9/ROCKY9/*.gppkg
+      - put: component_tar_gpss_gpdb6_oel9
+        params:
+          file: release_pkg_gpdb6_oel9/OEL9/*.tar.gz
+      - put: component_rpm_gpss_gpdb6_oel9
+        params:
+          file: release_pkg_gpdb6_oel9/OEL9/*.rpm
+      - put: component_pkg_gpss_gpdb6_oel9
+        params:
+          file: release_pkg_gpdb6_oel9/OEL9/*.gppkg
+  - in_parallel:
+      steps:
+      - put: component_tar_gpss_gpdb7_rhel8
+        params:
+          file: release_pkg_gpdb7_rhel8/RHEL8/*.tar.gz
+      - put: component_rpm_gpss_gpdb7_rhel8
+        params:
+          file: release_pkg_gpdb7_rhel8/RHEL8/*.rpm
+      - put: component_pkg_gpss_gpdb7_rhel8
+        params:
+          file: release_pkg_gpdb7_rhel8/RHEL8/*.gppkg
+      - put: component_tar_gpss_gpdb7_rhel9
+        params:
+          file: release_pkg_gpdb7_rhel9/RHEL9/*.tar.gz
+      - put: component_rpm_gpss_gpdb7_rhel9
+        params:
+          file: release_pkg_gpdb7_rhel9/RHEL9/*.rpm
+      - put: component_pkg_gpss_gpdb7_rhel9
+        params:
+          file: release_pkg_gpdb7_rhel9/RHEL9/*.gppkg
+  - in_parallel:
+      steps:
+      - put: component_tar_gpss_gpdb7_rocky8
+        params:
+          file: release_pkg_gpdb7_rocky8/ROCKY8/*.tar.gz
+      - put: component_rpm_gpss_gpdb7_rocky8
+        params:
+          file: release_pkg_gpdb7_rocky8/ROCKY8/*.rpm
+      - put: component_pkg_gpss_gpdb7_rocky8
+        params:
+          file: release_pkg_gpdb7_rocky8/ROCKY8/*.gppkg
+      - put: component_tar_gpss_gpdb7_oel8
+        params:
+          file: release_pkg_gpdb7_oel8/OEL8/*.tar.gz
+      - put: component_rpm_gpss_gpdb7_oel8
+        params:
+          file: release_pkg_gpdb7_oel8/OEL8/*.rpm
+      - put: component_pkg_gpss_gpdb7_oel8
+        params:
+          file: release_pkg_gpdb7_oel8/OEL8/*.gppkg
+  - in_parallel:
+      steps:
+      - put: component_tar_gpss_gpdb7_rocky9
+        params:
+          file: release_pkg_gpdb7_rocky9/ROCKY9/*.tar.gz
+      - put: component_rpm_gpss_gpdb7_rocky9
+        params:
+          file: release_pkg_gpdb7_rocky9/ROCKY9/*.rpm
+      - put: component_pkg_gpss_gpdb7_rocky9
+        params:
+          file: release_pkg_gpdb7_rocky9/ROCKY9/*.gppkg
+      - put: component_tar_gpss_gpdb7_oel9
+        params:
+          file: release_pkg_gpdb7_oel9/OEL9/*.tar.gz
+      - put: component_rpm_gpss_gpdb7_oel9
+        params:
+          file: release_pkg_gpdb7_oel9/OEL9/*.rpm
+      - put: component_pkg_gpss_gpdb7_oel9
+        params:
+          file: release_pkg_gpdb7_oel9/OEL9/*.gppkg
