@@ -125,10 +125,6 @@ function run_remote_test() {
     popd
 }
 
-function install_packages {
-    yum install -y jq openssl-devel krb5-server krb5-libs krb5-auth-dialog krb5-workstation
-}
-
 function create_cluster() {
     export CONFIGURE_FLAGS="--enable-gpfdist --with-openssl"
     time install_and_configure_gpdb
@@ -143,7 +139,7 @@ function gpadmin_run_tests(){
     if [ -z "$REMOTE_PORT" ]; then
         REMOTE_PORT=22
     fi
-    REMOTE_HOST=$(jq -r '."gpdb-clients-ip"' terraform/metadata)
+    REMOTE_HOST=$(jq -r '."gpdb-clients-ip"' terraform_windows/metadata)
     export REMOTE_HOST
     export REMOTE_PORT
     export REMOTE_USER
@@ -167,7 +163,6 @@ function _main() {
         tar xzvf *.tar.gz
     popd
 
-    time install_packages
     time setup_gpadmin_user
     time setup_kerberos
     time create_cluster

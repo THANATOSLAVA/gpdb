@@ -141,8 +141,6 @@ anchors:
       GOOGLE_CREDENTIALS: ((google-service-account-key/prod))
     vars:
       project_id: ((google-project-id))
-      region: ((google-region))
-      zone: ((google-zone))
     backend_type: gcs
     backend_config:
       # This is not parameterized, on purpose. All tfstates will go to this spot,
@@ -451,6 +449,15 @@ resources:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-sles12-build"
     tag: latest
     <<: *brcm_jfrog_svc_account_credentials
+
+- name: gpdb6-centos7-test-for-windows
+  type: registry-image
+  tags: [broadcom-internal]
+  source:
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-centos7-test-golang"
+    tag: latest
+    <<: *brcm_jfrog_svc_account_credentials
+
 - name: bin_gpdb
   type: gcs
   source:
@@ -568,6 +575,23 @@ resources:
     bucket: ((gcs-bucket-intermediates))
     json_key: ((concourse-gcs-resources-service-account-key))
     versioned_file: ((pipeline-name))/bin_gpdb_clients_windows/greenplum-clients-x86_64.tar.gz
+
+- name: terraform_windows
+  type: terraform
+  source:
+    env:
+      GOOGLE_CREDENTIALS: ((google-service-account-key/prod))
+    vars:
+      project_id: ((google-project-id))
+      region: ((google-region))
+      zone: ((google-zone))
+    backend_type: gcs
+    backend_config:
+      # This is not parameterized, on purpose. All tfstates will go to this spot,
+      # and different teams will place their clusters' tfstate files under different paths
+      bucket: gpdb-pipeline-dynamic-terraform
+      prefix: gp-clients-windows-tests-google/
+      credentials: ((google-service-account-key/prod))
 
 - name: clang-toolchain
   type: registry-image
@@ -861,7 +885,9 @@ jobs:
         passed: [compile_gpdb_clients_windows]
       - get: bin_gpdb
         resource: bin_gpdb_centos7_rc
-  - put: terraform
+      - get: gpdb6-centos7-test-for-windows
+        tags: [broadcom-internal]
+  - put: terraform_windows
     timeout: 24h
     params:
       action: create
@@ -871,16 +897,17 @@ jobs:
   - task: run_tests
     timeout: 24h
     file: gpdb_src/concourse/tasks/windows_remote_test.yml
+    image: gpdb6-centos7-test-for-windows
     params:
       REMOTE_PORT: ((remote_win_port_test))
       REMOTE_USER: ((remote_win_user_test))
       REMOTE_KEY: ((remote_win_key_test))
   ensure:
-    put: terraform
+    put: terraform_windows
     timeout: 24h
     params:
       action: destroy
-      env_name_file: terraform/name
+      env_name_file: terraform_windows/name
       terraform_source: ccp_src/gpdb_windows_client_test/
     get_params:
       action: destroy
