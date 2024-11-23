@@ -2018,10 +2018,12 @@ ExecModifyTable(ModifyTableState *node)
 
 							tupleOid = slot_getattr(planSlot, tupleoidColIdx, &isnull);
 						}
-
-						if (estate->es_result_partitions)
-							checkPartitionUpdate(estate, slot, estate->es_result_relation_info);
-
+						/*
+						 * ExecInsert can choose the target partition to insert,
+						 * the logic is the same as ExecDML. By using split-update,
+						 * UPDATE is implemented by two actions, this should allow us
+						 * to update partition table that might lead to tuple moving.
+						 */
 						slot = ExecInsert(slot, planSlot, estate, node->canSetTag,
 										  PLANGEN_PLANNER, true /* isUpdate */, tupleOid);
 					}
