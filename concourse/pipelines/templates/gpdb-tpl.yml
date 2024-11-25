@@ -446,7 +446,7 @@ resource_types:
 resources:
 #used in test_gpdb_clients_windows and the job only created when os_type == default_os_type
 # also used in icw and cli section jobs
-{% if os_type == default_os_type or "cli" in test_sections or "icw" in test_sections %}
+{% if os_type == default_os_type or "cli_ccp" in test_sections or "icw" in test_sections %}
 - name: ccp_src
   type: git
   icon: git
@@ -456,9 +456,6 @@ resources:
     private_key: ((releng/gp-concourse-cluster-provisioner_rsa_read_deploy_key))
     uri: ((gp-concourse-cluster-provisioner-git-remote))
     version_depth: 10
-
-- name: terraform
-  <<: *terraform_cluster
 {% endif %}
 
 {% if "cli_ccp" in test_sections or "icw" in test_sections %}
@@ -477,6 +474,9 @@ resources:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/alpine"
     tag: latest
     <<: *brcm_jfrog_svc_account_credentials
+
+- name: terraform
+  <<: *terraform_cluster
 {% endif %}
 
 {% if "cli_ccp" in test_sections %}

@@ -370,9 +370,6 @@ resources:
     uri: ((gp-concourse-cluster-provisioner-git-remote))
     version_depth: 10
 
-- name: terraform
-  <<: *terraform_cluster
-
 - name: ccp-image
   type: registry-image
   tags: [broadcom-internal]
@@ -388,6 +385,9 @@ resources:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/alpine"
     tag: latest
     <<: *brcm_jfrog_svc_account_credentials
+
+- name: terraform
+  <<: *terraform_cluster
 
 - name: terraform_1
   <<: *terraform_cluster
