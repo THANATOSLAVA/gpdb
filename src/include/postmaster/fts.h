@@ -48,6 +48,8 @@
 
 #define FTS_MESSAGE_RESPONSE_NTUPLES 1
 
+#define FTS_LOG_PREFIX "FTS:"
+
 typedef struct FtsResponse
 {
 	bool IsMirrorUp;

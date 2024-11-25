@@ -28,6 +28,7 @@
 #include "replication/gp_replication.h"
 #include "replication/walsender.h"
 #include "storage/fd.h"
+#include "tcop/tcopprot.h"
 
 #define FTS_PROBE_FILE_NAME "fts_probe_file.bak"
 #define FTS_PROBE_MAGIC_STRING "FtS PrObEr MaGiC StRiNg, pRoBiNg cHeCk......."
@@ -106,6 +107,10 @@ checkIODataDirectory(void)
 			break;
 		}
 
+		elogif(gp_log_fts >= GPVARS_VERBOSITY_DEBUG, LOG,
+			   "%s \"%s\" file opened successfully for data directory check",
+			   FTS_LOG_PREFIX, FTS_PROBE_FILE_NAME);
+
 		int len = read(fd, dataAligned, BLCKSZ);
 		if (len != BLCKSZ)
 		{
@@ -181,6 +186,15 @@ static void
 SendFtsResponse(FtsResponse *response, const char *messagetype)
 {
 	StringInfoData buf;
+
+	elogif(gp_log_fts >= GPVARS_VERBOSITY_VERBOSE, LOG,
+		   "%s Sending response: IsMirrorUp: %s, IsInSync: %s, IsSyncRepEnabled: %s, IsRoleMirror: %s, RequestRetry: %s",
+		   FTS_LOG_PREFIX,
+		   response->IsMirrorUp ? "true" : "false",
+		   response->IsInSync ? "true" : "false",
+		   response->IsSyncRepEnabled ? "enabled" : "disabled",
+		   response->IsRoleMirror ? "true" : "false",
+		   response->RequestRetry ? "true" : "false");
 
 	BeginCommand(messagetype, DestRemote);
 
@@ -378,9 +392,6 @@ HandleFtsWalRepPromote(void)
 		false, /* RequestRetry */
 	};
 
-	ereport(LOG,
-			(errmsg("promoting mirror to primary due to FTS request")));
-
 	/*
 	 * FTS sends promote message to a mirror.  The mirror may be undergoing
 	 * promotion.  Promote messages should therefore be handled in an
@@ -388,6 +399,11 @@ HandleFtsWalRepPromote(void)
 	 */
 	DBState state = GetCurrentDBState();
 	XLogRecPtr redo = GetRedoRecPtr();
+
+	elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
+			"%s promoting mirror to primary due to FTS request, current DBState = %d, RedoPtr = %X/%X",
+		   FTS_LOG_PREFIX, state,(uint32) (redo >> 32),(uint32) redo);
+
 	if (state == DB_IN_ARCHIVE_RECOVERY && redo != InvalidXLogRecPtr)
 	{
 		/*
@@ -425,6 +441,11 @@ HandleFtsMessage(const char* query_string)
 	char message_type[FTS_MSG_MAX_LEN];
 	int error_level;
 
+	/*
+	 * Report query to various monitoring facilities.
+	 */
+	debug_query_string = query_string;
+
 	if (sscanf(query_string, FTS_MSG_FORMAT,
 			   message_type, &dbid, &contid) != 3)
 	{
@@ -450,6 +471,10 @@ HandleFtsMessage(const char* query_string)
 
 	SIMPLE_FAULT_INJECTOR("fts_handle_message");
 
+	elogif(gp_log_fts >= GPVARS_VERBOSITY_DEBUG, LOG,
+		   "%s query received: %s", FTS_LOG_PREFIX,
+		   query_string);
+
 	if (strncmp(query_string, FTS_MSG_PROBE,
 				strlen(FTS_MSG_PROBE)) == 0)
 		HandleFtsWalRepProbe();
@@ -462,4 +487,6 @@ HandleFtsMessage(const char* query_string)
 	else
 		ereport(ERROR,
 				(errmsg("received unknown FTS query: %s", query_string)));
+
+	debug_query_string = NULL;
 }

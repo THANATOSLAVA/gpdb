@@ -2387,6 +2387,8 @@ retry1:
 								(errcode(ERRCODE_PROTOCOL_VIOLATION),
 								 errmsg("cannot handle FTS connection on master")));
 					am_ftshandler = true;
+					elogif(gp_log_fts >= GPVARS_VERBOSITY_DEBUG, LOG,
+						   "%s connection received startup packet from %s:%s", FTS_LOG_PREFIX, port->remote_host, port->remote_port);
 
 #ifdef FAULT_INJECTOR
 					if (FaultInjector_InjectFaultIfSet(
