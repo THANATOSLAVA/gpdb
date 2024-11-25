@@ -1,7 +1,6 @@
 #!/bin/bash -l
 
 set -eox pipefail
-dnf -y install iproute-tc
 
 CWDIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 source "${CWDIR}/common.bash"
