@@ -63,7 +63,8 @@ checkIODataDirectory(void)
 		{
 			if (errno == ENOENT)
 			{
-				elog(LOG, "FTS: \"%s\" file doesn't exist, creating it once.", FTS_PROBE_FILE_NAME);
+				elogif(gp_log_fts >= GPVARS_VERBOSITY_DEBUG, LOG,
+					   "%s \"%s\" file doesn't exist, creating it once.", FTS_LOG_PREFIX, FTS_PROBE_FILE_NAME);
 				fd = BasicOpenFile(FTS_PROBE_FILE_NAME, O_RDWR | O_CREAT | O_EXCL,
                                            S_IRUSR | S_IWUSR);
 				if (fd < 0)
@@ -124,7 +125,8 @@ checkIODataDirectory(void)
 
 		if (strncmp(dataAligned, FTS_PROBE_MAGIC_STRING, magic_len) != 0)
 		{
-			ereport(LOG, (errmsg("FTS: Read corrupted data from \"%s\" file", FTS_PROBE_FILE_NAME)));
+			elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
+				   "%s Read corrupted data from \"%s\" file", FTS_LOG_PREFIX, FTS_PROBE_FILE_NAME);
 			failure = true;
 			break;
 		}
@@ -281,7 +283,8 @@ HandleFtsWalRepProbe(void)
 	if (am_mirror)
 	{
 		response.IsRoleMirror = true;
-		elog(LOG, "received probe message while acting as mirror");
+		elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
+			   "%s received probe message while acting as mirror", FTS_LOG_PREFIX);
 	}
 	else
 	{
@@ -323,8 +326,9 @@ HandleFtsWalRepSyncRepOff(void)
 		false, /* RequestRetry */
 	};
 
-	ereport(LOG,
-			(errmsg("turning off synchronous wal replication due to FTS request")));
+	elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
+			"%s turning off synchronous wal replication due to FTS request", FTS_LOG_PREFIX);
+
 	UnsetSyncStandbysDefined();
 	GetMirrorStatus(&response, NULL);
 
@@ -355,11 +359,13 @@ CreateReplicationSlotOnPromote(const char *name)
 
 	if (MyReplicationSlot == NULL)
 	{
-		ereport(LOG, (errmsg("creating replication slot %s", name)));
+		elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
+			   "%s creating replication slot %s", FTS_LOG_PREFIX, name);
 		ReplicationSlotCreate(name, false, RS_PERSISTENT);
 	}
 	else
-		ereport(LOG, (errmsg("replication slot %s exists", name)));
+		elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
+			   "%s replication slot %s exists", FTS_LOG_PREFIX, name);
 
 	/*
 	 * Only on promote signal replication slot is created on mirror. If
@@ -426,8 +432,9 @@ HandleFtsWalRepPromote(void)
 		 * FTS will retry promotion request based on am_mirror reporting
 		 * status.
 		 */
-		elog(LOG, "ignoring promote request, not in archive recovery state,"
-			 " DBState = %d, RedoPtr = %X/%X", state, (uint32) (redo >> 32), (uint32) redo);
+		elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
+			   "%s ignoring promote request, not in archive recovery state,"
+			   " DBState = %d, RedoPtr = %X/%X", FTS_LOG_PREFIX, state, (uint32) (redo >> 32), (uint32) redo);
 	}
 
 	SendFtsResponse(&response, FTS_MSG_PROMOTE);
