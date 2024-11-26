@@ -444,7 +444,8 @@ def main():
     # if generating a dev pipeline but didn't specify an output,
     # don't overwrite the 6X_STABLE pipeline
     if (args.pipeline_target != 'prod' and args.pipeline_target != 'tpe-prod') and not output_path_is_set:
-        if args.user != getpass.getuser():
+        pipeline_file_suffix = subprocess.check_output(["git", "config", "--get", "user.name"]).decode('utf-8').replace(" ", "").rstrip()
+        if pipeline_file_suffix != args.user:
             pipeline_file_suffix = args.user
         pipeline_file_suffix = pipeline_file_suffix.replace("/", "_") + '-' + suggested_git_branch()
         default_dev_output_filename = 'gpdb6-' + args.pipeline_target + '-' + args.os_type + '-' + pipeline_file_suffix + '.yml'
