@@ -466,13 +466,15 @@ COrderedAggPreprocessor::CreateCTE(CMemoryPool *mp, CExpression *pexprChild,
 	// first consumer creates new output columns to be used later as input to GbAgg expression
 	*ppexprFirstConsumer = GPOS_NEW(mp) CExpression(
 		mp, GPOS_NEW(mp) CLogicalCTEConsumer(
-				mp, ulCTEId, CUtils::PdrgpcrCopy(mp, pdrgpcrProducerOutput)));
+				mp, ulCTEId, CUtils::PdrgpcrCopy(mp, pdrgpcrProducerOutput),
+				true /* assign_inlined_expr */));
 	pcteinfo->IncrementConsumers(ulCTEId);
 	pdrgpcrProducerOutput->Release();
 
 	// second consumer reuses the same output columns of SeqPrj child to be able to provide any requested columns upstream
 	*ppexprSecondConsumer = GPOS_NEW(mp) CExpression(
-		mp, GPOS_NEW(mp) CLogicalCTEConsumer(mp, ulCTEId, pdrgpcrChildOutput));
+		mp, GPOS_NEW(mp) CLogicalCTEConsumer(mp, ulCTEId, pdrgpcrChildOutput,
+											 true /* assign_inlined_expr */));
 	pcteinfo->IncrementConsumers(ulCTEId);
 }
 

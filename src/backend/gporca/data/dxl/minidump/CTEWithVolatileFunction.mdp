@@ -166,8 +166,8 @@
           <dxl:Cost StartupCost="0" TotalCost="862.000309" Rows="2.000000" Width="8"/>
         </dxl:Properties>
         <dxl:ProjList>
-          <dxl:ProjElem ColId="4" Alias="sum">
-            <dxl:Ident ColId="4" ColName="sum" TypeMdid="0.1700.1.0"/>
+          <dxl:ProjElem ColId="3" Alias="sum">
+            <dxl:Ident ColId="3" ColName="sum" TypeMdid="0.1700.1.0"/>
           </dxl:ProjElem>
         </dxl:ProjList>
         <dxl:CTEProducer CTEId="0" Columns="1">
@@ -185,7 +185,7 @@
             </dxl:Properties>
             <dxl:ProjList>
               <dxl:ProjElem ColId="1" Alias="nextval">
-                <dxl:FuncExpr FuncId="0.1574.1.0" FuncRetSet="false" TypeMdid="0.20.1.0">
+                <dxl:FuncExpr FuncId="0.1574.1.0" FuncRetSet="false" TypeMdid="0.20.1.0" FuncVariadic="false">
                   <dxl:ConstValue TypeMdid="0.2205.1.0" Value="NKEAAA=="/>
                 </dxl:FuncExpr>
               </dxl:ProjElem>
@@ -211,8 +211,8 @@
             <dxl:Cost StartupCost="0" TotalCost="862.000183" Rows="2.000000" Width="8"/>
           </dxl:Properties>
           <dxl:ProjList>
-            <dxl:ProjElem ColId="4" Alias="sum">
-              <dxl:Ident ColId="4" ColName="sum" TypeMdid="0.1700.1.0"/>
+            <dxl:ProjElem ColId="3" Alias="sum">
+              <dxl:Ident ColId="3" ColName="sum" TypeMdid="0.1700.1.0"/>
             </dxl:ProjElem>
           </dxl:ProjList>
           <dxl:Filter/>
@@ -222,8 +222,8 @@
               <dxl:Cost StartupCost="0" TotalCost="862.000111" Rows="2.000000" Width="8"/>
             </dxl:Properties>
             <dxl:ProjList>
-              <dxl:ProjElem ColId="4" Alias="sum">
-                <dxl:Ident ColId="4" ColName="sum" TypeMdid="0.1700.1.0"/>
+              <dxl:ProjElem ColId="3" Alias="sum">
+                <dxl:Ident ColId="3" ColName="sum" TypeMdid="0.1700.1.0"/>
               </dxl:ProjElem>
             </dxl:ProjList>
             <dxl:Filter/>
@@ -232,8 +232,8 @@
                 <dxl:Cost StartupCost="0" TotalCost="431.000057" Rows="1.000000" Width="8"/>
               </dxl:Properties>
               <dxl:ProjList>
-                <dxl:ProjElem ColId="4" Alias="sum">
-                  <dxl:Ident ColId="4" ColName="sum" TypeMdid="0.1700.1.0"/>
+                <dxl:ProjElem ColId="3" Alias="sum">
+                  <dxl:Ident ColId="3" ColName="sum" TypeMdid="0.1700.1.0"/>
                 </dxl:ProjElem>
               </dxl:ProjList>
               <dxl:Filter/>
@@ -246,8 +246,8 @@
                   <dxl:GroupingColumn ColId="2"/>
                 </dxl:GroupingColumns>
                 <dxl:ProjList>
-                  <dxl:ProjElem ColId="4" Alias="sum">
-                    <dxl:AggFunc AggMdid="0.2107.1.0" AggDistinct="false" AggStage="Normal" AggKind="n" >
+                  <dxl:ProjElem ColId="3" Alias="sum">
+                    <dxl:AggFunc AggMdid="0.2107.1.0" AggDistinct="false" AggStage="Normal" AggKind="n">
                       <dxl:ValuesList ParamType="aggargs">
                         <dxl:Ident ColId="2" ColName="nextval" TypeMdid="0.20.1.0"/>
                       </dxl:ValuesList>
@@ -311,8 +311,8 @@
                 <dxl:Cost StartupCost="0" TotalCost="431.000046" Rows="1.000000" Width="8"/>
               </dxl:Properties>
               <dxl:ProjList>
-                <dxl:ProjElem ColId="7" Alias="sum">
-                  <dxl:Ident ColId="7" ColName="sum" TypeMdid="0.1700.1.0"/>
+                <dxl:ProjElem ColId="5" Alias="sum">
+                  <dxl:Ident ColId="5" ColName="sum" TypeMdid="0.1700.1.0"/>
                 </dxl:ProjElem>
               </dxl:ProjList>
               <dxl:Filter/>
@@ -322,8 +322,8 @@
                   <dxl:Cost StartupCost="0" TotalCost="431.000042" Rows="1.000000" Width="8"/>
                 </dxl:Properties>
                 <dxl:ProjList>
-                  <dxl:ProjElem ColId="7" Alias="sum">
-                    <dxl:Ident ColId="7" ColName="sum" TypeMdid="0.1700.1.0"/>
+                  <dxl:ProjElem ColId="5" Alias="sum">
+                    <dxl:Ident ColId="5" ColName="sum" TypeMdid="0.1700.1.0"/>
                   </dxl:ProjElem>
                 </dxl:ProjList>
                 <dxl:Filter/>
@@ -334,10 +334,10 @@
                   </dxl:Properties>
                   <dxl:GroupingColumns/>
                   <dxl:ProjList>
-                    <dxl:ProjElem ColId="7" Alias="sum">
-                      <dxl:AggFunc AggMdid="0.2107.1.0" AggDistinct="false" AggStage="Normal" AggKind="n" >
+                    <dxl:ProjElem ColId="5" Alias="sum">
+                      <dxl:AggFunc AggMdid="0.2107.1.0" AggDistinct="false" AggStage="Normal" AggKind="n">
                         <dxl:ValuesList ParamType="aggargs">
-                          <dxl:Ident ColId="5" ColName="nextval" TypeMdid="0.20.1.0"/>
+                          <dxl:Ident ColId="4" ColName="nextval" TypeMdid="0.20.1.0"/>
                         </dxl:ValuesList>
                         <dxl:ValuesList ParamType="aggdirectargs"/>
                         <dxl:ValuesList ParamType="aggorder"/>
@@ -346,13 +346,13 @@
                     </dxl:ProjElem>
                   </dxl:ProjList>
                   <dxl:Filter/>
-                  <dxl:CTEConsumer CTEId="0" Columns="5">
+                  <dxl:CTEConsumer CTEId="0" Columns="4">
                     <dxl:Properties>
                       <dxl:Cost StartupCost="0" TotalCost="431.000019" Rows="1.000000" Width="8"/>
                     </dxl:Properties>
                     <dxl:ProjList>
-                      <dxl:ProjElem ColId="5" Alias="nextval">
-                        <dxl:Ident ColId="5" ColName="nextval" TypeMdid="0.20.1.0"/>
+                      <dxl:ProjElem ColId="4" Alias="nextval">
+                        <dxl:Ident ColId="4" ColName="nextval" TypeMdid="0.20.1.0"/>
                       </dxl:ProjElem>
                     </dxl:ProjList>
                   </dxl:CTEConsumer>

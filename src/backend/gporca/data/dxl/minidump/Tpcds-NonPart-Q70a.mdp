@@ -14893,20 +14893,20 @@ with results as
           <dxl:Cost StartupCost="0" TotalCost="21949.250066" Rows="20.062500" Width="36"/>
         </dxl:Properties>
         <dxl:ProjList>
-          <dxl:ProjElem ColId="842" Alias="total_sum">
-            <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+          <dxl:ProjElem ColId="236" Alias="total_sum">
+            <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
           </dxl:ProjElem>
-          <dxl:ProjElem ColId="843" Alias="s_state">
-            <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+          <dxl:ProjElem ColId="237" Alias="s_state">
+            <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
           </dxl:ProjElem>
-          <dxl:ProjElem ColId="844" Alias="s_county">
-            <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+          <dxl:ProjElem ColId="238" Alias="s_county">
+            <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
           </dxl:ProjElem>
-          <dxl:ProjElem ColId="847" Alias="lochierarchy">
-            <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+          <dxl:ProjElem ColId="241" Alias="lochierarchy">
+            <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
           </dxl:ProjElem>
-          <dxl:ProjElem ColId="1478" Alias="rank_within_parent">
-            <dxl:Ident ColId="1478" ColName="rank" TypeMdid="0.20.1.0"/>
+          <dxl:ProjElem ColId="243" Alias="rank_within_parent">
+            <dxl:Ident ColId="243" ColName="rank" TypeMdid="0.20.1.0"/>
           </dxl:ProjElem>
         </dxl:ProjList>
         <dxl:Filter/>
@@ -14916,60 +14916,60 @@ with results as
             <dxl:Cost StartupCost="0" TotalCost="21949.250066" Rows="20.062500" Width="36"/>
           </dxl:Properties>
           <dxl:ProjList>
-            <dxl:ProjElem ColId="842" Alias="sum">
-              <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+            <dxl:ProjElem ColId="236" Alias="sum">
+              <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
             </dxl:ProjElem>
-            <dxl:ProjElem ColId="843" Alias="s_state">
-              <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+            <dxl:ProjElem ColId="237" Alias="s_state">
+              <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
             </dxl:ProjElem>
-            <dxl:ProjElem ColId="844" Alias="s_county">
-              <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+            <dxl:ProjElem ColId="238" Alias="s_county">
+              <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
             </dxl:ProjElem>
-            <dxl:ProjElem ColId="847" Alias="lochierarchy">
-              <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+            <dxl:ProjElem ColId="241" Alias="lochierarchy">
+              <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
             </dxl:ProjElem>
-            <dxl:ProjElem ColId="1478" Alias="rank">
-              <dxl:Ident ColId="1478" ColName="rank" TypeMdid="0.20.1.0"/>
+            <dxl:ProjElem ColId="243" Alias="rank">
+              <dxl:Ident ColId="243" ColName="rank" TypeMdid="0.20.1.0"/>
             </dxl:ProjElem>
-            <dxl:ProjElem ColId="1479" Alias="?column?">
-              <dxl:Ident ColId="1479" ColName="?column?" TypeMdid="0.1042.1.0"/>
+            <dxl:ProjElem ColId="244" Alias="?column?">
+              <dxl:Ident ColId="244" ColName="?column?" TypeMdid="0.1042.1.0"/>
             </dxl:ProjElem>
           </dxl:ProjList>
           <dxl:Filter/>
           <dxl:SortingColumnList>
-            <dxl:SortingColumn ColId="847" SortOperatorMdid="0.521.1.0" SortOperatorName="&gt;" SortNullsFirst="false"/>
-            <dxl:SortingColumn ColId="1479" SortOperatorMdid="0.1058.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
-            <dxl:SortingColumn ColId="1478" SortOperatorMdid="0.412.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+            <dxl:SortingColumn ColId="241" SortOperatorMdid="0.521.1.0" SortOperatorName="&gt;" SortNullsFirst="false"/>
+            <dxl:SortingColumn ColId="244" SortOperatorMdid="0.1058.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+            <dxl:SortingColumn ColId="243" SortOperatorMdid="0.412.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
           </dxl:SortingColumnList>
           <dxl:Sort SortDiscardDuplicates="false">
             <dxl:Properties>
               <dxl:Cost StartupCost="0" TotalCost="21949.247997" Rows="20.062500" Width="44"/>
             </dxl:Properties>
             <dxl:ProjList>
-              <dxl:ProjElem ColId="842" Alias="sum">
-                <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+              <dxl:ProjElem ColId="236" Alias="sum">
+                <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
               </dxl:ProjElem>
-              <dxl:ProjElem ColId="843" Alias="s_state">
-                <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+              <dxl:ProjElem ColId="237" Alias="s_state">
+                <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
               </dxl:ProjElem>
-              <dxl:ProjElem ColId="844" Alias="s_county">
-                <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+              <dxl:ProjElem ColId="238" Alias="s_county">
+                <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
               </dxl:ProjElem>
-              <dxl:ProjElem ColId="847" Alias="lochierarchy">
-                <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+              <dxl:ProjElem ColId="241" Alias="lochierarchy">
+                <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
               </dxl:ProjElem>
-              <dxl:ProjElem ColId="1478" Alias="rank">
-                <dxl:Ident ColId="1478" ColName="rank" TypeMdid="0.20.1.0"/>
+              <dxl:ProjElem ColId="243" Alias="rank">
+                <dxl:Ident ColId="243" ColName="rank" TypeMdid="0.20.1.0"/>
               </dxl:ProjElem>
-              <dxl:ProjElem ColId="1479" Alias="?column?">
-                <dxl:Ident ColId="1479" ColName="?column?" TypeMdid="0.1042.1.0"/>
+              <dxl:ProjElem ColId="244" Alias="?column?">
+                <dxl:Ident ColId="244" ColName="?column?" TypeMdid="0.1042.1.0"/>
               </dxl:ProjElem>
             </dxl:ProjList>
             <dxl:Filter/>
             <dxl:SortingColumnList>
-              <dxl:SortingColumn ColId="847" SortOperatorMdid="0.521.1.0" SortOperatorName="&gt;" SortNullsFirst="false"/>
-              <dxl:SortingColumn ColId="1479" SortOperatorMdid="0.1058.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
-              <dxl:SortingColumn ColId="1478" SortOperatorMdid="0.412.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+              <dxl:SortingColumn ColId="241" SortOperatorMdid="0.521.1.0" SortOperatorName="&gt;" SortNullsFirst="false"/>
+              <dxl:SortingColumn ColId="244" SortOperatorMdid="0.1058.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+              <dxl:SortingColumn ColId="243" SortOperatorMdid="0.412.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
             </dxl:SortingColumnList>
             <dxl:LimitCount/>
             <dxl:LimitOffset/>
@@ -14978,23 +14978,23 @@ with results as
                 <dxl:Cost StartupCost="0" TotalCost="21949.247997" Rows="20.062500" Width="44"/>
               </dxl:Properties>
               <dxl:ProjList>
-                <dxl:ProjElem ColId="842" Alias="sum">
-                  <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+                <dxl:ProjElem ColId="236" Alias="sum">
+                  <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
                 </dxl:ProjElem>
-                <dxl:ProjElem ColId="843" Alias="s_state">
-                  <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                <dxl:ProjElem ColId="237" Alias="s_state">
+                  <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                 </dxl:ProjElem>
-                <dxl:ProjElem ColId="844" Alias="s_county">
-                  <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                <dxl:ProjElem ColId="238" Alias="s_county">
+                  <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
                 </dxl:ProjElem>
-                <dxl:ProjElem ColId="847" Alias="lochierarchy">
-                  <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+                <dxl:ProjElem ColId="241" Alias="lochierarchy">
+                  <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
                 </dxl:ProjElem>
-                <dxl:ProjElem ColId="1478" Alias="rank">
-                  <dxl:Ident ColId="1478" ColName="rank" TypeMdid="0.20.1.0"/>
+                <dxl:ProjElem ColId="243" Alias="rank">
+                  <dxl:Ident ColId="243" ColName="rank" TypeMdid="0.20.1.0"/>
                 </dxl:ProjElem>
-                <dxl:ProjElem ColId="1479" Alias="?column?">
-                  <dxl:Ident ColId="1479" ColName="?column?" TypeMdid="0.1042.1.0"/>
+                <dxl:ProjElem ColId="244" Alias="?column?">
+                  <dxl:Ident ColId="244" ColName="?column?" TypeMdid="0.1042.1.0"/>
                 </dxl:ProjElem>
               </dxl:ProjList>
               <dxl:CTEProducer CTEId="0" Columns="204,89,88,205,206">
@@ -15051,9 +15051,9 @@ with results as
                     </dxl:GroupingColumns>
                     <dxl:ProjList>
                       <dxl:ProjElem ColId="204" Alias="sum">
-                        <dxl:AggFunc AggMdid="0.2114.1.0" AggDistinct="false" AggStage="Final" AggKind="n" >
+                        <dxl:AggFunc AggMdid="0.2114.1.0" AggDistinct="false" AggStage="Final" AggKind="n">
                           <dxl:ValuesList ParamType="aggargs">
-                          <dxl:Ident ColId="1487" ColName="ColRef_1487" TypeMdid="0.1700.1.0"/>
+                            <dxl:Ident ColId="1487" ColName="ColRef_1487" TypeMdid="0.1700.1.0"/>
                           </dxl:ValuesList>
                           <dxl:ValuesList ParamType="aggdirectargs"/>
                           <dxl:ValuesList ParamType="aggorder"/>
@@ -15142,9 +15142,9 @@ with results as
                             </dxl:GroupingColumns>
                             <dxl:ProjList>
                               <dxl:ProjElem ColId="1487" Alias="ColRef_1487">
-                                <dxl:AggFunc AggMdid="0.2114.1.0" AggDistinct="false" AggStage="Partial" AggKind="n" >
+                                <dxl:AggFunc AggMdid="0.2114.1.0" AggDistinct="false" AggStage="Partial" AggKind="n">
                                   <dxl:ValuesList ParamType="aggargs">
-                                  <dxl:Ident ColId="22" ColName="ss_net_profit" TypeMdid="0.1700.1.0"/>
+                                    <dxl:Ident ColId="22" ColName="ss_net_profit" TypeMdid="0.1700.1.0"/>
                                   </dxl:ValuesList>
                                   <dxl:ValuesList ParamType="aggdirectargs"/>
                                   <dxl:ValuesList ParamType="aggorder"/>
@@ -15419,9 +15419,9 @@ with results as
                                             </dxl:GroupingColumns>
                                             <dxl:ProjList>
                                               <dxl:ProjElem ColId="202" Alias="att_2">
-                                                <dxl:AggFunc AggMdid="0.2114.1.0" AggDistinct="false" AggStage="Final" AggKind="n" >
+                                                <dxl:AggFunc AggMdid="0.2114.1.0" AggDistinct="false" AggStage="Final" AggKind="n">
                                                   <dxl:ValuesList ParamType="aggargs">
-                                                  <dxl:Ident ColId="1486" ColName="ColRef_1486" TypeMdid="0.1700.1.0"/>
+                                                    <dxl:Ident ColId="1486" ColName="ColRef_1486" TypeMdid="0.1700.1.0"/>
                                                   </dxl:ValuesList>
                                                   <dxl:ValuesList ParamType="aggdirectargs"/>
                                                   <dxl:ValuesList ParamType="aggorder"/>
@@ -15493,9 +15493,9 @@ with results as
                                                     </dxl:GroupingColumns>
                                                     <dxl:ProjList>
                                                       <dxl:ProjElem ColId="1486" Alias="ColRef_1486">
-                                                        <dxl:AggFunc AggMdid="0.2114.1.0" AggDistinct="false" AggStage="Partial" AggKind="n" >
+                                                        <dxl:AggFunc AggMdid="0.2114.1.0" AggDistinct="false" AggStage="Partial" AggKind="n">
                                                           <dxl:ValuesList ParamType="aggargs">
-                                                          <dxl:Ident ColId="123" ColName="ss_net_profit" TypeMdid="0.1700.1.0"/>
+                                                            <dxl:Ident ColId="123" ColName="ss_net_profit" TypeMdid="0.1700.1.0"/>
                                                           </dxl:ValuesList>
                                                           <dxl:ValuesList ParamType="aggdirectargs"/>
                                                           <dxl:ValuesList ParamType="aggorder"/>
@@ -15696,56 +15696,56 @@ with results as
                   <dxl:Cost StartupCost="0" TotalCost="1293.000552" Rows="20.062500" Width="44"/>
                 </dxl:Properties>
                 <dxl:ProjList>
-                  <dxl:ProjElem ColId="842" Alias="sum">
-                    <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+                  <dxl:ProjElem ColId="236" Alias="sum">
+                    <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
                   </dxl:ProjElem>
-                  <dxl:ProjElem ColId="843" Alias="s_state">
-                    <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                  <dxl:ProjElem ColId="237" Alias="s_state">
+                    <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                   </dxl:ProjElem>
-                  <dxl:ProjElem ColId="844" Alias="s_county">
-                    <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                  <dxl:ProjElem ColId="238" Alias="s_county">
+                    <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
                   </dxl:ProjElem>
-                  <dxl:ProjElem ColId="847" Alias="lochierarchy">
-                    <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+                  <dxl:ProjElem ColId="241" Alias="lochierarchy">
+                    <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
                   </dxl:ProjElem>
-                  <dxl:ProjElem ColId="1478" Alias="rank">
-                    <dxl:Ident ColId="1478" ColName="rank" TypeMdid="0.20.1.0"/>
+                  <dxl:ProjElem ColId="243" Alias="rank">
+                    <dxl:Ident ColId="243" ColName="rank" TypeMdid="0.20.1.0"/>
                   </dxl:ProjElem>
-                  <dxl:ProjElem ColId="1479" Alias="?column?">
+                  <dxl:ProjElem ColId="244" Alias="?column?">
                     <dxl:If TypeMdid="0.1042.1.0">
                       <dxl:Comparison ComparisonOperator="=" OperatorMdid="0.96.1.0">
-                        <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+                        <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
                         <dxl:ConstValue TypeMdid="0.23.1.0" Value="0"/>
                       </dxl:Comparison>
-                      <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                      <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                       <dxl:ConstValue TypeMdid="0.1042.1.0" IsNull="true" LintValue="0"/>
                     </dxl:If>
                   </dxl:ProjElem>
                 </dxl:ProjList>
                 <dxl:Filter/>
                 <dxl:OneTimeFilter/>
-                <dxl:Window PartitionColumns="847,1477">
+                <dxl:Window PartitionColumns="241,242">
                   <dxl:Properties>
                     <dxl:Cost StartupCost="0" TotalCost="1293.000524" Rows="20.062500" Width="31"/>
                   </dxl:Properties>
                   <dxl:ProjList>
-                    <dxl:ProjElem ColId="1478" Alias="rank">
+                    <dxl:ProjElem ColId="243" Alias="rank">
                       <dxl:WindowFunc Mdid="0.7001.1.0" TypeMdid="0.20.1.0" Distinct="false" WindowStarArg="false" WindowSimpleAgg="false" WindowStrategy="Immediate" WinSpecPos="0"/>
                     </dxl:ProjElem>
-                    <dxl:ProjElem ColId="842" Alias="sum">
-                      <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+                    <dxl:ProjElem ColId="236" Alias="sum">
+                      <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
                     </dxl:ProjElem>
-                    <dxl:ProjElem ColId="843" Alias="s_state">
-                      <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                    <dxl:ProjElem ColId="237" Alias="s_state">
+                      <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                     </dxl:ProjElem>
-                    <dxl:ProjElem ColId="844" Alias="s_county">
-                      <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                    <dxl:ProjElem ColId="238" Alias="s_county">
+                      <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
                     </dxl:ProjElem>
-                    <dxl:ProjElem ColId="847" Alias="lochierarchy">
-                      <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+                    <dxl:ProjElem ColId="241" Alias="lochierarchy">
+                      <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
                     </dxl:ProjElem>
-                    <dxl:ProjElem ColId="1477" Alias="?column?">
-                      <dxl:Ident ColId="1477" ColName="?column?" TypeMdid="0.1042.1.0"/>
+                    <dxl:ProjElem ColId="242" Alias="?column?">
+                      <dxl:Ident ColId="242" ColName="?column?" TypeMdid="0.1042.1.0"/>
                     </dxl:ProjElem>
                   </dxl:ProjList>
                   <dxl:Filter/>
@@ -15754,27 +15754,27 @@ with results as
                       <dxl:Cost StartupCost="0" TotalCost="1293.000505" Rows="20.062500" Width="31"/>
                     </dxl:Properties>
                     <dxl:ProjList>
-                      <dxl:ProjElem ColId="842" Alias="sum">
-                        <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+                      <dxl:ProjElem ColId="236" Alias="sum">
+                        <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
                       </dxl:ProjElem>
-                      <dxl:ProjElem ColId="843" Alias="s_state">
-                        <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                      <dxl:ProjElem ColId="237" Alias="s_state">
+                        <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                       </dxl:ProjElem>
-                      <dxl:ProjElem ColId="844" Alias="s_county">
-                        <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                      <dxl:ProjElem ColId="238" Alias="s_county">
+                        <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
                       </dxl:ProjElem>
-                      <dxl:ProjElem ColId="847" Alias="lochierarchy">
-                        <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+                      <dxl:ProjElem ColId="241" Alias="lochierarchy">
+                        <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
                       </dxl:ProjElem>
-                      <dxl:ProjElem ColId="1477" Alias="?column?">
-                        <dxl:Ident ColId="1477" ColName="?column?" TypeMdid="0.1042.1.0"/>
+                      <dxl:ProjElem ColId="242" Alias="?column?">
+                        <dxl:Ident ColId="242" ColName="?column?" TypeMdid="0.1042.1.0"/>
                       </dxl:ProjElem>
                     </dxl:ProjList>
                     <dxl:Filter/>
                     <dxl:SortingColumnList>
-                      <dxl:SortingColumn ColId="847" SortOperatorMdid="0.97.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
-                      <dxl:SortingColumn ColId="1477" SortOperatorMdid="0.1058.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
-                      <dxl:SortingColumn ColId="842" SortOperatorMdid="0.1756.1.0" SortOperatorName="&gt;" SortNullsFirst="false"/>
+                      <dxl:SortingColumn ColId="241" SortOperatorMdid="0.97.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+                      <dxl:SortingColumn ColId="242" SortOperatorMdid="0.1058.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+                      <dxl:SortingColumn ColId="236" SortOperatorMdid="0.1756.1.0" SortOperatorName="&gt;" SortNullsFirst="false"/>
                     </dxl:SortingColumnList>
                     <dxl:LimitCount/>
                     <dxl:LimitOffset/>
@@ -15783,30 +15783,30 @@ with results as
                         <dxl:Cost StartupCost="0" TotalCost="1293.000505" Rows="20.062500" Width="31"/>
                       </dxl:Properties>
                       <dxl:ProjList>
-                        <dxl:ProjElem ColId="842" Alias="sum">
-                          <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+                        <dxl:ProjElem ColId="236" Alias="sum">
+                          <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
                         </dxl:ProjElem>
-                        <dxl:ProjElem ColId="843" Alias="s_state">
-                          <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                        <dxl:ProjElem ColId="237" Alias="s_state">
+                          <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                         </dxl:ProjElem>
-                        <dxl:ProjElem ColId="844" Alias="s_county">
-                          <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                        <dxl:ProjElem ColId="238" Alias="s_county">
+                          <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
                         </dxl:ProjElem>
-                        <dxl:ProjElem ColId="847" Alias="lochierarchy">
-                          <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+                        <dxl:ProjElem ColId="241" Alias="lochierarchy">
+                          <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
                         </dxl:ProjElem>
-                        <dxl:ProjElem ColId="1477" Alias="?column?">
-                          <dxl:Ident ColId="1477" ColName="?column?" TypeMdid="0.1042.1.0"/>
+                        <dxl:ProjElem ColId="242" Alias="?column?">
+                          <dxl:Ident ColId="242" ColName="?column?" TypeMdid="0.1042.1.0"/>
                         </dxl:ProjElem>
                       </dxl:ProjList>
                       <dxl:Filter/>
                       <dxl:SortingColumnList/>
                       <dxl:HashExprList>
                         <dxl:HashExpr>
-                          <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+                          <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
                         </dxl:HashExpr>
                         <dxl:HashExpr>
-                          <dxl:Ident ColId="1477" ColName="?column?" TypeMdid="0.1042.1.0"/>
+                          <dxl:Ident ColId="242" ColName="?column?" TypeMdid="0.1042.1.0"/>
                         </dxl:HashExpr>
                       </dxl:HashExprList>
                       <dxl:Result>
@@ -15814,20 +15814,20 @@ with results as
                           <dxl:Cost StartupCost="0" TotalCost="1293.000444" Rows="20.062500" Width="31"/>
                         </dxl:Properties>
                         <dxl:ProjList>
-                          <dxl:ProjElem ColId="842" Alias="sum">
-                            <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+                          <dxl:ProjElem ColId="236" Alias="sum">
+                            <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
                           </dxl:ProjElem>
-                          <dxl:ProjElem ColId="843" Alias="s_state">
-                            <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                          <dxl:ProjElem ColId="237" Alias="s_state">
+                            <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                           </dxl:ProjElem>
-                          <dxl:ProjElem ColId="844" Alias="s_county">
-                            <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                          <dxl:ProjElem ColId="238" Alias="s_county">
+                            <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
                           </dxl:ProjElem>
-                          <dxl:ProjElem ColId="847" Alias="lochierarchy">
-                            <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+                          <dxl:ProjElem ColId="241" Alias="lochierarchy">
+                            <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
                           </dxl:ProjElem>
-                          <dxl:ProjElem ColId="1477" Alias="?column?">
-                            <dxl:Ident ColId="1477" ColName="?column?" TypeMdid="0.1042.1.0"/>
+                          <dxl:ProjElem ColId="242" Alias="?column?">
+                            <dxl:Ident ColId="242" ColName="?column?" TypeMdid="0.1042.1.0"/>
                           </dxl:ProjElem>
                         </dxl:ProjList>
                         <dxl:Filter/>
@@ -15837,27 +15837,27 @@ with results as
                             <dxl:Cost StartupCost="0" TotalCost="1293.000444" Rows="20.062500" Width="31"/>
                           </dxl:Properties>
                           <dxl:ProjList>
-                            <dxl:ProjElem ColId="1477" Alias="?column?">
+                            <dxl:ProjElem ColId="242" Alias="?column?">
                               <dxl:If TypeMdid="0.1042.1.0">
                                 <dxl:Comparison ComparisonOperator="=" OperatorMdid="0.96.1.0">
-                                  <dxl:Ident ColId="846" ColName="g_county" TypeMdid="0.23.1.0"/>
+                                  <dxl:Ident ColId="240" ColName="g_county" TypeMdid="0.23.1.0"/>
                                   <dxl:ConstValue TypeMdid="0.23.1.0" Value="0"/>
                                 </dxl:Comparison>
-                                <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                 <dxl:ConstValue TypeMdid="0.1042.1.0" IsNull="true" LintValue="0"/>
                               </dxl:If>
                             </dxl:ProjElem>
-                            <dxl:ProjElem ColId="842" Alias="sum">
-                              <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+                            <dxl:ProjElem ColId="236" Alias="sum">
+                              <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
                             </dxl:ProjElem>
-                            <dxl:ProjElem ColId="843" Alias="s_state">
-                              <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                            <dxl:ProjElem ColId="237" Alias="s_state">
+                              <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                             </dxl:ProjElem>
-                            <dxl:ProjElem ColId="844" Alias="s_county">
-                              <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                            <dxl:ProjElem ColId="238" Alias="s_county">
+                              <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
                             </dxl:ProjElem>
-                            <dxl:ProjElem ColId="847" Alias="lochierarchy">
-                              <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+                            <dxl:ProjElem ColId="241" Alias="lochierarchy">
+                              <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
                             </dxl:ProjElem>
                           </dxl:ProjList>
                           <dxl:Filter/>
@@ -15867,31 +15867,31 @@ with results as
                               <dxl:Cost StartupCost="0" TotalCost="1293.000424" Rows="20.062500" Width="34"/>
                             </dxl:Properties>
                             <dxl:GroupingColumns>
-                              <dxl:GroupingColumn ColId="842"/>
-                              <dxl:GroupingColumn ColId="843"/>
-                              <dxl:GroupingColumn ColId="844"/>
-                              <dxl:GroupingColumn ColId="845"/>
-                              <dxl:GroupingColumn ColId="846"/>
-                              <dxl:GroupingColumn ColId="847"/>
+                              <dxl:GroupingColumn ColId="236"/>
+                              <dxl:GroupingColumn ColId="237"/>
+                              <dxl:GroupingColumn ColId="238"/>
+                              <dxl:GroupingColumn ColId="239"/>
+                              <dxl:GroupingColumn ColId="240"/>
+                              <dxl:GroupingColumn ColId="241"/>
                             </dxl:GroupingColumns>
                             <dxl:ProjList>
-                              <dxl:ProjElem ColId="842" Alias="sum">
-                                <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+                              <dxl:ProjElem ColId="236" Alias="sum">
+                                <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
                               </dxl:ProjElem>
-                              <dxl:ProjElem ColId="843" Alias="s_state">
-                                <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                              <dxl:ProjElem ColId="237" Alias="s_state">
+                                <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                               </dxl:ProjElem>
-                              <dxl:ProjElem ColId="844" Alias="s_county">
-                                <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                              <dxl:ProjElem ColId="238" Alias="s_county">
+                                <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
                               </dxl:ProjElem>
-                              <dxl:ProjElem ColId="846" Alias="g_county">
-                                <dxl:Ident ColId="846" ColName="g_county" TypeMdid="0.23.1.0"/>
+                              <dxl:ProjElem ColId="240" Alias="g_county">
+                                <dxl:Ident ColId="240" ColName="g_county" TypeMdid="0.23.1.0"/>
                               </dxl:ProjElem>
-                              <dxl:ProjElem ColId="847" Alias="lochierarchy">
-                                <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+                              <dxl:ProjElem ColId="241" Alias="lochierarchy">
+                                <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
                               </dxl:ProjElem>
-                              <dxl:ProjElem ColId="845" Alias="g_state">
-                                <dxl:Ident ColId="845" ColName="g_state" TypeMdid="0.23.1.0"/>
+                              <dxl:ProjElem ColId="239" Alias="g_state">
+                                <dxl:Ident ColId="239" ColName="g_state" TypeMdid="0.23.1.0"/>
                               </dxl:ProjElem>
                             </dxl:ProjList>
                             <dxl:Filter/>
@@ -15900,33 +15900,33 @@ with results as
                                 <dxl:Cost StartupCost="0" TotalCost="1293.000374" Rows="20.062500" Width="38"/>
                               </dxl:Properties>
                               <dxl:ProjList>
-                                <dxl:ProjElem ColId="842" Alias="sum">
-                                  <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+                                <dxl:ProjElem ColId="236" Alias="sum">
+                                  <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
                                 </dxl:ProjElem>
-                                <dxl:ProjElem ColId="843" Alias="s_state">
-                                  <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                <dxl:ProjElem ColId="237" Alias="s_state">
+                                  <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                 </dxl:ProjElem>
-                                <dxl:ProjElem ColId="844" Alias="s_county">
-                                  <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                                <dxl:ProjElem ColId="238" Alias="s_county">
+                                  <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
                                 </dxl:ProjElem>
-                                <dxl:ProjElem ColId="845" Alias="g_state">
-                                  <dxl:Ident ColId="845" ColName="g_state" TypeMdid="0.23.1.0"/>
+                                <dxl:ProjElem ColId="239" Alias="g_state">
+                                  <dxl:Ident ColId="239" ColName="g_state" TypeMdid="0.23.1.0"/>
                                 </dxl:ProjElem>
-                                <dxl:ProjElem ColId="846" Alias="g_county">
-                                  <dxl:Ident ColId="846" ColName="g_county" TypeMdid="0.23.1.0"/>
+                                <dxl:ProjElem ColId="240" Alias="g_county">
+                                  <dxl:Ident ColId="240" ColName="g_county" TypeMdid="0.23.1.0"/>
                                 </dxl:ProjElem>
-                                <dxl:ProjElem ColId="847" Alias="lochierarchy">
-                                  <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+                                <dxl:ProjElem ColId="241" Alias="lochierarchy">
+                                  <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
                                 </dxl:ProjElem>
                               </dxl:ProjList>
                               <dxl:Filter/>
                               <dxl:SortingColumnList>
-                                <dxl:SortingColumn ColId="842" SortOperatorMdid="0.1754.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
-                                <dxl:SortingColumn ColId="843" SortOperatorMdid="0.1058.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
-                                <dxl:SortingColumn ColId="844" SortOperatorMdid="0.664.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
-                                <dxl:SortingColumn ColId="845" SortOperatorMdid="0.97.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
-                                <dxl:SortingColumn ColId="846" SortOperatorMdid="0.97.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
-                                <dxl:SortingColumn ColId="847" SortOperatorMdid="0.97.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+                                <dxl:SortingColumn ColId="236" SortOperatorMdid="0.1754.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+                                <dxl:SortingColumn ColId="237" SortOperatorMdid="0.1058.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+                                <dxl:SortingColumn ColId="238" SortOperatorMdid="0.664.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+                                <dxl:SortingColumn ColId="239" SortOperatorMdid="0.97.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+                                <dxl:SortingColumn ColId="240" SortOperatorMdid="0.97.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+                                <dxl:SortingColumn ColId="241" SortOperatorMdid="0.97.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
                               </dxl:SortingColumnList>
                               <dxl:LimitCount/>
                               <dxl:LimitOffset/>
@@ -15935,45 +15935,45 @@ with results as
                                   <dxl:Cost StartupCost="0" TotalCost="1293.000374" Rows="20.062500" Width="38"/>
                                 </dxl:Properties>
                                 <dxl:ProjList>
-                                  <dxl:ProjElem ColId="842" Alias="sum">
-                                    <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+                                  <dxl:ProjElem ColId="236" Alias="sum">
+                                    <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
                                   </dxl:ProjElem>
-                                  <dxl:ProjElem ColId="843" Alias="s_state">
-                                    <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                  <dxl:ProjElem ColId="237" Alias="s_state">
+                                    <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                   </dxl:ProjElem>
-                                  <dxl:ProjElem ColId="844" Alias="s_county">
-                                    <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                                  <dxl:ProjElem ColId="238" Alias="s_county">
+                                    <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
                                   </dxl:ProjElem>
-                                  <dxl:ProjElem ColId="845" Alias="g_state">
-                                    <dxl:Ident ColId="845" ColName="g_state" TypeMdid="0.23.1.0"/>
+                                  <dxl:ProjElem ColId="239" Alias="g_state">
+                                    <dxl:Ident ColId="239" ColName="g_state" TypeMdid="0.23.1.0"/>
                                   </dxl:ProjElem>
-                                  <dxl:ProjElem ColId="846" Alias="g_county">
-                                    <dxl:Ident ColId="846" ColName="g_county" TypeMdid="0.23.1.0"/>
+                                  <dxl:ProjElem ColId="240" Alias="g_county">
+                                    <dxl:Ident ColId="240" ColName="g_county" TypeMdid="0.23.1.0"/>
                                   </dxl:ProjElem>
-                                  <dxl:ProjElem ColId="847" Alias="lochierarchy">
-                                    <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+                                  <dxl:ProjElem ColId="241" Alias="lochierarchy">
+                                    <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
                                   </dxl:ProjElem>
                                 </dxl:ProjList>
                                 <dxl:Filter/>
                                 <dxl:SortingColumnList/>
                                 <dxl:HashExprList>
                                   <dxl:HashExpr>
-                                    <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+                                    <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
                                   </dxl:HashExpr>
                                   <dxl:HashExpr>
-                                    <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                    <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                   </dxl:HashExpr>
                                   <dxl:HashExpr>
-                                    <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                                    <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
                                   </dxl:HashExpr>
                                   <dxl:HashExpr>
-                                    <dxl:Ident ColId="845" ColName="g_state" TypeMdid="0.23.1.0"/>
+                                    <dxl:Ident ColId="239" ColName="g_state" TypeMdid="0.23.1.0"/>
                                   </dxl:HashExpr>
                                   <dxl:HashExpr>
-                                    <dxl:Ident ColId="846" ColName="g_county" TypeMdid="0.23.1.0"/>
+                                    <dxl:Ident ColId="240" ColName="g_county" TypeMdid="0.23.1.0"/>
                                   </dxl:HashExpr>
                                   <dxl:HashExpr>
-                                    <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+                                    <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
                                   </dxl:HashExpr>
                                 </dxl:HashExprList>
                                 <dxl:Aggregate AggregationStrategy="Sorted" StreamSafe="false">
@@ -15981,31 +15981,31 @@ with results as
                                     <dxl:Cost StartupCost="0" TotalCost="1293.000289" Rows="20.062500" Width="38"/>
                                   </dxl:Properties>
                                   <dxl:GroupingColumns>
-                                    <dxl:GroupingColumn ColId="842"/>
-                                    <dxl:GroupingColumn ColId="843"/>
-                                    <dxl:GroupingColumn ColId="844"/>
-                                    <dxl:GroupingColumn ColId="845"/>
-                                    <dxl:GroupingColumn ColId="846"/>
-                                    <dxl:GroupingColumn ColId="847"/>
+                                    <dxl:GroupingColumn ColId="236"/>
+                                    <dxl:GroupingColumn ColId="237"/>
+                                    <dxl:GroupingColumn ColId="238"/>
+                                    <dxl:GroupingColumn ColId="239"/>
+                                    <dxl:GroupingColumn ColId="240"/>
+                                    <dxl:GroupingColumn ColId="241"/>
                                   </dxl:GroupingColumns>
                                   <dxl:ProjList>
-                                    <dxl:ProjElem ColId="842" Alias="sum">
-                                      <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+                                    <dxl:ProjElem ColId="236" Alias="sum">
+                                      <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
                                     </dxl:ProjElem>
-                                    <dxl:ProjElem ColId="843" Alias="s_state">
-                                      <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                    <dxl:ProjElem ColId="237" Alias="s_state">
+                                      <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                     </dxl:ProjElem>
-                                    <dxl:ProjElem ColId="844" Alias="s_county">
-                                      <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                                    <dxl:ProjElem ColId="238" Alias="s_county">
+                                      <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
                                     </dxl:ProjElem>
-                                    <dxl:ProjElem ColId="845" Alias="g_state">
-                                      <dxl:Ident ColId="845" ColName="g_state" TypeMdid="0.23.1.0"/>
+                                    <dxl:ProjElem ColId="239" Alias="g_state">
+                                      <dxl:Ident ColId="239" ColName="g_state" TypeMdid="0.23.1.0"/>
                                     </dxl:ProjElem>
-                                    <dxl:ProjElem ColId="846" Alias="g_county">
-                                      <dxl:Ident ColId="846" ColName="g_county" TypeMdid="0.23.1.0"/>
+                                    <dxl:ProjElem ColId="240" Alias="g_county">
+                                      <dxl:Ident ColId="240" ColName="g_county" TypeMdid="0.23.1.0"/>
                                     </dxl:ProjElem>
-                                    <dxl:ProjElem ColId="847" Alias="lochierarchy">
-                                      <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+                                    <dxl:ProjElem ColId="241" Alias="lochierarchy">
+                                      <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
                                     </dxl:ProjElem>
                                   </dxl:ProjList>
                                   <dxl:Filter/>
@@ -16014,33 +16014,33 @@ with results as
                                       <dxl:Cost StartupCost="0" TotalCost="1293.000251" Rows="20.062500" Width="38"/>
                                     </dxl:Properties>
                                     <dxl:ProjList>
-                                      <dxl:ProjElem ColId="842" Alias="sum">
-                                        <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+                                      <dxl:ProjElem ColId="236" Alias="sum">
+                                        <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
                                       </dxl:ProjElem>
-                                      <dxl:ProjElem ColId="843" Alias="s_state">
-                                        <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                      <dxl:ProjElem ColId="237" Alias="s_state">
+                                        <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                       </dxl:ProjElem>
-                                      <dxl:ProjElem ColId="844" Alias="s_county">
-                                        <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                                      <dxl:ProjElem ColId="238" Alias="s_county">
+                                        <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
                                       </dxl:ProjElem>
-                                      <dxl:ProjElem ColId="845" Alias="g_state">
-                                        <dxl:Ident ColId="845" ColName="g_state" TypeMdid="0.23.1.0"/>
+                                      <dxl:ProjElem ColId="239" Alias="g_state">
+                                        <dxl:Ident ColId="239" ColName="g_state" TypeMdid="0.23.1.0"/>
                                       </dxl:ProjElem>
-                                      <dxl:ProjElem ColId="846" Alias="g_county">
-                                        <dxl:Ident ColId="846" ColName="g_county" TypeMdid="0.23.1.0"/>
+                                      <dxl:ProjElem ColId="240" Alias="g_county">
+                                        <dxl:Ident ColId="240" ColName="g_county" TypeMdid="0.23.1.0"/>
                                       </dxl:ProjElem>
-                                      <dxl:ProjElem ColId="847" Alias="lochierarchy">
-                                        <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+                                      <dxl:ProjElem ColId="241" Alias="lochierarchy">
+                                        <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
                                       </dxl:ProjElem>
                                     </dxl:ProjList>
                                     <dxl:Filter/>
                                     <dxl:SortingColumnList>
-                                      <dxl:SortingColumn ColId="842" SortOperatorMdid="0.1754.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
-                                      <dxl:SortingColumn ColId="843" SortOperatorMdid="0.1058.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
-                                      <dxl:SortingColumn ColId="844" SortOperatorMdid="0.664.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
-                                      <dxl:SortingColumn ColId="845" SortOperatorMdid="0.97.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
-                                      <dxl:SortingColumn ColId="846" SortOperatorMdid="0.97.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
-                                      <dxl:SortingColumn ColId="847" SortOperatorMdid="0.97.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+                                      <dxl:SortingColumn ColId="236" SortOperatorMdid="0.1754.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+                                      <dxl:SortingColumn ColId="237" SortOperatorMdid="0.1058.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+                                      <dxl:SortingColumn ColId="238" SortOperatorMdid="0.664.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+                                      <dxl:SortingColumn ColId="239" SortOperatorMdid="0.97.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+                                      <dxl:SortingColumn ColId="240" SortOperatorMdid="0.97.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+                                      <dxl:SortingColumn ColId="241" SortOperatorMdid="0.97.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
                                     </dxl:SortingColumnList>
                                     <dxl:LimitCount/>
                                     <dxl:LimitOffset/>
@@ -16049,23 +16049,23 @@ with results as
                                         <dxl:Cost StartupCost="0" TotalCost="1293.000251" Rows="20.062500" Width="38"/>
                                       </dxl:Properties>
                                       <dxl:ProjList>
-                                        <dxl:ProjElem ColId="842" Alias="sum">
-                                          <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+                                        <dxl:ProjElem ColId="236" Alias="sum">
+                                          <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
                                         </dxl:ProjElem>
-                                        <dxl:ProjElem ColId="843" Alias="s_state">
-                                          <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                        <dxl:ProjElem ColId="237" Alias="s_state">
+                                          <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                         </dxl:ProjElem>
-                                        <dxl:ProjElem ColId="844" Alias="s_county">
-                                          <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                                        <dxl:ProjElem ColId="238" Alias="s_county">
+                                          <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
                                         </dxl:ProjElem>
-                                        <dxl:ProjElem ColId="845" Alias="g_state">
-                                          <dxl:Ident ColId="845" ColName="g_state" TypeMdid="0.23.1.0"/>
+                                        <dxl:ProjElem ColId="239" Alias="g_state">
+                                          <dxl:Ident ColId="239" ColName="g_state" TypeMdid="0.23.1.0"/>
                                         </dxl:ProjElem>
-                                        <dxl:ProjElem ColId="846" Alias="g_county">
-                                          <dxl:Ident ColId="846" ColName="g_county" TypeMdid="0.23.1.0"/>
+                                        <dxl:ProjElem ColId="240" Alias="g_county">
+                                          <dxl:Ident ColId="240" ColName="g_county" TypeMdid="0.23.1.0"/>
                                         </dxl:ProjElem>
-                                        <dxl:ProjElem ColId="847" Alias="lochierarchy">
-                                          <dxl:Ident ColId="847" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
+                                        <dxl:ProjElem ColId="241" Alias="lochierarchy">
+                                          <dxl:Ident ColId="241" ColName="lochierarchy" TypeMdid="0.23.1.0"/>
                                         </dxl:ProjElem>
                                       </dxl:ProjList>
                                       <dxl:Filter/>
@@ -16074,46 +16074,46 @@ with results as
                                           <dxl:Cost StartupCost="0" TotalCost="431.000101" Rows="14.062500" Width="38"/>
                                         </dxl:Properties>
                                         <dxl:ProjList>
-                                          <dxl:ProjElem ColId="842" Alias="sum">
-                                            <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+                                          <dxl:ProjElem ColId="236" Alias="sum">
+                                            <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
                                           </dxl:ProjElem>
-                                          <dxl:ProjElem ColId="843" Alias="s_state">
-                                            <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                          <dxl:ProjElem ColId="237" Alias="s_state">
+                                            <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                           </dxl:ProjElem>
-                                          <dxl:ProjElem ColId="844" Alias="s_county">
-                                            <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                                          <dxl:ProjElem ColId="238" Alias="s_county">
+                                            <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
                                           </dxl:ProjElem>
-                                          <dxl:ProjElem ColId="845" Alias="g_state">
+                                          <dxl:ProjElem ColId="239" Alias="g_state">
                                             <dxl:ConstValue TypeMdid="0.23.1.0" Value="0"/>
                                           </dxl:ProjElem>
-                                          <dxl:ProjElem ColId="846" Alias="g_county">
+                                          <dxl:ProjElem ColId="240" Alias="g_county">
                                             <dxl:ConstValue TypeMdid="0.23.1.0" Value="0"/>
                                           </dxl:ProjElem>
-                                          <dxl:ProjElem ColId="847" Alias="lochierarchy">
+                                          <dxl:ProjElem ColId="241" Alias="lochierarchy">
                                             <dxl:ConstValue TypeMdid="0.23.1.0" Value="0"/>
                                           </dxl:ProjElem>
                                         </dxl:ProjList>
                                         <dxl:Filter/>
                                         <dxl:OneTimeFilter/>
-                                        <dxl:CTEConsumer CTEId="0" Columns="842,843,844,848,849">
+                                        <dxl:CTEConsumer CTEId="0" Columns="236,237,238,245,246">
                                           <dxl:Properties>
                                             <dxl:Cost StartupCost="0" TotalCost="431.000063" Rows="14.062500" Width="26"/>
                                           </dxl:Properties>
                                           <dxl:ProjList>
-                                            <dxl:ProjElem ColId="842" Alias="sum">
-                                              <dxl:Ident ColId="842" ColName="sum" TypeMdid="0.1700.1.0"/>
+                                            <dxl:ProjElem ColId="236" Alias="sum">
+                                              <dxl:Ident ColId="236" ColName="sum" TypeMdid="0.1700.1.0"/>
                                             </dxl:ProjElem>
-                                            <dxl:ProjElem ColId="843" Alias="s_state">
-                                              <dxl:Ident ColId="843" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                            <dxl:ProjElem ColId="237" Alias="s_state">
+                                              <dxl:Ident ColId="237" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                             </dxl:ProjElem>
-                                            <dxl:ProjElem ColId="844" Alias="s_county">
-                                              <dxl:Ident ColId="844" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                                            <dxl:ProjElem ColId="238" Alias="s_county">
+                                              <dxl:Ident ColId="238" ColName="s_county" TypeMdid="0.1043.1.0"/>
                                             </dxl:ProjElem>
-                                            <dxl:ProjElem ColId="848" Alias="gstate">
-                                              <dxl:Ident ColId="848" ColName="gstate" TypeMdid="0.23.1.0"/>
+                                            <dxl:ProjElem ColId="245" Alias="gstate">
+                                              <dxl:Ident ColId="245" ColName="gstate" TypeMdid="0.23.1.0"/>
                                             </dxl:ProjElem>
-                                            <dxl:ProjElem ColId="849" Alias="g_county">
-                                              <dxl:Ident ColId="849" ColName="g_county" TypeMdid="0.23.1.0"/>
+                                            <dxl:ProjElem ColId="246" Alias="g_county">
+                                              <dxl:Ident ColId="246" ColName="g_county" TypeMdid="0.23.1.0"/>
                                             </dxl:ProjElem>
                                           </dxl:ProjList>
                                         </dxl:CTEConsumer>
@@ -16123,22 +16123,22 @@ with results as
                                           <dxl:Cost StartupCost="0" TotalCost="431.000078" Rows="5.000000" Width="31"/>
                                         </dxl:Properties>
                                         <dxl:ProjList>
-                                          <dxl:ProjElem ColId="1259" Alias="sum">
-                                            <dxl:Ident ColId="1259" ColName="sum" TypeMdid="0.1700.1.0"/>
+                                          <dxl:ProjElem ColId="656" Alias="sum">
+                                            <dxl:Ident ColId="656" ColName="sum" TypeMdid="0.1700.1.0"/>
                                           </dxl:ProjElem>
-                                          <dxl:ProjElem ColId="1053" Alias="s_state">
-                                            <dxl:Ident ColId="1053" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                          <dxl:ProjElem ColId="450" Alias="s_state">
+                                            <dxl:Ident ColId="450" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                           </dxl:ProjElem>
-                                          <dxl:ProjElem ColId="1260" Alias="s_county">
+                                          <dxl:ProjElem ColId="657" Alias="s_county">
                                             <dxl:ConstValue TypeMdid="0.1043.1.0" IsNull="true" LintValue="0"/>
                                           </dxl:ProjElem>
-                                          <dxl:ProjElem ColId="1261" Alias="g_state">
+                                          <dxl:ProjElem ColId="658" Alias="g_state">
                                             <dxl:ConstValue TypeMdid="0.23.1.0" Value="0"/>
                                           </dxl:ProjElem>
-                                          <dxl:ProjElem ColId="1262" Alias="g_county">
+                                          <dxl:ProjElem ColId="659" Alias="g_county">
                                             <dxl:ConstValue TypeMdid="0.23.1.0" Value="1"/>
                                           </dxl:ProjElem>
-                                          <dxl:ProjElem ColId="1263" Alias="lochierarchy">
+                                          <dxl:ProjElem ColId="660" Alias="lochierarchy">
                                             <dxl:ConstValue TypeMdid="0.23.1.0" Value="1"/>
                                           </dxl:ProjElem>
                                         </dxl:ProjList>
@@ -16149,21 +16149,21 @@ with results as
                                             <dxl:Cost StartupCost="0" TotalCost="431.000047" Rows="5.000000" Width="11"/>
                                           </dxl:Properties>
                                           <dxl:GroupingColumns>
-                                            <dxl:GroupingColumn ColId="1053"/>
+                                            <dxl:GroupingColumn ColId="450"/>
                                           </dxl:GroupingColumns>
                                           <dxl:ProjList>
-                                            <dxl:ProjElem ColId="1259" Alias="sum">
-                                              <dxl:AggFunc AggMdid="0.2114.1.0" AggDistinct="false" AggStage="Final" AggKind="n" >
+                                            <dxl:ProjElem ColId="656" Alias="sum">
+                                              <dxl:AggFunc AggMdid="0.2114.1.0" AggDistinct="false" AggStage="Final" AggKind="n">
                                                 <dxl:ValuesList ParamType="aggargs">
-                                                <dxl:Ident ColId="1481" ColName="ColRef_1481" TypeMdid="0.1700.1.0"/>
+                                                  <dxl:Ident ColId="1481" ColName="ColRef_1481" TypeMdid="0.1700.1.0"/>
                                                 </dxl:ValuesList>
                                                 <dxl:ValuesList ParamType="aggdirectargs"/>
                                                 <dxl:ValuesList ParamType="aggorder"/>
                                                 <dxl:ValuesList ParamType="aggdistinct"/>
                                               </dxl:AggFunc>
                                             </dxl:ProjElem>
-                                            <dxl:ProjElem ColId="1053" Alias="s_state">
-                                              <dxl:Ident ColId="1053" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                            <dxl:ProjElem ColId="450" Alias="s_state">
+                                              <dxl:Ident ColId="450" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                             </dxl:ProjElem>
                                           </dxl:ProjList>
                                           <dxl:Filter/>
@@ -16172,8 +16172,8 @@ with results as
                                               <dxl:Cost StartupCost="0" TotalCost="431.000030" Rows="5.000000" Width="11"/>
                                             </dxl:Properties>
                                             <dxl:ProjList>
-                                              <dxl:ProjElem ColId="1053" Alias="s_state">
-                                                <dxl:Ident ColId="1053" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                              <dxl:ProjElem ColId="450" Alias="s_state">
+                                                <dxl:Ident ColId="450" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                               </dxl:ProjElem>
                                               <dxl:ProjElem ColId="1481" Alias="ColRef_1481">
                                                 <dxl:Ident ColId="1481" ColName="ColRef_1481" TypeMdid="0.1700.1.0"/>
@@ -16181,7 +16181,7 @@ with results as
                                             </dxl:ProjList>
                                             <dxl:Filter/>
                                             <dxl:SortingColumnList>
-                                              <dxl:SortingColumn ColId="1053" SortOperatorMdid="0.1058.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+                                              <dxl:SortingColumn ColId="450" SortOperatorMdid="0.1058.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
                                             </dxl:SortingColumnList>
                                             <dxl:LimitCount/>
                                             <dxl:LimitOffset/>
@@ -16190,8 +16190,8 @@ with results as
                                                 <dxl:Cost StartupCost="0" TotalCost="431.000030" Rows="5.000000" Width="11"/>
                                               </dxl:Properties>
                                               <dxl:ProjList>
-                                                <dxl:ProjElem ColId="1053" Alias="s_state">
-                                                  <dxl:Ident ColId="1053" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                                <dxl:ProjElem ColId="450" Alias="s_state">
+                                                  <dxl:Ident ColId="450" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                                 </dxl:ProjElem>
                                                 <dxl:ProjElem ColId="1481" Alias="ColRef_1481">
                                                   <dxl:Ident ColId="1481" ColName="ColRef_1481" TypeMdid="0.1700.1.0"/>
@@ -16201,7 +16201,7 @@ with results as
                                               <dxl:SortingColumnList/>
                                               <dxl:HashExprList>
                                                 <dxl:HashExpr>
-                                                  <dxl:Ident ColId="1053" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                                  <dxl:Ident ColId="450" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                                 </dxl:HashExpr>
                                               </dxl:HashExprList>
                                               <dxl:Result>
@@ -16209,8 +16209,8 @@ with results as
                                                   <dxl:Cost StartupCost="0" TotalCost="431.000017" Rows="5.000000" Width="11"/>
                                                 </dxl:Properties>
                                                 <dxl:ProjList>
-                                                  <dxl:ProjElem ColId="1053" Alias="s_state">
-                                                    <dxl:Ident ColId="1053" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                                  <dxl:ProjElem ColId="450" Alias="s_state">
+                                                    <dxl:Ident ColId="450" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                                   </dxl:ProjElem>
                                                   <dxl:ProjElem ColId="1481" Alias="ColRef_1481">
                                                     <dxl:Ident ColId="1481" ColName="ColRef_1481" TypeMdid="0.1700.1.0"/>
@@ -16223,21 +16223,21 @@ with results as
                                                     <dxl:Cost StartupCost="0" TotalCost="431.000017" Rows="5.000000" Width="11"/>
                                                   </dxl:Properties>
                                                   <dxl:GroupingColumns>
-                                                    <dxl:GroupingColumn ColId="1053"/>
+                                                    <dxl:GroupingColumn ColId="450"/>
                                                   </dxl:GroupingColumns>
                                                   <dxl:ProjList>
                                                     <dxl:ProjElem ColId="1481" Alias="ColRef_1481">
-                                                      <dxl:AggFunc AggMdid="0.2114.1.0" AggDistinct="false" AggStage="Partial" AggKind="n" >
+                                                      <dxl:AggFunc AggMdid="0.2114.1.0" AggDistinct="false" AggStage="Partial" AggKind="n">
                                                         <dxl:ValuesList ParamType="aggargs">
-                                                        <dxl:Ident ColId="1052" ColName="sum" TypeMdid="0.1700.1.0"/>
+                                                          <dxl:Ident ColId="449" ColName="sum" TypeMdid="0.1700.1.0"/>
                                                         </dxl:ValuesList>
                                                         <dxl:ValuesList ParamType="aggdirectargs"/>
                                                         <dxl:ValuesList ParamType="aggorder"/>
                                                         <dxl:ValuesList ParamType="aggdistinct"/>
                                                       </dxl:AggFunc>
                                                     </dxl:ProjElem>
-                                                    <dxl:ProjElem ColId="1053" Alias="s_state">
-                                                      <dxl:Ident ColId="1053" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                                    <dxl:ProjElem ColId="450" Alias="s_state">
+                                                      <dxl:Ident ColId="450" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                                     </dxl:ProjElem>
                                                   </dxl:ProjList>
                                                   <dxl:Filter/>
@@ -16246,47 +16246,47 @@ with results as
                                                       <dxl:Cost StartupCost="0" TotalCost="431.000012" Rows="14.062500" Width="11"/>
                                                     </dxl:Properties>
                                                     <dxl:ProjList>
-                                                      <dxl:ProjElem ColId="1052" Alias="sum">
-                                                        <dxl:Ident ColId="1052" ColName="sum" TypeMdid="0.1700.1.0"/>
+                                                      <dxl:ProjElem ColId="449" Alias="sum">
+                                                        <dxl:Ident ColId="449" ColName="sum" TypeMdid="0.1700.1.0"/>
                                                       </dxl:ProjElem>
-                                                      <dxl:ProjElem ColId="1053" Alias="s_state">
-                                                        <dxl:Ident ColId="1053" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                                      <dxl:ProjElem ColId="450" Alias="s_state">
+                                                        <dxl:Ident ColId="450" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                                       </dxl:ProjElem>
-                                                      <dxl:ProjElem ColId="1054" Alias="s_county">
-                                                        <dxl:Ident ColId="1054" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                                                      <dxl:ProjElem ColId="451" Alias="s_county">
+                                                        <dxl:Ident ColId="451" ColName="s_county" TypeMdid="0.1043.1.0"/>
                                                       </dxl:ProjElem>
-                                                      <dxl:ProjElem ColId="1055" Alias="gstate">
-                                                        <dxl:Ident ColId="1055" ColName="gstate" TypeMdid="0.23.1.0"/>
+                                                      <dxl:ProjElem ColId="452" Alias="gstate">
+                                                        <dxl:Ident ColId="452" ColName="gstate" TypeMdid="0.23.1.0"/>
                                                       </dxl:ProjElem>
-                                                      <dxl:ProjElem ColId="1056" Alias="g_county">
-                                                        <dxl:Ident ColId="1056" ColName="g_county" TypeMdid="0.23.1.0"/>
+                                                      <dxl:ProjElem ColId="453" Alias="g_county">
+                                                        <dxl:Ident ColId="453" ColName="g_county" TypeMdid="0.23.1.0"/>
                                                       </dxl:ProjElem>
                                                     </dxl:ProjList>
                                                     <dxl:Filter/>
                                                     <dxl:SortingColumnList>
-                                                      <dxl:SortingColumn ColId="1053" SortOperatorMdid="0.1058.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
+                                                      <dxl:SortingColumn ColId="450" SortOperatorMdid="0.1058.1.0" SortOperatorName="&lt;" SortNullsFirst="false"/>
                                                     </dxl:SortingColumnList>
                                                     <dxl:LimitCount/>
                                                     <dxl:LimitOffset/>
-                                                    <dxl:CTEConsumer CTEId="0" Columns="1052,1053,1054,1055,1056">
+                                                    <dxl:CTEConsumer CTEId="0" Columns="449,450,451,452,453">
                                                       <dxl:Properties>
                                                         <dxl:Cost StartupCost="0" TotalCost="431.000012" Rows="14.062500" Width="11"/>
                                                       </dxl:Properties>
                                                       <dxl:ProjList>
-                                                        <dxl:ProjElem ColId="1052" Alias="sum">
-                                                          <dxl:Ident ColId="1052" ColName="sum" TypeMdid="0.1700.1.0"/>
+                                                        <dxl:ProjElem ColId="449" Alias="sum">
+                                                          <dxl:Ident ColId="449" ColName="sum" TypeMdid="0.1700.1.0"/>
                                                         </dxl:ProjElem>
-                                                        <dxl:ProjElem ColId="1053" Alias="s_state">
-                                                          <dxl:Ident ColId="1053" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                                        <dxl:ProjElem ColId="450" Alias="s_state">
+                                                          <dxl:Ident ColId="450" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                                         </dxl:ProjElem>
-                                                        <dxl:ProjElem ColId="1054" Alias="s_county">
-                                                          <dxl:Ident ColId="1054" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                                                        <dxl:ProjElem ColId="451" Alias="s_county">
+                                                          <dxl:Ident ColId="451" ColName="s_county" TypeMdid="0.1043.1.0"/>
                                                         </dxl:ProjElem>
-                                                        <dxl:ProjElem ColId="1055" Alias="gstate">
-                                                          <dxl:Ident ColId="1055" ColName="gstate" TypeMdid="0.23.1.0"/>
+                                                        <dxl:ProjElem ColId="452" Alias="gstate">
+                                                          <dxl:Ident ColId="452" ColName="gstate" TypeMdid="0.23.1.0"/>
                                                         </dxl:ProjElem>
-                                                        <dxl:ProjElem ColId="1056" Alias="g_county">
-                                                          <dxl:Ident ColId="1056" ColName="g_county" TypeMdid="0.23.1.0"/>
+                                                        <dxl:ProjElem ColId="453" Alias="g_county">
+                                                          <dxl:Ident ColId="453" ColName="g_county" TypeMdid="0.23.1.0"/>
                                                         </dxl:ProjElem>
                                                       </dxl:ProjList>
                                                     </dxl:CTEConsumer>
@@ -16302,22 +16302,22 @@ with results as
                                           <dxl:Cost StartupCost="0" TotalCost="431.000048" Rows="1.000000" Width="36"/>
                                         </dxl:Properties>
                                         <dxl:ProjList>
-                                          <dxl:ProjElem ColId="1471" Alias="sum">
-                                            <dxl:Ident ColId="1471" ColName="sum" TypeMdid="0.1700.1.0"/>
+                                          <dxl:ProjElem ColId="868" Alias="sum">
+                                            <dxl:Ident ColId="868" ColName="sum" TypeMdid="0.1700.1.0"/>
                                           </dxl:ProjElem>
-                                          <dxl:ProjElem ColId="1472" Alias="s_state">
+                                          <dxl:ProjElem ColId="869" Alias="s_state">
                                             <dxl:ConstValue TypeMdid="0.1042.1.0" IsNull="true" LintValue="0"/>
                                           </dxl:ProjElem>
-                                          <dxl:ProjElem ColId="1473" Alias="s_county">
+                                          <dxl:ProjElem ColId="870" Alias="s_county">
                                             <dxl:ConstValue TypeMdid="0.1043.1.0" IsNull="true" LintValue="0"/>
                                           </dxl:ProjElem>
-                                          <dxl:ProjElem ColId="1474" Alias="g_state">
+                                          <dxl:ProjElem ColId="871" Alias="g_state">
                                             <dxl:ConstValue TypeMdid="0.23.1.0" Value="1"/>
                                           </dxl:ProjElem>
-                                          <dxl:ProjElem ColId="1475" Alias="g_county">
+                                          <dxl:ProjElem ColId="872" Alias="g_county">
                                             <dxl:ConstValue TypeMdid="0.23.1.0" Value="1"/>
                                           </dxl:ProjElem>
-                                          <dxl:ProjElem ColId="1476" Alias="lochierarchy">
+                                          <dxl:ProjElem ColId="873" Alias="lochierarchy">
                                             <dxl:ConstValue TypeMdid="0.23.1.0" Value="2"/>
                                           </dxl:ProjElem>
                                         </dxl:ProjList>
@@ -16328,8 +16328,8 @@ with results as
                                             <dxl:Cost StartupCost="0" TotalCost="431.000047" Rows="1.000000" Width="8"/>
                                           </dxl:Properties>
                                           <dxl:ProjList>
-                                            <dxl:ProjElem ColId="1471" Alias="sum">
-                                              <dxl:Ident ColId="1471" ColName="sum" TypeMdid="0.1700.1.0"/>
+                                            <dxl:ProjElem ColId="868" Alias="sum">
+                                              <dxl:Ident ColId="868" ColName="sum" TypeMdid="0.1700.1.0"/>
                                             </dxl:ProjElem>
                                           </dxl:ProjList>
                                           <dxl:Filter/>
@@ -16340,10 +16340,10 @@ with results as
                                             </dxl:Properties>
                                             <dxl:GroupingColumns/>
                                             <dxl:ProjList>
-                                              <dxl:ProjElem ColId="1471" Alias="sum">
-                                                <dxl:AggFunc AggMdid="0.2114.1.0" AggDistinct="false" AggStage="Final" AggKind="n" >
+                                              <dxl:ProjElem ColId="868" Alias="sum">
+                                                <dxl:AggFunc AggMdid="0.2114.1.0" AggDistinct="false" AggStage="Final" AggKind="n">
                                                   <dxl:ValuesList ParamType="aggargs">
-                                                  <dxl:Ident ColId="1480" ColName="ColRef_1480" TypeMdid="0.1700.1.0"/>
+                                                    <dxl:Ident ColId="1480" ColName="ColRef_1480" TypeMdid="0.1700.1.0"/>
                                                   </dxl:ValuesList>
                                                   <dxl:ValuesList ParamType="aggdirectargs"/>
                                                   <dxl:ValuesList ParamType="aggorder"/>
@@ -16370,9 +16370,9 @@ with results as
                                                 <dxl:GroupingColumns/>
                                                 <dxl:ProjList>
                                                   <dxl:ProjElem ColId="1480" Alias="ColRef_1480">
-                                                    <dxl:AggFunc AggMdid="0.2114.1.0" AggDistinct="false" AggStage="Partial" AggKind="n" >
+                                                    <dxl:AggFunc AggMdid="0.2114.1.0" AggDistinct="false" AggStage="Partial" AggKind="n">
                                                       <dxl:ValuesList ParamType="aggargs">
-                                                      <dxl:Ident ColId="1264" ColName="sum" TypeMdid="0.1700.1.0"/>
+                                                        <dxl:Ident ColId="661" ColName="sum" TypeMdid="0.1700.1.0"/>
                                                       </dxl:ValuesList>
                                                       <dxl:ValuesList ParamType="aggdirectargs"/>
                                                       <dxl:ValuesList ParamType="aggorder"/>
@@ -16381,25 +16381,25 @@ with results as
                                                   </dxl:ProjElem>
                                                 </dxl:ProjList>
                                                 <dxl:Filter/>
-                                                <dxl:CTEConsumer CTEId="0" Columns="1264,1265,1266,1267,1268">
+                                                <dxl:CTEConsumer CTEId="0" Columns="661,662,663,664,665">
                                                   <dxl:Properties>
                                                     <dxl:Cost StartupCost="0" TotalCost="431.000008" Rows="14.062500" Width="8"/>
                                                   </dxl:Properties>
                                                   <dxl:ProjList>
-                                                    <dxl:ProjElem ColId="1264" Alias="sum">
-                                                      <dxl:Ident ColId="1264" ColName="sum" TypeMdid="0.1700.1.0"/>
+                                                    <dxl:ProjElem ColId="661" Alias="sum">
+                                                      <dxl:Ident ColId="661" ColName="sum" TypeMdid="0.1700.1.0"/>
                                                     </dxl:ProjElem>
-                                                    <dxl:ProjElem ColId="1265" Alias="s_state">
-                                                      <dxl:Ident ColId="1265" ColName="s_state" TypeMdid="0.1042.1.0"/>
+                                                    <dxl:ProjElem ColId="662" Alias="s_state">
+                                                      <dxl:Ident ColId="662" ColName="s_state" TypeMdid="0.1042.1.0"/>
                                                     </dxl:ProjElem>
-                                                    <dxl:ProjElem ColId="1266" Alias="s_county">
-                                                      <dxl:Ident ColId="1266" ColName="s_county" TypeMdid="0.1043.1.0"/>
+                                                    <dxl:ProjElem ColId="663" Alias="s_county">
+                                                      <dxl:Ident ColId="663" ColName="s_county" TypeMdid="0.1043.1.0"/>
                                                     </dxl:ProjElem>
-                                                    <dxl:ProjElem ColId="1267" Alias="gstate">
-                                                      <dxl:Ident ColId="1267" ColName="gstate" TypeMdid="0.23.1.0"/>
+                                                    <dxl:ProjElem ColId="664" Alias="gstate">
+                                                      <dxl:Ident ColId="664" ColName="gstate" TypeMdid="0.23.1.0"/>
                                                     </dxl:ProjElem>
-                                                    <dxl:ProjElem ColId="1268" Alias="g_county">
-                                                      <dxl:Ident ColId="1268" ColName="g_county" TypeMdid="0.23.1.0"/>
+                                                    <dxl:ProjElem ColId="665" Alias="g_county">
+                                                      <dxl:Ident ColId="665" ColName="g_county" TypeMdid="0.23.1.0"/>
                                                     </dxl:ProjElem>
                                                   </dxl:ProjList>
                                                 </dxl:CTEConsumer>
@@ -16421,7 +16421,7 @@ with results as
                   <dxl:WindowKeyList>
                     <dxl:WindowKey>
                       <dxl:SortingColumnList>
-                        <dxl:SortingColumn ColId="842" SortOperatorMdid="0.1756.1.0" SortOperatorName="&gt;" SortNullsFirst="false"/>
+                        <dxl:SortingColumn ColId="236" SortOperatorMdid="0.1756.1.0" SortOperatorName="&gt;" SortNullsFirst="false"/>
                       </dxl:SortingColumnList>
                     </dxl:WindowKey>
                   </dxl:WindowKeyList>

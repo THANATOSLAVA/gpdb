@@ -4234,8 +4234,8 @@ CExpression *
 CXformUtils::PexprCTEConsumer(CMemoryPool *mp, ULONG ulCTEId,
 							  CColRefArray *colref_array)
 {
-	CLogicalCTEConsumer *popConsumer =
-		GPOS_NEW(mp) CLogicalCTEConsumer(mp, ulCTEId, colref_array);
+	CLogicalCTEConsumer *popConsumer = GPOS_NEW(mp) CLogicalCTEConsumer(
+		mp, ulCTEId, colref_array, true /* assign_inlined_expr */);
 	COptCtxt::PoctxtFromTLS()->Pcteinfo()->IncrementConsumers(ulCTEId);
 
 	return GPOS_NEW(mp) CExpression(mp, popConsumer);
@@ -4630,7 +4630,8 @@ CXformUtils::PexprGbAggOnCTEConsumer2Join(CMemoryPool *mp,
 				CUtils::PdrgpcrCopy(mp, pdrgpcrConsumerOutput);
 			CExpression *pexprNewConsumer = GPOS_NEW(mp)
 				CExpression(mp, GPOS_NEW(mp) CLogicalCTEConsumer(
-									mp, ulCTEId, pdrgpcrNewConsumerOutput));
+									mp, ulCTEId, pdrgpcrNewConsumerOutput,
+									true /* assign_inlined_expr */));
 			pcteinfo->IncrementConsumers(ulCTEId);
 
 			// fix Aggs arguments to use new consumer output column

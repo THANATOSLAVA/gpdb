@@ -292,8 +292,8 @@
           <dxl:ProjElem ColId="11" Alias="c">
             <dxl:Ident ColId="11" ColName="c" TypeMdid="0.20.1.0"/>
           </dxl:ProjElem>
-          <dxl:ProjElem ColId="20" Alias="id">
-            <dxl:Ident ColId="20" ColName="id" TypeMdid="0.23.1.0"/>
+          <dxl:ProjElem ColId="12" Alias="id">
+            <dxl:Ident ColId="12" ColName="id" TypeMdid="0.23.1.0"/>
           </dxl:ProjElem>
         </dxl:ProjList>
         <dxl:Filter/>
@@ -309,8 +309,8 @@
             <dxl:ProjElem ColId="11" Alias="c">
               <dxl:Ident ColId="11" ColName="c" TypeMdid="0.20.1.0"/>
             </dxl:ProjElem>
-            <dxl:ProjElem ColId="20" Alias="id">
-              <dxl:Ident ColId="20" ColName="id" TypeMdid="0.23.1.0"/>
+            <dxl:ProjElem ColId="12" Alias="id">
+              <dxl:Ident ColId="12" ColName="id" TypeMdid="0.23.1.0"/>
             </dxl:ProjElem>
           </dxl:ProjList>
           <dxl:CTEProducer CTEId="0" Columns="0,9">
@@ -337,9 +337,9 @@
                   <dxl:Ident ColId="0" ColName="id" TypeMdid="0.23.1.0"/>
                 </dxl:ProjElem>
                 <dxl:ProjElem ColId="9" Alias="c">
-                  <dxl:AggFunc AggMdid="0.2147.1.0" AggDistinct="false" AggStage="Normal" AggKind="n" >
+                  <dxl:AggFunc AggMdid="0.2147.1.0" AggDistinct="false" AggStage="Normal" AggKind="n">
                     <dxl:ValuesList ParamType="aggargs">
-                    <dxl:ConstValue TypeMdid="0.23.1.0" Value="1"/>
+                      <dxl:ConstValue TypeMdid="0.23.1.0" Value="1"/>
                     </dxl:ValuesList>
                     <dxl:ValuesList ParamType="aggdirectargs"/>
                     <dxl:ValuesList ParamType="aggorder"/>
@@ -400,8 +400,8 @@
               <dxl:ProjElem ColId="11" Alias="c">
                 <dxl:Ident ColId="11" ColName="c" TypeMdid="0.20.1.0"/>
               </dxl:ProjElem>
-              <dxl:ProjElem ColId="20" Alias="id">
-                <dxl:Ident ColId="20" ColName="id" TypeMdid="0.23.1.0"/>
+              <dxl:ProjElem ColId="12" Alias="id">
+                <dxl:Ident ColId="12" ColName="id" TypeMdid="0.23.1.0"/>
               </dxl:ProjElem>
             </dxl:ProjList>
             <dxl:Filter/>
@@ -416,14 +416,14 @@
                 <dxl:ProjElem ColId="11" Alias="c">
                   <dxl:Ident ColId="11" ColName="c" TypeMdid="0.20.1.0"/>
                 </dxl:ProjElem>
-                <dxl:ProjElem ColId="20" Alias="id">
-                  <dxl:Ident ColId="20" ColName="id" TypeMdid="0.23.1.0"/>
+                <dxl:ProjElem ColId="12" Alias="id">
+                  <dxl:Ident ColId="12" ColName="id" TypeMdid="0.23.1.0"/>
                 </dxl:ProjElem>
               </dxl:ProjList>
               <dxl:Filter>
                 <dxl:Comparison ComparisonOperator="=" OperatorMdid="0.96.1.0">
                   <dxl:Ident ColId="10" ColName="id" TypeMdid="0.23.1.0"/>
-                  <dxl:Ident ColId="20" ColName="id" TypeMdid="0.23.1.0"/>
+                  <dxl:Ident ColId="12" ColName="id" TypeMdid="0.23.1.0"/>
                 </dxl:Comparison>
               </dxl:Filter>
               <dxl:OneTimeFilter/>
@@ -432,7 +432,7 @@
                   <dxl:Cost StartupCost="0" TotalCost="431.000045" Rows="1.000000" Width="16"/>
                 </dxl:Properties>
                 <dxl:ProjList>
-                  <dxl:ProjElem ColId="20" Alias="id">
+                  <dxl:ProjElem ColId="12" Alias="id">
                     <dxl:Ident ColId="10" ColName="id" TypeMdid="0.23.1.0"/>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="10" Alias="id">
@@ -464,28 +464,28 @@
                 <dxl:Cost StartupCost="0" TotalCost="431.000045" Rows="1.000000" Width="16"/>
               </dxl:Properties>
               <dxl:ProjList>
-                <dxl:ProjElem ColId="21" Alias="id">
-                  <dxl:Ident ColId="21" ColName="id" TypeMdid="0.23.1.0"/>
+                <dxl:ProjElem ColId="13" Alias="id">
+                  <dxl:Ident ColId="13" ColName="id" TypeMdid="0.23.1.0"/>
                 </dxl:ProjElem>
-                <dxl:ProjElem ColId="22" Alias="c">
-                  <dxl:Ident ColId="22" ColName="c" TypeMdid="0.20.1.0"/>
+                <dxl:ProjElem ColId="14" Alias="c">
+                  <dxl:Ident ColId="14" ColName="c" TypeMdid="0.20.1.0"/>
                 </dxl:ProjElem>
-                <dxl:ProjElem ColId="31" Alias="id">
+                <dxl:ProjElem ColId="15" Alias="id">
                   <dxl:ConstValue TypeMdid="0.23.1.0" Value="-1"/>
                 </dxl:ProjElem>
               </dxl:ProjList>
               <dxl:Filter/>
               <dxl:OneTimeFilter/>
-              <dxl:CTEConsumer CTEId="0" Columns="21,22">
+              <dxl:CTEConsumer CTEId="0" Columns="13,14">
                 <dxl:Properties>
                   <dxl:Cost StartupCost="0" TotalCost="431.000029" Rows="1.000000" Width="12"/>
                 </dxl:Properties>
                 <dxl:ProjList>
-                  <dxl:ProjElem ColId="21" Alias="id">
-                    <dxl:Ident ColId="21" ColName="id" TypeMdid="0.23.1.0"/>
+                  <dxl:ProjElem ColId="13" Alias="id">
+                    <dxl:Ident ColId="13" ColName="id" TypeMdid="0.23.1.0"/>
                   </dxl:ProjElem>
-                  <dxl:ProjElem ColId="22" Alias="c">
-                    <dxl:Ident ColId="22" ColName="c" TypeMdid="0.20.1.0"/>
+                  <dxl:ProjElem ColId="14" Alias="c">
+                    <dxl:Ident ColId="14" ColName="c" TypeMdid="0.20.1.0"/>
                   </dxl:ProjElem>
                 </dxl:ProjList>
               </dxl:CTEConsumer>

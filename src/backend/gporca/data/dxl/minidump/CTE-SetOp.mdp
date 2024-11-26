@@ -160,6 +160,16 @@ SQL: with v as (select 1 as one) select one from v union all select one from v u
               </dxl:ProjElem>
             </dxl:ProjList>
           </dxl:CTEConsumer>
+          <dxl:CTEConsumer CTEId="0" Columns="3">
+            <dxl:Properties>
+              <dxl:Cost StartupCost="0" TotalCost="431.000010" Rows="1.000000" Width="4"/>
+            </dxl:Properties>
+            <dxl:ProjList>
+              <dxl:ProjElem ColId="3" Alias="one">
+                <dxl:Ident ColId="3" ColName="one" TypeMdid="0.23.1.0"/>
+              </dxl:ProjElem>
+            </dxl:ProjList>
+          </dxl:CTEConsumer>
           <dxl:CTEConsumer CTEId="0" Columns="4">
             <dxl:Properties>
               <dxl:Cost StartupCost="0" TotalCost="431.000010" Rows="1.000000" Width="4"/>
@@ -167,16 +177,6 @@ SQL: with v as (select 1 as one) select one from v union all select one from v u
             <dxl:ProjList>
               <dxl:ProjElem ColId="4" Alias="one">
                 <dxl:Ident ColId="4" ColName="one" TypeMdid="0.23.1.0"/>
-              </dxl:ProjElem>
-            </dxl:ProjList>
-          </dxl:CTEConsumer>
-          <dxl:CTEConsumer CTEId="0" Columns="6">
-            <dxl:Properties>
-              <dxl:Cost StartupCost="0" TotalCost="431.000010" Rows="1.000000" Width="4"/>
-            </dxl:Properties>
-            <dxl:ProjList>
-              <dxl:ProjElem ColId="6" Alias="one">
-                <dxl:Ident ColId="6" ColName="one" TypeMdid="0.23.1.0"/>
               </dxl:ProjElem>
             </dxl:ProjList>
           </dxl:CTEConsumer>

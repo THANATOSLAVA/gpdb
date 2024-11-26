@@ -224,7 +224,7 @@ explain with v as (select x,y from bar) select v1.x from v v1, v v2 where v1.x =
           <dxl:HashCondList>
             <dxl:Comparison ComparisonOperator="=" OperatorMdid="0.96.1.0">
               <dxl:Ident ColId="9" ColName="x" TypeMdid="0.23.1.0"/>
-              <dxl:Ident ColId="18" ColName="x" TypeMdid="0.23.1.0"/>
+              <dxl:Ident ColId="11" ColName="x" TypeMdid="0.23.1.0"/>
             </dxl:Comparison>
           </dxl:HashCondList>
           <dxl:TableScan>
@@ -241,13 +241,13 @@ explain with v as (select x,y from bar) select v1.x from v v1, v v2 where v1.x =
               <dxl:Columns>
                 <dxl:Column ColId="9" Attno="1" ColName="x" TypeMdid="0.23.1.0" ColWidth="4"/>
                 <dxl:Column ColId="10" Attno="2" ColName="y" TypeMdid="0.23.1.0" ColWidth="4"/>
-                <dxl:Column ColId="11" Attno="-1" ColName="ctid" TypeMdid="0.27.1.0" ColWidth="6"/>
-                <dxl:Column ColId="12" Attno="-3" ColName="xmin" TypeMdid="0.28.1.0" ColWidth="4"/>
-                <dxl:Column ColId="13" Attno="-4" ColName="cmin" TypeMdid="0.29.1.0" ColWidth="4"/>
-                <dxl:Column ColId="14" Attno="-5" ColName="xmax" TypeMdid="0.28.1.0" ColWidth="4"/>
-                <dxl:Column ColId="15" Attno="-6" ColName="cmax" TypeMdid="0.29.1.0" ColWidth="4"/>
-                <dxl:Column ColId="16" Attno="-7" ColName="tableoid" TypeMdid="0.26.1.0" ColWidth="4"/>
-                <dxl:Column ColId="17" Attno="-8" ColName="gp_segment_id" TypeMdid="0.23.1.0" ColWidth="4"/>
+                <dxl:Column ColId="13" Attno="-1" ColName="ctid" TypeMdid="0.27.1.0" ColWidth="6"/>
+                <dxl:Column ColId="14" Attno="-3" ColName="xmin" TypeMdid="0.28.1.0" ColWidth="4"/>
+                <dxl:Column ColId="15" Attno="-4" ColName="cmin" TypeMdid="0.29.1.0" ColWidth="4"/>
+                <dxl:Column ColId="16" Attno="-5" ColName="xmax" TypeMdid="0.28.1.0" ColWidth="4"/>
+                <dxl:Column ColId="17" Attno="-6" ColName="cmax" TypeMdid="0.29.1.0" ColWidth="4"/>
+                <dxl:Column ColId="18" Attno="-7" ColName="tableoid" TypeMdid="0.26.1.0" ColWidth="4"/>
+                <dxl:Column ColId="19" Attno="-8" ColName="gp_segment_id" TypeMdid="0.23.1.0" ColWidth="4"/>
               </dxl:Columns>
             </dxl:TableDescriptor>
           </dxl:TableScan>
@@ -256,15 +256,15 @@ explain with v as (select x,y from bar) select v1.x from v v1, v v2 where v1.x =
               <dxl:Cost StartupCost="0" TotalCost="431.000021" Rows="1.000000" Width="4"/>
             </dxl:Properties>
             <dxl:ProjList>
-              <dxl:ProjElem ColId="18" Alias="x">
-                <dxl:Ident ColId="18" ColName="x" TypeMdid="0.23.1.0"/>
+              <dxl:ProjElem ColId="11" Alias="x">
+                <dxl:Ident ColId="11" ColName="x" TypeMdid="0.23.1.0"/>
               </dxl:ProjElem>
             </dxl:ProjList>
             <dxl:Filter/>
             <dxl:TableDescriptor Mdid="6.221152.1.0" TableName="bar">
               <dxl:Columns>
-                <dxl:Column ColId="18" Attno="1" ColName="x" TypeMdid="0.23.1.0" ColWidth="4"/>
-                <dxl:Column ColId="19" Attno="2" ColName="y" TypeMdid="0.23.1.0" ColWidth="4"/>
+                <dxl:Column ColId="11" Attno="1" ColName="x" TypeMdid="0.23.1.0" ColWidth="4"/>
+                <dxl:Column ColId="12" Attno="2" ColName="y" TypeMdid="0.23.1.0" ColWidth="4"/>
                 <dxl:Column ColId="20" Attno="-1" ColName="ctid" TypeMdid="0.27.1.0" ColWidth="6"/>
                 <dxl:Column ColId="21" Attno="-3" ColName="xmin" TypeMdid="0.28.1.0" ColWidth="4"/>
                 <dxl:Column ColId="22" Attno="-4" ColName="cmin" TypeMdid="0.29.1.0" ColWidth="4"/>

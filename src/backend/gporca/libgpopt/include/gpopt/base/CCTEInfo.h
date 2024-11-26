@@ -212,9 +212,8 @@ private:
 	// number of consumers of given CTE inside a given parent
 	ULONG UlConsumersInParent(ULONG ulConsumerId, ULONG ulParentId) const;
 
-	// find all CTE consumers inside given parent, and push them to the given stack
-	void FindConsumersInParent(ULONG ulParentId, CBitSet *pbsUnusedConsumers,
-							   CStack<ULONG> *pstack);
+	// Find all CTE producers defined but not used
+	void FindUnusedProducers(CBitSet *pbsUnusedConsumers);
 
 public:
 	// ctor
@@ -239,8 +238,21 @@ public:
 	// add cte producer to hashmap
 	void AddCTEProducer(CExpression *pexprCTEProducer);
 
-	// replace cte producer with given expression
+	// Replace cte producer with given expression, preprocessed
+	// by the given processor
 	void ReplaceCTEProducer(CExpression *pexprCTEProducer);
+
+	// Prune unused CTE anchors in all CTE producers
+	void PruneUnusedCTEs();
+	void InitDefaultStats();
+
+	// Create inline expressions for all the CTE consumers
+	// nested in the given expression
+	void CreateInlinedExprs(CMemoryPool *mp, CExpression *pexpr);
+
+	// Create inline expressions for all the CTE consumers
+	// nested in all the CTE producers
+	void CreateInlinedExprs(CMemoryPool *mp);
 
 	// next available CTE id
 	ULONG

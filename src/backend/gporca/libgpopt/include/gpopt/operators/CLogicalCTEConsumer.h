@@ -44,8 +44,8 @@ private:
 	// output columns
 	CColRefSet *m_pcrsOutput;
 
-	// create the inlined version of this consumer as well as the column mapping
-	void CreateInlinedExpr(CMemoryPool *mp);
+	// Create the CTE producer-consumer column mapping
+	void MapProducerConsumerColumns(CMemoryPool *mp);
 
 	// private copy ctor
 	CLogicalCTEConsumer(const CLogicalCTEConsumer &);
@@ -55,7 +55,10 @@ public:
 	explicit CLogicalCTEConsumer(CMemoryPool *mp);
 
 	// ctor
-	CLogicalCTEConsumer(CMemoryPool *mp, ULONG id, CColRefArray *colref_array);
+	// The `assign_inlined_expr` flag controls when the inlined expression
+	// is created. See the .cpp file for more details
+	CLogicalCTEConsumer(CMemoryPool *mp, ULONG id, CColRefArray *colref_array,
+						BOOL assign_inlined_expr);
 
 	// dtor
 	virtual ~CLogicalCTEConsumer();
@@ -99,6 +102,9 @@ public:
 	{
 		return m_pexprInlined;
 	}
+
+	// create the inlined version of this consumer as well as the column mapping
+	void CreateInlinedExpr(CMemoryPool *mp);
 
 	// operator specific hash function
 	virtual ULONG HashValue() const;

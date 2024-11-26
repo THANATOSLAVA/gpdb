@@ -218,8 +218,8 @@ CXformUnnestTVF::Transform(CXformContext *pxfctxt, CXformResult *pxfres,
 		pexprCTEProd->DeriveOutputColumns()->Pdrgpcr(mp);
 	CColRefArray *pdrgpcrConsumerOutput =
 		CUtils::PdrgpcrCopy(mp, pdrgpcrProducerOutput);
-	CLogicalCTEConsumer *popConsumer =
-		GPOS_NEW(mp) CLogicalCTEConsumer(mp, ulCTEId, pdrgpcrConsumerOutput);
+	CLogicalCTEConsumer *popConsumer = GPOS_NEW(mp) CLogicalCTEConsumer(
+		mp, ulCTEId, pdrgpcrConsumerOutput, true /* assign_inlined_expr */);
 	CExpression *pexprCTECons = GPOS_NEW(mp) CExpression(mp, popConsumer);
 	pcteinfo->IncrementConsumers(ulCTEId);
 	pdrgpcrProducerOutput->Release();

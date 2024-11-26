@@ -51,10 +51,6 @@ CQueryContext::CQueryContext(CMemoryPool *mp, CExpression *pexpr,
 	const ULONG ulReqdColumns = m_pdrgpcr->Size();
 #endif	//GPOS_DEBUG
 
-	// mark unused CTEs
-	CCTEInfo *pcteinfo = COptCtxt::PoctxtFromTLS()->Pcteinfo();
-	pcteinfo->MarkUnusedCTEs();
-
 	CColRefSet *pcrsOutputAndOrderingCols = GPOS_NEW(mp) CColRefSet(mp);
 	CColRefSet *pcrsOrderSpec = prpp->Peo()->PosRequired()->PcrsUsed(mp);
 
@@ -73,12 +69,15 @@ CQueryContext::CQueryContext(CMemoryPool *mp, CExpression *pexpr,
 
 	// collect CTE predicates and add them to CTE producer expressions
 	CExpressionPreprocessor::AddPredsToCTEProducers(mp, m_pexpr);
+	CCTEInfo *pcteinfo = COptCtxt::PoctxtFromTLS()->Pcteinfo();
+	pcteinfo->InitDefaultStats();
 
 	CColumnFactory *col_factory = COptCtxt::PoctxtFromTLS()->Pcf();
 
 	// create the mapping between the computed column, defined in the expression
 	// and all CTEs, and its corresponding used columns
 	MapComputedToUsedCols(col_factory, m_pexpr);
+
 	pcteinfo->MapComputedToUsedCols(col_factory);
 }
 
@@ -237,8 +236,21 @@ CQueryContext::PqcGenerate(CMemoryPool *mp, CExpression *pexpr,
 	CEnfdRewindability *per =
 		GPOS_NEW(mp) CEnfdRewindability(prs, CEnfdRewindability::ErmSatisfy);
 
+	// By this time, we have collected the full map of the CTE
+	// dependence, i.e. which CTE is referenced by the main query or
+	// another CTE. First, we prune CTEs by removing the anchors of
+	// the unused CTEs.
+	CCTEInfo *pcteinfo = poptctxt->Pcteinfo();
+	pcteinfo->MarkUnusedCTEs();
+	pcteinfo->PruneUnusedCTEs();
+	// Then, we update the inline expressions for the main query
+	// and all the CTE consumers, so they point to the first child of
+	// the updated CTE producers.
+	pcteinfo->CreateInlinedExprs(mp, pexprResult);
+	pcteinfo->CreateInlinedExprs(mp);
+
 	// Required CTEs are obtained from the CTEInfo global information in the optimizer context
-	CCTEReq *pcter = poptctxt->Pcteinfo()->PcterProducers(mp);
+	CCTEReq *pcter = pcteinfo->PcterProducers(mp);
 
 	// NB: Partition propagation requirements are not initialized here.  They are
 	// constructed later based on derived relation properties (CPartInfo) by

@@ -509,26 +509,26 @@
       </dxl:LogicalInsert>
     </dxl:Query>
     <dxl:Plan Id="0" SpaceSize="1180">
-      <dxl:DMLInsert Columns="38,39,42,43,44" ActionCol="48" CtidCol="0" SegmentIdCol="0">
+      <dxl:DMLInsert Columns="22,23,26,27,28" ActionCol="48" CtidCol="0" SegmentIdCol="0">
         <dxl:Properties>
           <dxl:Cost StartupCost="0" TotalCost="867.122533" Rows="96.000000" Width="36"/>
         </dxl:Properties>
         <dxl:DirectDispatchInfo/>
         <dxl:ProjList>
-          <dxl:ProjElem ColId="38" Alias="?column?">
-            <dxl:Ident ColId="38" ColName="?column?" TypeMdid="0.25.1.0"/>
+          <dxl:ProjElem ColId="22" Alias="?column?">
+            <dxl:Ident ColId="22" ColName="?column?" TypeMdid="0.25.1.0"/>
           </dxl:ProjElem>
-          <dxl:ProjElem ColId="39" Alias="?column?">
-            <dxl:Ident ColId="39" ColName="?column?" TypeMdid="0.25.1.0"/>
+          <dxl:ProjElem ColId="23" Alias="?column?">
+            <dxl:Ident ColId="23" ColName="?column?" TypeMdid="0.25.1.0"/>
           </dxl:ProjElem>
-          <dxl:ProjElem ColId="42" Alias="lang_count">
-            <dxl:Ident ColId="42" ColName="lang_count" TypeMdid="0.23.1.0"/>
+          <dxl:ProjElem ColId="26" Alias="lang_count">
+            <dxl:Ident ColId="26" ColName="lang_count" TypeMdid="0.23.1.0"/>
           </dxl:ProjElem>
-          <dxl:ProjElem ColId="43" Alias="area">
-            <dxl:Ident ColId="43" ColName="area" TypeMdid="0.701.1.0"/>
+          <dxl:ProjElem ColId="27" Alias="area">
+            <dxl:Ident ColId="27" ColName="area" TypeMdid="0.701.1.0"/>
           </dxl:ProjElem>
-          <dxl:ProjElem ColId="44" Alias="gnp">
-            <dxl:Ident ColId="44" ColName="gnp" TypeMdid="0.701.1.0"/>
+          <dxl:ProjElem ColId="28" Alias="gnp">
+            <dxl:Ident ColId="28" ColName="gnp" TypeMdid="0.701.1.0"/>
           </dxl:ProjElem>
         </dxl:ProjList>
         <dxl:TableDescriptor Mdid="6.57387.1.0" TableName="countries_results">
@@ -552,25 +552,25 @@
             <dxl:Cost StartupCost="0" TotalCost="862.122533" Rows="96.000000" Width="40"/>
           </dxl:Properties>
           <dxl:ProjList>
-            <dxl:ProjElem ColId="38" Alias="?column?">
-              <dxl:Ident ColId="38" ColName="?column?" TypeMdid="0.25.1.0"/>
+            <dxl:ProjElem ColId="22" Alias="?column?">
+              <dxl:Ident ColId="22" ColName="?column?" TypeMdid="0.25.1.0"/>
             </dxl:ProjElem>
-            <dxl:ProjElem ColId="39" Alias="?column?">
-              <dxl:Ident ColId="39" ColName="?column?" TypeMdid="0.25.1.0"/>
+            <dxl:ProjElem ColId="23" Alias="?column?">
+              <dxl:Ident ColId="23" ColName="?column?" TypeMdid="0.25.1.0"/>
             </dxl:ProjElem>
-            <dxl:ProjElem ColId="42" Alias="lang_count">
-              <dxl:FuncExpr FuncId="0.480.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+            <dxl:ProjElem ColId="26" Alias="lang_count">
+              <dxl:FuncExpr FuncId="0.480.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                 <dxl:Ident ColId="19" ColName="lang_count" TypeMdid="0.20.1.0"/>
               </dxl:FuncExpr>
             </dxl:ProjElem>
-            <dxl:ProjElem ColId="43" Alias="area">
+            <dxl:ProjElem ColId="27" Alias="area">
               <dxl:Cast TypeMdid="0.701.1.0" FuncId="0.316.1.0">
-                <dxl:Ident ColId="40" ColName="?column?" TypeMdid="0.23.1.0"/>
+                <dxl:Ident ColId="24" ColName="?column?" TypeMdid="0.23.1.0"/>
               </dxl:Cast>
             </dxl:ProjElem>
-            <dxl:ProjElem ColId="44" Alias="gnp">
+            <dxl:ProjElem ColId="28" Alias="gnp">
               <dxl:Cast TypeMdid="0.701.1.0" FuncId="0.316.1.0">
-                <dxl:Ident ColId="41" ColName="?column?" TypeMdid="0.23.1.0"/>
+                <dxl:Ident ColId="25" ColName="?column?" TypeMdid="0.23.1.0"/>
               </dxl:Cast>
             </dxl:ProjElem>
             <dxl:ProjElem ColId="48" Alias="ColRef_0048">
@@ -587,24 +587,24 @@
               <dxl:ProjElem ColId="19" Alias="lang_count">
                 <dxl:Ident ColId="19" ColName="lang_count" TypeMdid="0.20.1.0"/>
               </dxl:ProjElem>
-              <dxl:ProjElem ColId="38" Alias="?column?">
-                <dxl:Ident ColId="38" ColName="?column?" TypeMdid="0.25.1.0"/>
+              <dxl:ProjElem ColId="22" Alias="?column?">
+                <dxl:Ident ColId="22" ColName="?column?" TypeMdid="0.25.1.0"/>
               </dxl:ProjElem>
-              <dxl:ProjElem ColId="39" Alias="?column?">
-                <dxl:Ident ColId="39" ColName="?column?" TypeMdid="0.25.1.0"/>
+              <dxl:ProjElem ColId="23" Alias="?column?">
+                <dxl:Ident ColId="23" ColName="?column?" TypeMdid="0.25.1.0"/>
               </dxl:ProjElem>
-              <dxl:ProjElem ColId="40" Alias="?column?">
-                <dxl:Ident ColId="40" ColName="?column?" TypeMdid="0.23.1.0"/>
+              <dxl:ProjElem ColId="24" Alias="?column?">
+                <dxl:Ident ColId="24" ColName="?column?" TypeMdid="0.23.1.0"/>
               </dxl:ProjElem>
-              <dxl:ProjElem ColId="41" Alias="?column?">
-                <dxl:Ident ColId="41" ColName="?column?" TypeMdid="0.23.1.0"/>
+              <dxl:ProjElem ColId="25" Alias="?column?">
+                <dxl:Ident ColId="25" ColName="?column?" TypeMdid="0.23.1.0"/>
               </dxl:ProjElem>
             </dxl:ProjList>
             <dxl:Filter/>
             <dxl:SortingColumnList/>
             <dxl:HashExprList>
               <dxl:HashExpr>
-                <dxl:Ident ColId="38" ColName="?column?" TypeMdid="0.25.1.0"/>
+                <dxl:Ident ColId="22" ColName="?column?" TypeMdid="0.25.1.0"/>
               </dxl:HashExpr>
             </dxl:HashExprList>
             <dxl:Result>
@@ -615,17 +615,17 @@
                 <dxl:ProjElem ColId="19" Alias="lang_count">
                   <dxl:Ident ColId="19" ColName="lang_count" TypeMdid="0.20.1.0"/>
                 </dxl:ProjElem>
-                <dxl:ProjElem ColId="38" Alias="?column?">
-                  <dxl:Ident ColId="38" ColName="?column?" TypeMdid="0.25.1.0"/>
+                <dxl:ProjElem ColId="22" Alias="?column?">
+                  <dxl:Ident ColId="22" ColName="?column?" TypeMdid="0.25.1.0"/>
                 </dxl:ProjElem>
-                <dxl:ProjElem ColId="39" Alias="?column?">
-                  <dxl:Ident ColId="39" ColName="?column?" TypeMdid="0.25.1.0"/>
+                <dxl:ProjElem ColId="23" Alias="?column?">
+                  <dxl:Ident ColId="23" ColName="?column?" TypeMdid="0.25.1.0"/>
                 </dxl:ProjElem>
-                <dxl:ProjElem ColId="40" Alias="?column?">
-                  <dxl:Ident ColId="40" ColName="?column?" TypeMdid="0.23.1.0"/>
+                <dxl:ProjElem ColId="24" Alias="?column?">
+                  <dxl:Ident ColId="24" ColName="?column?" TypeMdid="0.23.1.0"/>
                 </dxl:ProjElem>
-                <dxl:ProjElem ColId="41" Alias="?column?">
-                  <dxl:Ident ColId="41" ColName="?column?" TypeMdid="0.23.1.0"/>
+                <dxl:ProjElem ColId="25" Alias="?column?">
+                  <dxl:Ident ColId="25" ColName="?column?" TypeMdid="0.23.1.0"/>
                 </dxl:ProjElem>
               </dxl:ProjList>
               <dxl:Filter/>
@@ -635,16 +635,16 @@
                   <dxl:Cost StartupCost="0" TotalCost="862.114848" Rows="96.000000" Width="32"/>
                 </dxl:Properties>
                 <dxl:ProjList>
-                  <dxl:ProjElem ColId="38" Alias="?column?">
+                  <dxl:ProjElem ColId="22" Alias="?column?">
                     <dxl:ConstValue TypeMdid="0.25.1.0" Value="AAAABmFh" LintValue="546841388"/>
                   </dxl:ProjElem>
-                  <dxl:ProjElem ColId="39" Alias="?column?">
+                  <dxl:ProjElem ColId="23" Alias="?column?">
                     <dxl:ConstValue TypeMdid="0.25.1.0" Value="AAAABmJi" LintValue="538460964"/>
                   </dxl:ProjElem>
-                  <dxl:ProjElem ColId="40" Alias="?column?">
+                  <dxl:ProjElem ColId="24" Alias="?column?">
                     <dxl:ConstValue TypeMdid="0.23.1.0" Value="123"/>
                   </dxl:ProjElem>
-                  <dxl:ProjElem ColId="41" Alias="?column?">
+                  <dxl:ProjElem ColId="25" Alias="?column?">
                     <dxl:ConstValue TypeMdid="0.23.1.0" Value="12"/>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="19" Alias="lang_count">
@@ -663,7 +663,7 @@
                   </dxl:GroupingColumns>
                   <dxl:ProjList>
                     <dxl:ProjElem ColId="19" Alias="lang_count">
-                      <dxl:AggFunc AggMdid="0.2803.1.0" AggDistinct="false" AggStage="Normal" AggKind="n" >
+                      <dxl:AggFunc AggMdid="0.2803.1.0" AggDistinct="false" AggStage="Normal" AggKind="n">
                         <dxl:ValuesList ParamType="aggargs"/>
                         <dxl:ValuesList ParamType="aggdirectargs"/>
                         <dxl:ValuesList ParamType="aggorder"/>
@@ -731,14 +731,14 @@
                         <dxl:TableDescriptor Mdid="6.57366.1.0" TableName="countrylanguage">
                           <dxl:Columns>
                             <dxl:Column ColId="21" Attno="1" ColName="countrycode" TypeMdid="0.1042.1.0" TypeModifier="7" ColWidth="4"/>
-                            <dxl:Column ColId="30" Attno="2" ColName="language" TypeMdid="0.25.1.0" ColWidth="16"/>
-                            <dxl:Column ColId="31" Attno="-1" ColName="ctid" TypeMdid="0.27.1.0" ColWidth="6"/>
-                            <dxl:Column ColId="32" Attno="-3" ColName="xmin" TypeMdid="0.28.1.0" ColWidth="4"/>
-                            <dxl:Column ColId="33" Attno="-4" ColName="cmin" TypeMdid="0.29.1.0" ColWidth="4"/>
-                            <dxl:Column ColId="34" Attno="-5" ColName="xmax" TypeMdid="0.28.1.0" ColWidth="4"/>
-                            <dxl:Column ColId="35" Attno="-6" ColName="cmax" TypeMdid="0.29.1.0" ColWidth="4"/>
-                            <dxl:Column ColId="36" Attno="-7" ColName="tableoid" TypeMdid="0.26.1.0" ColWidth="4"/>
-                            <dxl:Column ColId="37" Attno="-8" ColName="gp_segment_id" TypeMdid="0.23.1.0" ColWidth="4"/>
+                            <dxl:Column ColId="37" Attno="2" ColName="language" TypeMdid="0.25.1.0" ColWidth="16"/>
+                            <dxl:Column ColId="38" Attno="-1" ColName="ctid" TypeMdid="0.27.1.0" ColWidth="6"/>
+                            <dxl:Column ColId="39" Attno="-3" ColName="xmin" TypeMdid="0.28.1.0" ColWidth="4"/>
+                            <dxl:Column ColId="40" Attno="-4" ColName="cmin" TypeMdid="0.29.1.0" ColWidth="4"/>
+                            <dxl:Column ColId="41" Attno="-5" ColName="xmax" TypeMdid="0.28.1.0" ColWidth="4"/>
+                            <dxl:Column ColId="42" Attno="-6" ColName="cmax" TypeMdid="0.29.1.0" ColWidth="4"/>
+                            <dxl:Column ColId="43" Attno="-7" ColName="tableoid" TypeMdid="0.26.1.0" ColWidth="4"/>
+                            <dxl:Column ColId="44" Attno="-8" ColName="gp_segment_id" TypeMdid="0.23.1.0" ColWidth="4"/>
                           </dxl:Columns>
                         </dxl:TableDescriptor>
                       </dxl:TableScan>
@@ -756,14 +756,14 @@
                       <dxl:TableDescriptor Mdid="6.57345.1.0" TableName="country">
                         <dxl:Columns>
                           <dxl:Column ColId="20" Attno="1" ColName="code" TypeMdid="0.1042.1.0" TypeModifier="7" ColWidth="4"/>
-                          <dxl:Column ColId="22" Attno="2" ColName="name" TypeMdid="0.25.1.0" ColWidth="4"/>
-                          <dxl:Column ColId="23" Attno="-1" ColName="ctid" TypeMdid="0.27.1.0" ColWidth="6"/>
-                          <dxl:Column ColId="24" Attno="-3" ColName="xmin" TypeMdid="0.28.1.0" ColWidth="4"/>
-                          <dxl:Column ColId="25" Attno="-4" ColName="cmin" TypeMdid="0.29.1.0" ColWidth="4"/>
-                          <dxl:Column ColId="26" Attno="-5" ColName="xmax" TypeMdid="0.28.1.0" ColWidth="4"/>
-                          <dxl:Column ColId="27" Attno="-6" ColName="cmax" TypeMdid="0.29.1.0" ColWidth="4"/>
-                          <dxl:Column ColId="28" Attno="-7" ColName="tableoid" TypeMdid="0.26.1.0" ColWidth="4"/>
-                          <dxl:Column ColId="29" Attno="-8" ColName="gp_segment_id" TypeMdid="0.23.1.0" ColWidth="4"/>
+                          <dxl:Column ColId="29" Attno="2" ColName="name" TypeMdid="0.25.1.0" ColWidth="4"/>
+                          <dxl:Column ColId="30" Attno="-1" ColName="ctid" TypeMdid="0.27.1.0" ColWidth="6"/>
+                          <dxl:Column ColId="31" Attno="-3" ColName="xmin" TypeMdid="0.28.1.0" ColWidth="4"/>
+                          <dxl:Column ColId="32" Attno="-4" ColName="cmin" TypeMdid="0.29.1.0" ColWidth="4"/>
+                          <dxl:Column ColId="33" Attno="-5" ColName="xmax" TypeMdid="0.28.1.0" ColWidth="4"/>
+                          <dxl:Column ColId="34" Attno="-6" ColName="cmax" TypeMdid="0.29.1.0" ColWidth="4"/>
+                          <dxl:Column ColId="35" Attno="-7" ColName="tableoid" TypeMdid="0.26.1.0" ColWidth="4"/>
+                          <dxl:Column ColId="36" Attno="-8" ColName="gp_segment_id" TypeMdid="0.23.1.0" ColWidth="4"/>
                         </dxl:Columns>
                       </dxl:TableDescriptor>
                     </dxl:TableScan>

@@ -50,7 +50,8 @@ CLogicalCTEConsumer::CLogicalCTEConsumer(CMemoryPool *mp)
 //
 //---------------------------------------------------------------------------
 CLogicalCTEConsumer::CLogicalCTEConsumer(CMemoryPool *mp, ULONG id,
-										 CColRefArray *colref_array)
+										 CColRefArray *colref_array,
+										 BOOL assign_inlined_expr)
 	: CLogical(mp),
 	  m_id(id),
 	  m_pdrgpcr(colref_array),
@@ -59,11 +60,30 @@ CLogicalCTEConsumer::CLogicalCTEConsumer(CMemoryPool *mp, ULONG id,
 {
 	GPOS_ASSERT(NULL != colref_array);
 	m_pcrsOutput = GPOS_NEW(mp) CColRefSet(mp, m_pdrgpcr);
-	CreateInlinedExpr(mp);
-	m_pcrsLocalUsed->Include(m_pdrgpcr);
+	MapProducerConsumerColumns(mp);
 
-	// map consumer columns to their positions in consumer output
-	COptCtxt::PoctxtFromTLS()->Pcteinfo()->AddConsumerCols(id, m_pdrgpcr);
+	// For each consumer, we generate an inlined expression, in case
+	// the optimizer chooses to inline the CTE. This flag controls
+	// when that inlined expression is created.
+	//
+	// It's turned off during the query translation phase. Meaning
+	// the inlined expression isn't generated as part of the
+	// consumer's construction. Instead, the inlined expression
+	// generation is deferred until we build the query context,
+	// when we have complete knowledge about CTE dependencies. At
+	// that point, we would have updated the producer expressions,
+	// with the first child representing the inlined expression
+	// for the corresponding consumer.
+	//
+	// This flag is kept on after query expression preprocessing.
+	// Any consumers created during the optimization phase will
+	// have their inlined expressions assigned right away, as the
+	// producers would already be finalized by then.
+	if (assign_inlined_expr)
+	{
+		CreateInlinedExpr(mp);
+	}
+	m_pcrsLocalUsed->Include(m_pdrgpcr);
 }
 
 //---------------------------------------------------------------------------
@@ -84,27 +104,61 @@ CLogicalCTEConsumer::~CLogicalCTEConsumer()
 
 //---------------------------------------------------------------------------
 //	@function:
+//		CLogicalCTEConsumer::MapProducerConsumerColumns
+//
+//	@doc:
+//		Create the CTE producer-consumer column mapping
+//
+//---------------------------------------------------------------------------
+void
+CLogicalCTEConsumer::MapProducerConsumerColumns(CMemoryPool *mp)
+{
+	CExpression *pexprProducer =
+		COptCtxt::PoctxtFromTLS()->Pcteinfo()->PexprCTEProducer(m_id);
+	GPOS_ASSERT(NULL != pexprProducer);
+
+	CLogicalCTEProducer *popProducer =
+		CLogicalCTEProducer::PopConvert(pexprProducer->Pop());
+
+	m_phmulcr = CUtils::PhmulcrMapping(mp, popProducer->Pdrgpcr(), m_pdrgpcr);
+}
+
+//---------------------------------------------------------------------------
+//	@function:
 //		CLogicalCTEConsumer::CreateInlinedExpr
 //
 //	@doc:
-//		Create the inlined version of this consumer as well as the column mapping
+//		Create the inlined expression of the consumer
 //
 //---------------------------------------------------------------------------
 void
 CLogicalCTEConsumer::CreateInlinedExpr(CMemoryPool *mp)
 {
+	// This function performs two tasks:
+	// (1) Create inlined expression for the consumer
+	// (2) Given the CTE info entry with the same CTE id as the consumer,
+	// form the mapping of the consumer output columns with their position
+	// within the output columns.
+	// Eg. A CTE consumer outputs columns {"a", "b"}
+	// The mapping goes: col "a" --> pos 0, col "b" --> pos 1
+	// Both these steps rely on the (re)placement of CTE entry, which isn't
+	// the case with `MapProducerConsumerColumns`. The latter doesn't change
+	// after the creation of the producer and consumer expressions
+
 	CExpression *pexprProducer =
 		COptCtxt::PoctxtFromTLS()->Pcteinfo()->PexprCTEProducer(m_id);
 	GPOS_ASSERT(NULL != pexprProducer);
 	// the actual definition of the CTE is the first child of the producer
 	CExpression *pexprCTEDef = (*pexprProducer)[0];
 
-	CLogicalCTEProducer *popProducer =
-		CLogicalCTEProducer::PopConvert(pexprProducer->Pop());
-
-	m_phmulcr = CUtils::PhmulcrMapping(mp, popProducer->Pdrgpcr(), m_pdrgpcr);
+	// Task 1: Create inlined expression
+	// we should only populate the inline expression once
+	GPOS_ASSERT(NULL == m_pexprInlined);
 	m_pexprInlined = pexprCTEDef->PexprCopyWithRemappedColumns(
 		mp, m_phmulcr, true /*must_exist*/);
+
+	// Task 2: Map consumer columns to their positions in consumer output
+	COptCtxt::PoctxtFromTLS()->Pcteinfo()->AddConsumerCols(m_id, m_pdrgpcr);
 }
 
 //---------------------------------------------------------------------------
@@ -326,7 +380,9 @@ CLogicalCTEConsumer::PopCopyWithRemappedColumns(
 		colref_array =
 			CUtils::PdrgpcrRemap(mp, m_pdrgpcr, colref_mapping, must_exist);
 	}
-	return GPOS_NEW(mp) CLogicalCTEConsumer(mp, m_id, colref_array);
+	CLogicalCTEConsumer *popConsumer = GPOS_NEW(mp) CLogicalCTEConsumer(
+		mp, m_id, colref_array, true /* assign_inlined_expr */);
+	return popConsumer;
 }
 
 //---------------------------------------------------------------------------

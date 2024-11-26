@@ -10364,6 +10364,26 @@ SELECT * FROM c as c1, zoo WHERE zoo.c != 4 AND c1.b = zoo.c
 UNION ALL
 SELECT * FROM c as c1, zoo WHERE zoo.c = c1.b;
 
+-- Test that nested CTE generates a valid plan
+EXPLAIN (COSTS OFF) WITH q AS (SELECT * FROM (WITH cte AS (SELECT * FROM car) SELECT * FROM car WHERE a > 7) t) SELECT * FROM q;
+WITH q AS (SELECT * FROM (WITH cte AS (SELECT * FROM car) SELECT * FROM car WHERE a > 7) t) SELECT * FROM q;
+
+-- Test unused CTE pruning
+-- In the following query, cte_3b, cte_2c, and cte_3d are declared but
+-- not referenced, directly or indirectly by the main query. ORCA needs
+-- to prune the three corresponding unused CTE anchors to satisfy all
+-- the required properties and generate a plan.
+explain select * from (with cte_1a as
+  (with cte_2a as
+    (with cte_3a as (select '3a'),
+    cte_3b as (select '3b'),
+    cte_3c as (select '3c') select * from cte_3a join cte_3c on true),
+  cte_2b as (select '2b'),
+  cte_2c as
+    (with cte_3d as (select '3d') select * from cte_3d)
+ select * from cte_2a join cte_2b on true)
+select * from cte_1a) cte_1a_alias;
+
 -- start_ignore
 drop schema qp_with_clause cascade;
 -- end_ignore

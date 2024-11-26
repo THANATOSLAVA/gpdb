@@ -265,11 +265,11 @@
           <dxl:Cost StartupCost="0" TotalCost="431.000538" Rows="10.000000" Width="8"/>
         </dxl:Properties>
         <dxl:ProjList>
-          <dxl:ProjElem ColId="18" Alias="e">
-            <dxl:Ident ColId="18" ColName="b" TypeMdid="0.23.1.0"/>
+          <dxl:ProjElem ColId="11" Alias="e">
+            <dxl:Ident ColId="11" ColName="b" TypeMdid="0.23.1.0"/>
           </dxl:ProjElem>
-          <dxl:ProjElem ColId="19" Alias="f">
-            <dxl:Ident ColId="19" ColName="a" TypeMdid="0.23.1.0"/>
+          <dxl:ProjElem ColId="12" Alias="f">
+            <dxl:Ident ColId="12" ColName="a" TypeMdid="0.23.1.0"/>
           </dxl:ProjElem>
         </dxl:ProjList>
         <dxl:Filter/>
@@ -279,25 +279,25 @@
             <dxl:Cost StartupCost="0" TotalCost="431.000105" Rows="10.000000" Width="8"/>
           </dxl:Properties>
           <dxl:ProjList>
-            <dxl:ProjElem ColId="18" Alias="b">
-              <dxl:Ident ColId="18" ColName="b" TypeMdid="0.23.1.0"/>
+            <dxl:ProjElem ColId="11" Alias="b">
+              <dxl:Ident ColId="11" ColName="b" TypeMdid="0.23.1.0"/>
             </dxl:ProjElem>
-            <dxl:ProjElem ColId="19" Alias="a">
-              <dxl:Ident ColId="19" ColName="a" TypeMdid="0.23.1.0"/>
+            <dxl:ProjElem ColId="12" Alias="a">
+              <dxl:Ident ColId="12" ColName="a" TypeMdid="0.23.1.0"/>
             </dxl:ProjElem>
           </dxl:ProjList>
           <dxl:Filter/>
           <dxl:TableDescriptor Mdid="6.242075.1.1" TableName="foo">
             <dxl:Columns>
-              <dxl:Column ColId="19" Attno="1" ColName="a" TypeMdid="0.23.1.0"/>
-              <dxl:Column ColId="18" Attno="2" ColName="b" TypeMdid="0.23.1.0"/>
-              <dxl:Column ColId="20" Attno="-1" ColName="ctid" TypeMdid="0.27.1.0"/>
-              <dxl:Column ColId="21" Attno="-3" ColName="xmin" TypeMdid="0.28.1.0"/>
-              <dxl:Column ColId="22" Attno="-4" ColName="cmin" TypeMdid="0.29.1.0"/>
-              <dxl:Column ColId="23" Attno="-5" ColName="xmax" TypeMdid="0.28.1.0"/>
-              <dxl:Column ColId="24" Attno="-6" ColName="cmax" TypeMdid="0.29.1.0"/>
-              <dxl:Column ColId="25" Attno="-7" ColName="tableoid" TypeMdid="0.26.1.0"/>
-              <dxl:Column ColId="26" Attno="-8" ColName="gp_segment_id" TypeMdid="0.23.1.0"/>
+              <dxl:Column ColId="12" Attno="1" ColName="a" TypeMdid="0.23.1.0"/>
+              <dxl:Column ColId="11" Attno="2" ColName="b" TypeMdid="0.23.1.0"/>
+              <dxl:Column ColId="13" Attno="-1" ColName="ctid" TypeMdid="0.27.1.0"/>
+              <dxl:Column ColId="14" Attno="-3" ColName="xmin" TypeMdid="0.28.1.0"/>
+              <dxl:Column ColId="15" Attno="-4" ColName="cmin" TypeMdid="0.29.1.0"/>
+              <dxl:Column ColId="16" Attno="-5" ColName="xmax" TypeMdid="0.28.1.0"/>
+              <dxl:Column ColId="17" Attno="-6" ColName="cmax" TypeMdid="0.29.1.0"/>
+              <dxl:Column ColId="18" Attno="-7" ColName="tableoid" TypeMdid="0.26.1.0"/>
+              <dxl:Column ColId="19" Attno="-8" ColName="gp_segment_id" TypeMdid="0.23.1.0"/>
             </dxl:Columns>
           </dxl:TableDescriptor>
         </dxl:TableScan>

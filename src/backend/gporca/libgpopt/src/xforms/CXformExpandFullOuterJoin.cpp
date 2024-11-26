@@ -189,13 +189,13 @@ CXformExpandFullOuterJoin::PexprLogicalJoinOverCTEs(
 	CExpressionArray *pdrgpexprChildren = GPOS_NEW(mp) CExpressionArray(mp);
 	CCTEInfo *pcteinfo = COptCtxt::PoctxtFromTLS()->Pcteinfo();
 
-	CLogicalCTEConsumer *popConsumerLeft =
-		GPOS_NEW(mp) CLogicalCTEConsumer(mp, ulLeftCTEId, pdrgpcrLeft);
+	CLogicalCTEConsumer *popConsumerLeft = GPOS_NEW(mp) CLogicalCTEConsumer(
+		mp, ulLeftCTEId, pdrgpcrLeft, true /* assign_inlined_expr */);
 	CExpression *pexprLeft = GPOS_NEW(mp) CExpression(mp, popConsumerLeft);
 	pcteinfo->IncrementConsumers(ulLeftCTEId);
 
-	CLogicalCTEConsumer *popConsumerRight =
-		GPOS_NEW(mp) CLogicalCTEConsumer(mp, ulRightCTEId, pdrgpcrRight);
+	CLogicalCTEConsumer *popConsumerRight = GPOS_NEW(mp) CLogicalCTEConsumer(
+		mp, ulRightCTEId, pdrgpcrRight, true /* assign_inlined_expr */);
 	CExpression *pexprRight = GPOS_NEW(mp) CExpression(mp, popConsumerRight);
 	pcteinfo->IncrementConsumers(ulRightCTEId);
 

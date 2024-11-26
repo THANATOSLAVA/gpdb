@@ -158,10 +158,6 @@ private:
 	static CExpression *PexprOuterJoinToInnerJoin(CMemoryPool *mp,
 												  CExpression *pexpr);
 
-	// eliminate CTE Anchors for CTEs that have zero consumers
-	static CExpression *PexprRemoveUnusedCTEs(CMemoryPool *mp,
-											  CExpression *pexpr);
-
 	static CExpression *PexprReplaceColWithConst(
 		CMemoryPool *mp, CExpression *pexpr, ExprToConstantMap *phmExprToConst,
 		BOOL checkFilterForConstants);
@@ -238,6 +234,9 @@ public:
 	// convert series of AND or OR comparisons into array IN expressions
 	static CExpression *PexprConvert2In(CMemoryPool *mp, CExpression *pexpr);
 
+	// eliminate CTE Anchors for CTEs that have zero consumers
+	static CExpression *PexprRemoveUnusedCTEs(CMemoryPool *mp,
+											  CExpression *pexpr);
 };	// class CExpressionPreprocessor
 }  // namespace gpopt
 

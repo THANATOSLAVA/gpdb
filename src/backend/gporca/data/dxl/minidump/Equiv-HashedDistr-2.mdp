@@ -1945,8 +1945,8 @@
           <dxl:ProjElem ColId="35" Alias="ps_suppkey">
             <dxl:Ident ColId="35" ColName="ps_suppkey" TypeMdid="0.23.1.0"/>
           </dxl:ProjElem>
-          <dxl:ProjElem ColId="70" Alias="ps_suppkey">
-            <dxl:Ident ColId="70" ColName="ps_suppkey" TypeMdid="0.23.1.0"/>
+          <dxl:ProjElem ColId="36" Alias="ps_suppkey">
+            <dxl:Ident ColId="36" ColName="ps_suppkey" TypeMdid="0.23.1.0"/>
           </dxl:ProjElem>
         </dxl:ProjList>
         <dxl:Filter/>
@@ -1959,8 +1959,8 @@
             <dxl:ProjElem ColId="35" Alias="ps_suppkey">
               <dxl:Ident ColId="35" ColName="ps_suppkey" TypeMdid="0.23.1.0"/>
             </dxl:ProjElem>
-            <dxl:ProjElem ColId="70" Alias="ps_suppkey">
-              <dxl:Ident ColId="70" ColName="ps_suppkey" TypeMdid="0.23.1.0"/>
+            <dxl:ProjElem ColId="36" Alias="ps_suppkey">
+              <dxl:Ident ColId="36" ColName="ps_suppkey" TypeMdid="0.23.1.0"/>
             </dxl:ProjElem>
           </dxl:ProjList>
           <dxl:CTEProducer CTEId="0" Columns="24">
@@ -2095,8 +2095,8 @@
               <dxl:ProjElem ColId="35" Alias="ps_suppkey">
                 <dxl:Ident ColId="35" ColName="ps_suppkey" TypeMdid="0.23.1.0"/>
               </dxl:ProjElem>
-              <dxl:ProjElem ColId="70" Alias="ps_suppkey">
-                <dxl:Ident ColId="70" ColName="ps_suppkey" TypeMdid="0.23.1.0"/>
+              <dxl:ProjElem ColId="36" Alias="ps_suppkey">
+                <dxl:Ident ColId="36" ColName="ps_suppkey" TypeMdid="0.23.1.0"/>
               </dxl:ProjElem>
             </dxl:ProjList>
             <dxl:Filter/>
@@ -2104,7 +2104,7 @@
             <dxl:HashCondList>
               <dxl:Comparison ComparisonOperator="=" OperatorMdid="0.96.1.0">
                 <dxl:Ident ColId="35" ColName="ps_suppkey" TypeMdid="0.23.1.0"/>
-                <dxl:Ident ColId="70" ColName="ps_suppkey" TypeMdid="0.23.1.0"/>
+                <dxl:Ident ColId="36" ColName="ps_suppkey" TypeMdid="0.23.1.0"/>
               </dxl:Comparison>
             </dxl:HashCondList>
             <dxl:CTEConsumer CTEId="0" Columns="35">
@@ -2117,13 +2117,13 @@
                 </dxl:ProjElem>
               </dxl:ProjList>
             </dxl:CTEConsumer>
-            <dxl:CTEConsumer CTEId="0" Columns="70">
+            <dxl:CTEConsumer CTEId="0" Columns="36">
               <dxl:Properties>
                 <dxl:Cost StartupCost="0" TotalCost="431.046025" Rows="9548.818729" Width="4"/>
               </dxl:Properties>
               <dxl:ProjList>
-                <dxl:ProjElem ColId="70" Alias="ps_suppkey">
-                  <dxl:Ident ColId="70" ColName="ps_suppkey" TypeMdid="0.23.1.0"/>
+                <dxl:ProjElem ColId="36" Alias="ps_suppkey">
+                  <dxl:Ident ColId="36" ColName="ps_suppkey" TypeMdid="0.23.1.0"/>
                 </dxl:ProjElem>
               </dxl:ProjList>
             </dxl:CTEConsumer>

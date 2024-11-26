@@ -11127,6 +11127,51 @@ SELECT * FROM c as c1, zoo WHERE zoo.c = c1.b;
      3 | 4 | 4 | 4
 (1 row)
 
+-- Test that nested CTE generates a valid plan
+EXPLAIN (COSTS OFF) WITH q AS (SELECT * FROM (WITH cte AS (SELECT * FROM car) SELECT * FROM car WHERE a > 7) t) SELECT * FROM q;
+                QUERY PLAN
+------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Seq Scan on car
+         Filter: (a > 7)
+ Optimizer: Postgres query optimizer
+(4 rows)
+
+WITH q AS (SELECT * FROM (WITH cte AS (SELECT * FROM car) SELECT * FROM car WHERE a > 7) t) SELECT * FROM q;
+ a  | b  
+----+----
+  9 | 10
+ 10 | 11
+  8 |  9
+(3 rows)
+
+-- Test unused CTE pruning
+-- In the following query, cte_3b, cte_2c, and cte_3d are declared but
+-- not referenced, directly or indirectly by the main query. ORCA needs
+-- to prune the three corresponding unused CTE anchors to satisfy all
+-- the required properties and generate a plan.
+explain select * from (with cte_1a as
+  (with cte_2a as
+    (with cte_3a as (select '3a'),
+    cte_3b as (select '3b'),
+    cte_3c as (select '3c') select * from cte_3a join cte_3c on true),
+  cte_2b as (select '2b'),
+  cte_2c as
+    (with cte_3d as (select '3d') select * from cte_3d)
+ select * from cte_2a join cte_2b on true)
+select * from cte_1a) cte_1a_alias;
+                         QUERY PLAN
+------------------------------------------------------------
+ Nested Loop  (cost=0.00..0.13 rows=2 width=96)
+   ->  Nested Loop  (cost=0.00..0.06 rows=2 width=64)
+         ->  Result  (cost=0.00..0.01 rows=1 width=0)
+         ->  Materialize  (cost=0.00..0.03 rows=1 width=32)
+               ->  Result  (cost=0.00..0.01 rows=1 width=0)
+   ->  Materialize  (cost=0.00..0.03 rows=1 width=32)
+         ->  Result  (cost=0.00..0.01 rows=1 width=0)
+ Optimizer: Postgres query optimizer
+(8 rows)
+
 -- start_ignore
 drop schema qp_with_clause cascade;
 NOTICE:  drop cascades to table zoo

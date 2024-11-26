@@ -1338,7 +1338,8 @@ CTranslatorDXLToExpr::PexprLogicalCTEConsumer(const CDXLNode *dxlnode)
 
 	pcteinfo->IncrementConsumers(id, m_ulCTEId);
 	return GPOS_NEW(m_mp) CExpression(
-		m_mp, GPOS_NEW(m_mp) CLogicalCTEConsumer(m_mp, id, pdrgpcrConsumer));
+		m_mp, GPOS_NEW(m_mp) CLogicalCTEConsumer(
+				  m_mp, id, pdrgpcrConsumer, false /* assign_inlined_expr */));
 }
 
 //---------------------------------------------------------------------------

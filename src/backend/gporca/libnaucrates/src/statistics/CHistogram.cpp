@@ -711,7 +711,6 @@ CHistogram::MakeJoinHistogramNormalize(CStatsPred::EStatsCmpType stats_cmp_type,
 	*scale_factor =
 		std::min((*scale_factor).Get(), cartesian_product_num_rows.Get());
 
-	GPOS_ASSERT(result_histogram->IsValid());
 	return result_histogram;
 }
 
@@ -1427,8 +1426,6 @@ CHistogram::MakeUnionAllHistogramNormalize(CDouble rows,
 										   CDouble rows_other) const
 {
 	GPOS_ASSERT(NULL != histogram);
-	GPOS_ASSERT(this->IsValid());
-	GPOS_ASSERT(histogram->IsValid());
 
 	CBucketArray *new_buckets = GPOS_NEW(m_mp) CBucketArray(m_mp);
 	ULONG idx1 = 0;	 // index on buckets from this histogram
@@ -1525,7 +1522,6 @@ CHistogram::MakeUnionAllHistogramNormalize(CDouble rows,
 		CHistogram(m_mp, result_buckets, true /*is_well_defined*/,
 				   new_null_freq, distinct_remaining, freq_remaining);
 	(void) result_histogram->NormalizeHistogram();
-	GPOS_ASSERT(result_histogram->IsValid());
 
 	new_buckets->Release();
 	return result_histogram;

@@ -11,6 +11,8 @@
 
 #include "gpopt/base/CCTEInfo.h"
 
+#include <queue>
+
 #include "gpos/base.h"
 
 #include "gpopt/base/CCTEReq.h"
@@ -216,12 +218,58 @@ CCTEInfo::PexprPreprocessCTEProducer(const CExpression *pexprCTEProducer)
 	CExpression *pexprProducerPreprocessed =
 		GPOS_NEW(m_mp) CExpression(m_mp, pop, pexprChildPreprocessed);
 
-	pexprProducerPreprocessed->ResetStats();
-	InitDefaultStats(pexprProducerPreprocessed);
-
 	return pexprProducerPreprocessed;
 }
 
+//---------------------------------------------------------------------------
+//	@function:
+//		CCTEInfo::CreateInlinedExprs
+//
+//	@doc:
+//		Create inline expressions for all the CTE consumers
+//		nested in the given expression
+//
+//---------------------------------------------------------------------------
+void
+CCTEInfo::CreateInlinedExprs(CMemoryPool *mp, CExpression *pexpr)
+{
+	GPOS_ASSERT(NULL != pexpr);
+
+	COperator *pop = pexpr->Pop();
+	if (COperator::EopLogicalCTEConsumer == pop->Eopid())
+	{
+		CLogicalCTEConsumer *popConsumer =
+			CLogicalCTEConsumer::PopConvert(pexpr->Pop());
+		popConsumer->CreateInlinedExpr(mp);
+	}
+
+	// process children
+	const ULONG ulChildren = pexpr->Arity();
+	for (ULONG ul = 0; ul < ulChildren; ul++)
+	{
+		CreateInlinedExprs(mp, (*pexpr)[ul]);
+	}
+}
+
+//---------------------------------------------------------------------------
+//	@function:
+//		CCTEInfo::CreateInlinedExprs
+//
+//	@doc:
+//		Create inline expressions for all the CTE consumers
+//		nested in all CTE producers
+//
+//---------------------------------------------------------------------------
+void
+CCTEInfo::CreateInlinedExprs(CMemoryPool *mp)
+{
+	UlongToCTEInfoEntryMapIter cte_producer_it(m_phmulcteinfoentry);
+	while (cte_producer_it.Advance())
+	{
+		CExpression *pexprProducer = cte_producer_it.Value()->Pexpr();
+		CreateInlinedExprs(mp, pexprProducer);
+	}
+}
 
 //---------------------------------------------------------------------------
 //	@function:
@@ -255,7 +303,8 @@ CCTEInfo::AddCTEProducer(CExpression *pexprCTEProducer)
 //		CCTEInfo::ReplaceCTEProducer
 //
 //	@doc:
-//		Replace cte producer with given expression
+//		Replace cte producer with given expression, preprocessed
+//		by the given processor
 //
 //---------------------------------------------------------------------------
 void
@@ -601,34 +650,58 @@ CCTEInfo::UlConsumerColPos(ULONG ulCTEId, CColRef *colref)
 
 //---------------------------------------------------------------------------
 //	@function:
-//		CCTEInfo::FindConsumersInParent
+//		CCTEInfo::FindUnusedProducers
 //
 //	@doc:
-//		Find all CTE consumers inside given parent, and push them to the given stack
+//		Find all CTE producers defined but not used
 //
 //---------------------------------------------------------------------------
 void
-CCTEInfo::FindConsumersInParent(ULONG ulParentId, CBitSet *pbsUnusedConsumers,
-								CStack<ULONG> *pstack)
+CCTEInfo::FindUnusedProducers(CBitSet *pbsUnusedProducers)
 {
-	UlongToConsumerCounterMap *phmulconsumermap =
-		const_cast<UlongToConsumerCounterMap *>(
-			m_phmulprodconsmap->Find(&ulParentId));
-	if (NULL == phmulconsumermap)
-	{
-		// no map found for given parent - there are no consumers inside it
-		return;
-	}
+	// Use a queue to traverse the adjacency lists
+	// The input argument `pbsUnusedProducers` is used to track the
+	// visited nodes -- each time a node is visited, it gets taken
+	// out of the bitset
+	std::queue<ULONG> q;
 
-	UlongToConsumerCounterMapIter hmulci(phmulconsumermap);
-	while (hmulci.Advance())
+	// start with the main query
+	q.push(gpos::ulong_max);
+
+	while (!q.empty())
 	{
-		const SConsumerCounter *pconsumercounter = hmulci.Value();
-		ULONG ulConsumerId = pconsumercounter->UlCTEId();
-		if (pbsUnusedConsumers->Get(ulConsumerId))
+		// Obtain the main query or the CTE id
+		ULONG parent = q.front();
+		q.pop();
+
+		// Obtain all the consumers referenced by the parent query/CTE
+		// We only care about the consumer info, not the counter info
+		UlongToConsumerCounterMap *consumers =
+			m_phmulprodconsmap->Find(&parent);
+
+		if (NULL == consumers)
 		{
-			pstack->Push(GPOS_NEW(m_mp) ULONG(ulConsumerId));
-			pbsUnusedConsumers->ExchangeClear(ulConsumerId);
+			continue;
+		}
+
+		// Iterate through all consumers
+		UlongToConsumerCounterMapIter consumer_it(consumers);
+		while (consumer_it.Advance())
+		{
+			ULONG consumer_id = *(consumer_it.Key());
+
+#ifdef GPOS_DEBUG
+			const SConsumerCounter *consumer_counter = consumer_it.Value();
+			GPOS_ASSERT(consumer_id == consumer_counter->UlCTEId());
+#endif
+			// Explore the CTE if we haven't already
+			if (pbsUnusedProducers->Get(consumer_id))
+			{
+				// A CTE referenced by the main query or another CTE
+				// is a used CTE -- take it out of the unused list
+				pbsUnusedProducers->ExchangeClear(consumer_id);
+				q.push(consumer_id);
+			}
 		}
 	}
 }
@@ -644,44 +717,65 @@ CCTEInfo::FindConsumersInParent(ULONG ulParentId, CBitSet *pbsUnusedConsumers,
 void
 CCTEInfo::MarkUnusedCTEs()
 {
-	CBitSet *pbsUnusedConsumers = GPOS_NEW(m_mp) CBitSet(m_mp);
+	CBitSet *pbsUnusedProducers = GPOS_NEW(m_mp) CBitSet(m_mp);
 
-	// start with all CTEs
+	// Start with all CTEs, assume they are all unused
 	UlongToCTEInfoEntryMapIter hmulei(m_phmulcteinfoentry);
 	while (hmulei.Advance())
 	{
 		const CCTEInfoEntry *pcteinfoentry = hmulei.Value();
-		pbsUnusedConsumers->ExchangeSet(pcteinfoentry->UlCTEId());
+		pbsUnusedProducers->ExchangeSet(pcteinfoentry->UlCTEId());
 	}
 
-	// start with the main query and find out which CTEs are used there
-	CStack<ULONG> stack(m_mp);
-	FindConsumersInParent(gpos::ulong_max, pbsUnusedConsumers, &stack);
+	// Find all unused CTEs
+	FindUnusedProducers(pbsUnusedProducers);
 
-	// repeatedly find CTEs that are used in these CTEs
-	while (!stack.IsEmpty())
-	{
-		// get one CTE id from list, and see which consumers are inside this CTE
-		ULONG *pulCTEId = stack.Pop();
-		FindConsumersInParent(*pulCTEId, pbsUnusedConsumers, &stack);
-		GPOS_DELETE(pulCTEId);
-	}
-
-	// now the only CTEs remaining in the bitset are the unused ones. mark them as such
+	// Now the bitset only contains unused CTEs. Mark them as such
 	UlongToCTEInfoEntryMapIter hmulei2(m_phmulcteinfoentry);
 	while (hmulei2.Advance())
 	{
 		CCTEInfoEntry *pcteinfoentry =
 			const_cast<CCTEInfoEntry *>(hmulei2.Value());
-		if (pbsUnusedConsumers->Get(pcteinfoentry->UlCTEId()))
+		if (pbsUnusedProducers->Get(pcteinfoentry->UlCTEId()))
 		{
 			pcteinfoentry->MarkUnused();
 		}
 	}
 
-	pbsUnusedConsumers->Release();
+	pbsUnusedProducers->Release();
 }
 
+//---------------------------------------------------------------------------
+//	@function:
+//		CCTEInfo::PruneUnusedCTEs
+//
+//	@doc:
+//		Prune unused CTE anchors in all CTE producers
+//
+//---------------------------------------------------------------------------
+void
+CCTEInfo::PruneUnusedCTEs()
+{
+	UlongToCTEInfoEntryMapIter cte_producer_it(m_phmulcteinfoentry);
+	while (cte_producer_it.Advance())
+	{
+		CExpression *pexprProducer = cte_producer_it.Value()->Pexpr();
+		ReplaceCTEProducer(pexprProducer);
+	}
+}
+
+
+void
+CCTEInfo::InitDefaultStats()
+{
+	UlongToCTEInfoEntryMapIter cte_producer_it(m_phmulcteinfoentry);
+	while (cte_producer_it.Advance())
+	{
+		CExpression *pexprProducer = cte_producer_it.Value()->Pexpr();
+		pexprProducer->ResetStats();
+		InitDefaultStats(pexprProducer);
+	}
+}
 
 //---------------------------------------------------------------------------
 //	@function:

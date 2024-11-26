@@ -2091,7 +2091,8 @@ CTestUtils::PexprCTETree(CMemoryPool *mp)
 	CColRefArray *pdrgpcrConsumer = CUtils::PdrgpcrCopy(mp, pdrgpcrProducer);
 
 	CExpression *pexprConsumer = GPOS_NEW(mp) CExpression(
-		mp, GPOS_NEW(mp) CLogicalCTEConsumer(mp, ulCTEId, pdrgpcrConsumer));
+		mp, GPOS_NEW(mp) CLogicalCTEConsumer(mp, ulCTEId, pdrgpcrConsumer,
+											 true /* assign_inlined_expr */));
 
 	pdrgpexpr->Append(pexprConsumer);
 

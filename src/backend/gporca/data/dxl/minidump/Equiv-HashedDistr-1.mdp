@@ -2099,13 +2099,13 @@
                 </dxl:ProjElem>
               </dxl:ProjList>
             </dxl:CTEConsumer>
-            <dxl:CTEConsumer CTEId="0" Columns="70">
+            <dxl:CTEConsumer CTEId="0" Columns="36">
               <dxl:Properties>
                 <dxl:Cost StartupCost="0" TotalCost="431.046025" Rows="9548.818729" Width="4"/>
               </dxl:Properties>
               <dxl:ProjList>
-                <dxl:ProjElem ColId="70" Alias="ps_suppkey">
-                  <dxl:Ident ColId="70" ColName="ps_suppkey" TypeMdid="0.23.1.0"/>
+                <dxl:ProjElem ColId="36" Alias="ps_suppkey">
+                  <dxl:Ident ColId="36" ColName="ps_suppkey" TypeMdid="0.23.1.0"/>
                 </dxl:ProjElem>
               </dxl:ProjList>
             </dxl:CTEConsumer>
