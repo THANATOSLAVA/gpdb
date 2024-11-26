@@ -1,0 +1,110 @@
+## ======================================================================
+## anchors
+## ======================================================================
+anchors:
+- &brcm_svc_account_credentials
+  username: ((brcm-service-account-jfrog-user))
+  password: ((brcm-service-account-jfrog-identity-token))
+
+## ======================================================================
+## resources
+## ======================================================================
+
+resource_types:
+- name: pull-request
+  type: registry-image
+  check_every: 24h
+  source:
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/github-pr-resource
+    tag: v0.23.0
+    <<: *brcm_svc_account_credentials
+
+- name: gcs
+  type: registry-image
+  check_every: 24h
+  source:
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gcs-resource
+    tag: latest
+    <<: *brcm_svc_account_credentials
+
+resources:
+- name: gpdb_pr
+  type: pull-request
+  source:
+    repository: TNZ/gp-gpdb
+    base_branch: "6X_STABLE"
+    access_token: ((brcm-service-account-github-auth-token))
+    v3_endpoint: https://github.gwd.broadcom.net/api/v3
+    v4_endpoint: https://github.gwd.broadcom.net/api/graphql
+    disable_forks: true
+    paths:
+    - src/backend/gporca/
+    - src/backend/gpopt/
+
+- name: gpdb6-rocky8-build
+  type: registry-image
+  source:
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-build
+    tag: latest
+    <<: *brcm_svc_account_credentials
+
+- name: clang-toolchain
+  type: registry-image
+  check_every: 24h
+  source:
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/clang-toolchain
+    tag: v0.3
+    <<: *brcm_svc_account_credentials
+
+jobs:
+- name: unit_tests_gporca
+  public: true
+  max_in_flight: 10
+  plan:
+  - in_parallel:
+    - get: gpdb_pr
+      trigger: true
+      version: every
+      params:
+        fetch_tags: false
+        git_depth: 10
+    - get: gpdb6-rocky8-build
+    - get: clang-toolchain
+
+  - put: report_pr_pending
+    resource: gpdb_pr
+    params:
+      base_context: unit_tests_gporca
+      path: gpdb_pr
+      status: pending
+    get_params:
+      skip_download: true
+  - # "do" the remaining steps with these hooks:
+    on_failure:
+      put: report_pr_failure
+      resource: gpdb_pr
+      params:
+        base_context: unit_tests_gporca
+        path: gpdb_pr
+        status: failure
+    on_success:
+      put: report_pr_success
+      resource: gpdb_pr
+      params:
+        base_context: unit_tests_gporca
+        path: gpdb_pr
+        status: success
+    do:
+    - in_parallel:
+      - task: check_format
+        file: gpdb_pr/concourse/tasks/check_format.yml
+        image: clang-toolchain
+        input_mapping:
+          gpdb_src: gpdb_pr
+
+      - task: unit_tests_gporca_rocky8
+        file: gpdb_pr/concourse/tasks/unit_tests_gporca.yml
+        image: gpdb6-rocky8-build
+        input_mapping:
+          gpdb_src: gpdb_pr
+        timeout: 1h
