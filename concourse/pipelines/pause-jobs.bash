@@ -22,6 +22,9 @@
 #    -e
 #        File of newline separated job names to exclude from the "action"
 #
+#    -f
+#        Fly command to use (e.g. fly7.9.1), defaults to "fly"
+#
 #    -h
 #           Output this documentation.
 #
@@ -115,8 +118,9 @@ fi
 FLY_TARGET="dev"
 FLY_ACTION="pause"
 FLY_EXCLUDE_LIST=""
+FLY_CMD="fly"
 
-OPTS="p:t:a:e:h"
+OPTS="p:t:a:e:f:h"
 
 while getopts ${OPTS} opt; do
     case ${opt} in
@@ -124,6 +128,7 @@ while getopts ${OPTS} opt; do
         t) FLY_TARGET="$OPTARG";;
         a) FLY_ACTION="$OPTARG";;
         e) FLY_EXCLUDE_LIST="$OPTARG";;
+        f) FLY_CMD="$OPTARG";;
         h) usage ;;
         *) echo "Invalid option: $1"; exit 1;;
     esac
@@ -136,8 +141,8 @@ case "$FLY_ACTION" in
     *) echo 'Error: Action may either one of `pause`, `resume` or `unpause`.'; exit 1;;
 esac
 
-for j in $(fly -t ${FLY_TARGET} jobs -p ${PIPELINE} --json | jq -r '.[].name'); do
+for j in $(${FLY_CMD} -t ${FLY_TARGET} jobs -p ${PIPELINE} --json | jq -r '.[].name'); do
     if [[ -z ${FLY_EXCLUDE_LIST} ]] || ! grep -Fxq "$j" "${FLY_EXCLUDE_LIST}"; then
-        fly -t ${FLY_TARGET} ${FLY_ACTION}-job -j ${PIPELINE}/$j
+        ${FLY_CMD} -t ${FLY_TARGET} ${FLY_ACTION}-job -j ${PIPELINE}/$j
     fi
 done

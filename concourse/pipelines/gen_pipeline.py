@@ -273,7 +273,9 @@ def print_fly_commands(args, git_remote, git_branch):
         print(gen_pipeline(args, pipeline_name, ["common_prod.yml", "common_" + args.pipeline_target + ".yml"], git_remote, git_branch))
         print('And PAUSE JOBS by default to save resources with the following:')
         print('Note: Jobs in dev_pause_exclusions.txt will NOT be paused by default. Add jobs to it as necessary. Run:\n')
-        print('bash pause-jobs.bash -t %s -a pause -p %s -e dev_pause_exclusions.txt' % (args.pipeline_target, pipeline_name))
+        print('bash pause-jobs.bash -t %s -a pause -p %s -e dev_pause_exclusions.txt -f %s' % (args.pipeline_target, pipeline_name, args.fly_cmd))
+        print('To start the pipeline, trigger gate_compile_start:')
+        print('%s -t %s trigger-job -j %s/gate_compile_start' % (args.fly_cmd, args.pipeline_target, pipeline_name))
 
 def main():
     """main: parse args and create pipeline"""
