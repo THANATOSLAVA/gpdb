@@ -4780,7 +4780,7 @@ def impl(context, dir):
             compressed_dir = "mirror_{}".format(content)
         else:
             compressed_dir = "primary_{}".format(content)
-        cmd_str = 'tar -cf ~/%s %s/log' % (compressed_dir, datadir)
+        cmd_str = 'tar -cf ~/%s %s/pg_log' % (compressed_dir, datadir)
         cmd = Command(name='Running remote command: %s' % cmd_str, cmdStr=cmd_str, remoteHost=host, ctxt=REMOTE)
         cmd.run(validateAfter=False)
         if cmd.get_return_code() != 0:
