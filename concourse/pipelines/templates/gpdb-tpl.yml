@@ -224,7 +224,7 @@ groups:
   {% if os_type == compile_platform  %}
   - publish_server_builds
   {% endif %}
-  {% if os_type == default_os_type %}
+  {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
   - check_format
   - compile_gpdb_sles12
   - test_gpdb_clients_sles12
@@ -324,7 +324,7 @@ groups:
   {% if os_type == compile_platform  %}
   - publish_server_builds
   {% endif %}
-  {% if os_type == default_os_type %}
+  {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
   - check_format
   - compile_gpdb_sles12
   - test_gpdb_clients_sles12
@@ -446,7 +446,7 @@ resource_types:
 resources:
 #used in test_gpdb_clients_windows and the job only created when os_type == default_os_type
 # also used in icw and cli section jobs
-{% if os_type == default_os_type or "cli_ccp" in test_sections or "icw" in test_sections %}
+{% if (os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod")) or "cli_ccp" in test_sections or "icw" in test_sections %}
 - name: ccp_src
   type: git
   icon: git
@@ -579,7 +579,7 @@ resources:
     {% else %}
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ os_type ]]-test"
     {% endif %}
-{% if os_type == default_os_type %}
+{% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
 - name: gpdb6-sles12-build
   type: registry-image
   tags: [broadcom-internal]
@@ -673,15 +673,6 @@ resources:
 {% endif %}
 {% endif %}
 
-{% if os_type == default_os_type %}
-- name: bin_gpdb_centos7_rc
-  type: gcs
-  source:
-    bucket: ((gcs-bucket))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64((rc-build-type-gcs)).tar.gz
-{% endif %}
-
 {% if not directed_release and "release" in test_sections or build_test_rc_rpm %}
 {% if os_type != "ubuntu20.04" and os_type == compile_platform  %}
 - name: gpdb_rpm_installer_[[ os_type ]]
@@ -738,7 +729,14 @@ resources:
     {% endif %}
 {% endif %}
 
-{% if os_type == default_os_type %}
+{% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+- name: bin_gpdb_centos7_rc
+  type: gcs
+  source:
+    bucket: ((gcs-bucket))
+    json_key: ((concourse-gcs-resources-service-account-key))
+    regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64((rc-build-type-gcs)).tar.gz
+
 - name: bin_gpdb_sles12
   type: gcs
   source:
@@ -788,7 +786,7 @@ resources:
 {% endif %}
 
 {% if not directed_release %}
-{% if os_type == default_os_type and "release" in test_sections %}
+{% if os_type == default_os_type and "release" in test_sections and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
 - name: bin_gpdb_clients_windows_rc
   type: gcs
   source:
@@ -933,7 +931,7 @@ jobs:
       trigger: true
     {% endif %}
 
-{% if os_type == default_os_type %}
+{% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
 - name: check_format
   plan:
     - get: gpdb_src
@@ -955,7 +953,7 @@ jobs:
       - get: gpdb_src
         tags: [broadcom-internal]
         passed:
-          {% if os_type == default_os_type %}
+          {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
           - check_format
           {% else %}
           - gate_compile_start
@@ -1044,7 +1042,7 @@ jobs:
       image: gpdb6-[[ os_type ]]-test
       file: gpdb_src/concourse/tasks/test_gpdb_clients.yml
 
-{% if os_type == default_os_type %}
+{% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
 - name: compile_gpdb_sles12
   plan:
     - in_parallel:
@@ -1221,7 +1219,7 @@ jobs:
         {% if os_type == compile_platform  %}
         - publish_server_builds
         {% endif %}
-        {% if os_type == default_os_type %}
+        {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
         - test_gpdb_clients_sles12
         - test_gpdb_clients_windows
         {% endif %}
@@ -1249,7 +1247,7 @@ jobs:
         skip_download: 'true'
       passed: [publish_server_builds]
     {% endif %}
-    {% if os_type == default_os_type %}
+    {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
     - get: bin_gpdb_sles12
       params:
         skip_download: 'true'
@@ -1296,7 +1294,7 @@ jobs:
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
-    {% if os_type == default_os_type %}
+    {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
     - get: bin_gpdb_sles12
       params:
         skip_download: 'true'
@@ -1541,7 +1539,7 @@ jobs:
         params:
           skip_download: 'true'
         passed: [ gate_icw_start ]
-      {% if os_type == default_os_type %}
+      {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
       - get: bin_gpdb_sles12
         params:
           skip_download: 'true'
@@ -1836,7 +1834,7 @@ jobs:
         params:
           skip_download: 'true'
         passed: [ unit_tests_gporca_[[ os_type ]] ]
-      {% if os_type == default_os_type %}
+      {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
       - get: bin_gpdb_sles12
         params:
           skip_download: 'true'
@@ -2867,7 +2865,7 @@ jobs:
           skip_download: 'true'
         passed:
         - gate_icw_end
-      {% if os_type == default_os_type %}
+      {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
       - get: bin_gpdb_sles12
         params:
           skip_download: 'true'
@@ -2896,7 +2894,7 @@ jobs:
         passed: [gate_release_candidate_start]
       - get: bin_gpdb_clients
         passed: [gate_release_candidate_start]
-      {% if os_type == default_os_type %}
+      {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
       - get: bin_gpdb_clients_windows
         passed: [gate_release_candidate_start]
       - get: bin_gpdb_sles12
@@ -2919,7 +2917,7 @@ jobs:
             - name: gpdb_src
             - name: bin_gpdb
             - name: bin_gpdb_clients
-            {% if os_type == default_os_type %}
+            {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
             - name: bin_gpdb_clients_windows
             - name: bin_gpdb_sles12
             - name: bin_gpdb_clients_sles12
@@ -2970,7 +2968,7 @@ jobs:
         timeout: 24h
         params:
           file: "release_candidates/clients-rc-*[[ dist ]]*.tar.gz"
-      {% if os_type == default_os_type %}
+      {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
       - put: bin_gpdb_clients_windows_rc
         timeout: 24h
         params:
