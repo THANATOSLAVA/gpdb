@@ -4,18 +4,24 @@
 resource_types:
 - name: gcs
   type: registry-image
+  check_every: 24h
   source:
-    repository: gcr.io/data-gpdb-public-images/gcs-resource
+    repository: gateway-reg-docker-vr.usw1.packages.broadcom.com/frodenas/gcs-resource
+    tag: latest
+    username: ((brcm-service-account-jfrog-user))
+    password: ((brcm-service-account-jfrog-identity-token))
 
 - name: git-lfs
   type: registry-image
+  check_every: 24h
   source:
-     repository: gcr.io/data-gpdb-public-images/git-resource
+    repository: gateway-reg-docker-vr.usw1.packages.broadcom.com/concourse/git-resource
+    username: ((brcm-service-account-jfrog-user))
+    password: ((brcm-service-account-jfrog-identity-token))
 
 resources:
 - name: gporca-commits-to-test
   type: git
-  tags: [broadcom-internal]
   source:
     branch: 6X_explain_test
     version_depth: 1
@@ -24,7 +30,6 @@ resources:
 
 - name: gp_workloads
   type: git-lfs
-  tags: [broadcom-internal]
   check_every: 24h0m0s
   source:
     branch: main
@@ -81,7 +86,6 @@ resources:
 
 - name: gpdb_main_src  # used for yml task files
   type: git
-  tags: [broadcom-internal]
   source:
     branch: 6X_STABLE
     version_depth: 10
@@ -232,7 +236,6 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       trigger: true
       version: every
     - get: gpdb6-centos7-build
@@ -246,7 +249,6 @@ jobs:
       resource: python-centos7
   - do:
     - task: init_gpdb_src
-      tags: [broadcom-internal]
       image: gpdb6-centos7-build
       params:
         GIT_SSH_KEY: ((server/gp-gpdb_rsa_read_deploy_key))
@@ -283,7 +285,6 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       trigger: true
       version: every
     - get: gpdb6-centos7-build
@@ -297,7 +298,6 @@ jobs:
       resource: python-centos7
   - do:
     - task: init_gpdb_src
-      tags: [broadcom-internal]
       image: gpdb6-centos7-build
       params:
         GIT_SSH_KEY: ((server/gp-gpdb_rsa_read_deploy_key))
@@ -339,7 +339,6 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - compile_branch
     - get: bin_gpdb
@@ -348,12 +347,10 @@ jobs:
       resource: bin_gpdb_centos7_branch
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
     - get: gp_workloads
-      tags: [broadcom-internal]
       params:
         disable_git_lfs: true
         depth: 1
@@ -373,7 +370,6 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - compile_baseline
     - get: bin_gpdb
@@ -382,12 +378,10 @@ jobs:
       - compile_baseline
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
     - get: gp_workloads
-      tags: [broadcom-internal]
       params:
         disable_git_lfs: true
         depth: 1
@@ -406,13 +400,11 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - run_explain_suite_((workload1))
       - run_explain_suite_((workload1))_baseline
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
@@ -440,7 +432,6 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - compile_branch
     - get: bin_gpdb
@@ -449,12 +440,10 @@ jobs:
       resource: bin_gpdb_centos7_branch
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
     - get: gp_workloads
-      tags: [broadcom-internal]
       params:
         disable_git_lfs: true
         depth: 1
@@ -474,7 +463,6 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - compile_baseline
     - get: bin_gpdb
@@ -483,12 +471,10 @@ jobs:
       - compile_baseline
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
     - get: gp_workloads
-      tags: [broadcom-internal]
       params:
         disable_git_lfs: true
         depth: 1
@@ -507,13 +493,11 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - run_explain_suite_((workload2))
       - run_explain_suite_((workload2))_baseline
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
@@ -541,7 +525,6 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - compile_branch
     - get: bin_gpdb
@@ -550,12 +533,10 @@ jobs:
       resource: bin_gpdb_centos7_branch
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
     - get: gp_workloads
-      tags: [broadcom-internal]
       params:
         disable_git_lfs: true
         depth: 1
@@ -575,7 +556,6 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - compile_baseline
     - get: bin_gpdb
@@ -584,12 +564,10 @@ jobs:
       - compile_baseline
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
     - get: gp_workloads
-      tags: [broadcom-internal]
       params:
         disable_git_lfs: true
         depth: 1
@@ -608,13 +586,11 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - run_explain_suite_((workload3))
       - run_explain_suite_((workload3))_baseline
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
@@ -642,7 +618,6 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - compile_branch
     - get: bin_gpdb
@@ -651,12 +626,10 @@ jobs:
       resource: bin_gpdb_centos7_branch
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
     - get: gp_workloads
-      tags: [broadcom-internal]
       params:
         disable_git_lfs: true
         depth: 1
@@ -676,7 +649,6 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - compile_baseline
     - get: bin_gpdb
@@ -685,12 +657,10 @@ jobs:
       - compile_baseline
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
     - get: gp_workloads
-      tags: [broadcom-internal]
       params:
         disable_git_lfs: true
         depth: 1
@@ -709,13 +679,11 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - run_explain_suite_((workload4))
       - run_explain_suite_((workload4))_baseline
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
@@ -743,7 +711,6 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - compile_branch
     - get: bin_gpdb
@@ -752,12 +719,10 @@ jobs:
       resource: bin_gpdb_centos7_branch
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
     - get: gp_workloads
-      tags: [broadcom-internal]
       params:
         disable_git_lfs: true
         depth: 1
@@ -777,7 +742,6 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - compile_baseline
     - get: bin_gpdb
@@ -786,12 +750,10 @@ jobs:
       - compile_baseline
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
     - get: gp_workloads
-      tags: [broadcom-internal]
       params:
         disable_git_lfs: true
         depth: 1
@@ -810,13 +772,11 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - run_explain_suite_((workload5))
       - run_explain_suite_((workload5))_baseline
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
@@ -844,7 +804,6 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - compile_branch
     - get: bin_gpdb
@@ -853,12 +812,10 @@ jobs:
       resource: bin_gpdb_centos7_branch
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
     - get: gp_workloads
-      tags: [broadcom-internal]
       params:
         disable_git_lfs: true
         depth: 1
@@ -878,7 +835,6 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - compile_baseline
     - get: bin_gpdb
@@ -887,12 +843,10 @@ jobs:
       - compile_baseline
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
     - get: gp_workloads
-      tags: [broadcom-internal]
       params:
         disable_git_lfs: true
         depth: 1
@@ -911,13 +865,11 @@ jobs:
   plan:
   - in_parallel:
     - get: gporca-commits-to-test
-      tags: [broadcom-internal]
       passed:
       - run_explain_suite_((workload6))
       - run_explain_suite_((workload6))_baseline
       trigger: true
     - get: gpdb_src
-      tags: [broadcom-internal]
       resource: gpdb_main_src
       params:
         submodules: none
