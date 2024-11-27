@@ -13,14 +13,12 @@ anchors:
 resource_types:
 - name: pull-request
   type: registry-image
-  tags: [broadcom-internal]
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/github-pr-resource"
     tag: v0.23.0
     <<: *brcm_jfrog_svc_account_credentials
 - name: gcs
   type: registry-image
-  tags: [broadcom-internal]
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gcs-resource"
     tag: latest
@@ -28,7 +26,6 @@ resource_types:
 
 resources:
 - name: gpdb_pr
-  tags: [ broadcom-internal ]
   type: pull-request
   source:
     repository: TNZ/gp-gpdb
@@ -43,7 +40,6 @@ resources:
 
 - name: gpdb6-rocky8-build
   type: registry-image
-  tags: [broadcom-internal]
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-build"
     tag: latest
@@ -51,7 +47,6 @@ resources:
 
 - name: gpdb6-rocky8-test
   type: registry-image
-  tags: [broadcom-internal]
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test"
     tag: latest
@@ -71,7 +66,6 @@ jobs:
   plan:
   - in_parallel:
     - get: gpdb_pr
-      tags: [ broadcom-internal ]
       trigger: true
       version: every
       params:
@@ -82,13 +76,10 @@ jobs:
       params:
         unpack: true
     - get: gpdb6-rocky8-build
-      tags: [broadcom-internal]
     - get: gpdb6-rocky8-test
-      tags: [broadcom-internal]
 
   - put: report_pr_pending
     resource: gpdb_pr
-    tags: [ broadcom-internal ]
     params:
       base_context: compile_and_test_gpdb
       path: gpdb_pr
@@ -99,7 +90,6 @@ jobs:
     on_failure:
       put: report_pr_failure
       resource: gpdb_pr
-      tags: [ broadcom-internal ]
       params:
         base_context: compile_and_test_gpdb
         path: gpdb_pr
@@ -107,7 +97,6 @@ jobs:
     on_success:
       put: report_pr_success
       resource: gpdb_pr
-      tags: [ broadcom-internal ]
       params:
         base_context: compile_and_test_gpdb
         path: gpdb_pr
@@ -125,7 +114,6 @@ jobs:
 
     - in_parallel:
       - task: icw_planner_rocky8
-        tags: [icw-worker]
         file: gpdb_pr/concourse/tasks/ic_gpdb.yml
         image: gpdb6-rocky8-test
         input_mapping:
@@ -138,7 +126,6 @@ jobs:
         timeout: 3h
 
       - task: icw_gporca_rocky8
-        tags: [icw-worker]
         file: gpdb_pr/concourse/tasks/ic_gpdb.yml
         image: gpdb6-rocky8-test
         input_mapping:
@@ -156,7 +143,6 @@ jobs:
   plan:
   - in_parallel:
     - get: gpdb_pr
-      tags: [ broadcom-internal ]
       trigger: true
       version: every
       params:
@@ -167,13 +153,10 @@ jobs:
       params:
         unpack: true
     - get: gpdb6-rocky8-build
-      tags: [broadcom-internal]
     - get: gpdb6-rocky8-test
-      tags: [broadcom-internal]
 
   - put: report_pr_pending
     resource: gpdb_pr
-    tags: [ broadcom-internal ]
     params:
       base_context: compile_and_test_gpdb_without_assert
       path: gpdb_pr
@@ -184,7 +167,6 @@ jobs:
     on_failure:
       put: report_pr_failure
       resource: gpdb_pr
-      tags: [ broadcom-internal ]
       params:
         base_context: compile_and_test_gpdb_without_assert
         path: gpdb_pr
@@ -192,7 +174,6 @@ jobs:
     on_success:
       put: report_pr_success
       resource: gpdb_pr
-      tags: [ broadcom-internal ]
       params:
         base_context: compile_and_test_gpdb_without_assert
         path: gpdb_pr
@@ -210,7 +191,6 @@ jobs:
 
     - in_parallel:
       - task: icw_planner_rocky8
-        tags: [icw-worker]
         file: gpdb_pr/concourse/tasks/ic_gpdb.yml
         image: gpdb6-rocky8-test
         input_mapping:
@@ -223,7 +203,6 @@ jobs:
         timeout: 3h
 
       - task: icw_gporca_rocky8
-        tags: [icw-worker]
         file: gpdb_pr/concourse/tasks/ic_gpdb.yml
         image: gpdb6-rocky8-test
         input_mapping:
