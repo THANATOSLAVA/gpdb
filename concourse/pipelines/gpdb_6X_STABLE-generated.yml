@@ -179,10 +179,10 @@ groups:
   jobs:
   - gate_compile_start
   - compile_gpdb_rocky8
+  - check_format
   - prepare_binary_swap_gpdb_rocky8
   - test_gpdb_clients_rocky8
   - publish_server_builds
-  - check_format
   - compile_gpdb_sles12
   - test_gpdb_clients_sles12
   - compile_gpdb_clients_windows
@@ -250,10 +250,10 @@ groups:
   jobs:
   - gate_compile_start
   - compile_gpdb_rocky8
+  - check_format
   - prepare_binary_swap_gpdb_rocky8
   - test_gpdb_clients_rocky8
   - publish_server_builds
-  - check_format
   - compile_gpdb_sles12
   - test_gpdb_clients_sles12
   - compile_gpdb_clients_windows
@@ -726,8 +726,7 @@ jobs:
       steps:
       - get: gpdb_src
         tags: [broadcom-internal]
-        passed:
-          - check_format
+        passed: [gate_compile_start]
         trigger: true
       - get: gpdb6-rocky8-build
         tags: [broadcom-internal]
@@ -799,8 +798,7 @@ jobs:
         - get: gpdb_src
           tags: [broadcom-internal]
           trigger: true
-          passed:
-            - check_format
+          passed: [gate_compile_start]
         - get: gpdb6-sles12-build
           tags: [broadcom-internal]
     - task: compile_gpdb
@@ -852,7 +850,7 @@ jobs:
       steps:
       - get: gpdb_src
         tags: [broadcom-internal]
-        passed: [check_format]
+        passed: [gate_compile_start]
         trigger: true
       - get: gpdb6-rocky8-build
         tags: [broadcom-internal]
@@ -958,6 +956,7 @@ jobs:
       params:
         skip_download: 'true'
       passed:
+        - check_format
         - prepare_binary_swap_gpdb_rocky8
         - test_gpdb_clients_rocky8
         - publish_server_builds

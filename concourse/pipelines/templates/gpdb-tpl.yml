@@ -217,6 +217,7 @@ groups:
   jobs:
   - gate_compile_start
   - compile_gpdb_[[ compile_platform ]]
+  - check_format
   {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
   - prepare_binary_swap_gpdb_[[ os_type ]]
   {% endif %}
@@ -225,7 +226,6 @@ groups:
   - publish_server_builds
   {% endif %}
   {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
-  - check_format
   - compile_gpdb_sles12
   - test_gpdb_clients_sles12
   - compile_gpdb_clients_windows
@@ -317,6 +317,7 @@ groups:
   jobs:
   - gate_compile_start
   - compile_gpdb_[[ compile_platform ]]
+  - check_format
   {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
   - prepare_binary_swap_gpdb_[[ os_type ]]
   {% endif %}
@@ -325,7 +326,6 @@ groups:
   - publish_server_builds
   {% endif %}
   {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
-  - check_format
   - compile_gpdb_sles12
   - test_gpdb_clients_sles12
   - compile_gpdb_clients_windows
@@ -774,6 +774,7 @@ resources:
       bucket: gpdb-pipeline-dynamic-terraform
       prefix: gp-clients-windows-tests-google/
       credentials: ((google-service-account-key/[[ variables_type ]]))
+{% endif %}
 
 - name: clang-toolchain
   type: registry-image
@@ -783,7 +784,6 @@ resources:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/clang-toolchain"
     tag: v0.3
     <<: *brcm_jfrog_svc_account_credentials
-{% endif %}
 
 {% if not directed_release %}
 {% if os_type == default_os_type and "release" in test_sections and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
@@ -931,7 +931,6 @@ jobs:
       trigger: true
     {% endif %}
 
-{% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
 - name: check_format
   plan:
     - get: gpdb_src
@@ -944,7 +943,6 @@ jobs:
       image: clang-toolchain
       timeout: 24h
       file: gpdb_src/concourse/tasks/check_format.yml
-{% endif %}
 
 - name: compile_gpdb_[[ compile_platform ]]
   plan:
@@ -952,12 +950,7 @@ jobs:
       steps:
       - get: gpdb_src
         tags: [broadcom-internal]
-        passed:
-          {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
-          - check_format
-          {% else %}
-          - gate_compile_start
-          {% endif %}
+        passed: [gate_compile_start]
         trigger: true
       - get: gpdb6-[[ compile_platform ]]-build
         tags: [broadcom-internal]
@@ -1050,8 +1043,7 @@ jobs:
         - get: gpdb_src
           tags: [broadcom-internal]
           trigger: true
-          passed:
-            - check_format
+          passed: [gate_compile_start]
         - get: gpdb6-sles12-build
           tags: [broadcom-internal]
     - task: compile_gpdb
@@ -1103,7 +1095,7 @@ jobs:
       steps:
       - get: gpdb_src
         tags: [broadcom-internal]
-        passed: [check_format]
+        passed: [gate_compile_start]
         trigger: true
       - get: gpdb6-[[ os_type ]]-build
         tags: [broadcom-internal]
@@ -1212,6 +1204,7 @@ jobs:
       params:
         skip_download: 'true'
       passed:
+        - check_format
         {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
         - prepare_binary_swap_gpdb_[[ os_type ]]
         {% endif %}
