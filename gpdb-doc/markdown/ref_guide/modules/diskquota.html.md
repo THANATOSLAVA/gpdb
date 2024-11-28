@@ -29,7 +29,17 @@ Before you can use the module, you must perform these steps:
     $ createdb diskquota;
     ```
 
-2.  Add the `diskquota` shared library to the Greenplum Database `shared_preload_libraries` server configuration parameter and restart Greenplum Database. Be sure to retain the previous setting of the configuration parameter. For example:
+2.  Run the following query to check the current diskquota version.
+
+    ```
+    postgres=# select * from pg_available_extensions where name='diskquota';
+       name    | default_version | installed_version |         comment
+    -----------+-----------------+-------------------+-------------------------
+     diskquota | 2.3             |                   | Disk Quota Main Program
+    (1 row)
+    ```
+ 
+3.  Add the diskquota shared library 'diskquota-{version}' to the Greenplum Database shared_preload_libraries server configuration parameter and restart Greenplum Database. The {version} number can be found from the sql query in the previous step. Ensure to retain the previous setting of the configuration parameter. For example:
 
     ```
     $ gpconfig -s shared_preload_libraries
@@ -37,17 +47,17 @@ Before you can use the module, you must perform these steps:
     GUC              : shared_preload_libraries
     Master      value: auto_explain
     Segment     value: auto_explain
-    $ gpconfig -c shared_preload_libraries -v 'auto_explain,diskquota-2.2'
+    $ gpconfig -c shared_preload_libraries -v 'auto_explain,diskquota-2.3'
     $ gpstop -ar
     ```
 
-3.  Register the `diskquota` extension in each database in which you want to enforce disk usage quotas. You can register `diskquota` in up to ten databases.
+4.  Register the `diskquota` extension in each database in which you want to enforce disk usage quotas. You can register `diskquota` in up to ten databases.
 
     ```
     $ psql -d testdb -c "CREATE EXTENSION diskquota"
     ```
 
-4.  If you register the `diskquota` extension in a database that already contains data, you must initialize the `diskquota` table size data by running the `diskquota.init_table_size_table()` UDF in the database. In a database with many files, this can take some time. The `diskquota` module cannot be used until the initialization is complete.
+5.  Run the `diskquota.init_table_size_table()` UDF in the database. In a database with many files, this can take some time. The `diskquota` module cannot be used until the initialization is complete.
 
     ```
     =# SELECT diskquota.init_table_size_table();
