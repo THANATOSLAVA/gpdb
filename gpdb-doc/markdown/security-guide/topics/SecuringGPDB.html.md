@@ -13,7 +13,7 @@ The essential security requirements fall into the following categories:
 
 ## <a id="accesskerb"></a>Accessing a Kerberized Hadoop Cluster 
 
-You can use the Greenplum Platform Extension Framework \(PXF\) to read or write external tables referencing files in a Hadoop file system. If the Hadoop cluster is secured with Kerberos \("Kerberized"\), you must configure Greenplum Database and PXF to allow users accessing external tables to authenticate with Kerberos. Refer to [Configuring PXF for Secure HDFS](https://docs.vmware.com/en/VMware-Greenplum-Platform-Extension-Framework/6.6/greenplum-platform-extension-framework/pxf_kerbhdfs.html) for the procedure to perform this setup.
+You can use the Greenplum Platform Extension Framework \(PXF\) to read or write external tables referencing files in a Hadoop file system. If the Hadoop cluster is secured with Kerberos \("Kerberized"\), you must configure Greenplum Database and PXF to allow users accessing external tables to authenticate with Kerberos. Refer to [Configuring PXF for Secure HDFS](https://techdocs.broadcom.com/us/en/vmware-tanzu/data-solutions/tanzu-greenplum-platform-extension-framework/6-6/gp-pxf/pxf_kerbhdfs.html) for the procedure to perform this setup.
 
 ## <a id="platformhardening"></a>Platform Hardening 
 
