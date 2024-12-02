@@ -327,6 +327,8 @@ class SQLIsolationExecutor(object):
             if self.has_open:
                 r = self.pipe.recv()
             if r is None:
+                # wait for backend terminate
+                time.sleep(0.5)
                 raise Exception("Execution failed")
             print >>self.out_file, r.rstrip()
             self.has_open = False
