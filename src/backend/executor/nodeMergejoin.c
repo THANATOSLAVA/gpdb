@@ -436,7 +436,11 @@ MJCompare(MergeJoinState *mergestate)
 		 */
 		if (clause->lisnull && clause->risnull)
 		{
-			nulleqnull = true;	/* NULL "=" NULL */
+			if (clause->notdistinct)
+				nulleqnull = false;		/* NULL IS NOT DISTINCT FROM NULL */
+			else
+				nulleqnull = true;		/* NULL "=" NULL */
+
 			continue;
 		}
 

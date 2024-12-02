@@ -307,3 +307,22 @@ select * from tmp_result where b=1;
 
 reset optimizer_enable_multiple_distinct_aggs;
 drop table dqa_f5;
+
+-- Test mergejoin INDF
+create table t_mdqa_mergejoin(a int, b int, c int);
+insert into t_mdqa_mergejoin values(1, 1, NULL);
+insert into t_mdqa_mergejoin values(2, 2, NULL);
+
+set enable_hashjoin = off;
+set enable_mergejoin = on;
+explain (costs off) select count(distinct a), count(distinct b) from t_mdqa_mergejoin group by c;
+select count(distinct a), count(distinct b) from t_mdqa_mergejoin group by c;
+
+set enable_hashjoin = off;
+set enable_mergejoin = off;
+explain (costs off) select count(distinct a), count(distinct b) from t_mdqa_mergejoin group by c;
+select count(distinct a), count(distinct b) from t_mdqa_mergejoin group by c;
+
+reset enable_hashjoin;
+reset enable_mergejoin;
+drop table t_mdqa_mergejoin;

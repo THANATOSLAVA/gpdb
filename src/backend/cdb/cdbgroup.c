@@ -5267,6 +5267,11 @@ cost_3phase_aggregation(PlannerInfo *root, MppGroupContext *ctx, AggPlanInfo *in
 			cost_hashjoin += cost_coplan_cheapest;
 			cost_mergejoin += cost_coplan_sorted;
 
+			if (!enable_hashjoin)
+				cost_hashjoin += disable_cost;
+			if (!enable_mergejoin)
+				cost_mergejoin += disable_cost;
+
 			if (cost_hashjoin > 0.0 && cost_hashjoin <= cost_mergejoin)
 			{
 				join_strategy = DqaJoinHash;
