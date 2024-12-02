@@ -107,3 +107,13 @@ ON M.sessionid = S.sess_id;
 GRANT SELECT ON session_level_memory_consumption TO public;
 
 SET search_path TO DEFAULT;
+
+CREATE FUNCTION pg_catalog.gp_backend_info(OUT id integer,
+                                           OUT type "char",
+                                           OUT content integer,
+                                           OUT host text,
+                                           OUT port integer,
+                                           OUT pid integer)
+RETURNS SETOF record
+AS '$libdir/gp_backend_info.so', 'gp_backend_info'
+IMMUTABLE LANGUAGE C STRICT EXECUTE ON MASTER;
