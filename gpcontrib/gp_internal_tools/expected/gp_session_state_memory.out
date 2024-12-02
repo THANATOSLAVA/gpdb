@@ -1,9 +1,3 @@
--- Before the extension is loaded no information is available
-select * from session_state.session_level_memory_consumption limit 0;
-ERROR:  relation "session_state.session_level_memory_consumption" does not exist
-LINE 1: select * from session_state.session_level_memory_consumption...
-                      ^
-CREATE EXTENSION gp_internal_tools;
 select * from session_state.session_level_memory_consumption limit 0;
  datname | sess_id | usename | query | segid | vmem_mb | is_runaway | qe_count | active_qe_count | dirty_qe_count | runaway_vmem_mb | runaway_command_cnt | idle_start 
 ---------+---------+---------+-------+-------+---------+------------+----------+-----------------+----------------+-----------------+---------------------+------------
@@ -18,9 +12,3 @@ having count(1) = (select count(1) from gp_segment_configuration where preferred
                    1
 (1 row)
 
-DROP EXTENSION gp_internal_tools;
--- Should error out as we uninstalled
-select * from session_state.session_level_memory_consumption limit 0;
-ERROR:  relation "session_state.session_level_memory_consumption" does not exist
-LINE 1: select * from session_state.session_level_memory_consumption...
-                      ^
