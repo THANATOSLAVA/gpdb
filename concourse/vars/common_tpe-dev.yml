@@ -1,8 +1,11 @@
 ---
 google-project-id: data-sandbox-2
 google-zone: us-central1-a
-gcs-bucket: pivotal-gpdb-concourse-resources-dev
-gcs-bucket-intermediates: pivotal-gpdb-concourse-resources-intermediates-dev
+jf-artifactory-repo: tds-greenplum-generic-dev-local
+jf-artifactory-repo-server-path: greenplum/server/ci/dev/published/gpdb6
+jf-artifactory-repo-clients-path: greenplum/clients/ci/dev/published/gpdb6
+jf-artifactory-repo-server-src-path: greenplum/server-src/ci/dev/published/gpdb6
+jf-artifactory-repo-intermediates-path: greenplum/gpdb6/ci/intermediate
 gcs-bucket-coverage: pivotal-gpdb-cli-coverage-dev
 ########## Compile gpdb clients on windows #############
 remote_win_host_build: 34.69.32.180

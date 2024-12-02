@@ -1,8 +1,11 @@
 ---
 # usage: fly set-pipeline -p 6X_STABLE-dev -l common_dev.yml
 google-project-id: data-sandbox-2
-gcs-bucket: pivotal-gpdb-concourse-resources-dev
-gcs-bucket-intermediates: pivotal-gpdb-concourse-resources-intermediates-dev
+jf-artifactory-repo: tds-greenplum-generic-dev-local
+jf-artifactory-repo-server-path: greenplum/server/ci/dev/published/gpdb6
+jf-artifactory-repo-clients-path: greenplum/clients/ci/dev/published/gpdb6
+jf-artifactory-repo-server-src-path: greenplum/server-src/ci/dev/published/gpdb6
+jf-artifactory-repo-intermediates-path: greenplum/gpdb6/ci/intermediate
 ########## Compile gpdb clients on windows #############
 remote_win_host_build: 34.69.32.180
 remote_win_user_build: buildbot

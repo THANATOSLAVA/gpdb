@@ -8,8 +8,13 @@ google-zone: us-central1-a
 google-region: us-central1
 gp-concourse-cluster-provisioner-git-branch: main
 gp-concourse-cluster-provisioner-git-remote: git@github.gwd.broadcom.net:TNZ/gp-concourse-cluster-provisioner.git
-gcs-bucket: pivotal-gpdb-concourse-resources-prod
-gcs-bucket-intermediates: pivotal-gpdb-concourse-resources-intermediates-prod
+jf-artifactory-repo: tds-greenplum-generic-prod-local
+jf-artifactory-virtual-repo: tds-greenplum-generic-virtual
+jf-artifactory-intermediate-repo: tds-greenplum-generic-dev-local
+jf-artifactory-repo-server-path: greenplum/server/ci/prod/published/gpdb6
+jf-artifactory-repo-clients-path: greenplum/clients/ci/prod/published/gpdb6
+jf-artifactory-repo-server-src-path: greenplum/server-src/ci/prod/published/gpdb6
+jf-artifactory-repo-intermediates-path: greenplum/gpdb6/ci/intermediate
 gcs-bucket-for-oss: greenplum-database-concourse-resources-prod
 ########## MADLIB #############
 madlib-git-branch: master
@@ -56,4 +61,4 @@ remote_win_port_build: 22
 remote_win_user_test: buildbot
 remote_win_port_test: 22
 test-binary-swap: true
-binswap-test-gpdb-version: 6.20.0
+binswap-test-gpdb-version: (?P<version>6\.20\.0)

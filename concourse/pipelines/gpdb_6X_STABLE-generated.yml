@@ -85,8 +85,13 @@ anchors:
   CLOUD_PROVIDER: google
   <<: *default_platform
 
-- &brcm_jfrog_svc_account_credentials
+- &brcm_jfrog_svc_account_docker_credentials
   username: ((brcm-service-account-jfrog-user))
+  password: ((brcm-service-account-jfrog-identity-token))
+
+- &brcm_jfrog_svc_account_artifacts_credentials
+  url: https://usw1.packages.broadcom.com/artifactory/
+  user: ((brcm-service-account-jfrog-user))
   password: ((brcm-service-account-jfrog-identity-token))
 
 - &set_failed
@@ -101,7 +106,7 @@ anchors:
           source:
             repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
             tag: "latest"
-            <<: *brcm_jfrog_svc_account_credentials
+            <<: *brcm_jfrog_svc_account_docker_credentials
         inputs:
           - name: ccp_src
           - name: terraform
@@ -123,7 +128,7 @@ anchors:
     source:
       repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
       tag: "latest"
-      <<: *brcm_jfrog_svc_account_credentials
+      <<: *brcm_jfrog_svc_account_docker_credentials
   run:
     path: 'ccp_src/google/ccp_failed_test.sh'
   params:
@@ -332,23 +337,30 @@ resource_types:
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/terraform-resource"
     tag: 1.9.4
-    <<: *brcm_jfrog_svc_account_credentials
+    <<: *brcm_jfrog_svc_account_docker_credentials
 - name: gcs
   type: registry-image
   tags: [broadcom-internal]
   check_every: 24h
   source:
-    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gcs-resource"
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/frodenas/gcs-resource"
     tag: latest
-    <<: *brcm_jfrog_svc_account_credentials
+    <<: *brcm_jfrog_svc_account_docker_credentials
+- name: artifactory-resource
+  tags: [broadcom-internal]
+  type: registry-image
+  source:
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/artifactory-resource"
+    <<: *brcm_jfrog_svc_account_docker_credentials
+    tag: latest
 - name: git
   type: registry-image
   tags: [broadcom-internal]
   check_every: 24h
   source:
-    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/git-resource"
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/concourse/git-resource"
     tag: latest
-    <<: *brcm_jfrog_svc_account_credentials
+    <<: *brcm_jfrog_svc_account_docker_credentials
 
 ## ======================================================================
 ##  _ __ ___  ___  ___  _   _ _ __ ___ ___  ___
@@ -372,19 +384,21 @@ resources:
 
 - name: ccp-image
   type: registry-image
+  icon: docker
   tags: [broadcom-internal]
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
     tag: 'latest'
-    <<: *brcm_jfrog_svc_account_credentials
+    <<: *brcm_jfrog_svc_account_docker_credentials
 
 - name: alpine-docker
   type: registry-image
+  icon: docker
   tags: [broadcom-internal]
   source:
-    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/alpine"
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/alpine"
     tag: latest
-    <<: *brcm_jfrog_svc_account_credentials
+    <<: *brcm_jfrog_svc_account_docker_credentials
 
 - name: terraform
   <<: *terraform_cluster
@@ -396,11 +410,14 @@ resources:
   <<: *terraform_cluster
 
 - name: icw_planner_rocky8_dump
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket-intermediates))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    versioned_file: ((pipeline-name))/icw_planner_rocky8_dump/dump.sql.xz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/icw_planner_rocky8_dump
+    path_pattern: dump(?P<version>)\.sql\.xz
 
 - name: gpdb_src
   type: git
@@ -419,101 +436,132 @@ resources:
         url: ../gp-pgbouncer.git
 
 - name: previous_gpdb
-  type: gcs
+  type: artifactory-resource
+  icon: linux
+  tags: [broadcom-internal]
   source:
-    bucket: pivotal-gpdb-concourse-resources-prod
-    json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: server/released/gpdb6/greenplum-db-(((binswap-test-gpdb-version)))-rhel8-x86_64.rpm
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/server/ci/prod/released/gpdb6
+    path_pattern: greenplum-db-(((binswap-test-gpdb-version)))-rhel8-x86_64\.rpm
 
 
    # for os_type oel8 and rhel8, gpdb6-oel8-build and gpdb6-rhel8-build is only used in icw job: unit_tests_gporca_rocky8
 - name: gpdb6-rocky8-build
   type: registry-image
+  icon: docker
   tags: [broadcom-internal]
   source:
     tag: latest
-    <<: *brcm_jfrog_svc_account_credentials
+    <<: *brcm_jfrog_svc_account_docker_credentials
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-build"
 
 - name: gpdb6-rocky8-test
   type: registry-image
+  icon: docker
   tags: [broadcom-internal]
   source:
     tag: latest
-    <<: *brcm_jfrog_svc_account_credentials
+    <<: *brcm_jfrog_svc_account_docker_credentials
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test"
 - name: gpdb6-sles12-build
   type: registry-image
+  icon: docker
   tags: [broadcom-internal]
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-sles12-build"
     tag: latest
-    <<: *brcm_jfrog_svc_account_credentials
+    <<: *brcm_jfrog_svc_account_docker_credentials
 
 - name: gpdb6-centos7-test-for-windows
   type: registry-image
+  icon: docker
   tags: [broadcom-internal]
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-centos7-test-golang"
     tag: latest
-    <<: *brcm_jfrog_svc_account_credentials
+    <<: *brcm_jfrog_svc_account_docker_credentials
 
 - name: bin_gpdb
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket-intermediates))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    versioned_file: ((pipeline-name))/bin_gpdb/bin_gpdb.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/bin_gpdb
+    path_pattern: bin_gpdb(?P<version>)\.tar\.gz
 
 - name: bin_gpdb_clients
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket-intermediates))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    versioned_file: ((pipeline-name))/bin_gpdb_clients/bin_gpdb_clients.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/bin_gpdb_clients
+    path_pattern: bin_gpdb_clients(?P<version>)\.tar\.gz
 
 
 - name: bin_gpdb_icw_green
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket-intermediates))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    versioned_file: ((pipeline-name))/icw_green/bin_gpdb.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/icw_green
+    path_pattern: bin_gpdb(?P<version>)\.tar\.gz
 
 - name: bin_gpdb_clients_rocky8_rc
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: clients/published/gpdb6/clients-rc-(.*)-rhel8_x86_64((rc-build-type-gcs)).tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-repo))
+    path: ((jf-artifactory-repo-clients-path))
+    path_pattern: clients-rc-(?P<version>.*)-rhel8_x86_64((rc-build-type-gcs))\.tar\.gz
 
 - name: bin_gpdb_clients_sles12_rc
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: clients/published/gpdb6/clients-rc-(.*)-sles12_x86_64((rc-build-type-gcs)).tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-repo))
+    path: ((jf-artifactory-repo-clients-path))
+    path_pattern: clients-rc-(?P<version>.*)-sles12_x86_64((rc-build-type-gcs))\.tar\.gz
 
 - name: server_src_rc
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: server-src/published/gpdb6/server-src-rc-*.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-repo))
+    path: ((jf-artifactory-repo-server-src-path))
+    path_pattern: 'server-src-rc-\d+\.\d+\.\d+\+dev\.(?P<version>\d+)\.g[0-9a-f]+\.debug\.tar\.gz$'
 
 - name: bin_gpdb_rocky8_rc
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-rhel8_x86_64((rc-build-type-gcs)).tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-repo))
+    path: ((jf-artifactory-repo-server-path))
+    path_pattern: server-rc-(?P<version>.*)-rhel8_x86_64((rc-build-type-gcs))\.tar\.gz
 
 - name: gpdb_rpm_installer_rocky8
-  type: gcs
+  type: artifactory-resource
+  icon: linux
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/greenplum-db-(.*)-rhel8-x86_64((rc-build-type-gcs)).rpm
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-repo))
+    path: ((jf-artifactory-repo-server-path))
+    path_pattern: greenplum-db-(?P<version>.*)-rhel8-x86_64((rc-build-type-gcs))\.rpm
 
 - name: greenplum-database-release
   type: git
@@ -526,55 +574,75 @@ resources:
     version_depth: 10
 
 - name: license_file
-  type: gcs
-  icon: google
+  type: artifactory-resource
+  icon: text
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket-for-oss))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: osl/released/gpdb6/open_source_license_greenplum-database-6.0.0-97773a0-(.*).txt
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/osl/ci/prod/released/gpdb6
+    path_pattern: 'open_source_license_VMware_Greenplum_(?P<version>\d+\.\d+\.\d+)_GA.txt$'
 
 
 - name: binary_swap_gpdb_rocky8
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket-intermediates))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    versioned_file: ((pipeline-name))/binary_swap_gpdb_rocky8/bin_gpdb.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/binary_swap_gpdb_rocky8
+    path_pattern: bin_gpdb(?P<version>)\.tar\.gz
 
 - name: server-build-rocky8
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-build-(.*)-rhel8_x86_64((rc-build-type-gcs)).tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-repo))
+    path: ((jf-artifactory-repo-server-path))
+    path_pattern: server-build-(?P<version>.*)-rhel8_x86_64\.debug\.tar\.gz
 
 - name: bin_gpdb_centos7_rc
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: server/published/gpdb6/server-rc-(.*)-rhel7_x86_64((rc-build-type-gcs)).tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-repo))
+    path: ((jf-artifactory-repo-server-path))
+    path_pattern: server-rc-(?P<version>.*)-rhel7_x86_64((rc-build-type-gcs))\.tar\.gz
 
 - name: bin_gpdb_sles12
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket-intermediates))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    versioned_file: ((pipeline-name))/bin_gpdb_sles12/bin_gpdb.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/bin_gpdb_sles12
+    path_pattern: bin_gpdb(?P<version>)\.tar\.gz
 
 - name: bin_gpdb_clients_sles12
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket-intermediates))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    versioned_file: ((pipeline-name))/bin_gpdb_clients_sles12/bin_gpdb_clients.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/bin_gpdb_clients_sles12
+    path_pattern: bin_gpdb_clients(?P<version>)\.tar\.gz
 
 - name: bin_gpdb_clients_windows
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket-intermediates))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    versioned_file: ((pipeline-name))/bin_gpdb_clients_windows/greenplum-clients-x86_64.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/bin_gpdb_clients_windows
+    path_pattern: greenplum-clients-x86_64(?P<version>)\.tar\.gz
 
 - name: terraform_windows
   type: terraform
@@ -595,19 +663,23 @@ resources:
 
 - name: clang-toolchain
   type: registry-image
+  icon: docker
   tags: [broadcom-internal]
   check_every: 24h
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/clang-toolchain"
     tag: v0.3
-    <<: *brcm_jfrog_svc_account_credentials
+    <<: *brcm_jfrog_svc_account_docker_credentials
 
 - name: bin_gpdb_clients_windows_rc
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: clients/published/gpdb6/clients-rc-*-windows_x86_64((rc-build-type-gcs)).msi
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-repo))
+    path: ((jf-artifactory-repo-clients-path))
+    path_pattern: clients-rc-(?P<version>.*)-windows_x86_64((rc-build-type-gcs))\.msi
 - name: madlib_src
   type: git
   icon: git
@@ -628,45 +700,66 @@ resources:
     private_key: ((gp-madlib-ci_rsa_read_deploy_key))
     version_depth: 10
 - name: madlib_gppkg_rocky8
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket-intermediates))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    versioned_file: ((pipeline-name))/madlib_gppkg/madlib-master-gp6-rocky8-x86_64.gppkg
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/madlib_gppkg
+    path_pattern: 'madlib-(?P<version>\d+\.\d+\.\d+)-gp6-rhel8-x86_64\.gppkg$'
 - name: cmake_tar
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: gp-internal-artifacts/madlib-snowflakes/cmake-(3.5.2)-Linux-x86_64.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/gp-internal-artifacts/madlib-snowflakes
+    path_pattern: 'cmake-(?P<version>3\.5\.2)-Linux-x86_64\.tar\.gz'
 
 - name: pyxb
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: gp-internal-artifacts/madlib-snowflakes/PyXB-(1.2.6).tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/gp-internal-artifacts/madlib-snowflakes
+    path_pattern: PyXB-(?P<version>1\.2\.6)\.tar\.gz
 
 - name: eigen
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: gp-internal-artifacts/madlib-snowflakes/(3.2).tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/gp-internal-artifacts/madlib-snowflakes
+    path_pattern: (?P<version>3\.2).tar.gz
 
 - name: boost
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: gp-internal-artifacts/madlib-snowflakes/boost_(1_61_0).tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/gp-internal-artifacts/madlib-snowflakes
+# Here, we need (?P<version>) in all three places, as it is necessary for selecting the correct Boost version.
+# We cannot rename Boost because the naming convention is determined by upstream.
+# We can reconsider the approach once we have a better solution for sorting.
+    path_pattern: boost_(?P<version>\d+)_(?P<version>[\d]+)_(?P<version>[\d]+)\.tar\.gz
 
 - name: postgres_for_fdw
-  type: gcs
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
   source:
-    bucket: ((gcs-bucket))
-    json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: gp-internal-artifacts/postgres-fdw-dependencies/postgresql-(10.4).tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/gp-internal-artifacts/postgres-fdw-dependencies
+    path_pattern: postgresql-(?P<version>10\.4)\.tar\.gz
 
 
 ## ======================================================================
@@ -741,13 +834,15 @@ jobs:
   - in_parallel:
       steps:
       - put: bin_gpdb
+        tags: [broadcom-internal]
         timeout: 24h
         params:
-          file: gpdb_artifacts/bin_gpdb.tar.gz
+          file_pattern: gpdb_artifacts/bin_gpdb.tar.gz
       - put: bin_gpdb_clients
+        tags: [broadcom-internal]
         timeout: 24h
         params:
-          file: gpdb_artifacts/bin_gpdb_clients.tar.gz
+          file_pattern: gpdb_artifacts/bin_gpdb_clients.tar.gz
 
 - name: prepare_binary_swap_gpdb_rocky8
   plan:
@@ -758,6 +853,7 @@ jobs:
         trigger: true
         passed: [compile_gpdb_rocky8]
       - get: gpdb_package
+        tags: [broadcom-internal]
         resource: previous_gpdb
         params:
           globs: [greenplum-db-6*-rhel8-x86_64.rpm]
@@ -768,9 +864,10 @@ jobs:
     file: gpdb_src/concourse/tasks/extract_package.yml
     image: gpdb6-rocky8-build
   - put: binary_swap_gpdb_rocky8
+    tags: [broadcom-internal]
     timeout: 24h
     params:
-      file: gpdb_artifacts/bin_gpdb.tar.gz
+      file_pattern: gpdb_artifacts/bin_gpdb.tar.gz
 
 - name: test_gpdb_clients_rocky8
   plan:
@@ -781,8 +878,10 @@ jobs:
             trigger: true
             passed: [compile_gpdb_rocky8]
           - get: bin_gpdb
+            tags: [broadcom-internal]
             passed: [compile_gpdb_rocky8]
           - get: bin_gpdb_clients
+            tags: [broadcom-internal]
             passed: [compile_gpdb_rocky8]
           - get: gpdb6-rocky8-test
             tags: [broadcom-internal]
@@ -814,13 +913,15 @@ jobs:
     - in_parallel:
         steps:
         - put: bin_gpdb_sles12
+          tags: [broadcom-internal]
           timeout: 24h
           params:
-            file: gpdb_artifacts/bin_gpdb.tar.gz
+            file_pattern: gpdb_artifacts/bin_gpdb.tar.gz
         - put: bin_gpdb_clients_sles12
+          tags: [broadcom-internal]
           timeout: 24h
           params:
-            file: gpdb_artifacts/bin_gpdb_clients.tar.gz
+            file_pattern: gpdb_artifacts/bin_gpdb_clients.tar.gz
 
 - name: test_gpdb_clients_sles12
   plan:
@@ -831,9 +932,11 @@ jobs:
             trigger: true
             passed: [compile_gpdb_sles12]
           - get: bin_gpdb
+            tags: [broadcom-internal]
             resource: bin_gpdb_sles12
             passed: [compile_gpdb_sles12]
           - get: bin_gpdb_clients
+            tags: [broadcom-internal]
             resource: bin_gpdb_clients_sles12
             passed: [compile_gpdb_sles12]
           - get: gpdb6-sles12-build
@@ -864,9 +967,10 @@ jobs:
       REMOTE_USER: ((remote_win_user_build))
       REMOTE_KEY: ((remote_win_key_build))
   - put: bin_gpdb_clients_windows
+    tags: [broadcom-internal]
     timeout: 24h
     params:
-      file: "gpdb_artifacts/greenplum-clients-x86_64.tar.gz"
+      file_pattern: "gpdb_artifacts/greenplum-clients-x86_64.tar.gz"
 
 - name: test_gpdb_clients_windows
   plan:
@@ -880,8 +984,10 @@ jobs:
         trigger: true
         passed: [compile_gpdb_clients_windows]
       - get: bin_gpdb_clients_windows
+        tags: [broadcom-internal]
         passed: [compile_gpdb_clients_windows]
       - get: bin_gpdb
+        tags: [broadcom-internal]
         resource: bin_gpdb_centos7_rc
       - get: gpdb6-centos7-test-for-windows
         tags: [broadcom-internal]
@@ -920,6 +1026,7 @@ jobs:
         passed:
         - compile_gpdb_rocky8
       - get: bin_gpdb
+        tags: [broadcom-internal]
         passed: [compile_gpdb_rocky8]
       - get: gpdb6-rocky8-build
         tags: [broadcom-internal]
@@ -944,9 +1051,10 @@ jobs:
             cp bin_gpdb/bin_gpdb.tar.gz "output/server-build-${server_version}-rhel8_x86_64${RC_BUILD_TYPE_GCS}.tar.gz"
   - in_parallel:
     - put: server-build-rocky8
+      tags: [broadcom-internal]
       timeout: 24h
       params:
-        file: output/server-build-*-rhel8*.tar.gz
+        file_pattern: output/server-build-*-rhel8*.tar.gz
 
 - name: gate_compile_end
   plan:
@@ -963,32 +1071,39 @@ jobs:
         - test_gpdb_clients_sles12
         - test_gpdb_clients_windows
     - get: bin_gpdb
+      tags: [broadcom-internal]
       params:
         skip_download: 'true'
       passed:
       - test_gpdb_clients_rocky8
       - publish_server_builds
     - get: bin_gpdb_clients
+      tags: [broadcom-internal]
       params:
         skip_download: 'true'
       passed: [test_gpdb_clients_rocky8]
     - get: binary_swap_gpdb_rocky8
+      tags: [broadcom-internal]
       params:
         skip_download: 'true'
       passed: [ prepare_binary_swap_gpdb_rocky8 ]
     - get: server-build-rocky8
+      tags: [broadcom-internal]
       params:
         skip_download: 'true'
       passed: [publish_server_builds]
     - get: bin_gpdb_sles12
+      tags: [broadcom-internal]
       params:
         skip_download: 'true'
       passed: [ test_gpdb_clients_sles12 ]
     - get: bin_gpdb_clients_sles12
+      tags: [broadcom-internal]
       params:
         skip_download: 'true'
       passed: [ test_gpdb_clients_sles12 ]
     - get: bin_gpdb_clients_windows
+      tags: [broadcom-internal]
       params:
         skip_download: 'true'
       passed: [ test_gpdb_clients_windows ]
@@ -1011,26 +1126,32 @@ jobs:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     - get: bin_gpdb
+      tags: [broadcom-internal]
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     - get: binary_swap_gpdb_rocky8
+      tags: [broadcom-internal]
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     - get: bin_gpdb_clients
+      tags: [broadcom-internal]
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     - get: bin_gpdb_sles12
+      tags: [broadcom-internal]
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     - get: bin_gpdb_clients_sles12
+      tags: [broadcom-internal]
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     - get: bin_gpdb_clients_windows
+      tags: [broadcom-internal]
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
@@ -1044,11 +1165,14 @@ jobs:
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
+        tags: [broadcom-internal]
         passed: [gate_icw_start]
       - get: binary_swap_gpdb
+        tags: [broadcom-internal]
         passed: [gate_icw_start]
         resource: binary_swap_gpdb_rocky8
       - get: postgres_for_fdw
+        tags: [broadcom-internal]
         params:
           unpack: true
       - get: gpdb6-rocky8-test
@@ -1065,9 +1189,10 @@ jobs:
       CONFIGURE_FLAGS: ((configure_flags))
       DUMP_DB: "true"
   - put: icw_planner_rocky8_dump
+    tags: [broadcom-internal]
     timeout: 24h
     params:
-      file: sqldump/dump.sql.xz
+      file_pattern: sqldump/dump*.sql.xz
 
 - name: icw_gporca_rocky8
   plan:
@@ -1078,8 +1203,10 @@ jobs:
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
+        tags: [broadcom-internal]
         passed: [gate_icw_start]
       - get: postgres_for_fdw
+        tags: [broadcom-internal]
         params:
           unpack: true
       - get: gpdb6-rocky8-test
@@ -1103,8 +1230,10 @@ jobs:
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
+        tags: [broadcom-internal]
         passed: [gate_icw_start]
       - get: postgres_for_fdw
+        tags: [broadcom-internal]
         params:
           unpack: true
       - get: gpdb6-rocky8-test
@@ -1128,8 +1257,10 @@ jobs:
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
+        tags: [broadcom-internal]
         passed: [gate_icw_start]
       - get: postgres_for_fdw
+        tags: [broadcom-internal]
         params:
           unpack: true
       - get: gpdb6-rocky8-test
@@ -1153,8 +1284,10 @@ jobs:
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
+        tags: [broadcom-internal]
         passed: [gate_icw_start]
       - get: postgres_for_fdw
+        tags: [broadcom-internal]
         params:
           unpack: true
       - get: gpdb6-rocky8-test
@@ -1177,8 +1310,10 @@ jobs:
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
+        tags: [broadcom-internal]
         passed: [gate_icw_start]
       - get: postgres_for_fdw
+        tags: [broadcom-internal]
         params:
           unpack: true
       - get: gpdb6-rocky8-test
@@ -1211,8 +1346,10 @@ jobs:
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
+        tags: [broadcom-internal]
         passed: [gate_icw_start]
       - get: postgres_for_fdw
+        tags: [broadcom-internal]
         params:
           unpack: true
       - get: gpdb6-rocky8-test
@@ -1240,22 +1377,27 @@ jobs:
       - get: gpdb6-rocky8-build
         tags: [broadcom-internal]
       - get: bin_gpdb
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed: [ gate_icw_start ]
       - get: bin_gpdb_clients
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed: [ gate_icw_start ]
       - get: bin_gpdb_sles12
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed: [ gate_icw_start ]
       - get: bin_gpdb_clients_sles12
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed: [ gate_icw_start ]
       - get: bin_gpdb_clients_windows
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed: [ gate_icw_start ]
@@ -1273,6 +1415,7 @@ jobs:
             trigger: true
             passed: [gate_icw_start]
           - get: bin_gpdb
+            tags: [broadcom-internal]
             passed: [gate_icw_start]
           - get: gpdb6-rocky8-test
             tags: [broadcom-internal]
@@ -1293,6 +1436,7 @@ jobs:
       trigger: true
       passed: [gate_icw_start]
     - get: gpdb_binary
+      tags: [broadcom-internal]
       resource: bin_gpdb
       passed: [gate_icw_start]
     - get: ccp_src
@@ -1333,7 +1477,7 @@ jobs:
         source:
           repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
           tag: "latest"
-          <<: *brcm_jfrog_svc_account_credentials
+          <<: *brcm_jfrog_svc_account_docker_credentials
       inputs:
         - name: ccp_src
         - name: cluster_env_files
@@ -1369,6 +1513,7 @@ jobs:
             trigger: true
             passed: [gate_icw_start]
           - get: bin_gpdb
+            tags: [broadcom-internal]
             passed: [gate_icw_start]
           - get: gpdb6-rocky8-test
             tags: [broadcom-internal]
@@ -1393,6 +1538,7 @@ jobs:
                 - gpMgmt/bin/pythonSrc/ext
             passed: [icw_planner_rocky8]
           - get: gpdb_binary
+            tags: [broadcom-internal]
             resource: bin_gpdb
             passed: [icw_planner_rocky8]
             trigger: true
@@ -1402,6 +1548,7 @@ jobs:
           - get: ccp-image
             tags: [broadcom-internal]
           - get: icw_planner_rocky8_dump
+            tags: [broadcom-internal]
             passed: [icw_planner_rocky8]
     - put: terraform
       timeout: 24h
@@ -1445,8 +1592,10 @@ jobs:
             trigger: true
             passed: [icw_planner_rocky8]
           - get: bin_gpdb
+            tags: [broadcom-internal]
             passed: [icw_planner_rocky8]
           - get: icw_planner_rocky8_dump
+            tags: [broadcom-internal]
             passed: [icw_planner_rocky8]
           - get: ccp_src
             tags: [broadcom-internal]
@@ -1497,6 +1646,7 @@ jobs:
   - in_parallel:
       steps:
       - get: bin_gpdb
+        tags: [broadcom-internal]
         passed:
         - icw_gporca_rocky8
         - icw_gporca_icproxy_rocky8
@@ -1531,25 +1681,30 @@ jobs:
         - pg_upgrade_rocky8
         trigger: true
       - get: bin_gpdb_clients
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed: [ unit_tests_gporca_rocky8 ]
       - get: bin_gpdb_sles12
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed: [ unit_tests_gporca_rocky8 ]
       - get: bin_gpdb_clients_sles12
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed: [ unit_tests_gporca_rocky8 ]
       - get: bin_gpdb_clients_windows
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed: [ unit_tests_gporca_rocky8 ]
   - put: bin_gpdb_icw_green
+    tags: [broadcom-internal]
     timeout: 24h
     params:
-      file: bin_gpdb/bin_gpdb.tar.gz
+      file_pattern: bin_gpdb/bin_gpdb.tar.gz
 
 ###CLI_CCP###
 ## ======================================================================
@@ -1572,11 +1727,13 @@ jobs:
         - gate_compile_end
         trigger: true
       - get: bin_gpdb
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed:
         - gate_compile_end
       - get: binary_swap_gpdb_rocky8
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed:
@@ -1599,6 +1756,7 @@ jobs:
         steps:
         - do:
           - get: bin_gpdb
+            tags: [broadcom-internal]
             passed: [gate_cli_ccp_start]
             trigger: 
           - task: gpinitstandby_demo_cluster_tests
@@ -1625,6 +1783,7 @@ jobs:
         steps:
         - do:
           - get: gpdb_binary
+            tags: [broadcom-internal]
             resource: bin_gpdb
             passed: [gate_cli_ccp_start]
           - get: ccp_src
@@ -1667,6 +1826,7 @@ jobs:
               <<: *set_failed
         - do:
           - get: bin_gpdb
+            tags: [broadcom-internal]
             passed: [gate_cli_ccp_start]
             trigger: 
           - task: gprecoverseg_demo_cluster_tests
@@ -1693,6 +1853,7 @@ jobs:
         steps:
         - do:
           - get: gpdb_binary
+            tags: [broadcom-internal]
             resource: bin_gpdb
             passed: [gate_cli_ccp_start]
           - get: ccp_src
@@ -1754,6 +1915,7 @@ jobs:
               <<: *set_failed
         - do:
           - get: bin_gpdb
+            tags: [broadcom-internal]
             passed: [gate_cli_ccp_start]
             trigger: 
           - task: gprecoverseg_newhost_demo_cluster_tests
@@ -1781,6 +1943,7 @@ jobs:
         steps:
         - do:
           - get: gpdb_binary
+            tags: [broadcom-internal]
             resource: bin_gpdb
             passed: [gate_cli_ccp_start]
           - get: ccp_src
@@ -1849,6 +2012,7 @@ jobs:
             <<: *set_failed
         - do:
           - get: bin_gpdb
+            tags: [broadcom-internal]
             passed: [gate_cli_ccp_start]
             trigger: 
           - in_parallel:
@@ -1890,6 +2054,7 @@ jobs:
                 - gpMgmt/bin/pythonSrc/ext
             passed: [ gate_cli_ccp_start ]
           - get: gpdb_binary
+            tags: [broadcom-internal]
             resource: bin_gpdb
             trigger: true
             passed: [ gate_cli_ccp_start ]
@@ -1943,6 +2108,7 @@ jobs:
         steps:
         - do:
           - get: gpdb_binary
+            tags: [broadcom-internal]
             resource: bin_gpdb
             passed: [gate_cli_ccp_start]
           - get: ccp_src
@@ -2050,6 +2216,7 @@ jobs:
             <<: *set_failed
         - do:
           - get: bin_gpdb
+            tags: [broadcom-internal]
             passed: [gate_cli_ccp_start]
             trigger: 
           - in_parallel:
@@ -2116,6 +2283,7 @@ jobs:
       - get: gpdb6-rocky8-test
         tags: [broadcom-internal]
       - get: gpdb_binary
+        tags: [broadcom-internal]
         resource: bin_gpdb
         passed: [gate_cli_ccp_start]
       - get: ccp_src
@@ -2267,6 +2435,7 @@ jobs:
             trigger: true
             passed: [gate_cli_ccp_start]
           - get: gpdb_binary
+            tags: [broadcom-internal]
             resource: bin_gpdb
             passed: [gate_cli_ccp_start]
           - get: ccp_src
@@ -2275,6 +2444,7 @@ jobs:
           - get: ccp-image
             tags: [broadcom-internal]
           - get: binary_swap_gpdb
+            tags: [broadcom-internal]
             passed: [gate_cli_ccp_start]
             resource: binary_swap_gpdb_rocky8
     - put: terraform
@@ -2324,6 +2494,7 @@ jobs:
             - resource_group_rocky8
             - gpexpand_rocky8
           - get: bin_gpdb
+            tags: [broadcom-internal]
             params:
               skip_download: 'true'
             passed:
@@ -2334,6 +2505,7 @@ jobs:
             - resource_group_rocky8
             - gpexpand_rocky8
           - get: binary_swap_gpdb_rocky8
+            tags: [broadcom-internal]
             params:
               skip_download: 'true'
             passed:
@@ -2355,6 +2527,7 @@ jobs:
         - gate_compile_end
         trigger: true
       - get: bin_gpdb
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed:
@@ -2374,6 +2547,7 @@ jobs:
       - get: gpdb6-rocky8-test
         tags: [broadcom-internal]
       - get: bin_gpdb
+        tags: [broadcom-internal]
         passed: [gate_cli_start]
         trigger: true
   - in_parallel:
@@ -2435,6 +2609,7 @@ jobs:
           - get: gpdb6-rocky8-test
             tags: [broadcom-internal]
           - get: bin_gpdb
+            tags: [broadcom-internal]
             passed: [ gate_cli_start ]
             trigger: true
     - task: gpexpand_demo_cluster_tests
@@ -2452,6 +2627,7 @@ jobs:
         trigger: true
         passed: [gate_cli_start]
       - get: bin_gpdb
+        tags: [broadcom-internal]
         passed: [gate_cli_start]
       - get: gpdb6-rocky8-test
         tags: [broadcom-internal]
@@ -2477,6 +2653,7 @@ jobs:
               - gpexpand_demo_rocky8
             trigger: true
           - get: bin_gpdb
+            tags: [broadcom-internal]
             params:
               skip_download: 'true'
             passed:
@@ -2504,6 +2681,7 @@ jobs:
         - gate_compile_end
         trigger: true
       - get: bin_gpdb
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed:
@@ -2520,14 +2698,19 @@ jobs:
         tags: [broadcom-internal]
         params: { depth: 10 }
       - get: cmake_tar
+        tags: [broadcom-internal]
       - get: pyxb
+        tags: [broadcom-internal]
       - get: eigen
+        tags: [broadcom-internal]
       - get: boost
+        tags: [broadcom-internal]
       - get: gpdb_src
         tags: [broadcom-internal]
         trigger: true
         passed: [gate_advanced_analytics_start]
       - get: bin_gpdb
+        tags: [broadcom-internal]
         passed: [gate_advanced_analytics_start]
       - get: gpdb6-rocky8-test
         tags: [broadcom-internal]
@@ -2544,9 +2727,10 @@ jobs:
         CMAKE_BUILD_TYPE: Release
   - in_parallel:
     - put: madlib_gppkg_rocky8
+      tags: [broadcom-internal]
       timeout: 24h
       params:
-        file: madlib_master_artifacts_rocky8/madlib-*.gppkg
+        file_pattern: madlib_master_artifacts_rocky8/madlib-*.gppkg
 - name: madlib_test_planner_rocky8
   old_name: MADlib_Test_planner_rocky8
   plan:
@@ -2561,10 +2745,12 @@ jobs:
         trigger: true
         passed: [madlib_build_gppkg_rocky8]
       - get: bin_gpdb
+        tags: [broadcom-internal]
         passed: [madlib_build_gppkg_rocky8]
       - get: gpdb6-rocky8-test
         tags: [broadcom-internal]
       - get: madlib_gppkg
+        tags: [broadcom-internal]
         resource: madlib_gppkg_rocky8
         passed: [madlib_build_gppkg_rocky8]
   - task: madlib_test
@@ -2590,10 +2776,12 @@ jobs:
         trigger: true
         passed: [madlib_build_gppkg_rocky8]
       - get: bin_gpdb
+        tags: [broadcom-internal]
         passed: [madlib_build_gppkg_rocky8]
       - get: gpdb6-rocky8-test
         tags: [broadcom-internal]
       - get: madlib_gppkg
+        tags: [broadcom-internal]
         resource: madlib_gppkg_rocky8
         passed: [madlib_build_gppkg_rocky8]
   - task: madlib_test
@@ -2618,6 +2806,7 @@ jobs:
               - madlib_test_planner_rocky8
             trigger: true
           - get: bin_gpdb
+            tags: [broadcom-internal]
             params:
               skip_download: 'true'
             passed:
@@ -2647,6 +2836,7 @@ jobs:
         - gate_cli_end
         - gate_advanced_analytics_end
       - get: bin_gpdb
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed:
@@ -2655,19 +2845,23 @@ jobs:
         - gate_cli_end
         - gate_advanced_analytics_end
       - get: bin_gpdb_clients
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed:
         - gate_icw_end
       - get: bin_gpdb_sles12
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed: [ gate_icw_end ]
       - get: bin_gpdb_clients_sles12
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed: [ gate_icw_end ]
       - get: bin_gpdb_clients_windows
+        tags: [broadcom-internal]
         params:
           skip_download: 'true'
         passed: [ gate_icw_end ]
@@ -2682,14 +2876,19 @@ jobs:
         trigger: true
         passed: [gate_release_candidate_start]
       - get: bin_gpdb
+        tags: [broadcom-internal]
         passed: [gate_release_candidate_start]
       - get: bin_gpdb_clients
+        tags: [broadcom-internal]
         passed: [gate_release_candidate_start]
       - get: bin_gpdb_clients_windows
+        tags: [broadcom-internal]
         passed: [gate_release_candidate_start]
       - get: bin_gpdb_sles12
+        tags: [broadcom-internal]
         passed: [ gate_release_candidate_start ]
       - get: bin_gpdb_clients_sles12
+        tags: [broadcom-internal]
         passed: [gate_release_candidate_start]
       - get: gpdb6-rocky8-build
         tags: [broadcom-internal]
@@ -2738,25 +2937,30 @@ jobs:
   - in_parallel:
       steps:
       - put: bin_gpdb_rocky8_rc
+        tags: [broadcom-internal]
         timeout: 24h
         params:
-          file: "release_candidates/server-rc-*rhel8*.tar.gz"
+          file_pattern: "release_candidates/server-rc-*rhel8*.tar.gz"
       - put: bin_gpdb_clients_rocky8_rc
+        tags: [broadcom-internal]
         timeout: 24h
         params:
-          file: "release_candidates/clients-rc-*rhel8*.tar.gz"
+          file_pattern: "release_candidates/clients-rc-*rhel8*.tar.gz"
       - put: bin_gpdb_clients_windows_rc
+        tags: [broadcom-internal]
         timeout: 24h
         params:
-          file: "release_candidates/clients-rc-*-windows*.msi"
+          file_pattern: "release_candidates/clients-rc-*-windows*.msi"
       - put: bin_gpdb_clients_sles12_rc
+        tags: [broadcom-internal]
         timeout: 24h
         params:
-          file: "release_candidates/clients-rc-*sles12*.tar.gz"
+          file_pattern: "release_candidates/clients-rc-*sles12*.tar.gz"
       - put: server_src_rc
+        tags: [broadcom-internal]
         timeout: 24h
         params:
-          file: "server_tar/*server-src-rc-*.tar.gz"
+          file_pattern: "server_tar/*server-src-rc-*.tar.gz"
 
 - name: build_release_candidate_rpms
   old_name: Build_Release_Candidate_RPMs
@@ -2768,6 +2972,7 @@ jobs:
         trigger: true
         passed: [gate_release_candidate_start]
       - get: bin_gpdb
+        tags: [broadcom-internal]
         passed: [gate_release_candidate_start]
       - get: gpdb6-rocky8-build
         tags: [broadcom-internal]
@@ -2775,6 +2980,7 @@ jobs:
         tags: [broadcom-internal]
         params: { depth: 10 }
       - get: license_file
+        tags: [broadcom-internal]
   - task: create_gpdb_rpm_package_rocky8
     timeout: 24h
     file: greenplum-database-release/ci/concourse/tasks/build-gpdb-rpm.yml
@@ -2810,6 +3016,7 @@ jobs:
   - in_parallel:
       steps:
       - put: gpdb_rpm_installer_rocky8
+        tags: [broadcom-internal]
         timeout: 24h
         params:
-          file: renamed_gpdb_rpm_rocky8/*.rpm
+          file_pattern: renamed_gpdb_rpm_rocky8/*.rpm
