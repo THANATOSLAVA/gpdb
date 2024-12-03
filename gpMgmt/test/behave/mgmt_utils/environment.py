@@ -20,7 +20,7 @@ def before_all(context):
 def before_feature(context, feature):
     # we should be able to run gpexpand without having a cluster initialized
     tags_to_skip = ['gpexpand', 'gpaddmirrors', 'gpstate', 'gpmovemirrors',
-                    'gpconfig', 'gpssh-exkeys', 'gpstop', 'gpinitsystem', 'cross_subnet']
+                    'gpconfig', 'gpssh-exkeys', 'gpstop', 'gpinitsystem', 'cross_subnet', 'delete_cluster']
     if set(context.feature.tags).intersection(tags_to_skip):
         return
 
@@ -94,13 +94,6 @@ def after_feature(context, feature):
             Then the user runs "gpstop -ar"
             And gpstop should return a return code of 0
             ''')
-    if 'cross_subnet' not in feature.tags:
-        context.execute_steps(u'''
-                 Then user stores the gpAdminLogs in /tmp/ directory
-                 And user stores the segment logs in /tmp/ directory
-                 And the user deletes the cluster
-                 And the segment directories are cleaned up on all hosts
-                ''')
 
 def before_scenario(context, scenario):
     if "skip" in scenario.effective_tags:
@@ -126,7 +119,7 @@ def before_scenario(context, scenario):
         context.gpssh_exkeys_context = GpsshExkeysMgmtContext(context)
 
     tags_to_skip = ['gpexpand', 'gpaddmirrors', 'gpstate', 'gpmovemirrors',
-                    'gpconfig', 'gpssh-exkeys', 'gpstop', 'gpinitsystem', 'cross_subnet']
+                    'gpconfig', 'gpssh-exkeys', 'gpstop', 'gpinitsystem', 'cross_subnet', 'delete_cluster']
     if set(context.feature.tags).intersection(tags_to_skip):
         return
 
@@ -139,7 +132,7 @@ def before_scenario(context, scenario):
 def after_scenario(context, scenario):
     #TODO: you'd think that the scenario.skip() in before_scenario() would
     #  cause this to not be needed
-    if "skip" in scenario.effective_tags:
+    if "skip" in scenario.effective_tags or 'delete_cluster' in context.feature.tags:
         return
 
     if 'tablespaces' in context:

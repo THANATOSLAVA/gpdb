@@ -21,3 +21,5 @@ fi
 
 cd /home/gpadmin/gpdb_src/gpMgmt
 make -f Makefile.behave behave flags="$BEHAVE_FLAGS"
+
+make -f Makefile.behave behave flags="--tags=delete_cluster"
