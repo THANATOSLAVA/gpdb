@@ -5017,6 +5017,8 @@ PostgresMain(int argc, char *argv[],
 		/* Since not using PG_TRY, must reset error stack by hand */
 		error_context_stack = NULL;
 
+		SIMPLE_FAULT_INJECTOR("postgres_main_exception_begin");
+
 		/* Prevent interrupts while cleaning up */
 		HOLD_INTERRUPTS();
 

@@ -26,19 +26,33 @@ from gp_segment_configuration where role = 'p' and content = 0;
 select gp_inject_fault_infinite('postmaster_server_loop_no_sigkill', 'skip', dbid) 
 from gp_segment_configuration where role = 'p' and content = 0;
 
+-- Will launch 3 sessions below:
+-- The 1st one will trip a PANIC and bring down segment 0.
+-- The 2nd one will fail due to segment 0 is being RESET.
+-- The 3rd one with larger gang_creation timeout will wait until the segment gets out of the RESET state.
+
+select gp_inject_fault_infinite('postgres_main_exception_begin', 'skip', dbid)  from gp_segment_configuration where role = 'p' and content = -1;
+
 -- Now bring down primary of seg0. There're a lot of ways to do that, in order
 -- to better emulate a real-world scnarios we're injecting a PANIC to do that.
 1:select gp_inject_fault('start_prepare', 'panic', dbid) 
 from gp_segment_configuration where role = 'p' AND content = 0;
 1&:create table fts_reset_t(a int);
 
+-- Make sure the PANIC has been tripped before running the other sessions.
+-- The way to do that is to make sure the coordinator has seen query exception.
+select gp_wait_until_triggered_fault('postgres_main_exception_begin', 1, dbid) from gp_segment_configuration where role = 'p' and content = -1;
+select gp_inject_fault('postgres_main_exception_begin', 'reset', dbid)  from gp_segment_configuration where role = 'p' and content = -1;
+
 -- This should fail due to the seg0 in reset mode
 2&:create table fts_reset_t2(a int);
 
 -- Try another one but let the gang creation retry for longer.
--- Default is 2000ms (gp_gang_creation_retry_timer) * 5 (gp_gang_creation_retry_count) = 10s.
--- Now make it 50s which is well longer than the delay we inserted before, so it can succeed.
-3:set gp_gang_creation_retry_timer = 10000;
+-- The total gang creation timeout is (gp_gang_creation_retry_timer) * (gp_gang_creation_retry_count).
+-- The default of that is 2000ms * 5 = 10s.
+-- Now make the former guc 8000ms, so the total timeout is 40s which is well longer
+-- than the delay we inserted before, so it can succeed.
+3:set gp_gang_creation_retry_timer = 8000;
 3:create table fts_reset_t3(a int);
 
 1<:
