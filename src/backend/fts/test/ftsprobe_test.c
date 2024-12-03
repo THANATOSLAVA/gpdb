@@ -1367,9 +1367,14 @@ main(int argc, char* argv[])
 	cmockery_parse_arguments(argc, argv);
 
 	/*
-	 * Set the gp_log_fts  guc to terse, in lot of test cases the PQerrorMessage
-	 * is validated to be emptied, which happens when the value is fetched to output
-	 * in log, which by default occurs in GPVARS_VERBOSITY_TERSE mode.
+	 * Set the gp_log_fts  guc to terse.
+	 * In lot of test cases the PQerrorMessage
+	 * is mocked to assert certain values/call count/return values.
+	 * Since now all logs are guarded under `gp_log_fts` guc,
+	 * by default it's value is GPVARS_VERBOSITY_TERSE in production but in
+	 * unit test case it is Off. Hence begin of the test case the value is set to
+	 * GPVARS_VERBOSITY_TERSE so that PQerrorMessage is called and existing assertion
+	 * works as expected.
 	 */
 	gp_log_fts = GPVARS_VERBOSITY_TERSE;
 
