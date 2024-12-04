@@ -35,6 +35,7 @@ class Options:
         self.quiet = None
         self.interactive = False
         self.hba_hostnames = False
+        self.rebalanceSegmentsContentId = False
 
 
 class GpRecoversegTestCase(GpTestCase):

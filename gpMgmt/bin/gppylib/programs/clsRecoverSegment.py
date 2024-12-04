@@ -35,8 +35,7 @@ from gppylib.programs import programIoUtils
 from gppylib.system import configurationInterface as configInterface
 from gppylib.system.environment import GpMasterEnvironment
 from gppylib.parseutils import line_reader, check_values, canonicalize_address
-from gppylib.utils import writeLinesToFile, normalizeAndValidateInputPath, TableLogger
-from gppylib.operations.utils import ParallelOperation
+from gppylib.utils import writeLinesToFile, normalizeAndValidateInputPath, TableLogger, convert_to_int_list
 from gppylib.operations.package import SyncPackages
 from gppylib.heapchecksum import HeapChecksum
 from gppylib.mainUtils import ExceptionNoStackTraceNeeded
@@ -55,12 +54,16 @@ class GpRecoverSegmentProgram:
         self.__options = options
         self.__pool = None
         self.logger = logger
+        self.contentIds = []
 
         # If user did not specify a value for showProgressInplace and
         # stdout is a tty then send escape sequences to gprecoverseg
         # output. Otherwise do not show progress inplace.
         if self.__options.showProgressInplace is None:
             self.__options.showProgressInplace = sys.stdout.isatty()
+
+        if self.__options.rebalanceSegmentsContentId:
+            self.contentIds = convert_to_int_list(self.__options.rebalanceSegmentsContentId)
 
 
     def getProgressMode(self):
@@ -110,7 +113,8 @@ class GpRecoverSegmentProgram:
 
     def getRecoveryActionsBasedOnOptions(self, gpEnv, gpArray):
         if self.__options.rebalanceSegments:
-            return GpSegmentRebalanceOperation(gpEnv, gpArray, self.__options.parallelDegree, self.__options.parallelPerHost, self.__options.replayLag)
+            return GpSegmentRebalanceOperation(gpEnv, gpArray, self.__options.parallelDegree, self.__options.parallelPerHost, self.__options.replayLag, self.contentIds)
+
         instance = RecoveryTripletsFactory.instance(gpArray, self.__options.recoveryConfigFile, self.__options.newRecoverHosts, self.__options.outputSampleConfigFile, self.__options.parallelDegree)
         segs = [GpMirrorToBuild(t.failed, t.live, t.failover, self.__options.forceFullResynchronization, self.__options.differentialResynchronization, t.recovery_type)
                 for t in instance.getTriplets()]
@@ -152,8 +156,16 @@ class GpRecoverSegmentProgram:
 
         if self.__options.rebalanceSegments:
             i = 1
-            total = len(gpArray.get_unbalanced_segdbs())
-            for toRebalance in gpArray.get_unbalanced_segdbs():
+            unbalanced_segments = gpArray.get_unbalanced_segdbs()
+
+            # If the -c option is used, balance only the segments explicitly specified by the user.
+            if self.contentIds:
+                unbalanced_segments = [seg for seg in unbalanced_segments if seg.content in self.contentIds]
+
+            total = len(unbalanced_segments)
+
+            for toRebalance in unbalanced_segments:
+
                 tabLog = TableLogger()
                 self.logger.info('---------------------------------------------------------')
                 self.logger.info('Unbalanced segment %d of %d' % (i, total))
@@ -226,6 +238,56 @@ class GpRecoverSegmentProgram:
 
         return res
 
+    def validateContentIdBalanced(self, gpArray):
+        """
+        Validates whether the specified content IDs are balanced.
+
+        This method checks if all content IDs specified by the user are balanced
+        within the given `gpArray`.
+
+        Args:
+            gpArray: The system's segment array configuration containing all segment pairs.
+
+        Returns:
+            bool: True if all specified content IDs are balanced, False otherwise.
+        """
+        user_content = set(self.contentIds)
+        unbalanced_content = {seg.content for seg in gpArray.get_unbalanced_segdbs()}
+
+        balanced_user_content = user_content - unbalanced_content
+        if balanced_user_content:
+            logger.info("Segments with content {%s} is already balanced",", ".join(map(str, balanced_user_content)))
+
+        unbalanced_user_content = user_content - balanced_user_content
+        if unbalanced_user_content:
+            logger.info("Segments with content {%s} is not balanced",", ".join(map(str, unbalanced_user_content)))
+            return False
+
+        return True
+
+    def validateContentIds(self, gpArray):
+        """
+        Validates the provided content IDs against the segment configuration.
+
+        This method checks if the content IDs specified by the user via the
+        -c option (`rebalanceSegmentsContentId`) match the content IDs in
+        the `gp_segment_configuration`.
+
+        Returns:
+            bool: True if the user-provided content IDs match the segment configuration, False otherwise.
+        """
+        max_content = gpArray.get_max_contentid()
+        # Check if any user-provided content ID is invalid
+        invalid_content_ids = {x for x in self.contentIds if x < 0 or x > max_content}
+        if invalid_content_ids:
+            raise ProgramArgumentValidationException(
+                "The following contents are invalid or not part of the system configuration: {%s}" % ", ".join(
+                    map(str, invalid_content_ids))
+            )
+
+        # Return True only if all user-provided content IDs are valid and exist in the system
+        return True
+
     def _get_dblist(self):
         # template0 does not accept any connections so we exclude it
         with dbconn.connect(dbconn.DbURL()) as conn:
@@ -264,6 +326,9 @@ class GpRecoverSegmentProgram:
         # verify differential supported options
         if self.__options.differentialResynchronization and self.__options.outputSampleConfigFile:
             raise ProgramArgumentValidationException("Invalid -o provided with --differential argument")
+
+        if self.__options.rebalanceSegmentsContentId and not self.__options.rebalanceSegments:
+            raise ProgramArgumentValidationException("-c should be used only with -r option.")
 
         if self.__options.replayLag and not self.__options.rebalanceSegments:
             raise ProgramArgumentValidationException("--replay-lag should be used only with -r")
@@ -310,6 +375,12 @@ class GpRecoverSegmentProgram:
             except Exception, ex:
                 raise ProgramArgumentValidationException( \
                     "Invalid value for recover hosts: %s" % ex)
+
+        # Verify if contentIds are valid
+        if self.__options.rebalanceSegmentsContentId:
+            if self.validateContentIds(gpArray):
+                if self.validateContentIdBalanced(gpArray):
+                    sys.exit(0)
 
         # retain list of hosts that were existing in the system prior to getRecoverActions...
         # this will be needed for later calculations that determine whether
@@ -489,6 +560,9 @@ class GpRecoverSegmentProgram:
                          metavar="<replayLag>", help='Allowed replay lag on mirror, lag should be provided in GBs')
         addTo.add_option('', '--hba-hostnames', action='store_true', dest='hba_hostnames',
                          help='use hostnames instead of CIDR in pg_hba.conf')
+        addTo.add_option("-c", type='string', default=False,
+                         dest='rebalanceSegmentsContentId',  metavar="<content_ids>",
+                         help='Rebalance synchronized segments by content Id. valid values are 0, 0,1, 0,1,2 etc')
 
         parser.set_defaults()
         return parser

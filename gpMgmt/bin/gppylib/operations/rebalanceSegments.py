@@ -6,7 +6,7 @@ from gppylib.db import dbconn
 from gppylib.commands.gp import GpSegStopCmd
 from gppylib.commands import base
 from gppylib import gplog
-
+from gppylib.utils import convert_to_int_list
 from gppylib.operations.segment_reconfigurer import SegmentReconfigurer
 
 MIRROR_PROMOTION_TIMEOUT = 600
@@ -52,13 +52,14 @@ class ReconfigDetectionSQLQueryCommand(base.SQLCommand):
 
 
 class GpSegmentRebalanceOperation:
-    def __init__(self, gpEnv, gpArray, batch_size, segment_batch_size, replay_lag):
+    def __init__(self, gpEnv, gpArray, batch_size, segment_batch_size, replay_lag, content):
         self.gpEnv = gpEnv
         self.gpArray = gpArray
         self.batch_size = batch_size
         self.segment_batch_size = segment_batch_size
         self.replay_lag = replay_lag
         self.logger = gplog.get_default_logger()
+        self.contentIds = content
 
     def rebalance(self):
         self.logger.info("Determining primary and mirror segment pairs to rebalance")
@@ -69,6 +70,11 @@ class GpSegmentRebalanceOperation:
         unbalanced_primary_segs = []
         for segmentPair in self.gpArray.segmentPairs:
             if segmentPair.balanced():
+                continue
+
+            # If the user has provided the -c option, balance only the specified segment pairs.
+            # Skip processing if the contentId is not listed in -c <content-id>.
+            if self.contentIds and segmentPair.primaryDB.getSegmentContentId() not in self.contentIds:
                 continue
 
             if segmentPair.up() and segmentPair.reachable() and segmentPair.synchronized():

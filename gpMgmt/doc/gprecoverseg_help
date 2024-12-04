@@ -14,7 +14,7 @@ gprecoverseg [-p <new_recover_host>[,...]]
              [-F] [-a] [-q] [-s] [--no-progress] [-l <logfile_directory>]
 
 
-gprecoverseg -r [--replay-lag <replay_lag>]
+gprecoverseg -r [--replay-lag <replay_lag>] [-c <content>]
 
 
 gprecoverseg -o <output_recover_config_file> 
@@ -267,6 +267,14 @@ Replay lag(in GBs) allowed on mirror when rebalancing the segments. If the repla
 (flush_lsn-replay_lsn) is more than the value provided with this option then rebalance
 will be aborted.
 
+-c <content>[,...]
+This option allows the user to rebalance primary and mirror segments by
+specifying the content. In
+the case of multiple contents, the user can specify a
+comma-separated list All segments must be valid and synchronized before
+running gprecoverseg -r -c <content>. If there are any in progress queries, they will
+be cancelled and rolled back. -c option should always be specified along with
+-r.
 
 -s
 
@@ -314,6 +322,9 @@ that all segments are up and synchronized.
   $ gpstate -m
 
   $ gprecoverseg -r
+
+The below command can be used to rebalance specific contents
+  $ gprecoverseg -r -c 0,1
 
 
 Recover any failed segment instances to a newly configured 

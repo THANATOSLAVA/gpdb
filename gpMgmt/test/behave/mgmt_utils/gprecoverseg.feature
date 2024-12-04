@@ -1864,8 +1864,6 @@ Feature: gprecoverseg tests
           And all the segments are running
           And the segments are synchronized
 
-
-
   @concourse_cluster
     Scenario: gprecoverseg recovery to new host populates hostname and address from the config file correctly
         Given the database is running
@@ -2090,3 +2088,151 @@ Feature: gprecoverseg tests
        Then verify deletion of orphaned directory of the dropped database
         And the cluster is rebalanced
 
+
+@demo_cluster
+@concourse_cluster
+Scenario Outline: gprecoverseg content option should fail if not provided with -r option <scenario>
+    Given the database is running
+    And all the segments are running
+    And the segments are synchronized
+    And user can start transactions
+    And the user runs "gprecoverseg <args>"
+    And gprecoverseg should return a return code of 2
+    Then gprecoverseg should print "gprecoverseg: error: -c should be used only with -r option." to stdout 1 times
+
+    Examples:
+        | scenario      | args                    |
+        | incremental   | -a  -c 0                |
+        | differential  | -a --differential -c 0  |
+        | full          | -aF  -c 0               |
+
+@demo_cluster
+@concourse_cluster
+Scenario: gprecoverseg -c content should print proper message if all the segments are balanced
+    Given the database is running
+    And all the segments are running
+    And the segments are synchronized
+    And user can start transactions
+    And the user runs "gprecoverseg -ar -c 0,1,2"
+    And gprecoverseg should return a return code of 0
+    Then gprecoverseg should print "Segments with content {0, 1, 2} is already balanced" escaped to stdout
+
+@demo_cluster
+@concourse_cluster
+Scenario: gprecoverseg -c content should print proper error message if invalid contents are specified
+    Given the database is running
+    And all the segments are running
+    And the segments are synchronized
+    And user can start transactions
+    And the user runs "gprecoverseg -ar -c 4,5,6"
+    And gprecoverseg should return a return code of 2
+    Then gprecoverseg should print "gprecoverseg: error: The following contents are invalid or not part of the system configuration: {4, 5, 6}" escaped to stdout
+
+  @demo_cluster
+@concourse_cluster
+Scenario: gprecoverseg -c content should print proper error message if contents are not integers
+    Given the database is running
+    And all the segments are running
+    And the segments are synchronized
+    And user can start transactions
+    And the user runs "gprecoverseg -ar -c 0,1,b"
+    And gprecoverseg should return a return code of 2
+    Then gprecoverseg should print "contents should be comma-separated integers." escaped to stdout
+
+@demo_cluster
+@concourse_cluster
+Scenario: gprecoverseg -c content should not rebalance if gprecoveseg is not run previously
+    Given the database is running
+    And all the segments are running
+    And the segments are synchronized
+    And user can start transactions
+    Then user immediately stops all primary processes for content 0,1,2
+    And user can start transactions
+    And the user runs "gprecoverseg -ar -c 0"
+    And gprecoverseg should return a return code of 0
+    And gprecoverseg should print "Not rebalancing primary segment dbid \d with its mirror dbid \d because one is either down, unreachable, or not synchronized" to stdout
+    Then gprecoverseg should print "The rebalance operation has completed successfully." to stdout 1 times
+    When the user runs "gprecoverseg -aF"
+    Then gprecoverseg should return a return code of 0
+    And user can start transactions
+    And all the segments are running
+    And the segments are synchronized
+    And the cluster is rebalanced
+
+  @demo_cluster
+  @concourse_cluster
+  Scenario: gprecoverseg rebalance -c content aborts and throws exception if replay lag on mirror is more than or equal to the allowed limit
+      Given the database is running
+        And all the segments are running
+        And the segments are synchronized
+        And all files in gpAdminLogs directory are deleted on all hosts in the cluster
+        And user immediately stops all primary processes for content 0
+        And user can start transactions
+        When the user runs "gprecoverseg -av"
+        Then gprecoverseg should return a return code of 0
+        When the user runs "gprecoverseg -ar --replay-lag 0 -c 0"
+        Then gprecoverseg should return a return code of 2
+         And gprecoverseg should print "Allowed replay lag during rebalance is 0.0 GB" to stdout
+         And gprecoverseg should print ".* bytes of xlog is still to be replayed on mirror with dbid.*, let mirror catchup on replay then trigger rebalance" regex to logfile
+        When the user runs "gprecoverseg -ar"
+        Then gprecoverseg should return a return code of 0
+         And all the segments are running
+         And user can start transactions
+    
+@demo_cluster
+@concourse_cluster
+Scenario: gprecoverseg -c content should rebalance some contents are unbalanced
+    Given the database is running
+    And all the segments are running
+    And the segments are synchronized
+    And user can start transactions
+    Then user immediately stops all primary processes for content 0,1
+    And user can start transactions
+
+    When the user runs "gprecoverseg -aF"
+    Then gprecoverseg should return a return code of 0
+
+    And the user runs "gprecoverseg -ar -c 0,1,2"
+    And gprecoverseg should return a return code of 0
+    Then gprecoverseg should print "Segments with content {2} is already balanced" escaped to stdout
+    Then gprecoverseg should print "Segments with content {0, 1} is not balanced" escaped to stdout
+    Then gprecoverseg should print "Segments successfully recovered" to stdout 1 times
+    Then gprecoverseg should print "The rebalance operation has completed successfully." to stdout 1 times
+    And user can start transactions
+    And all the segments are running
+    And the segments are synchronized
+    And the cluster is rebalanced
+
+@demo_cluster
+@concourse_cluster
+Scenario Outline: <scenario> gprecoverseg -c content should succeed when one or all segment is specified
+    Given the database is running
+    And all the segments are running
+    And the segments are synchronized
+    And user can start transactions
+    Then user immediately stops all primary processes for content 0,1,2
+    And user can start transactions
+    And the user runs "gprecoverseg <args>"
+    And gprecoverseg should return a return code of 0
+    And the user runs "gprecoverseg -ar -c 0"
+    And gprecoverseg should return a return code of 0
+    Then gprecoverseg should print "Segments with content {0} is not balanced" escaped to stdout
+    Then gprecoverseg should print "Segments successfully recovered" to stdout 1 times
+    Then gprecoverseg should print "The rebalance operation has completed successfully." to stdout 1 times
+
+    And the user runs "gprecoverseg -ar -c 1,2"
+    And gprecoverseg should return a return code of 0
+    Then gprecoverseg should print "Segments with content {1, 2} is not balanced" escaped to stdout
+    Then gprecoverseg should print "Segments successfully recovered" to stdout 1 times
+    Then gprecoverseg should print "The rebalance operation has completed successfully." to stdout 1 times
+
+    And user can start transactions
+    And all the segments are running
+    And the segments are synchronized
+    And the cluster is rebalanced
+
+    Examples:
+        | scenario      | args                |
+        | incremental   | -a                  |
+        | differential  | -a --differential   |
+        | full          | -aF                 |

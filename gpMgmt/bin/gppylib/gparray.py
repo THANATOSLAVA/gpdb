@@ -1058,7 +1058,6 @@ class GpArray:
             dbs.extend(self.getSegDbList())
         return dbs
 
-    # --------------------------------------------------------------------
     def getHostList(self, includeExpansionSegs = False):
         """
         Return a list of all Hosts that make up the array

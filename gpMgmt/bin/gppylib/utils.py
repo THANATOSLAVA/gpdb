@@ -557,3 +557,24 @@ def validateHostnameAddress(hostname, address):
                 address, hostname, resolved_address_list))
         return False
     return True
+
+def convert_to_int_list(input_string):
+    """
+    Convert a comma-separated string into a list of integers.
+
+    Args:
+        input_string (str): Comma-separated string (e.g., "0,1,2").
+
+    Returns:
+        list[int]: List of integers parsed from the input string.
+
+    Raises:
+        ValueError: If the input string contains invalid integers.
+    """
+    try:
+        if not input_string:
+         return []  # Return an empty list if the input is None or empty
+        return list(map(int, input_string.replace(" ", "").split(',')))
+    except:
+        raise ValueError("contents should be comma-separated integers.")
+
