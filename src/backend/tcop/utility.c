@@ -2866,6 +2866,9 @@ CreateCommandTag(Node *parsetree)
 								case ROW_MARK_SHARE:
 									tag = "SELECT FOR SHARE";
 									break;
+								case ROW_MARK_TABLE_SHARE:
+									tag = "SELECT FOR SHARE";
+									break;
 								case ROW_MARK_KEYSHARE:
 									tag = "SELECT FOR KEY SHARE";
 									break;

@@ -11,10 +11,7 @@ commit;
 WARNING:  there is no transaction in progress
 -- SELECT
 select * from hs1 FOR SHARE;
-ERROR:  cannot acquire lock mode ExclusiveLock on database objects while recovery is in progress
-LINE 1: select * from hs1 FOR SHARE;
-                      ^
-HINT:  Only RowExclusiveLock or less can be acquired on database objects during recovery.
+ERROR:  cannot execute SELECT FOR SHARE in a read-only transaction
 select * from hs1 FOR UPDATE;
 ERROR:  cannot acquire lock mode ExclusiveLock on database objects while recovery is in progress
 LINE 1: select * from hs1 FOR UPDATE;
