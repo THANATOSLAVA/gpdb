@@ -6007,12 +6007,10 @@ handleDataPacket(MotionConn *conn, icpkthdr *pkt, struct sockaddr_storage *peer,
 	 */
 
 	/*
-	 * Note the change here, for process start race and disordered message, if
-	 * we do not fill in peer address, then we may send some acks to unknown
-	 * address. Thus, the following condition is used.
-	 *
+	 * Copy the peer address we get from recvfrom().
+	 * In theory, we do not need to do this every time. Future refactor may consider
+	 * remove this cache and directly passing peer address to sendto().
 	 */
-	if (pkt->seq <= conn->pkt_q_capacity)
 	{
 		/* fill in the peer.  Need to cast away "volatile".  ugly */
 		memset((void *) &conn->peer, 0, sizeof(conn->peer));
