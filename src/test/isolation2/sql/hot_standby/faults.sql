@@ -66,6 +66,10 @@ select gp_inject_fault('out_of_recovery_in_startupxlog', 'reset', dbid) from gp_
 -1S: select * from hs_failover;
 -1Sq:
 
+-- make sure that a fresh session can dispatch to a gang containing the newly promoted mirror
+1: select count(*) from hs_failover;
+1q:
+
 -- bring the downed mirror up
 !\retcode gprecoverseg -aF;
 select wait_until_all_segments_synchronized();

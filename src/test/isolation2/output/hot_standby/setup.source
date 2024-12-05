@@ -1,0 +1,60 @@
+-- setup for hot standby tests
+
+-- Bump xids on segments for two reasons:
+-- 1. The "hot_standby/distributed_log" test needs this. See comments in that test.
+-- 2. It's good to run hot standby tests on an aged cluster to better reflect real-world clusters.
+--
+-- This needs to be done before enabling hot_standby, because the hot standby would
+-- track the missing xids (i.e. the ones being bumped w/o a commit record) as "running".
+-- Too many such xids would make the hot standby error out with "too many KnownAssignedXids".
+--
+-- So, annoyingly, we need to make sure that hot standby is disabled first, which
+-- normally isn't the case in the hot standby CI job.
+
+-- Set wal_level to hot_standby at the beginning so that we don't need to restart
+-- the db again once we set hot_standby to on
+!\retcode gpconfig -c wal_level -v hot_standby --skipvalidation;
+(exited with code 0)
+!\retcode gpconfig -c hot_standby -v off --skipvalidation;
+(exited with code 0)
+!\retcode gpstop -ar;
+(exited with code 0)
+1: create or replace function test_consume_xids(int4) returns void as '@abs_srcdir@/../regress/regress.so', 'test_consume_xids' language C;
+CREATE
+-- Bump faster.
+1: set debug_burn_xids = on;
+SET
+1: select test_consume_xids(1000000) from gp_dist_random('gp_id');
+ test_consume_xids 
+-------------------
+                   
+                   
+                   
+(3 rows)
+1: set debug_burn_xids = off;
+SET
+-- test_consume_xids just bumps the next xid to consume, so we have to commit
+-- something to make the bump effective.
+1: create temp table tt(a int);
+CREATE
+1q: ... <quitting>
+!\retcode gpstop -ar;
+(exited with code 0)
+
+-- setup for hot standby tests
+!\retcode gpconfig -c hot_standby -v on --skipvalidation;
+(exited with code 0)
+-- let primary wait for standby to apply changes, make test less flaky
+!\retcode gpconfig -c synchronous_commit -v remote_apply --skipvalidation;
+(exited with code 0)
+-- make it faster to handle query conflict
+!\retcode gpconfig -c max_standby_streaming_delay -v 1000 --skipvalidation;
+(exited with code 0)
+-- disable autovacuum, to not affect the manual VACUUM in the tests
+!\retcode gpconfig -c autovacuum -v off --skipvalidation;
+(exited with code 0)
+-- disable default restore point snapshot mode so that most of the tests can run
+!\retcode gpconfig -c gp_hot_standby_snapshot_mode -v inconsistent;
+(exited with code 0)
+!\retcode gpstop -ari;
+(exited with code 0)

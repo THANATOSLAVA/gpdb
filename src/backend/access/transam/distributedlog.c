@@ -110,12 +110,29 @@ static void DistributedLog_Truncate(TransactionId oldestXmin);
  * we find a page that exists.
  *
  * The caller is expected to hold DistributedLogControlLock on entry.
+ *
+ * For a hot standby, this might get called before it recovers the xid info
+ * from primary, which includes the latestCompletedXid value. Skip if so. We
+ * will re-init once we have replayed the xid info.
  */
 void
 DistributedLog_InitOldestXmin(void)
 {
 	TransactionId oldestXmin = ShmemVariableCache->oldestXid;
 	TransactionId latestXid = ShmemVariableCache->latestCompletedXid;
+
+	/*
+	 * Skip if we don't have valid latestCompletedXid. This can only happens
+	 * for a hot standby.
+	 */
+	if (!TransactionIdIsNormal(latestXid))
+	{
+		elogif(Debug_print_full_dtm, LOG,
+					"latestCompletedXid is invalid, skip init distributed log's oldestXmin");
+		Assert(standbyState != STANDBY_DISABLED);
+		Assert(!TransactionIdIsValid(DistributedLogShared->oldestXmin));
+		return;
+	}
 
 	/*
 	 * Start scanning from oldest datfrozenxid, until we find a
@@ -163,6 +180,39 @@ DistributedLog_InitOldestXmin(void)
 
 	pg_atomic_write_u32((pg_atomic_uint32 *)&DistributedLogShared->oldestXmin, oldestXmin);
 }
+
+/*
+ * Re-init distributed log's oldestXmin if needed (i.e. if it == InvalidTransactionId).
+ */
+void
+DistributedLog_ReinitOldestXmin(void)
+{
+	TransactionId 	oxid;
+
+	/* standby coordinator's distributed log stays un-initialized */
+	if (IS_QUERY_DISPATCHER())
+		return;
+
+	/* read the value in shared lock first, to avoid contention in happy path */
+	LWLockAcquire(DistributedLogControlLock, LW_SHARED);
+	oxid = DistributedLogShared->oldestXmin;
+	LWLockRelease(DistributedLogControlLock);
+
+	/* already init'ed */
+	if (TransactionIdIsValid(oxid))
+	{
+		elogif(Debug_print_full_dtm, LOG,
+					"distributed log's oldestXmin already valid: %u",
+						oxid);
+		return;
+	}
+
+	/* init it again, this requires exclusive lock */
+	LWLockAcquire(DistributedLogControlLock, LW_EXCLUSIVE);
+	DistributedLog_InitOldestXmin();
+	LWLockRelease(DistributedLogControlLock);
+}
+
 /*
  * Advance the "oldest xmin" among distributed snapshots.
  *
@@ -1115,6 +1165,34 @@ DistributedLog_redo(XLogRecPtr beginLoc, XLogRecPtr lsn, XLogRecord *record)
 		 * a suitable value to bypass the sanity test in SimpleLruTruncate.
 		 */
 		DistributedLogCtl->shared->latest_page_number = page;
+
+		/*
+		 * Although a hot standby in 6X does not take distributed snapshot, it
+		 * will definitely do it post promotion.
+		 * And because the primary takes no consideration of the
+		 * standby's oldestXmin when it decides to truncate some distributed log
+		 * files, the standby has to advance its own oldestXmin here so that it
+		 * won't try to access already-truncated distributed logs later post promotion.
+		 */
+		if (InHotStandby)
+		{
+			/* advancing oldestXmin to at least the start of the cutoff page */
+			TransactionId 	new_oldest_xmin = page * ENTRIES_PER_PAGE;
+
+			if (TransactionIdPrecedes(DistributedLogShared->oldestXmin, new_oldest_xmin))
+			{
+				/*
+				 * Although a hot standby does not take distributed snapshots, it
+				 * still consults oldestXmin(e.g. DistributedLog_GetOldestXmin
+				 * in GetSnapshotData). We'll eventually remove this unnecessary
+				 * dependency but for now it might be better to protect the write
+				 * with an exclusive lock.
+				 */
+				LWLockAcquire(DistributedLogTruncateLock, LW_EXCLUSIVE);
+				pg_atomic_write_u32((pg_atomic_uint32 *)&DistributedLogShared->oldestXmin, new_oldest_xmin);
+				LWLockRelease(DistributedLogTruncateLock);
+			}
+		}
 
 		SimpleLruTruncate(DistributedLogCtl, page);
 

@@ -146,6 +146,14 @@ DETAIL:  could not connect to server: Connection refused
  (seg1 127.0.1.1:6003)
 -1Sq: ... <quitting>
 
+-- make sure that a fresh session can dispatch to a gang containing the newly promoted mirror
+1: select count(*) from hs_failover;
+ count 
+-------
+ 10    
+(1 row)
+1q: ... <quitting>
+
 -- bring the downed mirror up
 !\retcode gprecoverseg -aF;
 (exited with code 0)

@@ -73,6 +73,7 @@ extern void DistributedLog_Extend(TransactionId newestXid);
 extern bool DistributedLog_GetLowWaterXid(
 							  TransactionId *lowWaterXid);
 extern void DistributedLog_InitOldestXmin(void);
+extern void DistributedLog_ReinitOldestXmin(void);
 
 /* XLOG stuff */
 #define DISTRIBUTEDLOG_ZEROPAGE		0x00

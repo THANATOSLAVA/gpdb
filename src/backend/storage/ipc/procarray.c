@@ -792,6 +792,9 @@ ProcArrayApplyRecoveryInfo(RunningTransactions running)
 
 	LWLockRelease(ProcArrayLock);
 
+	/* Check to see if we need to re-init oldestXmin. */
+	DistributedLog_ReinitOldestXmin();
+
 	/*
 	 * ShmemVariableCache->nextXid must be beyond any observed xid.
 	 *
@@ -2560,9 +2563,10 @@ GetSnapshotData(Snapshot snapshot, DtxContext distributedTransactionContext)
 
 		/*
 		 * In computing RecentGlobalXmin, also take distributed snapshots into
-		 * account.
+		 * account but exclude hot standby since it doesn't support distributed
+		 * transaction isolation.
 		 */
-		if (snapshot->gpSnapshotMode == GP_SNAPSHOT_MODE_DISTRIBUTED)
+		if (!IS_HOT_STANDBY_BACKEND() && snapshot->gpSnapshotMode == GP_SNAPSHOT_MODE_DISTRIBUTED)
 		{
 			globalxmin =
 				DistributedLog_AdvanceOldestXmin(globalxmin,

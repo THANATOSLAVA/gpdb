@@ -1072,6 +1072,8 @@ exec_mpp_query(const char *query_string,
 	Slice      *slice = NULL;
 	ParamListInfo paramLI = NULL;
 
+	SIMPLE_FAULT_INJECTOR("exec_mpp_query_start");
+
 	Assert(Gp_role == GP_ROLE_EXECUTE);
 	/*
 	 * If we didn't get passed a query string, dummy something up for ps display and pg_stat_activity

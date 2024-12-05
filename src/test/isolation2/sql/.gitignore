@@ -10,4 +10,5 @@ resgroup_bypass.sql
 resgroup_cpuset.sql
 gp_collation.sql
 distributed_snapshot.sql
+/hot_standby/setup.sql
 hot_standby/query_conflict.sql
