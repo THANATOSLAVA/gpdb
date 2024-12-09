@@ -14,6 +14,7 @@ function pkg() {
     source /usr/local/greenplum-db-devel/greenplum_path.sh
 
     pushd /home/gpadmin/advanced-password-check_src
+    GIT_HASH=$(git rev-parse --short HEAD)
     make clean
     make DESTDIR=tmp_install install
     popd
@@ -25,24 +26,17 @@ function pkg() {
     MAJOR_VERSION=$(grep GP_MAJORVERSION "$(pg_config --includedir-server)"/pg_config.h | grep -Eo '[0-9]+')
 
     pushd /home/gpadmin/advanced-password-check_src/tmp_install/$GPHOME
-    package_name="$TOP_DIR/bin_advanced-password-check/advanced-password-check-${CURRENT_VERSION}-gp${MAJOR_VERSION}-${OS_NAME}_x86_64.tar.gz"
-    
+
     # shellcheck disable=SC2016
     echo 'cp -r lib share $GPHOME || exit 1' >install_gpdb_component
     chmod a+x install_gpdb_component
 
-    tar -czvf "$package_name" \
+    tar -czvf "$TOP_DIR/bin_advanced-password-check/advanced-password-check-${CURRENT_VERSION}-${GIT_HASH}-gp${MAJOR_VERSION}-${OS_NAME}_x86_64.tar.gz" \
         "lib" \
         "share" \
         "install_gpdb_component"
 
     popd
-
-    # A version-less tarball is needed for the intermediates upload. As well as teh versioned file,
-    # which is needed for the release bucket
-    tar -czvf "$TOP_DIR/bin_advanced-password-check/advanced-password-check.tar.gz" \
-        -C "$TOP_DIR/bin_advanced-password-check/" \
-        "advanced-password-check-${CURRENT_VERSION}-gp${MAJOR_VERSION}-${OS_NAME}_x86_64.tar.gz"
 }
 
 function _main() {
