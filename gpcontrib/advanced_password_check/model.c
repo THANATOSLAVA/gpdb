@@ -1387,7 +1387,7 @@ The table is like:
 |role1    | special_chars | !@#       |
 */
 void
-get_password_policy_tuplestore_json(Oid role_id, Tuplestorestate *tupstore, TupleDesc *tupdesc, password_check_err *err)
+get_role_policy_tuplestore_json(Oid role_id, Tuplestorestate *tupstore, TupleDesc *tupdesc, password_check_err *err)
 {
 	yyjson_doc *doc_im;
 
@@ -1445,7 +1445,7 @@ get_password_policy_tuplestore_json(Oid role_id, Tuplestorestate *tupstore, Tupl
 }
 
 void
-remove_password_policy_json(Oid roleid, password_check_err *err)
+remove_role_policy_json(Oid roleid, password_check_err *err)
 {
 	yyjson_doc *doc_im = open_policy_file(err);
 	if (err->code) return;
@@ -1461,11 +1461,11 @@ remove_password_policy_json(Oid roleid, password_check_err *err)
 }
 
 void
-reload_password_policy(Oid roleid)
+reload_role_policy(Oid roleid)
 {
 	password_check_err err = {0};
 
-	LWLockAcquire(password_policy_lock, LW_EXCLUSIVE);
+	LWLockAcquire(role_policy_lock, LW_EXCLUSIVE);
 
 	password_check_policy_role = get_policy_for_role(roleid, true, &err);
 
@@ -1477,5 +1477,5 @@ reload_password_policy(Oid roleid)
 		ereport(WARNING, (errmsg(file_err_msg, policy_file, err.code, err.msg)));
 	}
 
-	LWLockRelease(password_policy_lock);
+	LWLockRelease(role_policy_lock);
 }

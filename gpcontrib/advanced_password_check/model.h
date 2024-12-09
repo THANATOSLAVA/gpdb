@@ -63,9 +63,9 @@ void update_policy_json(Oid roleid, const char *key, PolicyValueType typ, void *
 
 void get_password_expiration_tuplestore(Oid roleid, Tuplestorestate *tupstore, TupleDesc *tupdesc,
                                         password_check_err *err);
-void get_password_policy_tuplestore_json(Oid role_id, Tuplestorestate *tupstore, TupleDesc *tupdesc,
+void get_role_policy_tuplestore_json(Oid role_id, Tuplestorestate *tupstore, TupleDesc *tupdesc,
                                          password_check_err *err);
-void remove_password_policy_json(Oid roleid, password_check_err *err);
-void reload_password_policy(Oid roleid);
+void remove_role_policy_json(Oid roleid, password_check_err *err);
+void reload_role_policy(Oid roleid);
 
 #endif // PASSWORD_CHECK_MODEL_H

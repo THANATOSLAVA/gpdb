@@ -27,7 +27,7 @@ LWLock *password_allowlist_lock;
 LWLock *password_history_lock;
 LWLock *password_expiration_lock;
 LWLock *login_block_lock;
-LWLock *password_policy_lock;
+LWLock *role_policy_lock;
 
 const char *const feature_key_history_n               = "password_reuse_history";
 const char *const feature_key_password_reuse_days     = "password_reuse_days";

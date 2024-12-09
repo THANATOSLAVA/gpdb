@@ -44,7 +44,7 @@ extern LWLock *password_allowlist_lock;
 extern LWLock *password_history_lock;
 extern LWLock *password_expiration_lock;
 extern LWLock *login_block_lock;
-extern LWLock *password_policy_lock;
+extern LWLock *role_policy_lock;
 
 extern const char *const feature_key_history_n;
 extern const char *const feature_key_password_reuse_days;

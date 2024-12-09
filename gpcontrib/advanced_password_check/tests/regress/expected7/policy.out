@@ -16,43 +16,43 @@ create role dev_user with login password 'aaa';
 create role dev_user1 with login password 'aaa';
 -- should be 60 days for both of them. Result will be empty since the
 -- UDF only returns the customized setting for a user
-select * from advanced_password_check.show_password_policy('dev_user');
+select * from advanced_password_check.show_role_policy('dev_user');
  role_name | policy_name | policy_value 
 -----------+-------------+--------------
 (0 rows)
 
-select * from advanced_password_check.show_password_policy('dev_user1');
+select * from advanced_password_check.show_role_policy('dev_user1');
  role_name | policy_name | policy_value 
 -----------+-------------+--------------
 (0 rows)
 
-select advanced_password_check.update_password_policy('password_max_age', 30, 'dev_user1');
- update_password_policy 
-------------------------
+select advanced_password_check.update_role_policy('dev_user1', 'password_max_age', 30);
+ update_role_policy 
+--------------------
  
 (1 row)
 
 -- should be 30 days for dev_user1
-select * from advanced_password_check.show_password_policy('dev_user1');
+select * from advanced_password_check.show_role_policy('dev_user1');
  role_name |   policy_name    | policy_value 
 -----------+------------------+--------------
  dev_user1 | password_max_age | 30
 (1 row)
 
 -- empty result for dev_user
-select * from advanced_password_check.show_password_policy('dev_user');
+select * from advanced_password_check.show_role_policy('dev_user');
  role_name | policy_name | policy_value 
 -----------+-------------+--------------
 (0 rows)
 
 -- add number restriction to dev_user1
-select advanced_password_check.update_password_policy('restrict_numbers', true, 'dev_user1');
- update_password_policy 
-------------------------
+select advanced_password_check.update_role_policy('dev_user1', 'restrict_numbers', true);
+ update_role_policy 
+--------------------
  
 (1 row)
 
-select * from advanced_password_check.show_password_policy('dev_user1');
+select * from advanced_password_check.show_role_policy('dev_user1');
  role_name |   policy_name    | policy_value 
 -----------+------------------+--------------
  dev_user1 | password_max_age | 30
@@ -67,27 +67,27 @@ alter role dev_user with password 'ccc';
 -- should succeed since it contains numbers
 alter role dev_user1 with password 'bbb123';
 -- remove policy for dev_user1
-select advanced_password_check.remove_password_policy('restrict_numbers', 'dev_user1');
- remove_password_policy 
-------------------------
+select advanced_password_check.remove_role_policy('dev_user1', 'restrict_numbers');
+ remove_role_policy 
+--------------------
  
 (1 row)
 
-select advanced_password_check.remove_password_policy('password_max_age', 'dev_user1');
- remove_password_policy 
-------------------------
+select advanced_password_check.remove_role_policy('dev_user1', 'password_max_age');
+ remove_role_policy 
+--------------------
  
 (1 row)
 
 -- empty result for dev_user1
-select * from advanced_password_check.show_password_policy('dev_user1');
+select * from advanced_password_check.show_role_policy('dev_user1');
  role_name | policy_name | policy_value 
 -----------+-------------+--------------
 (0 rows)
 
-select advanced_password_check.update_password_policy('password_max_age', 80, 'dev_user1');
- update_password_policy 
-------------------------
+select advanced_password_check.update_role_policy('dev_user1', 'password_max_age', 80);
+ update_role_policy 
+--------------------
  
 (1 row)
 

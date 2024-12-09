@@ -126,7 +126,7 @@ check_password(const char *username, const char *password, PasswordType password
 	/* When CREATE ROLE, roleid will be InvalidOid */
 	roleid = get_role_oid(username, true);
 
-	reload_password_policy(roleid);
+	reload_role_policy(roleid);
 
 #ifdef _IS_GREENPLUM
 	if (!IsUnderPostmaster || (Gp_role != GP_ROLE_DISPATCH && Gp_role != GP_ROLE_UTILITY)) return;
@@ -413,7 +413,7 @@ custom_client_auth_hook(Port *port, int status)
 	/* roleid must be valid when ClientAuthentication */
 	roleid = get_role_oid(port->user_name, false);
 
-	reload_password_policy(roleid);
+	reload_role_policy(roleid);
 
 	bool               in_expiration_allowlist        = false;
 	bool               in_block_role_allowlist        = false;
@@ -485,13 +485,13 @@ apc_shmem_startup(void)
 	password_expiration_lock = &lock_base[1].lock;
 	password_allowlist_lock  = &lock_base[2].lock;
 	login_block_lock         = &lock_base[3].lock;
-	password_policy_lock     = &lock_base[4].lock;
+	role_policy_lock     = &lock_base[4].lock;
 #else
 	password_history_lock    = LWLockAssign();
 	password_expiration_lock = LWLockAssign();
 	password_allowlist_lock  = LWLockAssign();
 	login_block_lock         = LWLockAssign();
-	password_policy_lock     = LWLockAssign();
+	role_policy_lock     = LWLockAssign();
 #endif
 
 	LWLockRelease(AddinShmemInitLock);
@@ -509,7 +509,7 @@ apc_shmem_startup(void)
  * For DROP ROLE: we need to delete record for the role in password_history and password_expiration
  *
  * Required locks: password_history_lock, password_expiration_lock, password_allowlist_lock,
- * login_block_lock, password_policy_lock
+ * login_block_lock, role_policy_lock
  */
 static void
 object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, int subId, void *arg)
@@ -617,11 +617,11 @@ object_access_hook_authid(ObjectAccessType access, Oid classId, Oid objectId, in
 		LWLockRelease(login_block_lock);
 
 		/* remove password policy for the user */
-		LWLockAcquire(password_policy_lock, LW_EXCLUSIVE);
+		LWLockAcquire(role_policy_lock, LW_EXCLUSIVE);
 
-		remove_password_policy_json(objectId, &err);
-		_err_release_lock(err, policy_file, false, password_policy_lock);
+		remove_role_policy_json(objectId, &err);
+		_err_release_lock(err, policy_file, false, role_policy_lock);
 
-		LWLockRelease(password_policy_lock);
+		LWLockRelease(role_policy_lock);
 	}
 }

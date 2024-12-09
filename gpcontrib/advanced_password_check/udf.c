@@ -527,7 +527,7 @@ status(PG_FUNCTION_ARGS)
 
 // Function to update policy value
 Datum
-update_password_policy(PG_FUNCTION_ARGS)
+update_role_policy(PG_FUNCTION_ARGS)
 {
 	if (!superuser())
 	{
@@ -535,57 +535,57 @@ update_password_policy(PG_FUNCTION_ARGS)
 		        (errcode(ERRCODE_INSUFFICIENT_PRIVILEGE), errmsg("Must be superuser to update password policy")));
 	}
 
-	if (PG_ARGISNULL(1))
+	if (PG_ARGISNULL(2))
 	{
 		ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Policy value cannot be NULL")));
 	}
 
-	const char        *policy_name = text_to_cstring(PG_GETARG_TEXT_PP(0));
-	const char        *role_name   = text_to_cstring(PG_GETARG_TEXT_PP(2));
+	const char        *role_name   = text_to_cstring(PG_GETARG_TEXT_PP(0));
+	const char        *policy_name = text_to_cstring(PG_GETARG_TEXT_PP(1));
 	password_check_err err         = {0, NULL};
 	PolicyValueType    policy_type = get_policy_type(policy_name);
 
 	Oid roleid = get_role_oid(role_name, false);
 
-	LWLockAcquire(password_policy_lock, LW_EXCLUSIVE);
+	LWLockAcquire(role_policy_lock, LW_EXCLUSIVE);
 
-	Oid typeid = get_fn_expr_argtype(fcinfo->flinfo, 1);
+	Oid typeid = get_fn_expr_argtype(fcinfo->flinfo, 2);
 
 	switch (policy_type)
 	{
 		case POLICY_TYPE_STRING: {
 			if (typeid != TEXTOID)
 			{
-				LWLockRelease(password_policy_lock);
+				LWLockRelease(role_policy_lock);
 				ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("policy '%s' only accept TEXT", role_name)));
 			}
-			char *policy_value = text_to_cstring(PG_GETARG_TEXT_PP(1));
+			char *policy_value = text_to_cstring(PG_GETARG_TEXT_PP(2));
 			update_policy_json(roleid, policy_name, POLICY_TYPE_STRING, policy_value, &err);
 			break;
 		}
 		case POLICY_TYPE_INTEGER: {
 			if (typeid != INT4OID)
 			{
-				LWLockRelease(password_policy_lock);
+				LWLockRelease(role_policy_lock);
 				ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("policy '%s' only accept INT4", role_name)));
 			}
-			int policy_value = PG_GETARG_INT32(1);
+			int policy_value = PG_GETARG_INT32(2);
 			update_policy_json(roleid, policy_name, POLICY_TYPE_INTEGER, &policy_value, &err);
 			break;
 		}
 		case POLICY_TYPE_BOOLEAN: {
 			if (typeid != BOOLOID)
 			{
-				LWLockRelease(password_policy_lock);
+				LWLockRelease(role_policy_lock);
 				ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("policy '%s' only accept BOOLO", role_name)));
 			}
-			bool policy_value = PG_GETARG_BOOL(1);
+			bool policy_value = PG_GETARG_BOOL(2);
 			update_policy_json(roleid, policy_name, POLICY_TYPE_BOOLEAN, &policy_value, &err);
 			break;
 		}
 		case POLICY_TYPE_INVALID: {
 			_apc_free_text2(policy_name, role_name);
-			LWLockRelease(password_policy_lock);
+			LWLockRelease(role_policy_lock);
 			ereport(ERROR, (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("Invalid policy name")));
 			break;
 		}
@@ -593,20 +593,20 @@ update_password_policy(PG_FUNCTION_ARGS)
 
 	if (err.code)
 	{
-		LWLockRelease(password_policy_lock);
+		LWLockRelease(role_policy_lock);
 		_apc_free_text2(policy_name, role_name);
 		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR), errmsg(file_err_msg, policy_file, err.code, err.msg)));
 	}
 
-	LWLockRelease(password_policy_lock);
+	LWLockRelease(role_policy_lock);
 
-	reload_password_policy(roleid);
+	reload_role_policy(roleid);
 
 	PG_RETURN_VOID();
 }
 
 Datum
-remove_password_policy(PG_FUNCTION_ARGS)
+remove_role_policy(PG_FUNCTION_ARGS)
 {
 	if (!superuser())
 	{
@@ -614,8 +614,8 @@ remove_password_policy(PG_FUNCTION_ARGS)
 		        (errcode(ERRCODE_INSUFFICIENT_PRIVILEGE), errmsg("Must be superuser to remove password policy")));
 	}
 
-	const char        *policy_name = text_to_cstring(PG_GETARG_TEXT_PP(0));
-	const char        *role_name   = text_to_cstring(PG_GETARG_TEXT_PP(1));
+	const char        *role_name   = text_to_cstring(PG_GETARG_TEXT_PP(0));
+	const char        *policy_name = text_to_cstring(PG_GETARG_TEXT_PP(1));
 	password_check_err err         = {0, NULL};
 
 	if (!is_valid_policy_name(policy_name) && strcmp("all", policy_name) != 0)
@@ -626,21 +626,21 @@ remove_password_policy(PG_FUNCTION_ARGS)
 
 	Oid roleid = get_role_oid(role_name, false);
 
-	LWLockAcquire(password_policy_lock, LW_EXCLUSIVE);
+	LWLockAcquire(role_policy_lock, LW_EXCLUSIVE);
 
 	update_policy_json(roleid, policy_name, POLICY_TYPE_INVALID, NULL, &err);
 
 	if (err.code)
 	{
-		LWLockRelease(password_policy_lock);
+		LWLockRelease(role_policy_lock);
 		_apc_free_text2(policy_name, role_name);
 		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR), errmsg(file_err_msg, policy_file, err.code, err.msg)));
 	}
 
-	LWLockRelease(password_policy_lock);
+	LWLockRelease(role_policy_lock);
 	_apc_free_text2(policy_name, role_name);
 
-	reload_password_policy(roleid);
+	reload_role_policy(roleid);
 
 	PG_RETURN_VOID();
 }
@@ -648,7 +648,7 @@ remove_password_policy(PG_FUNCTION_ARGS)
 /* show password policy for role. The first column is role_name, the second column is policy name, the third column is
  * policy value */
 Datum
-show_password_policy(PG_FUNCTION_ARGS)
+show_role_policy(PG_FUNCTION_ARGS)
 {
 	const char      *role_name = NULL;
 	ReturnSetInfo   *rsinfo    = (ReturnSetInfo *)fcinfo->resultinfo;
@@ -665,7 +665,7 @@ show_password_policy(PG_FUNCTION_ARGS)
 	/* check to see if caller supports us returning a tuplestore */
 	if (rsinfo == NULL || !IsA(rsinfo, ReturnSetInfo))
 		ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-		                errmsg("show_password_policy function called in context that cannot accept a set")));
+		                errmsg("show_role_policy function called in context that cannot accept a set")));
 	if (!(rsinfo->allowedModes & SFRM_Materialize))
 		ereport(ERROR, (errcode(ERRCODE_FEATURE_NOT_SUPPORTED), errmsg("materialize mode required, but it is not "
 		                                                               "allowed in this context")));
@@ -691,21 +691,21 @@ show_password_policy(PG_FUNCTION_ARGS)
 		roleid = get_role_oid(role_name, false);
 	}
 
-	reload_password_policy(roleid);
+	reload_role_policy(roleid);
 
-	LWLockAcquire(password_policy_lock, LW_EXCLUSIVE);
+	LWLockAcquire(role_policy_lock, LW_EXCLUSIVE);
 
 	password_check_err err = {0, NULL};
-	get_password_policy_tuplestore_json(roleid, tupstore, &tupdesc, &err);
+	get_role_policy_tuplestore_json(roleid, tupstore, &tupdesc, &err);
 
 	if (err.code)
 	{
-		LWLockRelease(password_policy_lock);
+		LWLockRelease(role_policy_lock);
 		_apc_free_text1(role_name);
 		ereport(ERROR, (errcode(ERRCODE_INTERNAL_ERROR), errmsg(file_err_msg, policy_file, err.code, err.msg)));
 	}
 
-	LWLockRelease(password_policy_lock);
+	LWLockRelease(role_policy_lock);
 	_apc_free_text1(role_name);
 
 	PG_RETURN_VOID();
