@@ -285,6 +285,8 @@ $ sudo yum install tk
 
 ```
 
+> **Note** On RHEL7, the `DataSciencePython` package requires the version of `rpm` packager higher than `4.11.3-45`. Any lower version of the `rpm` packager cannot handle package with this size correctly.
+
 1.  Locate the Data Science Package for Python that you built or downloaded.
 
     The file name format of the package is `DataSciencePython<pythonversion>-gp6-rhel<n>-x86_64.gppkg`.  For example, the Data Science Package for Python 2.7 for Redhat 8 file is `DataSciencePython2.7-2.0.4-gp6-rhel8_x86_64.gppkg`, and the Python 3.9 package is `DataSciencePython3.9-3.0.0-gp6-rhel8_x86_64.gppkg`.
