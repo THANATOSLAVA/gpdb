@@ -12900,5 +12900,6 @@ void SignalPromote(void)
 void
 XLogRequestWalReceiverReply(void)
 {
+	SIMPLE_FAULT_INJECTOR("replay_request_walreceiver_wakeup");
 	doRequestWalReceiverReply = true;
 }
