@@ -35,6 +35,16 @@ anchors:
 - &default_platform
   PLATFORM: rocky8-gpdb6
 
+- &get_default_params
+  tags: [broadcom-internal]
+  attempts: 5
+
+- &put_default_params
+  tags: [broadcom-internal]
+  inputs: detect
+  attempts: 5
+  timeout: 24h
+
 - &ccp_default_params
   action: create
   delete_on_failure: true
@@ -51,6 +61,7 @@ anchors:
 
 - &ccp_destroy
   put: terraform
+  inputs: detect
   timeout: 24h
   params:
     <<: *destroy_common
@@ -61,6 +72,7 @@ anchors:
 - &ccp_destroy_two_clusters
   in_parallel:
     - put: terraform_1
+      inputs: detect
       timeout: 24h
       params:
         <<: *destroy_common
@@ -68,6 +80,7 @@ anchors:
       get_params:
         action: destroy
     - put: terraform_2
+      inputs: detect
       timeout: 24h
       params:
         <<: *destroy_common
@@ -795,7 +808,7 @@ jobs:
 - name: gate_compile_start
   plan:
     - get: gpdb_src
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       trigger: true
@@ -803,11 +816,11 @@ jobs:
 - name: check_format
   plan:
     - get: gpdb_src
-      tags: [broadcom-internal]
+      <<: *get_default_params
       trigger: true
       passed: [gate_compile_start]
     - get: clang-toolchain
-      tags: [broadcom-internal]
+      <<: *get_default_params
     - task: check_format
       image: clang-toolchain
       timeout: 24h
@@ -818,11 +831,11 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_compile_start]
         trigger: true
       - get: gpdb6-rocky8-build
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: compile_gpdb
     timeout: 24h
     file: gpdb_src/concourse/tasks/compile_gpdb.yml
@@ -834,13 +847,11 @@ jobs:
   - in_parallel:
       steps:
       - put: bin_gpdb
-        tags: [broadcom-internal]
-        timeout: 24h
+        <<: *put_default_params
         params:
           file_pattern: gpdb_artifacts/bin_gpdb.tar.gz
       - put: bin_gpdb_clients
-        tags: [broadcom-internal]
-        timeout: 24h
+        <<: *put_default_params
         params:
           file_pattern: gpdb_artifacts/bin_gpdb_clients.tar.gz
 
@@ -849,23 +860,22 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [compile_gpdb_rocky8]
       - get: gpdb_package
-        tags: [broadcom-internal]
+        <<: *get_default_params
         resource: previous_gpdb
         params:
           globs: [greenplum-db-6*-rhel8-x86_64.rpm]
       - get: gpdb6-rocky8-build
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: generate_previous_bin_gpdb
     timeout: 24h
     file: gpdb_src/concourse/tasks/extract_package.yml
     image: gpdb6-rocky8-build
   - put: binary_swap_gpdb_rocky8
-    tags: [broadcom-internal]
-    timeout: 24h
+    <<: *put_default_params
     params:
       file_pattern: gpdb_artifacts/bin_gpdb.tar.gz
 
@@ -874,17 +884,17 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             trigger: true
             passed: [compile_gpdb_rocky8]
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [compile_gpdb_rocky8]
           - get: bin_gpdb_clients
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [compile_gpdb_rocky8]
           - get: gpdb6-rocky8-test
-            tags: [broadcom-internal]
+            <<: *get_default_params
     - task: run_tests
       timeout: 24h
       image: gpdb6-rocky8-test
@@ -895,11 +905,11 @@ jobs:
     - in_parallel:
         steps:
         - get: gpdb_src
-          tags: [broadcom-internal]
+          <<: *get_default_params
           trigger: true
           passed: [gate_compile_start]
         - get: gpdb6-sles12-build
-          tags: [broadcom-internal]
+          <<: *get_default_params
     - task: compile_gpdb
       timeout: 24h
       image: gpdb6-sles12-build
@@ -913,13 +923,11 @@ jobs:
     - in_parallel:
         steps:
         - put: bin_gpdb_sles12
-          tags: [broadcom-internal]
-          timeout: 24h
+          <<: *put_default_params
           params:
             file_pattern: gpdb_artifacts/bin_gpdb.tar.gz
         - put: bin_gpdb_clients_sles12
-          tags: [broadcom-internal]
-          timeout: 24h
+          <<: *put_default_params
           params:
             file_pattern: gpdb_artifacts/bin_gpdb_clients.tar.gz
 
@@ -928,19 +936,19 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             trigger: true
             passed: [compile_gpdb_sles12]
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             resource: bin_gpdb_sles12
             passed: [compile_gpdb_sles12]
           - get: bin_gpdb_clients
-            tags: [broadcom-internal]
+            <<: *get_default_params
             resource: bin_gpdb_clients_sles12
             passed: [compile_gpdb_sles12]
           - get: gpdb6-sles12-build
-            tags: [broadcom-internal]
+            <<: *get_default_params
     - task: run_tests
       timeout: 24h
       image: gpdb6-sles12-build
@@ -952,11 +960,11 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_compile_start]
         trigger: true
       - get: gpdb6-rocky8-build
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: compile_gpdb_windows_remote
     timeout: 24h
     file: gpdb_src/concourse/tasks/compile_gpdb_remote_windows.yml
@@ -967,8 +975,7 @@ jobs:
       REMOTE_USER: ((remote_win_user_build))
       REMOTE_KEY: ((remote_win_key_build))
   - put: bin_gpdb_clients_windows
-    tags: [broadcom-internal]
-    timeout: 24h
+    <<: *put_default_params
     params:
       file_pattern: "gpdb_artifacts/greenplum-clients-x86_64.tar.gz"
 
@@ -977,21 +984,22 @@ jobs:
   - in_parallel:
       steps:
       - get: ccp_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [compile_gpdb_clients_windows]
       - get: bin_gpdb_clients_windows
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [compile_gpdb_clients_windows]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         resource: bin_gpdb_centos7_rc
       - get: gpdb6-centos7-test-for-windows
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - put: terraform_windows
+    inputs: detect
     timeout: 24h
     params:
       action: create
@@ -1008,6 +1016,7 @@ jobs:
       REMOTE_KEY: ((remote_win_key_test))
   ensure:
     put: terraform_windows
+    inputs: detect
     timeout: 24h
     params:
       action: destroy
@@ -1021,15 +1030,15 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed:
         - compile_gpdb_rocky8
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [compile_gpdb_rocky8]
       - get: gpdb6-rocky8-build
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: rename_server_build_artifacts
     timeout: 24h
     image: gpdb6-rocky8-build
@@ -1051,15 +1060,14 @@ jobs:
             cp bin_gpdb/bin_gpdb.tar.gz "output/server-build-${server_version}-rhel8_x86_64${RC_BUILD_TYPE_GCS}.tar.gz"
   - in_parallel:
     - put: server-build-rocky8
-      tags: [broadcom-internal]
-      timeout: 24h
+      <<: *put_default_params
       params:
         file_pattern: output/server-build-*-rhel8*.tar.gz
 
 - name: gate_compile_end
   plan:
     - get: gpdb_src
-      tags: [broadcom-internal]
+      <<: *get_default_params
       trigger: true
       params:
         skip_download: 'true'
@@ -1071,39 +1079,39 @@ jobs:
         - test_gpdb_clients_sles12
         - test_gpdb_clients_windows
     - get: bin_gpdb
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed:
       - test_gpdb_clients_rocky8
       - publish_server_builds
     - get: bin_gpdb_clients
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [test_gpdb_clients_rocky8]
     - get: binary_swap_gpdb_rocky8
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ prepare_binary_swap_gpdb_rocky8 ]
     - get: server-build-rocky8
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [publish_server_builds]
     - get: bin_gpdb_sles12
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ test_gpdb_clients_sles12 ]
     - get: bin_gpdb_clients_sles12
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ test_gpdb_clients_sles12 ]
     - get: bin_gpdb_clients_windows
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ test_gpdb_clients_windows ]
@@ -1120,38 +1128,38 @@ jobs:
 - name: gate_icw_start
   plan:
     - get: gpdb_src
-      tags: [broadcom-internal]
+      <<: *get_default_params
       trigger: true
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     - get: bin_gpdb
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     - get: binary_swap_gpdb_rocky8
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     - get: bin_gpdb_clients
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     - get: bin_gpdb_sles12
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     - get: bin_gpdb_clients_sles12
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     - get: bin_gpdb_clients_windows
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
@@ -1161,22 +1169,22 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
       - get: binary_swap_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
         resource: binary_swap_gpdb_rocky8
       - get: postgres_for_fdw
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           unpack: true
       - get: gpdb6-rocky8-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: ic_gpdb
     tags: [icw-worker]
     file: gpdb_src/concourse/tasks/ic_gpdb_binary_swap.yml
@@ -1189,8 +1197,7 @@ jobs:
       CONFIGURE_FLAGS: ((configure_flags))
       DUMP_DB: "true"
   - put: icw_planner_rocky8_dump
-    tags: [broadcom-internal]
-    timeout: 24h
+    <<: *put_default_params
     params:
       file_pattern: sqldump/dump*.sql.xz
 
@@ -1199,18 +1206,18 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
       - get: postgres_for_fdw
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           unpack: true
       - get: gpdb6-rocky8-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: ic_gpdb
     tags: [icw-worker]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
@@ -1226,18 +1233,18 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
       - get: postgres_for_fdw
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           unpack: true
       - get: gpdb6-rocky8-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: ic_gpdb
     tags: [icw-worker]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
@@ -1253,18 +1260,18 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
       - get: postgres_for_fdw
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           unpack: true
       - get: gpdb6-rocky8-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: ic_gpdb
     tags: [icw-worker]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
@@ -1280,18 +1287,18 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
       - get: postgres_for_fdw
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           unpack: true
       - get: gpdb6-rocky8-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: ic_gpdb
     tags: [icw-worker]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
@@ -1306,18 +1313,18 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
       - get: postgres_for_fdw
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           unpack: true
       - get: gpdb6-rocky8-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: ic_gpdb
     tags: [icw-worker]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
@@ -1342,18 +1349,18 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
       - get: postgres_for_fdw
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           unpack: true
       - get: gpdb6-rocky8-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: ic_gpdb
     tags: [icw-worker]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
@@ -1371,33 +1378,33 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
         trigger: true
       - get: gpdb6-rocky8-build
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ gate_icw_start ]
       - get: bin_gpdb_clients
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ gate_icw_start ]
       - get: bin_gpdb_sles12
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ gate_icw_start ]
       - get: bin_gpdb_clients_sles12
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ gate_icw_start ]
       - get: bin_gpdb_clients_windows
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ gate_icw_start ]
@@ -1411,14 +1418,14 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             trigger: true
             passed: [gate_icw_start]
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [gate_icw_start]
           - get: gpdb6-rocky8-test
-            tags: [broadcom-internal]
+            <<: *get_default_params
     - task: gpdb_pitr
       timeout: 24h
       file: gpdb_src/concourse/tasks/gpdb_pitr.yml
@@ -1432,19 +1439,20 @@ jobs:
   plan:
   - in_parallel:
     - get: gpdb_src
-      tags: [broadcom-internal]
+      <<: *get_default_params
       trigger: true
       passed: [gate_icw_start]
     - get: gpdb_binary
-      tags: [broadcom-internal]
+      <<: *get_default_params
       resource: bin_gpdb
       passed: [gate_icw_start]
     - get: ccp_src
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params: { depth: 10 }
     - get: ccp-image
-      tags: [broadcom-internal]
+      <<: *get_default_params
   - put: terraform
+    inputs: detect
     timeout: 24h
     params:
       action: create
@@ -1473,7 +1481,7 @@ jobs:
       platform: linux
       image_resource:
         type: registry-image
-        tags: [broadcom-internal]
+        <<: *get_default_params
         source:
           repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
           tag: "latest"
@@ -1509,14 +1517,14 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             trigger: true
             passed: [gate_icw_start]
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [gate_icw_start]
           - get: gpdb6-rocky8-test
-            tags: [broadcom-internal]
+            <<: *get_default_params
     - task: ic_gpdb
       timeout: 24h
       file: gpdb_src/concourse/tasks/ic_gpdb.yml
@@ -1531,26 +1539,27 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               depth: 10
               submodules:
                 - gpMgmt/bin/pythonSrc/ext
             passed: [icw_planner_rocky8]
           - get: gpdb_binary
-            tags: [broadcom-internal]
+            <<: *get_default_params
             resource: bin_gpdb
             passed: [icw_planner_rocky8]
             trigger: true
           - get: ccp_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params: { depth: 10 }
           - get: ccp-image
-            tags: [broadcom-internal]
+            <<: *get_default_params
           - get: icw_planner_rocky8_dump
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [icw_planner_rocky8]
     - put: terraform
+      inputs: detect
       timeout: 24h
       params:
         <<: *ccp_default_params
@@ -1588,23 +1597,24 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             trigger: true
             passed: [icw_planner_rocky8]
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [icw_planner_rocky8]
           - get: icw_planner_rocky8_dump
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [icw_planner_rocky8]
           - get: ccp_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params: { depth: 10 }
           - get: ccp-image
-            tags: [broadcom-internal]
+            <<: *get_default_params
           - get: alpine-docker
-            tags: [broadcom-internal]
+            <<: *get_default_params
     - put: terraform
+      inputs: detect
       timeout: 24h
       params:
         <<: *ccp_default_params
@@ -1646,7 +1656,7 @@ jobs:
   - in_parallel:
       steps:
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed:
         - icw_gporca_rocky8
         - icw_gporca_icproxy_rocky8
@@ -1662,7 +1672,7 @@ jobs:
         - interconnect_rocky8
         - pg_upgrade_rocky8
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
@@ -1681,28 +1691,27 @@ jobs:
         - pg_upgrade_rocky8
         trigger: true
       - get: bin_gpdb_clients
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ unit_tests_gporca_rocky8 ]
       - get: bin_gpdb_sles12
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ unit_tests_gporca_rocky8 ]
       - get: bin_gpdb_clients_sles12
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ unit_tests_gporca_rocky8 ]
       - get: bin_gpdb_clients_windows
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ unit_tests_gporca_rocky8 ]
   - put: bin_gpdb_icw_green
-    tags: [broadcom-internal]
-    timeout: 24h
+    <<: *put_default_params
     params:
       file_pattern: bin_gpdb/bin_gpdb.tar.gz
 
@@ -1720,20 +1729,20 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
         - gate_compile_end
         trigger: true
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
         - gate_compile_end
       - get: binary_swap_gpdb_rocky8
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
@@ -1744,19 +1753,19 @@ jobs:
     - in_parallel:
         steps:
         - get: gpdb_src
-          tags: [broadcom-internal]
+          <<: *get_default_params
           trigger: true
           params:
             submodules:
               - gpMgmt/bin/pythonSrc/ext
           passed: [gate_cli_ccp_start]
         - get: gpdb6-rocky8-test
-          tags: [broadcom-internal]
+          <<: *get_default_params
     - in_parallel:
         steps:
         - do:
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [gate_cli_ccp_start]
             trigger: 
           - task: gpinitstandby_demo_cluster_tests
@@ -1771,27 +1780,28 @@ jobs:
     - in_parallel:
         steps:
         - get: gpdb_src
-          tags: [broadcom-internal]
+          <<: *get_default_params
           trigger: true
           params:
             submodules:
               - gpMgmt/bin/pythonSrc/ext
           passed: [gate_cli_ccp_start]
         - get: gpdb6-rocky8-test
-          tags: [broadcom-internal]
+          <<: *get_default_params
     - in_parallel:
         steps:
         - do:
           - get: gpdb_binary
-            tags: [broadcom-internal]
+            <<: *get_default_params
             resource: bin_gpdb
             passed: [gate_cli_ccp_start]
           - get: ccp_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params: { depth: 10 }
           - get: ccp-image
-            tags: [broadcom-internal]
+            <<: *get_default_params
           - put: terraform
+            inputs: detect
             timeout: 24h
             params:
               <<: *ccp_default_params
@@ -1826,7 +1836,7 @@ jobs:
               <<: *set_failed
         - do:
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [gate_cli_ccp_start]
             trigger: 
           - task: gprecoverseg_demo_cluster_tests
@@ -1841,27 +1851,28 @@ jobs:
     - in_parallel:
         steps:
         - get: gpdb_src
-          tags: [broadcom-internal]
+          <<: *get_default_params
           trigger: true
           params:
             submodules:
               - gpMgmt/bin/pythonSrc/ext
           passed: [gate_cli_ccp_start]
         - get: gpdb6-rocky8-test
-          tags: [broadcom-internal]
+          <<: *get_default_params
     - in_parallel:
         steps:
         - do:
           - get: gpdb_binary
-            tags: [broadcom-internal]
+            <<: *get_default_params
             resource: bin_gpdb
             passed: [gate_cli_ccp_start]
           - get: ccp_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params: { depth: 10 }
           - get: ccp-image
-            tags: [broadcom-internal]
+            <<: *get_default_params
           - put: terraform
+            inputs: detect
             timeout: 24h
             params:
               <<: *ccp_default_params
@@ -1876,7 +1887,7 @@ jobs:
             params:
               <<: *ccp_gen_cluster_default_params
           - get: alpine-docker
-            tags: [broadcom-internal]
+            <<: *get_default_params
           - task: reserve_spare_hosts
             timeout: 24h
             image: alpine-docker
@@ -1915,7 +1926,7 @@ jobs:
               <<: *set_failed
         - do:
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [gate_cli_ccp_start]
             trigger: 
           - task: gprecoverseg_newhost_demo_cluster_tests
@@ -1931,27 +1942,28 @@ jobs:
     - in_parallel:
         steps:
         - get: gpdb_src
-          tags: [broadcom-internal]
+          <<: *get_default_params
           trigger: true
           params:
             submodules:
               - gpMgmt/bin/pythonSrc/ext
           passed: [gate_cli_ccp_start]
         - get: gpdb6-rocky8-test
-          tags: [broadcom-internal]
+          <<: *get_default_params
     - in_parallel:
         steps:
         - do:
           - get: gpdb_binary
-            tags: [broadcom-internal]
+            <<: *get_default_params
             resource: bin_gpdb
             passed: [gate_cli_ccp_start]
           - get: ccp_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params: { depth: 10 }
           - get: ccp-image
-            tags: [broadcom-internal]
+            <<: *get_default_params
           - put: terraform
+            inputs: detect
             timeout: 24h
             params:
               <<: *ccp_default_params
@@ -2012,7 +2024,7 @@ jobs:
             <<: *set_failed
         - do:
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [gate_cli_ccp_start]
             trigger: 
           - in_parallel:
@@ -2047,23 +2059,24 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               depth: 10
               submodules:
                 - gpMgmt/bin/pythonSrc/ext
             passed: [ gate_cli_ccp_start ]
           - get: gpdb_binary
-            tags: [broadcom-internal]
+            <<: *get_default_params
             resource: bin_gpdb
             trigger: true
             passed: [ gate_cli_ccp_start ]
           - get: ccp_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params: { depth: 10 }
           - get: ccp-image
-            tags: [broadcom-internal]
+            <<: *get_default_params
     - put: terraform
+      inputs: detect
       timeout: 24h
       params:
         <<: *ccp_default_params
@@ -2096,27 +2109,28 @@ jobs:
     - in_parallel:
         steps:
         - get: gpdb_src
-          tags: [broadcom-internal]
+          <<: *get_default_params
           trigger: true
           params:
             submodules:
               - gpMgmt/bin/pythonSrc/ext
           passed: [gate_cli_ccp_start]
         - get: gpdb6-rocky8-test
-          tags: [broadcom-internal]
+          <<: *get_default_params
     - in_parallel:
         steps:
         - do:
           - get: gpdb_binary
-            tags: [broadcom-internal]
+            <<: *get_default_params
             resource: bin_gpdb
             passed: [gate_cli_ccp_start]
           - get: ccp_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params: { depth: 10 }
           - get: ccp-image
-            tags: [broadcom-internal]
+            <<: *get_default_params
           - put: terraform
+            inputs: detect
             timeout: 24h
             params:
               <<: *ccp_default_params
@@ -2216,7 +2230,7 @@ jobs:
             <<: *set_failed
         - do:
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [gate_cli_ccp_start]
             trigger: 
           - in_parallel:
@@ -2274,25 +2288,25 @@ jobs:
   plan:
     - in_parallel:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         params:
           submodules:
             - gpMgmt/bin/pythonSrc/ext
         passed: [gate_cli_ccp_start]
       - get: gpdb6-rocky8-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: gpdb_binary
-        tags: [broadcom-internal]
+        <<: *get_default_params
         resource: bin_gpdb
         passed: [gate_cli_ccp_start]
       - get: ccp_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
       - get: ccp-image
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: alpine-docker
-        tags: [broadcom-internal]
+        <<: *get_default_params
     - task: generate-ssh-keys
       timeout: 24h
       image: alpine-docker
@@ -2312,6 +2326,7 @@ jobs:
     - in_parallel:
       - do:
         - put: terraform_1
+          inputs: detect
           timeout: 24h
           params:
             <<: *ccp_default_params
@@ -2333,6 +2348,7 @@ jobs:
             cluster_env_files: cluster_1
       - do:
         - put: terraform_2
+          inputs: detect
           timeout: 24h
           params:
             <<: *ccp_default_params
@@ -2431,23 +2447,24 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             trigger: true
             passed: [gate_cli_ccp_start]
           - get: gpdb_binary
-            tags: [broadcom-internal]
+            <<: *get_default_params
             resource: bin_gpdb
             passed: [gate_cli_ccp_start]
           - get: ccp_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params: { depth: 10 }
           - get: ccp-image
-            tags: [broadcom-internal]
+            <<: *get_default_params
           - get: binary_swap_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [gate_cli_ccp_start]
             resource: binary_swap_gpdb_rocky8
     - put: terraform
+      inputs: detect
       timeout: 24h
       params:
         <<: *ccp_default_params
@@ -2482,7 +2499,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             trigger: true
             params:
               skip_download: 'true'
@@ -2494,7 +2511,7 @@ jobs:
             - resource_group_rocky8
             - gpexpand_rocky8
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               skip_download: 'true'
             passed:
@@ -2505,7 +2522,7 @@ jobs:
             - resource_group_rocky8
             - gpexpand_rocky8
           - get: binary_swap_gpdb_rocky8
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               skip_download: 'true'
             passed:
@@ -2519,7 +2536,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
           submodules: none
@@ -2527,7 +2544,7 @@ jobs:
         - gate_compile_end
         trigger: true
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
@@ -2538,16 +2555,16 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           depth: 10
           submodules:
             - gpMgmt/bin/pythonSrc/ext
         passed: [gate_cli_start]
       - get: gpdb6-rocky8-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_cli_start]
         trigger: true
   - in_parallel:
@@ -2600,16 +2617,16 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               depth: 10
               submodules:
                 - gpMgmt/bin/pythonSrc/ext
             passed: [gate_cli_start]
           - get: gpdb6-rocky8-test
-            tags: [broadcom-internal]
+            <<: *get_default_params
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [ gate_cli_start ]
             trigger: true
     - task: gpexpand_demo_cluster_tests
@@ -2623,14 +2640,14 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_cli_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_cli_start]
       - get: gpdb6-rocky8-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: check_rocky8
     timeout: 24h
     file: gpdb_src/concourse/tasks/gpMgmt_check_gpdb.yml
@@ -2643,7 +2660,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               skip_download: 'true'
               submodules: none
@@ -2653,7 +2670,7 @@ jobs:
               - gpexpand_demo_rocky8
             trigger: true
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               skip_download: 'true'
             passed:
@@ -2674,14 +2691,14 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
         - gate_compile_end
         trigger: true
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
@@ -2692,28 +2709,28 @@ jobs:
   - in_parallel:
       steps:
       - get: madlib_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
       - get: madlib_ci
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
       - get: cmake_tar
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: pyxb
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: eigen
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: boost
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_advanced_analytics_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_advanced_analytics_start]
       - get: gpdb6-rocky8-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - in_parallel:
     - task: build_madlib_gppkg_from_source_rocky8
       timeout: 24h
@@ -2727,8 +2744,7 @@ jobs:
         CMAKE_BUILD_TYPE: Release
   - in_parallel:
     - put: madlib_gppkg_rocky8
-      tags: [broadcom-internal]
-      timeout: 24h
+      <<: *put_default_params
       params:
         file_pattern: madlib_master_artifacts_rocky8/madlib-*.gppkg
 - name: madlib_test_planner_rocky8
@@ -2737,20 +2753,20 @@ jobs:
   - in_parallel:
       steps:
       - get: madlib_ci
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
         passed: [madlib_build_gppkg_rocky8]
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [madlib_build_gppkg_rocky8]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [madlib_build_gppkg_rocky8]
       - get: gpdb6-rocky8-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: madlib_gppkg
-        tags: [broadcom-internal]
+        <<: *get_default_params
         resource: madlib_gppkg_rocky8
         passed: [madlib_build_gppkg_rocky8]
   - task: madlib_test
@@ -2768,20 +2784,20 @@ jobs:
   - in_parallel:
       steps:
       - get: madlib_ci
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
         passed: [madlib_build_gppkg_rocky8]
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [madlib_build_gppkg_rocky8]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [madlib_build_gppkg_rocky8]
       - get: gpdb6-rocky8-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: madlib_gppkg
-        tags: [broadcom-internal]
+        <<: *get_default_params
         resource: madlib_gppkg_rocky8
         passed: [madlib_build_gppkg_rocky8]
   - task: madlib_test
@@ -2798,7 +2814,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               skip_download: 'true'
             passed:
@@ -2806,7 +2822,7 @@ jobs:
               - madlib_test_planner_rocky8
             trigger: true
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               skip_download: 'true'
             passed:
@@ -2826,7 +2842,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         params:
           skip_download: 'true'
@@ -2836,7 +2852,7 @@ jobs:
         - gate_cli_end
         - gate_advanced_analytics_end
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
@@ -2845,23 +2861,23 @@ jobs:
         - gate_cli_end
         - gate_advanced_analytics_end
       - get: bin_gpdb_clients
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
         - gate_icw_end
       - get: bin_gpdb_sles12
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ gate_icw_end ]
       - get: bin_gpdb_clients_sles12
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ gate_icw_end ]
       - get: bin_gpdb_clients_windows
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ gate_icw_end ]
@@ -2872,26 +2888,26 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_release_candidate_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_release_candidate_start]
       - get: bin_gpdb_clients
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_release_candidate_start]
       - get: bin_gpdb_clients_windows
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_release_candidate_start]
       - get: bin_gpdb_sles12
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [ gate_release_candidate_start ]
       - get: bin_gpdb_clients_sles12
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_release_candidate_start]
       - get: gpdb6-rocky8-build
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - in_parallel:
       steps:
       - task: rename_rc_artifacts
@@ -2937,28 +2953,23 @@ jobs:
   - in_parallel:
       steps:
       - put: bin_gpdb_rocky8_rc
-        tags: [broadcom-internal]
-        timeout: 24h
+        <<: *put_default_params
         params:
           file_pattern: "release_candidates/server-rc-*rhel8*.tar.gz"
       - put: bin_gpdb_clients_rocky8_rc
-        tags: [broadcom-internal]
-        timeout: 24h
+        <<: *put_default_params
         params:
           file_pattern: "release_candidates/clients-rc-*rhel8*.tar.gz"
       - put: bin_gpdb_clients_windows_rc
-        tags: [broadcom-internal]
-        timeout: 24h
+        <<: *put_default_params
         params:
           file_pattern: "release_candidates/clients-rc-*-windows*.msi"
       - put: bin_gpdb_clients_sles12_rc
-        tags: [broadcom-internal]
-        timeout: 24h
+        <<: *put_default_params
         params:
           file_pattern: "release_candidates/clients-rc-*sles12*.tar.gz"
       - put: server_src_rc
-        tags: [broadcom-internal]
-        timeout: 24h
+        <<: *put_default_params
         params:
           file_pattern: "server_tar/*server-src-rc-*.tar.gz"
 
@@ -2968,19 +2979,19 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_release_candidate_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_release_candidate_start]
       - get: gpdb6-rocky8-build
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: greenplum-database-release
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
       - get: license_file
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: create_gpdb_rpm_package_rocky8
     timeout: 24h
     file: greenplum-database-release/ci/concourse/tasks/build-gpdb-rpm.yml
@@ -3016,7 +3027,6 @@ jobs:
   - in_parallel:
       steps:
       - put: gpdb_rpm_installer_rocky8
-        tags: [broadcom-internal]
-        timeout: 24h
+        <<: *put_default_params
         params:
           file_pattern: renamed_gpdb_rpm_rocky8/*.rpm

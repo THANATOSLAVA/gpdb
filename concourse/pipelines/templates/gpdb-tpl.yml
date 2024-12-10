@@ -73,6 +73,16 @@ anchors:
 - &default_platform
   PLATFORM: [[ os_type ]]-gpdb6
 
+- &get_default_params
+  tags: [broadcom-internal]
+  attempts: 5
+
+- &put_default_params
+  tags: [broadcom-internal]
+  inputs: detect
+  attempts: 5
+  timeout: 24h
+
 - &ccp_default_params
   action: create
   delete_on_failure: true
@@ -89,6 +99,7 @@ anchors:
 
 - &ccp_destroy
   put: terraform
+  inputs: detect
   timeout: 24h
   params:
     <<: *destroy_common
@@ -99,6 +110,7 @@ anchors:
 - &ccp_destroy_two_clusters
   in_parallel:
     - put: terraform_1
+      inputs: detect
       timeout: 24h
       params:
         <<: *destroy_common
@@ -106,6 +118,7 @@ anchors:
       get_params:
         action: destroy
     - put: terraform_2
+      inputs: detect
       timeout: 24h
       params:
         <<: *destroy_common
@@ -1023,7 +1036,7 @@ jobs:
 - name: gate_compile_start
   plan:
     - get: gpdb_src
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
     {% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") and os_type == default_os_type and without_asserts == "False" %}
@@ -1037,11 +1050,11 @@ jobs:
 - name: check_format
   plan:
     - get: gpdb_src
-      tags: [broadcom-internal]
+      <<: *get_default_params
       trigger: true
       passed: [gate_compile_start]
     - get: clang-toolchain
-      tags: [broadcom-internal]
+      <<: *get_default_params
     - task: check_format
       image: clang-toolchain
       timeout: 24h
@@ -1052,11 +1065,11 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_compile_start]
         trigger: true
       - get: gpdb6-[[ compile_platform ]]-build
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: compile_gpdb
     timeout: 24h
     file: gpdb_src/concourse/tasks/compile_gpdb.yml
@@ -1068,13 +1081,11 @@ jobs:
   - in_parallel:
       steps:
       - put: bin_gpdb
-        tags: [broadcom-internal]
-        timeout: 24h
+        <<: *put_default_params
         params:
           file_pattern: gpdb_artifacts/bin_gpdb.tar.gz
       - put: bin_gpdb_clients
-        tags: [broadcom-internal]
-        timeout: 24h
+        <<: *put_default_params
         params:
           file_pattern: gpdb_artifacts/bin_gpdb_clients.tar.gz
 
@@ -1084,20 +1095,20 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [compile_gpdb_[[ compile_platform ]]]
       {% if os_type == "ubuntu20.04" %}
       - get: gpdb_package
-        tags: [broadcom-internal]
+        <<: *get_default_params
         resource: gpdb_package_ubuntu20.04
       {% elif compile_platform == "rocky9" %}
       - get: gpdb_package
-        tags: [broadcom-internal]
+        <<: *get_default_params
         resource: gpdb_package_rocky9
       {% else %}
       - get: gpdb_package
-        tags: [broadcom-internal]
+        <<: *get_default_params
         resource: previous_gpdb
         params:
           {% if os_type == "rocky8" %}
@@ -1113,14 +1124,13 @@ jobs:
           {% endif %}
       {% endif %}
       - get: gpdb6-[[ compile_platform ]]-build
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: generate_previous_bin_gpdb
     timeout: 24h
     file: gpdb_src/concourse/tasks/extract_package.yml
     image: gpdb6-[[ compile_platform ]]-build
   - put: binary_swap_gpdb_[[ os_type ]]
-    tags: [broadcom-internal]
-    timeout: 24h
+    <<: *put_default_params
     params:
       file_pattern: gpdb_artifacts/bin_gpdb.tar.gz
 {% endif %}
@@ -1130,17 +1140,17 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             trigger: true
             passed: [compile_gpdb_[[ compile_platform ]]]
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [compile_gpdb_[[ compile_platform ]]]
           - get: bin_gpdb_clients
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [compile_gpdb_[[ compile_platform ]]]
           - get: gpdb6-[[ os_type ]]-test
-            tags: [broadcom-internal]
+            <<: *get_default_params
     - task: run_tests
       timeout: 24h
       image: gpdb6-[[ os_type ]]-test
@@ -1152,11 +1162,11 @@ jobs:
     - in_parallel:
         steps:
         - get: gpdb_src
-          tags: [broadcom-internal]
+          <<: *get_default_params
           trigger: true
           passed: [gate_compile_start]
         - get: gpdb6-sles12-build
-          tags: [broadcom-internal]
+          <<: *get_default_params
     - task: compile_gpdb
       timeout: 24h
       image: gpdb6-sles12-build
@@ -1170,13 +1180,11 @@ jobs:
     - in_parallel:
         steps:
         - put: bin_gpdb_sles12
-          tags: [broadcom-internal]
-          timeout: 24h
+          <<: *put_default_params
           params:
             file_pattern: gpdb_artifacts/bin_gpdb.tar.gz
         - put: bin_gpdb_clients_sles12
-          tags: [broadcom-internal]
-          timeout: 24h
+          <<: *put_default_params
           params:
             file_pattern: gpdb_artifacts/bin_gpdb_clients.tar.gz
 
@@ -1185,19 +1193,19 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             trigger: true
             passed: [compile_gpdb_sles12]
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             resource: bin_gpdb_sles12
             passed: [compile_gpdb_sles12]
           - get: bin_gpdb_clients
-            tags: [broadcom-internal]
+            <<: *get_default_params
             resource: bin_gpdb_clients_sles12
             passed: [compile_gpdb_sles12]
           - get: gpdb6-sles12-build
-            tags: [broadcom-internal]
+            <<: *get_default_params
     - task: run_tests
       timeout: 24h
       image: gpdb6-sles12-build
@@ -1209,11 +1217,11 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_compile_start]
         trigger: true
       - get: gpdb6-[[ os_type ]]-build
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: compile_gpdb_windows_remote
     timeout: 24h
     file: gpdb_src/concourse/tasks/compile_gpdb_remote_windows.yml
@@ -1224,8 +1232,7 @@ jobs:
       REMOTE_USER: ((remote_win_user_build))
       REMOTE_KEY: ((remote_win_key_build))
   - put: bin_gpdb_clients_windows
-    tags: [broadcom-internal]
-    timeout: 24h
+    <<: *put_default_params
     params:
       file_pattern: "gpdb_artifacts/greenplum-clients-x86_64.tar.gz"
 
@@ -1234,21 +1241,22 @@ jobs:
   - in_parallel:
       steps:
       - get: ccp_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [compile_gpdb_clients_windows]
       - get: bin_gpdb_clients_windows
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [compile_gpdb_clients_windows]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         resource: bin_gpdb_centos7_rc
       - get: gpdb6-centos7-test-for-windows
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - put: terraform_windows
+    inputs: detect
     timeout: 24h
     params:
       action: create
@@ -1265,6 +1273,7 @@ jobs:
       REMOTE_KEY: ((remote_win_key_test))
   ensure:
     put: terraform_windows
+    inputs: detect
     timeout: 24h
     params:
       action: destroy
@@ -1280,15 +1289,15 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed:
         - compile_gpdb_[[ compile_platform ]]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [compile_gpdb_[[ compile_platform ]]]
       - get: gpdb6-[[ os_type ]]-build
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: rename_server_build_artifacts
     timeout: 24h
     image: gpdb6-[[ os_type ]]-build
@@ -1310,8 +1319,7 @@ jobs:
             cp bin_gpdb/bin_gpdb.tar.gz "output/server-build-${server_version}-[[ dist ]]_x86_64${RC_BUILD_TYPE_GCS}.tar.gz"
   - in_parallel:
     - put: server-build-[[ os_type ]]
-      tags: [broadcom-internal]
-      timeout: 24h
+      <<: *put_default_params
       params:
         file_pattern: output/server-build-*-[[ dist ]]*.tar.gz
 {% endif %}
@@ -1319,7 +1327,7 @@ jobs:
 - name: gate_compile_end
   plan:
     - get: gpdb_src
-      tags: [broadcom-internal]
+      <<: *get_default_params
       trigger: true
       params:
         skip_download: 'true'
@@ -1337,7 +1345,7 @@ jobs:
         - test_gpdb_clients_windows
         {% endif %}
     - get: bin_gpdb
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed:
@@ -1346,37 +1354,37 @@ jobs:
       - publish_server_builds
       {% endif %}
     - get: bin_gpdb_clients
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [test_gpdb_clients_[[ os_type ]]]
     {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
     - get: binary_swap_gpdb_[[ os_type ]]
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ prepare_binary_swap_gpdb_[[ os_type ]] ]
     {% endif %}
     {% if os_type == compile_platform  %}
     - get: server-build-[[ os_type ]]
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [publish_server_builds]
     {% endif %}
     {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
     - get: bin_gpdb_sles12
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ test_gpdb_clients_sles12 ]
     - get: bin_gpdb_clients_sles12
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ test_gpdb_clients_sles12 ]
     - get: bin_gpdb_clients_windows
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ test_gpdb_clients_windows ]
@@ -1395,41 +1403,41 @@ jobs:
 - name: gate_icw_start
   plan:
     - get: gpdb_src
-      tags: [broadcom-internal]
+      <<: *get_default_params
       trigger: true
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     - get: bin_gpdb
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
     - get: binary_swap_gpdb_[[ os_type ]]
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     {% endif %}
     - get: bin_gpdb_clients
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
     - get: bin_gpdb_sles12
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     - get: bin_gpdb_clients_sles12
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
     - get: bin_gpdb_clients_windows
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
@@ -1440,24 +1448,24 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
       {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
       - get: binary_swap_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
         resource: binary_swap_gpdb_[[ os_type ]]
       {% endif %}
       - get: postgres_for_fdw
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           unpack: true
       - get: gpdb6-[[ os_type ]]-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: ic_gpdb
     {% if use_ICW_workers %}
     tags: [icw-worker]
@@ -1474,8 +1482,7 @@ jobs:
       CONFIGURE_FLAGS: ((configure_flags))
       DUMP_DB: "true"
   - put: icw_planner_[[ os_type ]]_dump
-    tags: [broadcom-internal]
-    timeout: 24h
+    <<: *put_default_params
     params:
       file_pattern: sqldump/dump*.sql.xz
 
@@ -1484,18 +1491,18 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
       - get: postgres_for_fdw
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           unpack: true
       - get: gpdb6-[[ os_type ]]-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: ic_gpdb
     {% if use_ICW_workers %}
     tags: [icw-worker]
@@ -1513,18 +1520,18 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
       - get: postgres_for_fdw
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           unpack: true
       - get: gpdb6-[[ os_type ]]-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: ic_gpdb
     {% if use_ICW_workers %}
     tags: [icw-worker]
@@ -1542,18 +1549,18 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
       - get: postgres_for_fdw
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           unpack: true
       - get: gpdb6-[[ os_type ]]-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: ic_gpdb
     {% if use_ICW_workers %}
     tags: [icw-worker]
@@ -1571,18 +1578,18 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
       - get: postgres_for_fdw
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           unpack: true
       - get: gpdb6-[[ os_type ]]-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: ic_gpdb
     {% if use_ICW_workers %}
     tags: [icw-worker]
@@ -1599,18 +1606,18 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
       - get: postgres_for_fdw
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           unpack: true
       - get: gpdb6-[[ os_type ]]-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: ic_gpdb
     {% if use_ICW_workers %}
     tags: [icw-worker]
@@ -1637,18 +1644,18 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_icw_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
       - get: postgres_for_fdw
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           unpack: true
       - get: gpdb6-[[ os_type ]]-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: ic_gpdb
     {% if use_ICW_workers %}
     tags: [icw-worker]
@@ -1668,34 +1675,34 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_icw_start]
         trigger: true
       - get: gpdb6-[[ os_type ]]-build
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ gate_icw_start ]
       - get: bin_gpdb_clients
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ gate_icw_start ]
       {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
       - get: bin_gpdb_sles12
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ gate_icw_start ]
       - get: bin_gpdb_clients_sles12
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ gate_icw_start ]
       - get: bin_gpdb_clients_windows
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ gate_icw_start ]
@@ -1710,14 +1717,14 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             trigger: true
             passed: [gate_icw_start]
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [gate_icw_start]
           - get: gpdb6-[[ os_type ]]-test
-            tags: [broadcom-internal]
+            <<: *get_default_params
     - task: gpdb_pitr
       timeout: 24h
       file: gpdb_src/concourse/tasks/gpdb_pitr.yml
@@ -1732,19 +1739,20 @@ jobs:
   plan:
   - in_parallel:
     - get: gpdb_src
-      tags: [broadcom-internal]
+      <<: *get_default_params
       trigger: true
       passed: [gate_icw_start]
     - get: gpdb_binary
-      tags: [broadcom-internal]
+      <<: *get_default_params
       resource: bin_gpdb
       passed: [gate_icw_start]
     - get: ccp_src
-      tags: [broadcom-internal]
+      <<: *get_default_params
       params: { depth: 10 }
     - get: ccp-image
-      tags: [broadcom-internal]
+      <<: *get_default_params
   - put: terraform
+    inputs: detect
     timeout: 24h
     params:
       action: create
@@ -1773,7 +1781,7 @@ jobs:
       platform: linux
       image_resource:
         type: registry-image
-        tags: [broadcom-internal]
+        <<: *get_default_params
         source:
           repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
           tag: "latest"
@@ -1810,14 +1818,14 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             trigger: true
             passed: [gate_icw_start]
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [gate_icw_start]
           - get: gpdb6-[[ os_type ]]-test
-            tags: [broadcom-internal]
+            <<: *get_default_params
     - task: ic_gpdb
       timeout: 24h
       file: gpdb_src/concourse/tasks/ic_gpdb.yml
@@ -1832,26 +1840,27 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               depth: 10
               submodules:
                 - gpMgmt/bin/pythonSrc/ext
             passed: [icw_planner_[[ os_type ]]]
           - get: gpdb_binary
-            tags: [broadcom-internal]
+            <<: *get_default_params
             resource: bin_gpdb
             passed: [icw_planner_[[ os_type ]]]
             trigger: true
           - get: ccp_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params: { depth: 10 }
           - get: ccp-image
-            tags: [broadcom-internal]
+            <<: *get_default_params
           - get: icw_planner_[[ os_type ]]_dump
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [icw_planner_[[ os_type ]]]
     - put: terraform
+      inputs: detect
       timeout: 24h
       params:
         <<: *ccp_default_params
@@ -1889,23 +1898,24 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             trigger: true
             passed: [icw_planner_[[ os_type ]]]
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [icw_planner_[[ os_type ]]]
           - get: icw_planner_[[ os_type ]]_dump
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [icw_planner_[[ os_type ]]]
           - get: ccp_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params: { depth: 10 }
           - get: ccp-image
-            tags: [broadcom-internal]
+            <<: *get_default_params
           - get: alpine-docker
-            tags: [broadcom-internal]
+            <<: *get_default_params
     - put: terraform
+      inputs: detect
       timeout: 24h
       params:
         <<: *ccp_default_params
@@ -1947,7 +1957,7 @@ jobs:
   - in_parallel:
       steps:
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed:
         - icw_gporca_[[ os_type ]]
         - icw_gporca_icproxy_[[ os_type ]]
@@ -1965,7 +1975,7 @@ jobs:
         - interconnect_[[ os_type ]]
         - pg_upgrade_[[ os_type ]]
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
@@ -1986,31 +1996,30 @@ jobs:
         - pg_upgrade_[[ os_type ]]
         trigger: true
       - get: bin_gpdb_clients
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ unit_tests_gporca_[[ os_type ]] ]
       {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
       - get: bin_gpdb_sles12
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ unit_tests_gporca_[[ os_type ]] ]
       - get: bin_gpdb_clients_sles12
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ unit_tests_gporca_[[ os_type ]] ]
       - get: bin_gpdb_clients_windows
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ unit_tests_gporca_[[ os_type ]] ]
       {% endif %}
 {% if not directed_release and "release" in test_sections %}
   - put: bin_gpdb_icw_green
-    tags: [broadcom-internal]
-    timeout: 24h
+    <<: *put_default_params
     params:
       file_pattern: bin_gpdb/bin_gpdb.tar.gz
 {% endif %}
@@ -2031,21 +2040,21 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
         - gate_compile_end
         trigger: true
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
         - gate_compile_end
       {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
       - get: binary_swap_gpdb_[[ os_type ]]
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
@@ -2058,28 +2067,29 @@ jobs:
     - in_parallel:
         steps:
         - get: gpdb_src
-          tags: [broadcom-internal]
+          <<: *get_default_params
           trigger: true
           params:
             submodules:
               - gpMgmt/bin/pythonSrc/ext
           passed: [gate_cli_ccp_start]
         - get: gpdb6-[[ os_type ]]-test
-          tags: [broadcom-internal]
+          <<: *get_default_params
     - in_parallel:
         steps:
       {% if test.use_concourse_cluster %}
         - do:
           - get: gpdb_binary
-            tags: [broadcom-internal]
+            <<: *get_default_params
             resource: bin_gpdb
             passed: [gate_cli_ccp_start]
           - get: ccp_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params: { depth: 10 }
           - get: ccp-image
-            tags: [broadcom-internal]
+            <<: *get_default_params
           - put: terraform
+            inputs: detect
             timeout: 24h
             params:
               <<: *ccp_default_params
@@ -2095,7 +2105,7 @@ jobs:
               <<: *ccp_gen_cluster_default_params
           {% if test.reserve_spare_hosts %}
           - get: alpine-docker
-            tags: [broadcom-internal]
+            <<: *get_default_params
           - task: reserve_spare_hosts
             timeout: 24h
             image: alpine-docker
@@ -2138,7 +2148,7 @@ jobs:
         {% endif %}
         - do:
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [gate_cli_ccp_start]
             trigger: [[ test_trigger ]]
           - task: [[ test.name ]]_demo_cluster_tests
@@ -2155,27 +2165,28 @@ jobs:
     - in_parallel:
         steps:
         - get: gpdb_src
-          tags: [broadcom-internal]
+          <<: *get_default_params
           trigger: true
           params:
             submodules:
               - gpMgmt/bin/pythonSrc/ext
           passed: [gate_cli_ccp_start]
         - get: gpdb6-[[ os_type ]]-test
-          tags: [broadcom-internal]
+          <<: *get_default_params
     - in_parallel:
         steps:
         - do:
           - get: gpdb_binary
-            tags: [broadcom-internal]
+            <<: *get_default_params
             resource: bin_gpdb
             passed: [gate_cli_ccp_start]
           - get: ccp_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params: { depth: 10 }
           - get: ccp-image
-            tags: [broadcom-internal]
+            <<: *get_default_params
           - put: terraform
+            inputs: detect
             timeout: 24h
             params:
               <<: *ccp_default_params
@@ -2214,7 +2225,7 @@ jobs:
             <<: *set_failed
         - do:
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [gate_cli_ccp_start]
             trigger: [[ test_trigger ]]
           - in_parallel:
@@ -2235,23 +2246,24 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               depth: 10
               submodules:
                 - gpMgmt/bin/pythonSrc/ext
             passed: [ gate_cli_ccp_start ]
           - get: gpdb_binary
-            tags: [broadcom-internal]
+            <<: *get_default_params
             resource: bin_gpdb
             trigger: true
             passed: [ gate_cli_ccp_start ]
           - get: ccp_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params: { depth: 10 }
           - get: ccp-image
-            tags: [broadcom-internal]
+            <<: *get_default_params
     - put: terraform
+      inputs: detect
       timeout: 24h
       params:
         <<: *ccp_default_params
@@ -2284,27 +2296,28 @@ jobs:
     - in_parallel:
         steps:
         - get: gpdb_src
-          tags: [broadcom-internal]
+          <<: *get_default_params
           trigger: true
           params:
             submodules:
               - gpMgmt/bin/pythonSrc/ext
           passed: [gate_cli_ccp_start]
         - get: gpdb6-[[ os_type ]]-test
-          tags: [broadcom-internal]
+          <<: *get_default_params
     - in_parallel:
         steps:
         - do:
           - get: gpdb_binary
-            tags: [broadcom-internal]
+            <<: *get_default_params
             resource: bin_gpdb
             passed: [gate_cli_ccp_start]
           - get: ccp_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params: { depth: 10 }
           - get: ccp-image
-            tags: [broadcom-internal]
+            <<: *get_default_params
           - put: terraform
+            inputs: detect
             timeout: 24h
             params:
               <<: *ccp_default_params
@@ -2343,7 +2356,7 @@ jobs:
             <<: *set_failed
         - do:
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [gate_cli_ccp_start]
             trigger: [[ test_trigger ]]
           - in_parallel:
@@ -2363,25 +2376,25 @@ jobs:
   plan:
     - in_parallel:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         params:
           submodules:
             - gpMgmt/bin/pythonSrc/ext
         passed: [gate_cli_ccp_start]
       - get: gpdb6-[[ os_type ]]-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: gpdb_binary
-        tags: [broadcom-internal]
+        <<: *get_default_params
         resource: bin_gpdb
         passed: [gate_cli_ccp_start]
       - get: ccp_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
       - get: ccp-image
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: alpine-docker
-        tags: [broadcom-internal]
+        <<: *get_default_params
     - task: generate-ssh-keys
       timeout: 24h
       image: alpine-docker
@@ -2401,6 +2414,7 @@ jobs:
     - in_parallel:
       - do:
         - put: terraform_1
+          inputs: detect
           timeout: 24h
           params:
             <<: *ccp_default_params
@@ -2422,6 +2436,7 @@ jobs:
             cluster_env_files: cluster_1
       - do:
         - put: terraform_2
+          inputs: detect
           timeout: 24h
           params:
             <<: *ccp_default_params
@@ -2521,17 +2536,17 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [gate_cli_ccp_start]
             trigger: true
             params:
               submodules:
                 - gpMgmt/bin/pythonSrc/ext
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [gate_cli_ccp_start]
           - get: gpdb6-[[ os_type ]]-test
-            tags: [broadcom-internal]
+            <<: *get_default_params
     - task: gpperfmon
       timeout: 24h
       file: gpdb_src/concourse/tasks/behave_gpdb.yml
@@ -2544,25 +2559,26 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             trigger: true
             passed: [gate_cli_ccp_start]
           - get: gpdb_binary
-            tags: [broadcom-internal]
+            <<: *get_default_params
             resource: bin_gpdb
             passed: [gate_cli_ccp_start]
           - get: ccp_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params: { depth: 10 }
           - get: ccp-image
-            tags: [broadcom-internal]
+            <<: *get_default_params
           {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
           - get: binary_swap_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [gate_cli_ccp_start]
             resource: binary_swap_gpdb_[[ os_type ]]
           {% endif %}
     - put: terraform
+      inputs: detect
       timeout: 24h
       params:
         <<: *ccp_default_params
@@ -2597,7 +2613,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             trigger: true
             params:
               skip_download: 'true'
@@ -2612,7 +2628,7 @@ jobs:
             - resource_group_[[ os_type ]]
             - gpexpand_[[ os_type ]]
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               skip_download: 'true'
             passed:
@@ -2627,7 +2643,7 @@ jobs:
             - gpexpand_[[ os_type ]]
           {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
           - get: binary_swap_gpdb_[[ os_type ]]
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               skip_download: 'true'
             passed:
@@ -2643,7 +2659,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
           submodules: none
@@ -2651,7 +2667,7 @@ jobs:
         - gate_compile_end
         trigger: true
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
@@ -2662,16 +2678,16 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           depth: 10
           submodules:
             - gpMgmt/bin/pythonSrc/ext
         passed: [gate_cli_start]
       - get: gpdb6-[[ os_type ]]-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_cli_start]
         trigger: true
   - in_parallel:
@@ -2695,16 +2711,16 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               depth: 10
               submodules:
                 - gpMgmt/bin/pythonSrc/ext
             passed: [gate_cli_start]
           - get: gpdb6-[[ os_type ]]-test
-            tags: [broadcom-internal]
+            <<: *get_default_params
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             passed: [ gate_cli_start ]
             trigger: true
     - task: gpexpand_demo_cluster_tests
@@ -2718,14 +2734,14 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_cli_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_cli_start]
       - get: gpdb6-[[ os_type ]]-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: check_[[ os_type ]]
     timeout: 24h
     file: gpdb_src/concourse/tasks/gpMgmt_check_gpdb.yml
@@ -2738,7 +2754,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               skip_download: 'true'
               submodules: none
@@ -2748,7 +2764,7 @@ jobs:
               - gpexpand_demo_[[ os_type ]]
             trigger: true
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               skip_download: 'true'
             passed:
@@ -2770,14 +2786,14 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
         - gate_compile_end
         trigger: true
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
@@ -2789,28 +2805,28 @@ jobs:
   - in_parallel:
       steps:
       - get: madlib_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
       - get: madlib_ci
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
       - get: cmake_tar
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: pyxb
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: eigen
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: boost
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_advanced_analytics_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_advanced_analytics_start]
       - get: gpdb6-[[ os_type ]]-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - in_parallel:
     - task: build_madlib_debian
       timeout: 24h
@@ -2823,8 +2839,7 @@ jobs:
         GCC_VERSION: "gcc6"
   - in_parallel:
     - put: madlib_master_deb
-      tags: [broadcom-internal]
-      timeout: 24h
+      <<: *put_default_params
       params:
         file_pattern: madlib_master_deb/madlib-*ubuntu18*.deb
 {% else %}
@@ -2833,32 +2848,32 @@ jobs:
   - in_parallel:
       steps:
       - get: madlib_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
       - get: madlib_ci
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
       - get: cmake_tar
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: pyxb
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: eigen
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: boost
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_advanced_analytics_start]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_advanced_analytics_start]
       {% if os_type == "centos6" or os_type == "centos7" %}
       - get: gpdb6-[[ os_type ]]-build
-        tags: [broadcom-internal]
+        <<: *get_default_params
       {% else %}
       - get: gpdb6-[[ os_type ]]-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
       {% endif %}
   - in_parallel:
     - task: build_madlib_gppkg_from_source_[[ os_type ]]
@@ -2877,8 +2892,7 @@ jobs:
         CMAKE_BUILD_TYPE: Release
   - in_parallel:
     - put: madlib_gppkg_[[ os_type ]]
-      tags: [broadcom-internal]
-      timeout: 24h
+      <<: *put_default_params
       params:
         file_pattern: madlib_master_artifacts_[[ os_type ]]/madlib-*.gppkg
 {% endif %}
@@ -2888,36 +2902,36 @@ jobs:
   - in_parallel:
       steps:
       - get: madlib_ci
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: gpdb6-[[ os_type ]]-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
       {% if os_type == "ubuntu20.04" %}
       - get: madlib_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: cmake_tar
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: pyxb
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: eigen
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: boost
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: madlib_master_deb
-        tags: [broadcom-internal]
+        <<: *get_default_params
       {% else %}
       - get: madlib_gppkg
-        tags: [broadcom-internal]
+        <<: *get_default_params
         resource: madlib_gppkg_[[ os_type ]]
       {% endif %}
         passed: [madlib_build_gppkg_[[ os_type ]]]
@@ -2954,35 +2968,35 @@ jobs:
   - in_parallel:
       steps:
       - get: madlib_ci
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: gpdb6-[[ os_type ]]-test
-        tags: [broadcom-internal]
+        <<: *get_default_params
       {% if os_type == "ubuntu20.04" %}
       - get: madlib_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
         passed: [madlib_build_gppkg_[[ os_type ]]]
       - get: cmake_tar
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: pyxb
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: eigen
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: boost
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: madlib_master_deb
       {% else %}
       - get: madlib_gppkg
-        tags: [broadcom-internal]
+        <<: *get_default_params
         resource: madlib_gppkg_[[ os_type ]]
       {% endif %}
         passed: [madlib_build_gppkg_[[ os_type ]]]
@@ -3018,7 +3032,7 @@ jobs:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               skip_download: 'true'
             passed:
@@ -3026,7 +3040,7 @@ jobs:
               - madlib_test_planner_[[ os_type ]]
             trigger: true
           - get: bin_gpdb
-            tags: [broadcom-internal]
+            <<: *get_default_params
             params:
               skip_download: 'true'
             passed:
@@ -3050,7 +3064,7 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         params:
           skip_download: 'true'
@@ -3060,7 +3074,7 @@ jobs:
         - gate_cli_end
         - gate_advanced_analytics_end
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
@@ -3069,24 +3083,24 @@ jobs:
         - gate_cli_end
         - gate_advanced_analytics_end
       - get: bin_gpdb_clients
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed:
         - gate_icw_end
       {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
       - get: bin_gpdb_sles12
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ gate_icw_end ]
       - get: bin_gpdb_clients_sles12
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ gate_icw_end ]
       - get: bin_gpdb_clients_windows
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params:
           skip_download: 'true'
         passed: [ gate_icw_end ]
@@ -3098,29 +3112,29 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
         passed: [gate_release_candidate_start]
 {% if not directed_release %}
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_release_candidate_start]
       - get: bin_gpdb_clients
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_release_candidate_start]
       {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
       - get: bin_gpdb_clients_windows
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_release_candidate_start]
       - get: bin_gpdb_sles12
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [ gate_release_candidate_start ]
       - get: bin_gpdb_clients_sles12
-        tags: [broadcom-internal]
+        <<: *get_default_params
         passed: [gate_release_candidate_start]
      {% endif %}
       - get: gpdb6-[[ os_type ]]-build
-        tags: [broadcom-internal]
+        <<: *get_default_params
 {% endif %}
   - in_parallel:
       steps:
@@ -3178,32 +3192,27 @@ jobs:
       steps:
 {% if not directed_release %}
       - put: bin_gpdb_[[ os_type ]]_rc
-        tags: [broadcom-internal]
-        timeout: 24h
+        <<: *put_default_params
         params:
           file_pattern: "release_candidates/server-rc-*[[ dist ]]*.tar.gz"
       - put: bin_gpdb_clients_[[ os_type ]]_rc
-        tags: [broadcom-internal]
-        timeout: 24h
+        <<: *put_default_params
         params:
           file_pattern: "release_candidates/clients-rc-*[[ dist ]]*.tar.gz"
       {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
       - put: bin_gpdb_clients_windows_rc
-        tags: [broadcom-internal]
-        timeout: 24h
+        <<: *put_default_params
         params:
           file_pattern: "release_candidates/clients-rc-*-windows*.msi"
       - put: bin_gpdb_clients_sles12_rc
-        tags: [broadcom-internal]
-        timeout: 24h
+        <<: *put_default_params
         params:
           file_pattern: "release_candidates/clients-rc-*sles12*.tar.gz"
      {% endif %}
 {% endif %}
       {% if os_type == default_os_type %}
       - put: server_src_rc
-        tags: [broadcom-internal]
-        timeout: 24h
+        <<: *put_default_params
         params:
           file_pattern: "server_tar/*server-src-rc-*.tar.gz"
       {% endif %}
@@ -3217,23 +3226,23 @@ jobs:
   - in_parallel:
       steps:
       - get: gpdb_src
-        tags: [broadcom-internal]
+        <<: *get_default_params
         trigger: true
 {% if not build_test_rc_rpm %}
         passed: [gate_release_candidate_start]
 {% endif %}
       - get: bin_gpdb
-        tags: [broadcom-internal]
+        <<: *get_default_params
 {% if not build_test_rc_rpm %}
         passed: [gate_release_candidate_start]
 {% endif %}
       - get: gpdb6-[[ os_type ]]-build
-        tags: [broadcom-internal]
+        <<: *get_default_params
       - get: greenplum-database-release
-        tags: [broadcom-internal]
+        <<: *get_default_params
         params: { depth: 10 }
       - get: license_file
-        tags: [broadcom-internal]
+        <<: *get_default_params
   - task: create_gpdb_rpm_package_[[ os_type ]]
     timeout: 24h
     file: greenplum-database-release/ci/concourse/tasks/build-gpdb-rpm.yml
@@ -3275,8 +3284,7 @@ jobs:
   - in_parallel:
       steps:
       - put: gpdb_rpm_installer_[[ os_type ]]
-        tags: [broadcom-internal]
-        timeout: 24h
+        <<: *put_default_params
         params:
           file_pattern: renamed_gpdb_rpm_[[ os_type ]]/*.rpm
 {% endif %}
