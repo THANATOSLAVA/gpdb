@@ -14,29 +14,35 @@ This documentation describes the most useful views in `gp_toolkit`. You may noti
 
 These are the categories for views in the `gp_toolkit` schema.
 
--   **[Checking for Tables that Need Routine Maintenance](gp_toolkit.html)**  
+-   **[Checking for Tables that Need Routine Maintenance](#checking-for-tables-that-need-routine-maintenance)**  
 
--   **[Checking for Locks](gp_toolkit.html)**  
+-   **[Checking for Locks](#checking-for-locks)**  
 
--   **[Checking Append-Optimized Tables](gp_toolkit.html)**  
+-   **[Checking Append-Optimized Tables](#checking-append-optimized-tables)**  
 
--   **[Viewing Greenplum Database Server Log Files](gp_toolkit.html)**  
+-   **[Viewing VMware Greenplum Server Log Files](#viewing-vmware-greenplum-server-log-files)**  
 
--   **[Checking Server Configuration Files](gp_toolkit.html)**  
+-   **[Checking Server Configuration Files](#checking-server-configuration-files)**  
 
--   **[Checking for Failed Segments](gp_toolkit.html)**  
+-   **[Checking for Failed Segments](#checking-for-failed-segments)**  
 
--   **[Checking Resource Group Activity and Status](gp_toolkit.html)**  
+-   **[Checking Resource Group Activity and Status](#checking-resource-group-activity-and-status)**  
 
--   **[Checking Resource Queue Activity and Status](gp_toolkit.html)**  
+-   **[Checking Resource Queue Activity and Status](#checking-resource-queue-activity-and-status)**  
 
--   **[Checking Query Disk Spill Space Usage](gp_toolkit.html)**  
+-   **[Checking Query Disk Spill Space Usage](#checking-query-disk-spill-space-usage)**  
 
--   **[Viewing Users and Groups \(Roles\)](gp_toolkit.html)**  
+-   **[Viewing Users and Groups \(Roles\)](#viewing-users-and-groups-roles)**  
 
--   **[Checking Database Object Sizes and Disk Space](gp_toolkit.html)**  
+-   **[Checking Database Object Sizes and Disk Space](#checking-database-object-sizes-and-disk-space)**  
 
--   **[Checking for Uneven Data Distribution](gp_toolkit.html)**  
+-   **[Checking for Missing and Orphaned Data Files](#checking-for-missing-and-orphaned-data-files)**  
+
+-   **[Moving Orphaned Data Files](#moving-orphaned-data-files)**  
+
+-   **[Checking for Uneven Data Distribution](#checking-for-uneven-data-distribution)**  
+
+-   **[Maintaining Partitions](#maintaining-partitions)**
 
 
 **Parent topic:** [Greenplum Database Reference Guide](ref_guide.html)
