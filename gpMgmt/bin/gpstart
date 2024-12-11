@@ -466,7 +466,7 @@ class GpStart:
         segmentStartOp = StartSegmentsOperation(self.pool, self.quiet, self.gpversion,
                                                 self.gphome, self.master_datadir, self.master_checksum_value,
                                                 self.timeout, self.specialMode, self.wrapper, self.wrapper_args, self.parallel,
-                                                logfileDirectory=self.logfileDirectory)
+                                                logfileDirectory=self.logfileDirectory, restrictedMode=self.restricted)
         segmentStartResult = segmentStartOp.startSegments(self.gparray, segmentsToStart, startMode, self.era)
 
         # see if we have at least one segment per content

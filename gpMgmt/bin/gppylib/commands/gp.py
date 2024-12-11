@@ -241,12 +241,31 @@ class PgCtlBackendOptions(CmdArgs):
         if utility: self.append("-c gp_role=utility")
         return self
 
-    def set_restricted(self, restricted, max_connections):
+    def set_restricted_master(self, restricted, max_connections):
         """
         @param restricted: true if restricting connections
         @param max_connections: connection limit
+        @param gp_resource_manager: queue
+        Superuser sessions are the only ones allowed in restricted mode.
+        Typically superusers (such as gpadmin) are assigned to resource groups with limited
+        resources (where regular users get more resources)
+        In restricted mode, we typically want to skip any unnecessary resource throttling as superuser sessions are the only ones running.
+        Failing to do this would mean we would be throttling critical recovery/backup/etc actions undertaken in restricted mode.
         """
-        if restricted:  self.append("-c superuser_reserved_connections=%s" % max_connections)
+        if restricted:
+            self.append("-c superuser_reserved_connections=%s -c gp_resource_manager=queue" % max_connections)
+        return self
+
+    def set_restricted_segment(self, restricted):
+        """
+        @param restricted: true if restricting connections
+        @param gp_resource_manager: queue
+        Typically superusers (such as gpadmin) are assigned to resource groups with limited
+        resources (where regular users get more resources)
+        In restricted mode, we typically want to skip any unnecessary resource throttling as superuser sessions are the only ones running.
+        Failing to do this would mean we would be throttling critical recovery/backup/etc actions undertaken in restricted mode.
+        """
+        if restricted: self.append("-c gp_resource_manager=queue")
         return self
 
 
@@ -335,7 +354,7 @@ class MasterStart(Command):
         b.set_master(is_utility_mode=utilityMode)
         b.set_utility(utilityMode)
         b.set_special(specialMode)
-        b.set_restricted(restrictedMode, max_connections)
+        b.set_restricted_master(restrictedMode, max_connections)
 
         # build pg_ctl command
         c = PgCtlStartArgs(dataDir, b, era, wrapper, wrapper_args, wait, timeout)
@@ -376,7 +395,8 @@ class SegmentStart(Command):
     def __init__(self, name, gpdb, numContentsInCluster, era, mirrormode,
                  utilityMode=False, ctxt=LOCAL, remoteHost=None,
                  pg_ctl_wait=True, timeout=SEGMENT_TIMEOUT_DEFAULT,
-                 specialMode=None, wrapper=None, wrapper_args=None):
+                 specialMode=None, wrapper=None, wrapper_args=None,
+                 restrictedMode=False):
 
         # This is referenced from calling code
         self.segment = gpdb
@@ -389,6 +409,7 @@ class SegmentStart(Command):
         b = PgCtlBackendOptions(port)
         b.set_utility(utilityMode)
         b.set_special(specialMode)
+        b.set_restricted_segment(restrictedMode)
 
         # build pg_ctl command
         c = PgCtlStartArgs(datadir, b, era, wrapper, wrapper_args, pg_ctl_wait, timeout)
@@ -622,6 +643,13 @@ class GpSegStartArgs(CmdArgs):
             self.append(str(parallel))
         return self
 
+    def set_restricted(self, restricted):
+        """
+        @param restricted: true if restricting connections
+        """
+        if restricted: self.append("-R")
+        return self
+
 
 
 class GpSegStartCmd(Command):
@@ -630,7 +658,7 @@ class GpSegStartCmd(Command):
                  timeout=SEGMENT_TIMEOUT_DEFAULT, verbose=False,
                  ctxt=LOCAL, remoteHost=None, pickledTransitionData=None,
                  specialMode=None, wrapper=None, wrapper_args=None,
-                 parallel=None, logfileDirectory=False):
+                 parallel=None, logfileDirectory=False, restrictedMode=False):
 
         # Referenced by calling code (in operations/startSegments.py), create a clone
         self.dblist = [x for x in segments]
@@ -643,6 +671,7 @@ class GpSegStartCmd(Command):
         c.set_wrapper(wrapper, wrapper_args)
         c.set_segments(segments)
         c.set_parallel(parallel)
+        c.set_restricted(restrictedMode)
 
         cmdStr = str(c)
         logger.debug(cmdStr)

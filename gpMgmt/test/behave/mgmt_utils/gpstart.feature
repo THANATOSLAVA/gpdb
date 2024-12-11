@@ -172,3 +172,17 @@ Feature: gpstart behave tests
 
           When the user runs psql with "-c 'drop user foouser;'" against database "postgres"
           Then psql should return a return code of 0
+
+    @demo_cluster
+    Scenario: gpstart in restricted mode should start the cluster with resource manager as "queue"
+      Given the database is running
+      And the user runs "gpstop -a"
+      When the user runs "gpstart -aR"
+      Then "gpstart -aR" should return a return code of 0
+      And the user runs "gpconfig -s gp_resource_manager"
+      Then gpconfig should return a return code of 0
+      And gpconfig should print "Master  value: queue" to stdout
+      And gpconfig should print "Segment value: queue" to stdout
+
+      Then the user runs "gpstop -ar"
+      And "gpstop -ar" should return a return code of 0

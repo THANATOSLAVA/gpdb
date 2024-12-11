@@ -132,7 +132,7 @@ class GpSegStart:
 
     def __init__(self, dblist, gpversion, mirroringMode, num_cids, era,
                  timeout, pickledTransitionData, specialMode, wrapper, wrapper_args,
-                 master_checksum_version, segment_batch_size, logfileDirectory=False):
+                 master_checksum_version, segment_batch_size, logfileDirectory=False, restrictedMode=False):
 
         # validate/store arguments
         #
@@ -166,6 +166,7 @@ class GpSegStart:
 
         self.logfileDirectory      = logfileDirectory
         self.master_checksum_version = master_checksum_version
+        self.restricted            = restrictedMode
 
     def getOverallStatusKeys(self):
         return self.overall_status.dirmap.keys()
@@ -264,7 +265,8 @@ class GpSegStart:
                                   timeout=self.timeout,
                                   specialMode=self.specialMode,
                                   wrapper=self.wrapper,
-                                  wrapper_args=self.wrapper_args)
+                                  wrapper_args=self.wrapper_args,
+                                  restrictedMode=self.restricted)
             self.pool.addCommand(cmd)
 
         self.pool.join()
@@ -355,6 +357,8 @@ class GpSegStart:
         parser.add_option('', '--master-checksum-version', dest="master_checksum_version", default=None, type='string', action="store")
         parser.add_option('-b', '--segment-batch-size', type="int", dest="segment_batch_size", default=gp.DEFAULT_GPSTART_NUM_WORKERS,
                           help='Max number of segments per host to operate on in parallel.')
+        parser.add_option('-R', '--restricted', action='store_true',
+                          help='start in restricted mode. Only users with superuser privilege are allowed to connect.')
 
         return parser
 
@@ -377,7 +381,8 @@ class GpSegStart:
                           options.wrapper_args,
                           options.master_checksum_version,
                           options.segment_batch_size,
-                          logfileDirectory=logfileDirectory)
+                          logfileDirectory=logfileDirectory,
+                          restrictedMode=options.restricted)
 
 #-------------------------------------------------------------------------
 if __name__ == '__main__':
