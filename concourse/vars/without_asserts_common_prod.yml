@@ -2,5 +2,6 @@
 # usage: fly set-pipeline -p 6X_STABLE_without_asserts -l without_asserts_common_prod.yml
 rc-build-type: prod
 rc-build-type-gcs: ""
+rc-build-type-regex: ""
 configure_flags: "--enable-tap-tests"
 configure_flags_with_extensions: "--enable-tap-tests --enable-debug-extensions"

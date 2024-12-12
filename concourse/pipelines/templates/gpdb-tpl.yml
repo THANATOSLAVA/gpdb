@@ -690,9 +690,9 @@ resources:
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-clients-path))
     {% if os_type == default_os_type %}
-    path_pattern: clients-rc-(?P<version>.*)-rhel8_x86_64((rc-build-type-gcs))\.tar\.gz
+    path_pattern: 'clients-rc-(?P<version>.*)-rhel8_x86_64((rc-build-type-regex))\.tar\.gz'
     {% else %}
-    path_pattern: clients-rc-(?P<version>.*)-[[ os_type ]]_x86_64((rc-build-type-gcs))\.tar\.gz
+    path_pattern: 'clients-rc-(?P<version>.*)-[[ os_type ]]_x86_64((rc-build-type-regex))\.tar\.gz'
     {% endif %}
 {% endif %}
 
@@ -705,7 +705,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-clients-path))
-    path_pattern: clients-rc-(?P<version>.*)-sles12_x86_64((rc-build-type-gcs))\.tar\.gz
+    path_pattern: 'clients-rc-(?P<version>.*)-sles12_x86_64((rc-build-type-regex))\.tar\.gz'
 {% endif %}
 
 {% endif %}
@@ -719,9 +719,9 @@ resources:
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-src-path))
 {% if directed_release %}
-    path_pattern: '((gpdb-git-branch))-server-src-rc-\d+\.\d+\.\d+\+dev(?P<version>\.\d+)\.ge[0-9a-f]+\.debug\.tar\.gz$'
+    path_pattern: '((gpdb-git-branch))-server-src-rc-\d+\.\d+\.\d+\+dev(?P<version>\.\d+)\.ge[0-9a-f]+((rc-build-type-regex))\.tar\.gz$'
 {% else %}
-    path_pattern: 'server-src-rc-\d+\.\d+\.\d+\+dev\.(?P<version>\d+)\.g[0-9a-f]+\.debug\.tar\.gz$'
+    path_pattern: 'server-src-rc-\d+\.\d+\.\d+\+dev\.(?P<version>\d+)\.g[0-9a-f]+((rc-build-type-regex))\.tar\.gz$'
 {% endif %}
 {% endif %}
 {% endif %}
@@ -737,9 +737,9 @@ resources:
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-path))
 {% if os_type == default_os_type %}
-    path_pattern: server-rc-(?P<version>.*)-rhel8_x86_64((rc-build-type-gcs))\.tar\.gz
+    path_pattern: 'server-rc-(?P<version>.*)-rhel8_x86_64((rc-build-type-regex))\.tar\.gz'
 {% else %}
-    path_pattern: server-rc-(?P<version>.*)-[[ os_type ]]_x86_64((rc-build-type-gcs))\.tar\.gz
+    path_pattern: 'server-rc-(?P<version>.*)-[[ os_type ]]_x86_64((rc-build-type-regex))\.tar\.gz'
 {% endif %}
 {% endif %}
 {% endif %}
@@ -755,9 +755,9 @@ resources:
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-path))
 {% if os_type == default_os_type %}
-    path_pattern: greenplum-db-(?P<version>.*)-rhel8-x86_64((rc-build-type-gcs))\.rpm
+    path_pattern: 'greenplum-db-(?P<version>.*)-rhel8-x86_64((rc-build-type-regex))\.rpm'
 {% else %}
-    path_pattern: greenplum-db-(?P<version>.*)-[[ os_type ]]-x86_64((rc-build-type-gcs))\.rpm
+    path_pattern: 'greenplum-db-(?P<version>.*)-[[ os_type ]]-x86_64((rc-build-type-regex))\.rpm'
 {% endif %}
 
 - name: greenplum-database-release
@@ -805,9 +805,9 @@ resources:
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-path))
     {% if os_type == default_os_type %}
-    path_pattern: server-build-(?P<version>.*)-rhel8_x86_64\.debug\.tar\.gz
+    path_pattern: 'server-build-(?P<version>.*)-rhel8_x86_64((rc-build-type-regex))\.tar\.gz'
     {% else %}
-    path_pattern: server-build-(?P<version>.*)-[[ os_type ]]_x86_64\.debug\.tar\.gz
+    path_pattern: 'server-build-(?P<version>.*)-[[ os_type ]]_x86_64((rc-build-type-regex))\.tar\.gz'
     {% endif %}
 {% endif %}
 
@@ -890,7 +890,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-clients-path))
-    path_pattern: clients-rc-(?P<version>.*)-windows_x86_64((rc-build-type-gcs))\.msi
+    path_pattern: 'clients-rc-(?P<version>.*)-windows_x86_64((rc-build-type-regex))\.msi'
 {% endif %}
 {% endif %}
 {% if "aa" in test_sections %}

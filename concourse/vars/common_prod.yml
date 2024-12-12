@@ -27,6 +27,7 @@ gpdb-git-branch: 6X_STABLE
 gpdb-git-remote: git@github.gwd.broadcom.net:TNZ/gp-gpdb.git
 rc-build-type: debug
 rc-build-type-gcs: ".debug"
+rc-build-type-regex: "\\.debug"
 reduced-frequency-trigger-start-rocky8: 0:00 AM
 reduced-frequency-trigger-stop-rocky8: 0:59 AM
 reduced-frequency-trigger-start-rhel8: 1:00 AM

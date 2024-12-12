@@ -5,5 +5,6 @@ gcs-bucket: pivotal-gpdb-concourse-resources-dev
 gcs-bucket-intermediates: pivotal-gpdb-concourse-resources-intermediates-dev
 rc-build-type: prod
 rc-build-type-gcs: ""
+rc-build-type-regex: ""
 configure_flags: "--enable-tap-tests"
 configure_flags_with_extensions: "--enable-tap-tests --enable-debug-extensions"

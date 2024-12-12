@@ -540,7 +540,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-clients-path))
-    path_pattern: clients-rc-(?P<version>.*)-rhel8_x86_64((rc-build-type-gcs))\.tar\.gz
+    path_pattern: 'clients-rc-(?P<version>.*)-rhel8_x86_64((rc-build-type-regex))\.tar\.gz'
 
 - name: bin_gpdb_clients_sles12_rc
   type: artifactory-resource
@@ -550,7 +550,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-clients-path))
-    path_pattern: clients-rc-(?P<version>.*)-sles12_x86_64((rc-build-type-gcs))\.tar\.gz
+    path_pattern: 'clients-rc-(?P<version>.*)-sles12_x86_64((rc-build-type-regex))\.tar\.gz'
 
 - name: server_src_rc
   type: artifactory-resource
@@ -560,7 +560,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-src-path))
-    path_pattern: 'server-src-rc-\d+\.\d+\.\d+\+dev\.(?P<version>\d+)\.g[0-9a-f]+\.debug\.tar\.gz$'
+    path_pattern: 'server-src-rc-\d+\.\d+\.\d+\+dev\.(?P<version>\d+)\.g[0-9a-f]+((rc-build-type-regex))\.tar\.gz$'
 
 - name: bin_gpdb_rocky8_rc
   type: artifactory-resource
@@ -570,7 +570,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-path))
-    path_pattern: server-rc-(?P<version>.*)-rhel8_x86_64((rc-build-type-gcs))\.tar\.gz
+    path_pattern: 'server-rc-(?P<version>.*)-rhel8_x86_64((rc-build-type-regex))\.tar\.gz'
 
 - name: gpdb_rpm_installer_rocky8
   type: artifactory-resource
@@ -580,7 +580,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-path))
-    path_pattern: greenplum-db-(?P<version>.*)-rhel8-x86_64((rc-build-type-gcs))\.rpm
+    path_pattern: 'greenplum-db-(?P<version>.*)-rhel8-x86_64((rc-build-type-regex))\.rpm'
 
 - name: greenplum-database-release
   type: git
@@ -621,7 +621,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-path))
-    path_pattern: server-build-(?P<version>.*)-rhel8_x86_64\.debug\.tar\.gz
+    path_pattern: 'server-build-(?P<version>.*)-rhel8_x86_64((rc-build-type-regex))\.tar\.gz'
 
 - name: bin_gpdb_centos7_rc
   type: artifactory-resource
@@ -698,7 +698,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-clients-path))
-    path_pattern: clients-rc-(?P<version>.*)-windows_x86_64((rc-build-type-gcs))\.msi
+    path_pattern: 'clients-rc-(?P<version>.*)-windows_x86_64((rc-build-type-regex))\.msi'
 - name: madlib_src
   type: git
   icon: git
