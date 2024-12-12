@@ -180,10 +180,13 @@ def create_pipeline(args, git_remote, git_branch):
         output.write(header)
         if args.pipeline_target in ['tpe-prod', 'tpe-dev']:
             for line in pipeline_yml.splitlines():
+                # substitute extra-large worker for icw-worker in tpe
+                line = re.sub("icw-worker", "extra-large", line)
+
+                # remove broadcom-internal tags for tpe
                 bi_match = re.search("broadcom-internal", line)
-                iw_match = re.search("icw-worker", line)
-                if not (bi_match or iw_match):
-                    output.write(line + "\n")
+                if not (bi_match):
+                    output.write(line+"\n")
         else:
             output.write(pipeline_yml)
 
@@ -419,7 +422,7 @@ def main():
 
     # use_ICW_workers adds tags to the specified concourse definitions which
     # correspond to dedicated concourse workers to increase performance.
-    if args.pipeline_target in ['prod', 'dev', 'cm']:
+    if args.pipeline_target in ['prod', 'dev', 'cm', 'tpe-prod', 'tpe-dev']:
         args.use_ICW_workers = True
 
     if args.pipeline_target == 'prod' or args.pipeline_target == 'tpe-prod':
