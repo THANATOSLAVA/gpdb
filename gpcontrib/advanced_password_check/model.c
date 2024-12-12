@@ -241,8 +241,8 @@ update_password_expiration_json(Oid roleid, TimestampTz validuntil_time, bool va
 
 	if (!validuntil_null)
 	{
-		/* VALID UNTIL option is not empty, use the given time anyway */
-		expiration_ts = validuntil_time;
+		/* VALID UNTIL option is not empty, use the earlier time */
+		if (validuntil_time < expiration_ts) expiration_ts = validuntil_time;
 	}
 
 	/* set created_at field */
