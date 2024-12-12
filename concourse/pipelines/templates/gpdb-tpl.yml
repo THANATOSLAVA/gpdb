@@ -101,6 +101,7 @@ anchors:
   put: terraform
   inputs: detect
   timeout: 24h
+  attempts: 5
   params:
     <<: *destroy_common
     env_name_file: terraform/name
@@ -112,6 +113,7 @@ anchors:
     - put: terraform_1
       inputs: detect
       timeout: 24h
+      attempts: 5
       params:
         <<: *destroy_common
         env_name_file: terraform_1/name
@@ -120,6 +122,7 @@ anchors:
     - put: terraform_2
       inputs: detect
       timeout: 24h
+      attempts: 5
       params:
         <<: *destroy_common
         env_name_file: terraform_2/name
@@ -149,6 +152,7 @@ anchors:
   do:
     - task: on_failure_set_failed
       timeout: 24h
+      attempts: 5
       config:
         platform: linux
         image_resource:
@@ -209,6 +213,7 @@ anchors:
   in_parallel:
     - task: on_failure_set_failed-1
       timeout: 24h
+      attempts: 5
       config:
         <<: *set_failed_two_clusters_common
         inputs:
@@ -216,6 +221,7 @@ anchors:
           - name: terraform_1
     - task: on_failure_set_failed-2
       timeout: 24h
+      attempts: 5
       config:
         <<: *set_failed_two_clusters_common
         inputs:
@@ -1275,6 +1281,7 @@ jobs:
     put: terraform_windows
     inputs: detect
     timeout: 24h
+    attempts: 5
     params:
       action: destroy
       env_name_file: terraform_windows/name
