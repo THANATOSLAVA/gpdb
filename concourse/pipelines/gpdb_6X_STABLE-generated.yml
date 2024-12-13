@@ -36,11 +36,9 @@ anchors:
   PLATFORM: rocky8-gpdb6
 
 - &get_default_params
-  tags: [broadcom-internal]
   attempts: 5
 
 - &put_default_params
-  tags: [broadcom-internal]
   inputs: detect
   attempts: 5
   timeout: 24h
@@ -119,7 +117,6 @@ anchors:
         platform: linux
         image_resource:
           type: registry-image
-          tags: [broadcom-internal]
           source:
             repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
             tag: "latest"
@@ -141,7 +138,6 @@ anchors:
   platform: linux
   image_resource:
     type: registry-image
-    tags: [broadcom-internal]
     source:
       repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
       tag: "latest"
@@ -351,7 +347,6 @@ groups:
 resource_types:
 - name: terraform
   type: registry-image
-  tags: [broadcom-internal]
   check_every: 24h
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/terraform-resource"
@@ -359,14 +354,12 @@ resource_types:
     <<: *brcm_jfrog_svc_account_docker_credentials
 - name: gcs
   type: registry-image
-  tags: [broadcom-internal]
   check_every: 24h
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/frodenas/gcs-resource"
     tag: latest
     <<: *brcm_jfrog_svc_account_docker_credentials
 - name: artifactory-resource
-  tags: [broadcom-internal]
   type: registry-image
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/artifactory-resource"
@@ -374,7 +367,6 @@ resource_types:
     tag: latest
 - name: git
   type: registry-image
-  tags: [broadcom-internal]
   check_every: 24h
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/concourse/git-resource"
@@ -394,7 +386,6 @@ resources:
 - name: ccp_src
   type: git
   icon: git
-  tags: [broadcom-internal]
   source:
     branch: main
     private_key: ((releng/gp-concourse-cluster-provisioner_rsa_read_deploy_key))
@@ -404,7 +395,6 @@ resources:
 - name: ccp-image
   type: registry-image
   icon: docker
-  tags: [broadcom-internal]
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
     tag: 'latest'
@@ -413,7 +403,6 @@ resources:
 - name: alpine-docker
   type: registry-image
   icon: docker
-  tags: [broadcom-internal]
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/alpine"
     tag: latest
@@ -431,7 +420,6 @@ resources:
 - name: icw_planner_rocky8_dump
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -441,7 +429,6 @@ resources:
 - name: gpdb_src
   type: git
   icon: git
-  tags: [broadcom-internal]
   source:
     branch: ((gpdb-git-branch))
     private_key: ((server/gp-gpdb_rsa_read_deploy_key))
@@ -457,7 +444,6 @@ resources:
 - name: previous_gpdb
   type: artifactory-resource
   icon: linux
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
@@ -469,7 +455,6 @@ resources:
 - name: gpdb6-rocky8-build
   type: registry-image
   icon: docker
-  tags: [broadcom-internal]
   source:
     tag: latest
     <<: *brcm_jfrog_svc_account_docker_credentials
@@ -478,7 +463,6 @@ resources:
 - name: gpdb6-rocky8-test
   type: registry-image
   icon: docker
-  tags: [broadcom-internal]
   source:
     tag: latest
     <<: *brcm_jfrog_svc_account_docker_credentials
@@ -486,7 +470,6 @@ resources:
 - name: gpdb6-sles12-build
   type: registry-image
   icon: docker
-  tags: [broadcom-internal]
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-sles12-build"
     tag: latest
@@ -495,7 +478,6 @@ resources:
 - name: gpdb6-centos7-test-for-windows
   type: registry-image
   icon: docker
-  tags: [broadcom-internal]
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-centos7-test-golang"
     tag: latest
@@ -504,7 +486,6 @@ resources:
 - name: bin_gpdb
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -514,7 +495,6 @@ resources:
 - name: bin_gpdb_clients
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -525,7 +505,6 @@ resources:
 - name: bin_gpdb_icw_green
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -535,7 +514,6 @@ resources:
 - name: bin_gpdb_clients_rocky8_rc
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
@@ -545,7 +523,6 @@ resources:
 - name: bin_gpdb_clients_sles12_rc
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
@@ -555,7 +532,6 @@ resources:
 - name: server_src_rc
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
@@ -565,7 +541,6 @@ resources:
 - name: bin_gpdb_rocky8_rc
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
@@ -575,7 +550,6 @@ resources:
 - name: gpdb_rpm_installer_rocky8
   type: artifactory-resource
   icon: linux
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
@@ -585,7 +559,6 @@ resources:
 - name: greenplum-database-release
   type: git
   icon: git
-  tags: [broadcom-internal]
   source:
     branch: main
     private_key: ((releng/gp-greenplum-database-release_rsa_read_deploy_key))
@@ -595,7 +568,6 @@ resources:
 - name: license_file
   type: artifactory-resource
   icon: text
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
@@ -606,7 +578,6 @@ resources:
 - name: binary_swap_gpdb_rocky8
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -616,7 +587,6 @@ resources:
 - name: server-build-rocky8
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
@@ -626,7 +596,6 @@ resources:
 - name: bin_gpdb_centos7_rc
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
@@ -636,7 +605,6 @@ resources:
 - name: bin_gpdb_sles12
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -646,7 +614,6 @@ resources:
 - name: bin_gpdb_clients_sles12
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -656,7 +623,6 @@ resources:
 - name: bin_gpdb_clients_windows
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -683,7 +649,6 @@ resources:
 - name: clang-toolchain
   type: registry-image
   icon: docker
-  tags: [broadcom-internal]
   check_every: 24h
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/clang-toolchain"
@@ -693,7 +658,6 @@ resources:
 - name: bin_gpdb_clients_windows_rc
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
@@ -702,7 +666,6 @@ resources:
 - name: madlib_src
   type: git
   icon: git
-  tags: [broadcom-internal]
   source:
     branch: ((madlib-git-branch))
     tag_filter: ((madlib-git-tag-filter))
@@ -712,7 +675,6 @@ resources:
 - name: madlib_ci
   type: git
   icon: git
-  tags: [broadcom-internal]
   source:
     tag_filter: ((madlib-ci-tag-filter))
     uri: ((madlib-ci-git-remote))
@@ -721,7 +683,6 @@ resources:
 - name: madlib_gppkg_rocky8
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -730,7 +691,6 @@ resources:
 - name: cmake_tar
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
@@ -740,7 +700,6 @@ resources:
 - name: pyxb
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
@@ -750,7 +709,6 @@ resources:
 - name: eigen
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
@@ -760,7 +718,6 @@ resources:
 - name: boost
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
@@ -773,7 +730,6 @@ resources:
 - name: postgres_for_fdw
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
@@ -1193,7 +1149,7 @@ jobs:
       - get: gpdb6-rocky8-test
         <<: *get_default_params
   - task: ic_gpdb
-    tags: [icw-worker]
+    tags: [extra-large]
     file: gpdb_src/concourse/tasks/ic_gpdb_binary_swap.yml
     image: gpdb6-rocky8-test
     timeout: 24h
@@ -1226,7 +1182,7 @@ jobs:
       - get: gpdb6-rocky8-test
         <<: *get_default_params
   - task: ic_gpdb
-    tags: [icw-worker]
+    tags: [extra-large]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
     image: gpdb6-rocky8-test
     timeout: 24h
@@ -1253,7 +1209,7 @@ jobs:
       - get: gpdb6-rocky8-test
         <<: *get_default_params
   - task: ic_gpdb
-    tags: [icw-worker]
+    tags: [extra-large]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
     image: gpdb6-rocky8-test
     timeout: 24h
@@ -1280,7 +1236,7 @@ jobs:
       - get: gpdb6-rocky8-test
         <<: *get_default_params
   - task: ic_gpdb
-    tags: [icw-worker]
+    tags: [extra-large]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
     image: gpdb6-rocky8-test
     timeout: 24h
@@ -1307,7 +1263,7 @@ jobs:
       - get: gpdb6-rocky8-test
         <<: *get_default_params
   - task: ic_gpdb
-    tags: [icw-worker]
+    tags: [extra-large]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
     image: gpdb6-rocky8-test
     timeout: 24h
@@ -1333,7 +1289,7 @@ jobs:
       - get: gpdb6-rocky8-test
         <<: *get_default_params
   - task: ic_gpdb
-    tags: [icw-worker]
+    tags: [extra-large]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
     image: gpdb6-rocky8-test
     timeout: 24h
@@ -1369,7 +1325,7 @@ jobs:
       - get: gpdb6-rocky8-test
         <<: *get_default_params
   - task: ic_gpdb
-    tags: [icw-worker]
+    tags: [extra-large]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
     image: gpdb6-rocky8-test
     timeout: 24h
