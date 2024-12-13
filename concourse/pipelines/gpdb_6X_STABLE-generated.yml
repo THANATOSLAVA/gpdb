@@ -2290,7 +2290,9 @@ jobs:
     - in_parallel:
       - do:
         - put: terraform_1
-          inputs: detect
+          inputs:
+            - ssh-extra-key
+            - ccp_src
           timeout: 24h
           params:
             <<: *ccp_default_params
@@ -2312,7 +2314,9 @@ jobs:
             cluster_env_files: cluster_1
       - do:
         - put: terraform_2
-          inputs: detect
+          inputs:
+            - ssh-extra-key
+            - ccp_src
           timeout: 24h
           params:
             <<: *ccp_default_params
