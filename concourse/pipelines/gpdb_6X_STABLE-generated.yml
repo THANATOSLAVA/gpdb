@@ -34,6 +34,7 @@
 anchors:
 - &default_platform
   PLATFORM: rocky8-gpdb6
+  GPDB_VERSION: 6
 
 - &get_default_params
   attempts: 5

@@ -72,6 +72,7 @@
 anchors:
 - &default_platform
   PLATFORM: [[ os_type ]]-gpdb6
+  GPDB_VERSION: 6
 
 - &get_default_params
   tags: [broadcom-internal]
