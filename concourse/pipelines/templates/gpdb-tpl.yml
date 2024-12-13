@@ -808,7 +808,7 @@ resources:
     {% if os_type == default_os_type %}
     path_pattern: 'server-build-(?P<version>.*)-rhel8_x86_64((rc-build-type-regex))\.tar\.gz'
     {% else %}
-    path_pattern: 'server-build-(?P<version>.*)-[[ os_type ]]_x86_64((rc-build-type-regex))\.tar\.gz'
+    path_pattern: 'server-build-(?P<version>.*)-[[ dist ]]_x86_64((rc-build-type-regex))\.tar\.gz'
     {% endif %}
 {% endif %}
 
@@ -819,7 +819,7 @@ resources:
   tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
-    repository: ((jf-artifactory-repo))
+    repository: ((jf-artifactory-virtual-repo))
     path: ((jf-artifactory-repo-server-path))
     path_pattern: server-rc-(?P<version>.*)-rhel7_x86_64((rc-build-type-gcs))\.tar\.gz
 
