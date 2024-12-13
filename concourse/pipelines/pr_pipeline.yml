@@ -114,6 +114,7 @@ jobs:
 
     - in_parallel:
       - task: icw_planner_rocky8
+        tags: [extra-large]
         file: gpdb_pr/concourse/tasks/ic_gpdb.yml
         image: gpdb6-rocky8-test
         input_mapping:
@@ -126,6 +127,7 @@ jobs:
         timeout: 3h
 
       - task: icw_gporca_rocky8
+        tags: [extra-large]
         file: gpdb_pr/concourse/tasks/ic_gpdb.yml
         image: gpdb6-rocky8-test
         input_mapping:
@@ -191,6 +193,7 @@ jobs:
 
     - in_parallel:
       - task: icw_planner_rocky8
+        tags: [extra-large]
         file: gpdb_pr/concourse/tasks/ic_gpdb.yml
         image: gpdb6-rocky8-test
         input_mapping:
@@ -203,6 +206,7 @@ jobs:
         timeout: 3h
 
       - task: icw_gporca_rocky8
+        tags: [extra-large]
         file: gpdb_pr/concourse/tasks/ic_gpdb.yml
         image: gpdb6-rocky8-test
         input_mapping:
