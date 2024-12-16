@@ -85,7 +85,7 @@ class WorkerPool(object):
         self.work_queue.task_done()
 
     def addCommand(self, cmd):
-        self.logger.debug("Adding cmd to work_queue: %s" % cmd.cmdStr)
+        self.logger.debug("Adding command to work_queue: name = %s, cmdStr = %s" % (cmd.name, cmd.cmdStr))
         self.work_queue.put(cmd)
         self._assigned += 1
 
@@ -236,6 +236,7 @@ class OperationWorkerPool(WorkerPool):
 
     def _spoof_operation(self, operation):
         operation.cmdStr = str(operation)
+        operation.name = 'Operation'
 
 
 class Worker(Thread):
