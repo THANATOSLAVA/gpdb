@@ -1441,7 +1441,7 @@ class gpexpand:
         newSegments = self.gparray.getExpansionSegDbList()
 
         """ Get a list of databases. """
-        databases = catalog.getDatabaseList(self.conn)
+        databases = catalog.getDatabasesForExpansion(self.conn)
         self.conn.commit()
 
         """
@@ -1482,8 +1482,6 @@ class gpexpand:
             if seg.isSegmentMirror() == True:
                 continue
             for database in databases:
-                if database[0] == 'template0':
-                    continue
                 dburl = dbconn.DbURL(hostname=seg.getSegmentHostName()
                                      , port=seg.getSegmentPort()
                                      , dbname=database[0]
@@ -1625,17 +1623,28 @@ class gpexpand:
 
         dbconn.execSQL(self.conn, statusSQL)
 
-        db_list = catalog.getDatabaseList(self.conn)
-
+        db_list = catalog.getDatabasesForExpansion(self.conn)
         for db in db_list:
             dbname = db[0]
-            if dbname == 'template0':
-                continue
-            self.logger.info('Populating gpexpand.status_detail with data from database %s' % (
-                dbname.decode('utf-8')))
-            self._populate_regular_tables(dbname)
-            self._populate_partitioned_tables(dbname)
+            dboid = db[1]
+            cmd_name = 'PopulateTablesCommand for %s' % dbname
+            cmd = PopulateTablesCommand(cmd_name,
+                                        self.dburl,
+                                        dbname,
+                                        dboid,
+                                        self.options.simple_progress)
+            self.pool.addCommand(cmd)
+
+            cmd_name = 'PrepareAndPopulatePartitionedTablesCommand for %s' % dbname
+            cmd = PrepareAndPopulatePartitionedTablesCommand(cmd_name,
+                                                             self.dburl,
+                                                             dbname,
+                                                             dboid,
+                                                             self.options.simple_progress)
+            self.pool.addCommand(cmd)
             inject_fault('gpexpand MPP-14620 fault injection')
+        self.pool.join()
+        self.pool.check_results()
 
         self.logger.info('Indexing gpexpand.status_detail')
         dbconn.execSQL(self.conn, 'CREATE INDEX ON gpexpand.status_detail(table_oid)')
@@ -1652,202 +1661,6 @@ class gpexpand:
         # At this point, no rollback is possible and the system
         # including new segments has been started once before so finalize
         self.finalize_prepare()
-
-    def generate_sql_to_populate_table_size(self, sql):
-        # This function generate a SQL that can compute table size
-        # taking the advantage of MPP. Previous code put pg_relation_size
-        # in target list of a query involving only catalog, thus each
-        # tuple will lead to a dispatch to compute pg_relation_size
-        # thus bad performance. Now we let pg_relation_size compute
-        # at each segment and then group by the table oid and sum
-        # together to get each table's size. pg_relation_size is
-        # volatile function, so the following CTE sql's subquery
-        # x will never be pulled up which means the pg_relation_size
-        # will always be evaluated before later motion to gurantee
-        # correctness no matter single stage or multi stage agg.
-        #
-        # Also note, we filter out those relations with relkind is
-        # RELKIND_FOREIGN_TABLE, because we only expand those
-        # are external writable, and even for external writable ones
-        # we simple modify the numsegments and do not move data.
-        # Refer to C code: ATExecExpandTable and ATExecExpandPartitionTablePrepare.
-        cte_sql = """with table_size_cte(table_oid, size) as
-        (
-           select table_oid, sum(size)
-           from (
-             select oid as table_oid,
-                    pg_relation_size(oid) as size
-             from gp_dist_random('pg_class')
-             where oid >= %d and relstorage <> '%s'
-           ) x(table_oid, size)
-           group by table_oid
-        )
-        """ % (FIRST_NORMAL_OID, RELSTORAGE_EXTERNAL)
-
-        final_sql = """{cte_sql}
-        select
-          s1.table_oid,
-          s1.dbname,
-          s1.fq_name,
-          s1.root_partition_oid,
-          s1.rank,
-          s1.external_writable,
-          s1.undone_status,
-          s1.expansion_started,
-          s1.expansion_finished,
-          coalesce(table_size_cte.size, 0) as source_bytes,
-          s1.rel_storage as rel_storage
-        from ({orig_sql})s1 left join table_size_cte
-        on s1.table_oid = table_size_cte.table_oid
-        """
-        return final_sql.format(cte_sql=cte_sql,
-                                orig_sql=sql)
-
-    def _populate_regular_tables(self, dbname):
-        """ we don't do 3.2+ style partitioned tables here, but we do
-            all other table types.
-        """
-        sql = """SELECT
-                   c.oid as table_oid,
-                   current_database() dbname,
-                   quote_ident(n.nspname) || '.' || quote_ident(c.relname) as fq_name,
-                   NULL as root_partition_oid,
-                   2 as rank,
-                   pe.writable is not null as external_writable,
-                   '%s' as undone_status,
-                   NULL as expansion_started,
-                   NULL as expansion_finished,
-                   0 as source_bytes,
-                   c.relstorage as rel_storage
-                FROM
-                     pg_class c
-                JOIN pg_namespace n ON (c.relnamespace=n.oid)
-                JOIN pg_catalog.gp_distribution_policy p on (c.oid = p.localoid)
-           LEFT JOIN pg_partition pp on (c.oid=pp.parrelid)
-           LEFT JOIN pg_partition_rule pr on (c.oid=pr.parchildrelid)
-           LEFT JOIN pg_exttable pe on (c.oid=pe.reloid and pe.writable)
-                WHERE
-                   pp.parrelid is NULL
-               AND pr.parchildrelid is NULL
-               AND n.nspname != 'gpexpand'
-               AND n.nspname != 'pg_bitmapindex'
-               AND c.relpersistence != 't'
-                  """ % undone_status
-
-        if not self.options.simple_progress:
-            sql = self.generate_sql_to_populate_table_size(sql)
-        self.logger.debug(sql)
-        table_conn = self.connect_database(dbname)
-
-        try:
-            data_file = os.path.abspath('./status_detail.dat')
-            self.logger.debug('status_detail data file: %s' % data_file)
-            copySQL = """COPY (%s) TO '%s'""" % (sql, data_file)
-
-            self.logger.debug(copySQL)
-            dbconn.execSQL(table_conn, copySQL)
-            table_conn.commit()
-            table_conn.close()
-        except Exception, e:
-            raise ExpansionError(e)
-
-        try:
-            copySQL = """COPY gpexpand.status_detail FROM '%s'""" % (data_file)
-
-            self.logger.debug(copySQL)
-            dbconn.execSQL(self.conn, copySQL)
-        except Exception, e:
-            raise ExpansionError(e)
-        finally:
-            os.unlink(data_file)
-
-    def _populate_partitioned_tables(self, dbname):
-        """
-        The policy of leaves can be different of the policy of root, But it must
-        follow below rules:
-        If a partitioned table is Hash distributed, then all its leaf partitions
-        must also be Hash partitioned on the same distribution key, with the
-        same 'numsegments', or randomly distributed with the same 'numsegments'.
-        If a partitioned table is Randomly distributed, then all the leaves must
-        be randomly distributed as well.
-
-        population of status_detail for partitioned tables, leaf partition can
-        has different policy with root partition, we need to expand leaf
-        partitions separately in parallel.
-
-        Step1:
-           BEGIN;
-           Lock all root/interior/leaf partitions
-           Change all numsegments of root/interior/leaf partitions to size of cluster;
-           Change all leaf partition to random distributed;
-           COMMIT;
-        Step2:
-           Change all leaf partition's policy back to parent's policy with set distributed
-           with(REORGANIZE=true)
-        """
-        table_conn = self.connect_database(dbname)
-
-        cursor = dbconn.execSQL(table_conn, """
-            SELECT DISTINCT parrelid::regclass AS relname FROM pg_partition;
-        """)
-        for row in cursor:
-            prepare_cmd = """
-                ALTER TABLE %s EXPAND PARTITION PREPARE;
-            """ % (row[0])
-            self.logger.debug(prepare_cmd)
-            dbconn.execSQL(table_conn, prepare_cmd)
-            table_conn.commit()
-
-        # We need populate all leaf table to gpexpand.status_detail
-        get_status_detail_cmd = """
-             SELECT
-                c.oid as table_oid,
-                current_database() as dbname,
-                quote_ident(n.nspname) || '.' || quote_ident(c.relname) as fq_name,
-                d.oid as root_partition_oid,
-                2 as rank,
-                pe.writable is not null as external_writable,
-                '%s' as undone_status,
-                NULL as expansion_started,
-                NULL as expansion_finished,
-                0 as source_bytes,
-                c.relstorage as rel_storage
-            FROM
-                pg_class c
-                JOIN pg_inherits a on (a.inhrelid = c.oid)
-                JOIN pg_partitions pa on (c.oid = (quote_ident(pa.partitionschemaname) || '.' || quote_ident(pa.partitiontablename))::regclass::oid)
-                JOIN pg_class d on (a.inhparent = d.oid)
-                JOIN pg_namespace n on (c.relnamespace = n.oid)
-                LEFT JOIN pg_exttable pe on (c.oid=pe.reloid and pe.writable)
-            where
-                c.relhassubclass = false
-        """ % undone_status
-
-        if not self.options.simple_progress:
-            get_status_detail_cmd = self.generate_sql_to_populate_table_size(get_status_detail_cmd)
-        self.logger.debug(get_status_detail_cmd)
-
-        try:
-            data_file = os.path.abspath('./status_detail.dat')
-            self.logger.debug('status_detail data file: %s' % data_file)
-            copySQL = """COPY (%s) TO '%s'""" % (get_status_detail_cmd, data_file)
-
-            self.logger.debug(copySQL)
-            dbconn.execSQL(table_conn, copySQL)
-            table_conn.commit()
-            table_conn.close()
-        except Exception, e:
-            raise ExpansionError(e)
-
-        try:
-            copySQL = """COPY gpexpand.status_detail FROM '%s'""" % (data_file)
-
-            self.logger.debug(copySQL)
-            dbconn.execSQL(self.conn, copySQL)
-        except Exception, e:
-            raise ExpansionError(e)
-        finally:
-            os.unlink(data_file)
 
     def perform_expansion(self):
         """Performs the actual table re-organizations"""
@@ -2007,12 +1820,6 @@ class gpexpand:
             self.conn.commit()
 
         self.drop_schema()
-
-    def connect_database(self, dbname):
-        test_url = copy.deepcopy(self.dburl)
-        test_url.pgdb = dbname
-        c = dbconn.connect(test_url, encoding='UTF8')
-        return c
 
     def sync_packages(self):
         """
@@ -2326,6 +2133,245 @@ class ExecuteSQLStatementsCommand(SQLCommand):
     def validate(self, expected_rc=0):
         raise ExecutionError("TODO:  must implement", None)
 
+
+# -------------------------------------------------------------------------
+class PopulateTablesCommand(Command):
+    """
+    Command to plumb metadata into gpexpand.status_detail from the source db.
+    """
+    def __init__(self, name, dburl, dbname, dboid, simple_progress):
+        self.dbname = dbname
+        self.dboid = dboid
+        self.dburl = copy.deepcopy(dburl)
+        self.dburl.pgdb = dbname
+        self.expand_schema_dburl = copy.deepcopy(dburl)
+        self.src_db_conn = None
+        self.expand_schema_conn = None
+        self.simple_progress = simple_progress
+        self.data_file = None
+        self.results = None
+
+        Command.__init__(self, name, None)
+
+    def run(self, validateAfter=False):
+        try:
+            self.connect_src_db()
+            self.connect_expand_schema_db()
+            logger.info('Populating gpexpand.status_detail with regular tables from database %s' % (
+                self.dbname))
+            self.extract_and_copy()
+            self.set_success()
+        except Exception as e:
+            self.set_error(e)
+        finally:
+            self.src_db_conn.close()
+            self.expand_schema_conn.close()
+            self.clean_temp_dat_file()
+
+    def connect_src_db(self):
+        self.src_db_conn = dbconn.connect(self.dburl, encoding='UTF8',
+                                          allowSystemTableMods=True)
+
+    def connect_expand_schema_db(self):
+        self.expand_schema_conn = dbconn.connect(self.expand_schema_dburl, encoding='UTF8')
+
+    def extract_and_copy(self):
+        """"
+        Copy the table information to a temporary dat file, and then into
+        gpexpand.status_detail.
+        """
+        extract_tables_sql = self.get_status_detail_query()
+        if not self.simple_progress:
+            extract_tables_sql = self.augment_status_detail_query_with_sizes(extract_tables_sql)
+        self.set_temp_dat_file()
+        copy_to_sql = """COPY (%s) TO '%s'""" % (extract_tables_sql, self.data_file)
+        self.logger.debug(copy_to_sql)
+        dbconn.execSQL(self.src_db_conn, copy_to_sql)
+
+        copy_from_sql = """COPY gpexpand.status_detail FROM '%s'""" % self.data_file
+        self.logger.debug(copy_from_sql)
+        dbconn.execSQL(self.expand_schema_conn, copy_from_sql)
+        self.expand_schema_conn.commit()
+
+    def get_status_detail_query(self):
+        """ we don't do 3.2+ style partitioned tables here, but we do
+            all other table types.
+        """
+        return """SELECT
+                   c.oid as table_oid,
+                   current_database() dbname,
+                   quote_ident(n.nspname) || '.' || quote_ident(c.relname) as fq_name,
+                   NULL as root_partition_oid,
+                   2 as rank,
+                   pe.writable is not null as external_writable,
+                   '%s' as undone_status,
+                   NULL as expansion_started,
+                   NULL as expansion_finished,
+                   0 as source_bytes,
+                   c.relstorage as rel_storage
+                FROM
+                     pg_class c
+                JOIN pg_namespace n ON (c.relnamespace=n.oid)
+                JOIN pg_catalog.gp_distribution_policy p on (c.oid = p.localoid)
+           LEFT JOIN pg_partition pp on (c.oid=pp.parrelid)
+           LEFT JOIN pg_partition_rule pr on (c.oid=pr.parchildrelid)
+           LEFT JOIN pg_exttable pe on (c.oid=pe.reloid and pe.writable)
+                WHERE
+                   pp.parrelid is NULL
+               AND pr.parchildrelid is NULL
+               AND n.nspname != 'gpexpand'
+               AND n.nspname != 'pg_bitmapindex'
+               AND c.relpersistence != 't'
+                  """ % undone_status
+
+    @staticmethod
+    def augment_status_detail_query_with_sizes(sql):
+        # This function generate a SQL that can compute table size
+        # taking the advantage of MPP. Previous code put pg_relation_size
+        # in target list of a query involving only catalog, thus each
+        # tuple will lead to a dispatch to compute pg_relation_size
+        # thus bad performance. Now we let pg_relation_size compute
+        # at each segment and then group by the table oid and sum
+        # together to get each table's size. pg_relation_size is
+        # volatile function, so the following CTE sql's subquery
+        # x will never be pulled up which means the pg_relation_size
+        # will always be evaluated before later motion to gurantee
+        # correctness no matter single stage or multi stage agg.
+        #
+        # Also note, we filter out those relations with relkind is
+        # RELKIND_FOREIGN_TABLE, because we only expand those
+        # are external writable, and even for external writable ones
+        # we simple modify the numsegments and do not move data.
+        # Refer to C code: ATExecExpandTable and ATExecExpandPartitionTablePrepare.
+        cte_sql = """with table_size_cte(table_oid, size) as
+        (
+           select table_oid, sum(size)
+           from (
+             select oid as table_oid,
+                    pg_relation_size(oid) as size
+             from gp_dist_random('pg_class')
+             where oid >= %d and relstorage <> '%s'
+           ) x(table_oid, size)
+           group by table_oid
+        )
+        """ % (FIRST_NORMAL_OID, RELSTORAGE_EXTERNAL)
+
+        final_sql = """{cte_sql}
+        select
+          s1.table_oid,
+          s1.dbname,
+          s1.fq_name,
+          s1.root_partition_oid,
+          s1.rank,
+          s1.external_writable,
+          s1.undone_status,
+          s1.expansion_started,
+          s1.expansion_finished,
+          coalesce(table_size_cte.size, 0) as source_bytes,
+          s1.rel_storage as rel_storage
+        from ({orig_sql})s1 left join table_size_cte
+        on s1.table_oid = table_size_cte.table_oid
+        """
+        return final_sql.format(cte_sql=cte_sql,
+                                orig_sql=sql)
+
+    def set_temp_dat_file(self):
+        self.data_file = os.path.abspath('./status_detail_%s.dat' % self.dboid)
+
+    def clean_temp_dat_file(self):
+        try:
+            os.unlink(self.data_file)
+        except Exception as e:
+            self.logger.warning('Could not clean up temporary COPY dat file: %s' % self.data_file)
+
+# -------------------------------------------------------------------------
+
+class PrepareAndPopulatePartitionedTablesCommand(PopulateTablesCommand):
+    """
+    Command to prepare partition hierarchies with
+    ALTER TABLE EXPAND PARTITION PREPARE and then plumb metadata into
+    gpexpand.status_detail from the source db.
+
+    Notes about expanding partitioned tables:
+    The policy of leaves can be different of the policy of root, But it must
+    follow below rules:
+    If a partitioned table is Hash distributed, then all its leaf partitions
+    must also be Hash partitioned on the same distribution key, with the
+    same 'numsegments', or randomly distributed with the same 'numsegments'.
+    If a partitioned table is Randomly distributed, then all the leaves must
+    be randomly distributed as well.
+
+    population of status_detail for partitioned tables, leaf partition can
+    has different policy with root partition, we need to expand leaf
+    partitions separately in parallel.
+
+    Step1:
+       BEGIN;
+       Lock all root/interior/leaf partitions
+       Change all numsegments of root/interior/leaf partitions to size of cluster;
+       Change all leaf partition to random distributed;
+       COMMIT;
+    Step2:
+       Change all leaf partition's policy back to parent's policy with set distributed
+       with(REORGANIZE=true)
+    """
+
+    def run(self, validateAfter=False):
+        try:
+            self.connect_src_db()
+            self.connect_expand_schema_db()
+            logger.info('Preparing partition hierachies for expansion')
+            self.prepare_partition_hierarchies()
+            logger.info('Populating gpexpand.status_detail with partitioned tables from database %s' % (
+                self.dbname))
+            self.extract_and_copy()
+            self.set_success()
+        except Exception as e:
+            self.set_error(e)
+        finally:
+            self.src_db_conn.close()
+            self.expand_schema_conn.close()
+            self.clean_temp_dat_file()
+
+    def prepare_partition_hierarchies(self):
+        cursor = dbconn.execSQL(self.src_db_conn, """
+            SELECT DISTINCT parrelid::regclass AS relname FROM pg_partition;
+        """)
+        for row in cursor:
+            prepare_cmd = """
+                    ALTER TABLE %s EXPAND PARTITION PREPARE;
+                """ % (row[0])
+            self.logger.debug(prepare_cmd)
+            dbconn.execSQL(self.src_db_conn, prepare_cmd)
+            self.src_db_conn.commit()
+
+    def get_status_detail_query(self):
+        return """
+             SELECT
+                c.oid as table_oid,
+                current_database() as dbname,
+                quote_ident(n.nspname) || '.' || quote_ident(c.relname) as fq_name,
+                d.oid as root_partition_oid,
+                2 as rank,
+                pe.writable is not null as external_writable,
+                '%s' as undone_status,
+                NULL as expansion_started,
+                NULL as expansion_finished,
+                0 as source_bytes,
+                c.relstorage as rel_storage
+            FROM
+                pg_class c
+                JOIN pg_inherits a on (a.inhrelid = c.oid)
+                JOIN pg_partitions pa on (c.oid = (quote_ident(pa.partitionschemaname) || '.' || quote_ident(pa.partitiontablename))::regclass::oid)
+                JOIN pg_class d on (a.inhparent = d.oid)
+                JOIN pg_namespace n on (c.relnamespace = n.oid)
+                LEFT JOIN pg_exttable pe on (c.oid=pe.reloid and pe.writable)
+            where
+                c.relhassubclass = false
+        """ % undone_status
+
+    def set_temp_dat_file(self):
+        self.data_file = os.path.abspath('./status_detail_part_%s.dat' % self.dboid)
 
 # -----------------------------------------------
 class ExpandCommand(SQLCommand):

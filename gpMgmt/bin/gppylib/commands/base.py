@@ -570,6 +570,18 @@ class Command(object):
     def set_results(self, results):
         self.results = results
 
+    def set_success(self):
+        """Convenience routine to signal success"""
+        self.results = CommandResult(rc=0, stdout=b"",
+                                     stderr=b"",
+                                     completed=True, halt=False)
+
+    def set_error(self, e):
+        """Convenience routine to signal error"""
+        self.results = CommandResult(rc=1, stdout=b"",
+                                     stderr=str(e).encode(),
+                                     completed=False, halt=True)
+
     def get_results(self):
         return self.results
 
