@@ -193,7 +193,7 @@ def impl(context, dbname, cname):
     context.named_conns[cname] = dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False)
 
 @given('the user create a writable external table with name "{tabname}" in database "{dbname}"')
-def impl(conetxt, tabname, dbname):
+def impl(context, tabname, dbname):
     with dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False) as conn:
         sql = ("create writable external table {tabname}(a int) location "
                "('gpfdist://host.invalid:8000/file') format 'text'").format(tabname=tabname)
@@ -201,7 +201,7 @@ def impl(conetxt, tabname, dbname):
         conn.commit()
 
 @given('the user create an external table with name "{tabname}" in partition table t in database "{dbname}"')
-def impl(conetxt, tabname, dbname):
+def impl(context, tabname, dbname):
     with dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False) as conn:
         sql = ("create external table {tabname}(i int, j int) location "
                "('gpfdist://host.invalid:8000/file') format 'text'").format(tabname=tabname)
@@ -213,7 +213,7 @@ def impl(conetxt, tabname, dbname):
         conn.commit()
 
 @given('the user create a partition table with name "{tabname}" in database "{dbname}"')
-def impl(conetxt, tabname, dbname):
+def impl(context, tabname, dbname):
     with dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False) as conn:
         sql = "create table {tabname}(i int) distributed by (i) partition by range(i) (start(0) end(10001) every(1000))".format(tabname=tabname)
         dbconn.execSQL(conn, sql)

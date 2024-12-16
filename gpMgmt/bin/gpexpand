@@ -2235,7 +2235,7 @@ class PopulateTablesCommand(Command):
         # together to get each table's size. pg_relation_size is
         # volatile function, so the following CTE sql's subquery
         # x will never be pulled up which means the pg_relation_size
-        # will always be evaluated before later motion to gurantee
+        # will always be evaluated before later motion to guarantee
         # correctness no matter single stage or multi stage agg.
         #
         # Also note, we filter out those relations with relkind is
