@@ -340,51 +340,6 @@ Feature: expand the cluster by adding more segments
         Then gpexpand should return a return code of 0
         And gpexpand should print "Recommended that run gpconfig to set gp_interconnect_proxy_addresses" to stdout
 
-    @gpexpand_verify_redistribution
-    @demo_cluster
-    Scenario: Verify data is correctly redistributed after expansion
-        Given the database is not running
-        # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
-        And the user runs command "rm -rf ~/gpAdminLogs/gpinitsystem*"
-        And a working directory of the test as '/home/gpadmin/gpexpand'
-        And a temporary directory under "/home/gpadmin/gpexpand/expandedData" to expand into
-        And the cluster is generated with "1" primaries only
-        And database "gptest" exists
-        And the user connects to "gptest" with named connection "default"
-        And the user executes "CREATE TEMP TABLE temp_t1 (c1 int) DISTRIBUTED BY (c1)" with named connection "default"
-        And the user runs psql with "-c 'CREATE TABLE public.redistribute (i int) DISTRIBUTED BY (i)'" against database "gptest"
-        And the user runs psql with "-c 'INSERT INTO public.redistribute SELECT generate_series(1, 10000)'" against database "gptest"
-        And distribution information from table "public.redistribute" with data in "gptest" is saved
-        And there are no gpexpand_inputfiles
-        And the cluster is setup for an expansion on hosts "localhost"
-        When the user runs gpexpand interview to add 3 new segment and 0 new host "ignored.host"
-        Then the number of segments have been saved
-        When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent"
-        Then verify that the cluster has 3 new segments
-        And the user drops the named connection "default"
-        When the user runs gpexpand to redistribute
-        Then distribution information from table "public.redistribute" with data in "gptest" is verified against saved data
-
-    @gpexpand_verify_writable_external_redistribution
-    @demo_cluster
-    Scenario: Verify policy of writable external table is correctly updated after redistribution
-        Given the database is not running
-        # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
-        And the user runs command "rm -rf ~/gpAdminLogs/gpinitsystem*"
-        And a working directory of the test as '/home/gpadmin/gpexpand'
-        And a temporary directory under "/home/gpadmin/gpexpand/expandedData" to expand into
-        And the cluster is generated with "1" primaries only
-        And database "gptest" exists
-        And the user create a writable external table with name "ext_test"
-        And there are no gpexpand_inputfiles
-        And the cluster is setup for an expansion on hosts "localhost"
-        When the user runs gpexpand interview to add 3 new segment and 0 new host "ignored.host"
-        Then the number of segments have been saved
-        When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent"
-        Then verify that the cluster has 3 new segments
-        When the user runs gpexpand to redistribute
-        Then the numsegments of table "ext_test" is 4
-
     @icw_db_concourse
     Scenario: Use a dump of the ICW database for expansion
         Given the database is not running
@@ -615,90 +570,6 @@ Feature: expand the cluster by adding more segments
         When the user runs gpexpand with a static inputfile for a single-node cluster with mirrors without ret code check
         Then gpexpand should return a return code of 0
 
-    @gpexpand_verify_partition_external_table
-    @demo_cluster
-    Scenario: Gpexpand should succeed when partition table contain an external table as child partition
-        Given the database is not running
-        And a working directory of the test as '/home/gpadmin/gpexpand'
-        And a temporary directory under "/home/gpadmin/gpexpand/expandedData" to expand into
-        And the cluster is generated with "1" primaries only
-		And database "gptest" exists
-		And the user create an external table with name "ext_test" in partition table t
-        And there are no gpexpand_inputfiles
-        And the cluster is setup for an expansion on hosts "localhost"
-        When the user runs gpexpand interview to add 3 new segment and 0 new host "ignored.host"
-        Then the number of segments have been saved
-        When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent"
-        Then verify that the cluster has 3 new segments
-        When the user runs gpexpand to redistribute
-        Then the numsegments of table "ext_test" is 4
-
-    @gpexpand_verify_matview
-    @demo_cluster
-    Scenario: Gpexpand should succeed when expand materialized view
-        Given the database is not running
-        And a working directory of the test as '/home/gpadmin/gpexpand'
-        And a temporary directory under "/home/gpadmin/gpexpand/expandedData" to expand into
-        And the cluster is generated with "1" primaries only
-        And database "gptest" exists
-        And the user runs psql with "-c 'CREATE TABLE public.test_matview_base AS SELECT i FROM generate_series(1,10000) i DISTRIBUTED BY (i)'" against database "gptest"
-        And the user runs psql with "-c 'CREATE MATERIALIZED VIEW public.test_matview as select * from public.test_matview_base DISTRIBUTED BY (i)'" against database "gptest"
-        And there are no gpexpand_inputfiles
-        And the cluster is setup for an expansion on hosts "localhost"
-        When the user runs gpexpand interview to add 3 new segment and 0 new host "ignored.host"
-        Then the number of segments have been saved
-        When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent"
-        Then verify that the cluster has 3 new segments
-        When the user runs gpexpand to redistribute
-        Then the numsegments of table "public.test_matview" is 4
-        And distribution information from table "public.test_matview" and "public.test_matview_base" in "gptest" are the same
-
-    @gpexpand_verify_partition_table
-    @demo_cluster
-    Scenario: Verify should succeed when expand partition table
-        Given the database is not running
-        And a working directory of the test as '/home/gpadmin/gpexpand'
-        And a temporary directory under "/home/gpadmin/gpexpand/expandedData" to expand into
-        And the cluster is generated with "1" primaries only
-        And database "gptest" exists
-        And the user create a partition table with name "partition_test"
-        And distribution information from table "partition_test" with data in "gptest" is saved
-        And there are no gpexpand_inputfiles
-        And the cluster is setup for an expansion on hosts "localhost"
-        When the user runs gpexpand interview to add 3 new segment and 0 new host "ignored.host"
-        Then the number of segments have been saved
-        When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent"
-        Then verify that the cluster has 3 new segments
-        When the user runs gpexpand to redistribute
-        Then the numsegments of table "partition_test" is 4
-        Then distribution information from table "partition_test" with data in "gptest" is verified against saved data
-
-    @gpexpand_verify_partition_table
-    @demo_cluster
-    Scenario: Verify should succeed when expand partition table with heterogeneous schemas and --detailed-progress
-        Given the database is not running
-        And a working directory of the test as '/home/gpadmin/gpexpand'
-        And a temporary directory under "/home/gpadmin/gpexpand/expandedData" to expand into
-        And the cluster is generated with "1" primaries only
-        And database "gptest" exists
-        And the user create a multi-level partition table with name "hetero_schema_part"
-        And the user relocates table with name "hetero_schema_part" to schema "part_schema_root"
-        And the user relocates table with name "hetero_schema_part_1_prt_1" to schema "part_schema_level1"
-        And the user relocates table with name "hetero_schema_part_1_prt_1_2_prt_1_3_prt_usa" to schema "part_schema_level3"
-        And there are no gpexpand_inputfiles
-        And the cluster is setup for an expansion on hosts "localhost"
-        When the user runs gpexpand interview to add 3 new segment and 0 new host "ignored.host"
-        Then the number of segments have been saved
-        When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent --detailed-progress"
-        Then verify that the cluster has 3 new segments
-        When the user runs gpexpand to redistribute
-        Then the tables have finished expanding
-        Then the numsegments of table "part_schema_root.hetero_schema_part" is 4
-        Then the numsegments of table "part_schema_level1.hetero_schema_part_1_prt_1" is 4
-        Then the numsegments of table "public.hetero_schema_part_1_prt_1_2_prt_2" is 4
-        Then the numsegments of table "part_schema_level3.hetero_schema_part_1_prt_1_2_prt_1_3_prt_usa" is 4
-        Then the numsegments of table "public.hetero_schema_part_1_prt_1_2_prt_1_3_prt_apj" is 4
-
     @gpexpand_segment
     @concourse_cluster
     Scenario: cluster expansion fails when there are no master pg_hba entries in segment with content 0
@@ -843,6 +714,98 @@ Feature: expand the cluster by adding more segments
         When the user runs gpexpand to redistribute without ret code check
         Then gpexpand should print "[ERROR]:-Table gptest.public.test_broken failed to expand: error 'ERROR:  relation not found" escaped to stdout
         And verify that table "public.test_broken" should be marked as "FAILED"
+
+    @gpexpand_verify_redistribution
+    @demo_cluster
+    Scenario: Verify data is correctly redistributed after expansion for different objects
+        ########################################################################
+        # Setup
+        ########################################################################
+        Given the database is not running
+        And a working directory of the test as '/home/gpadmin/gpexpand'
+        And a temporary directory under "/home/gpadmin/gpexpand/expandedData" to expand into
+        And the cluster is generated with "1" primaries only
+
+        # Regular table
+        And database "gptest0" exists
+        And the user runs psql with "-c 'CREATE TABLE public.redistribute (i int) DISTRIBUTED BY (i)'" against database "gptest0"
+        And the user runs psql with "-c 'INSERT INTO public.redistribute SELECT generate_series(1, 10000)'" against database "gptest0"
+        And distribution information from table "public.redistribute" with data in "gptest0" is saved
+
+        # Temp table
+        And database "gptest1" exists
+        And the user connects to "gptest1" with named connection "default1"
+        And the user executes "CREATE TEMP TABLE temp_t1 (c1 int) DISTRIBUTED BY (c1)" with named connection "default1"
+
+        # Writable external table
+        And database "gptest2" exists
+        And the user create a writable external table with name "ext_test" in database "gptest2"
+
+        # External table as a child partition
+        And database "gptest3" exists
+        And the user create an external table with name "ext_test_part" in partition table t in database "gptest3"
+        And distribution information from table "public.ext_test_part" with data in "gptest3" is saved
+
+        # Materialized view
+        And database "gptest4" exists
+        And the user runs psql with "-c 'CREATE TABLE public.test_matview_base AS SELECT i FROM generate_series(1,10000) i DISTRIBUTED BY (i)'" against database "gptest4"
+        And the user runs psql with "-c 'CREATE MATERIALIZED VIEW public.test_matview as select * from public.test_matview_base DISTRIBUTED BY (i)'" against database "gptest4"
+        And distribution information from table "public.test_matview" with data in "gptest4" is saved
+
+        # Partitioned table
+        And database "gptest5" exists
+        And the user create a partition table with name "partition_test" in database "gptest5"
+        And distribution information from table "partition_test" with data in "gptest5" is saved
+
+        # Partitioned table with heterogeneous schemas
+        And database "gptest6" exists
+        And the user create a multi-level partition table with name "hetero_schema_part" in database "gptest6"
+        And the user relocates table with name "hetero_schema_part" to schema "part_schema_root" in database "gptest6"
+        And the user relocates table with name "hetero_schema_part_1_prt_1" to schema "part_schema_level1" in database "gptest6"
+        And the user relocates table with name "hetero_schema_part_1_prt_1_2_prt_1_3_prt_usa" to schema "part_schema_level3" in database "gptest6"
+
+        ########################################################################
+        # Perform initialization and redistribution
+        ########################################################################
+        And there are no gpexpand_inputfiles
+        And the cluster is setup for an expansion on hosts "localhost"
+        When the user runs gpexpand interview to add 3 new segment and 0 new host "ignored.host"
+        Then the number of segments have been saved
+        When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent"
+        Then verify that the cluster has 3 new segments
+
+        # Extra step for temp table
+        And the user drops the named connection "default1"
+        When the user runs gpexpand to redistribute
+        Then the tables have finished expanding
+        ########################################################################
+        # Verification
+        ########################################################################
+        # Regular table
+        Then distribution information from table "public.redistribute" with data in "gptest0" is verified against saved data
+
+        # Temp table
+        Then table "temp_t1" was not a candidate for expansion
+
+        # Writable external table
+        Then the numsegments of table "ext_test" in database "gptest2" is 4
+
+        # External table as a child partition
+        Then the numsegments of table "ext_test_part" in database "gptest3" is 4
+
+        # Materialized view
+        Then distribution information from table "public.test_matview" with data in "gptest4" is verified against saved data
+        And distribution information from table "public.test_matview" and "public.test_matview_base" in "gptest4" are the same
+
+        # Partitioned table
+        Then distribution information from table "partition_test" with data in "gptest5" is verified against saved data
+
+        # Partitioned table with heterogeneous schemas
+        Then the numsegments of table "part_schema_root.hetero_schema_part" in database "gptest6" is 4
+        Then the numsegments of table "part_schema_level1.hetero_schema_part_1_prt_1" in database "gptest6" is 4
+        Then the numsegments of table "public.hetero_schema_part_1_prt_1_2_prt_2" in database "gptest6" is 4
+        Then the numsegments of table "part_schema_level3.hetero_schema_part_1_prt_1_2_prt_1_3_prt_usa" in database "gptest6" is 4
+        Then the numsegments of table "public.hetero_schema_part_1_prt_1_2_prt_1_3_prt_apj" in database "gptest6" is 4
 
     @gpexpand_no_mirrors
     @gpexpand_segment

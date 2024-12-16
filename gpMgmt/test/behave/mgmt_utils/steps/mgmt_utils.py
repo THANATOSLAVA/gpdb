@@ -192,18 +192,16 @@ def impl(context, dbname, cname):
         del context.named_conns[cname]
     context.named_conns[cname] = dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False)
 
-@given('the user create a writable external table with name "{tabname}"')
-def impl(conetxt, tabname):
-    dbname = 'gptest'
+@given('the user create a writable external table with name "{tabname}" in database "{dbname}"')
+def impl(conetxt, tabname, dbname):
     with dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False) as conn:
         sql = ("create writable external table {tabname}(a int) location "
                "('gpfdist://host.invalid:8000/file') format 'text'").format(tabname=tabname)
         dbconn.execSQL(conn, sql)
         conn.commit()
 
-@given('the user create an external table with name "{tabname}" in partition table t')
-def impl(conetxt, tabname):
-    dbname = 'gptest'
+@given('the user create an external table with name "{tabname}" in partition table t in database "{dbname}"')
+def impl(conetxt, tabname, dbname):
     with dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False) as conn:
         sql = ("create external table {tabname}(i int, j int) location "
                "('gpfdist://host.invalid:8000/file') format 'text'").format(tabname=tabname)
@@ -214,9 +212,8 @@ def impl(conetxt, tabname):
         dbconn.execSQL(conn, sql)
         conn.commit()
 
-@given('the user create a partition table with name "{tabname}"')
-def impl(conetxt, tabname):
-    dbname = 'gptest'
+@given('the user create a partition table with name "{tabname}" in database "{dbname}"')
+def impl(conetxt, tabname, dbname):
     with dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False) as conn:
         sql = "create table {tabname}(i int) distributed by (i) partition by range(i) (start(0) end(10001) every(1000))".format(tabname=tabname)
         dbconn.execSQL(conn, sql)
@@ -224,9 +221,8 @@ def impl(conetxt, tabname):
         dbconn.execSQL(conn, sql)
         conn.commit()
 
-@given('the user create a multi-level partition table with name "{tabname}"')
-def impl(context, tabname):
-    dbname = 'gptest'
+@given('the user create a multi-level partition table with name "{tabname}" in database "{dbname}"')
+def impl(context, tabname, dbname):
     with dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False) as conn:
         sql = """
 CREATE TABLE {tabname} (id int, year int, quarter int, region text)
@@ -246,9 +242,8 @@ CREATE TABLE {tabname} (id int, year int, quarter int, region text)
         dbconn.execSQL(conn, sql)
         conn.commit()
 
-@given('the user relocates table with name "{tabname}" to schema "{schemaname}"')
-def impl(context, tabname, schemaname):
-    dbname = 'gptest'
+@given('the user relocates table with name "{tabname}" to schema "{schemaname}" in database "{dbname}"')
+def impl(context, tabname, schemaname, dbname):
     with dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False) as conn:
         sql = "CREATE SCHEMA IF NOT EXISTS {schemaname}".format(schemaname=schemaname)
         dbconn.execSQL(conn, sql)
@@ -2437,6 +2432,15 @@ def impl(context, tabletype, tablename, dbname):
 def impl(context, tabletype, table_name, dbname):
     create_partition(context, tablename=table_name, storage_type=tabletype, dbname=dbname, with_data=True)
 
+@then('table "{tabname}" was not a candidate for expansion')
+def impl(context, tabname):
+    dbname = 'postgres'
+    query = "select count(*) from gpexpand.status_detail where fq_name LIKE '%{}%'".format(tabname)
+    with dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False) as conn:
+        count = dbconn.execSQLForSingleton(conn, query)
+    if count != 0:
+        raise Exception('table %s was found in gpexpand.status_detail', tabname)
+
 @given('there is a view without columns in "{dbname}"')
 @then('there is a view without columns in "{dbname}"')
 @when('there is a view without columns in "{dbname}"')
@@ -3434,9 +3438,8 @@ def impl(context):
 
     raise Exception("The master pid has been changed.\nprevious: %s\ncurrent: %s" % (context.master_pid, current_master_pid))
 
-@then('the numsegments of table "{tabname}" is {numsegments}')
-def impl(context, tabname, numsegments):
-    dbname = 'gptest'
+@then('the numsegments of table "{tabname}" in database "{dbname}" is {numsegments}')
+def impl(context, tabname, dbname, numsegments):
     with dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False) as conn:
         query = "select numsegments from gp_distribution_policy where localoid = '{tabname}'::regclass".format(tabname=tabname)
         ns = dbconn.execSQLForSingleton(conn, query)
@@ -3451,7 +3454,7 @@ def impl(context, tabname, numsegments):
 @given('the number of segments have been saved')
 @then('the number of segments have been saved')
 def impl(context):
-    dbname = 'gptest'
+    dbname = 'postgres'
     with dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False) as conn:
         query = """SELECT count(*) from gp_segment_configuration where -1 < content"""
         context.start_data_segments = dbconn.execSQLForSingleton(conn, query)
@@ -3582,7 +3585,7 @@ def impl(context, table_name):
 @when('verify that the cluster has {num_of_segments} new segments')
 @then('verify that the cluster has {num_of_segments} new segments')
 def impl(context, num_of_segments):
-    dbname = 'gptest'
+    dbname = 'postgres'
     with dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False) as conn:
         query = """SELECT dbid, content, role, preferred_role, mode, status, port, hostname, address, datadir from gp_segment_configuration;"""
         rows = dbconn.execSQL(conn, query).fetchall()
@@ -3867,13 +3870,16 @@ def impl(context, table_name, dbname):
 
 @given('distribution information from table "{table}" with data in "{dbname}" is saved')
 def impl(context, table, dbname):
-    context.pre_redistribution_row_count = _get_row_count_per_segment(table, dbname)
-    context.pre_redistribution_dist_policy = _get_dist_policy_per_partition(table, dbname)
+    if 'distrib_info' not in context:
+        context.distrib_info = {}
+    context.distrib_info[dbname] = {}
+    context.distrib_info[dbname]['pre_redistribution_row_count'] = _get_row_count_per_segment(table, dbname)
+    context.distrib_info[dbname]['pre_redistribution_dist_policy'] = _get_dist_policy_per_partition(table, dbname)
 
 @then('distribution information from table "{table}" with data in "{dbname}" is verified against saved data')
 def impl(context, table, dbname):
-    pre_distribution_row_count = context.pre_redistribution_row_count
-    pre_redistribution_dist_policy = context.pre_redistribution_dist_policy
+    pre_distribution_row_count = context.distrib_info[dbname]['pre_redistribution_row_count']
+    pre_redistribution_dist_policy = context.distrib_info[dbname]['pre_redistribution_dist_policy']
     post_distribution_row_count = _get_row_count_per_segment(table, dbname)
     post_distribution_dist_policy = _get_dist_policy_per_partition(table, dbname)
 
