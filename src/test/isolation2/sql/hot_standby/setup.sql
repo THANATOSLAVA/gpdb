@@ -4,5 +4,5 @@
 !\retcode gpstop -ar;
 !\retcode gpconfig -c hot_standby -v on --skipvalidation;
 -- let primary wait for standby to apply changes, make test less flaky
-!\retcode gpconfig -c synchronous_commit -v remote_write --skipvalidation;
+!\retcode gpconfig -c synchronous_commit -v remote_apply --skipvalidation;
 !\retcode gpstop -ar;
