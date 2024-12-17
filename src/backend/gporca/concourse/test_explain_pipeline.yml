@@ -1,23 +1,33 @@
 ## ======================================================================
+## anchors
+## ======================================================================
+anchors:
+  - &brcm_jfrog_svc_account_docker_credentials
+    username: ((brcm-service-account-jfrog-user))
+    password: ((brcm-service-account-jfrog-identity-token))
+
+  - &brcm_jfrog_svc_account_artifacts_credentials
+    url: https://usw1.packages.broadcom.com/artifactory/
+    repository: tds-greenplum-generic-virtual
+    user: ((brcm-service-account-jfrog-user))
+    password: ((brcm-service-account-jfrog-identity-token))
+## ======================================================================
 ## resources
 ## ======================================================================
 resource_types:
-- name: gcs
+- name: artifactory
   type: registry-image
-  check_every: 24h
   source:
-    repository: gateway-reg-docker-vr.usw1.packages.broadcom.com/frodenas/gcs-resource
-    tag: latest
-    username: ((brcm-service-account-jfrog-user))
-    password: ((brcm-service-account-jfrog-identity-token))
+      repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/artifactory-resource
+      <<: *brcm_jfrog_svc_account_docker_credentials
+      tag: latest
 
 - name: git-lfs
   type: registry-image
   check_every: 24h
   source:
-    repository: gateway-reg-docker-vr.usw1.packages.broadcom.com/concourse/git-resource
-    username: ((brcm-service-account-jfrog-user))
-    password: ((brcm-service-account-jfrog-identity-token))
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/git-resource
+    <<: *brcm_jfrog_svc_account_docker_credentials
 
 resources:
 - name: gporca-commits-to-test
@@ -39,50 +49,51 @@ resources:
 - name: gpdb6-centos7-build
   type: registry-image
   source:
-    repository: gcr.io/data-gpdb-public-images/gpdb6-centos7-build
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-centos7-build
     tag: latest
+    <<: *brcm_jfrog_svc_account_docker_credentials
 
 - name: libquicklz-centos7
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((gcs-bucket))
-    json_key: ((qp/concourse-gcs-resources-service-account-key))
-    regexp: gp-internal-artifacts/centos7/libquicklz-(1\.5\.0-.*)-1.el7.x86_64.rpm
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gp-internal-artifacts/centos7
+    path_pattern: 'libquicklz-(?P<version>1\.5\.0)-.*\.el7\.x86_64\.rpm'
 
 - name: libquicklz-devel-centos7
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((gcs-bucket))
-    json_key: ((qp/concourse-gcs-resources-service-account-key))
-    regexp: gp-internal-artifacts/centos7/libquicklz-devel-(1\.5\.0-.*)-1.el7.x86_64.rpm
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gp-internal-artifacts/centos7
+    path_pattern: 'libquicklz-devel-(?P<version>1\.5\.0)-.*\.el7\.x86_64\.rpm'
 
 - name: libsigar-centos7
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((gcs-bucket))
-    json_key: ((qp/concourse-gcs-resources-service-account-key))
-    regexp: gp-internal-artifacts/centos7/sigar-rhel7_x86_64-(1\.6\.5-.*).targz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gp-internal-artifacts/centos7
+    path_pattern: 'sigar-rhel7_x86_64-(?P<version>1\.6\.5)-.*\.targz'
 
 - name: python-centos7
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((gcs-bucket))
-    json_key: ((qp/concourse-gcs-resources-service-account-key))
-    regexp: gp-internal-artifacts/centos7/python-(2\.7\.12-.*).tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gp-internal-artifacts/centos7
+    path_pattern: 'python-(?P<version>2\.7\.12)-.*\.tar\.gz'
 
 - name: bin_gpdb_centos7_branch
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/bin_gpdb_centos7/bin_gpdb.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/bin_gpdb_centos7_branch
+    path_pattern: 'bin_gpdb(?P<version>)\.tar\.gz'
 
 - name: bin_gpdb_centos7_baseline
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/bin_gpdb_centos7/bin_gpdb_baseline.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/bin_gpdb_centos7_baseline
+    path_pattern: 'bin_gpdb(?P<version>)\.tar\.gz'
 
 - name: gpdb_main_src  # used for yml task files
   type: git
@@ -97,135 +108,135 @@ resources:
 
 ## resources for workload1
 - name: explain_output_((workload1))_branch
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload1))_branch.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_output_((workload1))_branch
+    path_pattern: 'explain_output(?P<version>.*)\.tar\.gz'
 
 - name: explain_output_((workload1))_baseline
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload1))_baseline.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_output_((workload1))_baseline
+    path_pattern: 'explain_output(?P<version>.*)\.tar\.gz'
 
 - name: explain_((workload1))_results
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_results/explain_((workload1))_results.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_((workload1))_results
+    path_pattern: 'explain_test_results(?P<version>.*)\.tar\.gz'
 
-## resources for workload2
+  ## resources for workload 2
 - name: explain_output_((workload2))_branch
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload2))_branch.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_output_((workload2))_branch
+    path_pattern: 'explain_output(?P<version>.*)\.tar\.gz'
 
 - name: explain_output_((workload2))_baseline
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload2))_baseline.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_output_((workload2))_baseline
+    path_pattern: 'explain_output(?P<version>.*)\.tar\.gz'
 
 - name: explain_((workload2))_results
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_results/explain_((workload2))_results.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_((workload2))_results
+    path_pattern: 'explain_test_results(?P<version>.*)\.tar\.gz'
 
-## resources for workload 3
+  ## resources for workload 3
 - name: explain_output_((workload3))_branch
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload3))_branch.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_output_((workload3))_branch
+    path_pattern: 'explain_output(?P<version>.*)\.tar\.gz'
 
 - name: explain_output_((workload3))_baseline
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload3))_baseline.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_output_((workload3))_baseline
+    path_pattern: 'explain_output(?P<version>.*)\.tar\.gz'
 
 - name: explain_((workload3))_results
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_results/explain_((workload3))_results.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_((workload3))_results
+    path_pattern: 'explain_test_results(?P<version>.*)\.tar\.gz'
 
-## resources for workload 4
+  ## resources for workload 4
 - name: explain_output_((workload4))_branch
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload4))_branch.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_output_((workload4))_branch
+    path_pattern: 'explain_output(?P<version>.*)\.tar\.gz'
 
 - name: explain_output_((workload4))_baseline
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload4))_baseline.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_output_((workload4))_baseline
+    path_pattern: 'explain_output(?P<version>.*)\.tar\.gz'
 
 - name: explain_((workload4))_results
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_results/explain_((workload4))_results.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_((workload4))_results
+    path_pattern: 'explain_test_results(?P<version>.*)\.tar\.gz'
 
-## resources for workload 5
+  ## resources for workload 5
 - name: explain_output_((workload5))_branch
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload5))_branch.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_output_((workload5))_branch
+    path_pattern: 'explain_output(?P<version>.*)\.tar\.gz'
 
 - name: explain_output_((workload5))_baseline
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload5))_baseline.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_output_((workload5))_baseline
+    path_pattern: 'explain_output(?P<version>.*)\.tar\.gz'
 
 - name: explain_((workload5))_results
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_results/explain_((workload5))_results.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_((workload5))_results
+    path_pattern: 'explain_test_results(?P<version>.*)\.tar\.gz'
 
-## resources for workload 6
+  ## resources for workload 6
 - name: explain_output_((workload6))_branch
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload6))_branch.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_output_((workload6))_branch
+    path_pattern: 'explain_output(?P<version>.*)\.tar\.gz'
 
 - name: explain_output_((workload6))_baseline
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_intermediate/explain_((workload6))_baseline.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_output_((workload6))_baseline
+    path_pattern: 'explain_output(?P<version>.*)\.tar\.gz'
 
 - name: explain_((workload6))_results
-  type: gcs
+  type: artifactory
   source:
-    bucket: ((qp/gcs-bucket-qpa))
-    json_key: ((google-service-account-key/dev))
-    versioned_file: ((pipeline-name))/explain_results/explain_((workload6))_results.tar.gz
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    path: greenplum/gpqp/ci/intermediate/((pipeline-name))/explain_((workload6))_results
+    path_pattern: 'explain_test_results(?P<version>.*)\.tar\.gz'
 
 ## ======================================================================
 ## jobs
@@ -278,8 +289,9 @@ jobs:
   - in_parallel:
       steps:
       - put: bin_gpdb_centos7_branch
+        inputs: detect
         params:
-          file: gpdb_artifacts/bin_gpdb.tar.gz
+          file_pattern: gpdb_artifacts/bin_gpdb.tar.gz
 
 - name: compile_baseline
   plan:
@@ -327,8 +339,9 @@ jobs:
   - in_parallel:
       steps:
       - put: bin_gpdb_centos7_baseline
+        inputs: detect
         params:
-          file: gpdb_artifacts/bin_gpdb.tar.gz
+          file_pattern: gpdb_artifacts/bin_gpdb.tar.gz
 
 ## ======================================================================
 ## workload1
@@ -362,8 +375,9 @@ jobs:
     on_success:
       try:
         put: explain_output_((workload1))_branch
+        inputs: detect
         params:
-          file: output/explain_ouput.tar.gz
+          file_pattern: output/explain_ouput.tar.gz
 
 - name: run_explain_suite_((workload1))_baseline
   max_in_flight: 1
@@ -385,6 +399,7 @@ jobs:
       params:
         disable_git_lfs: true
         depth: 1
+
   - task: run_explain_suite_baseline
     file: gpdb_src/concourse/tasks/run_explain_suite.yml
     params:
@@ -393,8 +408,9 @@ jobs:
     on_success:
       try:
         put: explain_output_((workload1))_baseline
+        inputs: detect
         params:
-          file: output/explain_ouput.tar.gz
+          file_pattern: output/explain_ouput.tar.gz
 
 - name: diff_explain_results_((workload1))
   plan:
@@ -420,8 +436,9 @@ jobs:
     file: gpdb_src/concourse/tasks/diff_explain_results_with_baseline.yml
     ensure:
       put: explain_((workload1))_results
+      inputs: detect
       params:
-        file: diffs/explain_test_results.tar.gz
+        file_pattern: diffs/explain_test_results.tar.gz
 
 ## ======================================================================
 ## workload2
@@ -455,8 +472,9 @@ jobs:
     on_success:
       try:
         put: explain_output_((workload2))_branch
+        inputs: detect
         params:
-          file: output/explain_ouput.tar.gz
+          file_pattern: output/explain_ouput.tar.gz
 
 - name: run_explain_suite_((workload2))_baseline
   max_in_flight: 1
@@ -486,8 +504,9 @@ jobs:
     on_success:
       try:
         put: explain_output_((workload2))_baseline
+        inputs: detect
         params:
-          file: output/explain_ouput.tar.gz
+          file_pattern: output/explain_ouput.tar.gz
 
 - name: diff_explain_results_((workload2))
   plan:
@@ -513,8 +532,9 @@ jobs:
     file: gpdb_src/concourse/tasks/diff_explain_results_with_baseline.yml
     ensure:
       put: explain_((workload2))_results
+      inputs: detect
       params:
-        file: diffs/explain_test_results.tar.gz
+        file_pattern: diffs/explain_test_results.tar.gz
 
 ## ======================================================================
 ## workload3
@@ -548,8 +568,9 @@ jobs:
     on_success:
       try:
         put: explain_output_((workload3))_branch
+        inputs: detect
         params:
-          file: output/explain_ouput.tar.gz
+          file_pattern: output/explain_ouput.tar.gz
 
 - name: run_explain_suite_((workload3))_baseline
   max_in_flight: 1
@@ -579,8 +600,9 @@ jobs:
     on_success:
       try:
         put: explain_output_((workload3))_baseline
+        inputs: detect
         params:
-          file: output/explain_ouput.tar.gz
+          file_pattern: output/explain_ouput.tar.gz
 
 - name: diff_explain_results_((workload3))
   plan:
@@ -606,8 +628,9 @@ jobs:
     file: gpdb_src/concourse/tasks/diff_explain_results_with_baseline.yml
     ensure:
       put: explain_((workload3))_results
+      inputs: detect
       params:
-        file: diffs/explain_test_results.tar.gz
+        file_pattern: diffs/explain_test_results.tar.gz
 
 ## ======================================================================
 ## workload4
@@ -641,8 +664,9 @@ jobs:
     on_success:
       try:
         put: explain_output_((workload4))_branch
+        inputs: detect
         params:
-          file: output/explain_ouput.tar.gz
+          file_pattern: output/explain_ouput.tar.gz
 
 - name: run_explain_suite_((workload4))_baseline
   max_in_flight: 1
@@ -672,8 +696,9 @@ jobs:
     on_success:
       try:
         put: explain_output_((workload4))_baseline
+        inputs: detect
         params:
-          file: output/explain_ouput.tar.gz
+          file_pattern: output/explain_ouput.tar.gz
 
 - name: diff_explain_results_((workload4))
   plan:
@@ -699,8 +724,9 @@ jobs:
     file: gpdb_src/concourse/tasks/diff_explain_results_with_baseline.yml
     ensure:
       put: explain_((workload4))_results
+      inputs: detect
       params:
-        file: diffs/explain_test_results.tar.gz
+        file_pattern: diffs/explain_test_results.tar.gz
 
 ## ======================================================================
 ## workload5
@@ -734,8 +760,9 @@ jobs:
     on_success:
       try:
         put: explain_output_((workload5))_branch
+        inputs: detect
         params:
-          file: output/explain_ouput.tar.gz
+          file_pattern: output/explain_ouput.tar.gz
 
 - name: run_explain_suite_((workload5))_baseline
   max_in_flight: 1
@@ -765,8 +792,9 @@ jobs:
     on_success:
       try:
         put: explain_output_((workload5))_baseline
+        inputs: detect
         params:
-          file: output/explain_ouput.tar.gz
+          file_pattern: output/explain_ouput.tar.gz
 
 - name: diff_explain_results_((workload5))
   plan:
@@ -792,8 +820,9 @@ jobs:
     file: gpdb_src/concourse/tasks/diff_explain_results_with_baseline.yml
     ensure:
       put: explain_((workload5))_results
+      inputs: detect
       params:
-        file: diffs/explain_test_results.tar.gz
+        file_pattern: diffs/explain_test_results.tar.gz
 
 ## ======================================================================
 ## workload6
@@ -827,8 +856,9 @@ jobs:
     on_success:
       try:
         put: explain_output_((workload6))_branch
+        inputs: detect
         params:
-          file: output/explain_ouput.tar.gz
+          file_pattern: output/explain_ouput.tar.gz
 
 - name: run_explain_suite_((workload6))_baseline
   max_in_flight: 1
@@ -858,8 +888,9 @@ jobs:
     on_success:
       try:
         put: explain_output_((workload6))_baseline
+        inputs: detect
         params:
-          file: output/explain_ouput.tar.gz
+          file_pattern: output/explain_ouput.tar.gz
 
 - name: diff_explain_results_((workload6))
   plan:
@@ -885,6 +916,7 @@ jobs:
     file: gpdb_src/concourse/tasks/diff_explain_results_with_baseline.yml
     ensure:
       put: explain_((workload6))_results
+      inputs: detect
       params:
-        file: diffs/explain_test_results.tar.gz
+        file_pattern: diffs/explain_test_results.tar.gz
 
