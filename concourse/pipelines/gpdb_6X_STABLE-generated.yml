@@ -225,6 +225,7 @@ groups:
   - gpdb_pitr_rocky8
   - interconnect_rocky8
   - pg_upgrade_rocky8
+  - hot_standby_rocky8
   - gate_icw_end
 
   ## --------------------------------------------------------------------
@@ -301,6 +302,7 @@ groups:
   - interconnect_rocky8
   - icw_gpexpand_rocky8
   - pg_upgrade_rocky8
+  - hot_standby_rocky8
   - gate_icw_end
 
 ## ======================================================================
@@ -769,6 +771,7 @@ jobs:
 ## ======================================================================
 
 - name: gate_compile_start
+  build_logs_to_retain: 50
   plan:
     - get: gpdb_src
       <<: *get_default_params
@@ -777,6 +780,7 @@ jobs:
       trigger: true
 
 - name: check_format
+  build_logs_to_retain: 50
   plan:
     - get: gpdb_src
       <<: *get_default_params
@@ -790,6 +794,7 @@ jobs:
       file: gpdb_src/concourse/tasks/check_format.yml
 
 - name: compile_gpdb_rocky8
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -819,6 +824,7 @@ jobs:
           file_pattern: gpdb_artifacts/bin_gpdb_clients.tar.gz
 
 - name: prepare_binary_swap_gpdb_rocky8
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -843,6 +849,7 @@ jobs:
       file_pattern: gpdb_artifacts/bin_gpdb.tar.gz
 
 - name: test_gpdb_clients_rocky8
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
         steps:
@@ -864,6 +871,7 @@ jobs:
       file: gpdb_src/concourse/tasks/test_gpdb_clients.yml
 
 - name: compile_gpdb_sles12
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
         steps:
@@ -895,6 +903,7 @@ jobs:
             file_pattern: gpdb_artifacts/bin_gpdb_clients.tar.gz
 
 - name: test_gpdb_clients_sles12
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
         steps:
@@ -918,6 +927,7 @@ jobs:
       file: gpdb_src/concourse/tasks/test_gpdb_clients.yml
 
 - name: compile_gpdb_clients_windows
+  build_logs_to_retain: 50
   serial: true
   plan:
   - in_parallel:
@@ -943,6 +953,7 @@ jobs:
       file_pattern: "gpdb_artifacts/greenplum-clients-x86_64.tar.gz"
 
 - name: test_gpdb_clients_windows
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -989,6 +1000,7 @@ jobs:
     get_params:
       action: destroy
 - name: publish_server_builds
+  build_logs_to_retain: 50
   old_name: Publish Server Builds
   plan:
   - in_parallel:
@@ -1029,6 +1041,7 @@ jobs:
         file_pattern: output/server-build-*-rhel8*.tar.gz
 
 - name: gate_compile_end
+  build_logs_to_retain: 50
   plan:
     - get: gpdb_src
       <<: *get_default_params
@@ -1090,6 +1103,7 @@ jobs:
 ## ======================================================================
 
 - name: gate_icw_start
+  build_logs_to_retain: 50
   plan:
     - get: gpdb_src
       <<: *get_default_params
@@ -1129,6 +1143,7 @@ jobs:
       passed: [ gate_compile_end ]
 
 - name: icw_planner_rocky8
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -1166,6 +1181,7 @@ jobs:
       file_pattern: sqldump/dump*.sql.xz
 
 - name: icw_gporca_rocky8
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -1193,6 +1209,7 @@ jobs:
       CONFIGURE_FLAGS: ((configure_flags))
 
 - name: icw_planner_icproxy_rocky8
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -1220,6 +1237,7 @@ jobs:
       CONFIGURE_FLAGS: ((configure_flags))
 
 - name: icw_gporca_icproxy_rocky8
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -1247,6 +1265,7 @@ jobs:
       CONFIGURE_FLAGS: ((configure_flags))
 
 - name: icw_planner_ictcp_rocky8
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -1273,6 +1292,7 @@ jobs:
       TEST_OS: centos
 
 - name: icw_mirrorless_rocky8
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -1309,6 +1329,7 @@ jobs:
         - gp_dispatch_keepalives_count=4
 
 - name: icw_gporca_memory_rocky8
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -1338,6 +1359,7 @@ jobs:
         - optimizer_use_gpdb_allocators=off
 
 - name: unit_tests_gporca_rocky8
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -1377,7 +1399,27 @@ jobs:
     file: gpdb_src/concourse/tasks/unit_tests_gporca.yml
     image: gpdb6-rocky8-build
 
+- name: hot_standby_rocky8
+  build_logs_to_retain: 50
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            passed: [gate_icw_start]
+          - get: bin_gpdb
+            passed: [gate_icw_start]
+            trigger: true
+          - get: gpdb6-rocky8-test
+    - task: ic_hot_standby
+      file: gpdb_src/concourse/tasks/ic_gpdb.yml
+      image: gpdb6-rocky8-test
+      params:
+        MAKE_TEST_COMMAND: -k PGOPTIONS='-c optimizer=off'
+          BUILD_TYPE=((rc-build-type)) -C src/test/isolation2 installcheck-hot-standby
+        TEST_OS: centos
+
 - name: gpdb_pitr_rocky8
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
         steps:
@@ -1400,6 +1442,7 @@ jobs:
         CONFIGURE_FLAGS: ((configure_flags))
 
 - name: fips_rocky8
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
     - get: gpdb_src
@@ -1477,6 +1520,7 @@ jobs:
     <<: *set_failed
 
 - name: interconnect_rocky8
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
         steps:
@@ -1499,6 +1543,7 @@ jobs:
         TEST_OS: centos
 
 - name: icw_gpexpand_rocky8
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
         steps:
@@ -1553,6 +1598,7 @@ jobs:
     <<: *set_failed
 
 - name: pg_upgrade_rocky8
+  build_logs_to_retain: 50
   ensure:
     <<: *set_failed
   on_success:
@@ -1616,6 +1662,7 @@ jobs:
         NUMBER_OF_NODES: 2
 
 - name: gate_icw_end
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -1635,6 +1682,7 @@ jobs:
         - icw_gpexpand_rocky8
         - interconnect_rocky8
         - pg_upgrade_rocky8
+        - hot_standby_rocky8
       - get: gpdb_src
         <<: *get_default_params
         params:
@@ -1653,6 +1701,7 @@ jobs:
         - interconnect_rocky8
         - icw_gpexpand_rocky8
         - pg_upgrade_rocky8
+        - hot_standby_rocky8
         trigger: true
       - get: bin_gpdb_clients
         <<: *get_default_params
@@ -1689,6 +1738,7 @@ jobs:
 ## ======================================================================
 
 - name: gate_cli_ccp_start
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -1713,6 +1763,7 @@ jobs:
           - gate_compile_end
 
 - name: gpinitstandby_rocky8
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
         steps:
@@ -1740,6 +1791,7 @@ jobs:
               BEHAVE_FLAGS: --tags=gpinitstandby --tags=~concourse_cluster,demo_cluster
               
 - name: gprecoverseg_rocky8
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
         steps:
@@ -1811,6 +1863,7 @@ jobs:
               BEHAVE_FLAGS: --tags=gprecoverseg --tags=~concourse_cluster,demo_cluster
               
 - name: gprecoverseg_newhost_rocky8
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
         steps:
@@ -1902,6 +1955,7 @@ jobs:
               
 
 - name: gpmovemirrors_gpaddmirrors_gpssh-exkeys_rocky8
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
         steps:
@@ -2019,6 +2073,7 @@ jobs:
                     
 
 - name: gpexpand_rocky8
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
         steps:
@@ -2069,6 +2124,7 @@ jobs:
     <<: *set_failed
 
 - name: gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_rocky8
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
         steps:
@@ -2249,6 +2305,7 @@ jobs:
                     
 
 - name: cli_cross_subnet_rocky8
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
       - get: gpdb_src
@@ -2411,6 +2468,7 @@ jobs:
     <<: *set_failed_two_clusters
 
 - name: resource_group_rocky8
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
         steps:
@@ -2463,6 +2521,7 @@ jobs:
     <<: *set_failed
 
 - name: gate_cli_ccp_end
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
         steps:
@@ -2500,6 +2559,7 @@ jobs:
 
 ###CLI###
 - name: gate_cli_start
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -2519,6 +2579,7 @@ jobs:
         - gate_compile_end
 
 - name: gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_rocky8
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -2581,6 +2642,7 @@ jobs:
             
 
 - name: gpexpand_demo_rocky8
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
         steps:
@@ -2604,6 +2666,7 @@ jobs:
         BEHAVE_FLAGS: --tags=gpexpand --tags=demo_cluster
 
 - name: check_rocky8
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -2624,6 +2687,7 @@ jobs:
       TEST_OS: centos
 
 - name: gate_cli_end
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
         steps:
@@ -2655,6 +2719,7 @@ jobs:
 ## /_/   \_\/_/   \_\
 ## ======================================================================
 - name: gate_advanced_analytics_start
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -2673,6 +2738,7 @@ jobs:
         - gate_compile_end
 
 - name: madlib_build_gppkg_rocky8
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -2716,6 +2782,7 @@ jobs:
       params:
         file_pattern: madlib_master_artifacts_rocky8/madlib-*.gppkg
 - name: madlib_test_planner_rocky8
+  build_logs_to_retain: 50
   old_name: MADlib_Test_planner_rocky8
   plan:
   - in_parallel:
@@ -2747,6 +2814,7 @@ jobs:
       DBVER: gpdb6
 
 - name: madlib_test_orca_rocky8
+  build_logs_to_retain: 50
   old_name: MADlib_Test_orca_rocky8
   plan:
   - in_parallel:
@@ -2778,6 +2846,7 @@ jobs:
       DBVER: gpdb6
 
 - name: gate_advanced_analytics_end
+  build_logs_to_retain: 50
   plan:
     - in_parallel:
         steps:
@@ -2806,6 +2875,7 @@ jobs:
 ## |_| \_\___|_|\___|\__,_|___/\___|
 ## ======================================================================
 - name: gate_release_candidate_start
+  build_logs_to_retain: 50
   plan:
   - in_parallel:
       steps:
@@ -2851,6 +2921,7 @@ jobs:
         passed: [ gate_icw_end ]
 
 - name: release_candidate
+  build_logs_to_retain: 50
   old_name: Release_Candidate
   plan:
   - in_parallel:
@@ -2942,6 +3013,7 @@ jobs:
           file_pattern: "server_tar/*server-src-rc-*.tar.gz"
 
 - name: build_release_candidate_rpms
+  build_logs_to_retain: 50
   old_name: Build_Release_Candidate_RPMs
   plan:
   - in_parallel:

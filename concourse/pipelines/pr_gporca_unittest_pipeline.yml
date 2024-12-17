@@ -60,6 +60,7 @@ jobs:
 - name: unit_tests_gporca
   public: true
   max_in_flight: 10
+  build_logs_to_retain: 200
   plan:
   - in_parallel:
     - get: gpdb_pr

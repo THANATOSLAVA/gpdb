@@ -63,6 +63,7 @@ jobs:
 - name: compile_and_test_gpdb
   public: true
   max_in_flight: 10
+  build_logs_to_retain: 200
   plan:
   - in_parallel:
     - get: gpdb_pr
@@ -142,6 +143,7 @@ jobs:
 - name: compile_and_test_gpdb_without_assert
   public: true
   max_in_flight: 10
+  build_logs_to_retain: 200
   plan:
   - in_parallel:
     - get: gpdb_pr

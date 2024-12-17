@@ -1043,6 +1043,9 @@ jobs:
 ## ======================================================================
 
 - name: gate_compile_start
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - get: gpdb_src
       <<: *get_default_params
@@ -1057,6 +1060,9 @@ jobs:
     {% endif %}
 
 - name: check_format
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - get: gpdb_src
       <<: *get_default_params
@@ -1070,6 +1076,9 @@ jobs:
       file: gpdb_src/concourse/tasks/check_format.yml
 
 - name: compile_gpdb_[[ compile_platform ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -1100,6 +1109,9 @@ jobs:
 
 {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
 - name: prepare_binary_swap_gpdb_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -1145,6 +1157,9 @@ jobs:
 {% endif %}
 
 - name: test_gpdb_clients_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
         steps:
@@ -1167,6 +1182,9 @@ jobs:
 
 {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
 - name: compile_gpdb_sles12
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
         steps:
@@ -1198,6 +1216,9 @@ jobs:
             file_pattern: gpdb_artifacts/bin_gpdb_clients.tar.gz
 
 - name: test_gpdb_clients_sles12
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
         steps:
@@ -1221,6 +1242,9 @@ jobs:
       file: gpdb_src/concourse/tasks/test_gpdb_clients.yml
 
 - name: compile_gpdb_clients_windows
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   serial: true
   plan:
   - in_parallel:
@@ -1246,6 +1270,9 @@ jobs:
       file_pattern: "gpdb_artifacts/greenplum-clients-x86_64.tar.gz"
 
 - name: test_gpdb_clients_windows
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -1294,6 +1321,9 @@ jobs:
 {% endif %}
 {% if os_type == compile_platform  %}
 - name: publish_server_builds
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   old_name: Publish Server Builds
   plan:
   - in_parallel:
@@ -1335,6 +1365,9 @@ jobs:
 {% endif %}
 
 - name: gate_compile_end
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - get: gpdb_src
       <<: *get_default_params
@@ -1411,6 +1444,9 @@ jobs:
 ## ======================================================================
 
 - name: gate_icw_start
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - get: gpdb_src
       <<: *get_default_params
@@ -1454,6 +1490,9 @@ jobs:
     {% endif %}
 
 - name: icw_planner_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -1497,6 +1536,9 @@ jobs:
       file_pattern: sqldump/dump*.sql.xz
 
 - name: icw_gporca_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -1526,6 +1568,9 @@ jobs:
       CONFIGURE_FLAGS: ((configure_flags))
 
 - name: icw_planner_icproxy_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -1555,6 +1600,9 @@ jobs:
       CONFIGURE_FLAGS: ((configure_flags))
 
 - name: icw_gporca_icproxy_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -1584,6 +1632,9 @@ jobs:
       CONFIGURE_FLAGS: ((configure_flags))
 
 - name: icw_planner_ictcp_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -1612,6 +1663,9 @@ jobs:
       TEST_OS: [[ test_os ]]
 
 - name: icw_mirrorless_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -1650,6 +1704,9 @@ jobs:
         - gp_dispatch_keepalives_count=4
 
 - name: icw_gporca_memory_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -1681,6 +1738,9 @@ jobs:
         - optimizer_use_gpdb_allocators=off
 
 - name: unit_tests_gporca_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -1723,6 +1783,9 @@ jobs:
     image: gpdb6-[[ os_type ]]-build
 
 - name: hot_standby_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
         steps:
@@ -1742,6 +1805,9 @@ jobs:
         TEST_OS: [[ test_os ]]
 
 - name: gpdb_pitr_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
         steps:
@@ -1765,6 +1831,9 @@ jobs:
 
 {% if os_type != "ubuntu20.04" and os_type != "oel7-uek" and os_type != "oel8-uek"  %}
 - name: fips_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
     - get: gpdb_src
@@ -1843,6 +1912,9 @@ jobs:
 {% endif %}
 
 - name: interconnect_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
         steps:
@@ -1865,6 +1937,9 @@ jobs:
         TEST_OS: [[ test_os ]]
 
 - name: icw_gpexpand_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
         steps:
@@ -1919,6 +1994,9 @@ jobs:
     <<: *set_failed
 
 - name: pg_upgrade_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   ensure:
     <<: *set_failed
   on_success:
@@ -1982,6 +2060,9 @@ jobs:
         NUMBER_OF_NODES: 2
 
 - name: gate_icw_end
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -2067,6 +2148,9 @@ jobs:
 ## ======================================================================
 
 - name: gate_cli_ccp_start
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -2094,6 +2178,9 @@ jobs:
 
 {% for test in CLI_BEHAVE_TESTS %}
 - name: [[ test.name ]]_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
         steps:
@@ -2192,6 +2279,9 @@ jobs:
 {% endfor %}
 
 - name: gpmovemirrors_gpaddmirrors_gpssh-exkeys_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
         steps:
@@ -2273,6 +2363,9 @@ jobs:
               {% endfor %}
 
 - name: gpexpand_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
         steps:
@@ -2323,6 +2416,9 @@ jobs:
     <<: *set_failed
 
 - name: gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
         steps:
@@ -2404,6 +2500,9 @@ jobs:
               {% endfor %}
 
 - name: cli_cross_subnet_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
       - get: gpdb_src
@@ -2567,6 +2666,9 @@ jobs:
 
 {% if os_type == "centos6" or os_type == "centos7" %}
 - name: gpperfmon_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
         steps:
@@ -2590,6 +2692,9 @@ jobs:
         BEHAVE_TAGS: gpperfmon
 {% endif %}
 - name: resource_group_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
         steps:
@@ -2644,6 +2749,9 @@ jobs:
     <<: *set_failed
 
 - name: gate_cli_ccp_end
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
         steps:
@@ -2690,6 +2798,9 @@ jobs:
 ###CLI###
 {% if "cli" in test_sections %}
 - name: gate_cli_start
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -2709,6 +2820,9 @@ jobs:
         - gate_compile_end
 
 - name: gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -2742,6 +2856,9 @@ jobs:
       {% endfor %}
 
 - name: gpexpand_demo_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
         steps:
@@ -2765,6 +2882,9 @@ jobs:
         BEHAVE_FLAGS: --tags=gpexpand --tags=demo_cluster
 
 - name: check_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -2785,6 +2905,9 @@ jobs:
       TEST_OS: [[ test_os ]]
 
 - name: gate_cli_end
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
         steps:
@@ -2817,6 +2940,9 @@ jobs:
 ## /_/   \_\/_/   \_\
 ## ======================================================================
 - name: gate_advanced_analytics_start
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -2836,6 +2962,9 @@ jobs:
 
 {% if os_type == "ubuntu20.04" %}
 - name: madlib_build_gppkg_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -2879,6 +3008,9 @@ jobs:
         file_pattern: madlib_master_deb/madlib-*ubuntu18*.deb
 {% else %}
 - name: madlib_build_gppkg_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -2932,6 +3064,9 @@ jobs:
         file_pattern: madlib_master_artifacts_[[ os_type ]]/madlib-*.gppkg
 {% endif %}
 - name: madlib_test_planner_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   old_name: MADlib_Test_planner_[[ os_type ]]
   plan:
   - in_parallel:
@@ -2998,6 +3133,9 @@ jobs:
     {% endif %}
 
 - name: madlib_test_orca_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   old_name: MADlib_Test_orca_[[ os_type ]]
   plan:
   - in_parallel:
@@ -3063,6 +3201,9 @@ jobs:
     {% endif %}
 
 - name: gate_advanced_analytics_end
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
     - in_parallel:
         steps:
@@ -3095,6 +3236,9 @@ jobs:
 {% if os_type == compile_platform %}
 {% if "release" in test_sections or directed_release %}
 - name: gate_release_candidate_start
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   plan:
   - in_parallel:
       steps:
@@ -3142,6 +3286,9 @@ jobs:
       {% endif %}
 
 - name: release_candidate
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   old_name: Release_Candidate
   plan:
   - in_parallel:
@@ -3256,6 +3403,9 @@ jobs:
 {% if not directed_release %}
 {% if os_type != "ubuntu20.04"%}
 - name: build_release_candidate_rpms
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
   old_name: Build_Release_Candidate_RPMs
   plan:
   - in_parallel:
