@@ -323,6 +323,7 @@ Feature: expand the cluster by adding more segments
         Then gpexpand should return a return code of 0
 
     @gpexpand_icproxy
+    @concourse_cluster
     Scenario: Cluster expansion successful with IC proxy mode disabled (but proxy_addresses has been set)
         Given the database is not running
         And a working directory of the test as '/data/gpdata/gpexpand'
@@ -540,6 +541,7 @@ Feature: expand the cluster by adding more segments
 
     @gpexpand_mirrors
     @gpexpand_rollback
+    @concourse_cluster
     Scenario: inject a fail and test if rollback is ok
         Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
@@ -592,6 +594,7 @@ Feature: expand the cluster by adding more segments
 
     @gpexpand_mirrors
     @gpexpand_retry_failing_work_in_phase1_after_releasing_catalog_lock
+    @concourse_cluster
     Scenario: inject a fail and test if retry is ok
     	Given the database is not running
         # need to remove this log because otherwise SCAN_LOG may pick up a previous error/warning in the log
