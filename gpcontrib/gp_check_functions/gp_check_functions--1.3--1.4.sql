@@ -70,3 +70,30 @@ AS 'gp_check_functions.so', 'gp_seg_all_summary'
 LANGUAGE C STRICT EXECUTE ON ALL SEGMENTS;
 GRANT EXECUTE ON FUNCTION __gp_seg_all_summary() TO public;
 
+--
+-- __get_expect_files_ext
+--
+-- View to get list of expected relation files.
+-- Compared to the previous version, this takes advantage of the new __gp_aoseg_all()
+-- and __gp_aocsseg_all() functions which speed up the query.
+--
+CREATE OR REPLACE VIEW __get_expect_files_ext AS
+SELECT s.reltablespace AS tablespace, s.relname, s.relstorage,
+       (CASE WHEN s.relfilenode != 0 THEN s.relfilenode ELSE pg_relation_filenode(s.oid) END)::text AS filename
+FROM pg_class s 
+WHERE s.relstorage NOT IN ('x', 'v', 'f')
+UNION
+-- AO extended files (other than segfile 0)
+SELECT c.reltablespace AS tablespace, c.relname, c.relstorage,
+       format(c.relfilenode::text || '.' || s.segno::text) AS filename
+FROM __gp_aoseg_all() s
+JOIN pg_class c ON s.aorel = c.oid
+WHERE s.eof >0 AND s.segno != 0 AND c.relstorage NOT IN ('x', 'v', 'f')
+UNION
+-- CO extended files (other than segfile 0)
+SELECT c.reltablespace AS tablespace, c.relname, c.relstorage,
+       format(c.relfilenode::text || '.' || s.segno::text) AS filename
+FROM __gp_aocsseg_all() s
+JOIN pg_class c ON s.aocsrel = c.oid
+WHERE s.eof > 0 AND s.segno != 0 AND c.relstorage NOT IN ('x', 'v', 'f');
+
