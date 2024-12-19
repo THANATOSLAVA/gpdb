@@ -158,7 +158,15 @@ DECLARE
  100 
 (25 rows)
 
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c1', 0);
+-- Wait until finish messages received from all endpoints.
+1: SELECT state FROM gp_get_endpoints() WHERE cursorname='c1';
+ state    
+----------
+ FINISHED 
+ FINISHED 
+ FINISHED 
+(3 rows)
+1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c1', -1);
  finished 
 ----------
  t        
@@ -424,7 +432,7 @@ DECLARE
  f        | t        | FINISHED 
 (1 row)
 
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', 0);
+1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', -1);
  finished 
 ----------
  t        

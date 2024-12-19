@@ -14,7 +14,9 @@ insert into t1 select generate_series(1,100);
 *U: @pre_run 'set_endpoint_variable @ENDPOINT1': SELECT state FROM gp_get_segment_endpoints() WHERE endpointname='@ENDPOINT1';
 *R: @pre_run 'set_endpoint_variable @ENDPOINT1': RETRIEVE ALL FROM ENDPOINT "@ENDPOINT1";
 
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c1', 0);
+-- Wait until finish messages received from all endpoints.
+1: SELECT state FROM gp_get_endpoints() WHERE cursorname='c1';
+1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c1', -1);
 1: CLOSE c1;
 -- check no endpoint info
 1: SELECT auth_token,state FROM gp_get_endpoints() WHERE cursorname='c1';
@@ -48,7 +50,7 @@ insert into t1 select generate_series(1,100);
 2: SELECT state FROM gp_get_endpoints() WHERE cursorname='c2';
 *U: SELECT senderpid<>-1, receiverpid<>-1, state FROM gp_get_segment_endpoints() WHERE cursorname='c2';
 
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', 0);
+1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', -1);
 1: COMMIT;
 -- check the cursor auto closed when transaction closed
 -- check no endpoint info
