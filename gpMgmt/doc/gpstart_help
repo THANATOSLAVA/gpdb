@@ -80,7 +80,7 @@ OPTIONS
 
 -R
 
-  Starts Greenplum Database in restricted mode (only database superusers 
+  Starts Greenplum Database in restricted mode with resource management turned off (only database superusers
   are allowed to connect).
 
 --skip-heap-checksum-validation

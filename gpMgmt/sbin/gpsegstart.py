@@ -358,7 +358,7 @@ class GpSegStart:
         parser.add_option('-b', '--segment-batch-size', type="int", dest="segment_batch_size", default=gp.DEFAULT_GPSTART_NUM_WORKERS,
                           help='Max number of segments per host to operate on in parallel.')
         parser.add_option('-R', '--restricted', action='store_true',
-                          help='start in restricted mode. Only users with superuser privilege are allowed to connect.')
+                          help='start in restricted mode with resource management turned off. Only users with superuser privilege are allowed to connect.')
 
         return parser
 

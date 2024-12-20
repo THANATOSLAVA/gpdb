@@ -411,7 +411,7 @@ class GpStart:
     ######
     def _startMaster(self):
         if self.restricted:
-            logger.info("Starting Master instance in admin and RESTRICTED mode")
+            logger.info("Starting Master instance in RESTRICTED mode with resource management turned off")
         else:
             logger.info("Starting Master instance in admin mode")
 
@@ -700,7 +700,7 @@ class GpStart:
         """
         restrict_txt = ""
         if self.restricted:
-            restrict_txt = "in RESTRICTED mode"
+            restrict_txt = "in RESTRICTED mode with resource management turned off"
 
         logger.info("Starting Master instance %s directory %s %s" % (
         self.gparray.master.hostname, self.master_datadir, restrict_txt))
@@ -792,7 +792,7 @@ class GpStart:
         addTo.add_option('-B', '--parallel', type="int", default=gp.DEFAULT_GPSTART_NUM_WORKERS, metavar="<parallel_processes>",
                          help='number of segment hosts to run in parallel. Default is %d' % gp.DEFAULT_GPSTART_NUM_WORKERS)
         addTo.add_option('-R', '--restricted', action='store_true',
-                         help='start in restricted mode. Only users with superuser privilege are allowed to connect.')
+                         help='start in restricted mode with resource management turned off. Only users with superuser privilege are allowed to connect.')
         addTo.add_option('-t', '--timeout', dest='timeout', default=SEGMENT_TIMEOUT_DEFAULT, type='int',
                          help='time to wait for segment startup (in seconds)')
         addTo.add_option('', '--wrapper', dest="wrapper", default=None, type='string')

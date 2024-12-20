@@ -72,7 +72,7 @@ If the standby master is not accessible, you can start the system and troublesho
 :   Run in quiet mode. Command output is not displayed on the screen, but is still written to the log file.
 
 -R
-:   Starts Greenplum Database in restricted mode \(only database superusers are allowed to connect\).
+:   Starts Greenplum Database in restricted mode with resource management turned off \(only database superusers are allowed to connect\).
 
 --skip-heap-checksum-validation
 :   During startup, the utility does not validate the consistency of the heap checksum setting among the Greenplum Database master and segment instances. The default is to ensure that the heap checksum setting is the same on all instances, either enabled or deactivated.
