@@ -181,9 +181,9 @@ func (s *Server) RunTasks(in *idl.DispatchInstantTasksRequest, stream idl.Hub_Di
 
 	err = s.ExecuteTask(taskArg, &streamArgInfo)
 	if err != nil {
-		gplog.Error("failed to run the task %s: %s", task.Name, err)
+		gplog.Error("Error: %s", err.Error())
 		runTasksStatus.Status = FAILED.String()
-		runTasksStatus.ErrorMsg = fmt.Sprintf("failed to run the task %s: %s", task.Name, err)
+		runTasksStatus.ErrorMsg = fmt.Sprintf("%s", err)
 	} else {
 		runTasksStatus.Status = SUCCEEDED.String()
 	}
