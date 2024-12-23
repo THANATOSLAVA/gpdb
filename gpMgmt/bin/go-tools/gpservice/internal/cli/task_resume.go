@@ -97,7 +97,7 @@ func DoResumeTasks(cmd *cobra.Command, allTasksFlag bool, namesFlag []string) er
 func DoCommonValidation(taskList []string) error {
 	// If task is not configured then error out
 	if !utils.System.FileExistsAndIsReadable(utils.GetServiceTaskConfigPath()) {
-		return fmt.Errorf("No tasks have been scheduled. Please run 'gpservice task schedule' to schedule tasks")
+		return fmt.Errorf("no tasks have been scheduled. Please run 'gpservice task schedule' to schedule tasks")
 	}
 
 	if len(taskList) > 0 {
@@ -107,7 +107,7 @@ func DoCommonValidation(taskList []string) error {
 		// check if the given task list have a valid task name
 		err := utils.ValidateTaskList(taskList, utils.GetServiceTaskConfigPath())
 		if err != nil {
-			return fmt.Errorf("provided task list should contain valid task name only,but task validation failed with error %w", err)
+			return err
 		}
 		gplog.Verbose("Successfully validated the given task list")
 	}
@@ -131,8 +131,6 @@ func doResumeValidation(namesFlag []string) error {
 }
 
 func DoCallResumeTasksRPCFn(namesFlag []string, allTasksFlag bool) error {
-	gplog.Info("Calling gpservice to resume tasks")
-
 	client, err := gpservice_config.ConnectToHub(serviceConfig)
 	if err != nil {
 		return fmt.Errorf("connecting to gpservice failed with error: %w", err)
@@ -148,7 +146,7 @@ func DoCallResumeTasksRPCFn(namesFlag []string, allTasksFlag bool) error {
 		return fmt.Errorf("gpservice resume tasks rpc failed with error :%w", err)
 	}
 
-	output, isResumeFailed := FormatReturnStatusWithFailureIndicator(result.TaskStatus)
+	output, succeededTaskList, isResumeFailed := FormatReturnStatusWithFailureIndicator(result.TaskStatus)
 	if isResumeFailed {
 		return fmt.Errorf("failed to resume one or more task:\n%s", output)
 	}
@@ -157,7 +155,7 @@ func DoCallResumeTasksRPCFn(namesFlag []string, allTasksFlag bool) error {
 		gplog.Info("No Paused task found to resume")
 	} else {
 		gplog.Verbose("service response is:\n%s", output)
-		gplog.Info("Successfully resumed the gpservice tasks")
+		gplog.Info("Successfully resumed the gpservice tasks %s", strings.Join(succeededTaskList, ", "))
 	}
 
 	return nil

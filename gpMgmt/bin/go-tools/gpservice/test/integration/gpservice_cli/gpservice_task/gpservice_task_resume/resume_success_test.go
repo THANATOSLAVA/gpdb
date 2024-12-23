@@ -35,7 +35,6 @@ func TestResumeSuccess(t *testing.T) {
 				"--name", "sample_task1", "--verbose",
 			},
 			expectedOut: []string{
-				"Calling gpservice to resume tasks",
 				"sample_task1 : SUCCESS",
 			},
 		},
@@ -45,7 +44,6 @@ func TestResumeSuccess(t *testing.T) {
 				"--name", "sample_task1,sample_task2", "--verbose",
 			},
 			expectedOut: []string{
-				"Calling gpservice to resume tasks",
 				"sample_task1 : SUCCESS",
 				"sample_task2 : SUCCESS",
 			},
