@@ -53,7 +53,6 @@ func DoExportTaskConfig(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	gplog.Verbose("Successfully fetched the current task configuration")
 	fmt.Println(result.TaskConfigInYaml)
 
 	return nil
@@ -63,7 +62,7 @@ func doExportValidation() error {
 	// bail out if task is not configured
 	isFileExists := utils.System.FileExistsAndIsReadable(utils.GetServiceTaskConfigPath())
 	if !isFileExists {
-		return errors.New("No tasks have been scheduled. Please run 'gpservice task schedule' to schedule tasks")
+		return errors.New("no tasks have been scheduled. Please run 'gpservice task schedule' to schedule tasks")
 	}
 
 	return nil
@@ -76,11 +75,13 @@ func displayOfflineTaskConfig() {
 		return
 	}
 
+	gplog.Verbose("Successfully fetched the current task configuration content in offline mode")
+
 	fmt.Println(string(taskYamlConfigStr))
 }
 
 func DoCallExportTaskConfigRPC() (*idl.ExportTasksReply, error) {
-	gplog.Verbose("getting the task configuration content from gpservice server")
+	gplog.Verbose("Getting the task configuration content from gpservice server")
 
 	client, err := gpservice_config.ConnectToHub(serviceConfig)
 	if err != nil {

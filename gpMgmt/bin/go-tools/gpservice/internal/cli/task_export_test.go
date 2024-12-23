@@ -61,7 +61,7 @@ func TestDoCallExportTasksRPC(t *testing.T) {
   post_hook: echo "Running posthook"
   schedule: '25 13 * * *'
 `
-		testutils.AssertLogMessage(t, logfile, `getting the task configuration content from gpservice server`)
+		testutils.AssertLogMessage(t, logfile, `Getting the task configuration content from gpservice server`)
 		if !strings.Contains(expectedStatusOutput, res.TaskConfigInYaml) {
 			t.Errorf("\nExpected string: %#v \nNot found in: %#v", expectedStatusOutput, res.TaskConfigInYaml)
 		}
@@ -85,7 +85,7 @@ func TestDoExportTaskConfig(t *testing.T) {
 			t.Fatalf("Expected error")
 		}
 
-		expectedErrMsg := "No tasks have been scheduled. Please run 'gpservice task schedule' to schedule tasks"
+		expectedErrMsg := "no tasks have been scheduled. Please run 'gpservice task schedule' to schedule tasks"
 		if !strings.Contains(err.Error(), expectedErrMsg) {
 			t.Fatalf("Got:%v, Want: %s", err, expectedErrMsg)
 		}
