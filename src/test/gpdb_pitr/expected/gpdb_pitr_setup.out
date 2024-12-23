@@ -150,6 +150,32 @@ SELECT * FROM gpdb_two_phase_commit_after_restore_point ORDER BY num;
  10  
 (10 rows)
 
+-- If this GUC is set and the archiving is enabled on mirror,
+-- the mirror will mark WAL files received through streaming
+-- as .ready until it receives the archiving status message
+-- from the primary that this file has been archived and marks it .done.
+-- This is a protection mechanism from losing the
+-- WAL files in case there is a delay between streaming and
+-- archiving and the primary goes down before archiving the
+-- WAL file but the mirror has already marked it as .done
+-- However in this test the race is possible between
+-- how quickly the new WAL file is being marked as .done
+-- on the mirror vs .ready file is being detected by the
+-- next test (test_mirror_wal_recycling, which implies no
+-- .ready files on the mirror.
+-- We could disable this guc to avoid race condition,
+-- but we intentionally keeping it but set to low value
+-- (much less than 200 ms specified in check_archival
+-- so that the mirror has enough time to receive the
+-- archival status message and mark the new WAL file as .done).
+-- This is because we want to make sure we have a test coverage
+-- for the situation both parts of logic are being executed
+-- on the mirror simultaneously.
+!\retcode gpconfig -c wal_sender_archiving_status_interval -v 10;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+
 -- Run gp_switch_wal() so that the WAL segment files with the restore
 -- points are eligible for archival to the WAL Archive directories. While
 -- we're at it, store the WAL segment filenames that were just archived
@@ -176,3 +202,8 @@ SELECT check_archival();
 ----------------
  t              
 (1 row)
+
+!\retcode gpconfig -r wal_sender_archiving_status_interval;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
