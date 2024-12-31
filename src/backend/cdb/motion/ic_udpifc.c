@@ -5869,6 +5869,15 @@ dispatcherAYT(void)
 					errdetail("peer socket has been closed, eof received")));
 	}
 
+	/* Handle 'X' disconnect message from QD */
+	if (ret == 1 && buf == 'X')
+	{
+		ereport(ERROR,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+					errmsg("connection lost (recv)"),
+					errdetail("receive 'X' disconnect command from QD.")));
+	}
+
 	if (ret == -1)
 	{
 		if (errno == EAGAIN || errno == EINPROGRESS)

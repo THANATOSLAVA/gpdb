@@ -617,6 +617,15 @@ checkQDConnectionAlive()
 	if (ret == 0)				/* socket has been closed. EOF */
 		return false;
 
+	/* Handle 'X' disconnect message from QD */
+	if (ret == 1 && buf == 'X')
+	{
+		ereport(ERROR,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+					errmsg("connection lost (recv)"),
+					errdetail("receive 'X' disconnect command from QD.")));
+	}
+
 	if (ret > 0)				/* data waiting on socket, it must be OK. */
 		return true;
 

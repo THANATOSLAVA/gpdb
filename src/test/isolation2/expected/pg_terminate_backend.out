@@ -44,3 +44,58 @@ select * from terminate_backend_t;
 ---
 (0 rows)
 1q: ... <quitting>
+
+-- Residual QE process test, which verifies whether the residual QE can exit normally after losing connection with the QD.
+0: create table terminate_residual(a int, b int, c int) distributed by (a);
+CREATE
+0: explain(costs off) insert into terminate_residual select oid, oid, generate_series(1, 10000000)i from pg_class;
+ QUERY PLAN                                    
+-----------------------------------------------
+ Insert on terminate_residual                  
+   ->  Redistribute Motion 1:3  (slice1)       
+         Hash Key: (("*SELECT*".oid)::integer) 
+         ->  Subquery Scan on "*SELECT*"       
+               ->  Result                      
+                     ->  Seq Scan on pg_class  
+ Optimizer: Postgres query optimizer           
+(7 rows)
+0&:insert into terminate_residual select oid, oid, generate_series(1, 10000000)i from pg_class;  <waiting ...>
+1: select gp_inject_fault('skip_send_signal', 'skip', '', '', '', 1, 4, 0, dbid) from gp_segment_configuration where role = 'p' and content = -1;
+ gp_inject_fault 
+-----------------
+ Success:        
+(1 row)
+
+-- there an entryDB in the above SQL, so we need only pick the min pid which is QD
+1: select pg_terminate_backend(pid) from (select min(pid) from pg_stat_activity where query like 'insert into terminate_residual%%') x(pid);
+ pg_terminate_backend 
+----------------------
+ t                    
+(1 row)
+0<:  <... completed>
+FATAL:  terminating connection due to administrator command
+server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+0q: ... <quitting>
+
+-- Currently, there is a QE process on seg0 that hangs at the MotionReceiver because the MotionSender has been terminated.
+-- The receiver checks the existence of the libpq connection with the QD every 16 seconds. Therefore, we should sleep for
+-- 20 seconds to ensure it performs the connection check with the QD and exits.
+1: select pg_sleep(20);
+ pg_sleep 
+----------
+          
+(1 row)
+1: select pid, query from gp_dist_random('pg_stat_activity') where query like 'insert into terminate_residual%%';
+ pid | query 
+-----+-------
+(0 rows)
+1: select gp_inject_fault('skip_send_signal', 'reset', '', '', '', 1, 4, 0, dbid) from gp_segment_configuration where role = 'p' and content = -1;
+ gp_inject_fault 
+-----------------
+ Success:        
+(1 row)
+1q: ... <quitting>
+drop table terminate_residual;
+DROP

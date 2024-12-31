@@ -27,3 +27,23 @@ select gp_inject_fault('heap_insert', 'reset', dbid)
 -- the table should be empty if insert was terminated
 select * from terminate_backend_t;
 1q:
+
+-- Residual QE process test, which verifies whether the residual QE can exit normally after losing connection with the QD.
+0: create table terminate_residual(a int, b int, c int) distributed by (a);
+0: explain(costs off) insert into terminate_residual select oid, oid, generate_series(1, 10000000)i from pg_class;
+0&:insert into terminate_residual select oid, oid, generate_series(1, 10000000)i from pg_class;
+1: select gp_inject_fault('skip_send_signal', 'skip', '', '', '', 1, 4, 0, dbid) from gp_segment_configuration where role = 'p' and content = -1;
+
+-- there an entryDB in the above SQL, so we need only pick the min pid which is QD
+1: select pg_terminate_backend(pid) from (select min(pid) from pg_stat_activity where query like 'insert into terminate_residual%%') x(pid);
+0<:
+0q:
+
+-- Currently, there is a QE process on seg0 that hangs at the MotionReceiver because the MotionSender has been terminated.
+-- The receiver checks the existence of the libpq connection with the QD every 16 seconds. Therefore, we should sleep for
+-- 20 seconds to ensure it performs the connection check with the QD and exits.
+1: select pg_sleep(20);
+1: select pid, query from gp_dist_random('pg_stat_activity') where query like 'insert into terminate_residual%%';
+1: select gp_inject_fault('skip_send_signal', 'reset', '', '', '', 1, 4, 0, dbid) from gp_segment_configuration where role = 'p' and content = -1;
+1q:
+drop table terminate_residual;

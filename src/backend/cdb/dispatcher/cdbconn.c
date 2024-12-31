@@ -464,6 +464,14 @@ cdbconn_signalQE(SegmentDatabaseDescriptor *segdbDesc,
 {
 	bool		ret;
 
+#ifdef FAULT_INJECTOR
+	if (SIMPLE_FAULT_INJECTOR("skip_send_signal") == FaultInjectorTypeSkip)
+	{
+		if (segdbDesc->isWriter && segdbDesc->segindex == 0)
+			return false;
+	}
+#endif
+
 	PGcancel   *cn = PQgetCancel(segdbDesc->conn);
 
 	if (cn == NULL)
