@@ -1549,10 +1549,15 @@ getlen(Tuplestorestate *state, bool eofOK)
 static void *
 copytup_heap(Tuplestorestate *state, void *tup)
 {
+	void     *tuple;
+
 	if (!is_memtuple((GenericTuple) tup))
-		return heaptuple_copy_to((HeapTuple) tup, NULL, NULL);
+		tuple = heaptuple_copy_to((HeapTuple) tup, NULL, NULL);
 	else
-		return memtuple_copy_to((MemTuple) tup, NULL, NULL);
+		tuple = memtuple_copy_to((MemTuple) tup, NULL, NULL);
+
+	USEMEM(state, GetMemoryChunkSpace(tuple));
+	return tuple;
 }
 
 static void
