@@ -29,12 +29,12 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
-	"github.com/greenplum-db/gp-common-go-libs/dbconn"
-	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	config "github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/dbconn"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
 
 type MockPlatform struct {

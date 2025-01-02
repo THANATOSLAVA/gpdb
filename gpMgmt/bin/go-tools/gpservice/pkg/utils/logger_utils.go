@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/greenplum-db/gp-common-go-libs/operating"
 	"github.com/spf13/cobra"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/operating"
 )
 
 func InitializeLogger(cmd *cobra.Command, logdir string, verbose bool) {
@@ -17,6 +19,31 @@ func InitializeLogger(cmd *cobra.Command, logdir string, verbose bool) {
 	logName := strings.ReplaceAll(cmd.CommandPath(), " ", "_")
 	gplog.InitializeLogging(logName, logdir)
 	gplog.SetColorize(true)
+	gplog.SetUseQuotes(true)
+	gplog.SetIncludeErrorCode(true)
+
+	logPrefixFunc := func(level string) string {
+		prefixFormatStr := "%s,%q,p%06d,%q,%q,%q," // TIMESTAMP,USERNAME,PID,RUN_ID,PROGRAMNAME,HOSTNAME,LOGLEVEL
+		logTimestamp := operating.System.Now().Format("2006-01-02 15:04:05.999999 MST")
+		currentUser, _ := operating.System.CurrentUser()
+		user := currentUser.Username
+		host, _ := operating.System.Hostname()
+		pid := operating.System.Getpid()
+		prefix := fmt.Sprintf(prefixFormatStr, logTimestamp, user, pid, cmd.Root().Name(), host, level)
+		return prefix
+	}
+
+	gplog.SetLogPrefixFunc(logPrefixFunc)
+
+	gplog.SetLogPostfixFunc(func() string {
+		pc, file, line, ok := runtime.Caller(3)
+		if !ok {
+			return ""
+		}
+		details := strings.Split(runtime.FuncForPC(pc).Name(), ".")
+		functionName := details[len(details)-1]
+		return fmt.Sprintf(",%q,%q,%d,", functionName, filepath.Base(file), line)
+	})
 
 	if verbose {
 		gplog.SetShellLogPrefixFunc(func(level string) string {

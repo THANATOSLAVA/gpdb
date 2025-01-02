@@ -17,12 +17,12 @@ import (
 	"google.golang.org/grpc/reflection"
 	grpcStatus "google.golang.org/grpc/status"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	. "github.com/greenplum-db/gpdb/gpservice/internal/platform"
 	. "github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/remote"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 )
 
 var (

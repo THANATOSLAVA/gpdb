@@ -17,7 +17,7 @@ import (
 
 	"context"
 
-	"github.com/greenplum-db/gp-common-go-libs/testhelper"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
 
 func TestPushNotificationToScheduledTaskUpdate(t *testing.T) {

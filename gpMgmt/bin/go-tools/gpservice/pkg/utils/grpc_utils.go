@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 	"google.golang.org/grpc"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 )

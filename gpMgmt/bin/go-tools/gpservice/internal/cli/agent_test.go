@@ -5,10 +5,11 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/greenplum-db/gp-common-go-libs/testhelper"
-	"github.com/greenplum-db/gpdb/gpservice/internal/cli"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
+
+	"github.com/greenplum-db/gpdb/gpservice/internal/cli"
 )
 
 func TestAgentCmd(t *testing.T) {

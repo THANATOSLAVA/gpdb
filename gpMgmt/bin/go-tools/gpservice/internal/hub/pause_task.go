@@ -8,10 +8,10 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 )
 
 // -------------------------------- PauseTasks RPC -----------------------------------------------------------//

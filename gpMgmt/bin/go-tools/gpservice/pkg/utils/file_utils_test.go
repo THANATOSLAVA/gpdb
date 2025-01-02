@@ -7,7 +7,7 @@ import (
 
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 
-	"github.com/greenplum-db/gp-common-go-libs/testhelper"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
 
 func TestReadYamlFile(t *testing.T) {

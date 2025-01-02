@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/internal/agent"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
 
 func TestGetHostName(t *testing.T) {

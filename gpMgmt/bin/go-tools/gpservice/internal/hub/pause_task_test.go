@@ -15,7 +15,7 @@ import (
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
 	"github.com/greenplum-db/gpdb/gpservice/testutils/exectest"
 
-	"github.com/greenplum-db/gp-common-go-libs/testhelper"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
 
 func TestPauseTasks(t *testing.T) {

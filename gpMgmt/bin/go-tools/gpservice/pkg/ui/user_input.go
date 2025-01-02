@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 
 	"github.com/greenplum-db/gpdb/gpservice/constants"
 )

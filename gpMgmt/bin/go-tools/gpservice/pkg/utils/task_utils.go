@@ -8,7 +8,7 @@ import (
 
 	"github.com/robfig/cron/v3"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 )
 
 var (

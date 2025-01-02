@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/greenplum-db/gp-common-go-libs/dbconn"
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/dbconn"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 )
 
 var newDBConnFromEnvironment = dbconn.NewDBConnFromEnvironment

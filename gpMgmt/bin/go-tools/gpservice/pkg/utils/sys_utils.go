@@ -15,8 +15,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
-	"github.com/greenplum-db/gp-common-go-libs/iohelper"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/iohelper"
 )
 
 var (

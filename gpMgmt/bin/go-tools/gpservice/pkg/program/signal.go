@@ -8,9 +8,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/ui"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 )
 
 var (

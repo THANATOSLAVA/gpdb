@@ -3,7 +3,7 @@ package utils
 import (
 	"context"
 
-	"github.com/greenplum-db/gp-common-go-libs/dbconn"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/dbconn"
 )
 
 var (

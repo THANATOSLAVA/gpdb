@@ -9,9 +9,9 @@ import (
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/greenplum-db/gp-common-go-libs/dbconn"
-	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/postgres"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/dbconn"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
 
 func TestReplicationSlot(t *testing.T) {

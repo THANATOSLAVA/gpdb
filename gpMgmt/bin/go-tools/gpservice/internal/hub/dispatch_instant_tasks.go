@@ -11,7 +11,7 @@ import (
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 )
 
 type StreamArgs struct {

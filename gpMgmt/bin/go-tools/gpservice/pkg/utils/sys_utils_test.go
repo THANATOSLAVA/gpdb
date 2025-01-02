@@ -14,8 +14,8 @@ import (
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
 	"golang.org/x/exp/rand"
 
-	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
 
 func TestCheckIfPortFree(t *testing.T) {

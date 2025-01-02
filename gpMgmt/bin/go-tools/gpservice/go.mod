@@ -5,11 +5,11 @@ go 1.23.1
 require (
 	github.com/DATA-DOG/go-sqlmock v1.5.0
 	github.com/fatih/color v1.17.0
-	github.com/greenplum-db/gp-common-go-libs v1.0.19
 	github.com/jmoiron/sqlx v1.3.5
 	github.com/onsi/gomega v1.27.10
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/sergi/go-diff v1.3.1
+	github.gwd.broadcom.net/TNZ/gp-common-go-libs v1.0.25
 	golang.org/x/crypto v0.24.0
 	golang.org/x/exp v0.0.0-20240525044651-4c93da0ed11d
 	google.golang.org/protobuf v1.33.0

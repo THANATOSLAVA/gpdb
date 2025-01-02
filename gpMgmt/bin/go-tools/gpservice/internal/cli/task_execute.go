@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/greenplum-db/gp-common-go-libs/gplog"
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	config "github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
@@ -13,6 +12,7 @@ import (
 	"github.com/greenplum-db/gpdb/gpservice/pkg/ui"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/spf13/cobra"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 )
 
 func ExecuteTaskCmd() *cobra.Command {

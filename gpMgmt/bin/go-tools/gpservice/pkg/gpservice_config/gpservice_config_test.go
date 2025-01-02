@@ -13,10 +13,10 @@ import (
 	"github.com/greenplum-db/gpdb/gpservice/testutils/exectest"
 	"golang.org/x/crypto/ssh"
 
-	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/remote"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
 
 // Enable exectest.NewCommand mocking.

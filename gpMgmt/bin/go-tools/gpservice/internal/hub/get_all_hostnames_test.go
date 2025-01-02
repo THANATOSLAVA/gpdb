@@ -12,9 +12,9 @@ import (
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
 	"google.golang.org/grpc"
 
-	"github.com/greenplum-db/gp-common-go-libs/testhelper"
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/internal/hub"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
 
 func TestServer_GetAllHostNames(t *testing.T) {

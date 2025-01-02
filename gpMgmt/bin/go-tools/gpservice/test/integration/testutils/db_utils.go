@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/greenplum-db/gp-common-go-libs/dbconn"
 	"github.com/jmoiron/sqlx"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/dbconn"
 )
 
 func ExecQuery(t *testing.T, dbname, query string) *sqlx.Rows {
