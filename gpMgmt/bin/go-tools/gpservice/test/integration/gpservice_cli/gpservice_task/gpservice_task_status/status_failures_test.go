@@ -27,7 +27,7 @@ func TestStatusFailure(t *testing.T) {
 			t.Errorf("\nExpected exit code: %v \nGot: %+v", 1, result)
 		}
 
-		expectedOutStr := "No tasks have been scheduled. Please run 'gpservice task schedule' to schedule tasks"
+		expectedOutStr := "no tasks have been scheduled. Please run 'gpservice task schedule' to schedule tasks"
 		if !strings.Contains(result.OutputMsg, expectedOutStr) {
 			t.Errorf("\nExpected string: %#v \nNot found in: %#v", expectedOutStr, result.OutputMsg)
 		}

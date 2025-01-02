@@ -81,7 +81,7 @@ func TestDoStatusTasks(t *testing.T) {
 			t.Fatalf("Expected error")
 		}
 
-		expectedErrMsg := "No tasks have been scheduled. Please run 'gpservice task schedule' to schedule tasks"
+		expectedErrMsg := "no tasks have been scheduled. Please run 'gpservice task schedule' to schedule tasks"
 		if !strings.Contains(err.Error(), expectedErrMsg) {
 			t.Fatalf("Got:%v, Want: %s", err, expectedErrMsg)
 		}

@@ -115,7 +115,7 @@ $ gpservice task status --name task_name1,task_name2
 }
 
 func DoStatusTasks(namesFlag []string, detailFlag bool) error {
-	gplog.Info("Fetching the status of gpservice tasks")
+	gplog.Verbose("Fetching the status of gpservice tasks")
 
 	// validation
 	err := doStatusValidation(namesFlag, detailFlag)
@@ -229,7 +229,7 @@ func GetScheduledAndPausedStatusList(serviceStatus string, result *idl.GetTaskSt
 			scheduledStatsList[task.Name] = list
 		}
 	}
-	gplog.Verbose("Found status for schedule task list:%#+v and paused task list:%#+v\n", scheduledStatsList, pausedStatsList)
+	gplog.Verbose("Found status for schedule task list:%+v and paused task list:%+v\n", scheduledStatsList, pausedStatsList)
 	return scheduledStatsList, pausedStatsList, order, nil
 }
 
