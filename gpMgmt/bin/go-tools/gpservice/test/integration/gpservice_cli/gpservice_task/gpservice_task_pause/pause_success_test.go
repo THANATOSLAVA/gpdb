@@ -350,7 +350,7 @@ func TestPauseSuccess(t *testing.T) {
 			expectedOutStr := []string{"sample_task1 : FAILURE",
 				"[WARNING]:-received an interrupt signal",
 				"[DEBUG]:-Got user input as no",
-				"gpervice task 'sample_task1' failed to pause for the default pause mode",
+				"gpservice task 'sample_task1' failed to pause for the default pause mode",
 				"pause operation canceled by higher priority pause mode",
 			}
 			for _, item := range expectedOutStr {
@@ -508,7 +508,7 @@ func TestPauseSuccess(t *testing.T) {
 			expectedOutStr := []string{"sample_task1 : FAILURE",
 				"[WARNING]:-received an interrupt signal",
 				"[DEBUG]:-Got user input as no",
-				"gpervice task 'sample_task1' failed to pause for the default pause mode",
+				"gpservice task 'sample_task1' failed to pause for the default pause mode",
 				"pause operation canceled by higher priority pause mode",
 			}
 			for _, item := range expectedOutStr {
@@ -1004,7 +1004,7 @@ func DoesPauseInProgress(t *testing.T, cliParams []string) bool {
 	for numTries > 0 {
 		result, _ := testutils.RuntaskPause(cliParams...)
 
-		expectedPattern := `Error Message: Cannot pause gpervice task '.*' in .* because a pause operation in .* is already in progress.`
+		expectedPattern := `Error Message: Cannot pause gpservice task '.*' in .* because a pause operation in .* is already in progress.`
 		re, err := regexp.Compile(expectedPattern)
 		if err != nil {
 			t.Errorf("Failed to compile regex: %v\n", err)

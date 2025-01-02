@@ -165,7 +165,7 @@ func TestDoPauseTasks(t *testing.T) {
 			t.Fatalf("Expected error")
 		}
 
-		expectedErr := "provided task list should contain valid task name only,but task validation failed with error could not find a scheduled task with name 'invalid_task'"
+		expectedErr := "could not find a scheduled task with name 'invalid_task'"
 		if !strings.Contains(err.Error(), expectedErr) {
 			t.Fatalf("Got:%v, Want: %s", err, expectedErr)
 		}
@@ -187,7 +187,7 @@ func TestDoPauseTasks(t *testing.T) {
 			t.Fatalf("Expected error")
 		}
 
-		expectedErrMsg := "No tasks have been scheduled. Please run 'gpservice task schedule' to schedule tasks"
+		expectedErrMsg := "no tasks have been scheduled. Please run 'gpservice task schedule' to schedule tasks"
 		if !strings.Contains(err.Error(), expectedErrMsg) {
 			t.Fatalf("Got:%v, Want: %s", err, expectedErrMsg)
 		}

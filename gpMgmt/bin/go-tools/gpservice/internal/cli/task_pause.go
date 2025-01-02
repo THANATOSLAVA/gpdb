@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
 	"time"
 
 	"github.com/greenplum-db/gpdb/gpservice/pkg/program"
@@ -102,9 +103,7 @@ There are three pause modes for running tasks:
 }
 
 func DoPauseTasks(allTasksFlag, gracefulPause, forcePause bool, namesFlag []string, pauseTimeout time.Duration) error {
-	gplog.Info("Initiating pause operation on scheduled tasks")
-
-	err := doPauseValidation(namesFlag, pauseTimeout)
+	err := doPauseValidation(allTasksFlag, namesFlag, pauseTimeout)
 	if err != nil {
 		return err
 	}
@@ -131,7 +130,7 @@ func DoPauseTasks(allTasksFlag, gracefulPause, forcePause bool, namesFlag []stri
 	return nil
 }
 
-func doPauseValidation(namesFlag []string, pauseTimeout time.Duration) error {
+func doPauseValidation(allTasksFlag bool, namesFlag []string, pauseTimeout time.Duration) error {
 	if pauseTimeout < minPauseTimeoutValue {
 		return fmt.Errorf("pause timeout duration must be greater than or equal to %.2f minutes", minPauseTimeoutValue.Minutes())
 	}
@@ -146,7 +145,6 @@ func doPauseValidation(namesFlag []string, pauseTimeout time.Duration) error {
 	if !isServiceRunning {
 		return errors.New("gpservice is not running. Please run \"gpservice start\" to start the service and re-run this command")
 	}
-	gplog.Verbose("Successfully validated the pause task list")
 
 	return nil
 }
@@ -192,7 +190,7 @@ func DoCallPauseTasksRPCFn(ctx context.Context, namesFlag []string, gracefulPaus
 		return fmt.Errorf("pause tasks RPC failed with error :%w", err)
 	}
 
-	output, isPauseFailed := FormatReturnStatusWithFailureIndicator(result.TaskStatus)
+	output, succededTasksList, isPauseFailed := FormatReturnStatusWithFailureIndicator(result.TaskStatus)
 	if isPauseFailed {
 		return fmt.Errorf("failed to pause one or more task:\n%s", output)
 	}
@@ -200,14 +198,15 @@ func DoCallPauseTasksRPCFn(ctx context.Context, namesFlag []string, gracefulPaus
 		gplog.Info("No Scheduled task found to pause")
 	} else {
 		gplog.Verbose("service response is:\n%s", output)
+		gplog.Info("Successfully paused the gpservice tasks %s", strings.Join(succededTasksList, ", "))
 	}
 
-	gplog.Info("Successfully paused the gpservice tasks")
 	return nil
 }
 
-func FormatReturnStatusWithFailureIndicator(taskStatuses []*idl.TaskStatusResult) (string, bool) {
+func FormatReturnStatusWithFailureIndicator(taskStatuses []*idl.TaskStatusResult) (string, []string, bool) {
 	tasksList := make([]string, len(taskStatuses))
+	var succededTasksList []string
 	for i, status := range taskStatuses {
 		tasksList[i] = status.Name
 	}
@@ -220,8 +219,10 @@ func FormatReturnStatusWithFailureIndicator(taskStatuses []*idl.TaskStatusResult
 		if outStatus.Status == "FAILURE" {
 			isCmdFailed = true
 			outputBuf.WriteString(fmt.Sprintf("%-*s   Error Message: %s\n", maxTaskNameLength, "", outStatus.ErrorMsg))
+		} else {
+			succededTasksList = append(succededTasksList, tasksList[i])
 		}
 	}
 
-	return outputBuf.String(), isCmdFailed
+	return outputBuf.String(), succededTasksList, isCmdFailed
 }

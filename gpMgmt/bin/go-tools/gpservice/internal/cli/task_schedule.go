@@ -260,7 +260,6 @@ func doScheduleValidation(userTaskConfigurationPath string, pauseTaskList []stri
 		if err != nil {
 			return nil, fmt.Errorf("pause list must contain valid task names from the provided task configuration file but failed with error: %w", err)
 		}
-		gplog.Verbose("Successfully validated the pause list")
 	}
 
 	// For Reconfiguration, bail out if the pause flag contains any task name from old configuration file

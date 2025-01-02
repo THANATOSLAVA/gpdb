@@ -225,6 +225,7 @@ func ValidateTaskList(taskList []string, taskConfigFilePath string) error {
 			return fmt.Errorf("could not find a scheduled task with name '%s'", taskName)
 		}
 	}
+	gplog.Verbose("Successfully validated the given task list")
 
 	return nil
 }

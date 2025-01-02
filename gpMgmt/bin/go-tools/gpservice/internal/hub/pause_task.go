@@ -38,7 +38,7 @@ func (s *Server) PauseTasks(rpcCtx context.Context, in *idl.PauseTasksRequest) (
 			return nil, err
 		}
 
-		// If all task are already scheduled then return without any action
+		// If all task are already paused then return without any action
 		if len(in.TaskList) == 0 {
 			return &idl.PauseTasksReply{}, nil
 		}
@@ -258,19 +258,19 @@ func CleanupPauseContext(pauseTaskContext *PauseContext) {
 func doDefaultModePreValidationCheck(taskData *TaskDescriptor, pauseReturnStatus *idl.TaskStatusResult) bool {
 	if taskData.pauseTaskCmdState.defaultWaitPause.isRunning {
 		pauseReturnStatus.Status = FAILURE
-		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot pause gpervice task '%s' in default mode because a pause operation in default mode is already in progress.", taskData.TaskConfigOptions.Name)
+		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot pause gpservice task '%s' in default mode because a pause operation in default mode is already in progress.", taskData.TaskConfigOptions.Name)
 		return false
 	}
 
 	if taskData.pauseTaskCmdState.gracefulPause.isRunning {
 		pauseReturnStatus.Status = FAILURE
-		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot pause gpervice task '%s' in default mode because a graceful pause operation is currently in progress.", taskData.TaskConfigOptions.Name)
+		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot pause gpservice task '%s' in default mode because a graceful pause operation is currently in progress.", taskData.TaskConfigOptions.Name)
 		return false
 	}
 
 	if taskData.pauseTaskCmdState.forcePause.isRunning {
 		pauseReturnStatus.Status = FAILURE
-		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot pause gpervice task '%s' in default mode because a force pause operation is currently in progress.", taskData.TaskConfigOptions.Name)
+		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot pause gpservice task '%s' in default mode because a force pause operation is currently in progress.", taskData.TaskConfigOptions.Name)
 		return false
 	}
 
@@ -280,13 +280,13 @@ func doDefaultModePreValidationCheck(taskData *TaskDescriptor, pauseReturnStatus
 func doGracefulModePreValidationCheck(taskData *TaskDescriptor, pauseReturnStatus *idl.TaskStatusResult) bool {
 	if taskData.pauseTaskCmdState.gracefulPause.isRunning {
 		pauseReturnStatus.Status = FAILURE
-		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot pause gpervice task '%s' in graceful mode because a pause operation in graceful mode is already in progress.", taskData.TaskConfigOptions.Name)
+		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot pause gpservice task '%s' in graceful mode because a pause operation in graceful mode is already in progress.", taskData.TaskConfigOptions.Name)
 		return false
 	}
 
 	if taskData.pauseTaskCmdState.forcePause.isRunning {
 		pauseReturnStatus.Status = FAILURE
-		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot pause gpervice task '%s' in graceful mode because a force pause operation is currently in progress.", taskData.TaskConfigOptions.Name)
+		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot pause gpservice task '%s' in graceful mode because a force pause operation is currently in progress.", taskData.TaskConfigOptions.Name)
 		return false
 	}
 
@@ -296,7 +296,7 @@ func doGracefulModePreValidationCheck(taskData *TaskDescriptor, pauseReturnStatu
 func doForceModePreValidationCheck(taskData *TaskDescriptor, pauseReturnStatus *idl.TaskStatusResult) bool {
 	if taskData.pauseTaskCmdState.forcePause.isRunning {
 		pauseReturnStatus.Status = FAILURE
-		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot forcefully pause gpervice task '%s' because a forceful pause operation is already in progress.", taskData.TaskConfigOptions.Name)
+		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot forcefully pause gpservice task '%s' because a forceful pause operation is already in progress.", taskData.TaskConfigOptions.Name)
 		return false
 	}
 
@@ -345,13 +345,13 @@ func (s *Server) PauseTaskHandler(rpcCtx context.Context, taskList []string, pau
 
 		if !isTaskFound {
 			pauseReturnStatus[index].Status = FAILURE
-			pauseReturnStatus[index].ErrorMsg = fmt.Sprintf("gpervice task '%s' not scheduled", taskName)
+			pauseReturnStatus[index].ErrorMsg = fmt.Sprintf("gpservice task '%s' not scheduled", taskName)
 			continue
 		}
 
 		if taskData.ScheduleState == PAUSED {
 			pauseReturnStatus[index].Status = FAILURE
-			pauseReturnStatus[index].ErrorMsg = fmt.Sprintf("gpervice task '%s' is already paused", taskName)
+			pauseReturnStatus[index].ErrorMsg = fmt.Sprintf("gpservice task '%s' is already paused", taskName)
 			continue
 		}
 
@@ -372,7 +372,7 @@ func (s *Server) PauseTaskHandler(rpcCtx context.Context, taskList []string, pau
 				if err != nil {
 					CleanupPauseContext(&taskData.pauseTaskCmdState.defaultWaitPause)
 					pauseReturnStatus[index].Status = FAILURE
-					pauseReturnStatus[index].ErrorMsg = fmt.Sprintf("gpervice task '%s' failed to pause for the default pause mode with error: %s", taskName, err)
+					pauseReturnStatus[index].ErrorMsg = fmt.Sprintf("gpservice task '%s' failed to pause for the default pause mode with error: %s", taskName, err)
 					continue
 				}
 				CleanupPauseContext(&taskData.pauseTaskCmdState.defaultWaitPause)
@@ -383,7 +383,7 @@ func (s *Server) PauseTaskHandler(rpcCtx context.Context, taskList []string, pau
 			if err != nil {
 				CleanupPauseContext(&taskData.pauseTaskCmdState.gracefulPause)
 				pauseReturnStatus[index].Status = FAILURE
-				pauseReturnStatus[index].ErrorMsg = fmt.Sprintf("gpervice task '%s' failed to pause for the graceful pause mode with error: %s", taskName, err)
+				pauseReturnStatus[index].ErrorMsg = fmt.Sprintf("gpservice task '%s' failed to pause for the graceful pause mode with error: %s", taskName, err)
 				continue
 			}
 			CleanupPauseContext(&taskData.pauseTaskCmdState.gracefulPause)
@@ -393,7 +393,7 @@ func (s *Server) PauseTaskHandler(rpcCtx context.Context, taskList []string, pau
 			if err != nil {
 				CleanupPauseContext(&taskData.pauseTaskCmdState.forcePause)
 				pauseReturnStatus[index].Status = FAILURE
-				pauseReturnStatus[index].ErrorMsg = fmt.Sprintf("gpervice task '%s' failed to pause for the forceful pause mode with error: %s", taskName, err)
+				pauseReturnStatus[index].ErrorMsg = fmt.Sprintf("gpservice task '%s' failed to pause for the forceful pause mode with error: %s", taskName, err)
 				continue
 			}
 			CleanupPauseContext(&taskData.pauseTaskCmdState.forcePause)

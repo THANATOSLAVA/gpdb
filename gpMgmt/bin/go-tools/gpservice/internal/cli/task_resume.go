@@ -109,7 +109,6 @@ func DoCommonValidation(taskList []string) error {
 		if err != nil {
 			return err
 		}
-		gplog.Verbose("Successfully validated the given task list")
 	}
 
 	return nil
