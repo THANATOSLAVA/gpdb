@@ -122,7 +122,13 @@ func (c *Task) ValidateTaskOptions() error {
 // If any one of the task configuration validation fails then the whole task configuration
 // file is treated as a invalid.
 func LoadTaskConfigurationFileFn(serviceConfigFilePath string) ([]Task, error) {
-	gplog.Debug("Loading service task configuration file from %s ", serviceConfigFilePath)
+	var fileStatus string
+	if serviceConfigFilePath == GetServiceTaskConfigPath() {
+		fileStatus = "existing"
+	} else {
+		fileStatus = "updated"
+	}
+	gplog.Debug("Loading %s service task configuration file from %s ", fileStatus, serviceConfigFilePath)
 
 	var taskList []Task
 	err := ReadYamlFile(&taskList, serviceConfigFilePath)
@@ -136,16 +142,16 @@ func LoadTaskConfigurationFileFn(serviceConfigFilePath string) ([]Task, error) {
 		// Validate the config parameters
 		err = task.ValidateTaskOptions()
 		if err != nil {
-			validationErrorMsg.WriteString(fmt.Sprintf("service task %s configuration validation error: %v", task.Name, err))
+			validationErrorMsg.WriteString(fmt.Sprintf("configuration validation of task %s failed: %v", task.Name, err))
 		}
 	}
 
 	if validationErrorMsg.Len() != 0 {
-		return taskList, fmt.Errorf("service task configuration validation failed for one or more tasks: %s", validationErrorMsg.String())
+		return taskList, fmt.Errorf("%s", validationErrorMsg.String())
 	}
 
 	// Configuration is valid
-	gplog.Debug("Successfully validated the service task configuration file")
+	gplog.Debug("Successfully validated the %s service task configuration file", fileStatus)
 
 	return taskList, nil
 }
@@ -169,7 +175,7 @@ func GetTaskConfigurationMapList(taskConfigFilePath string) (map[string]Task, er
 	}
 	// Error out if the same task name is given twice
 	if len(duplicateTaskList) > 0 {
-		return nil, fmt.Errorf("task name should be unique but found duplicate task name in the task configuration file %s", "\""+strings.Join(duplicateTaskList, "\", \"")+"\"")
+		return nil, fmt.Errorf("task name should be unique but found duplicate task name %s in the task configuration file", "\""+strings.Join(duplicateTaskList, "\", \"")+"\"")
 	}
 
 	return tasksByName, nil

@@ -153,8 +153,7 @@ func validateCommandArg(userTaskConfigurationPath string, pauseTaskList []string
 }
 
 func DoScheduleTasks(userTaskConfigurationPath string, pauseTaskList []string, pauseAllTasksFlag bool, deleteAllTaskFlag bool) error {
-	errMsg := "error occurred while configuring tasks for gpservice"
-	gplog.Info("Configuring and scheduling gpservice tasks")
+	gplog.Debug("Configuring and scheduling gpservice tasks")
 
 	taskConfigOptionList, err := doScheduleValidation(userTaskConfigurationPath, pauseTaskList, deleteAllTaskFlag)
 	if err != nil {
@@ -162,7 +161,7 @@ func DoScheduleTasks(userTaskConfigurationPath string, pauseTaskList []string, p
 			gplog.Info("No changes were identified in the new task configuration file")
 			return nil
 		}
-		return fmt.Errorf("%s : %s", errMsg, err)
+		return err
 	}
 
 	if !utils.System.FileExistsAndIsReadable(utils.GetServiceTaskConfigPath()) {
@@ -185,6 +184,7 @@ func doValidateConfigurationUpdate(userTaskConfigurationPath string, pauseTasks 
 	if err != nil {
 		return fmt.Errorf("failed to load old task configuration file %w", err)
 	}
+
 	newTaskConfig, err := utils.LoadTaskConfigurationFile(userTaskConfigurationPath)
 	if err != nil {
 		return fmt.Errorf("failed to load new task configuration file %w", err)
@@ -213,7 +213,7 @@ func doValidateConfigurationUpdate(userTaskConfigurationPath string, pauseTasks 
 }
 
 func doScheduleValidation(userTaskConfigurationPath string, pauseTaskList []string, deleteAllTaskFlag bool) ([]utils.Task, error) {
-	gplog.Info("Performing validation check")
+	gplog.Debug("Performing validation check")
 
 	// Bail out early if gpservice is not running.
 	isServiceRunning := config.IsGPServiceRunning(serviceConfig)
@@ -279,7 +279,7 @@ func doScheduleValidation(userTaskConfigurationPath string, pauseTaskList []stri
 }
 
 func InitializeTasks(taskConfigOptionList []utils.Task, userTaskConfigurationPath string, pauseTaskList []string, pauseAllTasksFlag bool) error {
-	gplog.Info("Running initial configuration setup")
+	gplog.Verbose("Running initial configuration setup")
 
 	// For initial configuration the task configuration file should contain atleast one valid task
 	if len(taskConfigOptionList) == 0 {
@@ -640,7 +640,9 @@ func UpdateTasks(userTaskConfigurationPath string, pauseTaskList []string, pause
 	}
 
 	for action, list := range tasksByActionsMap {
-		gplog.Verbose("Summary of changed task configuration for %s: %#v", action, strings.Join(list, ","))
+		if action != "NA" {
+			gplog.Verbose("Summary of changed task configuration for %s: %#v", action, strings.Join(list, ","))
+		}
 	}
 
 	// copy new config
@@ -773,7 +775,7 @@ func DisplayTaskDiffToConsole(taskToActionList []TaskAction, oldTaskConfig []uti
 }
 
 func printDiff(oldDataStr, newDataStr string) {
-	gplog.Debug("old data: %s, new data: %s", oldDataStr, newDataStr)
+	gplog.Debug("old configuration:\n %s\n, new configuration:\n %s\n", oldDataStr, newDataStr)
 
 	// New task
 	if oldDataStr == "" {

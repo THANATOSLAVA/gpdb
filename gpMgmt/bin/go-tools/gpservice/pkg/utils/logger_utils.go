@@ -30,7 +30,7 @@ func InitializeLogger(cmd *cobra.Command, logdir string, verbose bool) {
 	}
 
 	if cmd.CommandPath() != "gpservice task export" {
-		gplog.Info("Starting %s with args: %v", cmd.CommandPath(), os.Args[2:])
+		gplog.Verbose("Starting %s with args: %v", cmd.CommandPath(), os.Args[len(strings.Split(cmd.CommandPath(), " ")):])
 	}
 }
 

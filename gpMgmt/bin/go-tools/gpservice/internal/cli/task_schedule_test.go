@@ -231,7 +231,7 @@ func TestScheduleCommand(t *testing.T) {
 			t.Fatalf("unexpected error: %v", err)
 		}
 
-		testutils.AssertLogMessage(t, logfile, `\[INFO\]:-Running initial configuration setup`)
+		testutils.AssertLogMessage(t, logfile, `\[DEBUG\]:-Running initial configuration setup`)
 		testutils.AssertLogMessage(t, logfile, `\[DEBUG\]:-Successfully saved service configuration file`)
 		testutils.AssertLogMessage(t, logfile, `\[INFO\]:-All the configured tasks are paused on request`)
 	})
@@ -295,8 +295,7 @@ func TestScheduleTasksCmd(t *testing.T) {
 		}
 		defer utils.ResetSystemFunctions()
 
-		expectedErrMsg := "error occurred while configuring tasks for gpservice : " +
-			"pause list must contain valid task names from the provided task configuration file but failed with error: " +
+		expectedErrMsg := "pause list must contain valid task names from the provided task configuration file but failed with error: " +
 			"could not find a scheduled task with name 'invalid_task1'"
 		args := []string{"--config-file", tmpFile.Name(), "--pause", "invalid_task1"}
 		testutils.ExecuteCobraCommand(t, cli.ScheduleTaskCmd(), args...) // nolint
