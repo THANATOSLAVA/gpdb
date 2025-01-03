@@ -1,0 +1,1701 @@
+name: GPSS Release
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'branch or tag'
+        required: true
+        default: 'develop'
+
+jobs:
+  unit_test_coverage:
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:update
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Run unit tests
+        uses: ./.github/actions/unit-test-coverage
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.28.0+dev.54.g0f2e4b1-rhel7_x86_64.tar.gz'
+          os-release: 'rhel7'
+          gpdb-major-version: 'gpdb6'
+
+
+  test_gpkafka_gpdb6_centos7:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_centos7.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_centos7.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 centos7
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.15.gd51eac6-rhel7_x86_64.tar.gz'
+          os-release: 'centos7'
+          gpdb-major-version: 'gpdb6'
+
+
+  build_test_pack_gpdb6_centos7:
+    needs: test_gpkafka_gpdb6_centos7
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_centos7.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_centos7.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 centos7
+        id: pack_gpdb6_centos7
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.15.gd51eac6-rhel7_x86_64.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'centos7'
+          gpdb-major-version: 'gpdb6'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+
+
+  abi_test_gpdb6_centos7:
+    runs-on: [ gp-tooling ]
+    outputs:
+      artifact-url: ${{ steps.abi_test_gpdb6_centos7.outputs.artifact-url}}
+    needs: build_test_pack_gpdb6_centos7
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7-abi:update
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb6 centos7
+        id: abi_test_gpdb6_centos7
+        uses: ./.github/actions/abi-test
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb6_centos7.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb6_centos7.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.24.0-rhel7-x86_64.rpm'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'centos7'
+          gpdb-major-version: 'gpdb6'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+
+  test_gpkafka_gpdb6_centos6:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_centos6.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_centos6.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos6
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 centos6
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.10.gf0dd166-rhel6_x86_64.debug.tar.gz'
+          os-release: 'centos6'
+          gpdb-major-version: 'gpdb6'
+
+
+  build_test_pack_gpdb6_centos6:
+    needs: test_gpkafka_gpdb6_centos6
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_centos6.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_centos6.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos6
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 centos6
+        id: pack_gpdb6_centos6
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.10.gf0dd166-rhel6_x86_64.debug.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'centos6'
+          gpdb-major-version: 'gpdb6'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+
+
+  abi_test_gpdb6_centos6:
+    runs-on: [ gp-tooling ]
+    outputs:
+      artifact-url: ${{ steps.abi_test_gpdb6_centos6.outputs.artifact-url}}
+    needs: build_test_pack_gpdb6_centos6
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos6-abi
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb6 centos6
+        uses: ./.github/actions/abi-test
+        id: abi_test_gpdb6_centos6
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb6_centos6.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb6_centos6.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.24.0-rhel6-x86_64.rpm'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'centos6'
+          gpdb-major-version: 'gpdb6'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+
+
+  test_gpkafka_gpdb6_ubuntu18:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_ubuntu18.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_ubuntu18.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-ubuntu18
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 ubuntu18
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.5.ge58a08f3ab-ubuntu18.04_x86_64.debug.tar.gz'
+          os-release: 'ubuntu18'
+          gpdb-major-version: 'gpdb6'
+
+
+  build_test_pack_gpdb6_ubuntu18:
+    needs: test_gpkafka_gpdb6_ubuntu18
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_ubuntu18.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_ubuntu18.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-ubuntu18
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 ubuntu18
+        id: pack_gpdb6_ubuntu18
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.5.ge58a08f3ab-ubuntu18.04_x86_64.debug.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'ubuntu18'
+          gpdb-major-version: 'gpdb6'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+
+
+  abi_test_gpdb6_ubuntu18:
+    runs-on: [ gp-tooling ]
+    outputs:
+      artifact-url: ${{ steps.abi_test_gpdb6_ubuntu18.outputs.artifact-url}}
+    needs: build_test_pack_gpdb6_ubuntu18
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-ubuntu18-abi
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb6 ubuntu18
+        id: abi_test_gpdb6_ubuntu18
+        uses: ./.github/actions/abi-test
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb6_ubuntu18.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb6_ubuntu18.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.24.0-ubuntu18.04-amd64.deb'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'ubuntu18'
+          gpdb-major-version: 'gpdb6'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+
+  test_gpkafka_gpdb6_rhel8:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_rhel8.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_rhel8.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 rhel8
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.28.0+dev.79.gf625c060ff-rhel8_x86_64.tar.gz'
+          os-release: 'rhel8'
+          gpdb-major-version: 'gpdb6'
+
+
+  build_test_pack_gpdb6_rhel8:
+    needs: test_gpkafka_gpdb6_rhel8
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_rhel8.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_rhel8.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 rhel8
+        id: pack_gpdb6_rhel8
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.28.0+dev.79.gf625c060ff-rhel8_x86_64.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gpdb/published/gppkg/gppkg-2.2.1.tar.gz'
+          os-release: 'rhel8'
+          gpdb-major-version: 'gpdb6'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+
+
+  abi_test_gpdb6_rhel8:
+    runs-on: [ gp-tooling ]
+    outputs:
+      artifact-url: ${{ steps.abi_test_gpdb6_rhel8.outputs.artifact-url}}
+    needs: build_test_pack_gpdb6_rhel8
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb6 rhel8
+        id: abi_test_gpdb6_rhel8
+        uses: ./.github/actions/abi-test
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb6_rhel8.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb6_rhel8.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/published/gpdb6/greenplum-db-6.28.0-rhel8-x86_64.rpm'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rhel8'
+          gpdb-major-version: 'gpdb6'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+
+  test_gpkafka_gpdb6_rhel9:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_rhel9.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_rhel9.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 rhel9
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.1+dev.33.ge15befc204-rhel9_x86_64.tar.gz'
+          os-release: 'rhel9'
+          gpdb-major-version: 'gpdb6'
+
+  build_test_pack_gpdb6_rhel9:
+    needs: test_gpkafka_gpdb6_rhel9
+
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_rhel9.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_rhel9.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 rhel9
+        id: pack_gpdb6_rhel9
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.1+dev.33.ge15befc204-rhel9_x86_64.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rhel9'
+          gpdb-major-version: 'gpdb6'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+
+
+  abi_test_gpdb6_rhel9:
+    runs-on: [ gp-tooling ]
+    outputs:
+      artifact-url: ${{ steps.abi_test_gpdb6_rhel9.outputs.artifact-url}}
+    needs: build_test_pack_gpdb6_rhel9
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9-abi
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb6 rhel9
+        id: abi_test_gpdb6_rhel9
+        uses: ./.github/actions/abi-test
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb6_rhel9.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb6_rhel9.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.25.3-rhel9-x86_64.rpm'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rhel9'
+          gpdb-major-version: 'gpdb6'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+
+  test_gpkafka_gpdb6_rocky9:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_rocky9.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_rocky9.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 rocky9
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.10.gf0dd166092-rhel9_x86_64.tar.gz'
+          os-release: 'rocky9'
+          gpdb-major-version: 'gpdb6'
+
+
+
+  build_test_pack_gpdb6_rocky9:
+    needs: test_gpkafka_gpdb6_rocky9
+
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_rocky9.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_rocky9.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 rocky9
+        id: pack_gpdb6_rocky9
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.10.gf0dd166092-rhel9_x86_64.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rocky9'
+          gpdb-major-version: 'gpdb6'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+
+
+  abi_test_gpdb6_rocky9:
+    runs-on: [ gp-tooling ]
+    outputs:
+      artifact-url: ${{ steps.abi_test_gpdb6_rocky9.outputs.artifact-url}}
+    needs: build_test_pack_gpdb6_rocky9
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9-abi
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb6 rocky9
+        id: abi_test_gpdb6_rocky9
+        uses: ./.github/actions/abi-test
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb6_rocky9.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb6_rocky9.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.25.3-rhel9-x86_64.rpm'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rocky9'
+          gpdb-major-version: 'gpdb6'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+
+
+  test_gpkafka_gpdb6_oel9:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_oel9.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_oel9.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 oel9
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.10.gf0dd166092-rhel9_x86_64.tar.gz'
+          os-release: 'oel9'
+          gpdb-major-version: 'gpdb6'
+
+  build_test_pack_gpdb6_oel9:
+    needs: test_gpkafka_gpdb6_oel9
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_oel9.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_oel9.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 oel9
+        id: pack_gpdb6_oel9
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.10.gf0dd166092-rhel9_x86_64.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'oel9'
+          gpdb-major-version: 'gpdb6'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+
+
+  abi_test_gpdb6_oel9:
+    runs-on: [ gp-tooling ]
+    outputs:
+      artifact-url: ${{ steps.abi_test_gpdb6_oel9.outputs.artifact-url}}
+    needs: build_test_pack_gpdb6_oel9
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9-abi
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb6 oel9
+        id: abi_test_gpdb6_oel9
+        uses: ./.github/actions/abi-test
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb6_oel9.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb6_oel9.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.25.3-rhel9-x86_64.rpm'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'oel9'
+          gpdb-major-version: 'gpdb6'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+
+  test_gpkafka_gpdb7_rhel8:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb7_rhel8.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb7_rhel8.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel8
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb7 rhel8
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+          os-release: 'rhel8'
+          gpdb-major-version: 'gpdb7'
+
+  build_test_pack_gpdb7_rhel8:
+    needs: test_gpkafka_gpdb7_rhel8
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb7_rhel8.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb7_rhel8.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel8
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb7 rhel8
+        id: pack_gpdb7_rhel8
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rhel8'
+          gpdb-major-version: 'gpdb7'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+
+
+  abi_test_gpdb7_rhel8:
+    runs-on: [ gp-tooling ]
+    outputs:
+      artifact-url: ${{ steps.abi_test_gpdb7_rhel8.outputs.artifact-url}}
+    needs: build_test_pack_gpdb7_rhel8
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb7 rhel8
+        id: abi_test_gpdb7_rhel8
+        uses: ./.github/actions/abi-test
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb7_rhel8.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb7_rhel8.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.3.2-el8-x86_64.rpm'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rhel8'
+          gpdb-major-version: 'gpdb7'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+
+  test_gpkafka_gpdb7_rocky8:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb7_rocky8.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb7_rocky8.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky8
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: Cache go dependencies
+        uses: actions/cache@v3
+        with:
+          path: |
+            /home/gpadmin/.cache/go-build
+            /home/gpadmin/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: Cache maven dependencies for kafka
+        uses: actions/cache@v3
+        with:
+          path: /home/gpadmin/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb7 rocky8
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+          os-release: 'rocky8'
+          gpdb-major-version: 'gpdb7'
+
+  build_test_pack_gpdb7_rocky8:
+    needs: test_gpkafka_gpdb7_rocky8
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb7_rocky8.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb7_rocky8.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky8
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: Cache go dependencies
+        uses: actions/cache@v3
+        with:
+          path: |
+            /home/gpadmin/.cache/go-build
+            /home/gpadmin/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: Cache maven dependencies for kafka
+        uses: actions/cache@v3
+        with:
+          path: /home/gpadmin/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb7 rocky8
+        id: pack_gpdb7_rocky8
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rocky8'
+          gpdb-major-version: 'gpdb7'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+
+
+  abi_test_gpdb7_rocky8:
+    runs-on: [ gp-tooling ]
+    outputs:
+      artifact-url: ${{ steps.abi_test_gpdb7_rocky8.outputs.artifact-url}}
+    needs: build_test_pack_gpdb7_rocky8
+    container:
+      # this is intentional. concourse pipeline uses rhel8 abi image for this step
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb7 rocky8
+        id: abi_test_gpdb7_rocky8
+        uses: ./.github/actions/abi-test
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb7_rocky8.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb7_rocky8.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.3.2-el8-x86_64.rpm'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rocky8'
+          gpdb-major-version: 'gpdb7'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+
+
+  test_gpkafka_gpdb7_oel8:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb7_oel8.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb7_oel8.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel8
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb7 oel8
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+          os-release: 'oel8'
+          gpdb-major-version: 'gpdb7'
+
+  build_test_pack_gpdb7_oel8:
+    needs: test_gpkafka_gpdb7_oel8
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb7_oel8.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb7_oel8.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel8
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb7 oel8
+        id: pack_gpdb7_oel8
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'oel8'
+          gpdb-major-version: 'gpdb7'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+
+
+  abi_test_gpdb7_oel8:
+    runs-on: [ gp-tooling ]
+    outputs:
+      artifact-url: ${{ steps.abi_test_gpdb7_oel8.outputs.artifact-url}}
+    needs: build_test_pack_gpdb7_oel8
+    container:
+      # this is intentional. concourse pipeline uses rhel8 abi image for this step
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb7 oel8
+        id: abi_test_gpdb7_oel8
+        uses: ./.github/actions/abi-test
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb7_oel8.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb7_oel8.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.3.2-el8-x86_64.rpm'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'oel8'
+          gpdb-major-version: 'gpdb7'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+
+
+  test_gpkafka_gpdb7_rhel9:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb7_rhel9.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb7_rhel9.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel9
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb7 rhel9
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.275.g72876c0a2e-el9_x86_64.debug.tar.gz'
+          os-release: 'rhel9'
+          gpdb-major-version: 'gpdb7'
+
+  build_test_pack_gpdb7_rhel9:
+    needs: test_gpkafka_gpdb7_rhel9
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb7_rhel9.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb7_rhel9.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel9
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb7 rhel9
+        id: pack_gpdb7_rhel9
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.275.g72876c0a2e-el9_x86_64.debug.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rhel9'
+          gpdb-major-version: 'gpdb7'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+
+  abi_test_gpdb7_rhel9:
+    runs-on: [ gp-tooling ]
+    outputs:
+      artifact-url: ${{ steps.abi_test_gpdb7_rhel9.outputs.artifact-url}}
+    needs: build_test_pack_gpdb7_rhel9
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9-abi
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb7 rhel9
+        id: abi_test_gpdb7_rhel9
+        uses: ./.github/actions/abi-test
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb7_rhel9.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb7_rhel9.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.3.2-el9-x86_64.rpm'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rhel9'
+          gpdb-major-version: 'gpdb7'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+
+
+  test_gpkafka_gpdb7_rocky9:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb7_rocky9.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb7_rocky9.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rocky9
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb7 rocky9
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.275.g72876c0a2e-el9_x86_64.debug.tar.gz'
+          os-release: 'rocky9'
+          gpdb-major-version: 'gpdb7'
+
+  build_test_pack_gpdb7_rocky9:
+    needs: test_gpkafka_gpdb7_rocky9
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb7_rocky9.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb7_rocky9.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rocky9
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb7 rocky9
+        id: pack_gpdb7_rocky9
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.275.g72876c0a2e-el9_x86_64.debug.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rocky9'
+          gpdb-major-version: 'gpdb7'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+
+
+  abi_test_gpdb7_rocky9:
+    runs-on: [ gp-tooling ]
+    outputs:
+      artifact-url: ${{ steps.abi_test_gpdb7_rocky9.outputs.artifact-url}}
+    needs: build_test_pack_gpdb7_rocky9
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9-abi
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb7 rocky9
+        id: abi_test_gpdb7_rocky9
+        uses: ./.github/actions/abi-test
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb7_rocky9.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb7_rocky9.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.3.2-el9-x86_64.rpm'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rocky9'
+          gpdb-major-version: 'gpdb7'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+
+  test_gpkafka_gpdb7_oel9:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb7_oel9.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb7_oel9.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-oel9
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID:  ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb7 oel9
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.275.g72876c0a2e-el9_x86_64.debug.tar.gz'
+          os-release: 'oel9'
+          gpdb-major-version: 'gpdb7'
+
+  build_test_pack_gpdb7_oel9:
+    needs: test_gpkafka_gpdb7_oel9
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb7_oel9.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb7_oel9.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-oel9
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID:  ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb7 oel9
+        id: pack_gpdb7_oel9
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.275.g72876c0a2e-el9_x86_64.debug.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'oel9'
+          gpdb-major-version: 'gpdb7'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+
+
+  abi_test_gpdb7_oel9:
+    runs-on: [ gp-tooling ]
+    outputs:
+      artifact-url: ${{ steps.abi_test_gpdb7_oel9.outputs.artifact-url}}
+    needs: build_test_pack_gpdb7_oel9
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9-abi
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb7 oel9
+        uses: ./.github/actions/abi-test
+        id: abi_test_gpdb7_oel9
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb7_oel9.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb7_oel9.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.3.2-el9-x86_64.rpm'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'oel9'
+          gpdb-major-version: 'gpdb7'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key:  ${{secrets.MINIO_SECRET_KEY}}
+
+  push_release_bundle:
+    runs-on: [ gp-tooling ]
+    needs:
+      - abi_test_gpdb6_centos6
+      - abi_test_gpdb6_centos7
+      - abi_test_gpdb6_ubuntu18
+      - abi_test_gpdb6_rhel8
+      - abi_test_gpdb6_rhel9
+      - abi_test_gpdb6_rocky9
+      - abi_test_gpdb6_oel9
+      - abi_test_gpdb7_rhel8
+      - abi_test_gpdb7_rocky8
+      - abi_test_gpdb7_oel8
+      - abi_test_gpdb7_rhel9
+      - abi_test_gpdb7_rocky9
+      - abi_test_gpdb7_oel9
+
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-jfrog:latest
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+
+      - name: 'Pull release package for gpdb6_centos6'
+        run: 'mkdir -p ../abi_test_gpdb6_centos6 && cd ../abi_test_gpdb6_centos6 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb6_centos6.outputs.artifact-url}} . &&  tar -xzvf release*'
+        shell: bash -l {0}
+
+      - name: 'Pull release package for gpdb6_centos7'
+        run: 'mkdir -p ../abi_test_gpdb6_centos7 && cd ../abi_test_gpdb6_centos7 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb6_centos7.outputs.artifact-url}} . &&  tar -xzvf release*'
+        shell: bash -l {0}
+
+
+      - name: 'Pull release package for gpdb6_ubuntu18'
+        run: 'mkdir -p ../abi_test_gpdb6_ubuntu18 && cd ../abi_test_gpdb6_ubuntu18 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb6_ubuntu18.outputs.artifact-url}} . &&  tar -xzvf release*'
+        shell: bash -l {0}
+
+      - name: 'Pull release package for gpdb6_rhel8'
+        run: 'mkdir -p ../abi_test_gpdb6_rhel8 && cd ../abi_test_gpdb6_rhel8 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb6_rhel8.outputs.artifact-url}} . &&  tar -xzvf release*'
+        shell: bash -l {0}
+
+      - name: 'Pull release package for gpdb6_rhel9'
+        run: 'mkdir -p ../abi_test_gpdb6_rhel9 && cd ../abi_test_gpdb6_rhel9 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb6_rhel9.outputs.artifact-url}} . &&  tar -xzvf release*'
+        shell: bash -l {0}
+
+      - name: 'Pull release package for gpdb6_rocky9'
+        run: 'mkdir -p ../abi_test_gpdb6_rocky9 && cd ../abi_test_gpdb6_rocky9 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb6_rocky9.outputs.artifact-url}} . &&  tar -xzvf release*'
+        shell: bash -l {0}
+
+      - name: 'Pull release package for gpdb6_oel9'
+        run: 'mkdir -p ../abi_test_gpdb6_oel9 && cd ../abi_test_gpdb6_oel9 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb6_oel9.outputs.artifact-url}} . &&  tar -xzvf release*'
+        shell: bash -l {0}
+
+      - name: 'Pull release package for gpdb7_rhel8'
+        run: 'mkdir -p ../abi_test_gpdb7_rhel8 && cd ../abi_test_gpdb7_rhel8 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb7_rhel8.outputs.artifact-url}} . &&  tar -xzvf release*'
+        shell: bash -l {0}
+
+      - name: 'Pull release package for gpdb7_rocky8'
+        run: 'mkdir -p ../abi_test_gpdb7_rocky8 && cd ../abi_test_gpdb7_rocky8 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb7_rocky8.outputs.artifact-url}} . &&  tar -xzvf release*'
+        shell: bash -l {0}
+
+      - name: 'Pull release package for gpdb7_oel8'
+        run: 'mkdir -p ../abi_test_gpdb7_oel8 && cd ../abi_test_gpdb7_oel8 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb7_oel8.outputs.artifact-url}} . &&  tar -xzvf release*'
+        shell: bash -l {0}
+
+      - name: 'Pull release package for gpdb7_rhel9'
+        run: 'mkdir -p ../abi_test_gpdb7_rhel9 && cd ../abi_test_gpdb7_rhel9 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb7_rhel9.outputs.artifact-url}} . &&  tar -xzvf release*'
+        shell: bash -l {0}
+
+      - name: 'Pull release package for gpdb7_rocky9'
+        run: 'mkdir -p ../abi_test_gpdb7_rocky9 && cd ../abi_test_gpdb7_rocky9 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb7_rocky9.outputs.artifact-url}} . &&  tar -xzvf release*'
+        shell: bash -l {0}
+
+      - name: 'Pull release package for gpdb7_oel9'
+        run: 'mkdir -p ../abi_test_gpdb7_oel9 && cd ../abi_test_gpdb7_oel9 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb7_oel9.outputs.artifact-url}} . &&  tar -xzvf release*'
+        shell: bash -l {0}
+
+      - name: Push release bundle
+        shell: bash -l {0}
+        run: |
+          cd ..
+          set -ex
+          git config --global --add safe.directory /__w/gp-stream-server/gpss_src
+          pushd gpss_src
+          version=`git describe --tags`
+          popd
+          export GPSS_VERSION=$version
+          
+          # Files are uploaded to pivnet
+          mkdir -p gpss_release
+          find abi_test_gpdb6_centos6/RHEL6/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+          find abi_test_gpdb6_centos7/RHEL7/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+          find abi_test_gpdb6_rhel8/RHEL8/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+          find abi_test_gpdb6_ubuntu18/UBUNTU1804/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+          find abi_test_gpdb6_rhel9/RHEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+          find abi_test_gpdb6_rocky9/ROCKY9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+          find abi_test_gpdb6_oel9/OEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+          find abi_test_gpdb7_rhel8/RHEL8/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+          find abi_test_gpdb7_rocky8/ROCKY8/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+          find abi_test_gpdb7_oel8/OEL8/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+          find abi_test_gpdb7_rhel9/RHEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+          find abi_test_gpdb7_rocky9/ROCKY9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+          find abi_test_gpdb7_oel9/OEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+          cp gpss_src/gppkg/open_source_licenses.txt \
+          gpss_release/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_${GPSS_VERSION}_GA.txt
+          
+          # pivnet metadata
+          mkdir -p metadata
+          cat gpss_src/gppkg/metadata.yml.in | sed "s/#gpssver#/${GPSS_VERSION}/g" > metadata/metadata.yml
+          
+          # Release copies on jfrog
+          mkdir -p gpss_release_tarball
+          tar -czf gpss_release_${GPSS_VERSION}.tar.gz gpss_release metadata
+          mv gpss_release_${GPSS_VERSION}.tar.gz gpss_release_tarball
+          jfrog config add gp-virtual --url https://usw1.packages.broadcom.com --user gp-github-admin --password ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+          jfrog rt u "gpss_release_tarball/gpss_release_${GPSS_VERSION}.tar.gz" "tds-greenplum-generic-virtual/greenplum/dataflow/gpss/release/" --flat --server-id gp-virtual
+
+          echo "## Success! Uploaded release binaries to Artifactory 🥳" >> $GITHUB_STEP_SUMMARY          
+          echo '### Published binaries for below versions:'  >> $GITHUB_STEP_SUMMARY
+          echo "| GPDB version  | OS release |" >> $GITHUB_STEP_SUMMARY
+          echo "| -------- | ------- |"  >> $GITHUB_STEP_SUMMARY
+          for dir in ./abi_*/; do
+            dir=${dir%*/}
+            mapfile -td _ fields <<<"$dir"
+            echo  "| ${fields[2]} | ${fields[3]/$'\n'} |"  >>  $GITHUB_STEP_SUMMARY
+          done
+          echo "### Download" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "[Click here to download the release package](https://usw1.packages.broadcom.com/ui/native/tds-greenplum-generic-virtual/greenplum/dataflow/gpss/release/gpss_release_${GPSS_VERSION}.tar.gz)" >> $GITHUB_STEP_SUMMARY
+
+      - name: cleanup intermediates
+        shell: bash -l {0}
+        continue-on-error: true
+        run: |
+          echo "cleaning intermediate artifacts from Minio"
+          aws s3 --endpoint-url $AWS_ENDPOINT_URL rm ${{needs.abi_test_gpdb6_ubuntu18.outputs.artifact-url}}
+          aws s3 --endpoint-url $AWS_ENDPOINT_URL rm ${{needs.abi_test_gpdb6_rhel8.outputs.artifact-url}} 
+          aws s3 --endpoint-url $AWS_ENDPOINT_URL rm ${{needs.abi_test_gpdb6_rhel9.outputs.artifact-url}} 
+          aws s3 --endpoint-url $AWS_ENDPOINT_URL rm ${{needs.abi_test_gpdb6_rocky9.outputs.artifact-url}}
+          aws s3 --endpoint-url $AWS_ENDPOINT_URL rm ${{needs.abi_test_gpdb6_oel9.outputs.artifact-url}} 
+          aws s3 --endpoint-url $AWS_ENDPOINT_URL rm ${{needs.abi_test_gpdb7_rhel8.outputs.artifact-url}} 
+          aws s3 --endpoint-url $AWS_ENDPOINT_URL rm ${{needs.abi_test_gpdb7_rocky8.outputs.artifact-url}}
+          aws s3 --endpoint-url $AWS_ENDPOINT_URL rm ${{needs.abi_test_gpdb7_oel8.outputs.artifact-url}}
+          aws s3 --endpoint-url $AWS_ENDPOINT_URL rm ${{needs.abi_test_gpdb7_rhel9.outputs.artifact-url}} 
+          aws s3 --endpoint-url $AWS_ENDPOINT_URL rm ${{needs.abi_test_gpdb7_rocky9.outputs.artifact-url}} 
+          aws s3 --endpoint-url $AWS_ENDPOINT_URL rm ${{needs.abi_test_gpdb7_oel9.outputs.artifact-url}}
+
+      - name: cleanup
+        if: always()
+        run: |
+          rm -rf "${GITHUB_WORKSPACE:?}"/*
+          rm -rf "/github/home/.jfrog"
+          rm -rf "${GITHUB_WORKSPACE:?}"/../abi*
+          rm -rf "${GITHUB_WORKSPACE:?}"/../gpss_release*
+          rm -rf "${GITHUB_WORKSPACE:?}"/../metadata
+        shell: bash -l {0}

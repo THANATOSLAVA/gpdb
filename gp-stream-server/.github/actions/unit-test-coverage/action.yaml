@@ -1,0 +1,34 @@
+name: 'Unit test coverage'
+description: "Builds GPSS and runs unit tests"
+
+inputs:
+  gpdb-bin:
+    required: true
+    description: Path to GPDB binary. gs:\\path
+  os-release:
+    required: true
+    description: os release name
+  gpdb-major-version:
+    required: true
+    description: gpdb6 or gpdb7
+
+runs:
+  using: composite
+  steps:
+
+    - name: 'Pull GPDB binary for ${{ inputs.gpdb-major-version }} ${{ inputs.os-release }}'
+      run: 'mkdir -p /home/gpadmin/gpdb_bin && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{ inputs.gpdb-bin }} /home/gpadmin/gpdb_bin'
+      shell: bash -l {0}
+
+    - name: run unit tests
+      run: ./docker/docker_bin/task_test_unit_coverage.sh
+      shell: bash -l {0}
+      env:
+        HOME: '/home/gpadmin'
+        GPSS_SRC_PATH: ${{ github.workspace }}
+
+    - name: cleanup
+      if: always()
+      run: |
+        rm -rf "${GITHUB_WORKSPACE:?}"/*
+      shell: bash -l {0}

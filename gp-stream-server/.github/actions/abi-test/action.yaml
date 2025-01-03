@@ -1,0 +1,90 @@
+name: 'Build and run GPSS abi tests'
+description: "Builds GPSS and runs tests"
+
+inputs:
+  gpdb-bin:
+    required: true
+    description: Path to GPDB binary. gs:\\path
+  gppkg-v2-bin:
+    required: true
+    description: Path to GPPKG binary. gs:\\path
+  os-release:
+    required: true
+    description: os release name
+  gpdb-major-version:
+    required: true
+    description: gpdb6 or gpdb7
+  artifact-url:
+    required: true
+    description: url to artifacts produced
+  utils-url:
+    required: true
+    description: url to artifacts produced
+  gpdb-url:
+    required: true
+    description: url to artifacts produced
+outputs:
+  artifact-url:
+    description: "s3 url of the uploaded release bundle"
+    value: ${{ steps.get_release_url.outputs.url}}
+
+runs:
+  using: composite
+  steps:
+    - name: Install AWS CLI v2
+      uses: ./.github/actions/get-aws-cli
+      with:
+        os-release: ${{ inputs.os-release }}
+
+    - name: 'Fix aws for centos6'
+      if: ${{ inputs.os-release == 'centos6' }}
+      run: 'sudo mkdir -p /github/home/.local/bin && sudo rm -rf /github/home/.local/bin/aws && sudo ln -s /usr/local/bin/aws /github/home/.local/bin/aws'
+      shell: bash -l {0}
+
+    - name: 'Pull gpdb_installer'
+      run: 'mkdir -p ../gpdb_installer && cd ../gpdb_installer && /github/home/.local/bin/aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{ inputs.gpdb-url }} .'
+      shell: bash -l {0}
+
+
+    - name: 'Pull release_pkg'
+      run: 'mkdir -p ../release_pkg && cd ../release_pkg && /github/home/.local/bin/aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{ inputs.artifact-url }} . &&  tar -xzvf release*'
+      shell: bash -l {0}
+
+
+    - name: 'Pull test utils'
+      run: 'mkdir -p ../test_utilities && cd ../test_utilities && /github/home/.local/bin/aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{ inputs.utils-url }} . && tar -xzvf test*'
+      shell: bash -l {0}
+
+
+    - name: 'Pull GPPKG binary'
+      if: ${{ inputs.gpdb-major-version == 'gpdb7' }}
+      run: 'mkdir -p ../gppkg_v2_bin && cd ../gppkg_v2_bin && /github/home/.local/bin/aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{ inputs.gppkg-v2-bin }} . && tar -xzvf gppkg*'
+      shell: bash -l {0}
+
+    - name: Run abi test
+      run: cd .. && ./gpss_src/concourse/scripts/gpss_abi_test.bash -l {0}
+      shell: bash -l {0}
+      env:
+        HOME: '/home/gpadmin'
+        GPSS_SRC_PATH: ${{ github.workspace }}
+        TARGET_OS:  ${{ inputs.os-release }}
+        GPDB_MAJOR_VERSION: ${{ inputs.gpdb-major-version }}
+
+    - name: "Generate output url"
+      id: get_release_url
+      shell: bash -l {0}
+      run: |
+        echo "url=${{ inputs.artifact-url }}" 
+        echo "url=${{ inputs.artifact-url }}" >> "$GITHUB_OUTPUT"
+
+    - name: cleanup
+      if: always()
+      run: |
+        rm -rf "${GITHUB_WORKSPACE:?}"/*
+        cd ..
+        rm -rf gpdb_installer
+        rm -rf gppkg_v2_bin
+        rm -rf release_pkg
+        rm -rf test_utilities
+        rm -rf unpack_tar
+      shell: bash -l {0}

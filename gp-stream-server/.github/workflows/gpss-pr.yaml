@@ -1,0 +1,334 @@
+name: GPSS PR
+
+on:
+  pull_request:
+
+concurrency:
+  # cancel current workflow if new commit is pushed to same branch
+  group: ci-gpss-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit_test_coverage:
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:update
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+
+      - name: Cache
+        uses: actions/cache@v3
+        with:
+          path: |
+            /home/gpadmin/.cache/go-build
+            /home/gpadmin/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+      - name: Run unit tests
+        uses: ./.github/actions/unit-test-coverage
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.28.0+dev.54.g0f2e4b1-rhel7_x86_64.tar.gz'
+          os-release: 'rhel7'
+          gpdb-major-version: 'gpdb6'
+
+
+  build_and_test_gpdb6_rhel8:
+    runs-on: [ gp-tooling ]
+    needs: test_gpkafka_gpdb6_rhel8
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+    steps:
+      - name: Cache go dependencies
+        uses: actions/cache@v3
+        with:
+          path: |
+            /home/gpadmin/.cache/go-build
+            /home/gpadmin/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: Cache maven dependencies for kafka
+        uses: actions/cache@v3
+        with:
+          path: /home/gpadmin/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      - name: checkout
+        uses: actions/checkout@v3
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build and test gpdb6 rhel8
+        uses: ./.github/actions/build-and-test
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.28.0+dev.79.gf625c060ff-rhel8_x86_64.tar.gz'
+          os-release: 'rhel8'
+          gpdb-major-version: 'gpdb6'
+          oauth-token: '${{ secrets.OAUTH_TOKEN }}'
+
+  test_gpkafka_gpdb6_rhel8:
+    runs-on: [ gp-tooling ]
+    needs: unit_test_coverage
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+    steps:
+      - name: Cache go dependencies
+        uses: actions/cache@v3
+        with:
+          path: |
+            /home/gpadmin/.cache/go-build
+            /home/gpadmin/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: Cache maven dependencies for kafka
+        uses: actions/cache@v3
+        with:
+          path: /home/gpadmin/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      - name: checkout
+        uses: actions/checkout@v3
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build and test gpkafka gpdb6 rhel8
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.28.0+dev.79.gf625c060ff-rhel8_x86_64.tar.gz'
+          os-release: 'rhel8'
+          gpdb-major-version: 'gpdb6'
+          oauth-token: '${{ secrets.OAUTH_TOKEN }}'
+
+
+  build_and_test_gpdb7_rocky8:
+    runs-on: [ gp-tooling ]
+    needs: test_gpkafka_gpdb7_rocky8
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky8
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+    steps:
+
+      - name: Cache go dependencies
+        uses: actions/cache@v3
+        with:
+          path: |
+            /home/gpadmin/.cache/go-build
+            /home/gpadmin/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: Cache maven dependencies for kafka
+        uses: actions/cache@v3
+        with:
+          path: /home/gpadmin/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      - name: checkout
+        uses: actions/checkout@v3
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+      - name: Build and test gpdb7 rocky8
+        uses: ./.github/actions/build-and-test
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+          os-release: 'rocky8'
+          gpdb-major-version: 'gpdb7'
+          oauth-token: '${{ secrets.OAUTH_TOKEN }}'
+
+
+  test_gpkafka_gpdb7_rocky8:
+    runs-on: [ gp-tooling ]
+    needs: unit_test_coverage
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky8
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+    steps:
+
+      - name: Cache go dependencies
+        uses: actions/cache@v3
+        with:
+          path: |
+            /home/gpadmin/.cache/go-build
+            /home/gpadmin/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: Cache maven dependencies for kafka
+        uses: actions/cache@v3
+        with:
+          path: /home/gpadmin/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      - name: checkout
+        uses: actions/checkout@v3
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+      - name: Build and test gpdb7 rocky8
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+          os-release: 'rocky8'
+          gpdb-major-version: 'gpdb7'
+          oauth-token: '${{ secrets.OAUTH_TOKEN }}'
+
+
+  build_and_test_gpdb6_centos7:
+    runs-on: [ gp-tooling ]
+    needs: test_gpkafka_gpdb6_centos7
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:update
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+    steps:
+      - name: Cache go dependencies
+        uses: actions/cache@v3
+        with:
+          path: |
+            /home/gpadmin/.cache/go-build
+            /home/gpadmin/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: Cache maven dependencies for kafka
+        uses: actions/cache@v3
+        with:
+          path: /home/gpadmin/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          submodules: 'true'
+
+      - name: Build and test gpdb6 rhel7
+        uses: ./.github/actions/build-and-test
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.28.0+dev.54.g0f2e4b1-rhel7_x86_64.tar.gz'
+          os-release: 'rhel7'
+          gpdb-major-version: 'gpdb6'
+          oauth-token: '${{ secrets.OAUTH_TOKEN }}'
+
+
+  test_gpkafka_gpdb6_centos7:
+    runs-on: [ gp-tooling ]
+    needs: unit_test_coverage
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:update
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+    steps:
+      - name: Cache go dependencies
+        uses: actions/cache@v3
+        with:
+          path: |
+            /home/gpadmin/.cache/go-build
+            /home/gpadmin/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: Cache maven dependencies for kafka
+        uses: actions/cache@v3
+        with:
+          path: /home/gpadmin/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          submodules: 'true'
+
+      - name: Build and test gpdb6 rhel7
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.28.0+dev.54.g0f2e4b1-rhel7_x86_64.tar.gz'
+          os-release: 'rhel7'
+          gpdb-major-version: 'gpdb6'
+          oauth-token: '${{ secrets.OAUTH_TOKEN }}'

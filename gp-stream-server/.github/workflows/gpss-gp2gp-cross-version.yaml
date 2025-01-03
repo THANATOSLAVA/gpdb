@@ -1,0 +1,68 @@
+name: GP2GP cross version
+
+on:
+  workflow_dispatch:
+
+jobs:
+
+  cross_connection_gpss_rocky8:
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky8
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+        GPDB7_BIN: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+        GPDB6_BIN: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.15.gd51eac64d6-rhel8_x86_64.tar.gz'
+
+    steps:
+
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: 'Copy source'
+        run: |
+          pwd
+          mkdir -p /home/gpadmin/gpss_src/
+          cp -r *  /home/gpadmin/gpss_src/
+        shell: bash
+
+      - name: Install AWS CLI v2
+        shell: bash
+        run:  |
+          curl -k "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+          unzip -q /tmp/awscliv2.zip -d /tmp
+          rm /tmp/awscliv2.zip
+          sudo /tmp/aws/install --update
+          rm -rf /tmp/aws/
+
+      - name: 'Pull GPDB binary for gpdb7 rocky8'
+        run: 'mkdir -p /home/gpadmin/gpdb7_bin && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp $GPDB7_BIN /home/gpadmin/gpdb7_bin'
+        shell: bash
+
+      - name: 'Pull GPDB binary for gpdb6 rocky8'
+        run: 'mkdir -p /home/gpadmin/gpdb6_bin && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp $GPDB6_BIN /home/gpadmin/gpdb6_bin'
+        shell: bash
+
+      - name: 'Pull GPDB binary for gpdb6 rocky8'
+        run: 'mkdir -p /home/gpadmin/gpdb6_bin && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp $GPDB6_BIN /home/gpadmin/gpdb6_bin'
+        shell: bash
+
+      - name: 'Test cross_connection_gpss_rocky8'
+        run: ./concourse/scripts/cross_connection_gp2gp.bash
+        shell: bash
+        env:
+          HOME: '/home/gpadmin'
+          TARGET_OS: rocky8
+
+

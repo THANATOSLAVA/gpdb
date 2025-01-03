@@ -126,6 +126,7 @@ jobs:
       - name: gpdb_bin
     image: gpss-centos7
     timeout: 30m
+
   on_failure:
     put: gpss_pr_status
     params:
