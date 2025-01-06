@@ -224,6 +224,37 @@ def impl(conetxt, tabname):
         dbconn.execSQL(conn, sql)
         conn.commit()
 
+@given('the user create a multi-level partition table with name "{tabname}"')
+def impl(context, tabname):
+    dbname = 'gptest'
+    with dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False) as conn:
+        sql = """
+CREATE TABLE {tabname} (id int, year int, quarter int, region text)
+        PARTITION BY RANGE (year)
+                SUBPARTITION BY RANGE (quarter)
+                        SUBPARTITION TEMPLATE
+                        (
+                                START (1) END (5) EVERY (1)
+                        )
+                SUBPARTITION BY LIST (region)
+                SUBPARTITION TEMPLATE
+                (
+                        SUBPARTITION usa VALUES ('usa'),
+                        SUBPARTITION apj VALUES ('apj')
+                )
+        ( START (2008) END (2010) )""".format(tabname=tabname)
+        dbconn.execSQL(conn, sql)
+        conn.commit()
+
+@given('the user relocates table with name "{tabname}" to schema "{schemaname}"')
+def impl(context, tabname, schemaname):
+    dbname = 'gptest'
+    with dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False) as conn:
+        sql = "CREATE SCHEMA IF NOT EXISTS {schemaname}".format(schemaname=schemaname)
+        dbconn.execSQL(conn, sql)
+        sql = "ALTER TABLE {tabname} SET SCHEMA {schemaname}".format(tabname=tabname, schemaname=schemaname)
+        dbconn.execSQL(conn, sql)
+        conn.commit()
 
 @given('the user executes "{sql}" with named connection "{cname}"')
 def impl(context, cname, sql):
@@ -3145,6 +3176,9 @@ def impl(context):
 @when('the user runs gpexpand with the latest gpexpand_inputfile with additional parameters {additional_params}')
 def impl(context, additional_params=''):
     gpexpand = Gpexpand(context, working_directory=context.working_directory)
+    # Additional params is specified as a space delimited list in double quotes
+    # So strip away the quotes.
+    additional_params = additional_params.strip('\"')
     ret_code, std_err, std_out = gpexpand.initialize_segments(additional_params)
     if ret_code != 0:
         raise Exception("gpexpand exited with return code: %d.\nstderr=%s\nstdout=%s" % (ret_code, std_err, std_out))

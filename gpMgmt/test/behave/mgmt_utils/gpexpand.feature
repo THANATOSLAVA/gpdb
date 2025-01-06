@@ -673,6 +673,32 @@ Feature: expand the cluster by adding more segments
         Then the numsegments of table "partition_test" is 4
         Then distribution information from table "partition_test" with data in "gptest" is verified against saved data
 
+    @gpexpand_verify_partition_table
+    @demo_cluster
+    Scenario: Verify should succeed when expand partition table with heterogeneous schemas and --detailed-progress
+        Given the database is not running
+        And a working directory of the test as '/home/gpadmin/gpexpand'
+        And a temporary directory under "/home/gpadmin/gpexpand/expandedData" to expand into
+        And the cluster is generated with "1" primaries only
+        And database "gptest" exists
+        And the user create a multi-level partition table with name "hetero_schema_part"
+        And the user relocates table with name "hetero_schema_part" to schema "part_schema_root"
+        And the user relocates table with name "hetero_schema_part_1_prt_1" to schema "part_schema_level1"
+        And the user relocates table with name "hetero_schema_part_1_prt_1_2_prt_1_3_prt_usa" to schema "part_schema_level3"
+        And there are no gpexpand_inputfiles
+        And the cluster is setup for an expansion on hosts "localhost"
+        When the user runs gpexpand interview to add 3 new segment and 0 new host "ignored.host"
+        Then the number of segments have been saved
+        When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent --detailed-progress"
+        Then verify that the cluster has 3 new segments
+        When the user runs gpexpand to redistribute
+        Then the tables have finished expanding
+        Then the numsegments of table "part_schema_root.hetero_schema_part" is 4
+        Then the numsegments of table "part_schema_level1.hetero_schema_part_1_prt_1" is 4
+        Then the numsegments of table "public.hetero_schema_part_1_prt_1_2_prt_2" is 4
+        Then the numsegments of table "part_schema_level3.hetero_schema_part_1_prt_1_2_prt_1_3_prt_usa" is 4
+        Then the numsegments of table "public.hetero_schema_part_1_prt_1_2_prt_1_3_prt_apj" is 4
+
     @gpexpand_segment
     @concourse_cluster
     Scenario: on expand check if one or more cluster is down
