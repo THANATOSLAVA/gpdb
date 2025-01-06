@@ -885,6 +885,16 @@ def impl(context, command, out_msg):
     check_stdout_msg(context, out_msg)
 
 
+@when('{command} should print below text to stdout')
+@then('{command} should print below text to stdout')
+def impl(context, command):
+    out_msg = [line.strip() for line in context.text.strip().splitlines()]
+    stdout_msg = [line.strip() for line in context.stdout_message.strip().splitlines()]
+    if out_msg != stdout_msg:
+        err_str = "Expected stdout string '%s' and found: '%s'" % (context.text, context.stdout_message)
+        raise Exception(err_str)
+
+
 @then('{command} should not print "{out_msg}" to stdout')
 def impl(context, command, out_msg):
     check_string_not_present_stdout(context, out_msg)

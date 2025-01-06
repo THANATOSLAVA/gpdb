@@ -3294,10 +3294,21 @@ all_checks = {
 #-------------------------------------------------------------------------------
 def listAllChecks():
 
-    myprint('\nList of gpcheckcat tests:\n')
-    for name in sorted(all_checks, key=lambda x: all_checks[x]["order"]):
-        myprint(" %24s: %s" % \
-                (name, all_checks[name]["description"]))
+    def print_checks(checks, message):
+        myprint('\n{0}:\n'.format(message))
+        for name in sorted(checks, key=lambda x: all_checks[x]["order"]):
+            myprint(" {0:>24}: {1}".format(name, all_checks[name]['description']))
+
+    online_checks = {}
+    offline_checks = {}
+    for k, v in all_checks.items():
+        if v["online"]:
+            online_checks[k] = v
+        else:
+            offline_checks[k] = v
+
+    print_checks(online_checks, "List of gpcheckcat online or non-restricted mode tests (with -O option)")
+    print_checks(offline_checks, "Additional tests run when using offline or restricted mode (default)")
     myprint('')
 
 

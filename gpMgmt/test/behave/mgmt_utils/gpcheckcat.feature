@@ -737,9 +737,32 @@ Feature: gpcheckcat tests
         And gpcheckcat should print "Found no catalog issue" to stdout
         And the user runs "dropdb hashops_db"
 
-    Scenario: gpcheckcat -l should report mix_distribution_policy to stdout
+    Scenario: gpcheckcat -l should list the tests performed
         When the user runs "gpcheckcat -l "
-        And gpcheckcat should print "mix_distribution_policy" to stdout
+        And gpcheckcat should print below text to stdout
+        """
+        List of gpcheckcat online or non-restricted mode tests (with -O option):
+
+        unique_index_violation: Check for violated unique indexes
+                        duplicate: Check for duplicate entries
+            missing_extraneous: Cross consistency check for missing or extraneous entries
+                    inconsistent: Cross consistency check for master segment inconsistency
+                    foreign_key: Check foreign keys
+                            acl: Cross consistency check for access control privileges
+                            owner: Check table ownership that is inconsistent with the master database
+                part_integrity: Check pg_partition branch integrity, partition with oids, partition distribution policy
+                part_constraint: Check constraints on partitioned tables
+            orphaned_toast_tables: Check pg_class and pg_depend for orphaned TOAST tables
+        mix_distribution_policy: Check for tables that use legacy opclass in distribution policy
+
+        Additional tests run when using offline or restricted mode (default):
+
+                        pgclass: Check pg_class entry that does not have any correspond pg_attribute entry
+                        namespace: Check for schemas with a missing schema definition
+            distribution_policy: Check constraints on randomly distributed tables
+                    dependency: Check for dependency on non-existent objects
+                    aoseg_table: Check that vpinfo in aoseg table is consistent with pg_attribute
+        """
 
     Scenario: gpcheckcat report all tables created using legacy opclass on multiple database
         Given database "hashops_db" is dropped and recreated
