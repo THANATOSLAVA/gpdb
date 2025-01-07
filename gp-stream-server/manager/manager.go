@@ -539,7 +539,12 @@ func (m *Manager) Watch(ctx context.Context) ([]gpss.ListResponse, <-chan WatchR
 		defer close(delta)
 		for {
 			select {
-			case event := <-events:
+			case event, ok := <-events:
+				if !ok {
+					// Channel is closed
+					gpss.Glogger.Infof("Event Channel is close %v", events)
+					return
+				}
 				select {
 				case delta <- WatchResponse{Event: event}:
 				case <-ctx.Done():

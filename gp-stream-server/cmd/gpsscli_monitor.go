@@ -42,11 +42,11 @@ to quickly create a Cobra application.`,
 		checkErrAndLogExit(err, "Monitor failed")
 		for {
 			resp, err := client.Recv()
+			checkErrAndLogExit(err, "Monitor got err")
 			gpss.Glogger.Infof("get %v events", len(resp.JobInfos))
 			for _, info := range resp.JobInfos {
 				gpss.Glogger.Infof("%+v", *info)
 			}
-			checkErrAndLogExit(err, "Monitor got err")
 		}
 	},
 }
