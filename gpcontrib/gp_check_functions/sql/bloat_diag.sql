@@ -54,6 +54,10 @@ analyze;
 -- counts) are updated.
 select pg_sleep(0.6);
 
+-- Display the un-opinionated views of bloat first.
+select * from gp_bloat_estimates where tablename like 'bloatdiag%' order by tablename;
+select * from gp_bloat_estimates_appendoptimized where tablename like 'bloatdiag%' order by tablename;
+
 -- all the bloated tables should be reported (albeit some are reported as
 -- being "moderate bloat"), while tables with small bloat are not reported.
 select bdirelname, bdirelpages, bdiexppages, bdidiag from gp_toolkit.gp_bloat_diag order by bdirelname;
@@ -72,6 +76,10 @@ select pg_sleep(0.6);
 -- now they should be reported as well
 select bdirelname, bdirelpages, bdiexppages, bdidiag from gp_toolkit.gp_bloat_diag order by bdirelname;
 select bdirelname, bdirelpages, bdiexppages, bdidiag from gp_bloat_diag_appendoptimized order by bdirelname;
+
+-- Show one more time of the un-opinionated views.
+select * from gp_bloat_estimates where tablename like 'bloatdiag%' order by tablename;
+select * from gp_bloat_estimates_appendoptimized where tablename like 'bloatdiag%' order by tablename;
 
 -- drop the tables which are quite large so that our CI won't complain about no disk space
 \c contrib_regression

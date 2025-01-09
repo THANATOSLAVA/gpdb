@@ -259,3 +259,88 @@ FROM
 WHERE bltidx(bd) > 0;
 
 GRANT SELECT ON gp_bloat_diag_appendoptimized TO public;
+
+--------------------------------------------------------------------------------
+-- @view:
+--        gp_bloat_estimates
+--
+-- @doc:
+--        Detailed report about bloat in terms of unused space in a heap table.
+--
+--        Like gp_bloat_diag, bloat in terms of unused space is reported as an
+--        estimate - both the actual number of pages (based on relpages) and the
+--        expected number of pages (based on forecasting size by multiplying
+--        the average width of the relation with reltuples), are estimates.
+--
+--        Unlike gp_bloat_diag, this view doesn't opine about whether a table is
+--        bloated "enough" to be reported. Whether the bloat is significant or
+--        not is left for the user to decide.
+--
+--------------------------------------------------------------------------------
+CREATE VIEW gp_bloat_estimates
+AS
+SELECT
+    n.nspname AS schemaname,
+    c.relname AS tablename,
+    c.reloptions AS reloptions,
+    ep.btdrelpages AS approx_actual_pages,
+    ep.btdexppages AS expected_pages,
+    CASE WHEN
+        ep.btdrelpages > ep.btdexppages
+        THEN (ep.btdrelpages - ep.btdexppages) * current_setting('block_size')::numeric
+        ELSE 0
+        END AS estimated_unused_space
+FROM
+    pg_class c
+    LEFT JOIN pg_namespace n ON c.relnamespace = n.oid
+    JOIN pg_stat_all_tables a ON c.oid = a.relid
+    JOIN gp_toolkit.gp_bloat_expected_pages ep ON ep.btdrelid = c.oid;
+
+GRANT SELECT ON TABLE gp_bloat_estimates TO public;
+
+--------------------------------------------------------------------------------
+-- @view:
+--        gp_toolkit.gp_bloat_estimates_appendoptimized
+--
+-- @doc:
+--        Detailed report about bloat in AO and CO tables. Both types of bloat are
+--        accounted for: bloat in terms of dead tuples vs live tuples, and bloat
+--        in terms of unused space.
+--
+--        Similar to gp_toolkit.gp_bloat_estimates, but just works for AO/CO tables
+--        instead of heap tables. The implementation is almost identical except that
+--        it is calling gp_bloat_expected_pages_appendoptimized_appendoptimized
+--        instead of gp_bloat_expected_pages.
+--
+--        Compared to gp_bloat_diag_appendoptimized:
+--
+--        Like gp_bloat_diag_appendoptimized, bloat in terms of unused space is reported as
+--        an estimate - both the actual number of pages (based on relpages) and the
+--        expected number of pages (based on forecasting size by multiplying
+--        the average width of the relation with reltuples), are estimates.
+--
+--        Unlike gp_bloat_diag_appendoptimized, this view doesn't opine about whether a table
+--        is bloated "enough" to be reported. Whether the bloat is significant or
+--        not is left for the user to decide.
+--
+--------------------------------------------------------------------------------
+CREATE VIEW gp_bloat_estimates_appendoptimized
+AS
+SELECT
+    n.nspname AS schemaname,
+    c.relname AS tablename,
+    c.reloptions AS reloptions,
+    ep.btdrelpages AS approx_actual_pages,
+    ep.btdexppages AS expected_pages,
+    CASE WHEN
+        ep.btdrelpages > ep.btdexppages
+        THEN (ep.btdrelpages - ep.btdexppages) * current_setting('block_size')::numeric
+        ELSE 0
+        END AS estimated_unused_space
+FROM
+    pg_class c
+    LEFT JOIN pg_namespace n ON c.relnamespace = n.oid
+    JOIN pg_stat_all_tables a ON c.oid = a.relid
+    JOIN gp_bloat_expected_pages_appendoptimized ep ON ep.btdrelid = c.oid;
+
+GRANT SELECT ON TABLE gp_bloat_estimates_appendoptimized TO public;

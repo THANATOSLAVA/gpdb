@@ -73,6 +73,28 @@ select pg_sleep(0.6);
  
 (1 row)
 
+-- Display the un-opinionated views of bloat first.
+select * from gp_bloat_estimates where tablename like 'bloatdiag%' order by tablename;
+ schemaname |    tablename    | reloptions | approx_actual_pages | expected_pages | estimated_unused_space 
+------------+-----------------+------------+---------------------+----------------+------------------------
+ public     | bloatdiag_heap1 |            |                 135 |              6 |                4227072
+ public     | bloatdiag_heap2 |            |                3228 |            235 |               98074624
+ public     | bloatdiag_heap4 |            |                3228 |           2346 |               28901376
+(3 rows)
+
+select * from gp_bloat_estimates_appendoptimized where tablename like 'bloatdiag%' order by tablename;
+ schemaname |   tablename   |                      reloptions                      | approx_actual_pages | expected_pages | estimated_unused_space 
+------------+---------------+------------------------------------------------------+---------------------+----------------+------------------------
+ public     | bloatdiag_ao1 | {appendonly=true}                                    |                  80 |              3 |                2523136
+ public     | bloatdiag_ao2 | {appendonly=true}                                    |                3110 |            155 |               96829440
+ public     | bloatdiag_ao3 | {appendonly=true,compresslevel=5}                    |                  35 |              3 |                1048576
+ public     | bloatdiag_ao4 | {appendonly=true}                                    |                3110 |           1548 |               51183616
+ public     | bloatdiag_co1 | {appendonly=true,orientation=column}                 |                  38 |              3 |                1146880
+ public     | bloatdiag_co2 | {appendonly=true,orientation=column}                 |                3081 |            154 |               95911936
+ public     | bloatdiag_co3 | {appendonly=true,orientation=column,compresslevel=5} |                  20 |              3 |                 557056
+ public     | bloatdiag_co4 | {appendonly=true,orientation=column}                 |                3081 |           1540 |               50495488
+(8 rows)
+
 -- all the bloated tables should be reported (albeit some are reported as
 -- being "moderate bloat"), while tables with small bloat are not reported.
 select bdirelname, bdirelpages, bdiexppages, bdidiag from gp_toolkit.gp_bloat_diag order by bdirelname;
@@ -126,6 +148,28 @@ select bdirelname, bdirelpages, bdiexppages, bdidiag from gp_bloat_diag_appendop
  bloatdiag_co2 |        3081 |         154 | significant amount of bloat suspected
  bloatdiag_co3 |          20 |           3 | moderate amount of bloat suspected
  bloatdiag_co4 |        3081 |         308 | significant amount of bloat suspected
+(8 rows)
+
+-- Show one more time of the un-opinionated views.
+select * from gp_bloat_estimates where tablename like 'bloatdiag%' order by tablename;
+ schemaname |    tablename    | reloptions | approx_actual_pages | expected_pages | estimated_unused_space 
+------------+-----------------+------------+---------------------+----------------+------------------------
+ public     | bloatdiag_heap1 |            |                 135 |              6 |                4227072
+ public     | bloatdiag_heap2 |            |                3228 |            235 |               98074624
+ public     | bloatdiag_heap4 |            |                3228 |            470 |               90374144
+(3 rows)
+
+select * from gp_bloat_estimates_appendoptimized where tablename like 'bloatdiag%' order by tablename;
+ schemaname |   tablename   |                      reloptions                      | approx_actual_pages | expected_pages | estimated_unused_space 
+------------+---------------+------------------------------------------------------+---------------------+----------------+------------------------
+ public     | bloatdiag_ao1 | {appendonly=true}                                    |                  80 |              3 |                2523136
+ public     | bloatdiag_ao2 | {appendonly=true}                                    |                3110 |            155 |               96829440
+ public     | bloatdiag_ao3 | {appendonly=true,compresslevel=5}                    |                  35 |              3 |                1048576
+ public     | bloatdiag_ao4 | {appendonly=true}                                    |                3110 |            310 |               91750400
+ public     | bloatdiag_co1 | {appendonly=true,orientation=column}                 |                  38 |              3 |                1146880
+ public     | bloatdiag_co2 | {appendonly=true,orientation=column}                 |                3081 |            154 |               95911936
+ public     | bloatdiag_co3 | {appendonly=true,orientation=column,compresslevel=5} |                  20 |              3 |                 557056
+ public     | bloatdiag_co4 | {appendonly=true,orientation=column}                 |                3081 |            308 |               90865664
 (8 rows)
 
 -- drop the tables which are quite large so that our CI won't complain about no disk space
