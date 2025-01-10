@@ -307,7 +307,9 @@ These operating systems include the `libcgroup-tools` package (for Redhat/CentOS
     vi /etc/cgconfig.conf
     ```
 
-1.  Add the following configuration information to the file:
+    > **Note**: A separate configuration file in addition to or in place of `/etc/cgconfig.conf` may also be loaded with `cgconfigparser` below. Using more than one configuration file results in settings getting merged. If multiple files define the same cgroup name, the configuration from the later-loaded file will overwrite the earlier one. However, if the files define mutually exclusive cgroups or subsystems (e.g., CPU, Memory), they will not overwrite each other and will take effect independently.
+
+1.  Add the following configuration information to the chosen file:
 
     ```
     group gpdb {
@@ -334,11 +336,11 @@ These operating systems include the `libcgroup-tools` package (for Redhat/CentOS
 
     This content configures CPU, CPU accounting, CPU core set, and memory control groups managed by the `gpadmin` user. Greenplum Database uses the memory control group only for those resource groups created with the `cgroup` `MEMORY_AUDITOR`.
 
-1.  Start the cgroups service on each Greenplum Database node. You must be the superuser or have `sudo` access to run the command:
+1.  Start the cgroups service on each Greenplum Database node. You must be the superuser or have `sudo` access to run the command, **for each cgroup configuration file**::
     -   Redhat/CentOS 7.x/8.x systems:
 
         ```
-        cgconfigparser -l /etc/cgconfig.conf 
+        cgconfigparser -l <config_file>
         ```
     -   Redhat/CentOS 6.x systems:
 
