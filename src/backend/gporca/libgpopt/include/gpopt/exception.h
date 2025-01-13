@@ -38,7 +38,6 @@ enum ExMinor
 	ExmiEvalUnsupportedScalarExpr,
 	ExmiCTEProducerConsumerMisAligned,
 	ExmiNoStats,
-	ExmiIllegalPlanFound,
 
 	ExmiSentinel
 };

@@ -13,7 +13,6 @@ include $(top_builddir)/src/backend/gporca/gporca.mk
 OBJS        = CExpression.o \
               CExpressionFactorizer.o \
               CExpressionHandle.o \
-              CExpressionPostprocessor.o \
               CExpressionPreprocessor.o \
               CExpressionUtils.o \
               CHashedDistributions.o \

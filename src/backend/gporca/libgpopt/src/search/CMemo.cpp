@@ -27,6 +27,7 @@
 #include "gpopt/engine/CEngine.h"
 #include "gpopt/exception.h"
 #include "gpopt/operators/CExpressionHandle.h"
+#include "gpopt/operators/CLogicalCTEProducer.h"
 #include "gpopt/search/CGroupProxy.h"
 
 using namespace gpopt;

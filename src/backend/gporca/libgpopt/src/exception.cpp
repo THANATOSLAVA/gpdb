@@ -111,10 +111,6 @@ gpopt::EresExceptionInit(CMemoryPool *mp)
 				 CException::ExsevError,
 				 GPOS_WSZ_WSZLEN("Missing group stats in %ls"), 1,
 				 GPOS_WSZ_WSZLEN("Missing group stats")),
-		CMessage(CException(gpopt::ExmaGPOPT, gpopt::ExmiIllegalPlanFound),
-				 CException::ExsevError,
-				 GPOS_WSZ_WSZLEN("Illegal plan found: '%ls'"), 1,
-				 GPOS_WSZ_WSZLEN("Illegal plan found")),
 	};
 
 	// copy exception array into heap

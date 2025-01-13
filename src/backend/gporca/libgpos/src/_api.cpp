@@ -45,8 +45,7 @@ const ULONG expected_opt_fallback[] = {
 	gpopt::ExmiUnsatisfiedRequiredProperties,
 	gpopt::ExmiEvalUnsupportedScalarExpr,
 	gpopt::ExmiCTEProducerConsumerMisAligned,
-	gpopt::ExmiNoStats,
-	gpopt::ExmiIllegalPlanFound};
+	gpopt::ExmiNoStats};
 
 // array of DXL minor exception types that trigger expected fallback to the planner
 // refer naucrates/exception.cpp for explanation of errors

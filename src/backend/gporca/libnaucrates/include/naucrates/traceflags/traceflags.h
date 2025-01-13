@@ -273,9 +273,6 @@ enum EOptTraceFlag
 	// is nestloop params enabled, it is only enabled in GPDB 6.x onwards.
 	EopttraceIndexedNLJOuterRefAsParams = 106000,
 
-	// is postprocessor disabled
-	EopttraceDisablePostprocessor = 106001,
-
 	// max
 	EopttraceSentinel = 199999
 };
