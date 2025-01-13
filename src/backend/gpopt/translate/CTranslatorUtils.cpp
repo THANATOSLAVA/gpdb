@@ -2221,6 +2221,33 @@ CTranslatorUtils::CreateDXLProjElemConstNULL(CMemoryPool *mp,
 	CDXLNode *dxl_const_node = GPOS_NEW(mp)
 		CDXLNode(mp, GPOS_NEW(mp) CDXLScalarConstValue(mp, datum_dxl));
 
+	OID att_type_id = CMDIdGPDB::CastMdid(mdid)->Oid();
+
+	// If the given type is a domain, GetBaseType will return its base type
+	// otherwise return the type's own OID
+	Oid base_type_id = gpdb::GetBaseType(att_type_id);
+
+	GPOS_ASSERT(Oid(0) != base_type_id);
+
+	// If the attribute is of domain type then we need to add a
+	// CoerceToDomain node on top of the null constant.
+	if (att_type_id != base_type_id)
+	{
+		// For implicit NULL, type_modifier and location are set to -1
+		// in CDXLScalarCoerceToDomain node.
+		CDXLNode *coerce_dxl_node = GPOS_NEW(mp) CDXLNode(
+			mp,
+			GPOS_NEW(mp) CDXLScalarCoerceToDomain(
+				mp, GPOS_NEW(mp) CMDIdGPDB(IMDId::EmdidGeneral, att_type_id),
+				-1, EdxlcfImplicitCast, -1));
+
+		coerce_dxl_node->AddChild(dxl_const_node);
+
+		return GPOS_NEW(mp) CDXLNode(
+			mp, GPOS_NEW(mp) CDXLScalarProjElem(mp, colid, alias_mdname),
+			coerce_dxl_node);
+	}
+
 	return GPOS_NEW(mp)
 		CDXLNode(mp, GPOS_NEW(mp) CDXLScalarProjElem(mp, colid, alias_mdname),
 				 dxl_const_node);

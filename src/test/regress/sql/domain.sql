@@ -192,6 +192,10 @@ INSERT INTO nulltest values (NULL, 'b', 'c', 'd', 'd');
 INSERT INTO nulltest values ('a', NULL, 'c', 'd', 'c');
 INSERT INTO nulltest values ('a', 'b', NULL, 'd', 'c');
 INSERT INTO nulltest values ('a', 'b', 'c', NULL, 'd'); -- Good
+-- Test Implicit Null value for col1
+INSERT INTO nulltest (col2,col3,col4,col5) values ('b', 'c', 'd', 'c'); --fail
+-- Test Implicit Null value for col2
+INSERT INTO nulltest (col1,col3,col4,col5) values ('a','c', 'd', 'c'); --fail
 
 -- Test copy
 COPY nulltest FROM stdin; --fail
