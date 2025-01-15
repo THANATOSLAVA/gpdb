@@ -41,6 +41,7 @@ static void parallel_check_greenplum(check_function check_func);
 static bool parallel_checks_reap_child(bool wait_for_child);
 static void check_functions_in_pg_catalog(void);
 static void check_types_in_pg_catalog(void);
+static void check_dependencies_on_functions_or_types_in_pg_catalog(void);
 
 /*
  *	check_greenplum
@@ -73,6 +74,7 @@ check_greenplum(void)
 		check_views_referencing_deprecated_columns,
 		check_functions_in_pg_catalog,
 		check_types_in_pg_catalog,
+		check_dependencies_on_functions_or_types_in_pg_catalog,
 		NULL /* indicator for end of check functions */
 	};
 
@@ -1710,6 +1712,111 @@ check_types_in_pg_catalog(void)
 				"| pg_catalog schema. These types will not be upgraded so they\n"
 				"| must be removed or moved to a different schema.\n"
 				"| A list of the types is in the file:\n"
+				"| \t%s\n\n", output_path);
+	}
+	else
+		parallel_check_ok(check_name);
+}
+
+
+/*
+ * check for objects that depend on functions or types in pg_catalog that would
+ * be found in the previous checks. The types and functions will not be dumped
+ * so these dependent objects will fail to upgrade. The objects in the dependency
+ * chain need to be recreated with the function or type in another schema.
+ *
+ * we exclude functions that are used by languages since these are semi-built in
+ */
+static void
+check_dependencies_on_functions_or_types_in_pg_catalog(void)
+{
+	char   *check_name = "Checking for dependencies on functions or types in pg_catalog";
+	char	output_path[MAXPGPATH];
+	FILE   *script = NULL;
+	int		dbnum;
+
+	start_parallel_check(check_name);
+
+	snprintf(output_path, sizeof(output_path), "depends_on_pg_catalog_objects.txt");
+
+	for (dbnum = 0; dbnum < old_cluster.dbarr.ndbs; dbnum++)
+	{
+		PGresult	*res;
+		int			ntups;
+		int			rowno;
+		int			i_classid, i_objid;
+		DbInfo	   *active_db = &old_cluster.dbarr.dbs[dbnum];
+		PGconn	   *conn;
+		bool		db_used = false;
+
+		conn = connectToServer(&old_cluster, active_db->db_name);
+		res = executeQueryOrDie(conn,
+								"WITH catalog_types AS ("
+								"  SELECT t.oid AS type_oid "
+								"  FROM pg_type t "
+								"  LEFT JOIN pg_type ut ON t.oid=ut.typarray "
+								"  WHERE t.typnamespace=11 " // in pg_catalog schema
+								"  AND t.oid >= 16384 "
+								"  AND ut.oid IS NULL "
+								"), "
+								"catalog_functions AS ("
+								"  SELECT p.oid AS func_oid "
+								"  FROM pg_proc p "
+								"  WHERE p.pronamespace=11 " // in pg_catalog schema
+								"  AND p.oid >= 16384 "
+								"  AND p.oid NOT IN ( "
+								"    SELECT d.refobjid "
+								"    FROM pg_depend d "
+								"    WHERE classid='pg_language'::regclass::oid "
+								")) "
+								"SELECT objid, classid::regclass "
+								"FROM pg_depend "
+								"WHERE deptype != 'i' "
+								"AND ( "
+								"  (refclassid='pg_type'::regclass::oid "
+								"  AND refobjid IN ( "
+								"    SELECT type_oid FROM catalog_types"
+								"  )) OR "
+								"  (refclassid='pg_proc'::regclass::oid "
+								"  AND refobjid IN ( "
+								"    SELECT func_oid FROM catalog_functions"
+								"  ))"
+								") ORDER BY 1,2;");
+
+
+		ntups = PQntuples(res);
+		i_objid = PQfnumber(res, "objid");
+		i_classid = PQfnumber(res, "classid");
+		for (rowno = 0; rowno < ntups; rowno++)
+		{
+			if (script == NULL && (script = fopen(output_path, "w")) == NULL)
+				pg_fatal("Could not create necessary file:  %s\n", output_path);
+			if (!db_used)
+			{
+				fprintf(script, "In database: %s\n", active_db->db_name);
+				db_used = true;
+			}
+			fprintf(script, "  object %s in catalog table %s\n",
+					PQgetvalue(res, rowno, i_objid),
+					PQgetvalue(res, rowno, i_classid));
+		}
+
+		PQclear(res);
+		PQfinish(conn);
+	}
+
+	if (script)
+	{
+		fclose(script);
+		parallel_gp_fatal_log(
+				check_name,
+				"| Your installation contains objects that depend on user\n"
+				"| defined functions or types in the pg_catalog schema. Objects\n"
+				"| in the pg_catalog schema will not be upgraded so any objects\n"
+				"| that depend on them will fail to upgrade. Drop the functions\n"
+				"| or types and related objects and recreate all with the function\n"
+				"| or type in another schema.\n"
+				"| A list of dependent object oids and their catalog tables is in the file:\n"
 				"| \t%s\n\n", output_path);
 	}
 	else
