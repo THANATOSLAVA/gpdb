@@ -1,0 +1,14 @@
+# Default everything needs ship-it approval to commit to STABLE
+# branch. Unless exception is defined later below which takes
+# precedence.
+
+* @TNZ/tds-greenplum-shipit
+
+
+# Explicitly define following items not requiring ship-it approvals
+
+concourse/*
+gpdb-doc/*
+README.*
+src/test/*
+src/tools/*
