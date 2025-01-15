@@ -39,6 +39,8 @@ static void check_views_referencing_deprecated_tables(void);
 static void check_views_referencing_deprecated_columns(void);
 static void parallel_check_greenplum(check_function check_func);
 static bool parallel_checks_reap_child(bool wait_for_child);
+static void check_functions_in_pg_catalog(void);
+static void check_types_in_pg_catalog(void);
 
 /*
  *	check_greenplum
@@ -69,6 +71,8 @@ check_greenplum(void)
 		check_views_with_fabricated_unknown_casts,
 		check_views_referencing_deprecated_tables,
 		check_views_referencing_deprecated_columns,
+		check_functions_in_pg_catalog,
+		check_types_in_pg_catalog,
 		NULL /* indicator for end of check functions */
 	};
 
@@ -1552,4 +1556,162 @@ check_distributed_on_duplicate_columns(void)
 	else
 		parallel_check_ok(check_name);
 
+}
+
+/*
+ * check for user defined functions in pg_catalog. These functions will not be dumped
+ * so objects depending on them will fail to upgrade. The user needs to recreate the
+ * functions and other dependent objects in another schema.
+ *
+ * we exclude functions that are used by languages since these are semi-built in
+ */
+static void
+check_functions_in_pg_catalog(void)
+{
+	char   *check_name = "Checking for user defined functions in pg_catalog";
+	char	output_path[MAXPGPATH];
+	FILE   *script = NULL;
+	int		dbnum;
+
+	start_parallel_check(check_name);
+
+	snprintf(output_path, sizeof(output_path), "functions_in_pg_catalog.txt");
+
+	for (dbnum = 0; dbnum < old_cluster.dbarr.ndbs; dbnum++)
+	{
+		PGresult   *res;
+		int			ntups;
+		int			rowno;
+		int			i_nspname, i_proname, i_args;
+		DbInfo	   *active_db = &old_cluster.dbarr.dbs[dbnum];
+		PGconn	   *conn;
+		bool		db_used = false;
+
+		conn = connectToServer(&old_cluster, active_db->db_name);
+		res = executeQueryOrDie(conn,
+								"SELECT n.nspname, p.proname, "
+								"pg_catalog.pg_get_function_arguments(p.oid) AS args "
+								"FROM pg_proc p "
+								"JOIN pg_namespace n on p.pronamespace=n.oid "
+								"WHERE nspname='pg_catalog' "
+								"AND p.oid>=16384 "
+								"AND p.oid NOT IN ( "
+								"  SELECT d.refobjid "
+								"  FROM pg_depend d "
+								"  WHERE classid='pg_language'::regclass::oid) "
+								"ORDER BY 1,2;");
+
+		ntups = PQntuples(res);
+		i_nspname = PQfnumber(res, "nspname");
+		i_proname = PQfnumber(res, "proname");
+		i_args = PQfnumber(res, "args");
+		for (rowno = 0; rowno < ntups; rowno++)
+		{
+			if (script == NULL && (script = fopen(output_path, "w")) == NULL)
+				pg_fatal("Could not create necessary file:  %s\n", output_path);
+			if (!db_used)
+			{
+				fprintf(script, "In database: %s\n", active_db->db_name);
+				db_used = true;
+			}
+			fprintf(script, "  %s.%s(%s)\n",
+					PQgetvalue(res, rowno, i_nspname),
+					PQgetvalue(res, rowno, i_proname),
+					PQgetvalue(res, rowno, i_args));
+		}
+
+		PQclear(res);
+		PQfinish(conn);
+	}
+
+	if (script)
+	{
+		fclose(script);
+		parallel_gp_fatal_log(
+				check_name,
+				"| Your installation contains user defined functions in the\n"
+				"| pg_catalog schema. These functions will not be upgraded so they\n"
+				"| must be removed or moved to a different schema.\n"
+				"| A list of the functions is in the file:\n"
+				"| \t%s\n\n", output_path);
+	}
+	else
+		parallel_check_ok(check_name);
+}
+
+/*
+ * check for user defined types in pg_catalog. These types will not be dumped
+ * so objects depending on them will fail to upgrade. The user needs to recreate the
+ * types and other dependent objects in another schema.
+ */
+static void
+check_types_in_pg_catalog(void)
+{
+	char   *check_name = "Checking for user defined types in pg_catalog";
+	char	output_path[MAXPGPATH];
+	FILE   *script = NULL;
+	int		dbnum;
+
+	start_parallel_check(check_name);
+
+	snprintf(output_path, sizeof(output_path), "types_in_pg_catalog.txt");
+
+	for (dbnum = 0; dbnum < old_cluster.dbarr.ndbs; dbnum++)
+	{
+		PGresult   *res;
+		int			ntups;
+		int			rowno;
+		int			i_nspname, i_typname;
+		DbInfo	   *active_db = &old_cluster.dbarr.dbs[dbnum];
+		PGconn	   *conn;
+		bool		db_used = false;
+
+		conn = connectToServer(&old_cluster, active_db->db_name);
+		/*
+		 * We join again on pg_type with typarray to filter out automatically generated array types
+		 */
+		res = executeQueryOrDie(conn,
+								"SELECT n.nspname, t.typname "
+								"FROM pg_type t "
+								"JOIN pg_namespace n on t.typnamespace=n.oid "
+								"LEFT JOIN pg_type ut on t.oid=ut.typarray "
+								"WHERE nspname='pg_catalog' "
+								"AND t.oid>=16384 "
+								"AND ut.oid IS NULL "
+								"ORDER BY 1,2;");
+
+		ntups = PQntuples(res);
+		i_nspname = PQfnumber(res, "nspname");
+		i_typname = PQfnumber(res, "typname");
+		for (rowno = 0; rowno < ntups; rowno++)
+		{
+			if (script == NULL && (script = fopen(output_path, "w")) == NULL)
+				pg_fatal("Could not create necessary file:  %s\n", output_path);
+			if (!db_used)
+			{
+				fprintf(script, "In database: %s\n", active_db->db_name);
+				db_used = true;
+			}
+			fprintf(script, "  %s.%s\n",
+					PQgetvalue(res, rowno, i_nspname),
+					PQgetvalue(res, rowno, i_typname));
+		}
+
+		PQclear(res);
+		PQfinish(conn);
+	}
+
+	if (script)
+	{
+		fclose(script);
+		parallel_gp_fatal_log(
+				check_name,
+				"| Your installation contains user defined types in the\n"
+				"| pg_catalog schema. These types will not be upgraded so they\n"
+				"| must be removed or moved to a different schema.\n"
+				"| A list of the types is in the file:\n"
+				"| \t%s\n\n", output_path);
+	}
+	else
+		parallel_check_ok(check_name);
 }
