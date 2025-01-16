@@ -1415,7 +1415,7 @@ jobs:
       image: gpdb6-rocky8-test
       params:
         MAKE_TEST_COMMAND: -k PGOPTIONS='-c optimizer=off'
-          BUILD_TYPE=((rc-build-type)) -C src/test/isolation2 installcheck-hot-standby
+          BUILD_TYPE=((rc-build-type)) installcheck-hot-standby
         TEST_OS: centos
 
 - name: gpdb_pitr_rocky8
