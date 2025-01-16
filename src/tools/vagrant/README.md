@@ -31,7 +31,7 @@ Go to the directory in your machine where you want to check out the GPDB code,
 and clone the GPDB code by typing the following into a terminal window.
 
 ```shell
-git clone https://github.com/greenplum-db/gpdb.git
+git clone git@github.gwd.broadcom.net:TNZ/gp-gpdb.git
 ```
 
 ##3: Setup and start the virtual machine

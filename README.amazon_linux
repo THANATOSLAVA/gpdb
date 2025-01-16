@@ -41,7 +41,7 @@ curl https://bootstrap.pypa.io/get-pip.py | sudo python
 sudo pip install --upgrade setuptools wheel pip psutil
 
 # configure and build
-git clone https://github.com/greenplum-db/gpdb.git
+git clone git@github.gwd.broadcom.net:TNZ/gp-gpdb.git
 cd gpdb
 ./configure --with-openssl --with-libxml --with-libxslt --with-python --with-perl
 make

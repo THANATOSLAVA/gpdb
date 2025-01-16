@@ -27,7 +27,7 @@ docker pull pivotaldata/gpdb-dev:ubuntu18
 
 Clone GPDB repo
 ```
-git clone https://github.com/greenplum-db/gpdb.git
+git clone git@github.gwd.broadcom.net:TNZ/gp-gpdb.git
 cd gpdb
 ```
 Use docker image based on gpdb/src/tools/docker/centos7
