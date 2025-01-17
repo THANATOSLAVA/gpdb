@@ -81,8 +81,8 @@ insert into hs_qc_lock select * from generate_series(1,5);
 -- start_matchsubs
 -- m/FATAL:  terminating connection due to conflict with recovery\n/
 -- s/FATAL:  terminating connection due to conflict with recovery\n//
--- m/DETAIL:  User was holding a relation lock for too long.\n/
--- s/DETAIL:  User was holding a relation lock for too long.\n//
+-- m/DETAIL:  User was connected to a database that must be dropped.\n/
+-- s/DETAIL:  User was connected to a database that must be dropped.\n//
 -- end_matchsubs
 -1S: select 1;
 -1Sq:
