@@ -21,16 +21,23 @@
 #include "access/relscan.h"
 #include "access/xact.h"
 #include "catalog/catalog.h"
+#include "cdb/cdbvars.h"
 #include "utils/builtins.h"
 #include "utils/snapmgr.h"
 
 #include "cdb/cdbvars.h"
 #include "cdb/cdbutil.h"
+#include "utils/datetime.h"
+#include "utils/resgroup.h"
+#include "utils/resource_manager.h"
 
 Datum get_tablespace_version_directory_name(PG_FUNCTION_ARGS);
+Datum gp_resgroup_get_bypassed_sessions(PG_FUNCTION_ARGS);
 
 PG_MODULE_MAGIC;
 PG_FUNCTION_INFO_V1(get_tablespace_version_directory_name);
+PG_FUNCTION_INFO_V1(gp_seg_all_summary);
+PG_FUNCTION_INFO_V1(gp_resgroup_get_bypassed_sessions);
 
 /*
  * get the GPDB-specific directory name for user tablespace
@@ -40,8 +47,6 @@ get_tablespace_version_directory_name(PG_FUNCTION_ARGS)
 {
 	PG_RETURN_TEXT_P(CStringGetTextDatum(GP_TABLESPACE_VERSION_DIRECTORY));
 }
-
-PG_FUNCTION_INFO_V1(gp_seg_all_summary);
 
 /*
  * Function to get both aoseg and aocsseg info for ALL ao/co tables.
@@ -337,5 +342,77 @@ gp_seg_all_summary(PG_FUNCTION_ARGS)
 	}
 
 	SRF_RETURN_DONE(funcctx);
+
 }
 
+Datum
+gp_resgroup_get_bypassed_sessions(PG_FUNCTION_ARGS)
+{
+	FuncCallContext *funcctx;
+	PgBackendStatus *ctx;
+
+	if (SRF_IS_FIRSTCALL())
+	{
+		int nattr = 2;
+		int	num_backends = pgstat_fetch_stat_numbackends();
+		int	curr_backend;
+		MemoryContext oldContext;
+		TupleDesc tupdesc;
+
+		funcctx = SRF_FIRSTCALL_INIT();
+		if (!IsResGroupActivated())
+		{
+			SRF_RETURN_DONE(funcctx);
+		}
+
+		oldContext = MemoryContextSwitchTo(funcctx->multi_call_memory_ctx);
+
+		tupdesc = CreateTemplateTupleDesc(nattr, false);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 1, "sess_id", INT4OID, -1, 0);
+		TupleDescInitEntry(tupdesc, (AttrNumber) 2, "rsgid", OIDOID, -1, 0);
+
+		funcctx->tuple_desc = BlessTupleDesc(tupdesc);
+		funcctx->user_fctx = palloc(sizeof(PgBackendStatus) * num_backends);
+		ctx = (PgBackendStatus *) funcctx->user_fctx;
+
+		for (curr_backend = 1; curr_backend <= num_backends; curr_backend++)
+		{
+			PgBackendStatus *beentry = pgstat_fetch_stat_beentry(curr_backend);
+
+			if (beentry == NULL || !beentry->st_rsg_bypass)
+				continue;
+
+			ctx[funcctx->max_calls++] = *beentry;
+		}
+
+		MemoryContextSwitchTo(oldContext);
+	}
+
+	/* stuff done on every call of the function */
+	funcctx = SRF_PERCALL_SETUP();
+	ctx = (PgBackendStatus *) funcctx->user_fctx;
+
+	if (funcctx->call_cntr < funcctx->max_calls)
+	{
+		/* for each row */
+		Datum		values[2];
+		bool		nulls[2];
+		HeapTuple	tuple;
+		PgBackendStatus beentry = ctx[funcctx->call_cntr];
+
+		MemSet(values, 0, sizeof(values));
+		MemSet(nulls, 0, sizeof(nulls));
+
+		values[0] = ObjectIdGetDatum(beentry.st_session_id);
+		values[1] = ObjectIdGetDatum(beentry.st_rsgid);
+
+		tuple = heap_form_tuple(funcctx->tuple_desc, values, nulls);
+
+		SRF_RETURN_NEXT(funcctx, HeapTupleGetDatum(tuple));
+	}
+	else
+	{
+		/* nothing left */
+		SRF_RETURN_DONE(funcctx);
+	}
+}

@@ -66,6 +66,7 @@
 #include "utils/memutils.h"
 #include "utils/ps_status.h"
 #include "utils/rel.h"
+#include "utils/resgroup.h"
 #include "utils/snapmgr.h"
 #include "utils/timestamp.h"
 #include "utils/tqual.h"
@@ -2689,6 +2690,7 @@ pgstat_bestart(void)
 	beentry->st_appname[NAMEDATALEN - 1] = '\0';
 	beentry->st_activity[pgstat_track_activity_query_size - 1] = '\0';
 	beentry->st_rsgid = InvalidOid;
+	beentry->st_rsg_bypass = false;
 
 	beentry->st_changecount++;
 	Assert((beentry->st_changecount & 1) == 0);
@@ -2898,6 +2900,7 @@ pgstat_report_resgroup(TimestampTz queueStart, Oid groupid)
 	}
 
 	beentry->st_rsgid = groupid;
+	beentry->st_rsg_bypass = ResGroupIsBypassed();
 	beentry->st_changecount++;
 	Assert((beentry->st_changecount & 1) == 0);
 }

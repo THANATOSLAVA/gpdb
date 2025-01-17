@@ -840,6 +840,7 @@ typedef struct PgBackendStatus
 	char	   *st_activity;
 
 	Oid			st_rsgid;
+	bool		st_rsg_bypass;
 } PgBackendStatus;
 
 /* ----------

@@ -979,6 +979,12 @@ ResGroupIsAssigned(void)
 	return selfIsAssigned();
 }
 
+bool
+ResGroupIsBypassed(void)
+{
+	return bypassedGroup != NULL;
+}
+
 /*
  * Get resource group id of my proc.
  *
