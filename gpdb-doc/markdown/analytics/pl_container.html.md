@@ -68,6 +68,8 @@ The following sections describe these tasks in detail.
 -   For PL/Container 2.1.x use Greenplum Database 6 on CentOS 7.x \(or later\), RHEL 7.x \(or later\), or Ubuntu 18.04.
 
     > **Note** PL/Container 2.1.x supports Docker images with Python 3 installed.
+    > **Note** The version of R language is upgraded from 3 to 4 in PL/Container 4.0.0.
+    > **Note** After PL/Container 4.0.0, PL/Container is not compatible with Python images with versions lower than 2.5.0 due to dynamic shared library's change.
 
 -   For PL/Container 3 Beta use Greenplum Database 6.1 or later on CentOS 7.x \(or later\), RHEL 7.x \(or later\), or Ubuntu 18.04.
 -   The minimum Linux OS kernel version supported is 3.10. To verify your kernel release use:
@@ -235,14 +237,15 @@ Install the Docker images that PL/Container will use to create language-specific
 
     ```
     # Install a Python 2 based Docker image
-    plcontainer image-add -f /home/gpadmin/plcontainer-python-image-2.2.0-gp6.tar.gz
-                
+    # As of Jan 1, 2020, Python 2 is end of life, we're not going to release Python 2 images in future.
+    plcontainer image-add -f /home/gpadmin/plcontainer-python-image-2.3.0-gp6.tar.gz
+
     # Install a Python 3 based Docker image
-    plcontainer image-add -f /home/gpadmin/plcontainer-python3-image-2.2.0-gp6.tar.gz
-                
+    plcontainer image-add -f /home/gpadmin/plcontainer-python3-image-2.5.0-gp6.tar.gz
+
     # Install an R based Docker image
-    plcontainer image-add -f /home/gpadmin/plcontainer-r-image-2.1.3-gp6.tar.gz
-    
+    plcontainer image-add -f /home/gpadmin/plcontainer-r-image-2.3.0-gp6.tar.gz
+
     # Install the Beta R image for use with PL/Container 3.0.0 Beta
     plcontainer image-add -f /home/gpadmin/plcontainer-r-image-3.0.0-beta-gp6.tar.gz
     ```
@@ -268,23 +271,24 @@ Install the Docker images that PL/Container will use to create language-specific
 
     |REPOSITORY|TAG|IMAGE ID|CREATED|
     |----------|---|--------|-------|
-    |pivotaldata/plcontainer\_r\_shared|devel|7427f920669d|10 months ago|
-    |pivotaldata/plcontainer\_python\_shared|devel|e36827eba53e|10 months ago|
-    |pivotaldata/plcontainer\_python3\_shared|devel|y32827ebe55b|5 months ago|
+    |r.rocky9|latest|7427f920669d|10 months ago|
+    |python27.ubuntu|latest|23097997ed48|10 days ago|
+    |python3.rocky9|latest|y32827ebe55b|5 months ago|
 
 -   Add the image information to the PL/Container configuration file using `plcontainer runtime-add`, to allow PL/Container to associate containers with specified Docker images.
 
     Use the `-r` option to specify your own user defined runtime ID name, use the `-i` option to specify the Docker image, and the `-l` option to specify the Docker image language. When there are multiple versions of the same docker image, for example 1.0.0 or 1.2.0, specify the TAG version using ":" after the image name.
 
     ```
-    # Add a Python 2 based runtime
-    plcontainer runtime-add -r plc_python_shared -i pivotaldata/plcontainer_python_shared:devel -l python
+    # Add a Python 2 based runtim
+    # As of Jan 1, 2020, Python 2 is end of life, we're not going to release Python 2 images in future.
+    plcontainer runtime-add -r plc_python_shared -i python27.ubuntu:latest -l python
                 
     # Add a Python 3 based runtime that is supported with PL/Container 2.2.x
-    plcontainer runtime-add -r plc_python3_shared -i pivotaldata/plcontainer_python3_shared:devel -l python3
+    plcontainer runtime-add -r plc_python3_shared -i python39.rocky9 -l python3
                 
     # Add an R based runtime
-    plcontainer runtime-add -r plc_r_shared -i pivotaldata/plcontainer_r_shared:devel -l r
+    plcontainer runtime-add -r plc_r_shared -i r.rocky9 -l r
     ```
 
     The utility displays progress information as it updates the PL/Container configuration file on the Greenplum Database instances.
@@ -294,7 +298,7 @@ Install the Docker images that PL/Container will use to create language-specific
 -   Optional: Use Greenplum Database resource groups to manage and limit the total CPU and memory resources of containers in PL/Container runtimes. In this example, the Python runtime will be used with a preconfigured resource group 16391:
 
     ```
-    plcontainer runtime-add -r plc_python_shared -i pivotaldata/plcontainer_python_shared:devel -l
+    plcontainer runtime-add -r plc_python_shared -i python27.ubuntu -l
           python -s resource_group_id=16391
     ```
 
@@ -318,7 +322,7 @@ which will show a list of all installed runtimes:
 PL/Container Runtime Configuration: 
 ---------------------------------------------------------
   Runtime ID: plc_python_shared
-  Linked Docker Image: pivotaldata/plcontainer_python_shared:devel
+  Linked Docker Image: python27.ubuntu
   Runtime Setting(s): 
   Shared Directory: 
   ---- Shared Directory From HOST '/usr/local/greenplum-db/./bin/plcontainer_clients' to Container '/clientdir', access mode is 'ro'
@@ -354,7 +358,7 @@ And test the function using:
 
 ```
 postgres=# SELECT dummyPython();
-    dummypython    
+    dummypython
 -------------------
  hello from Python
 (1 row)
@@ -370,7 +374,7 @@ return ('hello from R')
 $$ LANGUAGE plcontainer;
 CREATE FUNCTION
 postgres=# select dummyR();
-    dummyr    
+    dummyr
 --------------
  hello from R
 (1 row)
