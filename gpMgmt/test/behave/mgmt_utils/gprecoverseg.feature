@@ -53,7 +53,6 @@ Feature: gprecoverseg tests
           And a tablespace is created with data
          When the user runs "gprecoverseg <args>"
          Then gprecoverseg should return a return code of 0
-          And gprecoverseg should print "Future gprecoverseg executions might remove the currently created pg_basebackup/pg_rewind/rsync progress files, please save these files if needed." to stdout
           And the segments are synchronized
           And verify replication slot internal_wal_replication_slot is available on all the segments
           And the tablespace is valid
@@ -1415,7 +1414,7 @@ Feature: gprecoverseg tests
     And the mode of all the created data directories is changed to 0700
     Then the user runs "gprecoverseg -a"
     And gprecoverseg should return a return code of 0
-    And all previous progress files are removed from gpAdminLogs directory on respective hosts only for content 0
+    And all previous progress files are present in gpAdminLogs directory on respective hosts only for content 0,1,2
     And user can start transactions
     And the segments are synchronized
     And the cluster is rebalanced

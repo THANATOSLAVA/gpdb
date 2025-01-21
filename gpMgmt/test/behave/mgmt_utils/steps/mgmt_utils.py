@@ -2908,7 +2908,7 @@ def impl(context, expected_file, content_ids):
                 raise Exception("Found unexpected file {} in {}".format(file, log_dir))
 
 
-@then('all previous progress files are removed from gpAdminLogs directory on respective hosts only for content {content_ids}')
+@then('all previous progress files are present in gpAdminLogs directory on respective hosts only for content {content_ids}')
 def impl(context, content_ids):
     content_list = [int(c) for c in content_ids.split(',')]
     all_segments = GpArray.initFromCatalog(dbconn.DbURL()).getDbList()
@@ -2925,9 +2925,10 @@ def impl(context, content_ids):
                                         cmdStr="test -f {}".format(file),
                                         remoteHost=segHost, ctxt=REMOTE)
                 checkfile_cmd.run()
-                if checkfile_cmd.get_return_code() == 0:
+                if checkfile_cmd.get_return_code() != 0:
                     raise Exception(
-                        "Did not expect {} file in {} on host {}, but found".format(file, log_dir, segHost))
+                        "Expected {} file in {} on host {}, but not found, error is {}, output is {}".format(file, log_dir,
+                                                                                                             segHost, checkfile_cmd, checkfile_cmd.get_stderr(), checkfile_cmd.get_stdout()))
 
 @then('gpAdminLogs directory {has} "{expected_file}" files on {hosts}')
 def impl(context, has, expected_file, hosts):

@@ -256,15 +256,6 @@ class GpMirrorListToBuild:
             live_seg = toRecover.getLiveSegment()
             live_seg.setSegmentMode(gparray.MODE_NOT_SYNC)
 
-    # Remove any existing progress file of segments that will be recovered by current gprecoverseg execution.
-    def remove_existing_progress_files(self, recovery_info_by_host):
-        remove_progress_file_cmds = []
-        for hostName, recovery_info_list in recovery_info_by_host.items():
-            for ri in recovery_info_list:
-                remove_progress_file_cmds.append(self._get_remove_cmd("*dbid{}.out".format(ri.target_segment_dbid),
-                                                                      hostName))
-        self.__runWaitAndCheckWorkerPoolForErrorsAndClear(remove_progress_file_cmds, suppressErrorCheck=True)
-
     def add_mirrors(self, gpEnv, gpArray):
         return self.__build_mirrors(GpMirrorListToBuild.Action.ADDMIRRORS, gpEnv, gpArray)
 
@@ -293,9 +284,6 @@ class GpMirrorListToBuild:
         self._validate_gparray(gpArray)
 
         recovery_info_by_host = recoveryinfo.build_recovery_info(self.__mirrorsToBuild)
-
-        # Remove any existing progress files for segments to be recovered
-        self.remove_existing_progress_files(recovery_info_by_host)
 
         self._run_setup_recovery(actionName, recovery_info_by_host)
 
