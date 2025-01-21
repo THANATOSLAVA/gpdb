@@ -38,8 +38,9 @@ Feature: Tests for gpmovemirrors
         Given a standard local demo cluster is created
         And a gpmovemirrors directory under '/tmp/gpmovemirrors' with mode '0700' is created
         And a 'samedir' gpmovemirrors file is created
-        When the user runs gpmovemirrors
+        When the user runs gpmovemirrors with additional args "-v"
         Then gpmovemirrors should return a return code of 0
+        And gpmovemirror should print "Connecting to dbname=.*" to stdout
         And verify the database has mirrors
         And all the segments are running
         And the segments are synchronized
@@ -78,7 +79,7 @@ Feature: Tests for gpmovemirrors
         And a tablespace is created with data
         And 2 gpmovemirrors directory under '/tmp/gpmovemirrors' with mode '0700' is created
         And a good gpmovemirrors file is created for moving 2 mirrors
-        When the user runs gpmovemirrors with additional args "<args>"
+        When the user runs gpmovemirrors with additional args "<args> -v"
         Then gpmovemirrors should return a return code of 0
         And check if gpmovemirrors ran "$GPHOME/bin/gprecoverseg" 1 times with args "<args>"
         And gpmovemirrors should only spawn up to <master_workers> workers in WorkerPool
@@ -89,10 +90,10 @@ Feature: Tests for gpmovemirrors
         And the tablespace is valid
 
     Examples:
-        | args         | master_workers |
-        | -B 1 -b 1 -v|  1             |
-        | -B 2 -b 1 -v|  2             |
-        | -B 1 -b 2 -v |  1                  |
+        | args      | master_workers |
+        | -B 1 -b 1 |  1             |
+        | -B 2 -b 1 |  2             |
+        | -B 1 -b 2 |  1             |
 
         """
         gpmovemirrors test cases

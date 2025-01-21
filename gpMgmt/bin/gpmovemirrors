@@ -345,7 +345,8 @@ try:
                        , logdir=options.logfile_directory
                        )
 
-    enable_verbose_logging()
+    if options.verbose:
+        enable_verbose_logging()
 
     mainOptions = {"pidlockpath": GP_MOVEMIRRORS_LOCK_PATH}
     sml = SimpleMainLock(mainOptions)
@@ -416,9 +417,11 @@ try:
 
     """ Start gprecoverseg. """
     recoversegOptions = "-i " + newConfig.inputFile + " -B " + str(options.batch_size) + \
-                        " -b " + str(options.segment_batch_size) + " -v -a -d " + options.master_data_directory
+                        " -b " + str(options.segment_batch_size) + " -a -d " + options.master_data_directory
     if options.logfile_directory != None:
         recoversegOptions = recoversegOptions + " -l " + str(options.logfile_directory)
+    if options.verbose:
+        recoversegOptions = recoversegOptions + " -v"
     logger.info('About to run gprecoverseg with options: ' + recoversegOptions)
     cmd = GpRecoverSeg("Running gprecoverseg", options=recoversegOptions)
     cmd.run(validateAfter=True)
