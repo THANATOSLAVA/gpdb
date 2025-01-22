@@ -264,7 +264,9 @@ insert into t1 select generate_series(1,100);
 1: insert into t1 values (generate_series(1,100000), 1);
 1: insert into t1 values (-1, 1);
 1: BEGIN;
-1: DECLARE c9 PARALLEL RETRIEVE CURSOR FOR select count(*) from t1 group by sqrt(a); select count() from gp_get_endpoints();
+1: SELECT gp_inject_fault('before_exec_scan', 'suspend', dbid) FROM gp_segment_configuration WHERE role='p' AND content != -1;
+1: DECLARE c9 PARALLEL RETRIEVE CURSOR FOR select count(*) from t1 group by sqrt(a);
+1: SELECT gp_inject_fault('before_exec_scan', 'reset', dbid) FROM gp_segment_configuration WHERE role='p' AND content != -1;
 -- GP_PARALLEL_RETRIEVE_CURSOR_CHECK_TIMEOUT is 10s, we sleep 12 to check all QEs are already finished.
 1: ! sleep 12;
 1: SELECT endpointname,auth_token,hostname,port,state FROM gp_get_endpoints() WHERE cursorname='c9';

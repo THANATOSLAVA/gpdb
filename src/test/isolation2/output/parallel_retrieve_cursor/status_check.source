@@ -1411,11 +1411,22 @@ INSERT 100000
 INSERT 1
 1: BEGIN;
 BEGIN
-1: DECLARE c9 PARALLEL RETRIEVE CURSOR FOR select count(*) from t1 group by sqrt(a); select count() from gp_get_endpoints();
- count 
--------
- 3     
-(1 row)
+1: SELECT gp_inject_fault('before_exec_scan', 'suspend', dbid) FROM gp_segment_configuration WHERE role='p' AND content != -1;
+ gp_inject_fault 
+-----------------
+ Success:        
+ Success:        
+ Success:        
+(3 rows)
+1: DECLARE c9 PARALLEL RETRIEVE CURSOR FOR select count(*) from t1 group by sqrt(a);
+DECLARE
+1: SELECT gp_inject_fault('before_exec_scan', 'reset', dbid) FROM gp_segment_configuration WHERE role='p' AND content != -1;
+ gp_inject_fault 
+-----------------
+ Success:        
+ Success:        
+ Success:        
+(3 rows)
 -- GP_PARALLEL_RETRIEVE_CURSOR_CHECK_TIMEOUT is 10s, we sleep 12 to check all QEs are already finished.
 1: ! sleep 12;
 
