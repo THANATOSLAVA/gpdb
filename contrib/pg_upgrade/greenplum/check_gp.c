@@ -1565,7 +1565,8 @@ check_distributed_on_duplicate_columns(void)
  * so objects depending on them will fail to upgrade. The user needs to recreate the
  * functions and other dependent objects in another schema.
  *
- * we exclude functions that are used by languages since these are semi-built in
+ * we exclude functions that are used by languages since these are semi-built in and
+ * functions that belong to extensions since the parent extensions will be upgraded
  */
 static void
 check_functions_in_pg_catalog(void)
@@ -1591,6 +1592,14 @@ check_functions_in_pg_catalog(void)
 
 		conn = connectToServer(&old_cluster, active_db->db_name);
 		res = executeQueryOrDie(conn,
+								"WITH extension_deps AS ( "
+								"  SELECT "
+								"    d.objid AS dep_oid, "
+								"    d.classid "
+								"  FROM pg_depend d "
+								"  WHERE d.refobjid >= 16384 "
+								"  AND deptype = 'e' "
+								") "
 								"SELECT n.nspname, p.proname, "
 								"pg_catalog.pg_get_function_arguments(p.oid) AS args "
 								"FROM pg_proc p "
@@ -1601,6 +1610,10 @@ check_functions_in_pg_catalog(void)
 								"  SELECT d.refobjid "
 								"  FROM pg_depend d "
 								"  WHERE classid='pg_language'::regclass::oid) "
+								"AND p.oid NOT IN ("
+								"  SELECT dep_oid "
+								"  FROM extension_deps "
+								"  WHERE classid='pg_proc'::regclass::oid)"
 								"ORDER BY 1,2;");
 
 		ntups = PQntuples(res);
@@ -1645,6 +1658,8 @@ check_functions_in_pg_catalog(void)
  * check for user defined types in pg_catalog. These types will not be dumped
  * so objects depending on them will fail to upgrade. The user needs to recreate the
  * types and other dependent objects in another schema.
+ *
+ * we exclude types that belong to extensions since the parent extensions will be upgraded
  */
 static void
 check_types_in_pg_catalog(void)
@@ -1673,6 +1688,14 @@ check_types_in_pg_catalog(void)
 		 * We join again on pg_type with typarray to filter out automatically generated array types
 		 */
 		res = executeQueryOrDie(conn,
+								"WITH extension_deps AS ( "
+								"  SELECT "
+								"    d.objid AS dep_oid, "
+								"    d.classid::regclass "
+								"  FROM pg_depend d "
+								"  WHERE d.refobjid >= 16384 "
+								"  AND deptype = 'e' "
+								") "
 								"SELECT n.nspname, t.typname "
 								"FROM pg_type t "
 								"JOIN pg_namespace n on t.typnamespace=n.oid "
@@ -1680,6 +1703,11 @@ check_types_in_pg_catalog(void)
 								"WHERE nspname='pg_catalog' "
 								"AND t.oid>=16384 "
 								"AND ut.oid IS NULL "
+								"AND t.oid NOT IN ("
+								"  SELECT dep_oid "
+								"  FROM extension_deps "
+								"  WHERE classid='pg_type'::regclass::oid "
+								")"
 								"ORDER BY 1,2;");
 
 		ntups = PQntuples(res);
@@ -1725,7 +1753,8 @@ check_types_in_pg_catalog(void)
  * so these dependent objects will fail to upgrade. The objects in the dependency
  * chain need to be recreated with the function or type in another schema.
  *
- * we exclude functions that are used by languages since these are semi-built in
+ * we exclude functions that are used by languages since these are semi-built in and
+ * functions and types that belong to extensions since the extensions will be upgraded
  */
 static void
 check_dependencies_on_functions_or_types_in_pg_catalog(void)
@@ -1751,14 +1780,26 @@ check_dependencies_on_functions_or_types_in_pg_catalog(void)
 
 		conn = connectToServer(&old_cluster, active_db->db_name);
 		res = executeQueryOrDie(conn,
-								"WITH catalog_types AS ("
+								"WITH extension_deps AS ("
+								"  SELECT "
+								"    d.objid AS dep_oid, "
+								"    d.classid "
+								"  FROM pg_depend d "
+								"  WHERE d.refobjid >= 16384 "
+								"  AND deptype = 'e'"
+								"), "
+								"catalog_types AS ("
 								"  SELECT t.oid AS type_oid "
 								"  FROM pg_type t "
 								"  LEFT JOIN pg_type ut ON t.oid=ut.typarray "
 								"  WHERE t.typnamespace=11 " // in pg_catalog schema
 								"  AND t.oid >= 16384 "
 								"  AND ut.oid IS NULL "
-								"), "
+								"  AND t.oid NOT IN (" // exclude extension types
+								"    SELECT dep_oid "
+								"    FROM extension_deps "
+								"    WHERE classid='pg_type'::regclass::oid"
+								")), "
 								"catalog_functions AS ("
 								"  SELECT p.oid AS func_oid "
 								"  FROM pg_proc p "
@@ -1767,12 +1808,16 @@ check_dependencies_on_functions_or_types_in_pg_catalog(void)
 								"  AND p.oid NOT IN ( "
 								"    SELECT d.refobjid "
 								"    FROM pg_depend d "
-								"    WHERE classid='pg_language'::regclass::oid "
+								"    WHERE classid='pg_language'::regclass::oid) "
+								"  AND p.oid NOT IN ( " // exclude extension functions
+								"    SELECT dep_oid "
+								"    FROM extension_deps "
+								"    WHERE classid='pg_proc'::regclass::oid"
 								")) "
 								"SELECT objid, classid::regclass "
 								"FROM pg_depend "
 								"WHERE deptype != 'i' "
-								"AND ( "
+								"AND ("
 								"  (refclassid='pg_type'::regclass::oid "
 								"  AND refobjid IN ( "
 								"    SELECT type_oid FROM catalog_types"
