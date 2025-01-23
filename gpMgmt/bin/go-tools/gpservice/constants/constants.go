@@ -15,29 +15,30 @@ const (
 )
 
 const (
-	ShellPath               = "/bin/bash"
-	GpSSH                   = "gpssh"
-	MaxRetries              = 10
-	DefaultQdMaxConnect     = 150
-	QeConnectFactor         = 3
-	DefaultBuffer           = "128000kB"
-	OsOpenFiles             = 65535
-	DefaultDatabase         = "template1"
-	DefaultEncoding         = "UTF-8"
-	EtcHostsFilepath        = "/etc/hosts"
-	GpctlInitCleanupFile    = "gpctl_init_cleanup.txt"
-	ReplicationSlotName     = "internal_wal_replication_slot"
-	DefaultStartTimeout     = 600
-	DefaultPostgresLogDir   = "log"
-	GroupMirroring          = "group"
-	SpreadMirroring         = "spread"
-	DefaultSegName          = "gpseg"
-	DefaultSuperuserPasswd  = "gparray"
-	UserInputWaitDurtion    = 30
-	CheckInterruptFrequency = 500 * time.Millisecond
-	LockDirPidFileName      = "pid"
-	HostTimeSyncThreshold   = 600
-	TaskConfigFileName      = "gpservice_task_configuration.yaml"
+	ShellPath                     = "/bin/bash"
+	GpSSH                         = "gpssh"
+	MaxRetries                    = 10
+	DefaultQdMaxConnect           = 150
+	QeConnectFactor               = 3
+	DefaultBuffer                 = "128000kB"
+	OsOpenFiles                   = 65535
+	DefaultDatabase               = "template1"
+	DefaultEncoding               = "UTF-8"
+	EtcHostsFilepath              = "/etc/hosts"
+	GpctlInitCleanupFile          = "gpctl_init_cleanup.txt"
+	ReplicationSlotName           = "internal_wal_replication_slot"
+	DefaultStartTimeout           = 600
+	DefaultPostgresLogDir         = "log"
+	GroupMirroring                = "group"
+	SpreadMirroring               = "spread"
+	DefaultSegName                = "gpseg"
+	DefaultSuperuserPasswd        = "gparray"
+	UserInputWaitDurtion          = 30
+	CheckInterruptFrequency       = 500 * time.Millisecond
+	LockDirPidFileName            = "pid"
+	HostTimeSyncThreshold         = 600
+	TaskConfigFileName            = "gpservice_task_configuration.yaml"
+	TaskEnvironmentConfigFileName = "gpservice_task_environment.env"
 )
 
 // greenplum specific constants

@@ -3,6 +3,7 @@ package utils
 import (
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 
 	"github.com/greenplum-db/gpdb/gpservice/constants"
@@ -11,7 +12,8 @@ import (
 )
 
 var (
-	CopyToReadOnlyFile = CopyToReadOnlyFileFn
+	CopyToReadOnlyFile                   = CopyToReadOnlyFileFn
+	GetServiceTasksEnvironmentConfigPath = GetServiceTasksEnvironmentConfigPathFn
 )
 
 // Reads yaml file and unmarshal contents
@@ -40,6 +42,14 @@ func ReadYamlFile[T any](contents *T, filePath string) error {
 
 func GetServiceTaskConfigPath() string {
 	return filepath.Join(viper.GetString("gphome"), constants.TaskConfigFileName)
+}
+
+func GetServiceTasksEnvironmentConfigPathFn() string {
+	userHome, err := os.UserHomeDir()
+	if err != nil {
+		panic("error getting user home directory")
+	}
+	return filepath.Join(userHome, "greenplum-7", "config")
 }
 
 // copies the content of the source file to the destination file

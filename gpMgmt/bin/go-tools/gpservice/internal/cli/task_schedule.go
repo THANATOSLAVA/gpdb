@@ -5,6 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/greenplum-db/gpdb/gpservice/constants"
+	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/greenplum-db/gpdb/gpservice/pkg/ui"
@@ -26,7 +30,8 @@ var (
 	green  = color.New(color.FgGreen).SprintFunc()
 	yellow = color.New(color.FgYellow).SprintFunc()
 
-	abortError = errors.New("user aborted the operation")
+	abortError           = errors.New("user aborted the operation")
+	userAbortedOperation bool
 )
 
 type ErrorNoDiffInNewConfiguration struct{}
@@ -107,6 +112,15 @@ Some limitations on configuration parameters are
 			if err != nil {
 				utils.LogErrorAndExit(err, 1)
 			}
+
+			// Do update the env file to source
+			if !userAbortedOperation {
+				err = displayAndUpdateTaskEnvDiff()
+				if err != nil {
+					utils.LogErrorAndExit(err, 1)
+				}
+			}
+
 		},
 	}
 
@@ -306,6 +320,7 @@ func InitializeTasks(taskConfigOptionList []utils.Task, userTaskConfigurationPat
 	if err != nil {
 		if errors.Is(err, abortError) {
 			gplog.Info("User aborted the operation")
+			userAbortedOperation = true
 			return nil
 		}
 		return err
@@ -378,6 +393,7 @@ func displayContentInPrettyFormatWithAck(taskConfigOptionList []utils.Task, isAd
 	// Take acknowledgement from the user to update the task configuration file with the new configuration
 	isContinue := ui.AskUserYesOrNo("Do you want to continue (y/n)? ")
 	if !isContinue {
+		userAbortedOperation = true
 		return fmt.Errorf("error when taking acknowledgement from the user: %w", abortError)
 	}
 
@@ -581,6 +597,7 @@ func DeleteTasks() error {
 	err = displayContentInPrettyFormatWithAck(oldTaskConfigOptionList, false)
 	if err != nil {
 		if !errors.Is(err, abortError) {
+			userAbortedOperation = true
 			return err
 		}
 		gplog.Info("User aborted the task cleanup operation")
@@ -633,6 +650,7 @@ func UpdateTasks(userTaskConfigurationPath string, pauseTaskList []string, pause
 	tasksByActionsMap, err := displayAndGetTaskConfigDiffWithAck(userTaskConfigurationPath)
 	if err != nil {
 		if errors.Is(err, abortError) {
+			userAbortedOperation = true
 			gplog.Info("User aborted the operation")
 			return nil
 		}
@@ -822,6 +840,66 @@ func printDiff(oldDataStr, newDataStr string) {
 	}
 }
 
+func displayAndUpdateTaskEnvDiff() error {
+	// Collect current environment and show the diff to the user, ask for confirmation
+	osEnv := os.Environ()
+	sort.Strings(osEnv)
+	// skip the items from the os env and update the list
+	filteredEnv := utils.FilterEnv(osEnv)
+	// Create directory if it does not exist
+	err := os.MkdirAll(utils.GetServiceTasksEnvironmentConfigPath(), os.ModePerm)
+	if err != nil {
+		gplog.Error("failed to create config directory: %v", err)
+	}
+
+	// TODO to take this filepath from global conf
+	envFilePath := filepath.Join(utils.GetServiceTasksEnvironmentConfigPath(), constants.TaskEnvironmentConfigFileName)
+	// Try reading environment variables from the file
+	fileEnv, err := utils.ReadFileToArray(envFilePath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			// File does not exist, create it with current environment variables
+			gplog.Debug("Service task scheduler environment file is newly created at %s", envFilePath)
+			gplog.Debug("Following changes are added to task environment:%s", filteredEnv)
+
+			err = utils.WriteArrayToFile(envFilePath, filteredEnv)
+			if err != nil {
+				utils.LogErrorAndExit(err, 1)
+			}
+			return nil
+		} else {
+			utils.LogErrorAndExit(err, 1)
+		}
+	}
+
+	// For Update, Generate the diff by comparing two environments
+	listDiff := utils.CompareTwoLists(fileEnv, filteredEnv)
+
+	// Print the diff text with original text
+
+	if len(listDiff.UniqueItemList1) == 0 && len(listDiff.UniqueItemList2) == 0 {
+		gplog.Info("No changes were identified in the scheduled task environment file")
+		return nil
+	} else {
+		gplog.Info("Following changes are updated to task environment:")
+		// Print deleted variables
+		for _, envVar := range listDiff.UniqueItemList1 {
+			fmt.Println(red(fmt.Sprintf("- %s", envVar)))
+		}
+
+		// Print newly added env variables
+		for _, envVar := range listDiff.UniqueItemList2 {
+			fmt.Println(green(fmt.Sprintf("+ %s", envVar)))
+		}
+	}
+
+	err = utils.WriteArrayToFile(envFilePath, filteredEnv)
+	if err != nil {
+		utils.LogErrorAndExit(err, 1)
+	}
+	return nil
+}
+
 func displayAndGetTaskConfigDiffWithAck(userTaskConfigurationPath string) (map[string][]string, error) {
 	gplog.Info("Identified below task configuration changes with the new configuration")
 	configActionToTaskListMap := make(map[string][]string)
@@ -853,6 +931,7 @@ func displayAndGetTaskConfigDiffWithAck(userTaskConfigurationPath string) (map[s
 	// Take acknowledgement from the user to update the task configuration file with the new configuration
 	isContinue := ui.AskUserYesOrNo("Do you want to continue (y/n)? ")
 	if !isContinue {
+		userAbortedOperation = true
 		return nil, abortError
 	}
 

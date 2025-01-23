@@ -2,7 +2,9 @@ package hub_test
 
 import (
 	"errors"
+	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -36,13 +38,31 @@ func TestDispatchInstantTasks(t *testing.T) {
 			return configTaskOptions, nil
 		}
 		defer utils.ResetLoadTaskConfigurationFile()
+		//Create temp task environment config
+		tmpDir := t.TempDir()
+		utils.GetServiceTasksEnvironmentConfigPath = func() string {
+			return tmpDir
+		}
+		defer func() {
+			utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
+		}()
+		err := os.WriteFile(filepath.Join(tmpDir, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
+		if err != nil {
+			t.Fatal(err)
+		}
 
 		req := &idl.DispatchInstantTasksRequest{
 			Task: "sample_task1",
 		}
 
 		_, stream := testutils.NewMockStream()
-		err := hubServer.DispatchInstantTasks(req, stream)
+		envFile := filepath.Join(utils.GetServiceTasksEnvironmentConfigPath(), constants.TaskEnvironmentConfigFileName)
+		err = os.WriteFile(envFile, []byte(""), 0777)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		err = hubServer.DispatchInstantTasks(req, stream)
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
@@ -108,7 +128,20 @@ func TestDispatchInstantTasks(t *testing.T) {
 		req := &idl.DispatchInstantTasksRequest{
 			Task: "invalid_task_name",
 		}
-		err := hubServer.DispatchInstantTasks(req, nil)
+		//Create temp task environment config
+		tmpDir := t.TempDir()
+		utils.GetServiceTasksEnvironmentConfigPath = func() string {
+			return tmpDir
+		}
+		defer func() {
+			utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
+		}()
+		err := os.WriteFile(filepath.Join(tmpDir, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		err = hubServer.DispatchInstantTasks(req, nil)
 		if err == nil {
 			t.Fatalf("got %v, expected error", err)
 		}

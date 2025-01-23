@@ -3,6 +3,9 @@ package hub_test
 import (
 	"errors"
 	"fmt"
+	"github.com/greenplum-db/gpdb/gpservice/constants"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -282,6 +285,19 @@ func TestExecuteCommand(t *testing.T) {
 	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
+	//Create temp task environment config
+	tmpDir := t.TempDir()
+	utils.GetServiceTasksEnvironmentConfigPath = func() string {
+		return tmpDir
+	}
+	defer func() {
+		utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
+	}()
+	err := os.WriteFile(filepath.Join(tmpDir, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	t.Run("Should give a correct error on failure", func(t *testing.T) {
 		utils.System.ExecCommand = exectest.NewCommand(exectest.Failure)
 		defer utils.ResetSystemFunctions()
@@ -311,6 +327,19 @@ func TestExecuteCommand(t *testing.T) {
 func TestExecuteCommandHandler(t *testing.T) {
 	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
+
+	//Create temp task environment config
+	tmpDir := t.TempDir()
+	utils.GetServiceTasksEnvironmentConfigPath = func() string {
+		return tmpDir
+	}
+	defer func() {
+		utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
+	}()
+	err := os.WriteFile(filepath.Join(tmpDir, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	t.Run("Correct task state should be set on success", func(t *testing.T) {
 		taskConfigOptions := utils.Task{
@@ -366,6 +395,18 @@ func TestExecuteCommandHandler(t *testing.T) {
 func TestExecuteTask(t *testing.T) {
 	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
+	//Create temp task environment config
+	tmpDir := t.TempDir()
+	utils.GetServiceTasksEnvironmentConfigPath = func() string {
+		return tmpDir
+	}
+	defer func() {
+		utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
+	}()
+	err := os.WriteFile(filepath.Join(tmpDir, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	t.Run("Given Prehook the command should be executed", func(t *testing.T) {
 		taskConfigOptions := utils.Task{
@@ -432,6 +473,19 @@ func TestExecuteTask(t *testing.T) {
 func TestInitializeAndStartTask(t *testing.T) {
 	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
+
+	//Create temp task environment config
+	tmpDir := t.TempDir()
+	utils.GetServiceTasksEnvironmentConfigPath = func() string {
+		return tmpDir
+	}
+	defer func() {
+		utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
+	}()
+	err := os.WriteFile(filepath.Join(tmpDir, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	t.Run("Should error out if schedule fails", func(t *testing.T) {
 		// mock or send invalid schedule

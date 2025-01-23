@@ -1,12 +1,15 @@
 package utils
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
+	"github.com/greenplum-db/gpdb/gpservice/constants"
+	"github.com/robfig/cron/v3"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
-
-	"github.com/robfig/cron/v3"
 
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 )
@@ -374,4 +377,90 @@ func RemoveDuplicatesAndTrimList(list []string) {
 		gplog.Info("Ignored duplicate task %#v that appeared more than once and counted as a single entry",
 			strings.Join(duplicates, ","))
 	}
+}
+
+func CheckInSkipList(inputVar string) bool {
+	// List of the env variables to be skipped
+	skipList := []string{
+		"LDFLAGS", "SSH", "TERM", "SHELL", "CPPFLAGS", "TMPDIR", "OLDPWD", "CURRENT_SRC_DIR", "USER", "PWD", "HOME", "SECURITY", "BASH_FUNC",
+	}
+	for _, filterVar := range skipList {
+		if strings.HasPrefix(inputVar, filterVar) {
+			return true
+		}
+	}
+	return false
+}
+
+func PrintCurrentTaskEnv() error {
+	configDir := GetServiceTasksEnvironmentConfigPath()
+	envContent, err := os.ReadFile(filepath.Join(configDir, constants.TaskEnvironmentConfigFileName))
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			gplog.Info("No environment is set for task scheduler currently. The file will be created when scheduling task")
+			return nil
+		}
+		return fmt.Errorf("failed to open task environment configuration file:%x", err)
+	}
+	gplog.Info("Current environment variables in config file:\n%s", string(envContent))
+	return nil
+}
+
+// ReadFileToArray reads the content of a file into a string array.
+func ReadFileToArray(filePath string) ([]string, error) {
+	file, err := os.Open(filePath)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+	var lines []string
+	for scanner.Scan() {
+		lines = append(lines, scanner.Text())
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, err
+	}
+	return lines, nil
+}
+
+// WriteArrayToFile writes an array of strings to a file.
+func WriteArrayToFile(filePath string, content []string) error {
+	file, err := os.Create(filePath)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	writer := bufio.NewWriter(file)
+	for _, line := range content {
+		_, err := writer.WriteString(line + "\n")
+		if err != nil {
+			return err
+		}
+	}
+	return writer.Flush()
+}
+
+func FilterEnv(env []string) []string {
+	var filteredEnv []string
+	for _, item := range env {
+		if strings.Contains(item, "\n") {
+			gplog.Debug("Unsupported multiline env variable skipped:%s", item)
+			continue
+		}
+		parts := strings.SplitN(item, "=", 2)
+		if len(parts) == 2 {
+			key := parts[0]
+			value := parts[1]
+			if !CheckInSkipList(key) {
+				if strings.Contains(value, " ") {
+					value = fmt.Sprintf("\"%s\"", value)
+				}
+				filteredEnv = append(filteredEnv, fmt.Sprintf("%s=%s", key, value))
+			}
+		}
+	}
+	return filteredEnv
 }

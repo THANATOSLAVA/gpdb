@@ -1,8 +1,10 @@
 package cli_test
 
 import (
+	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -191,6 +193,21 @@ func TestScheduleCommand(t *testing.T) {
 		_, _, logfile := testhelper.SetupTestLogger()
 
 		config := testutils.CreateDummyServiceConfig(t)
+
+		//Create temp task environment config
+		tmpDir := t.TempDir()
+		utils.GetServiceTasksEnvironmentConfigPath = func() string {
+			return tmpDir
+		}
+		defer func() {
+			utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
+		}()
+
+		err := os.WriteFile(filepath.Join(tmpDir, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
+		if err != nil {
+			t.Fatal(err)
+		}
+
 		config.HubPort = testutils.GetPort(t)
 		resetConf := cli.SetConf(config)
 		defer resetConf()
@@ -220,7 +237,7 @@ func TestScheduleCommand(t *testing.T) {
   cmd:  echo "Running Greenplum Command"
   post_hook: echo "Running PostHook"
   schedule: "* * * * *"`)
-		err := integrationTestUtils.OverWriteTaskConfigFileContent(fd, validConfig)
+		err = integrationTestUtils.OverWriteTaskConfigFileContent(fd, validConfig)
 		if err != nil {
 			t.Errorf("\nExpected no error Got: %#v", err)
 		}

@@ -72,6 +72,8 @@ func RootCommand() *cobra.Command {
 
 	root.CompletionOptions.DisableDefaultCmd = true
 
+	root.PersistentFlags().Bool("show-env", false, "prints current tasks environment")
+
 	root.AddCommand(
 		AgentCmd(),
 		InitCmd(),

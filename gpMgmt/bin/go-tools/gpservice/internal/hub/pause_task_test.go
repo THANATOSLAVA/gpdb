@@ -3,8 +3,10 @@ package hub_test
 import (
 	"context"
 	"errors"
+	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +23,18 @@ import (
 func TestPauseTasks(t *testing.T) {
 	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
+
+	//Create temp task environment config
+	utils.GetServiceTasksEnvironmentConfigPath = func() string {
+		return t.TempDir()
+	}
+	defer func() {
+		utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
+	}()
+	err := os.WriteFile(filepath.Join(utils.GetServiceTasksEnvironmentConfigPath(), constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	t.Run("errors out if task list is empty", func(t *testing.T) {
 		_, err := hubServer.PauseTasks(context.Background(), &idl.PauseTasksRequest{})
@@ -70,6 +84,19 @@ func TestPauseTasks(t *testing.T) {
 func TestForcePauseTask(t *testing.T) {
 	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
+	//Create temp task environment config
+	tmpDir := t.TempDir()
+	utils.GetServiceTasksEnvironmentConfigPath = func() string {
+		return tmpDir
+	}
+	defer func() {
+		utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
+	}()
+
+	err := os.WriteFile(filepath.Join(tmpDir, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	t.Run("Successfully stops if there is no Scheduled command running", func(t *testing.T) {
 		oldTaskConfigOptions := utils.Task{
@@ -142,8 +169,8 @@ func TestForcePauseTask(t *testing.T) {
 		doneChan := make(chan bool, 1)
 		go func() {
 			// TODO: handle error
-			taskStatus := &hub.TaskExecutionHistory{}
-			err := hubServer.ExecuteCommand(hub.GpCmd, taskArg, taskStatus, nil)
+			taskStatus := hub.TaskExecutionHistory{}
+			err := hubServer.ExecuteCommand(hub.GpCmd, taskArg, &taskStatus, nil)
 			if err != nil {
 				errChan <- err
 			}

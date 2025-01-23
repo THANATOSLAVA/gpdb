@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
 	"path/filepath"
 	"runtime/debug"
 	"syscall"
@@ -417,8 +418,14 @@ func (s *Server) ExecuteCommand(cmdType TaskCommandType, taskArgs *TaskDescripto
 	var outputBuffer bytes.Buffer
 	var errorBuffer bytes.Buffer
 	cmdStr := GetCommandStr(cmdType, taskArgs)
+	envFile := filepath.Join(utils.GetServiceTasksEnvironmentConfigPath(), constants.TaskEnvironmentConfigFileName)
+	_, err := os.Stat(envFile)
+	if err != nil {
+		return fmt.Errorf("Task Environment file does not exists. Please schedule tasks again to create the task environment file. Error %s", err.Error())
 
-	cmdStrSourced := fmt.Sprintf("source %s && %s", filepath.Join(s.GpHome, "greenplum_path.sh"), cmdStr)
+	}
+
+	cmdStrSourced := fmt.Sprintf("set -a; source %s; %s", envFile, cmdStr)
 	cmd := utils.System.ExecCommand("bash", "-c", cmdStrSourced)
 	cmd.Stdout = &outputBuffer
 	cmd.Stderr = &errorBuffer
@@ -429,7 +436,7 @@ func (s *Server) ExecuteCommand(cmdType TaskCommandType, taskArgs *TaskDescripto
 
 	// Execute the given command in background
 	gplog.Debug("Running command: %s ", cmdStr)
-	err := cmd.Start()
+	err = cmd.Start()
 	if err != nil {
 		return fmt.Errorf("command `%s` failed with error: %s and output: %s", cmdStr, err, outputBuffer.String())
 	}

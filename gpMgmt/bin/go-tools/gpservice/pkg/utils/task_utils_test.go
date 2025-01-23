@@ -1,6 +1,7 @@
 package utils_test
 
 import (
+	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"os"
 	"path/filepath"
 	"strings"
@@ -479,6 +480,52 @@ func TestValidateTaskList(t *testing.T) {
 		expectedError := "task configuration file path is empty"
 		if err.Error() != expectedError {
 			t.Fatalf("Expected error '%s' but got '%s'", expectedError, err.Error())
+		}
+	})
+}
+
+func TestCheckInSkipList(t *testing.T) {
+	testhelper.SetupTestLogger()
+	t.Run("returns true if the given env var is in the skiplist", func(t *testing.T) {
+		retVal := utils.CheckInSkipList("USER")
+		if retVal != true {
+			t.Fatalf("Expected true but got false for env var 'USER'")
+		}
+	})
+	t.Run("returns false if the given env var is not in the skiplist", func(t *testing.T) {
+		retVal := utils.CheckInSkipList("NONEXISTENT_VAR")
+		if retVal != false {
+			t.Fatalf("Expected false but got true for env var 'NONEXISTENT_VAR'")
+		}
+	})
+}
+func TestPrintCurrentTaskEnv(t *testing.T) {
+	tempDirPath := "/tmp/"
+	envFile := filepath.Join(tempDirPath, constants.TaskEnvironmentConfigFileName)
+	utils.GetServiceTasksEnvironmentConfigPath = func() string {
+		return tempDirPath
+	}
+	defer func() {
+		utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
+	}()
+
+	testhelper.SetupTestLogger()
+
+	t.Run("returns success when no error in opening file", func(t *testing.T) {
+		data := []byte("A=a\nBB=bb\nCC=cc")
+		err := os.WriteFile(envFile, data, 0777)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func(name string) {
+			err := os.Remove(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}(envFile)
+		err = utils.PrintCurrentTaskEnv()
+		if err != nil {
+			t.Fatalf("expected no error, got error : %s", err.Error())
 		}
 	})
 }

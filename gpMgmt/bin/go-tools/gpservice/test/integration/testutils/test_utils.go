@@ -632,6 +632,14 @@ func RuntaskSchedule(userinput string, params ...string) (CmdResult, error) {
 	}
 	return runCmdWithUserInput(genCmd, userinput)
 }
+func RuntaskShowEnv() (CmdResult, error) {
+	params := []string{"task", "--show-env"}
+	genCmd := Command{
+		cmdStr: constants.DefaultUtilityName,
+		args:   params,
+	}
+	return runCmdWithUserInput(genCmd, "")
+}
 
 func RuntaskPause(params ...string) (CmdResult, error) {
 	params = append([]string{"task", "pause"}, params...)

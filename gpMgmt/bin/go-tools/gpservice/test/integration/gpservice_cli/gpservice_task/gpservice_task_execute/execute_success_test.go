@@ -3,6 +3,7 @@ package execute
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -90,6 +91,12 @@ func TestExecuteSuccess(t *testing.T) {
 			}
 			if string(content) != string(validConfig) {
 				t.Errorf("\nExpected string: %v \nGot: %v", string(validConfig), string(content))
+			}
+
+			// Check if env config file created successfully
+			isFileExists = utils.System.FileExistsAndIsReadable(filepath.Join(utils.GetServiceTasksEnvironmentConfigPathFn(), constants.TaskEnvironmentConfigFileName))
+			if !isFileExists {
+				t.Errorf("\nExpected file exists: %v \nGot: %v", true, isFileExists)
 			}
 
 			// Now execute the task
