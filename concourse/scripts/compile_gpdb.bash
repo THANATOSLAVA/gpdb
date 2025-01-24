@@ -11,8 +11,16 @@ function prep_env() {
 	export BLD_ARCH=$(build_arch)
 
 	GPDB_SRC_PATH=${GPDB_SRC_PATH:=gpdb_src}
-	GPDB_BIN_FILENAME=${GPDB_BIN_FILENAME:="bin_gpdb.tar.gz"}
-	GPDB_CL_FILENAME=${GPDB_CL_FILENAME:="bin_gpdb_clients.tar.gz"}
+	pushd ${GPDB_SRC_PATH}
+	SHA1=$(git rev-parse --short HEAD)
+	popd
+	timestamp=$(date +"%Y%m%d%H%M")
+	if [ ${GPDB_BIN_FILENAME} = "bin_gpdb_with_llvm_asserts.tar.gz" ]; then
+		GPDB_BIN_FILENAME=${GPDB_BIN_FILENAME:="bin_gpdb_with_llvm_asserts_${SHA1}_${timestamp}.tar.gz"}
+	else
+		GPDB_BIN_FILENAME=${GPDB_BIN_FILENAME:="bin_gpdb_server_${SHA1}_${timestamp}.tar.gz"}
+	fi
+	GPDB_CL_FILENAME=${GPDB_CL_FILENAME:="bin_gpdb_clients_${SHA1}_${timestamp}.tar.gz"}
 
 	GREENPLUM_INSTALL_DIR=/usr/local/greenplum-db-devel
 	GREENPLUM_CL_INSTALL_DIR=/usr/local/greenplum-clients-devel

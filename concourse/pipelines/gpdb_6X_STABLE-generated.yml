@@ -365,9 +365,9 @@ resource_types:
 - name: artifactory-resource
   type: registry-image
   source:
-    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/artifactory-resource"
+    repository: "tas-ecosystem-docker-virtual.usw1.packages.broadcom.com/artifactory-path-version-resource"
     <<: *brcm_jfrog_svc_account_docker_credentials
-    tag: latest
+    tag: 0.0.6
 - name: git
   type: registry-image
   check_every: 24h
@@ -427,7 +427,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
     path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/icw_planner_rocky8_dump
-    path_pattern: dump(?P<version>)\.sql\.xz
+    path_pattern: 'dump_(?P<version>.*)\.sql\.xz$'
 
 - name: gpdb_src
   type: git
@@ -451,7 +451,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
     path: greenplum/server/ci/prod/released/gpdb6
-    path_pattern: greenplum-db-(((binswap-test-gpdb-version)))-rhel8-x86_64\.rpm
+    path_pattern: 'greenplum-db-(((binswap-test-gpdb-version)))-rhel8-x86_64\.rpm$'
 
 
    # for os_type oel8 and rhel8, gpdb6-oel8-build and gpdb6-rhel8-build is only used in icw job: unit_tests_gporca_rocky8
@@ -493,7 +493,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
     path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/bin_gpdb
-    path_pattern: bin_gpdb(?P<version>)\.tar\.gz
+    path_pattern: 'bin_gpdb_server_(?P<version>.*)\.tar\.gz$'
 
 - name: bin_gpdb_clients
   type: artifactory-resource
@@ -502,7 +502,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
     path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/bin_gpdb_clients
-    path_pattern: bin_gpdb_clients(?P<version>)\.tar\.gz
+    path_pattern: 'bin_gpdb_clients_(?P<version>.*)\.tar\.gz$'
 
 
 - name: bin_gpdb_icw_green
@@ -512,7 +512,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
     path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/icw_green
-    path_pattern: bin_gpdb(?P<version>)\.tar\.gz
+    path_pattern: 'bin_gpdb_server_(?P<version>.*)\.tar\.gz$'
 
 - name: bin_gpdb_clients_rocky8_rc
   type: artifactory-resource
@@ -521,7 +521,12 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-clients-path))
-    path_pattern: 'clients-rc-(?P<version>.*)-rhel8_x86_64((rc-build-type-regex))\.tar\.gz'
+    # The version_constraint here enables us to sort artifacts based on both the semver version and the stemcell version.
+    # Since GPDB uses a combination of semver_version and dev.version,
+    # the version_constraint is necessary not only to sort by semver version but also to account for the dev version,
+    # ensuring we select the latest one.
+    version_constraint: '>=0.0.0-build.0'
+    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel8_x86_64((rc-build-type-regex))\.tar\.gz$'
 
 - name: bin_gpdb_clients_sles12_rc
   type: artifactory-resource
@@ -530,7 +535,8 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-clients-path))
-    path_pattern: 'clients-rc-(?P<version>.*)-sles12_x86_64((rc-build-type-regex))\.tar\.gz'
+    version_constraint: '>=0.0.0-build.0'
+    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-sles12_x86_64((rc-build-type-regex))\.tar\.gz$'
 
 - name: server_src_rc
   type: artifactory-resource
@@ -539,7 +545,8 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-src-path))
-    path_pattern: 'server-src-rc-\d+\.\d+\.\d+\+dev\.(?P<version>\d+)\.g[0-9a-f]+((rc-build-type-regex))\.tar\.gz$'
+    version_constraint: '>=0.0.0-build.0'
+    path_pattern: 'server-src-rc-(?P<version>\d+\.\d+\.\d+-dev\.\d+)\.g[0-9a-f]+((rc-build-type-regex))\.tar\.gz$'
 
 - name: bin_gpdb_rocky8_rc
   type: artifactory-resource
@@ -548,7 +555,8 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-path))
-    path_pattern: 'server-rc-(?P<version>.*)-rhel8_x86_64((rc-build-type-regex))\.tar\.gz'
+    version_constraint: '>=0.0.0-build.0'
+    path_pattern: 'server-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel8_x86_64((rc-build-type-regex))\.tar\.gz$'
 
 - name: gpdb_rpm_installer_rocky8
   type: artifactory-resource
@@ -557,7 +565,8 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-path))
-    path_pattern: 'greenplum-db-(?P<version>.*)-rhel8-x86_64((rc-build-type-regex))\.rpm'
+    version_constraint: '>=0.0.0-build.0'
+    path_pattern: 'greenplum-db-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel8-x86_64((rc-build-type-regex))\.rpm$'
 
 - name: greenplum-database-release
   type: git
@@ -575,7 +584,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
     path: greenplum/osl/ci/prod/released/gpdb6
-    path_pattern: 'open_source_license_VMware_Greenplum_(?P<version>\d+\.\d+\.\d+)_GA.txt$'
+    path_pattern: 'open_source_license_VMware_Greenplum_(?P<version>\d+\.\d+\.\d+)_GA\.txt$'
 
 
 - name: binary_swap_gpdb_rocky8
@@ -585,7 +594,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
     path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/binary_swap_gpdb_rocky8
-    path_pattern: bin_gpdb(?P<version>)\.tar\.gz
+    path_pattern: 'bin_gpdb_(?P<version>.*)\.tar\.gz$'
 
 - name: server-build-rocky8
   type: artifactory-resource
@@ -594,7 +603,8 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-path))
-    path_pattern: 'server-build-(?P<version>.*)-rhel8_x86_64((rc-build-type-regex))\.tar\.gz'
+    version_constraint: '>=0.0.0-build.0'
+    path_pattern: 'server-build-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel8_x86_64((rc-build-type-regex))\.tar\.gz$'
 
 - name: bin_gpdb_centos7_rc
   type: artifactory-resource
@@ -603,7 +613,8 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
     path: ((jf-artifactory-repo-server-path))
-    path_pattern: server-rc-(?P<version>.*)-rhel7_x86_64((rc-build-type-gcs))\.tar\.gz
+    version_constraint: '>=0.0.0-build.0'
+    path_pattern: 'server-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel7_x86_64((rc-build-type-gcs))\.tar\.gz$'
 
 - name: bin_gpdb_sles12
   type: artifactory-resource
@@ -612,7 +623,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
     path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/bin_gpdb_sles12
-    path_pattern: bin_gpdb(?P<version>)\.tar\.gz
+    path_pattern: 'bin_gpdb_server_(?P<version>.*)\.tar\.gz$'
 
 - name: bin_gpdb_clients_sles12
   type: artifactory-resource
@@ -621,7 +632,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
     path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/bin_gpdb_clients_sles12
-    path_pattern: bin_gpdb_clients(?P<version>)\.tar\.gz
+    path_pattern: 'bin_gpdb_clients_(?P<version>.*)\.tar\.gz$'
 
 - name: bin_gpdb_clients_windows
   type: artifactory-resource
@@ -630,7 +641,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
     path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/bin_gpdb_clients_windows
-    path_pattern: greenplum-clients-x86_64(?P<version>)\.tar\.gz
+    path_pattern: 'greenplum_clients(?P<version>.*)_x86_64\.tar\.gz$'
 
 - name: terraform_windows
   type: terraform
@@ -665,7 +676,8 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-clients-path))
-    path_pattern: 'clients-rc-(?P<version>.*)-windows_x86_64((rc-build-type-regex))\.msi'
+    version_constraint: '>=0.0.0-build.0'
+    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-windows_x86_64((rc-build-type-regex))\.msi$'
 - name: madlib_src
   type: git
   icon: git
@@ -690,7 +702,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
     path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/madlib_gppkg
-    path_pattern: 'madlib-(?P<version>\d+\.\d+\.\d+)-gp6-rhel8-x86_64\.gppkg$'
+    path_pattern: 'madlib-(?P<version>\d+\.\d+\.\d+)-gp6-rhel8-x86_64-\d+\.gppkg$'
 - name: cmake_tar
   type: artifactory-resource
   icon: archive
@@ -698,7 +710,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
     path: greenplum/gp-internal-artifacts/madlib-snowflakes
-    path_pattern: 'cmake-(?P<version>3\.5\.2)-Linux-x86_64\.tar\.gz'
+    path_pattern: 'cmake-(?P<version>3\.5\.2)-Linux-x86_64\.tar\.gz$'
 
 - name: pyxb
   type: artifactory-resource
@@ -707,7 +719,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
     path: greenplum/gp-internal-artifacts/madlib-snowflakes
-    path_pattern: PyXB-(?P<version>1\.2\.6)\.tar\.gz
+    path_pattern: 'PyXB-(?P<version>1\.2\.6)\.tar\.gz$'
 
 - name: eigen
   type: artifactory-resource
@@ -716,7 +728,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
     path: greenplum/gp-internal-artifacts/madlib-snowflakes
-    path_pattern: (?P<version>3\.2).tar.gz
+    path_pattern: '(?P<version>3\.2)\.tar\.gz$'
 
 - name: boost
   type: artifactory-resource
@@ -728,7 +740,7 @@ resources:
 # Here, we need (?P<version>) in all three places, as it is necessary for selecting the correct Boost version.
 # We cannot rename Boost because the naming convention is determined by upstream.
 # We can reconsider the approach once we have a better solution for sorting.
-    path_pattern: boost_(?P<version>\d+)_(?P<version>[\d]+)_(?P<version>[\d]+)\.tar\.gz
+    path_pattern: 'boost_(?P<version>\d+)_(?P<version>[\d]+)_(?P<version>[\d]+)\.tar\.gz$'
 
 - name: postgres_for_fdw
   type: artifactory-resource
@@ -737,7 +749,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
     path: greenplum/gp-internal-artifacts/postgres-fdw-dependencies
-    path_pattern: postgresql-(?P<version>10\.4)\.tar\.gz
+    path_pattern: 'postgresql-(?P<version>10\.4)\.tar\.gz$'
 
 
 ## ======================================================================
@@ -817,11 +829,11 @@ jobs:
       - put: bin_gpdb
         <<: *put_default_params
         params:
-          file_pattern: gpdb_artifacts/bin_gpdb.tar.gz
+          file_pattern: gpdb_artifacts/bin_gpdb_server_*.tar.gz
       - put: bin_gpdb_clients
         <<: *put_default_params
         params:
-          file_pattern: gpdb_artifacts/bin_gpdb_clients.tar.gz
+          file_pattern: gpdb_artifacts/bin_gpdb_clients_*.tar.gz
 
 - name: prepare_binary_swap_gpdb_rocky8
   build_logs_to_retain: 50
@@ -846,7 +858,7 @@ jobs:
   - put: binary_swap_gpdb_rocky8
     <<: *put_default_params
     params:
-      file_pattern: gpdb_artifacts/bin_gpdb.tar.gz
+      file_pattern: gpdb_artifacts/bin_gpdb_*.tar.gz
 
 - name: test_gpdb_clients_rocky8
   build_logs_to_retain: 50
@@ -896,11 +908,11 @@ jobs:
         - put: bin_gpdb_sles12
           <<: *put_default_params
           params:
-            file_pattern: gpdb_artifacts/bin_gpdb.tar.gz
+            file_pattern: gpdb_artifacts/bin_gpdb_server_*.tar.gz
         - put: bin_gpdb_clients_sles12
           <<: *put_default_params
           params:
-            file_pattern: gpdb_artifacts/bin_gpdb_clients.tar.gz
+            file_pattern: gpdb_artifacts/bin_gpdb_clients_*.tar.gz
 
 - name: test_gpdb_clients_sles12
   build_logs_to_retain: 50
@@ -950,7 +962,7 @@ jobs:
   - put: bin_gpdb_clients_windows
     <<: *put_default_params
     params:
-      file_pattern: "gpdb_artifacts/greenplum-clients-x86_64.tar.gz"
+      file_pattern: "gpdb_artifacts/greenplum_clients_*_x86_64.tar.gz"
 
 - name: test_gpdb_clients_windows
   build_logs_to_retain: 50
@@ -1033,7 +1045,7 @@ jobs:
           - -exc
           - |
             server_version="$(./gpdb_src/getversion --short)"
-            cp bin_gpdb/bin_gpdb.tar.gz "output/server-build-${server_version}-rhel8_x86_64${RC_BUILD_TYPE_GCS}.tar.gz"
+            cp bin_gpdb/bin_gpdb_server_*.tar.gz "output/server-build-${server_version}-rhel8_x86_64${RC_BUILD_TYPE_GCS}.tar.gz"
   - in_parallel:
     - put: server-build-rocky8
       <<: *put_default_params
@@ -1726,7 +1738,7 @@ jobs:
   - put: bin_gpdb_icw_green
     <<: *put_default_params
     params:
-      file_pattern: bin_gpdb/bin_gpdb.tar.gz
+      file_pattern: bin_gpdb/bin_gpdb_server_*.tar.gz
 
 ###CLI_CCP###
 ## ======================================================================
@@ -2930,6 +2942,8 @@ jobs:
         <<: *get_default_params
         trigger: true
         passed: [gate_release_candidate_start]
+      - get: gpdb6-rocky8-build
+        <<: *get_default_params
       - get: bin_gpdb
         <<: *get_default_params
         passed: [gate_release_candidate_start]
@@ -2945,8 +2959,6 @@ jobs:
       - get: bin_gpdb_clients_sles12
         <<: *get_default_params
         passed: [gate_release_candidate_start]
-      - get: gpdb6-rocky8-build
-        <<: *get_default_params
   - in_parallel:
       steps:
       - task: rename_rc_artifacts
@@ -2971,9 +2983,9 @@ jobs:
               - -ec
               - |
                 gpdb_semver=$(gpdb_src/getversion | cut -d' ' -f1)
-                cp -v bin_gpdb/bin_gpdb.tar.gz release_candidates/server-rc-${gpdb_semver}-rhel8_x86_64${RC_BUILD_TYPE_GCS}.tar.gz
-                cp -v bin_gpdb_clients/bin_gpdb_clients.tar.gz release_candidates/clients-rc-${gpdb_semver}-rhel8_x86_64${RC_BUILD_TYPE_GCS}.tar.gz
-                cp -v bin_gpdb_clients_sles12/bin_gpdb_clients.tar.gz release_candidates/clients-rc-${gpdb_semver}-sles12_x86_64${RC_BUILD_TYPE_GCS}.tar.gz
+                cp -v bin_gpdb/bin_gpdb_server*.tar.gz release_candidates/server-rc-${gpdb_semver}-rhel8_x86_64${RC_BUILD_TYPE_GCS}.tar.gz
+                cp -v bin_gpdb_clients/bin_gpdb_clients*.tar.gz release_candidates/clients-rc-${gpdb_semver}-rhel8_x86_64${RC_BUILD_TYPE_GCS}.tar.gz
+                cp -v bin_gpdb_clients_sles12/bin_gpdb_clients*.tar.gz release_candidates/clients-rc-${gpdb_semver}-sles12_x86_64${RC_BUILD_TYPE_GCS}.tar.gz
                 pushd bin_gpdb_clients_windows
                 tar xzvf *.tar.gz
                 popd

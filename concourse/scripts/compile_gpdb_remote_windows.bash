@@ -35,6 +35,7 @@ function remote_setup() {
     pushd gpdb_src
         GIT_URI=$(git config --get remote.origin.url)
         GIT_COMMIT=$(git rev-parse HEAD)
+        GIT_SHA1_SHORT=$(git rev-parse --short HEAD)
         GPDB_VERSION=$(./getversion --short)
         GIT_TAG=$(echo $GPDB_VERSION | grep -E -o '[0-9]\.[0-9]+\.[0-9]+')
     popd
@@ -69,7 +70,8 @@ function download() {
         scp -P "${REMOTE_PORT}" -q "${REMOTE_USER}"@"${REMOTE_HOST}":"${WORK_DIR}/*.msi" ./
         scp -P "${REMOTE_PORT}" -q "${REMOTE_USER}"@"${REMOTE_HOST}":"${WORK_DIR}/*.exe" ./
         echo "${GPDB_VERSION}" > version
-        tar cvzf greenplum-clients-x86_64.tar.gz *
+        timestamp=$(date +"%Y%m%d%H%M")
+        tar cvzf greenplum_clients_"${GIT_SHA1_SHORT}"_"${timestamp}"_x86_64.tar.gz *
     popd
 }
 

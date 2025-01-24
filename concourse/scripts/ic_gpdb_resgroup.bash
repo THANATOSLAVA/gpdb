@@ -129,7 +129,7 @@ setup_binary_swap_test() {
 
     ssh $gpdb_coordinator_alias mkdir -p /tmp/local/greenplum-db-devel
     ssh $gpdb_coordinator_alias tar -zxf - -C /tmp/local/greenplum-db-devel \
-        < binary_swap_gpdb/bin_gpdb.tar.gz
+        < binary_swap_gpdb/bin_gpdb*.tar.gz
     ssh $gpdb_coordinator_alias sed -i -e "s@/usr/local@/tmp/local@" \
         /tmp/local/greenplum-db-devel/greenplum_path.sh
 }

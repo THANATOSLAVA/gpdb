@@ -1,13 +1,13 @@
-##############################
+## ======================================================================
 # Anchors
-##############################
+## ======================================================================
 anchors:
-- &brcm_jfrog_svc_account_credentials
+- &brcm_jfrog_svc_account_docker_credentials
   username: ((brcm-service-account-jfrog-user))
   password: ((brcm-service-account-jfrog-identity-token))
 
 ## ======================================================================
-## resources
+## resource_types
 ## ======================================================================
 
 resource_types:
@@ -16,13 +16,18 @@ resource_types:
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/github-pr-resource"
     tag: v0.23.0
-    <<: *brcm_jfrog_svc_account_credentials
-- name: gcs
+    <<: *brcm_jfrog_svc_account_docker_credentials
+
+- name: artifactory-resource
   type: registry-image
   source:
-    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gcs-resource"
-    tag: latest
-    <<: *brcm_jfrog_svc_account_credentials
+    repository: "tas-ecosystem-docker-virtual.usw1.packages.broadcom.com/artifactory-path-version-resource"
+    tag: 0.0.6
+    <<: *brcm_jfrog_svc_account_docker_credentials
+
+## ======================================================================
+## resources
+## ======================================================================
 
 resources:
 - name: gpdb_pr
@@ -43,21 +48,25 @@ resources:
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-build"
     tag: latest
-    <<: *brcm_jfrog_svc_account_credentials
+    <<: *brcm_jfrog_svc_account_docker_credentials
 
 - name: gpdb6-rocky8-test
   type: registry-image
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test"
     tag: latest
-    <<: *brcm_jfrog_svc_account_credentials
+    <<: *brcm_jfrog_svc_account_docker_credentials
 
 - name: postgres_for_fdw
-  type: gcs
+  type: artifactory-resource
+  icon: linux
   source:
-    bucket: pivotal-gpdb-concourse-resources-prod
-    json_key: ((concourse-gcs-resources-service-account-key))
-    regexp: gp-internal-artifacts/postgres-fdw-dependencies/postgresql-(10.4).tar.gz
+    url: https://usw1.packages.broadcom.com/artifactory/
+    user: ((brcm-service-account-jfrog-user))
+    password: ((brcm-service-account-jfrog-identity-token))
+    repository: tds-greenplum-generic-virtual
+    path: greenplum/gp-internal-artifacts/postgres-fdw-dependencies
+    path_pattern: postgresql-(?P<version>10\.4).tar.gz
 
 jobs:
 - name: compile_and_test_gpdb
@@ -192,7 +201,6 @@ jobs:
         CONFIGURE_FLAGS: "--disable-cassert --enable-debug-extensions"
         BLD_TARGETS: "clients loaders"
       timeout: 30m
-
     - in_parallel:
       - task: icw_planner_rocky8
         tags: [extra-large]

@@ -408,8 +408,8 @@ def main():
         raise Exception('Cannot specify a prod pipeline when building a test'
                         'RC. Please specify one or the other.')
 
-    if args.pipeline_target != 'prod' and args.directed_release:
-        raise Exception('--directed flag can be used only with prod target')
+    if args.pipeline_target != 'prod' and args.pipeline_target != 'tpe-prod' and args.directed_release:
+        raise Exception('--directed flag can be used only with prod/tpe-prod target')
 
     if args.os_type != "rocky8" and args.os_type != "centos7" and args.os_type != "rocky9" and args.without_asserts == 'True':
         raise Exception('--without asserts flag = \'True\' can be used only with default platforms rocky8,centos7 & '

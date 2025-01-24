@@ -3,7 +3,8 @@
 extract_rpm_to_tar () {
     rpm2cpio gpdb_package/greenplum-db-*.rpm | cpio -idvm
 
-    local tarball="${PWD}/gpdb_artifacts/bin_gpdb.tar.gz"
+    timestamp=$(date +"%Y%m%d%H%M")
+    local tarball="${PWD}/gpdb_artifacts/bin_gpdb_"${timestamp}".tar.gz"
     pushd usr/local/greenplum-db-*
         tar czf "${tarball}" ./*
     popd
@@ -11,7 +12,8 @@ extract_rpm_to_tar () {
 extract_deb_to_tar () {
   ar -x gpdb_package/greenplum-db-*.deb
   tar -xf data.tar.xz
-  local tarball="${PWD}/gpdb_artifacts/bin_gpdb.tar.gz"
+  timestamp=$(date +"%Y%m%d%H%M")
+  local tarball="${PWD}/gpdb_artifacts/bin_gpdb_"${timestamp}".tar.gz"
   pushd usr/local/greenplum-db-*
       tar czf "${tarball}" ./*
   popd

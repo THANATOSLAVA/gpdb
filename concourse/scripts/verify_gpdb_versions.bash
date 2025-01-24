@@ -7,7 +7,7 @@ install_greenplum() {
 
   rm -rf "$install_dir"
   mkdir -p "$install_dir"
-  tar -xf "${bin_gpdb}/bin_gpdb.tar.gz" -C "$install_dir"
+  tar -xf "${bin_gpdb}"/bin_gpdb_server*.tar.gz -C "$install_dir"
 }
 
 assert_postgres_version_matches() {

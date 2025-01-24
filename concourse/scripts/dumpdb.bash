@@ -26,5 +26,6 @@ psql \
     echo ""
 done
 
-pg_dumpall -f ./sqldump/dump.sql
-xz -z ./sqldump/dump.sql
+timestamp=$(date +"%Y%m%d%H%M")
+pg_dumpall -f ./sqldump/dump_"${timestamp}".sql
+xz -z ./sqldump/dump_"${timestamp}".sql

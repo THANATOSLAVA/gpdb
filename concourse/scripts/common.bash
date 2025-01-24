@@ -51,7 +51,7 @@ function build_arch() {
 
 function install_gpdb() {
 	[ ! -d /usr/local/greenplum-db-devel ] && mkdir -p /usr/local/greenplum-db-devel
-	tar -xzf bin_gpdb/bin_gpdb.tar.gz -C /usr/local/greenplum-db-devel
+	tar -xzf bin_gpdb/bin_gpdb_server*.tar.gz -C /usr/local/greenplum-db-devel
 }
 
 function setup_configure_vars() {

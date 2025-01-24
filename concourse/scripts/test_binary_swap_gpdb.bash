@@ -37,7 +37,7 @@ EOF
 
 function install_gpdb_binary_swap() {
     [ ! -d /tmp/local/greenplum-db-devel ] && mkdir -p /tmp/local/greenplum-db-devel
-    tar -xzf binary_swap_gpdb/bin_gpdb.tar.gz -C /tmp/local/greenplum-db-devel
+    tar -xzf binary_swap_gpdb/bin_gpdb*.tar.gz -C /tmp/local/greenplum-db-devel
     sed -i -e "s/\/usr\/local/\/tmp\/local/" /tmp/local/greenplum-db-devel/greenplum_path.sh
     chown -R gpadmin:gpadmin /tmp/local
 }

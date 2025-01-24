@@ -8,9 +8,9 @@ VERSION=$(perl -e 'while(<>){print $1 if (/^PACKAGE_VERSION='\''(.+)'\''$/)}' < 
 BUILDNUMBER=dev
 
 # Call git describe, and convert it to a semi-semantic version, like
-# 6.0.0-beta.0+dev.52.g123abc
+# 6.0.0-beta.0-dev.52.g123abc
 generate_dev_version() {
-    git describe | perl -pe 's/(.*)-([0-9]*)-(g[0-9a-f]*)/\1+dev.\2.\3/'
+    git describe | perl -pe 's/(.*)-([0-9]*)-(g[0-9a-f]*)/\1-dev.\2.\3/'
 }
 
 # If we are in a Git repository and have git installed, build the version
