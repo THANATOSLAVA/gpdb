@@ -18,9 +18,9 @@ resource_types:
 - name: artifactory
   type: registry-image
   source:
-      repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/artifactory-resource
+      repository: "tas-ecosystem-docker-virtual.usw1.packages.broadcom.com/artifactory-path-version-resource"
       <<: *brcm_jfrog_svc_account_docker_credentials
-      tag: latest
+      tag: 0.0.6
 
 - name: git-lfs
   type: registry-image
@@ -86,14 +86,14 @@ resources:
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     path: greenplum/gpqp/ci/intermediate/((pipeline-name))/bin_gpdb_centos7_branch
-    path_pattern: 'bin_gpdb(?P<version>)\.tar\.gz'
+    path_pattern: 'bin_gpdb_server_(?P<version>.*)\.tar\.gz$'
 
 - name: bin_gpdb_centos7_baseline
   type: artifactory
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     path: greenplum/gpqp/ci/intermediate/((pipeline-name))/bin_gpdb_centos7_baseline
-    path_pattern: 'bin_gpdb(?P<version>)\.tar\.gz'
+    path_pattern: 'bin_gpdb_server_(?P<version>.*)\.tar\.gz$'
 
 - name: gpdb_main_src  # used for yml task files
   type: git
@@ -291,7 +291,7 @@ jobs:
       - put: bin_gpdb_centos7_branch
         inputs: detect
         params:
-          file_pattern: gpdb_artifacts/bin_gpdb.tar.gz
+          file_pattern: gpdb_artifacts/bin_gpdb_server_*.tar.gz
 
 - name: compile_baseline
   plan:
@@ -341,7 +341,7 @@ jobs:
       - put: bin_gpdb_centos7_baseline
         inputs: detect
         params:
-          file_pattern: gpdb_artifacts/bin_gpdb.tar.gz
+          file_pattern: gpdb_artifacts/bin_gpdb_server_*.tar.gz
 
 ## ======================================================================
 ## workload1
