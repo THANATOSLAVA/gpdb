@@ -32,7 +32,7 @@ vacuumdb -V | --version
 :   The name of the database to vacuum. If this is not specified and `-a` \(or `--all`\) is not used, the database name is read from the environment variable `PGDATABASE`. If that is not set, the user name specified for the connection is used.
 
 -e \| --echo
-:   Echo the commands that `reindexdb` generates and sends to the server.
+:   Echo the commands that `vacuumdb` generates and sends to the server.
 
 -f \| --full
 :   Selects a full vacuum, which may reclaim more space, but takes much longer and exclusively locks the table.
