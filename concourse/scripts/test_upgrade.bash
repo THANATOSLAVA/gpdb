@@ -93,7 +93,7 @@ load_old_db_data() {
 
     echo 'Loading test database...'
 
-    scp "$dumpfile" ${MASTER_HOST}:/tmp/dump.sql.xz
+    scp $dumpfile ${MASTER_HOST}:/tmp/dump.sql.xz
     ssh -n ${MASTER_HOST} '
         source '"${OLD_GPHOME}"'/greenplum_path.sh
         unxz < /tmp/dump.sql.xz | '"${psql_env}"' psql '"${psql_opts}"' -f - postgres

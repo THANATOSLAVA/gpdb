@@ -14,7 +14,7 @@ inputs:
 
 run:
   path: gpdb_src/concourse/scripts/test_upgrade.bash
-  args: [ '-c', '-t', 'bin_gpdb', '-s', 'sqldump/dump.sql.xz' ]
+  args: [ '-c', '-t', 'bin_gpdb', '-s', 'sqldump/dump_*.sql.xz' ]
 
 params:
   DEBUG_UPGRADE: ""
