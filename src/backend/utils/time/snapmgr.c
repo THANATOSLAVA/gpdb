@@ -2000,17 +2000,3 @@ HistoricSnapshotGetTupleCids(void)
 	Assert(HistoricSnapshotActive());
 	return tuplecid_data;
 }
-
-//TODO: remove this unused function
-DistributedSnapshotWithLocalMapping *
-GetCurrentDistributedSnapshotWithLocalMapping()
-{
-	if (!FirstSnapshotSet)
-		return NULL;
-
-	Assert(CurrentSnapshot);
-	if (CurrentSnapshot->gpSnapshotMode == GP_SNAPSHOT_MODE_DISTRIBUTED)
-		return &CurrentSnapshot->gpSnapshotInfo.distribSnapshotWithLocalMapping;
-
-	return NULL;
-}
