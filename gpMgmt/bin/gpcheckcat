@@ -17,6 +17,7 @@ Usage: gpcheckcat [<option>] [dbname]
     -s test | 'test1, test2' : skip this particular test(s) (quoted, comma seperated list for multiple tests)
     -C catname               : run cross consistency, FK and ACL tests for this catalog table
     -x                       : set session level GUCs
+    --skip-leaked-temp-schema: skip temporary leaked schema, temp and toast tables cleanup
 
     Test subset options are mutually exclusive, use only one of '-R', '-s', or '-C'.
 
@@ -128,6 +129,7 @@ class Global():
 
         self.opt['-E'] = False
         self.opt['-x'] = []
+        self.opt["--skip-leaked-temp-schema"] = False
 
         self.master_dbid = None
         self.cfg = None
@@ -231,7 +233,7 @@ def getalldbs():
 def parseCommandLine():
     try:
         # A colon following the flag indicates an argument is expected
-        (options, args) = getopt.getopt(sys.argv[1:], '?x:p:P:U:B:vg:t:AOS:R:s:C:lE', 'help')
+        (options, args) = getopt.getopt(sys.argv[1:], '?x:p:P:U:B:vg:t:AOS:R:s:C:lE', ['help','skip-leaked-temp-schema'])
     except Exception as e:
         usage('Error: ' + str(e))
 
@@ -244,6 +246,8 @@ def parseCommandLine():
             GV.opt[switch] = True
         elif switch[1] in 'x':
             GV.opt[switch].append(val)
+        elif switch == '--skip-leaked-temp-schema':
+            GV.opt[switch] = True
 
     def setdef(x, v):
         if not GV.opt[x]:
@@ -4642,7 +4646,8 @@ def main():
         sys.exit(GV.retcode)
 
     GV.catalog = getCatalog()
-    leaked_schema_dropper = LeakedSchemaDropper()
+    if  not GV.opt["--skip-leaked-temp-schema"]:
+        leaked_schema_dropper = LeakedSchemaDropper()
 
     for dbname in GV.alldb:
 
@@ -4657,7 +4662,8 @@ def main():
         myprint('-------------------------------------------------------------------')
         myprint('Batch size: %s' % GV.opt['-B'])
 
-        drop_leaked_schemas(leaked_schema_dropper, dbname)
+        if not GV.opt["--skip-leaked-temp-schema"]:
+            drop_leaked_schemas(leaked_schema_dropper, dbname)
 
         if GV.opt['-C']:
             namestr = GV.opt['-C']

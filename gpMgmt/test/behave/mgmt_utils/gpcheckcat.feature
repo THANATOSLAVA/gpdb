@@ -768,3 +768,30 @@ Scenario: gpcheckcat orphaned_toast_tables test should pass with oid value great
         And gpcheckcat should return a return code of 0
         And the user runs "psql temp_toast -c "select gp_inject_fault('bump_oid', 'reset', dbid) from gp_segment_configuration where role = 'p' and content = -1""
         And the user runs "dropdb temp_toast"
+
+Scenario: gpcheckcat should not drop leaked schemas when --skip-leaked-temp-schema flag is provided on particular database
+        Given database "leak_db" is dropped and recreated
+        And the user runs the command "psql leak_db -f 'test/behave/mgmt_utils/steps/data/gpcheckcat/create_temp_schema_leak.sql'" in the background without sleep
+        And waiting "1" seconds
+        Then read pid from file "test/behave/mgmt_utils/steps/data/gpcheckcat/pid_leak" and kill the process
+        And the temporary file "test/behave/mgmt_utils/steps/data/gpcheckcat/pid_leak" is removed
+        And waiting "2" seconds
+        When the user runs "gpstop -ar"
+        Then gpstart should return a return code of 0
+        When the user runs "psql leak_db -f test/behave/mgmt_utils/steps/data/gpcheckcat/leaked_schema.sql"
+        Then psql should return a return code of 0
+        And psql should print "pg_temp_" to stdout
+        And psql should print "(1 row)" to stdout
+        When the user runs "gpcheckcat --skip-leaked-temp-schema leak_db"
+        Then gpcheckcat should return a return code of 3
+        Then gpcheckcat should not print "Found and dropped 2 unbound temporary schemas" to stdout
+        When the user runs "psql leak_db -f test/behave/mgmt_utils/steps/data/gpcheckcat/leaked_schema.sql"
+        Then psql should return a return code of 0
+        And psql should print "pg_temp_" to stdout
+        And psql should print "(1 row)" to stdout
+
+Scenario: Validate if gpcheckcat --skip-leaked-temp-schema succeeds and there are no tables
+        Given database "hashops_db" is dropped and recreated
+        When the user runs "gpcheckcat --skip-leaked-temp-schema hashops_db"
+        And gpcheckcat should print "Found no catalog issue" to stdout
+        And the user runs "dropdb hashops_db"
