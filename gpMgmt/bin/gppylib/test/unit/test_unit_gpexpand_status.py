@@ -125,7 +125,7 @@ class GpExpandUtils(GpTestCase):
                 expansion_started timestamp,
                 expansion_finished timestamp,
                 source_bytes numeric
-            );
+            ) DISTRIBUTED MASTER ONLY;
             INSERT INTO gpexpand.status VALUES
                 ( 'SETUP',      '2001-01-01' ),
                 ( 'SETUP DONE', '2001-01-02' );
