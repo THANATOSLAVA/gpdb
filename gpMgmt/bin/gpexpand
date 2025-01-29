@@ -1648,6 +1648,9 @@ class gpexpand:
             self._populate_partitioned_tables(dbname)
             inject_fault('gpexpand MPP-14620 fault injection')
 
+        self.logger.info('Indexing gpexpand.status_detail')
+        dbconn.execSQL(self.conn, 'CREATE INDEX ON gpexpand.status_detail(table_oid)')
+
         nowStr = datetime.datetime.now()
         statusSQL = "INSERT INTO gpexpand.status VALUES ( 'SETUP DONE', '%s' ) " % (nowStr)
         dbconn.execSQL(self.conn, statusSQL)
