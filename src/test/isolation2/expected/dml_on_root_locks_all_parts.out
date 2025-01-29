@@ -36,9 +36,9 @@ SELECT GRANTED FROM pg_locks WHERE relation = 'part_tbl_1_prt_1'::regclass::oid 
 -- DELETE on the leaf partition must wait on the QD as Session 1 already holds ExclusiveLock.
 2&: DELETE FROM part_tbl_1_prt_1 WHERE b = 10;  <waiting ...>
 SELECT relation::regclass, mode, granted FROM pg_locks WHERE gp_segment_id=-1 AND granted='f';
- relation         | mode          | granted 
-------------------+---------------+---------
- part_tbl_1_prt_1 | ExclusiveLock | f       
+ relation         | mode             | granted 
+------------------+------------------+---------
+ part_tbl_1_prt_1 | RowExclusiveLock | f       
 (1 row)
 
 1: COMMIT;
@@ -58,9 +58,9 @@ BEGIN
 -- UPDATE on leaf must be blocked on QD as previous UPDATE acquires Exclusive lock on the root and the leaf partitions
 2&: UPDATE part_tbl_1_prt_1 set c = 10;  <waiting ...>
 SELECT relation::regclass, mode, granted FROM pg_locks WHERE gp_segment_id=-1 AND granted='f';
- relation         | mode          | granted 
-------------------+---------------+---------
- part_tbl_1_prt_1 | ExclusiveLock | f       
+ relation         | mode             | granted 
+------------------+------------------+---------
+ part_tbl_1_prt_1 | RowExclusiveLock | f       
 (1 row)
 
 1: COMMIT;

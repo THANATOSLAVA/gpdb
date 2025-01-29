@@ -11654,6 +11654,10 @@ pg_get_table_distributedby(PG_FUNCTION_ARGS)
 	{
 		appendStringInfo(&buf, "DISTRIBUTED REPLICATED");
 	}
+	else if (policyform->policytype == SYM_POLICYTYPE_ENTRYDB)
+	{
+		appendStringInfo(&buf, "DISTRIBUTED MASTER ONLY");
+	}
 	else if (policyform->policytype == SYM_POLICYTYPE_PARTITIONED)
 	{
 		int			nkeys;

@@ -588,7 +588,7 @@ void
 mark_plan_entry(Plan *plan)
 {
 	Assert(is_plan_node((Node *) plan) && plan->flow == NULL);
-	plan->flow = makeFlow(FLOW_SINGLETON, getgpsegmentCount());
+	plan->flow = makeFlow(FLOW_SINGLETON, GP_POLICY_INVALID_NUMSEGMENTS());
 	plan->flow->segindex = -1;
 	plan->flow->locustype = CdbLocusType_Entry;
 }

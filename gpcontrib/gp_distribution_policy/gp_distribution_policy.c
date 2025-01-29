@@ -67,6 +67,13 @@ gp_distribution_policy_heap_table_check(PG_FUNCTION_ARGS)
 				errmsg("input relation is not a heap table")));
 	}
 
+	if (GpPolicyIsEntry(policy))
+	{
+		/* table is not distributed */
+		heap_close(rel, AccessShareLock);
+		PG_RETURN_BOOL(true);
+	}
+
 	HeapScanDesc scandesc = heap_beginscan(rel, GetActiveSnapshot(), 0, NULL);
 	HeapTuple    tuple = heap_getnext(scandesc, ForwardScanDirection);
 	TupleDesc	desc = RelationGetDescr(rel);

@@ -185,7 +185,7 @@ GetContentIdsFromPlanForSingleRelation(List *rtable, Plan *plan, int rangeTableI
 		relation = relation_open(rte->relid, NoLock);
 		policy = relation->rd_cdbpolicy;
 
-		if (policy != NULL)
+		if (policy != NULL && policy->nattrs > 0)
 		{
 			parts = (PartitionKeyInfo *) palloc(policy->nattrs * sizeof(PartitionKeyInfo));
 			for (i = 0; i < policy->nattrs; i++)
@@ -202,8 +202,7 @@ GetContentIdsFromPlanForSingleRelation(List *rtable, Plan *plan, int rangeTableI
 		/* fall through, policy will be NULL so we won't direct dispatch */
 	}
 
-
-	if (rte->forceDistRandom ||	policy == NULL)
+	if (rte->forceDistRandom || GpPolicyIsEntry(policy))
 	{
 		/*  we won't direct dispatch  */
 		if (rte->rtekind == RTE_RELATION)

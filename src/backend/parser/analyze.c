@@ -3774,6 +3774,11 @@ setQryDistributionPolicy(IntoClause *into, Query *qry)
 
 	dist = (DistributedBy *)into->distributedBy;
 
+	if (dist->ptype == POLICYTYPE_ENTRY)
+		ereport(ERROR,
+				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+				 errmsg("operation is not supported with MASTER ONLY distribution")));
+
 	if (dist->numsegments < 0)
 		dist->numsegments = GP_POLICY_DEFAULT_NUMSEGMENTS();
 

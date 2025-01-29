@@ -1203,37 +1203,30 @@ try_relation_open(Oid relationId, LOCKMODE lockmode, bool noWait)
 Relation
 CdbTryOpenRelation(Oid relid, LOCKMODE reqmode, bool *lockUpgraded)
 {
-    LOCKMODE    lockmode = reqmode;
 	Relation    rel;
+	bool		upgraded = false;
 
-	if (lockUpgraded != NULL)
-		*lockUpgraded = false;
-
-    /*
-	 * Since we have introduced GDD(global deadlock detector), for heap table
-	 * we do not need to upgrade the requested lock. For ao table, because of
-	 * the design of ao table's visibilitymap, we have to upgrade the lock
-	 * (More details please refer https://groups.google.com/a/greenplum.org/forum/#!topic/gpdb-dev/iDj8WkLus4g)
-	 *
-	 * And we select for update statement's lock is upgraded at addRangeTableEntry.
-	 *
-	 * Note: This code could be improved substantially after we redesign ao table
-	 * and select for update.
-	 */
-	if (lockmode == RowExclusiveLock)
+	if (reqmode == RowExclusiveLock && Gp_role == GP_ROLE_DISPATCH)
 	{
-		if (Gp_role == GP_ROLE_DISPATCH &&
-			CondUpgradeRelLock(relid))
-		{
-			lockmode = ExclusiveLock;
-			if (lockUpgraded != NULL)
-				*lockUpgraded = true;
-		}
-    }
+		/* first open the table with RowExclusiveLock */
+		rel = try_heap_open(relid, RowExclusiveLock, false);
 
-	rel = try_heap_open(relid, lockmode, false);
-	if (!RelationIsValid(rel))
-		return NULL;
+		if (RelationIsValid(rel) &&
+			(RelationIsAppendOptimized(rel) ||
+			/* GDD is off and the table is distributed and is non-AO|AOCO */
+			(!gp_enable_global_deadlock_detector && !GpPolicyIsEntry(rel->rd_cdbpolicy))))
+		{
+			/* upgrade is necessary, so upgrade */
+			heap_close(rel, RowExclusiveLock);
+			rel = try_heap_open(relid, ExclusiveLock, false);
+			upgraded = true;
+		}
+	}
+	else
+	{
+		/* We are not QD and/or we have a different reqmode, so nothing fancy */
+		rel = try_heap_open(relid, reqmode, false);
+	}
 
 	/* 
 	 * There is a slim chance that ALTER TABLE SET DISTRIBUTED BY may
@@ -1242,12 +1235,15 @@ CdbTryOpenRelation(Oid relid, LOCKMODE reqmode, bool *lockUpgraded)
 	 * with the lock.  Double check that our chosen lock mode is still
 	 * okay.
 	 */
-	if (lockmode == RowExclusiveLock &&
+	if (reqmode == RowExclusiveLock && !upgraded && RelationIsValid(rel) &&
 		Gp_role == GP_ROLE_DISPATCH && RelationIsAppendOptimized(rel))
 	{
 		elog(ERROR, "relation \"%s\" concurrently updated", 
 			 RelationGetRelationName(rel));
 	}
+
+	if (lockUpgraded != NULL)
+		*lockUpgraded = upgraded;
 
 	/* inject fault after holding the lock */
 	SIMPLE_FAULT_INJECTOR("upgrade_row_lock");

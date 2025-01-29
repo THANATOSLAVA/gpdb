@@ -4638,23 +4638,40 @@ ATPrepCmd(List **wqueue, Relation rel, AlterTableCmd *cmd,
 			break;
 		case AT_SetDistributedBy:	/* SET DISTRIBUTED BY */
 			ATSimplePermissions(rel, ATT_TABLE);
+
+			if (Gp_role == GP_ROLE_DISPATCH && GpPolicyIsEntry(rel->rd_cdbpolicy))
+				ereport(ERROR,
+						(errcode(ERRCODE_WRONG_OBJECT_TYPE),
+							errmsg("cannot set the distribution policy of \"%s\"",
+								   RelationGetRelationName(rel)),
+							errhint("Distribution policy cannot be set for a non-distributed table.")));
+
 			if ( !recursing ) /* MPP-5772, MPP-5784 */
 			{
 				Oid relid = RelationGetRelid(rel);
 				PartStatus ps = rel_part_status(relid);
-				DistributedBy *ldistro;
-				GpPolicy	  *policy;
 
 				ATExternalPartitionCheck(cmd->subtype, rel, recursing);
 
 				if ( recurse ) /* Normal ALTER TABLE */
 				{
+					DistributedBy *ldistro = NULL;
+					GpPolicy	  *policy;
+
+					/* The distributeby clause is the second element of cmd->def */
+					ldistro = (DistributedBy *)lsecond((List *)cmd->def);
+					if (Gp_role == GP_ROLE_DISPATCH && ldistro && GpPolicyIsEntry(getPolicyForDistributedBy(ldistro, rel->rd_att)))
+						ereport(ERROR,
+								(errcode(ERRCODE_WRONG_OBJECT_TYPE),
+									errmsg("cannot set the distribution policy of \"%s\"",
+										   RelationGetRelationName(rel)),
+									errhint("Distribution policy cannot be set to MASTER ONLY.")));
+
 					switch (ps)
 					{
 						case PART_STATUS_NONE:
 							break;
 						case PART_STATUS_ROOT:
-							ldistro = (DistributedBy *)lsecond((List *)cmd->def);
 							if (ldistro && ldistro->ptype == POLICYTYPE_REPLICATED)
 								ereport(ERROR,
 										(errcode(ERRCODE_WRONG_OBJECT_TYPE),
@@ -4663,13 +4680,12 @@ ATPrepCmd(List **wqueue, Relation rel, AlterTableCmd *cmd,
 						case PART_STATUS_LEAF:
 							Assert(PointerIsValid(cmd->def));
 							Assert(IsA(cmd->def, List));
-							/* The distributeby clause is the second element of cmd->def */
 							ldistro = (DistributedBy *)lsecond((List *)cmd->def);
 							if (ldistro == NULL)
 								break;
 							ldistro->numsegments = rel->rd_cdbpolicy->numsegments;
 
-							policy =  getPolicyForDistributedBy(ldistro, rel->rd_att);
+							policy = getPolicyForDistributedBy(ldistro, rel->rd_att);
 
 							/* We can only set policy of child table to the same with parent table */
 							Oid parent_oid = rel_partition_get_root(RelationGetRelid(rel));
@@ -4729,7 +4745,7 @@ ATPrepCmd(List **wqueue, Relation rel, AlterTableCmd *cmd,
 				PartStatus ps = rel_part_status(relid);
 
 				if (Gp_role == GP_ROLE_DISPATCH &&
-					rel->rd_cdbpolicy->numsegments == getgpsegmentCount())
+					rel->rd_cdbpolicy && rel->rd_cdbpolicy->numsegments == getgpsegmentCount())
 					ereport(ERROR,
 							(errcode(ERRCODE_WRONG_OBJECT_TYPE),
 							 errmsg("cannot expand table \"%s\"",
@@ -11680,6 +11696,7 @@ ATExecAlterColumnType(AlteredTableInfo *tab, Relation rel,
 		}
 		else
 		{
+			Assert(!GpPolicyIsEntry(rel->rd_cdbpolicy));
 			newpolicy = GpPolicyCopy(rel->rd_cdbpolicy);
 			for (i = 0; i < newpolicy->nattrs; i++)
 			{
@@ -13655,8 +13672,7 @@ ATExecAddInherit(Relation child_rel, Node *node, LOCKMODE lockmode)
 	Assert(PointerIsValid(node));
 
 	/* 1. Replicated table cannot inherit a parent */
-	if (child_rel->rd_cdbpolicy &&
-		child_rel->rd_cdbpolicy->ptype == POLICYTYPE_REPLICATED)
+	if (GpPolicyIsReplicated(child_rel->rd_cdbpolicy))
 		ereport(ERROR,
 				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
 				 errmsg("Replicated table cannot inherit a parent")));
@@ -13679,8 +13695,7 @@ ATExecAddInherit(Relation child_rel, Node *node, LOCKMODE lockmode)
 	parent_rel = heap_openrv(parent, ShareUpdateExclusiveLock);
 
 	/* 2. Replicated table cannot be inherited */
-	if (parent_rel->rd_cdbpolicy &&
-		parent_rel->rd_cdbpolicy->ptype == POLICYTYPE_REPLICATED)
+	if (GpPolicyIsReplicated(parent_rel->rd_cdbpolicy))
 		ereport(ERROR,
 				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
 				 errmsg("Replicated table cannot be inherited")));
@@ -15034,6 +15049,12 @@ ATExecExpandTable(List **wqueue, Relation rel, AlterTableCmd *cmd)
 			(errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
 			errmsg("permission denied: \"%s\" is a system catalog", RelationGetRelationName(rel))));
 
+	if (GpPolicyIsEntry(policy) && rel->rd_rel->relkind != RELKIND_FOREIGN_TABLE)
+		ereport(ERROR,
+				(errcode(ERRCODE_SYNTAX_ERROR),
+				 errmsg("cannot expand non-distributed table: \"%s\"",
+						RelationGetRelationName(rel))));
+
 	oldContext = MemoryContextSwitchTo(GetMemoryChunkContext(rel));
 	newPolicy = GpPolicyCopy(policy);
 	MemoryContextSwitchTo(oldContext);
@@ -15403,16 +15424,6 @@ ATExecSetDistributedBy(Relation rel, Node *node, AlterTableCmd *cmd)
 	if (Gp_role == GP_ROLE_DISPATCH && ldistro)
 		ldistro->numsegments = numsegments;
 
-	/* we only support partitioned/replicated tables */
-	if (Gp_role == GP_ROLE_DISPATCH)
-	{
-		if (GpPolicyIsEntry(rel->rd_cdbpolicy))
-			ereport(ERROR,
-				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-				 errmsg("%s not supported on non-distributed tables",
-						ldistro ? "SET DISTRIBUTED BY" : "SET WITH")));
-	}
-
 	if (Gp_role == GP_ROLE_DISPATCH)
 	{
 		if (lwith)
@@ -15725,7 +15736,8 @@ ATExecSetDistributedBy(Relation rel, Node *node, AlterTableCmd *cmd)
 		save_optimizer_replicated_table_insert = optimizer_replicated_table_insert;
 		optimizer_replicated_table_insert = false;
 
-		if (force_reorg && !rand_pol && !GpPolicyIsReplicated(rel->rd_cdbpolicy))
+		if (force_reorg && !rand_pol && !GpPolicyIsReplicated(rel->rd_cdbpolicy) &&
+			!GpPolicyIsEntry(rel->rd_cdbpolicy))
 		{
 			/*
 			 * since we force the reorg, we don't care about the original
@@ -15775,7 +15787,7 @@ ATExecSetDistributedBy(Relation rel, Node *node, AlterTableCmd *cmd)
 		/* Step (c) - run on all nodes */
 		queryDesc->ddesc = makeNode(QueryDispatchDesc);
 		queryDesc->ddesc->useChangedAOOpts = false;
-		
+
 		/* GPDB hook for collecting query info */
 		if (query_info_collect_hook)
 			(*query_info_collect_hook)(METRICS_QUERY_SUBMIT, queryDesc);

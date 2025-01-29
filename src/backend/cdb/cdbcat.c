@@ -81,13 +81,7 @@ makeGpPolicy(GpPolicyType ptype, int nattrs, int numsegments)
 	policy->type = T_GpPolicy;
 	policy->ptype = ptype; 
 	policy->numsegments = numsegments;
-	policy->nattrs = nattrs; 
-
-	Assert(numsegments > 0);
-	if (numsegments == GP_POLICY_INVALID_NUMSEGMENTS())
-	{
-		Assert(!"what's the proper value of numsegments?");
-	}
+	policy->nattrs = nattrs;
 
 	return policy;
 }
@@ -138,6 +132,16 @@ createHashPartitionedPolicy(List *keys, List *opclasses, int numsegments)
 	}
 
 	return policy;	
+}
+
+/*
+ * createMasterOnlyPolicy - Create a policy representing a master-only
+ * table (table exists everywhere, but data is located only on the coordinator).
+ */
+GpPolicy *
+createMasterOnlyPolicy()
+{
+	return makeGpPolicy(POLICYTYPE_ENTRY, /* nattrs= */ 0, /* numsegments= */ -1);
 }
 
 /*
@@ -279,11 +283,21 @@ GpPolicyIsHashPartitioned(const GpPolicy *policy)
 			policy->nattrs > 0;
 }
 
+/*
+ * Either the table doesn't have a gp_distribution_policy row (catalog tables,
+ * readable external tables) or the table was explicitly marked DISTRIBUTED
+ * MASTER ONLY.
+ */
 bool
 GpPolicyIsEntry(const GpPolicy *policy)
 {
+	/*
+	 * There is a subtle difference as compared to the other GpPolicyIs*
+	 * functions. If there is no policy for an object, we consider it as having
+	 * entry_db distribution.
+	 */
 	if (policy == NULL)
-		return false;
+		return true;
 
 	return policy->ptype == POLICYTYPE_ENTRY;
 }
@@ -436,6 +450,9 @@ GpPolicyFetch(Oid tbloid)
 			case SYM_POLICYTYPE_REPLICATED:
 				policy = createReplicatedGpPolicy(policyform->numsegments);
 				break;
+			case SYM_POLICYTYPE_ENTRYDB:
+				policy = createMasterOnlyPolicy();
+				break;
 			case SYM_POLICYTYPE_PARTITIONED:
 				/*
 				 * Get the attributes on which to partition.
@@ -505,9 +522,6 @@ GpPolicyStore(Oid tbloid, const GpPolicy *policy)
 				referenced;
 	int			i;
 
-	/* Sanity check the policy and its opclasses before storing it. */
-	if (policy->ptype == POLICYTYPE_ENTRY)
-		elog(ERROR, "cannot store entry-type policy in gp_distribution_policy");
 	for (i = 0; i < policy->nattrs; i++)
 	{
 		if (policy->opclasses[i] == InvalidOid)
@@ -530,6 +544,10 @@ GpPolicyStore(Oid tbloid, const GpPolicy *policy)
 	if (GpPolicyIsReplicated(policy))
 	{
 		values[1] = CharGetDatum(SYM_POLICYTYPE_REPLICATED);
+	}
+	else if (GpPolicyIsEntry(policy))
+	{
+		values[1] = CharGetDatum(SYM_POLICYTYPE_ENTRYDB);
 	}
 	else
 	{
@@ -776,7 +794,8 @@ checkPolicyForUniqueIndex(Relation rel, AttrNumber *indattr, int nidxatts,
 
 	/*
 	 * POLICYTYPE_ENTRY normally means it's a system table or a table created
-	 * in utility mode, so unique/primary key is allowed anywhere.
+	 * in utility mode, or a table marked DISTRIBUTED MASTER ONLY, so
+	 * unique/primary key is allowed anywhere.
 	 */
 	if (GpPolicyIsEntry(rel->rd_cdbpolicy))
 		return;

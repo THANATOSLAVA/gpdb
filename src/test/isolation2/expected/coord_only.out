@@ -1,0 +1,19 @@
+CREATE TABLE coord_only_conc_heap(i int) DISTRIBUTED MASTER ONLY;
+CREATE
+
+INSERT INTO coord_only_conc_heap SELECT generate_series(1, 5);
+INSERT 5
+
+1:BEGIN;
+BEGIN
+1:UPDATE coord_only_conc_heap SET i = 2 WHERE i = 1;
+UPDATE 1
+
+-- shouldn't block
+2:DELETE FROM coord_only_conc_heap WHERE i = 3;
+DELETE 1
+2:UPDATE coord_only_conc_heap SET i = 50 WHERE i = 4;
+UPDATE 1
+
+1:ABORT;
+ABORT

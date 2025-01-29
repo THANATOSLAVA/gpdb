@@ -1048,10 +1048,6 @@ add_slice_to_motion(Motion *motion,
 	int			i;
 
 	Assert(numsegments > 0);
-	if (numsegments == GP_POLICY_INVALID_NUMSEGMENTS())
-	{
-		Assert(!"what's the proper value of numsegments?");
-	}
 
 	AssertImply(isBroadcast, motionType == MOTIONTYPE_FIXED);
 	Assert(list_length(hashExprs) == list_length(hashOpfamilies));
@@ -1554,6 +1550,12 @@ make_splitupdate(PlannerInfo *root, ModifyTable *mt, Plan *subplan, RangeTblEntr
 	failIfUpdateTriggers(resultRelation);
 
 	resultDesc = RelationGetDescr(resultRelation);
+
+	if (GpPolicyIsEntry(resultRelation->rd_cdbpolicy))
+		ereport(ERROR,
+				(errcode(ERRCODE_INTERNAL_ERROR),
+					errmsg("cannot generate a SplitUpdate node on a master-only table '%s'",
+						   RelationGetRelationName(resultRelation))));
 
 	/*
 	 * insertColIdx/deleteColIdx: In split update mode, we have to form two tuples,

@@ -1798,6 +1798,10 @@ transformCreateExternalStmt(CreateExternalStmt *stmt, const char *queryString)
 				ereport(ERROR,
 						(errcode(ERRCODE_INVALID_TABLE_DEFINITION),
 						 errmsg("external tables can't have DISTRIBUTED REPLICATED clause")));
+			else if (stmt->distributedBy->ptype == POLICYTYPE_ENTRY)
+				ereport(ERROR,
+						(errcode(ERRCODE_INVALID_TABLE_DEFINITION),
+							errmsg("external tables cannot have DISTRIBUTED MASTER ONLY clause")));
 		}
 	}
 	else if (stmt->distributedBy != NULL)
@@ -1849,6 +1853,13 @@ transformDistributedBy(CreateStmtContext *cxt,
 	 */
 	if (Gp_role != GP_ROLE_DISPATCH && !IsBinaryUpgrade)
 		return NULL;
+
+	/* User must have specified MASTER ONLY distribution */
+	if (distributedBy && distributedBy->ptype == POLICYTYPE_ENTRY)
+	{
+		Assert(distributedBy->numsegments == -1);
+		return distributedBy;
+	}
 
 	if (distributedBy && distributedBy->numsegments > 0)
 		/* If numsegments is set in DISTRIBUTED BY use the specified value */
@@ -2004,20 +2015,16 @@ transformDistributedBy(CreateStmtContext *cxt,
 			 * segment in utility mode and the distribution policy isn't stored
 			 * in the segments.
 			 */
-			if ((parentPolicy == NULL ||
-					parentPolicy->ptype == POLICYTYPE_ENTRY) &&
-					!IsBinaryUpgrade)
+			if ((GpPolicyIsEntry(parentPolicy)) && !IsBinaryUpgrade)
 			{
 				ereport(ERROR,
 						(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-						 errmsg("cannot inherit from catalog table \"%s\" to create table \"%s\"",
+						 errmsg("cannot inherit from non-distributed table \"%s\" to create table \"%s\"",
 								parent->relname, cxt->relation->relname),
 						 errdetail("An inheritance hierarchy cannot contain a mixture of distributed and non-distributed tables.")));
 			}
 
-			if ((parentPolicy == NULL ||
-					GpPolicyIsReplicated(parentPolicy)) &&
-					!IsBinaryUpgrade)
+			if (GpPolicyIsReplicated(parentPolicy) && !IsBinaryUpgrade)
 			{
 				ereport(ERROR,
 						(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
@@ -2515,8 +2522,7 @@ getPolicyForDistributedBy(DistributedBy *distributedBy, TupleDesc tupdesc)
 											   distributedBy->numsegments);;
 
 		case POLICYTYPE_ENTRY:
-			elog(ERROR, "unexpected entry distribution policy");
-			return NULL;
+			return createMasterOnlyPolicy();
 
 		case POLICYTYPE_REPLICATED:
 			return createReplicatedGpPolicy(distributedBy->numsegments);
@@ -4232,7 +4238,7 @@ getLikeDistributionPolicy(TableLikeClause *e)
 
 	rel = relation_openrv(e->relation, AccessShareLock);
 
-	if (rel->rd_cdbpolicy != NULL && rel->rd_cdbpolicy->ptype != POLICYTYPE_ENTRY)
+	if (!GpPolicyIsEntry(rel->rd_cdbpolicy))
 	{
 		likeDistributedBy = make_distributedby_for_rel(rel);
 	}

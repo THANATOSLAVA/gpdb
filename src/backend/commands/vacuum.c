@@ -1816,7 +1816,7 @@ vac_update_relstats(Relation relation,
 		 */
 		if (num_tuples >= 1.0)
 		{
-			Assert(Gp_role == GP_ROLE_UTILITY);
+			Assert(Gp_role == GP_ROLE_UTILITY || GpPolicyIsEntry(relation->rd_cdbpolicy));
 			Assert(!IsSystemRelation(relation));
 			Assert(RelationIsAppendOptimized(relation));
 			num_tuples = 0;

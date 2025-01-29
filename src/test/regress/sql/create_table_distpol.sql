@@ -133,3 +133,75 @@ create type tsvector_range as range (subtype = tsvector);
 
 create table distpol_tsvector (t tsvector) distributed by (t);
 create table distpol_tsvector_range (t tsvector_range) distributed by (t);
+
+--
+-- master-only distribution policy success cases.
+--
+create table coord_only (i int, j int) distributed master only;
+\d+ coord_only
+select policytype, numsegments, distkey, distclass from gp_distribution_policy
+    where localoid = 'coord_only'::regclass;
+insert into coord_only select i, i + 1 from generate_series(1, 5) i;
+select gp_segment_id, * from coord_only;
+select pg_relation_size('coord_only');
+
+copy coord_only from stdin with delimiter ',';
+6,7
+7,8
+\.
+copy coord_only to stdout;
+
+analyze coord_only;
+select * from pg_stats where tablename = 'coord_only';
+
+delete from coord_only where i <= 5;
+vacuum coord_only;
+select * from coord_only;
+truncate table coord_only;
+select * from coord_only;
+insert into coord_only select i, i + 1 from generate_series(1, 100000) i;
+create unique index on coord_only(j);
+explain select * from coord_only where j = 2;
+select * from coord_only where j = 2;
+-- we don't ban this just yet
+copy coord_only(i) from program 'seq <SEGID> 4' on segment;
+
+-- will treat it like a table that doesn't have a DISTRIBUTED BY clause.
+create table like_from_coord_only(like coord_only);
+
+-- Ensure that plans involving  tables access master-only
+-- tables only on the coordinator.
+explain select * from coord_only;
+explain select * from coord_only, distpol_person;
+
+--
+-- master-only distribution policy error cases.
+--
+
+copy coord_only from program 'seq 1 10' log errors segment reject limit 3;
+alter table coord_only set distributed randomly;
+alter table distpol_hobbies_r set distributed master only;
+create table ctasc as select 1 distributed master only;
+-- ctasing from a master-only table will create a hash-distributed table
+create table ctasreg as select * from coord_only;
+\d+ ctasreg
+create materialized view mv1 as select i from generate_series(1, 10)i distributed master only;
+-- creating a matview from a master-only table will also infer hash-distribution
+create materialized view mvreg as select * from coord_only;
+\d+ mvreg
+-- functions accessing master-only tables on segments should error out
+create or replace function get_all_coordonly()
+    returns setof pg_catalog.pg_database as $$
+begin
+    return query
+        select *
+        from coord_only;
+end;
+$$ language plpgsql execute on all segments;
+select * from get_all_coordonly();
+create external web table readable_ext_coord_only(x text) execute e'echo 1' format 'text' distributed master only;
+create writable external web table writable_ext_coord_only(x text) execute 'some command' format 'text' distributed master only;
+alter table coord_only expand table;
+create table inh_from_coord_only(k int) inherits (coord_only);
+create table coord_only_ao(i int) with (appendonly=true) distributed master only;
+create table coord_only_co(i int) with (appendonly=true, orientation=column) distributed master only;

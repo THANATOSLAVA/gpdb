@@ -1866,8 +1866,7 @@ acquire_sample_rows(Relation onerel, int elevel,
 					HeapTuple *rows, int targrows,
 					double *totalrows, double *totaldeadrows)
 {
-	if (Gp_role == GP_ROLE_DISPATCH &&
-		onerel->rd_cdbpolicy && !GpPolicyIsEntry(onerel->rd_cdbpolicy))
+	if (Gp_role == GP_ROLE_DISPATCH && !GpPolicyIsEntry(onerel->rd_cdbpolicy))
 	{
 		/* Fetch sample from the segments. */
 		return acquire_sample_rows_dispatcher(onerel, false, elevel,
@@ -2075,7 +2074,7 @@ acquire_inherited_sample_rows(Relation onerel, int elevel,
 	 * Like in acquire_sample_rows(), if we're in the QD, fetch the sample
 	 * from segments.
 	 */
-	if (Gp_role == GP_ROLE_DISPATCH)
+	if (Gp_role == GP_ROLE_DISPATCH && !GpPolicyIsEntry(onerel->rd_cdbpolicy))
 	{
 		return acquire_sample_rows_dispatcher(onerel,
 											  true, /* inherited stats */
@@ -2299,8 +2298,7 @@ acquire_number_of_blocks(Relation onerel)
 {
 	int64		totalbytes;
 
-	if (Gp_role == GP_ROLE_DISPATCH &&
-		onerel->rd_cdbpolicy && !GpPolicyIsEntry(onerel->rd_cdbpolicy))
+	if (Gp_role == GP_ROLE_DISPATCH && !GpPolicyIsEntry(onerel->rd_cdbpolicy))
 	{
 		/* Query the segments using pg_relation_size(<rel>). */
 		char		relsize_sql[100];
@@ -2354,8 +2352,7 @@ acquire_index_number_of_blocks(Relation indexrel, Relation tablerel)
 {
 	int64		totalbytes;
 
-	if (Gp_role == GP_ROLE_DISPATCH &&
-		tablerel->rd_cdbpolicy && !GpPolicyIsEntry(tablerel->rd_cdbpolicy))
+	if (Gp_role == GP_ROLE_DISPATCH && !GpPolicyIsEntry(tablerel->rd_cdbpolicy))
 	{
 		/* Query the segments using pg_relation_size(<rel>). */
 		char		relsize_sql[100];
@@ -2578,12 +2575,11 @@ acquire_sample_rows_dispatcher(Relation onerel, bool inh, int elevel,
 	 * actually already did that, to get the total relation size, but it
 	 * doesn't pass that down to us, let alone the per-segment sizes.
 	 */
+	Assert(!GpPolicyIsEntry(onerel->rd_cdbpolicy)); /* should never be called on a non-distributed table */
 	if (GpPolicyIsReplicated(onerel->rd_cdbpolicy))
 		perseg_targrows = targrows;
-	else if (GpPolicyIsPartitioned(onerel->rd_cdbpolicy))
-		perseg_targrows = targrows / onerel->rd_cdbpolicy->numsegments;
 	else
-		elog(ERROR, "acquire_sample_rows_dispatcher() cannot be used on a non-distributed table");
+		perseg_targrows = targrows / onerel->rd_cdbpolicy->numsegments; /* partitioned policy */
 
 	/*
 	 * Count the number of columns, excluding dropped columns. We'll need that

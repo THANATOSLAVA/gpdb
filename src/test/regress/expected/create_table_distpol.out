@@ -186,3 +186,184 @@ HINT:  You must specify an operator class or define a default operator class for
 create table distpol_tsvector_range (t tsvector_range) distributed by (t);
 ERROR:  data type tsvector_range has no default operator class for access method "hash"
 HINT:  You must specify an operator class or define a default operator class for the data type.
+--
+-- master-only distribution policy success cases.
+--
+create table coord_only (i int, j int) distributed master only;
+\d+ coord_only
+               Table "create_table_distpol.coord_only"
+ Column |  Type   | Modifiers | Storage | Stats target | Description 
+--------+---------+-----------+---------+--------------+-------------
+ i      | integer |           | plain   |              | 
+ j      | integer |           | plain   |              | 
+Distributed by: DISTRIBUTED MASTER ONLY
+
+select policytype, numsegments, distkey, distclass from gp_distribution_policy
+    where localoid = 'coord_only'::regclass;
+ policytype | numsegments | distkey | distclass 
+------------+-------------+---------+-----------
+ e          |          -1 |         | 
+(1 row)
+
+insert into coord_only select i, i + 1 from generate_series(1, 5) i;
+select gp_segment_id, * from coord_only;
+ gp_segment_id | i | j 
+---------------+---+---
+            -1 | 1 | 2
+            -1 | 2 | 3
+            -1 | 3 | 4
+            -1 | 4 | 5
+            -1 | 5 | 6
+(5 rows)
+
+select pg_relation_size('coord_only');
+ pg_relation_size 
+------------------
+            32768
+(1 row)
+
+copy coord_only from stdin with delimiter ',';
+copy coord_only to stdout;
+1	2
+2	3
+3	4
+4	5
+5	6
+6	7
+7	8
+analyze coord_only;
+select * from pg_stats where tablename = 'coord_only';
+      schemaname      | tablename  | attname | inherited | null_frac | avg_width | n_distinct | most_common_vals | most_common_freqs | histogram_bounds | correlation | most_common_elems | most_common_elem_freqs | elem_count_histogram 
+----------------------+------------+---------+-----------+-----------+-----------+------------+------------------+-------------------+------------------+-------------+-------------------+------------------------+----------------------
+ create_table_distpol | coord_only | i       | f         |         0 |         4 |         -1 |                  |                   | {1,2,3,4,5,6,7}  |           1 |                   |                        | 
+ create_table_distpol | coord_only | j       | f         |         0 |         4 |         -1 |                  |                   | {2,3,4,5,6,7,8}  |           1 |                   |                        | 
+(2 rows)
+
+delete from coord_only where i <= 5;
+vacuum coord_only;
+select * from coord_only;
+ i | j 
+---+---
+ 6 | 7
+ 7 | 8
+(2 rows)
+
+truncate table coord_only;
+select * from coord_only;
+ i | j 
+---+---
+(0 rows)
+
+insert into coord_only select i, i + 1 from generate_series(1, 100000) i;
+create unique index on coord_only(j);
+explain select * from coord_only where j = 2;
+                                    QUERY PLAN                                     
+-------------------------------------------------------------------------------------
+ Index Scan using coord_only_j_idx on coord_only  (cost=0.29..200.31 rows=1 width=8)
+   Index Cond: (j = 2)
+ Optimizer: Postgres query optimizer
+(3 rows)
+
+select * from coord_only where j = 2;
+ i | j 
+---+---
+ 1 | 2
+(1 row)
+
+-- we don't ban this just yet
+copy coord_only(i) from program 'seq <SEGID> 4' on segment;
+-- will treat it like a table that doesn't have a DISTRIBUTED BY clause.
+create table like_from_coord_only(like coord_only);
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'i' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+-- Ensure that plans involving  tables access master-only
+-- tables only on the coordinator.
+explain select * from coord_only;
+                          QUERY PLAN                           
+------------------------------------------------------------------
+ Seq Scan on coord_only  (cost=0.00..1111.00 rows=100000 width=8)
+ Optimizer: Postgres query optimizer
+(2 rows)
+
+explain select * from coord_only, distpol_person;
+                                               QUERY PLAN                                                
+----------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)  (cost=10000000000.00..10129681860.00 rows=3990000000 width=60)
+   ->  Nested Loop  (cost=10000000000.00..10129681860.00 rows=1330000000 width=60)
+         ->  Seq Scan on distpol_person  (cost=0.00..499.00 rows=13300 width=52)
+         ->  Materialize  (cost=0.00..6611.00 rows=100000 width=8)
+               ->  Broadcast Motion 1:3  (slice1)  (cost=0.00..5111.00 rows=300000 width=8)
+                     ->  Seq Scan on coord_only  (cost=0.00..1111.00 rows=100000 width=8)
+ Optimizer: Postgres query optimizer
+(7 rows)
+
+--
+-- master-only distribution policy error cases.
+--
+copy coord_only from program 'seq 1 10' log errors segment reject limit 3;
+ERROR:  COPY single row error handling only available for distributed user tables
+alter table coord_only set distributed randomly;
+ERROR:  cannot set the distribution policy of "coord_only"
+HINT:  Distribution policy cannot be set for a non-distributed table.
+alter table distpol_hobbies_r set distributed master only;
+ERROR:  cannot set the distribution policy of "distpol_hobbies_r"
+HINT:  Distribution policy cannot be set to MASTER ONLY.
+create table ctasc as select 1 distributed master only;
+ERROR:  operation is not supported with MASTER ONLY distribution
+-- ctasing from a master-only table will create a hash-distributed table
+create table ctasreg as select * from coord_only;
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column(s) named 'i' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+\d+ ctasreg
+                Table "create_table_distpol.ctasreg"
+ Column |  Type   | Modifiers | Storage | Stats target | Description 
+--------+---------+-----------+---------+--------------+-------------
+ i      | integer |           | plain   |              | 
+ j      | integer |           | plain   |              | 
+Distributed by: (i)
+
+create materialized view mv1 as select i from generate_series(1, 10)i distributed master only;
+ERROR:  operation is not supported with MASTER ONLY distribution
+-- creating a matview from a master-only table will also infer hash-distribution
+create materialized view mvreg as select * from coord_only;
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column(s) named 'i' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+\d+ mvreg
+           Materialized view "create_table_distpol.mvreg"
+ Column |  Type   | Modifiers | Storage | Stats target | Description 
+--------+---------+-----------+---------+--------------+-------------
+ i      | integer |           | plain   |              | 
+ j      | integer |           | plain   |              | 
+View definition:
+ SELECT coord_only.i,
+    coord_only.j
+   FROM coord_only;
+Distributed by: (i)
+
+-- functions accessing master-only tables on segments should error out
+create or replace function get_all_coordonly()
+    returns setof pg_catalog.pg_database as $$
+begin
+    return query
+        select *
+        from coord_only;
+end;
+$$ language plpgsql execute on all segments;
+select * from get_all_coordonly();
+ERROR:  function cannot execute on a QE slice because it accesses relation "create_table_distpol.coord_only"  (seg0 slice1 127.0.1.1:7002 pid=2757224)
+CONTEXT:  SQL statement "select *
+        from coord_only"
+PL/pgSQL function get_all_coordonly() line 3 at RETURN QUERY
+create external web table readable_ext_coord_only(x text) execute e'echo 1' format 'text' distributed master only;
+ERROR:  readable external tables can't specify a DISTRIBUTED BY clause
+create writable external web table writable_ext_coord_only(x text) execute 'some command' format 'text' distributed master only;
+ERROR:  external tables cannot have DISTRIBUTED MASTER ONLY clause
+alter table coord_only expand table;
+ERROR:  cannot expand non-distributed table: "coord_only"
+create table inh_from_coord_only(k int) inherits (coord_only);
+ERROR:  cannot inherit from non-distributed table "coord_only" to create table "inh_from_coord_only"
+DETAIL:  An inheritance hierarchy cannot contain a mixture of distributed and non-distributed tables.
+create table coord_only_ao(i int) with (appendonly=true) distributed master only;
+ERROR:  cannot create a MASTER ONLY append-optimized relation
+create table coord_only_co(i int) with (appendonly=true, orientation=column) distributed master only;
+ERROR:  cannot create a MASTER ONLY append-optimized relation

@@ -328,7 +328,7 @@ ExecInsert(TupleTableSlot *parentslot,
 		GpPolicy *policy = resultRelationDesc->rd_cdbpolicy;
 		MemTuple memTuple = ExecFetchSlotMemTuple(parentslot);
 
-		/* Skip randomly and replicated distributed relation */
+		/* Skip randomly, replicated and master-only distributed relation */
 		if (!GpPolicyIsHashPartitioned(policy))
 			return NULL;
 

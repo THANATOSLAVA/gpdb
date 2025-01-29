@@ -1452,6 +1452,24 @@ heap_create_with_catalog(const char *relname,
 	}
 
 	/*
+	 * GPDB: Check to ban creation of MASTER ONLY append-optimized tables.
+	 *
+	 * Note: We exclude utility mode from the check, since any table created in
+	 * utility mode is considered to have no distribution, regardless of the
+	 * distributed by clause (if any). See transformDistributedBy(). And so,
+	 * policy would be NULL here, prompting GpPolicyIsEntry() to be true.
+	 *
+	 * If we don't exclude it, then we will error out while trying to create an
+	 * AO table in utility mode.
+	 */
+	if (!is_internal && GpPolicyIsEntry(policy) && appendOnlyRel && Gp_role != GP_ROLE_UTILITY)
+	{
+		ereport(ERROR,
+				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+				 errmsg("cannot create a MASTER ONLY append-optimized relation")));
+	}
+
+	/*
 	 * MPP-8058: disallow OIDS on column-oriented tables.
 	 */
 	if (tupdesc->tdhasoid && relstorage == RELSTORAGE_AOCOLS)

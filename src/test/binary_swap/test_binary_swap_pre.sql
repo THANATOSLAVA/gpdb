@@ -61,6 +61,12 @@ DROP TABLE co_rle_zstd_mixed;
 DROP TABLE co_rle_zstd_table_level_ctas;
 DROP TABLE co_rle_zstd_def_storage_options;
 
+-- Materialized views on tables suffer from the same problem.
+DROP MATERIALIZED VIEW create_table_distpol.mvreg;
+-- Drop tables carrying DISTRIBUTED MASTER ONLY. That syntax is not available
+-- in earlier minor versions.
+DROP TABLE create_table_distpol.coord_only;
+
 
 \c isolation2test;
 DROP VIEW IF EXISTS locktest_segments;
@@ -69,3 +75,5 @@ DROP VIEW IF EXISTS locktest_segments_dist;
 DROP TABLE IF EXISTS pg_partitions_ddl_tab;
 DROP VIEW IF EXISTS show_locks_lockmodes;
 DROP VIEW IF EXISTS gp_stat_database_conflicts;
+DROP TABLE coord_only_conc_heap;
+DROP TABLE coord_only_conc_ao;

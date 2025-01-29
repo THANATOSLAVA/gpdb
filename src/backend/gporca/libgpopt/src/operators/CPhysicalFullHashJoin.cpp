@@ -118,7 +118,7 @@ CPhysicalFullHashJoin::PdsDerive(CMemoryPool *mp,
 
 	// We don't expect the right child to deliver tainted replicated
 	// Tainted replicated doesn't satisfy the distribution request that
-	// full hash join sends to its right child -- HASH or coordinator-only
+	// full hash join sends to its right child -- HASH or master-only
 	// SINGLETON. A tainted replicated input would then be enforced
 	// into HASH or SINGLETON.
 	GPOS_ASSERT(CDistributionSpec::EdtTaintedReplicated != pdsRight->Edt());

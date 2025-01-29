@@ -564,7 +564,7 @@ CTranslatorRelcacheToDXL::RetrieveRel(CMemoryPool *mp, CMDAccessor *md_accessor,
 				   GPOS_WSZ_LIT("Foreign Data"));
 	}
 
-	if (NULL != rel->rd_cdbpolicy &&
+	if (!GpPolicyIsEntry(rel->rd_cdbpolicy) &&
 		gpdb::GetGPSegmentCount() != rel->rd_cdbpolicy->numsegments)
 	{
 		// GPORCA does not support partially distributed tables yet

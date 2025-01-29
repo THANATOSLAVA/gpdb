@@ -3294,7 +3294,7 @@ CTranslatorQueryToDXL::NoteDistributionPolicyOpclasses(const RangeTblEntry *rte)
 		GpPolicy *policy = rel->rd_cdbpolicy;
 
 		// master-only tables
-		if (NULL == policy)
+		if (GpPolicyIsEntry(policy))
 		{
 			gpdb::CloseRelation(rel);
 			return;
