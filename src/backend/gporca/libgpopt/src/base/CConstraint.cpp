@@ -190,12 +190,22 @@ CConstraint::PcnstrFromScalarArrayCmp(CMemoryPool *mp, CExpression *pexpr,
 //		Create constraint from scalar expression and pass back any discovered
 //		equivalence classes
 //
+// 		Behaviour change with appendOr:
+// 		For example input of "pexpr" containing "Or" sub expressions like below
+//		+-- Or
+//			+-- Or
+//		 		+-- [35,45)
+//				+-- [1,30)
+//			+-- [45,60)
+//		- If appendOr is true: {[35,45), [1,30), [45,60)} (no merging. ranges are appended as-is).
+//		- If appendOr is false: {[1,30), [35,60)} (ranges are sorted and adjacent/overlapping ranges are merged).
+//
 //---------------------------------------------------------------------------
 CConstraint *
 CConstraint::PcnstrFromScalarExpr(
 	CMemoryPool *mp, CExpression *pexpr,
 	CColRefSetArray **ppdrgpcrs,  // output equivalence classes
-	BOOL infer_nulls_as)
+	BOOL infer_nulls_as, BOOL appendOr)
 {
 	GPOS_ASSERT(NULL != pexpr);
 	GPOS_ASSERT(pexpr->Pop()->FScalar());
@@ -224,7 +234,7 @@ CConstraint::PcnstrFromScalarExpr(
 
 		// first, try creating a single interval constraint from the expression
 		pcnstr = CConstraintInterval::PciIntervalFromScalarExpr(
-			mp, pexpr, colref, infer_nulls_as);
+			mp, pexpr, colref, infer_nulls_as, appendOr);
 		if (NULL == pcnstr)
 		{
 			// if the interval creation failed, try creating a disjunction or conjunction
@@ -259,7 +269,7 @@ CConstraint::PcnstrFromScalarExpr(
 		case COperator::EopScalarNAryJoinPredList:
 			// return the constraints of the inner join predicates
 			return PcnstrFromScalarExpr(mp, (*pexpr)[0], ppdrgpcrs,
-										infer_nulls_as);
+										infer_nulls_as, appendOr);
 
 		case COperator::EopScalarSubqueryAny:
 		case COperator::EopScalarSubqueryExists:
@@ -518,12 +528,22 @@ CConstraint::PcnstrFromScalarCmp(
 //	@doc:
 //		Create constraint from scalar boolean expression
 //
+// 		Behaviour change with appendOr:
+// 		For example input of "pexpr" containing "Or" sub expressions like below
+//		+-- Or
+//			+-- Or
+//		 		+-- [35,45)
+//				+-- [1,30)
+//			+-- [45,60)
+//		- If appendOr is true: {[35,45), [1,30), [45,60)} (no merging. ranges are appended as-is).
+//		- If appendOr is false: {[1,30), [35,60)} (ranges are sorted and adjacent/overlapping ranges are merged).
+//
 //---------------------------------------------------------------------------
 CConstraint *
 CConstraint::PcnstrFromScalarBoolOp(
 	CMemoryPool *mp, CExpression *pexpr,
 	CColRefSetArray **ppdrgpcrs,  // output equivalence classes
-	BOOL infer_nulls_as)
+	BOOL infer_nulls_as, BOOL appendOr)
 {
 	GPOS_ASSERT(NULL != pexpr);
 	GPOS_ASSERT(CUtils::FScalarBoolOp(pexpr));
@@ -556,7 +576,7 @@ CConstraint::PcnstrFromScalarBoolOp(
 	{
 		CColRefSetArray *pdrgpcrsChild = NULL;
 		CConstraint *pcnstrChild = PcnstrFromScalarExpr(
-			mp, (*pexpr)[ul], &pdrgpcrsChild, infer_nulls_as);
+			mp, (*pexpr)[ul], &pdrgpcrsChild, infer_nulls_as, appendOr);
 		if (NULL == pcnstrChild || pcnstrChild->IsConstraintUnbounded())
 		{
 			CRefCount::SafeRelease(pcnstrChild);

@@ -130,6 +130,7 @@ CConstraintInterval::GetConstraintOnSegmentId() const
 
 	return NULL;
 }
+
 //---------------------------------------------------------------------------
 //	@function:
 //		CConstraintInterval::PciIntervalFromScalarExpr
@@ -158,12 +159,23 @@ CConstraintInterval::GetConstraintOnSegmentId() const
 //		r’(x or y)			r'(x) union r'(y)		At least one of x and y must not be false
 //		r’(not x)			complement (r(x))		x must not be true
 //
+// 		Behaviour change with appendOr:
+// 		For example input of "pexpr" containing "Or" sub expressions like below
+//		+-- Or
+//			+-- Or
+//		 		+-- [35,45)
+//				+-- [1,30)
+//			+-- [45,60)
+//		- If appendOr is true: {[35,45), [1,30), [45,60)} (no merging. ranges are appended as-is).
+//		- If appendOr is false: {[1,30), [35,60)} (ranges are sorted and adjacent/overlapping ranges are merged).
+//
 //---------------------------------------------------------------------------
 CConstraintInterval *
 CConstraintInterval::PciIntervalFromScalarExpr(CMemoryPool *mp,
 											   CExpression *pexpr,
 											   CColRef *colref,
-											   BOOL infer_nulls_as)
+											   BOOL infer_nulls_as,
+											   BOOL appendOr)
 {
 	GPOS_ASSERT(NULL != pexpr);
 	GPOS_ASSERT(pexpr->Pop()->FScalar());
@@ -177,8 +189,8 @@ CConstraintInterval::PciIntervalFromScalarExpr(CMemoryPool *mp,
 			pci = PciIntervalFromScalarNullTest(mp, pexpr, colref);
 			break;
 		case COperator::EopScalarBoolOp:
-			pci =
-				PciIntervalFromScalarBoolOp(mp, pexpr, colref, infer_nulls_as);
+			pci = PciIntervalFromScalarBoolOp(mp, pexpr, colref, infer_nulls_as,
+											  appendOr);
 			break;
 		case COperator::EopScalarCmp:
 			pci = PciIntervalFromScalarCmp(mp, pexpr, colref, infer_nulls_as);
@@ -558,12 +570,23 @@ CConstraintInterval::PciIntervalFromScalarIDF(CMemoryPool *mp,
 //	@doc:
 //		Create interval from scalar boolean: AND, OR, NOT
 //
+// 		Behaviour change with appendOr:
+// 		For example input of "pexpr" containing "Or" sub expressions like below
+//		+-- Or
+//			+-- Or
+//		 		+-- [35,45)
+//				+-- [1,30)
+//			+-- [45,60)
+//		- If appendOr is true: {[35,45), [1,30), [45,60)} (no merging. ranges are appended as-is).
+//		- If appendOr is false: {[1,30), [35,60)} (ranges are sorted and adjacent/overlapping ranges are merged).
+//
 //---------------------------------------------------------------------------
 CConstraintInterval *
 CConstraintInterval::PciIntervalFromScalarBoolOp(CMemoryPool *mp,
 												 CExpression *pexpr,
 												 CColRef *colref,
-												 BOOL infer_nulls_as)
+												 BOOL infer_nulls_as,
+												 BOOL appendOr)
 {
 	GPOS_ASSERT(NULL != pexpr);
 	GPOS_ASSERT(CUtils::FScalarBoolOp(pexpr));
@@ -579,7 +602,7 @@ CConstraintInterval::PciIntervalFromScalarBoolOp(CMemoryPool *mp,
 
 		case CScalarBoolOp::EboolopOr:
 			return PciIntervalFromScalarBoolOr(mp, pexpr, colref,
-											   infer_nulls_as);
+											   infer_nulls_as, appendOr);
 
 		case CScalarBoolOp::EboolopNot:
 		{
@@ -606,12 +629,22 @@ CConstraintInterval::PciIntervalFromScalarBoolOp(CMemoryPool *mp,
 //	@doc:
 //		Create interval from scalar boolean OR
 //
+// 		Behaviour change with param "append":
+// 		For example input of "pexpr" containing "Or" sub expressions like below
+//		+-- Or
+//			+-- Or
+//				+-- [35,45)
+//				+-- [1,30)
+//			+-- [45,60)
+//		- If append is false: {[1,30), [35,60)} (ranges are sorted and adjacent/overlapping ranges are merged).
+//		- If append is true : {[35,45), [1,30), [45,60)} (no merging. ranges are appended as-is).
 //---------------------------------------------------------------------------
 CConstraintInterval *
 CConstraintInterval::PciIntervalFromScalarBoolOr(CMemoryPool *mp,
 												 CExpression *pexpr,
 												 CColRef *colref,
-												 BOOL infer_nulls_as)
+												 BOOL infer_nulls_as,
+												 BOOL append)
 {
 	GPOS_ASSERT(NULL != pexpr);
 	GPOS_ASSERT(CUtils::FScalarBoolOp(pexpr));
@@ -625,8 +658,8 @@ CConstraintInterval::PciIntervalFromScalarBoolOr(CMemoryPool *mp,
 		GPOS_NEW(mp) CConstraintIntervalArray(mp);
 	for (ULONG ul = 0; ul < arity; ul++)
 	{
-		CConstraintInterval *pciChild =
-			PciIntervalFromScalarExpr(mp, (*pexpr)[ul], colref, infer_nulls_as);
+		CConstraintInterval *pciChild = PciIntervalFromScalarExpr(
+			mp, (*pexpr)[ul], colref, infer_nulls_as, append);
 
 		if (NULL == pciChild)
 		{
@@ -639,7 +672,8 @@ CConstraintInterval::PciIntervalFromScalarBoolOr(CMemoryPool *mp,
 
 	CConstraintIntervalArray *constraints;
 
-	// PciUnion each interval in pairs. Given intervals I1,I2.., I5, perform the unions as follows:
+	// Apply PciUnion or PciAppend, based on appendOr, on pairs of intervals.
+	// Given intervals I1,I2.., I5, perform the unions as follows:
 	// iteration 1: I1 U I2, I3 U I4, I5
 	// iteration 2: I12 U I34, I5
 	// iteration 3: I1234 U I5
@@ -655,7 +689,8 @@ CConstraintInterval::PciIntervalFromScalarBoolOr(CMemoryPool *mp,
 			CConstraintInterval *pci1 = (*child_constraints)[ul];
 			CConstraintInterval *pci2 = (*child_constraints)[ul + 1];
 
-			CConstraintInterval *pciOr = pci1->PciUnion(mp, pci2);
+			CConstraintInterval *pciOr =
+				append ? pci1->PciAppend(mp, pci2) : pci1->PciUnion(mp, pci2);
 			constraints->Append(pciOr);
 		}
 
@@ -1151,6 +1186,37 @@ CConstraintInterval::PciUnion(CMemoryPool *mp, CConstraintInterval *pci)
 
 //---------------------------------------------------------------------------
 //	@function:
+//		CConstraintInterval::PciAppend
+//
+//	@doc:
+//		Append ranges from other interval
+//		Unlike PciUnion,
+//		- ranges from pci are not inserted in the ascending order
+//		- overlapping ranges from pci are not merged
+//		Example:
+//		- this: {[35,45)}
+//		- pci : {[1,35)]}
+//		Result of PciAppend is {[35,45), [1,35)}. whereas PciUnion gives {[1,45)}
+//
+//---------------------------------------------------------------------------
+CConstraintInterval *
+CConstraintInterval::PciAppend(CMemoryPool *mp, CConstraintInterval *pci)
+{
+	GPOS_ASSERT(NULL != pci);
+	GPOS_ASSERT(m_pcr == pci->Pcr());
+
+	CRangeArray *pdrgprngOther = pci->Pdrgprng();
+	CRangeArray *pdrgprngNew = GPOS_NEW(mp) CRangeArray(mp);
+
+	AppendRemainingRanges(m_pdrgprng, 0, pdrgprngNew);
+	AppendRemainingRanges(pdrgprngOther, 0, pdrgprngNew);
+	return GPOS_NEW(mp) CConstraintInterval(
+		mp, m_pcr, pdrgprngNew, m_fIncludesNull || pci->FIncludesNull());
+}
+
+
+//---------------------------------------------------------------------------
+//	@function:
 //		CConstraintInterval::PciDifference
 //
 //	@doc:
@@ -1410,6 +1476,32 @@ CConstraintInterval::AddRemainingRanges(CMemoryPool *mp,
 		CRange *prange = (*pdrgprngSrc)[ul];
 		prange->AddRef();
 		AppendOrExtend(mp, pdrgprngDest, prange);
+	}
+}
+
+//---------------------------------------------------------------------------
+//	@function:
+//		CConstraintInterval::AddRemainingRanges
+//
+//	@doc:
+//		Append ranges from a source array to a destination array, starting at the
+//		range with the given index
+//
+//---------------------------------------------------------------------------
+void
+CConstraintInterval::AppendRemainingRanges(CRangeArray *pdrgprngSrc,
+										   ULONG ulStart,
+										   CRangeArray *pdrgprngDest)
+{
+	GPOS_ASSERT(NULL != pdrgprngDest && NULL != pdrgprngSrc);
+
+	const ULONG length = pdrgprngSrc->Size();
+	for (ULONG ul = ulStart; ul < length; ul++)
+	{
+		CRange *prange = (*pdrgprngSrc)[ul];
+		GPOS_ASSERT(NULL != prange);
+		prange->AddRef();
+		pdrgprngDest->Append(prange);
 	}
 }
 

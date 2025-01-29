@@ -96,6 +96,9 @@ CConstraintTest::EresUnittest()
 			CConstraintTest::EresUnittest_CConstraintIntervalPexpr),
 		GPOS_UNITTEST_FUNC(
 			CConstraintTest::EresUnittest_CConstraintIntervalFromArrayExpr),
+		GPOS_UNITTEST_FUNC(
+			CConstraintTest::
+				EresUnittest_CConstraintIntervalFromScalarExprWithAppendOr),
 #ifdef GPOS_DEBUG
 		GPOS_UNITTEST_FUNC_THROW(CConstraintTest::EresUnittest_NegativeTests,
 								 gpos::CException::ExmaSystem,
@@ -1091,6 +1094,104 @@ CConstraintTest::EresUnittest_CIntervalFromScalarBoolOp(
 
 //---------------------------------------------------------------------------
 //	@function:
+//		CConstraintTest::EresUnittest_CConstraintIntervalFromScalarExprWithAppendOr
+//
+//	@doc:
+//		ConstraintInterval from scalar expression using appendOr option.
+//		Test the equivalence of operations on the ConstraintIntervals
+//		when created with and without appendOr option in
+//		CConstraintInterval::PciIntervalFromScalarExpr
+//
+//---------------------------------------------------------------------------
+GPOS_RESULT
+CConstraintTest::EresUnittest_CConstraintIntervalFromScalarExprWithAppendOr()
+{
+	// create memory pool
+	CAutoMemoryPool amp;
+	CMemoryPool *mp = amp.Pmp();
+
+	// setup a file-based provider
+	CMDProviderMemory *pmdp = CTestUtils::m_pmdpf;
+	pmdp->AddRef();
+	CMDAccessor mda(mp, CMDCache::Pcache(), CTestUtils::m_sysidDefault, pmdp);
+
+	CConstExprEvaluatorForDates *pceeval =
+		GPOS_NEW(mp) CConstExprEvaluatorForDates(mp);
+
+	// install opt context in TLS
+	CAutoOptCtxt aoc(mp, &mda, pceeval, CTestUtils::GetCostModel(mp));
+	GPOS_ASSERT(NULL != COptCtxt::PoctxtFromTLS()->Pcomp());
+
+	CExpression *pexprGet = CTestUtils::PexprLogicalGet(mp);
+	CColRefSet *pcrs = pexprGet->DeriveOutputColumns();
+	CColRef *pcr = pcrs->PcrAny();
+
+	// Create a scalar expression that represents
+	// partition constraint of a partitioned table in metadata
+	CExpression *pexpr =
+		CConstraintTest::PexprScalarPartitionConstraint(mp, &mda, pcr);
+
+	// Convert pexpr to Constraint with appendOr=false
+	CConstraintInterval *pciUnion =
+		CConstraintInterval::PciIntervalFromScalarExpr(
+			mp, pexpr, pcr, false /*infer_nulls_as*/, false /*appendOr*/);
+	PrintConstraint(mp, pciUnion);
+	// Convert pexpr to Constraint with appendOr=true
+	CConstraintInterval *pciAppend =
+		CConstraintInterval::PciIntervalFromScalarExpr(
+			mp, pexpr, pcr, false /*infer_nulls_as*/, true /*appendOr*/);
+	PrintConstraint(mp, pciAppend);
+
+	IMDTypeInt8 *pmdtypeint8 =
+		(IMDTypeInt8 *) mda.PtMDType<IMDTypeInt8>(CTestUtils::m_sysidDefault);
+	IMDId *mdid = pmdtypeint8->MDId();
+
+	// Arbitrary test interval
+	CConstraintInterval *pciTest = PciFirstInterval(mp, mdid, pcr);
+	PrintConstraint(mp, pciTest);
+
+	// Check equality of the constraints generated with two options of appendOr
+	GPOS_ASSERT(pciUnion->Equals(pciAppend));
+
+	// intersection
+	CConstraintInterval *pciIntersect1 = pciUnion->PciIntersect(mp, pciTest);
+	CConstraintInterval *pciIntersect2 = pciAppend->PciIntersect(mp, pciTest);
+	GPOS_ASSERT(pciIntersect1->Equals(pciIntersect2));
+
+	// union
+	CConstraintInterval *pciUnion1 = pciUnion->PciUnion(mp, pciTest);
+	CConstraintInterval *pciUnion2 = pciAppend->PciUnion(mp, pciTest);
+	GPOS_ASSERT(pciUnion1->Equals(pciUnion2));
+
+	// difference
+	CConstraintInterval *pciDiff1 = pciUnion->PciDifference(mp, pciTest);
+	CConstraintInterval *pciDiff2 = pciAppend->PciDifference(mp, pciTest);
+	GPOS_ASSERT(pciDiff1->Equals(pciDiff2));
+
+	// complement
+	CConstraintInterval *pciComp1 = pciUnion->PciComplement(mp);
+	CConstraintInterval *pciComp2 = pciAppend->PciComplement(mp);
+	GPOS_ASSERT(pciComp1->Equals(pciComp2));
+
+
+	pciIntersect1->Release();
+	pciIntersect2->Release();
+	pciUnion1->Release();
+	pciUnion2->Release();
+	pciDiff1->Release();
+	pciDiff2->Release();
+	pciComp1->Release();
+	pciComp2->Release();
+	pciTest->Release();
+	pciUnion->Release();
+	pciAppend->Release();
+	pexpr->Release();
+	pexprGet->Release();
+	return GPOS_OK;
+}
+
+//---------------------------------------------------------------------------
+//	@function:
 //		CConstraintTest::PexprScalarCmp
 //
 //	@doc:
@@ -1458,6 +1559,100 @@ CConstraintTest::EresUnittest_ConstraintsOnDates()
 	pciFirst->Release();
 
 	return GPOS_OK;
+}
+
+//---------------------------------------------------------------------------
+//	@function:
+//		CConstraintTest::PexprScalarPartitionConstraint
+//
+//	@doc:
+//		Generate a scalar expr representing partition constraint in metadata
+//		ranges will not overlap and are in sorted order like shown below
+//		+-- Or
+//			|-- Or
+//			|   |-- Or
+//			|   |   |-- Or
+//			|   |   |   |-- [-150,-10)
+//			|   |   |   +-- (-10,16)
+//			|   |   +-- [16,30)
+//			|   +-- [35,45)
+//			+-- [45,60)
+//---------------------------------------------------------------------------
+CExpression *
+CConstraintTest::PexprScalarPartitionConstraint(CMemoryPool *mp,
+												CMDAccessor *md_accessor,
+												CColRef *colref)
+{
+	// Expression for Interval [-150,-10)
+	CExpressionArray *pdrgpexprInterval1 = GPOS_NEW(mp) CExpressionArray(mp);
+	pdrgpexprInterval1->Append(
+		PexprScalarCmp(mp, md_accessor, colref, IMDType::EcmptGEq, -150));
+	pdrgpexprInterval1->Append(
+		PexprScalarCmp(mp, md_accessor, colref, IMDType::EcmptL, -10));
+	CExpression *pexprInterval1 = CUtils::PexprScalarBoolOp(
+		mp, CScalarBoolOp::EboolopAnd, pdrgpexprInterval1);
+
+	// Expression for Interval (-10,16)
+	CExpressionArray *pdrgpexprInterval2 = GPOS_NEW(mp) CExpressionArray(mp);
+	pdrgpexprInterval2->Append(
+		PexprScalarCmp(mp, md_accessor, colref, IMDType::EcmptG, -10));
+	pdrgpexprInterval2->Append(
+		PexprScalarCmp(mp, md_accessor, colref, IMDType::EcmptL, 16));
+	CExpression *pexprInterval2 = CUtils::PexprScalarBoolOp(
+		mp, CScalarBoolOp::EboolopAnd, pdrgpexprInterval2);
+
+	// Expression for Interval [16,30)
+	CExpressionArray *pdrgpexprInterval3 = GPOS_NEW(mp) CExpressionArray(mp);
+	pdrgpexprInterval3->Append(
+		PexprScalarCmp(mp, md_accessor, colref, IMDType::EcmptGEq, 16));
+	pdrgpexprInterval3->Append(
+		PexprScalarCmp(mp, md_accessor, colref, IMDType::EcmptL, 30));
+	CExpression *pexprInterval3 = CUtils::PexprScalarBoolOp(
+		mp, CScalarBoolOp::EboolopAnd, pdrgpexprInterval3);
+
+	// Expression for Interval [35,45)
+	CExpressionArray *pdrgpexprInterval4 = GPOS_NEW(mp) CExpressionArray(mp);
+	pdrgpexprInterval4->Append(
+		PexprScalarCmp(mp, md_accessor, colref, IMDType::EcmptGEq, 35));
+	pdrgpexprInterval4->Append(
+		PexprScalarCmp(mp, md_accessor, colref, IMDType::EcmptL, 45));
+	CExpression *pexprInterval4 = CUtils::PexprScalarBoolOp(
+		mp, CScalarBoolOp::EboolopAnd, pdrgpexprInterval4);
+
+	// Expression for Interval [45,60)
+	CExpressionArray *pdrgpexprInterval5 = GPOS_NEW(mp) CExpressionArray(mp);
+	pdrgpexprInterval5->Append(
+		PexprScalarCmp(mp, md_accessor, colref, IMDType::EcmptGEq, 45));
+	pdrgpexprInterval5->Append(
+		PexprScalarCmp(mp, md_accessor, colref, IMDType::EcmptL, 60));
+	CExpression *pexprInterval5 = CUtils::PexprScalarBoolOp(
+		mp, CScalarBoolOp::EboolopAnd, pdrgpexprInterval5);
+
+	CExpressionArray *pdrgpexprOr1 = GPOS_NEW(mp) CExpressionArray(mp);
+	pdrgpexprOr1->Append(pexprInterval1);
+	pdrgpexprOr1->Append(pexprInterval2);
+	CExpression *pexprOr1 =
+		CUtils::PexprScalarBoolOp(mp, CScalarBoolOp::EboolopOr, pdrgpexprOr1);
+
+	CExpressionArray *pdrgpexprOr2 = GPOS_NEW(mp) CExpressionArray(mp);
+	pdrgpexprOr2->Append(pexprOr1);
+	pdrgpexprOr2->Append(pexprInterval3);
+	CExpression *pexprOr2 =
+		CUtils::PexprScalarBoolOp(mp, CScalarBoolOp::EboolopOr, pdrgpexprOr2);
+
+	CExpressionArray *pdrgpexprOr3 = GPOS_NEW(mp) CExpressionArray(mp);
+	pdrgpexprOr3->Append(pexprOr2);
+	pdrgpexprOr3->Append(pexprInterval4);
+	CExpression *pexprOr3 =
+		CUtils::PexprScalarBoolOp(mp, CScalarBoolOp::EboolopOr, pdrgpexprOr3);
+
+	CExpressionArray *pdrgpexprOr4 = GPOS_NEW(mp) CExpressionArray(mp);
+	pdrgpexprOr4->Append(pexprOr3);
+	pdrgpexprOr4->Append(pexprInterval5);
+	CExpression *pexprOr4 =
+		CUtils::PexprScalarBoolOp(mp, CScalarBoolOp::EboolopOr, pdrgpexprOr4);
+
+	return pexprOr4;
 }
 
 // EOF

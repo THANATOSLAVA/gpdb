@@ -21,6 +21,7 @@
 #include "access/hash.h"
 #include "access/heapam.h"
 #include "access/reloptions.h"
+#include "access/relscan.h"
 #include "access/xact.h"
 #include "catalog/catalog.h"
 #include "catalog/dependency.h"
@@ -215,7 +216,7 @@ static Bitmapset *get_partition_key_bitmapset(Oid relid);
 
 static List *get_deparsed_partition_encodings(Oid relid, Oid paroid);
 static List *rel_get_leaf_relids_from_rule(Oid ruleOid);
-
+static List *insert_ordered_rule(List *list, PartitionRule *rule);
 /*
  * Is the given relation the default partition of a partition table.
  */
@@ -2453,6 +2454,51 @@ partMakePartition(HeapTuple tuple)
 }
 
 /*
+ * insert_ordered_rule
+ *		Insert a new rule into a list of PartitionRule*s sorted by parruleord
+ *
+ *
+ * Building the ordered list this way is O(N^2), but with a pretty small
+ * constant, so for the number of entries we expect it will probably be
+ * faster than trying to apply qsort().  Most tables don't have very many
+ * partitions and this sorting would be necessary only when index
+ * pg_partition_rule_paroid_parentrule_ruleord_index on table pg_partition_rule
+ * is not accessable
+ */
+static List *
+insert_ordered_rule(List *list, PartitionRule *rule)
+{
+	ListCell *prev;
+
+	/* Does the rule belong at the last? */
+	PartitionRule *last_rule = list ? (PartitionRule *) llast(list) : NULL;
+	if (list == NULL || rule->parruleord > last_rule->parruleord)
+		return lappend(list, rule);
+
+	/* Does the rule belong at the front? */
+	PartitionRule *first_rule = linitial(list);
+	if (rule->parruleord < first_rule->parruleord)
+		return lcons(rule, list);
+
+	/* No, so find the entry it belongs after */
+	prev = list_head(list);
+	for (;;)
+	{
+		ListCell *curr = lnext(prev);
+
+		PartitionRule *cur_rule = curr ? lfirst(curr) : NULL;
+		if (curr == NULL || rule->parruleord < cur_rule->parruleord)
+			break; /* it belongs after 'prev', before 'curr' */
+
+		prev = curr;
+	}
+
+	/* Insert rule into list after 'prev' */
+	lappend_cell(list, prev, rule);
+	return list;
+}
+
+/*
  * Construct a PartitionNode-PartitionRule tree for the given part.
  * Recurs to construct branches.  Note that the PartitionRule (and,
  * hence, the Oid) of the given part itself is not included in the
@@ -2562,7 +2608,8 @@ get_parts(Oid relid, int16 level, Oid parent, bool inctemplate,
 			pnode->default_part = rule;
 		else
 		{
-			rules = lappend(rules, rule);
+			/* Order rules by parruleord */
+			rules = insert_ordered_rule(rules, rule);
 		}
 	}
 

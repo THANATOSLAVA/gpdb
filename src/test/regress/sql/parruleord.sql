@@ -347,3 +347,38 @@ SELECT parchildrelid::regclass, parname, parruleord
    ON p.oid = r.paroid
    WHERE p.parrelid = 'test_partitioned_table_never_decrements_parruleord_to_zero'::regclass
    ORDER BY parruleord;
+
+-- Test parruleord is not duplicated when new partitions are added without access to system index
+CREATE TABLE test_partitioned_table_disabled_catalog_index_scan(a int, b int)
+PARTITION BY RANGE(a)
+(
+  PARTITION part0
+  START (0) END (1),
+  PARTITION part1
+  START (1) END (2),
+  PARTITION part2
+  START (2) END (3)
+);
+-- start_ignore
+\! gpconfig -c ignore_system_indexes -v true --skipvalidation;
+\! gpstop -u;
+\c
+-- end ignore
+ALTER TABLE test_partitioned_table_disabled_catalog_index_scan ADD PARTITION part8 START(8) END(9);
+ALTER TABLE test_partitioned_table_disabled_catalog_index_scan ADD PARTITION part4 START(4) END(5);
+ALTER TABLE test_partitioned_table_disabled_catalog_index_scan ADD PARTITION part9 START(9) END(10);
+ALTER TABLE test_partitioned_table_disabled_catalog_index_scan ADD PARTITION part7 START(7) END(8);
+ALTER TABLE test_partitioned_table_disabled_catalog_index_scan ADD PARTITION part5 START(5) END(6);
+ALTER TABLE test_partitioned_table_disabled_catalog_index_scan ADD PARTITION part6 START(6) END(7);
+ALTER TABLE test_partitioned_table_disabled_catalog_index_scan ADD PARTITION part3 START(3) END(4);
+
+SELECT parchildrelid::regclass, parname, parruleord
+   FROM pg_partition_rule r LEFT JOIN pg_partition p
+   ON p.oid = r.paroid
+   WHERE p.parrelid = 'test_partitioned_table_disabled_catalog_index_scan'::regclass
+   ORDER BY parruleord;
+
+-- start_ignore
+\! gpconfig -r ignore_system_indexes --skipvalidation;
+\! gpstop -u;
+-- end_ignore

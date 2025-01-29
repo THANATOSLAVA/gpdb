@@ -3901,8 +3901,9 @@ CUtils::PpartcnstrFromMDPartCnstr(CMemoryPool *mp, CMDAccessor *md_accessor,
 	else
 	{
 		CColRefSetArray *pdrgpcrs = NULL;
-		CConstraint *pcnstr =
-			CConstraint::PcnstrFromScalarExpr(mp, pexprPartCnstr, &pdrgpcrs);
+		CConstraint *pcnstr = CConstraint::PcnstrFromScalarExpr(
+			mp, pexprPartCnstr, &pdrgpcrs, false /*infer_nulls_as*/,
+			true /*appendOr*/);
 		CRefCount::SafeRelease(pdrgpcrs);
 
 		phmulcnstr = GPOS_NEW(mp) UlongToConstraintMap(mp);

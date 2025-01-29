@@ -106,6 +106,11 @@ private:
 	static CConstraintDisjunction *Pcstdisjunction(CMemoryPool *mp, IMDId *mdid,
 												   CColRef *colref);
 
+	// Build a scalar expr representing partition constraint expr in metadata
+	static CExpression *PexprScalarPartitionConstraint(CMemoryPool *mp,
+													   CMDAccessor *md_accessor,
+													   CColRef *colref);
+
 public:
 	// unittests
 	static GPOS_RESULT EresUnittest();
@@ -118,6 +123,8 @@ public:
 	static GPOS_RESULT EresUnittest_CConstraintIntervalConvertsTo();
 	static GPOS_RESULT EresUnittest_CConstraintIntervalPexpr();
 	static GPOS_RESULT EresUnittest_CConstraintIntervalFromArrayExpr();
+	static GPOS_RESULT
+	EresUnittest_CConstraintIntervalFromScalarExprWithAppendOr();
 
 #ifdef GPOS_DEBUG
 	// tests for unconstrainable types

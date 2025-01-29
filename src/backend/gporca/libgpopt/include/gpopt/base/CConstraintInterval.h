@@ -66,6 +66,11 @@ private:
 	// append the given range to the array or extend the last element
 	void AppendOrExtend(CMemoryPool *mp, CRangeArray *pdrgprng, CRange *prange);
 
+	// append ranges from a source range array to a destination array, starting
+	// at the range with the given index
+	void AppendRemainingRanges(CRangeArray *pdrgprngSrc, ULONG ulStart,
+							   CRangeArray *pdrgprngDest);
+
 	// difference between two ranges on the left side only -
 	// any difference on the right side is reported as residual range
 	CRange *PrangeDiffWithRightResidual(CMemoryPool *mp, CRange *prangeFirst,
@@ -90,7 +95,7 @@ private:
 	// create interval from scalar bool operator
 	static CConstraintInterval *PciIntervalFromScalarBoolOp(
 		CMemoryPool *mp, CExpression *pexpr, CColRef *colref,
-		BOOL infer_nulls_as = false);
+		BOOL infer_nulls_as = false, BOOL appendOr = false);
 
 	// create interval from scalar bool AND
 	static CConstraintInterval *PciIntervalFromScalarBoolAnd(
@@ -100,7 +105,7 @@ private:
 	// create interval from scalar bool OR
 	static CConstraintInterval *PciIntervalFromScalarBoolOr(
 		CMemoryPool *mp, CExpression *pexpr, CColRef *colref,
-		BOOL infer_nulls_as = false);
+		BOOL infer_nulls_as = false, BOOL append = false);
 
 	// create interval from scalar null test
 	static CConstraintInterval *PciIntervalFromScalarNullTest(
@@ -188,6 +193,9 @@ public:
 	// interval union
 	CConstraintInterval *PciUnion(CMemoryPool *mp, CConstraintInterval *pci);
 
+	// Append ranges from other interval
+	CConstraintInterval *PciAppend(CMemoryPool *mp, CConstraintInterval *pci);
+
 	// interval difference
 	CConstraintInterval *PciDifference(CMemoryPool *mp,
 									   CConstraintInterval *pci);
@@ -241,7 +249,7 @@ public:
 	// create interval from scalar expression
 	static CConstraintInterval *PciIntervalFromScalarExpr(
 		CMemoryPool *mp, CExpression *pexpr, CColRef *colref,
-		BOOL infer_nulls_as = false);
+		BOOL infer_nulls_as = false, BOOL appendOr = false);
 
 	// create interval from any general constraint that references
 	// only one column

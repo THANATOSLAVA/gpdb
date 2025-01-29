@@ -108,7 +108,8 @@ private:
 	static CConstraint *PcnstrFromScalarBoolOp(CMemoryPool *mp,
 											   CExpression *pexpr,
 											   CColRefSetArray **ppdrgpcrs,
-											   BOOL infer_nulls_as = false);
+											   BOOL infer_nulls_as = false,
+											   BOOL appendOr = false);
 
 	// create conjunction/disjunction from array of constraints
 	static CConstraint *PcnstrConjDisj(CMemoryPool *mp,
@@ -243,7 +244,8 @@ public:
 	static CConstraint *PcnstrFromScalarExpr(CMemoryPool *mp,
 											 CExpression *pexpr,
 											 CColRefSetArray **ppdrgpcrs,
-											 BOOL infer_nulls_as = false);
+											 BOOL infer_nulls_as = false,
+											 BOOL appendOr = false);
 
 	// create constraint from EXISTS/ANY scalar subquery
 	static CConstraint *PcnstrFromExistsAnySubquery(
