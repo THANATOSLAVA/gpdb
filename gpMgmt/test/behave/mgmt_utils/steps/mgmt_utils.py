@@ -4844,3 +4844,14 @@ def impl(context):
         cmd_str = 'rm -rf /data/gpdata/coordinator/* /data/gpdata/primary/* /data/gpdata/mirror/*'
         cmd = Command(name='Running remote command: %s' % cmd_str, cmdStr=cmd_str, remoteHost=host, ctxt=REMOTE)
         cmd.run(validateAfter=False)
+
+
+@given('the master pg_hba entries are removed from primary with content {contentids}')
+def impl(context, contentids):
+    all_segments = GpArray.initFromCatalog(dbconn.DbURL()).getDbList()
+    segments = filter(lambda seg: seg.getSegmentPreferredRole() == ROLE_PRIMARY and
+                                  seg.getSegmentContentId() in [int(c) for c in contentids.split(',')], all_segments)
+
+    for seg in segments:
+        subprocess.check_call(["ssh", seg.getSegmentHostName(),
+                               "sed -i '/^[[:space:]]*host[[:space:]]\+all[[:space:]]\+all/s/^/#/' %s/pg_hba.conf" % (pipes.quote(seg.getSegmentDataDirectory()))])

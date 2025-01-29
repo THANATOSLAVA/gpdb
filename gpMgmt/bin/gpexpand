@@ -675,6 +675,8 @@ class SegmentTemplate:
 
         self._select_src_segment()
 
+        self._validate_src_segment_pg_hba()
+
         self.oldSegCount = self.gparray.get_segment_count()
 
         self.conn.close()
@@ -769,11 +771,40 @@ class SegmentTemplate:
         if segPair.primaryDB.valid:
             self.srcSegHostname = segPair.primaryDB.getSegmentHostName()
             self.srcSegDataDir = segPair.primaryDB.getSegmentDataDirectory()
+            self.srcSegAddress = segPair.primaryDB.getSegmentAddress()
         elif segPair.mirrorDB and segPair.mirrorDB.valid:
             self.srcSegHostname = segPair.mirrorDB.getSegmentHostName()
             self.srcSegDataDir = segPair.mirrorDB.getSegmentDataDirectory()
+            self.srcSegAddress = segPair.mirrorDB.getSegmentAddress()
         else:
             raise SegmentTemplateError("no valid segdb for content=0 to use as a template")
+
+    def _validate_src_segment_pg_hba(self):
+        """Checks if the selected source segment's pg_hba.conf
+        file has the valid master entries"""
+        masterAddrs = IfAddrs.list_addrs(self.gparray.master.getSegmentHostName())
+        masterAddrs.append(self.gparray.master.getSegmentAddress())
+        self.logger.debug('Master addresses: %s', masterAddrs)
+
+        cmdStr = "cat {0}".format(os.path.join(self.srcSegDataDir, "pg_hba.conf"))
+        name = "get pg_hba.conf of primary with content 0"
+        cmd = Command(name, cmdStr, ctxt=REMOTE, remoteHost=self.srcSegAddress)
+        try:
+            cmd.run(validateAfter=True)
+            pg_hba_content = cmd.get_results().stdout
+        except Exception, e :
+            raise SegmentTemplateError(
+                    "Not able to get the pg_hba.conf for segment "
+                    "on host {0} with content 0 {1}".format(self.srcSegHostname, e)
+                )
+
+        patterns = [re.compile(r"^host\s+all\s+all\s+{0}".format(re.escape(addr))) for addr in masterAddrs]
+        if not any(pattern.search(line.strip()) for line in pg_hba_content.splitlines() for pattern in patterns):
+            raise SegmentTemplateError(
+                "Master entry not present in pg_hba.conf for segment "
+                "on host {0} with content 0".format(self.srcSegHostname)
+            )
+
 
     def _distribute_template(self):
         """Distributes the template tar file to the new segments and expands it"""

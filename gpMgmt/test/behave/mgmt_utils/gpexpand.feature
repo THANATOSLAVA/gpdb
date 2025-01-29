@@ -701,6 +701,25 @@ Feature: expand the cluster by adding more segments
 
     @gpexpand_segment
     @concourse_cluster
+    Scenario: cluster expansion fails when there are no master pg_hba entries in segment with content 0
+        Given the database is not running
+        And a working directory of the test as '/data/gpdata/gpexpand'
+        And the user runs command "rm -rf /data/gpdata/gpexpand/*"
+        And a temporary directory under "/data/gpdata/gpexpand/expandedData" to expand into
+        And a cluster is created with no mirrors on "cdw" and "sdw1"
+        And the master pg_hba entries are removed from primary with content 0
+        And the master pid has been saved
+        And database "gptest" exists
+        And there are no gpexpand_inputfiles
+        And the cluster is setup for an expansion on hosts "cdw"
+        And the user runs gpexpand interview to add 1 new segment and 0 new host "ignore.host"
+        And the number of segments have been saved
+        When the user runs gpexpand with the latest gpexpand_inputfile without ret code check
+        Then gpexpand should return a return code of 3
+        And gpexpand should print "Master entry not present in pg_hba.conf for segment on host .* with content 0" to stdout
+
+    @gpexpand_segment
+    @concourse_cluster
     Scenario: on expand check if one or more cluster is down
         Given the database is not running
         And a working directory of the test as '/data/gpdata/gpexpand'
