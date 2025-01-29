@@ -133,6 +133,11 @@ Catalog inconsistencies are inconsistencies that occur between Greenplum Databas
 -x "<parameter_name>=<value>"
 :   Set a server configuration parameter, such as `log_min_messages`, at a session level. To set multiple configuration parameters, use the `-x` option multiple times. 
 
+
+--skip-leaked-temp-schema
+: Use this option to skip cleanup of leaked temp `schema`, `pg_temp*`, `pg_toast_temp*` tables.
+  Setting this flag can lead to catalog errors reported for objects in the pg_temp* schema for the "orphaned_toast_tables" and "missing_extraneous" tests.
+
 ## <a id="notes"></a>Notes 
 
 The utility identifies tables with missing attributes and displays them in various locations in the output and in a non-standardized format. The utility also displays a summary list of tables with missing attributes in the format `<database>. <schema>. <table>. <segment_id>` after the output information is displayed.
