@@ -55,7 +55,7 @@ class CommandNotFoundException(Exception):
         return "Could not locate command: '%s' in this set of paths: %s" % (self.cmd, repr(self.paths))
 
 
-def findCmdInPath(cmd):
+def findCmdInPath(cmd, missing_ok=False):
     global CMD_CACHE
 
     if cmd not in CMD_CACHE:
@@ -65,7 +65,11 @@ def findCmdInPath(cmd):
                 CMD_CACHE[cmd] = f
                 return f
 
-        logger.critical('Command %s not found' % cmd)
+        # missing_ok is just suppressing the critical log message. This function
+        # still raises an exception and leaves the client to decide whether to
+        # consume the error.
+        if not missing_ok:
+            logger.critical('Command %s not found' % cmd)
         search_path = CMDPATH[:]
         raise CommandNotFoundException(cmd, search_path)
     else:
@@ -212,6 +216,25 @@ class GenericPlatform():
 
     def getTarCmd(self):
         return findCmdInPath('tar')
+
+    def getCompressCmdAndExtension(self, decompress=False):
+        #
+        # We attempt zstd compression as it is orders-of-magnitude faster than
+        # gzip. However, it might still not be available on certain platforms.
+        # So, we fall back to gzip in that case.
+        # Note: somewhat counter-intuitively, missing_ok just suppresses a
+        # critical log message, and findCmdInPath() would still raise an
+        # exception (which is what we rely on below for the fallback).
+        #
+        try:
+            if not decompress:
+                # Add the multi-threading flag -T0 to compress with
+                # num_threads = number of physical cores.
+                return findCmdInPath('zstd', missing_ok=True) + " -T0", 'zst'
+            else:
+                return findCmdInPath('zstd', missing_ok=True), 'zst'
+        except CommandNotFoundException:
+            return findCmdInPath('gzip', missing_ok=False), 'gz'
 
     def getIfconfigCmd(self):
         return findCmdInPath('ifconfig')
@@ -621,7 +644,10 @@ class CreateTar(Command):
         self.srcDirectory = srcDirectory
         self.dstTarFile = dstTarFile
         tarCmd = SYSTEM.getTarCmd()
-        cmdStr = "%s cvPf %s -C %s  ." % (tarCmd, self.dstTarFile, srcDirectory)
+        compressCmd, _ = SYSTEM.getCompressCmdAndExtension()
+
+        cmdStr = ("%s -C %s -cvPf %s --use-compress-program='%s' ." %
+                  (tarCmd, srcDirectory, self.dstTarFile, compressCmd))
         Command.__init__(self, name, cmdStr, ctxt, remoteHost)
 
 
@@ -631,8 +657,12 @@ class ExtractTar(Command):
         self.srcTarFile = srcTarFile
         self.dstDirectory = dstDirectory
         tarCmd = SYSTEM.getTarCmd()
-        cmdStr = "%s -C %s -xf %s" % (tarCmd, dstDirectory, srcTarFile)
+        compressCmd, _ = SYSTEM.getCompressCmdAndExtension(decompress=True)
+
+        cmdStr = ("%s -C %s -xf %s --use-compress-program='%s'" %
+                  (tarCmd, dstDirectory, self.srcTarFile, compressCmd))
         Command.__init__(self, name, cmdStr, ctxt, remoteHost)
+
 
 # --------------kill ----------------------
 class Kill(Command):

@@ -57,6 +57,9 @@ RELSTORAGE_EXTERNAL = 'x'
 
 SEGMENT_CONFIGURATION_BACKUP_FILE = "gpexpand.gp_segment_configuration"
 
+# Tar file name for the schema template (without the compression suffix)
+SEGMENT_TEMPLATE_TAR_FILE='gpexpand_schema.tar'
+
 DBNAME = 'postgres'
 
 #global var
@@ -604,7 +607,7 @@ class SegmentTemplate:
     def __init__(self, logger, statusLogger, pool,
                  gparray, masterDataDirectory,
                  dburl, conn, tempDir, batch_size, is_hba_hostnames,
-                 segTarDir='.', schemaTarFile='gpexpand_schema.tar'):
+                 segTarDir='.'):
         self.logger = logger
         self.statusLogger = statusLogger
         self.pool = pool
@@ -614,17 +617,26 @@ class SegmentTemplate:
         self.dburl = dburl
         self.conn = conn
         self.masterDataDirectory = masterDataDirectory
-        self.schema_tar_file = schemaTarFile
         self.maxDbId = self.gparray.get_max_dbid()
+        self.isHbaHostnames = is_hba_hostnames
+
+        # set up the schema tar compression scheme, file locations etc.
+        self.schema_tar_file = SegmentTemplate.get_template_tarfile_with_ext()
         self.segTarDir = segTarDir
         self.segTarFile = os.path.join(segTarDir, self.schema_tar_file)
-        self.isHbaHostnames = is_hba_hostnames
 
         hosts = []
         for seg in self.gparray.getExpansionSegDbList():
             hosts.append(seg.getSegmentHostName())
         self.hosts = SegmentTemplate.consolidate_hosts(pool, hosts)
         logger.debug('Hosts: %s' % self.hosts)
+
+    # Senses the environment to decide the compression scheme, and plants the
+    # corresponding extension.
+    @staticmethod
+    def get_template_tarfile_with_ext():
+        _, compress_ext = SYSTEM.getCompressCmdAndExtension()
+        return SEGMENT_TEMPLATE_TAR_FILE + "." + compress_ext
 
     @staticmethod
     def consolidate_hosts(pool, hosts):
@@ -932,7 +944,9 @@ class SegmentTemplate:
     def _tar_template(self):
         """Tars up the template files"""
         self.logger.info('Creating schema tar file')
-        tarCmd = CreateTar('gpexpand tar segment template', self.tempDir, self.schema_tar_file)
+        tarCmd = CreateTar('gpexpand tar segment template',
+                           srcDirectory=self.tempDir,
+                           dstTarFile=self.schema_tar_file)
         tarCmd.run(validateAfter=True)
 
     @staticmethod
@@ -1115,7 +1129,8 @@ class gpexpand:
 
             elif status[0] == 'BUILD_SEGMENT_TEMPLATE_STARTED':
                 self.logger.info('Rolling back segment template build')
-                SegmentTemplate.cleanup_build_segment_template('gpexpand_schema.tar', status[1])
+                SegmentTemplate.cleanup_build_segment_template(
+                    SegmentTemplate.get_template_tarfile_with_ext(), status[1])
 
             elif status[0] == 'BUILD_SEGMENTS_STARTED':
                 self.logger.info('Rolling back building of new segments')
