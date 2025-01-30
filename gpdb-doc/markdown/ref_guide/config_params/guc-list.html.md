@@ -1458,6 +1458,18 @@ Identifies the resource management scheme currently enabled in the Greenplum Dat
 |-----------|-------|-------------------|
 |group<br/><br/>queue|queue|local, system, restart|
 
+## <a id="gp_resqueue_assignment_user"></a>gp\_resqueue\_assignment\_user
+
+Sets the user type based on which a statement is assigned to a resource queue.
+
+- 'current' - configures Greenplum Database to assign resource queues to statements on the basis of the current user.  This means that following a command that alters the current effective user (such as SET ROLE, SET SESSION AUTHORIZATION), all statements will be assigned to that user's resource queue. This is the default.
+
+- 'authenticated' - configures Greenplum Database to assign resource queues to statements on the basis of the authenticated user.
+
+| Value Range            |Default|Set Classifications|
+|------------------------|-------|-------------------|
+| current, authenticated |current|coordinator, session, reload|
+
 ## <a id="gp_resqueue_memory_policy"></a>gp\_resqueue\_memory\_policy 
 
 > **Note** The `gp_resqueue_memory_policy` server configuration parameter is enforced only when resource queue-based resource management is active.
