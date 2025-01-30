@@ -268,13 +268,14 @@ where dispatch_test_t1.c2 = dispatch_test_t2.c2 and dispatch_test_t2.c3 = dispat
 select cleanupAllGangs();
 
 -- segment 0 report an error when get a request 
--- the fault may be triggered by other backend process, such as dtx recovery process, specify a session id.
-select gp_inject_fault('send_qe_details_init_backend', 'error', 2, current_setting('gp_session_id')::int);
+select gp_inject_fault_infinite('send_qe_details_init_backend', 'error', 2);
 select cleanupAllGangs();
 
 -- expect failure
 select * from dispatch_test_t1, dispatch_test_t2, dispatch_test_t3
 where dispatch_test_t1.c2 = dispatch_test_t2.c2 and dispatch_test_t2.c3 = dispatch_test_t3.c3;
+
+select gp_inject_fault('send_qe_details_init_backend', 'reset', 2);
 
 -- expect no resuable gang exist
 select * from hasGangsExist();
@@ -285,7 +286,6 @@ select sum(case when hasBackendsExist(30)='t' then 1 else 0 end) > 0 as hasbacke
 -- cleanupAllGangs();
 select cleanupAllGangs();
 
-select gp_inject_fault('send_qe_details_init_backend', 'reset', 2);
 -- segment 0 report an error when get the second request (reader gang creation request)
 -- the fault may be triggered by other backend process, such as dtx recovery process, specify a session id.
 select gp_inject_fault('send_qe_details_init_backend', 'error', '', '', '', 3, 3, 0, 2::smallint, current_setting('gp_session_id')::int);
@@ -339,7 +339,7 @@ select gp_inject_fault('process_startup_packet', 'reset', 2);
 -- must set log_min_messages to default when using interrupt, there is a bug in fault injection.
 set log_min_messages to default;
 
-select gp_inject_fault('after_one_slice_dispatched', 'interrupt', 1);
+select gp_inject_fault_infinite('after_one_slice_dispatched', 'interrupt', 1);
 
 -- should fail and report error
 select * from dispatch_test_t1, dispatch_test_t2, dispatch_test_t3
@@ -351,7 +351,7 @@ select gp_inject_fault('after_one_slice_dispatched', 'reset', 1);
 -- For a query need two phase commit, if error happens before commands are actually
 -- dispatched, the query can be cancelled correctly.
 -- 
-select gp_inject_fault('before_one_slice_dispatched', 'error', 1);
+select gp_inject_fault_infinite('before_one_slice_dispatched', 'error', 1);
 update dispatch_test_t1 set c2 = 3 from dispatch_test_t2, dispatch_test_t3
 where dispatch_test_t1.c2 = dispatch_test_t2.c2 and dispatch_test_t2.c3 = dispatch_test_t3.c3;
 
@@ -414,16 +414,16 @@ DROP TABLE foo_test;
 --
 select cleanupAllGangs();
 select gp_inject_fault('gang_created', 'reset', 1);
-select gp_inject_fault('gang_created', 'error', 1);
-select 1 from gp_dist_random('gp_id') limit 1;
--- if previous gang is not destroyed, snapshot collision would happen
+select gp_inject_fault_infinite('gang_created', 'error', 1);
 select 1 from gp_dist_random('gp_id') limit 1;
 select gp_inject_fault('gang_created', 'reset', 1);
+-- if previous gang is not destroyed, snapshot collision would happen
+select 1 from gp_dist_random('gp_id') limit 1;
 
 --
 -- Test that an error happens after a big command is dispatched.
 --
-select gp_inject_fault('after_one_slice_dispatched', 'error', 1);
+select gp_inject_fault_infinite('after_one_slice_dispatched', 'error', 1);
 select * from gp_dist_random('gp_id')
 	where gpname > (select * from repeat('sssss', 10000000));
 select gp_inject_fault('after_one_slice_dispatched', 'reset', 1);
@@ -454,7 +454,7 @@ savepoint s1;
 create temp table disp_temp_test1 (c1 int, c2 int);
 insert into disp_temp_test1 values (1, 2);
 -- Let cleanupSegdb() return false and writer gang be destroyed
-select gp_inject_fault('cleanup_qe', 'skip', 1);
+select gp_inject_fault_infinite('cleanup_qe', 'skip', 1);
 select * from disp_temp_test1 where c1 / 0 = 9;
 rollback to savepoint s1;
 rollback;
@@ -549,9 +549,9 @@ begin
     perform gp_inject_fault('executor_pre_tuple_processed', 'reset', dbid) from gp_segment_configuration;
     perform gp_inject_fault('send_exec_stats', 'reset', dbid) from gp_segment_configuration;
 
-    perform gp_inject_fault('executor_pre_tuple_processed', 'error', dbid)
+    perform gp_inject_fault('executor_pre_tuple_processed', 'error', '', '', '', 1, -1, 0, dbid, -1)
     from gp_segment_configuration where role = 'p' and content > -1;
-    perform gp_inject_fault('send_exec_stats', 'error', dbid)
+    perform gp_inject_fault_infinite('send_exec_stats', 'error', dbid)
     from gp_segment_configuration where role = 'p' and content > -1;
 
     if explain_analyze then
@@ -589,10 +589,10 @@ CREATE EXTENSION if not exists gp_inject_fault;
 create table t13393(tc1 int);
 insert into t13393 select generate_series(1,10000);
 analyze gp_segment_configuration;
-SELECT gp_inject_fault('cdbcomponent_recycle_idle_qe_error', 'interrupt', dbid, current_setting('gp_session_id')::int)
+SELECT gp_inject_fault('cdbcomponent_recycle_idle_qe_error', 'interrupt', '', '', '', 1, -1, 0, dbid, -1)
  from gp_segment_configuration where content=-1 and role='p';
 select * from gp_segment_configuration a, t13393 ,gp_segment_configuration b where a.dbid = t13393.tc1 limit 0;
-SELECT gp_inject_fault('cdbcomponent_recycle_idle_qe_error', 'reset', dbid, current_setting('gp_session_id')::int)
+SELECT gp_inject_fault('cdbcomponent_recycle_idle_qe_error', 'reset', dbid)
  from gp_segment_configuration where content=-1 and role='p';
 drop table t13393;
 
