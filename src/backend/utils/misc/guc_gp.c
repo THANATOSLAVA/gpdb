@@ -214,6 +214,8 @@ bool create_restartpoint_on_ckpt_record_replay = false;
  */
 static char *gp_resource_manager_str;
 
+int			gp_resqueue_assignment_user;
+
 /* Backoff-related GUCs */
 bool		gp_enable_resqueue_priority;
 int			gp_resqueue_priority_local_interval;
@@ -589,6 +591,12 @@ static const struct config_enum_entry gp_log_verbosity[] = {
 	{"off", GPVARS_VERBOSITY_OFF},
 	{"verbose", GPVARS_VERBOSITY_VERBOSE},
 	{"debug", GPVARS_VERBOSITY_DEBUG},
+	{NULL, 0}
+};
+
+static const struct config_enum_entry gp_resqueue_assignment_types[] = {
+	{"current", RESQUEUE_ASSIGN_CURRENT},
+	{"authenticated", RESQUEUE_ASSIGN_AUTHENTICATED},
 	{NULL, 0}
 };
 
@@ -5210,6 +5218,18 @@ struct config_string ConfigureNamesString_gp[] =
 
 struct config_enum ConfigureNamesEnum_gp[] =
 {
+	{
+		{"gp_resqueue_assignment_user", PGC_SIGHUP, RESOURCES_MGM,
+		 gettext_noop("Sets the user type based on which a statement is assigned "
+					  "to a resource queue"),
+		 gettext_noop("Valid values are 'current' and 'authenticated' to toggle between"
+					  "using the current effective user id and the authenticated user id."),
+		 GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+		},
+		&gp_resqueue_assignment_user,
+		RESQUEUE_ASSIGN_CURRENT, gp_resqueue_assignment_types,
+		NULL, NULL, NULL
+	},
 	{
 		{"gp_workfile_caching_loglevel", PGC_SUSET, DEVELOPER_OPTIONS,
 			gettext_noop("Sets the logging level for workfile caching debugging messages"),

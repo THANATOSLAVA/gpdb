@@ -249,6 +249,7 @@
 		"gp_resource_group_enable_recalculate_query_mem",
 		"gp_resource_group_move_timeout",
 		"gp_resource_manager",
+		"gp_resqueue_assignment_user",
 		"gp_resqueue_memory_policy",
 		"gp_resqueue_priority",
 		"gp_resqueue_priority_cpucores_per_segment",

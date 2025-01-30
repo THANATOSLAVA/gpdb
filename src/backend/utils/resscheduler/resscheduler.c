@@ -950,6 +950,7 @@ GetResQueueId(void)
 {
 	if (!MyQueueIdIsValid)
 	{
+		Oid		user_id;
 		/*
 		 * GPDB_94_MERGE_FIXME: cannot do catalog lookups, if we're not in a
 		 * transaction. Just play dumb, then. Arguably, abort processing
@@ -957,7 +958,11 @@ GetResQueueId(void)
 		 */
 		if (!IsTransactionState())
 			return InvalidOid;
-		MyQueueId = GetResQueueForRole(GetUserId());
+		if (gp_resqueue_assignment_user == RESQUEUE_ASSIGN_CURRENT)
+			user_id = GetUserId();
+		else
+			user_id = GetAuthenticatedUserId();
+		MyQueueId = GetResQueueForRole(user_id);
 		MyQueueIdIsValid = true;
 	}
 

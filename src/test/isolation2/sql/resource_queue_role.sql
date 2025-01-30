@@ -75,8 +75,79 @@
 -- Terminate the function
 0:SELECT pg_cancel_backend(pid) FROM pg_stat_activity WHERE query = 'SELECT rq_run_as_secd();';
 1<:
+1q:
+
+-- Now test with the non-default gp_resqueue_assignment_user=authenticated, to anchor
+-- resource queue statement assignment to the authenticated user.
+-- P.S. we don't currently have a way to run this test file as a non-super-user,
+-- so it is hard to show the authenticated user statement assignment explicitly
+-- (remember that superusers have no statement assignment whatsoever).
+
+!\retcode gpconfig -c gp_resqueue_assignment_user -v authenticated --skipvalidation;
+!\retcode gpstop -u;
+
+--
+-- SET ROLE
+--
+
+1:SET ROLE rq_role_test_role1;
+1:BEGIN;
+1:DECLARE c1 CURSOR FOR SELECT 1;
+1:SET ROLE rq_role_test_role2;
+1:DECLARE c2 CURSOR FOR SELECT 1;
+
+-- Since the authenticated user is used for resource queue assignment for the above
+-- statements, the resource queues for the test roles will not see any action.
+0:SELECT *
+  FROM gp_toolkit.gp_locks_on_resqueue WHERE lorrsqname IN ('rq_role_test1', 'rq_role_test2');
+0:SELECT rsqname, rsqcountlimit, rsqcountvalue, rsqwaiters, rsqholders
+  FROM gp_toolkit.gp_resqueue_status WHERE rsqname IN ('rq_role_test1', 'rq_role_test2');
+
+1:END;
+1q:
+
+--
+-- SET SESSION AUTHORIZATION
+--
+
+1:SET SESSION AUTHORIZATION rq_role_test_role1;
+1:BEGIN;
+1:DECLARE c1 CURSOR FOR SELECT 1;
+1:SET SESSION AUTHORIZATION  rq_role_test_role2;
+1:DECLARE c2 CURSOR FOR SELECT 1;
+
+-- Since the authenticated user is used for resource queue assignment for the above
+-- statements, the resource queues for the test roles will not see any action.
+0:SELECT lorusename=session_user, lorrsqname, lorlocktype, lormode, lorgranted
+  FROM gp_toolkit.gp_locks_on_resqueue WHERE lorrsqname IN ('rq_role_test1', 'rq_role_test2');
+0:SELECT rsqname, rsqcountlimit, rsqcountvalue, rsqwaiters, rsqholders
+  FROM gp_toolkit.gp_resqueue_status WHERE rsqname IN ('rq_role_test1', 'rq_role_test2');
+
+1:END;
+1q:
+
+--
+-- Executing a SECURITY DEFINER function
+--
+
+1:SET ROLE rq_role_test_role1;
+1&:SELECT rq_run_as_secd();
+
+-- Since the authenticated user is used for resource queue assignment for the above
+-- statements, the resource queues for the test roles will not see any action.
+0:SELECT *
+  FROM gp_toolkit.gp_locks_on_resqueue WHERE lorrsqname IN ('rq_role_test1', 'rq_role_test2');
+0:SELECT rsqname, rsqcountlimit, rsqcountvalue, rsqwaiters, rsqholders
+  FROM gp_toolkit.gp_resqueue_status WHERE rsqname IN ('rq_role_test1', 'rq_role_test2');
+
+-- Terminate the function
+0:SELECT pg_cancel_backend(pid) FROM pg_stat_activity WHERE query = 'SELECT rq_run_as_secd();';
+1<:
+1q:
 
 -- Cleanup
+!\retcode gpconfig -r gp_resqueue_assignment_user --skipvalidation;
+!\retcode gpstop -u;
 0:DROP FUNCTION rq_run_as_secd();
 0:DROP ROLE rq_role_test_role1;
 0:DROP RESOURCE QUEUE rq_role_test1;

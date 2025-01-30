@@ -129,6 +129,14 @@ typedef enum
 	ALTERQUEUE_ERROR				/* Internal error. */
 } ResAlterQueueResult;
 
+typedef enum ResQueueAssignmentUserType
+{
+	RESQUEUE_ASSIGN_CURRENT,
+	RESQUEUE_ASSIGN_AUTHENTICATED,
+} ResQueueAssignmentType;
+
+extern int gp_resqueue_assignment_user;
+
 /*
  * Functions in resqueue.c
  */
