@@ -5,7 +5,7 @@ DATA = gp_check_functions--1.4.sql gp_check_functions--1.0.0--1.1.sql \
 MODULES = gp_check_functions
 
 # Some test is covered under the main suite test 'gp_check_files' as we need the custom tablespace directory support
-REGRESS = gp_check_functions gp_check_functions_ao_funcs bloat_diag
+REGRESS = gp_check_functions_ao_funcs bloat_diag
 EXTRA_REGRESS_OPTS = --init-file=$(top_builddir)/src/test/regress/init_file
 
 ifdef USE_PGXS
