@@ -791,30 +791,6 @@ class GpMirrorListToBuild:
                                                     gpEnv.getGpHome(), gpEnv.getMasterDataDir(),
                                                     parallel=self.__parallelPerHost)
 
-    # FIXME: This function seems to be unused. Remove if not required.
-    # def __updateGpIdFile(self, gpEnv, gpArray, segments):
-    #     segmentByHost = GpArray.getSegmentsByHostName(segments)
-    #     newSegmentInfo = gp.ConfigureNewSegment.buildSegmentInfoForNewSegment(segments)
-    #
-    #     cmds = []
-    #     for hostName in segmentByHost.keys():
-    #         segmentInfo = newSegmentInfo[hostName]
-    #         checkNotNone("segmentInfo for %s" % hostName, segmentInfo)
-    #         cmd = gp.ConfigureNewSegment("update gpid file",
-    #                                      segmentInfo,
-    #                                      gplog.get_logger_dir(),
-    #                                      newSegments=False,
-    #                                      verbose=gplog.logging_is_verbose(),
-    #                                      batchSize=self.__parallelPerHost,
-    #                                      ctxt=gp.REMOTE,
-    #                                      remoteHost=hostName,
-    #                                      validationOnly=False,
-    #                                      writeGpIdFileOnly=True)
-    #
-    #         cmds.append(cmd)
-    #     self.__runWaitAndCheckWorkerPoolForErrorsAndClear(cmds)
-
-
 class GpCleanupSegmentDirectoryDirective:
     def __init__(self, segment):
         checkNotNone("segment", segment)
