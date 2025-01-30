@@ -13,21 +13,11 @@ Database bloat occurs in heap tables, append-optimized tables, indexes, and syst
 
 ## <a id="about_bloat"></a>About Bloat 
 
-Database bloat is disk space that was used by a table or index and is available for reuse by the database but has not been reclaimed. Bloat is created when updating tables or indexes.
+Bloat is disk space that was used by a table or index, is no longer needed, and has not been returned to the operating system. Bloat is created when tables and indexes see tuple deletes and updates.
 
-Because Greenplum Database heap tables use the PostgreSQL Multiversion Concurrency Control \(MVCC\) storage implementation, a deleted or updated row is logically deleted from the database, but a non-visible image of the row remains in the table. These deleted rows, also called expired rows, are tracked in a free space map. Running `VACUUM` marks the expired rows as free space that is available for reuse by subsequent inserts.
+Because Greenplum Database tables use the PostgreSQL Multiversion Concurrency Control \(MVCC\) storage implementation, a deleted or updated row is logically deleted from the database. A non-visible image of the row remains in the table. Moreover, if the table has an index, index entries to these non-visible rows also remain. These lingering images are termed "dead" rows.
 
-It is normal for tables that have frequent updates to have a small or moderate amount of expired rows and free space that will be reused as new data is added. But when the table is allowed to grow so large that active data occupies just a small fraction of the space, the table has become significantly bloated. Bloated tables require more disk storage and additional I/O that can slow down query execution.
-
-> **Important**
-
-It is very important to run `VACUUM` on individual tables after large `UPDATE` and `DELETE` operations to avoid the necessity of ever running `VACUUM FULL`.
-
-Running the `VACUUM` command regularly on tables prevents them from growing too large. If the table does become significantly bloated, the `VACUUM FULL` command must be used to compact the table data.
-
-If the free space map is not large enough to accommodate all of the expired rows, the `VACUUM` command is unable to reclaim space for expired rows that overflowed the free space map. The disk space may only be recovered by running `VACUUM FULL`, which locks the table, creates a new table, copies the table data to the new table, and then drops old table. This is an expensive operation that can take an exceptional amount of time to complete with a large table.
-
-> **Caution** `VACUUM FULL` acquires an `ACCESS EXCLUSIVE` lock on tables. You should not run `VACUUM FULL`. If you run `VACUUM FULL` on tables, run it during a time when users and applications do not require access to the tables, such as during a time of low activity, or during a maintenance window.
+It is normal for tables that see frequent updates and deletes to have a small or moderate amount of dead rows. However, if a table frequently sees such workloads, the fraction of dead rows can cause table "bloat". Such tables require more disk storage, which in turn results in higher I/O and CPU overhead. This can have a profound impact on query performance. Data ingest can similarly suffer if a bloated table has a unique index, as uniqueness validation checks will encounter index entries to dead rows.
 
 ## <a id="detect_bloat"></a>Detecting Bloat 
 
@@ -41,37 +31,31 @@ gpadmin=# SELECT * FROM gp_toolkit.gp_bloat_diag;
 (1 row)
 ```
 
-The results include only tables with moderate or significant bloat. Moderate bloat is reported when the ratio of actual to expected pages is greater than four and less than ten. Significant bloat is reported when the ratio is greater than ten.
-
-The `gp_toolkit.gp_bloat_expected_pages` view lists the actual number of used pages and expected number of used pages for each database object.
-
-```
-gpadmin=# SELECT * FROM gp_toolkit.gp_bloat_expected_pages LIMIT 5;
- btdrelid | btdrelpages | btdexppages 
-----------+-------------+-------------
-    10789 |           1 |           1
-    10794 |           1 |           1
-    10799 |           1 |           1
-     5004 |           1 |           1
-     7175 |           1 |           1
-(5 rows)
-```
+The results include only tables with moderate or significant bloat. Moderate bloat is reported when the ratio of actual to expected pages is greater than four and less than ten. Significant bloat is reported when the ratio is greater than ten. For non-opinionated reporting, use [gp\_bloat\_estimates](../ref_guide/gp_toolkit.html). `gp_bloat_estimates` also provides insight into the number of dead and live rows in the table.
 
 The `btdrelid` is the object ID of the table. The `btdrelpages` column reports the number of pages the table uses; the `btdexppages` column is the number of pages expected. Again, the numbers reported are based on the table statistics, so be sure to run `ANALYZE` on tables that have changed.
 
+> **Note:** For reporting bloat in append-optimized tables, please use the `gp_bloat_diag_appendoptimized` and `gp_bloat_estimates_appendoptimized` views instead, that are available with the `gp_check_functions` extension.
+
 ## <a id="remove_bloat"></a>Removing Bloat from Database Tables 
 
-The `VACUUM` command adds expired rows to the free space map so that the space can be reused. When `VACUUM` is run regularly on a table that is frequently updated, the space occupied by the expired rows can be promptly reused, preventing the table file from growing larger. It is also important to run `VACUUM` before the free space map is filled. For heavily updated tables, you may need to run `VACUUM` at least once a day to prevent the table from becoming bloated.
+Running `VACUUM` marks these "dead" rows as free space that is available for reuse by subsequent inserts, and removes their corresponding index entries. Although `VACUUM` makes the reclaimed space available for future tuple insertions, it does not return the space to the operating system. To return the freed space to the operating system, `VACUUM FULL` must be run, which is significantly more expensive than regular `VACUUM`. `VACUUM FULL` actively compacts tables by writing a complete new version of the table file with no dead rows. This minimizes the size of the table, but can take a long time. It also requires extra disk space for the new copy of the table, until the operation completes. While regular `VACUUM` can run in parallel with DML operations, `VACUUM FULL` requires an `ACCESS EXCLUSIVE` lock, which precludes any other concurrent operation on the subject table.
+
+The usual goal of routine vacuuming is to do standard `VACUUMs` often enough to avoid needing `VACUUM FULL`. The idea is not to keep tables at their minimum size, but to maintain steady-state usage of disk space: each table occupies space equivalent to its minimum size plus however much space gets used up between vacuum runs. Although VACUUM FULL can be used to shrink a table back to its minimum size and return the disk space to the operating system, there is not much point in this if the table will just grow again in the future. Thus, moderately-frequent standard VACUUM runs are a better approach than infrequent VACUUM FULL runs for maintaining heavily-updated tables.
+
+> **Caution:** Given its I/O intensive nature, schedule `VACUUM` (and more so `VACUUM FULL`) during off-peak hours, or during a maintenance window.
+
+> **Tip:** Plain `VACUUM` may not be satisfactory when a table contains large numbers of dead row versions as a result of massive update or delete activity. If you have such a table and you need to reclaim the excess disk space it occupies, you will need to use VACUUM FULL, or alternatively CLUSTER or one of the table-rewriting variants of ALTER TABLE. These commands rewrite an entire new copy of the table and build new indexes for it. All these options require an ACCESS EXCLUSIVE lock. Note that they also temporarily use extra disk space approximately equal to the size of the table, since the old copies of the table and indexes can't be released until the new ones are complete.
+
+> **Tip:** If you have a table whose entire contents are deleted on a periodic basis, consider doing it with `TRUNCATE` rather than using `DELETE` followed by `VACUUM`. `TRUNCATE` removes the entire content of the table immediately, without requiring a subsequent `VACUUM` or `VACUUM FULL` to reclaim the now-unused disk space. The disadvantage is that strict MVCC semantics are violated.
 
 > **Caution** When a table is significantly bloated, it is better to run `VACUUM` before running `ANALYZE`. Analyzing a severely bloated table can generate poor statistics if the sample contains empty pages, so it is good practice to vacuum a bloated table before analyzing it.
-
-When a table accumulates significant bloat, running the `VACUUM` command is insufficient. For small tables, running `VACUUM FULL <table_name>` can reclaim space used by rows that overflowed the free space map and reduce the size of the table file. However, a `VACUUM FULL` statement is an expensive operation that requires an `ACCESS EXCLUSIVE` lock and may take an exceptionally long and unpredictable amount of time to finish for large tables. You should run `VACUUM FULL` on tables during a time when users and applications do not require access to the tables being vacuumed, such as during a time of low activity, or during a maintenance window.
 
 ## <a id="bloat_ao_tables"></a>Removing Bloat from Append-Optimized Tables 
 
 Append-optimized tables are handled much differently than heap tables. Although append-optimized tables allow update, insert, and delete operations, these operations are not optimized and are not recommended with append-optimized tables. If you heed this advice and use append-optimized for *load-once/read-many* workloads, `VACUUM` on an append-optimized table runs almost instantaneously.
 
-If you do run `UPDATE` or `DELETE` commands on an append-optimized table, expired rows are tracked in an auxiliary bitmap instead of the free space map. `VACUUM` is the only way to recover the space. Running `VACUUM` on an append-optimized table with expired rows compacts a table by rewriting the entire table without the expired rows. However, no action is performed if the percentage of expired rows in the table exceeds the value of the `gp_appendonly_compaction_threshold` configuration parameter, which is 10 \(10%\) by default. The threshold is checked on each segment, so it is possible that a `VACUUM` statement will compact an append-only table on some segments and not others. Compacting append-only tables can be deactivated by setting the `gp_appendonly_compaction` parameter to `no`.
+If you do run `UPDATE` or `DELETE` commands on an append-optimized table, dead rows are tracked in an auxiliary bitmap instead of the free space map. `VACUUM` is the only way to recover the space. Running `VACUUM` on an append-optimized table with dead rows compacts a table by rewriting the entire table without the dead rows. However, no action is performed if the percentage of dead rows in the table does not exceed the value of the `gp_appendonly_compaction_threshold` configuration parameter, which is 10 \(10%\) by default. The threshold is checked on each segment, so it is possible that a `VACUUM` statement will compact an append-only table on some segments and not others. Compacting append-only tables can be deactivated by setting the `gp_appendonly_compaction` parameter to `no`.
 
 ## <a id="index_bloat"></a>Removing Bloat from Indexes 
 
@@ -81,7 +65,7 @@ To rebuild all indexes on a table run `REINDEX *table_name*;`. To rebuild a part
 
 ## <a id="bloat_catalog"></a>Removing Bloat from System Catalogs 
 
-Greenplum Database system catalog tables are heap tables and can become bloated over time. As database objects are created, altered, or dropped, expired rows are left in the system catalogs. Using `gpload` to load data contributes to the bloat since `gpload` creates and drops external tables. \(Rather than use `gpload`, it is recommended to use `gpfdist` to load data.\)
+Greenplum Database system catalog tables are heap tables and can become bloated over time. As database objects are created, altered, or dropped, dead rows are left in the system catalogs. Using `gpload` to load data contributes to the bloat since `gpload` creates and drops external tables. \(Rather than use `gpload`, it is recommended to use `gpfdist` to load data.\)
 
 Bloat in the system catalogs increases the time require to scan the tables, for example, when creating explain plans. System catalogs are scanned frequently and if they become bloated, overall system performance is degraded.
 

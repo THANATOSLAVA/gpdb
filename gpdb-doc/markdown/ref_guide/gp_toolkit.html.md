@@ -52,7 +52,8 @@ These are the categories for views in the `gp_toolkit` schema.
 The following views can help identify tables that need routine table maintenance \(`VACUUM` and/or `ANALYZE`\).
 
 -   [gp\_bloat\_diag](#topic3)
--   [gp\_stats\_missing](#topic4)
+-   [gp\_check\_functions.gp\_bloat\_estimates](#topic4)
+-   [gp\_stats\_missing](#topic5)
 
 The `VACUUM` or `VACUUM FULL` command reclaims disk space occupied by deleted or obsolete rows. Because of the MVCC transaction concurrency model used in Greenplum Database, data rows that are deleted or updated still occupy physical space on disk even though they are not visible to any new transactions. Expired rows increase table size on disk and eventually slow down scans of the table.
 
@@ -62,9 +63,17 @@ The `ANALYZE` command collects column-level statistics needed by the query optim
 
 ### <a id="topic3"></a>gp\_bloat\_diag 
 
-This view shows regular heap-storage tables that have bloat \(the actual number of pages on disk exceeds the expected number of pages given the table statistics\). Tables that are bloated require a `VACUUM` or a `VACUUM FULL` in order to reclaim disk space occupied by deleted or obsolete rows. This view is accessible to all users, however non-superusers will only be able to see the tables that they have permission to access.
+This view shows regular heap-storage tables that have bloat \(the actual number of pages on disk exceeds the expected number of pages given the table statistics\). For each table reported, a diagnostic message classifies the amount of bloat:
+1. `significant amount of bloat suspected` is displayed if actual pages exceeds expected pages by 10x
+2. `moderate amount of bloat suspected` is displayed if actual pages exceeds expected pages by 3x
 
-> **Note** For diagnostic functions that return append-optimized table information, see [Checking Append-Optimized Tables](#topic8).
+> **Caution:** A table is not reported if actual pages exceeds expected pages by less than 3x.
+
+> **Caution:** This view depends on table statistics collected by `ANALYZE` to form estimates. If a table has no statistics, or if it has outdated statistics, bloated tables may not be reported by this view. Alternatively, bloat reported may overshoot actual bloat. Normally, table stats are regularly updated if `autovacuum` is turned on, and this is not an issue.
+
+Run this view to identify tables in need of routine `VACUUM` or `VACUUM FULL` operations. This view is accessible to all users, however non-superusers will only be able to see the tables that they have permission to access.
+
+> **Note:** Running `VACUUM` will not lower bloat instantaneously. Rather, it will make future inserts utilize reclaimed space, leading to an eventual reduction in bloat. `VACUUM FULL` will lead to an instant reduction in bloat. However, there are caveats to running `VACUUM FULL`. Please consult [Removing Bloat From Database Tables](../best_practices/bloat.html.md#a-idremove_bloataremoving-bloat-from-database-tables-) for more details.
 
 |Column|Description|
 |------|-----------|
@@ -75,7 +84,30 @@ This view shows regular heap-storage tables that have bloat \(the actual number 
 |bdiexppages|Expected number of pages given the table data.|
 |bdidiag|Bloat diagnostic message.|
 
-### <a id="topic4"></a>gp\_stats\_missing 
+> **Note:** For append-optimized tables, please query the identical `gp_bloat_diag_appendoptimized` view instead, available with the `gp_check_functions` extension.
+
+### <a id="topic4"></a>gp\_bloat\_estimates
+
+This view is very similar to `gp_bloat_diag`. So, most of the mechanics and cautions apply. There are a couple of important differences:
+
+The `gp_bloat_diag` view reports tables selectively on static ratios. These ratios decide how much bloat is worth reporting, and how much is `moderate` or `significant`. The `gp_bloat_estimates` view doesn't opine - it simply reports the amount of bloat.
+
+> **Note:** gp_bloat_estimates is available with the gp_check_functions extension.
+
+| Column      | Description                                    |
+|-------------|------------------------------------------------|
+| schemaname  | Schema name.                                   |
+| tablename   | Table name.                                    |
+| reloptions  | Reloptions for the table.                      |
+| approx_actual_pages   | Estimated number of actual pages in the table. |
+| expected_pages   | Expected number of pages given the table data. |
+| estimated_unused_space | Estimated amount of wasted space (in bytes).   |
+
+> **Caution:** The number of dead and live rows are based on runtime statistics collected by the `stats collector` process. Runtime statistics can lag by PGSTAT_STAT_INTERVAL (500ms) post operation.
+
+> **Note:** For append-optimized tables, please query the identical `gp_bloat_estimates_appendoptimized` view instead, available with the `gp_check_functions` extension.
+
+### <a id="topic5"></a>gp\_stats\_missing
 
 This view shows tables that do not have statistics and therefore may require an `ANALYZE` be run on the table.
 
