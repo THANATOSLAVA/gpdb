@@ -107,6 +107,10 @@ extern Datum check_shared_buffer_cache_for_dboid(PG_FUNCTION_ARGS);
 extern Datum gp_set_next_oid(PG_FUNCTION_ARGS);
 extern Datum gp_get_next_oid(PG_FUNCTION_ARGS);
 
+/* gxid wraparound tests */
+extern Datum gp_set_next_gxid(PG_FUNCTION_ARGS);
+extern Datum gp_get_next_gxid(PG_FUNCTION_ARGS);
+
 /* Broken output function, for testing */
 extern Datum broken_int4out(PG_FUNCTION_ARGS);
 
@@ -2132,6 +2136,23 @@ gp_get_next_oid(PG_FUNCTION_ARGS)
 	result = ShmemVariableCache->nextOid;
 	LWLockRelease(OidGenLock);
 
+	PG_RETURN_OID(result);
+}
+
+PG_FUNCTION_INFO_V1(gp_set_next_gxid);
+Datum
+gp_set_next_gxid(PG_FUNCTION_ARGS)
+{
+	DistributedTransactionId new_gxid = PG_GETARG_UINT32(0);
+	set_next_gxid(new_gxid);
+	PG_RETURN_VOID();
+}
+
+PG_FUNCTION_INFO_V1(gp_get_next_gxid);
+Datum
+gp_get_next_gxid(PG_FUNCTION_ARGS)
+{
+	DistributedTransactionId result = get_next_gxid();
 	PG_RETURN_OID(result);
 }
 

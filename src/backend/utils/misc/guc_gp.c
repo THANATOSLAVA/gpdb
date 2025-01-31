@@ -3737,6 +3737,16 @@ struct config_int ConfigureNamesInt_gp[] =
 		NULL, NULL, NULL
 	},
 	{
+		{"gxid_warn_limit_percentage", PGC_SUSET, WAL,
+		 gettext_noop("Sets the percentage of GXIDs value at which we will begin emitting warnings regarding GXID wraparound."),
+		 NULL,
+		 GUC_NOT_IN_SAMPLE
+		},
+		&gxid_warn_limit_percentage,
+		95, 1, 99,
+		NULL, NULL, NULL
+	},
+	{
 		{"gp_dbid", PGC_POSTMASTER, PRESET_OPTIONS,
 			gettext_noop("The dbid used by this server."),
 			NULL,

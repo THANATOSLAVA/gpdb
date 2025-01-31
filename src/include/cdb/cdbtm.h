@@ -279,6 +279,7 @@ extern volatile DistributedTransactionId *shmGIDSeq;
 extern uint32 *shmNextSnapshotId;
 extern TMGXACT_LOG *shmCommittedGxactArray;
 extern volatile int *shmNumCommittedGxacts;
+extern int gxid_warn_limit_percentage;
 
 extern char *DtxStateToString(DtxState state);
 extern char *DtxProtocolCommandToString(DtxProtocolCommand command);
@@ -360,5 +361,7 @@ extern int dtx_recovery_start(void);
 extern pid_t DtxRecoveryPID(void);
 extern void DtxRecoveryMain(Datum main_arg);
 extern bool DtxRecoveryStartRule(Datum main_arg);
+extern void set_next_gxid(DistributedTransactionId new_gxid);
+extern DistributedTransactionId get_next_gxid(void);
 
 #endif   /* CDBTM_H */

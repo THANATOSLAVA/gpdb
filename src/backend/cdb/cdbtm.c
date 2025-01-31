@@ -86,7 +86,7 @@ uint32 *shmNextSnapshotId;
 slock_t *shmGxidGenLock;
 
 int	max_tm_gxacts = 100;
-
+int gxid_warn_limit_percentage = 95;
 
 #define TM_ERRDETAIL (errdetail("gid=%u-%.10u, state=%s", \
 		getDistributedTransactionTimestamp(), getDistributedTransactionId(),\
@@ -278,6 +278,13 @@ currentDtxActivate(void)
 		ereport(PANIC,
 				(errmsg("reached the limit of %u global transactions per start",
 						LastDistributedTransactionId)));
+
+	if (MyTmGxact->gxid >= (DistributedTransactionId) (LastDistributedTransactionId / 100 * gxid_warn_limit_percentage))
+		ereport(WARNING,
+				(errmsg("global xid will wraparound in %u transactions",
+						(DistributedTransactionId)(LastDistributedTransactionId - MyTmGxact->gxid)),
+					errdetail("Database will have PANIC error after global xid wraparound."),
+					errhint("Schedule a database restart during maintenance window to avoid PANIC at global xid wraparound.")));
 
 	MyTmGxact->distribTimeStamp = getDtxStartTime();
 	MyTmGxact->sessionId = gp_session_id;
@@ -2515,3 +2522,26 @@ addToGxactDtxSegments(Gang *gang)
 	}
 	MemoryContextSwitchTo(oldContext);
 }
+
+/* gxid wraparound tests */
+#ifdef FAULT_INJECTOR
+void
+set_next_gxid(DistributedTransactionId new_gxid)
+{
+	SpinLockAcquire(shmGxidGenLock);
+	*shmGIDSeq = new_gxid;
+	SpinLockRelease(shmGxidGenLock);
+}
+
+DistributedTransactionId
+get_next_gxid()
+{
+	DistributedTransactionId result;
+
+	SpinLockAcquire(shmGxidGenLock);
+	result = *shmGIDSeq;
+	SpinLockRelease(shmGxidGenLock);
+
+	return result;
+}
+#endif

@@ -563,3 +563,4 @@
 		"xmlbinary",
 		"xmloption",
 		"zero_damaged_pages",
+		"gxid_warn_limit_percentage",

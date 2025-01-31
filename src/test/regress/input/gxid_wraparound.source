@@ -1,0 +1,37 @@
+-- Create a new database to be certain that we'll be able to create objects with
+-- the gxid specified in this test. We have tighter control when we don't have
+-- to deal with leftover objects in the regression database.
+DROP DATABASE IF EXISTS gxid_wraparound;
+CREATE DATABASE gxid_wraparound;
+\c gxid_wraparound
+
+-- Create the functions that we will be using to set and observe the gxid counter
+CREATE OR REPLACE FUNCTION gp_set_next_gxid(new_gxid Oid)
+	RETURNS VOID
+	AS '@abs_builddir@/regress.so', 'gp_set_next_gxid'
+	LANGUAGE C EXECUTE ON MASTER;
+
+CREATE OR REPLACE FUNCTION gp_get_next_gxid()
+	RETURNS OID
+	AS '@abs_builddir@/regress.so', 'gp_get_next_gxid'
+	LANGUAGE C EXECUTE ON MASTER;
+
+-- verify gxid_warn_limit_percentage value
+SHOW gxid_warn_limit_percentage;
+
+
+-- Scenario 1: gxid value is lesser than 95% of UINT32_MAX,
+-- No wraparound warning observed
+CREATE TABLE oid_wraparound_table (a int);
+DROP TABLE oid_wraparound_table;
+
+-- Scenario 2: Set gxid value to more than 95% of UINT32_MAX (4123168600),
+-- wraparound warning observed
+-- store current gxid to reset it later
+\set gxid `echo "SELECT gp_get_next_gxid();" | psql -t -A -d gxid_wraparound`
+SELECT gp_set_next_gxid(4123168600);
+SELECT gp_get_next_gxid();
+CREATE TABLE oid_wraparound_table_other (a int);
+DROP TABLE oid_wraparound_table_other;
+-- reset gxid to :gxid + 2 (accommodate above 2 transactions)
+SELECT gp_set_next_gxid(:gxid+2);

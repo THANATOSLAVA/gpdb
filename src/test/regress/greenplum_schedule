@@ -291,10 +291,11 @@ test: instr_in_shmem_verify
 test: temp_relation
 test: alter_db_set_tablespace
 
-# This cannot run in parallel because other tests could increment the Oid
-# counters and make the Oid counter observations hardcoded in the answer file
+# This cannot run in parallel because other tests could increment the Oid/gxid
+# counters and make the Oid/gxid counter observations hardcoded in the answer file
 # incorrect.
 test: oid_wraparound
+test: gxid_wraparound
 
 # fts_recovery_in_progresss uses fault injectors to simulate FTS fault states,
 # hence it should be run in isolation.

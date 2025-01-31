@@ -1,0 +1,61 @@
+-- Create a new database to be certain that we'll be able to create objects with
+-- the gxid specified in this test. We have tighter control when we don't have
+-- to deal with leftover objects in the regression database.
+DROP DATABASE IF EXISTS gxid_wraparound;
+CREATE DATABASE gxid_wraparound;
+\c gxid_wraparound
+-- Create the functions that we will be using to set and observe the gxid counter
+CREATE OR REPLACE FUNCTION gp_set_next_gxid(new_gxid Oid)
+	RETURNS VOID
+	AS '@abs_builddir@/regress.so', 'gp_set_next_gxid'
+	LANGUAGE C EXECUTE ON MASTER;
+CREATE OR REPLACE FUNCTION gp_get_next_gxid()
+	RETURNS OID
+	AS '@abs_builddir@/regress.so', 'gp_get_next_gxid'
+	LANGUAGE C EXECUTE ON MASTER;
+-- verify gxid_warn_limit_percentage value
+SHOW gxid_warn_limit_percentage;
+ gxid_warn_limit_percentage 
+----------------------------
+ 95
+(1 row)
+
+-- Scenario 1: gxid value is lesser than 95% of UINT32_MAX,
+-- No wraparound warning observed
+CREATE TABLE oid_wraparound_table (a int);
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'a' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+DROP TABLE oid_wraparound_table;
+-- Scenario 2: Set gxid value to more than 95% of UINT32_MAX (4123168600),
+-- wraparound warning observed
+-- store current gxid to reset it later
+\set gxid `echo "SELECT gp_get_next_gxid();" | psql -t -A -d gxid_wraparound`
+SELECT gp_set_next_gxid(4123168600);
+ gp_set_next_gxid 
+------------------
+ 
+(1 row)
+
+SELECT gp_get_next_gxid();
+ gp_get_next_gxid 
+------------------
+       4123168600
+(1 row)
+
+CREATE TABLE oid_wraparound_table_other (a int);
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'a' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+WARNING:  global xid will wraparound in 171798694 transactions
+DETAIL:  Database will have PANIC error after global xid wraparound.
+HINT:  Schedule a database restart during maintenance window to avoid PANIC at global xid wraparound.
+DROP TABLE oid_wraparound_table_other;
+WARNING:  global xid will wraparound in 171798693 transactions
+DETAIL:  Database will have PANIC error after global xid wraparound.
+HINT:  Schedule a database restart during maintenance window to avoid PANIC at global xid wraparound.
+-- reset gxid to :gxid + 2 (accommodate above 2 transactions)
+SELECT gp_set_next_gxid(:gxid+2);
+ gp_set_next_gxid 
+------------------
+ 
+(1 row)
+
