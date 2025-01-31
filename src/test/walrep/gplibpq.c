@@ -113,7 +113,7 @@ test_send(PG_FUNCTION_ARGS)
 	PG_RETURN_BOOL(true);
 }
 
-#define NUM_RETRIES 50
+#define NUM_RETRIES 120
 
 Datum
 test_receive_and_verify(PG_FUNCTION_ARGS)
@@ -159,6 +159,7 @@ test_receive_and_verify(PG_FUNCTION_ARGS)
 		}
 
 		elog(LOG, "walrcv_receive didn't return anything, retry...%d", i);
+		pg_usleep(NAPTIME_PER_CYCLE * 1000);
 	}
 
 	PG_RETURN_BOOL(false);
@@ -364,7 +365,10 @@ test_xlog_ao(PG_FUNCTION_ARGS)
 				break;
 			}
 			else
+			{
 				elog(LOG, "walrcv_receive didn't return anything, retry...%d", i);
+				pg_usleep(NAPTIME_PER_CYCLE * 1000);
+			}
 		}
 
 		walrcv_disconnect();
