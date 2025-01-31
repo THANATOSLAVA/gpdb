@@ -49,28 +49,46 @@ This is an example PL/Python function that displays or sets the segment instance
 ```
 --
 -- A PL/Python function to setup the interconnect proxy addresses.
--- Requires the Python modules os and socket.
+-- Requires the Python module os.
 --
 -- Usage:
---   select my_setup_ic_proxy(-1000, '');              -- display IC proxy values for segments
---   select my_setup_ic_proxy(-1000, 'update proxy');  -- update the gp_interconnect_proxy_addresses parameter
+--   select * from my_setup_ic_proxy(500, '');       -- display IC proxy values for segments
+--   select * from my_setup_ic_proxy(500, 'update proxy');  -- update the gp_interconnect_proxy_addresses parameter
 --
 -- The first argument, "delta", is used to calculate the proxy port with this formula:
 --
 --   proxy_port = postmaster_port + delta
 --
+-- If "delta" is 0, we automatically calculate one using the difference between
+-- the max and min port values in gp_segment_configuration.
+--
 -- The second argument, "action", is used to update the gp_interconnect_proxy_addresses parameter.
 -- The parameter is not updated unless "action" is 'update proxy'.
--- Note that running  "gpstop -u" is required for the update to take effect. 
--- A Greenplum system restart will also work.
 --
 create or replace function my_setup_ic_proxy(delta int, action text)
 returns table(dbid smallint, content smallint, address text, port int) as $$
     import os
-    import socket
+    import sys
 
+    global delta
     results = []
     value = ''
+
+    if delta != 0:
+        # Perform validation of configuration with given delta.
+        conflicting_ports = plpy.execute('''
+            with proxy_ports
+                as (select address, port + %s from gp_segment_configuration),
+            segment_ports
+                as (select address, port from gp_segment_configuration)
+            select * from proxy_ports intersect select * from segment_ports
+        ''' % delta)
+        if conflicting_ports.nrows() > 0:
+            plpy.error('Chosen delta creates conflicting ports. Please choose a different delta or pass delta = 0 for automatic delta assignment')
+    else:
+        # Compute the delta ourselves
+        delta = plpy.execute('select max(port) - min(port) + 1 as step from gp_segment_configuration')[0]['step']
+        plpy.notice('Calculated a delta of %d' % delta)
 
     segs = plpy.execute('''SELECT dbid, content, port, address
                               FROM gp_segment_configuration
@@ -93,33 +111,48 @@ returns table(dbid smallint, content smallint, address text, port int) as $$
         value += '{}:{}:{}:{}'.format(dbid, content, address, port)
 
     if action.lower() == 'update proxy':
-        os.system('''gpconfig --skipvalidation -c gp_interconnect_proxy_addresses -v "'{}'"'''.format(value))
-        plpy.notice('''the settings are applied, please reload with 'gpstop -u' to take effect.''')
+        plpy.notice('Setting config with gpconfig')
+        gpconfig_cmd = " ".join(["gpconfig", "--skipvalidation", "-c", "gp_interconnect_proxy_addresses", "-v", "\"'{}'\"".format(value)])
+        plpy.notice('Running command: {}'.format(gpconfig_cmd))
+        rc = os.system(gpconfig_cmd)
+        if rc != 0:
+            plpy.error('Failed to set config with gpconfig. Please consult the gpconfig log file. rc = {} stderr = {}'.format(rc, sys.stderr))
+        plpy.notice('Reloading config with gpstop')
+        rc = os.system('gpstop -u')
+        if rc != 0:
+            plpy.error('Failed to reload config with gpstop. Please consult the gpstop log file.')
     else:
-        plpy.notice('''if the settings are correct, re-run with 'update proxy' to apply.''')
+        rerun_with_cmd = '''select * from my_setup_ic_proxy(%d, 'update proxy')''' % delta
+        plpy.notice('''if the settings displayed below is desirable, re-run the following command:''')
+        plpy.notice(rerun_with_cmd)
+
     return results
 $$ language plpythonu execute on master;
 ```
 
-> **Note** When you run the function, you should connect to the database using the Greenplum interconnect type `UDPIFC` or `TCP`. This example uses `psql` to connect to the database `mytest` with the interconnect type `UDPIFC`.
+Running this command lists the segment instance values for the `gp_interconnect_proxy_addresses` parameter, by applying a port delta of 500. The delta parameter should be adjusted according to the available ports in your environment.
 
 ```
-PGOPTIONS="-c gp_interconnect_type=udpifc" psql -d mytest
+select * from my_setup_ic_proxy(500, '');
 ```
 
-Running this command lists the segment instance values for the `gp_interconnect_proxy_addresses` parameter.
+When choosing an explicit delta, the resultant port assignments will be checked automatically for conflicts.
+
+Once a suitable port delta has been specified, run the following command to set the parameter.
 
 ```
-select my_setup_ic_proxy(-1000, '');
+select my_setup_ic_proxy(500, 'update proxy');
 ```
 
-This command runs the function to set the parameter.
+Passing in a `delta` of `0` will make the function automatically assign a port delta that results in a non-conflicting port assignment.
+
+The following command will thus automatically generate a port assignment and apply that assignment.
 
 ```
-select my_setup_ic_proxy(-1000, 'update proxy');
+select my_setup_ic_proxy(0, 'update proxy');
 ```
 
-As an alternative, you can run the s[gpconfig](../../utility_guide/ref/gpconfig.html) utility to set the `gp_interconnect_proxy_addresses` parameter. To set the value as a string, the value is a single-quoted string that is enclosed in double quotes. The example Greenplum system consists of a master and a single segment instance.
+As an alternative, you can run the [gpconfig](../../utility_guide/ref/gpconfig.html) utility to set the `gp_interconnect_proxy_addresses` parameter. To set the value as a string, specify a single-quoted string that is enclosed in double quotes. The example Greenplum system consists of a master and a single segment instance.
 
 ```
 gpconfig --skipvalidation -c gp_interconnect_proxy_addresses -v "'1:-1:192.168.180.50:35432,2:0:192.168.180.54:35000'"
