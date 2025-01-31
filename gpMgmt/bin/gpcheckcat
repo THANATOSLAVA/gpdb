@@ -3227,7 +3227,7 @@ all_checks = {
             "fn": lambda: checkDistribPolicy(),
             "version": 'main',
             "order": 9,
-            "online": False
+            "online": True
         },
     "dependency":
         {
@@ -3235,7 +3235,7 @@ all_checks = {
             "fn": lambda: checkDepend(),
             "version": 'main',
             "order": 10,
-            "online": False
+            "online": True
         },
     "owner":
         {

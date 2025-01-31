@@ -749,6 +749,8 @@ Feature: gpcheckcat tests
                     inconsistent: Cross consistency check for master segment inconsistency
                     foreign_key: Check foreign keys
                             acl: Cross consistency check for access control privileges
+            distribution_policy: Check constraints on randomly distributed tables
+                    dependency: Check for dependency on non-existent objects
                             owner: Check table ownership that is inconsistent with the master database
                 part_integrity: Check pg_partition branch integrity, partition with oids, partition distribution policy
                 part_constraint: Check constraints on partitioned tables
@@ -759,8 +761,6 @@ Feature: gpcheckcat tests
 
                         pgclass: Check pg_class entry that does not have any correspond pg_attribute entry
                         namespace: Check for schemas with a missing schema definition
-            distribution_policy: Check constraints on randomly distributed tables
-                    dependency: Check for dependency on non-existent objects
                     aoseg_table: Check that vpinfo in aoseg table is consistent with pg_attribute
         """
 
