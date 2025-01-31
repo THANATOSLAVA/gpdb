@@ -26,44 +26,53 @@ type sshSession struct {
 	Stdout io.Writer
 	Stderr io.Writer
 
-	channel ssh.Channel
+	channel     ssh.Channel
+	testHandler *testing.T
 }
 
 func SSHSuccess(stdout string) SSHHandler {
 	return func(session *sshSession) {
-		defer session.Exit(0)                  // nolint
-		io.WriteString(session.Stdout, stdout) // nolint
+		_, err := session.Stdout.Write([]byte(stdout))
+		if err != nil {
+			session.testHandler.Fatalf("unexpected error: %v", err)
+		}
+
+		session.Exit(0)
 	}
 }
 
 func SSHSuccessWithVerifier(verifier func(cmd string)) SSHHandler {
 	return func(session *sshSession) {
-		defer session.Exit(0) // nolint
+		defer session.Exit(0)
 		verifier(session.Exec)
 	}
 }
 
 func SSHFailure(stderr string) SSHHandler {
 	return func(session *sshSession) {
-		defer session.Exit(1)                  // nolint
-		io.WriteString(session.Stderr, stderr) // nolint
+		_, err := session.Stderr.Write([]byte(stderr))
+		if err != nil {
+			session.testHandler.Fatalf("unexpected error: %v", err)
+		}
+
+		session.Exit(1)
 	}
 }
 
-func (s *sshSession) Exit(code int) error {
+func (s *sshSession) Exit(code int) {
 	status := struct{ Status uint32 }{uint32(code)}
 	payload := ssh.Marshal(&status)
 
 	_, err := s.channel.SendRequest("exit-status", false, payload)
 	if err != nil {
-		return err
+		s.testHandler.Fatalf("unexpected error: %v", err)
 	}
 
-	return s.channel.Close()
+	s.Close()
 }
 
-func (s *sshSession) Close() error {
-	return s.channel.Close()
+func (s *sshSession) Close() {
+	s.channel.Close() //nolint
 }
 
 func getMockClient(t *testing.T, sshHandler SSHHandler, sftpHandler sftp.Handlers) *ssh.Client {
@@ -97,7 +106,6 @@ type mockSSHServer struct {
 	config      ssh.ServerConfig
 	sshHandler  SSHHandler
 	sftpHandler sftp.Handlers
-	server      *ssh.ServerConn
 }
 
 func CreateMockSSHServer(t *testing.T, sshHandler SSHHandler, sftpHandler sftp.Handlers, port int) net.Conn {
@@ -117,69 +125,78 @@ func CreateMockSSHServer(t *testing.T, sshHandler SSHHandler, sftpHandler sftp.H
 	m.config.AddHostKey(generateSSHSigner(t))
 
 	if port != 0 {
-		go m.handleServerConn(nil, port) // nolint
+		go func() {
+			err := m.handleServerConn(nil, port)
+			if err != nil {
+				t.Errorf("unexpected error: %v", err)
+			}
+		}()
 		return nil
-
 	}
 
-	serverConn, clientConn := createBufferedConn(&testing.T{})
-	go m.handleServerConn(serverConn) // nolint
+	serverConn, clientConn := createBufferedConn(t)
+	go func() {
+		err := m.handleServerConn(serverConn)
+		if err != nil {
+			t.Errorf("unexpected error: %v", err)
+		}
+	}()
 
 	return clientConn
 }
 
-func (m *mockSSHServer) handleServerConn(conn net.Conn, port ...int) {
+func (m *mockSSHServer) handleServerConn(conn net.Conn, port ...int) error {
 	if len(port) > 0 {
 		listener, err := net.Listen("tcp", net.JoinHostPort("", strconv.Itoa(port[0])))
 		if err != nil {
-			m.testHandler.Fatalf("unexpected error: %v", err) // nolint
+			return err
 		}
+		defer listener.Close()
 
 		conn, err = listener.Accept()
+		if err != nil {
+			return err
+		}
+	}
+
+	_, chans, reqs, err := ssh.NewServerConn(conn, &m.config)
+	if err != nil {
+		return err
+	}
+
+	go ssh.DiscardRequests(reqs)
+
+	for newChannel := range chans {
+		err := m.handleServerChannel(newChannel)
 		if err != nil {
 			m.testHandler.Fatalf("unexpected error: %v", err)
 		}
 	}
 
-	serverConn, chans, reqs, err := ssh.NewServerConn(conn, &m.config)
-	if err != nil {
-		m.testHandler.Fatalf("unexpected error: %v", err)
-	}
-	m.server = serverConn
-
-	go ssh.DiscardRequests(reqs)
-
-	for newChannel := range chans {
-		go m.handleServerChannel(newChannel) // nolint
-	}
+	return nil
 }
 
-func (m *mockSSHServer) handleServerChannel(newChannel ssh.NewChannel) {
+func (m *mockSSHServer) handleServerChannel(newChannel ssh.NewChannel) error {
 	if newChannel.ChannelType() != "session" {
-		newChannel.Reject(ssh.UnknownChannelType, "unknown channel type") // nolint
-		return
+		return newChannel.Reject(ssh.UnknownChannelType, "unknown channel type")
 	}
 
 	channel, requests, err := newChannel.Accept()
 	if err != nil {
-		m.testHandler.Fatalf("unexpected error: %v", err) // nolint
-		return
+		return err
 	}
 
 	go handleSFTP(channel, m.sftpHandler)
 
 	session := &sshSession{
-		Stdin:   channel,
-		Stdout:  channel,
-		Stderr:  channel.Stderr(),
-		channel: channel,
+		Stdin:       channel,
+		Stdout:      channel,
+		Stderr:      channel.Stderr(),
+		channel:     channel,
+		testHandler: m.testHandler,
 	}
 
 	for req := range requests {
-		if session == nil {
-			req.Reply(false, nil) // nolint
-		}
-
 		switch req.Type {
 		case "exec":
 			v := struct{ Value string }{}
@@ -188,15 +205,16 @@ func (m *mockSSHServer) handleServerChannel(newChannel ssh.NewChannel) {
 			} else {
 				session.Exec = v.Value
 				req.Reply(true, nil) // nolint
-				go m.sshHandler(session)
+				m.sshHandler(session)
 			}
-			session = nil
 		case "subsystem":
 			req.Reply(true, nil) // nolint
 		default:
 			req.Reply(false, nil) // nolint
 		}
 	}
+
+	return nil
 }
 
 func handleSFTP(channel ssh.Channel, handler sftp.Handlers) {
@@ -239,7 +257,7 @@ func GenerateSSHKey(t *testing.T) string {
 	dir := t.TempDir()
 	err = os.Mkdir(filepath.Join(dir, ".ssh"), 0777)
 	if err != nil {
-		t.Fatalf("unexepected error: %v", err)
+		t.Fatalf("unexpected error: %v", err)
 	}
 
 	keyPEM := pem.EncodeToMemory(
@@ -250,7 +268,7 @@ func GenerateSSHKey(t *testing.T) string {
 	)
 	err = os.WriteFile(filepath.Join(dir, ".ssh", "id_rsa"), keyPEM, 0777)
 	if err != nil {
-		t.Fatalf("unexepected error: %v", err)
+		t.Fatalf("unexpected error: %v", err)
 	}
 
 	t.Cleanup(func() {
@@ -284,7 +302,7 @@ func createBufferedConn(t *testing.T) (net.Conn, net.Conn) {
 	result := <-acceptChan
 	if result.err != nil {
 		clientConn.Close()
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatalf("unexpected error: %v", result.err)
 	}
 
 	return result.conn, clientConn
