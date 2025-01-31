@@ -1,0 +1,68 @@
+-- Test for gp_orphaned_backends view that lists all orphaned backends in the system
+
+CREATE EXTENSION IF NOT EXISTS gp_check_functions;
+CREATE
+
+1: CREATE temp TABLE tt_orphaned_backend(a int);
+CREATE
+
+-- expected to not have any orphaned backends
+SELECT * from gp_orphaned_backends WHERE query='CREATE temp TABLE tt_orphaned_backend(a int);';
+ segment_id | datid | datname | pid | sess_id | usesysid | usename | application_name | client_addr | client_hostname | client_port | backend_start | xact_start | query_start | state_change | waiting | state | backend_xid | backend_xmin | query | waiting_reason | rsgid | rsgname | rsgqueueduration 
+------------+-------+---------+-----+---------+----------+---------+------------------+-------------+-----------------+-------------+---------------+------------+-------------+--------------+---------+-------+-------------+--------------+-------+----------------+-------+---------+------------------
+(0 rows)
+
+-- suspend process exit for QEs, so they appear as orphaned
+SELECT gp_inject_fault_infinite('PostgresMain_front_end_finished', 'suspend', dbid) FROM gp_segment_configuration WHERE role = 'p' and content >= 0;
+ gp_inject_fault_infinite 
+--------------------------
+ Success:                 
+ Success:                 
+ Success:                 
+(3 rows)
+
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query='CREATE temp TABLE tt_orphaned_backend(a int);';
+ pg_terminate_backend 
+----------------------
+ t                    
+(1 row)
+
+SELECT gp_wait_until_triggered_fault('PostgresMain_front_end_finished', 1, dbid) FROM gp_segment_configuration WHERE content >= 0 AND role = 'p';
+ gp_wait_until_triggered_fault 
+-------------------------------
+ Success:                      
+ Success:                      
+ Success:                      
+(3 rows)
+
+SELECT segment_id, datname, query from gp_orphaned_backends WHERE query='CREATE temp TABLE tt_orphaned_backend(a int);' ORDER BY segment_id;
+ segment_id | datname        | query                                         
+------------+----------------+-----------------------------------------------
+ 0          | isolation2test | CREATE temp TABLE tt_orphaned_backend(a int); 
+ 1          | isolation2test | CREATE temp TABLE tt_orphaned_backend(a int); 
+ 2          | isolation2test | CREATE temp TABLE tt_orphaned_backend(a int); 
+(3 rows)
+
+-- expected to have entries of all primary segments as their
+-- backend processes didn't terminate due to suspend fault
+SELECT count(*) from gp_orphaned_backends WHERE query='CREATE temp TABLE tt_orphaned_backend(a int);';
+ count 
+-------
+ 3     
+(1 row)
+
+-- resume and reset fault
+SELECT gp_inject_fault('PostgresMain_front_end_finished', 'resume', dbid) FROM gp_segment_configuration WHERE role = 'p' and content >= 0;
+ gp_inject_fault 
+-----------------
+ Success:        
+ Success:        
+ Success:        
+(3 rows)
+SELECT gp_inject_fault('PostgresMain_front_end_finished', 'reset', dbid) FROM gp_segment_configuration WHERE role = 'p' and content >= 0;
+ gp_inject_fault 
+-----------------
+ Success:        
+ Success:        
+ Success:        
+(3 rows)

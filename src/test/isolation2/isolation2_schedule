@@ -347,3 +347,5 @@ test: copy_insert_utility_mode_hierarchies
 test: free_remapper_fatal
 
 test: spilling_hashagg
+
+test: orphaned_backends

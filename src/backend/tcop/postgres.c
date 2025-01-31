@@ -5780,6 +5780,8 @@ PostgresMain(int argc, char *argv[],
 				 * it will fail to be called during other backend-shutdown
 				 * scenarios.
 				 */
+				SIMPLE_FAULT_INJECTOR("PostgresMain_front_end_finished");
+
 				proc_exit(0);
 				break;
 

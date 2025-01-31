@@ -485,3 +485,28 @@ FROM __check_missing_files; -- not checking ext on coordinator
 
 GRANT SELECT ON gp_check_missing_files_ext TO public;
 
+--------------------------------------------------------------------------------
+-- @view:
+--        gp_orphaned_backends
+--
+-- @doc:
+--        List all orphaned backends on a segment.
+--        An orphaned backend refers to a backend on a segment
+--        with a session ID that no longer has a corresponding
+--        backend with the same session ID on the coordinator.
+--------------------------------------------------------------------------------
+CREATE OR REPLACE VIEW gp_orphaned_backends AS
+SELECT *
+FROM
+	(
+		SELECT gp_execution_segment() AS segment_id, *
+		FROM gp_dist_random('pg_stat_activity')
+	) AS seg
+WHERE NOT EXISTS
+		(
+			SELECT 1
+			FROM pg_stat_activity AS coord
+			WHERE seg.sess_id = coord.sess_id
+		);
+
+GRANT SELECT ON gp_orphaned_backends TO public;
