@@ -2144,7 +2144,9 @@ Datum
 gp_set_next_gxid(PG_FUNCTION_ARGS)
 {
 	DistributedTransactionId new_gxid = PG_GETARG_UINT32(0);
-	set_next_gxid(new_gxid);
+	SpinLockAcquire(shmGxidGenLock);
+	*shmGIDSeq = new_gxid;
+	SpinLockRelease(shmGxidGenLock);
 	PG_RETURN_VOID();
 }
 
@@ -2152,7 +2154,10 @@ PG_FUNCTION_INFO_V1(gp_get_next_gxid);
 Datum
 gp_get_next_gxid(PG_FUNCTION_ARGS)
 {
-	DistributedTransactionId result = get_next_gxid();
+	DistributedTransactionId result;
+	SpinLockAcquire(shmGxidGenLock);
+	result = *shmGIDSeq;
+	SpinLockRelease(shmGxidGenLock);
 	PG_RETURN_OID(result);
 }
 

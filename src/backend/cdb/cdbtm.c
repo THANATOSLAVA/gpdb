@@ -2522,26 +2522,3 @@ addToGxactDtxSegments(Gang *gang)
 	}
 	MemoryContextSwitchTo(oldContext);
 }
-
-/* gxid wraparound tests */
-#ifdef FAULT_INJECTOR
-void
-set_next_gxid(DistributedTransactionId new_gxid)
-{
-	SpinLockAcquire(shmGxidGenLock);
-	*shmGIDSeq = new_gxid;
-	SpinLockRelease(shmGxidGenLock);
-}
-
-DistributedTransactionId
-get_next_gxid()
-{
-	DistributedTransactionId result;
-
-	SpinLockAcquire(shmGxidGenLock);
-	result = *shmGIDSeq;
-	SpinLockRelease(shmGxidGenLock);
-
-	return result;
-}
-#endif

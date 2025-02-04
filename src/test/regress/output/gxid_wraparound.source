@@ -1,7 +1,6 @@
 -- Create a new database to be certain that we'll be able to create objects with
 -- the gxid specified in this test. We have tighter control when we don't have
 -- to deal with leftover objects in the regression database.
-DROP DATABASE IF EXISTS gxid_wraparound;
 CREATE DATABASE gxid_wraparound;
 \c gxid_wraparound
 -- Create the functions that we will be using to set and observe the gxid counter
@@ -59,3 +58,5 @@ SELECT gp_set_next_gxid(:gxid+2);
  
 (1 row)
 
+\c regression
+DROP DATABASE gxid_wraparound;
