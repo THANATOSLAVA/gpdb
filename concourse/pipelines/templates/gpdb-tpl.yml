@@ -558,7 +558,7 @@ resources:
   tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
-    repository: ((jf-artifactory-intermediate-repo))
+    repository: ((jf-artifactory-virtual-repo))
     path: greenplum/gpdb-package-testing/deb_gpdb_ubuntu20.04
     path_pattern: 'greenplum-db-6-(?P<version>)ubuntu20.04-amd64\.deb$'
 {% elif compile_platform == "rocky9" %}
@@ -568,7 +568,7 @@ resources:
   tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
-    repository: ((jf-artifactory-intermediate-repo))
+    repository: ((jf-artifactory-virtual-repo))
     path: greenplum/gpdb-package-testing/rpm_gpdb_rocky9/gpdb6
     path_pattern: 'greenplum-db-6(?P<version>)-rhel9-x86_64\.rpm$'
 {% elif os_type != "oel7-uek" and os_type != "oel8-uek" %}
@@ -789,7 +789,7 @@ resources:
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
-    path: greenplum/osl/ci/prod/released/gpdb6
+    path: greenplum/osl/released/gpdb6
     path_pattern: 'open_source_license_VMware_Greenplum_(?P<version>\d+\.\d+\.\d+)_GA\.txt$'
 
 {% endif %}

@@ -583,7 +583,7 @@ resources:
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
-    path: greenplum/osl/ci/prod/released/gpdb6
+    path: greenplum/osl/released/gpdb6
     path_pattern: 'open_source_license_VMware_Greenplum_(?P<version>\d+\.\d+\.\d+)_GA\.txt$'
 
 
@@ -1790,6 +1790,48 @@ jobs:
           <<: *get_default_params
     - in_parallel:
         steps:
+        - do:
+          - get: gpdb_binary
+            <<: *get_default_params
+            resource: bin_gpdb
+            passed: [gate_cli_ccp_start]
+          - get: ccp_src
+            <<: *get_default_params
+            params: { depth: 10 }
+          - get: ccp-image
+            <<: *get_default_params
+          - put: terraform
+            inputs: detect
+            timeout: 24h
+            params:
+              <<: *ccp_default_params
+              vars:
+                <<: *ccp_default_vars
+                instance_type: n1-standard-2
+                
+          - task: gen_cluster
+            image: ccp-image
+            timeout: 24h
+            file: ccp_src/ci/tasks/gen_cluster.yml
+            params:
+              <<: *ccp_gen_cluster_default_params
+          - task: gpinitsystem
+            image: ccp-image
+            timeout: 24h
+            file: ccp_src/ci/tasks/gpinitsystem.yml
+            params:
+              PLATFORM: rocky8
+          - task: gpinitstandby_concourse_cluster_tests
+            timeout: 24h
+            file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
+            image: ccp-image
+            params:
+              BEHAVE_FLAGS: --tags=gpinitstandby --tags=concourse_cluster
+              
+            on_success:
+              <<: *ccp_destroy
+            ensure:
+              <<: *set_failed
         - do:
           - get: bin_gpdb
             <<: *get_default_params
