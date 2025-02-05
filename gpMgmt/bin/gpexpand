@@ -999,7 +999,7 @@ class gpexpand:
         self.options = options
         self.numworkers = parallel
         self.gparray = gparray
-        self.conn = dbconn.connect(self.dburl, utility=True, encoding='UTF8', allowSystemTableMods=True)
+        self.conn = dbconn.connect(self.dburl, encoding='UTF8', allowSystemTableMods=True)
         self.old_segments = self.gparray.getSegDbList()
 
         datadir = self.gparray.master.getSegmentDataDirectory()
@@ -1069,7 +1069,7 @@ class gpexpand:
 
             Note: -c/--clean will not necessarily work either, as it too has assumptions about the non-emptiness of the gpexpand schema.
             """
-            with dbconn.connect(dburl, encoding='UTF8', utility=True) as conn:
+            with dbconn.connect(dburl, encoding='UTF8') as conn:
                 count = dbconn.execSQLForSingleton(conn,
                                                    "SELECT count(n.nspname) FROM pg_catalog.pg_namespace n WHERE n.nspname = 'gpexpand'")
                 if count > 0:
@@ -1124,7 +1124,7 @@ class gpexpand:
             elif status[0] == 'UPDATE_CATALOG_STARTED':
                 self.logger.info('Rolling back master update')
                 self.restore_master()
-                self.gparray = GpArray.initFromCatalog(dburl, utility=True)
+                self.gparray = GpArray.initFromCatalog(dburl)
 
             else:
                 self.logger.debug('Skipping %s' % status[0])
@@ -1337,7 +1337,7 @@ class gpexpand:
         return new_tblspc_info
 
     def lock_catalog(self):
-        self.conn_catalog_lock = dbconn.connect(self.dburl, utility=True, encoding='UTF8')
+        self.conn_catalog_lock = dbconn.connect(self.dburl, encoding='UTF8')
         self.logger.info('Locking catalog')
         dbconn.execSQL(self.conn_catalog_lock, "BEGIN")
         # FIXME: is CHECKPOINT inside BEGIN the one wanted by us?
@@ -1604,7 +1604,6 @@ class gpexpand:
         """Used to setup the gpexpand schema"""
         self.statusLogger.set_status('SETUP_EXPANSION_SCHEMA_STARTED')
         self.logger.info('Creating expansion schema')
-        self.conn = dbconn.connect(self.dburl, encoding='UTF8')
         dbconn.execSQL(self.conn, create_schema_sql)
         dbconn.execSQL(self.conn, status_table_sql)
         dbconn.execSQL(self.conn, status_detail_table_sql)
@@ -1624,10 +1623,6 @@ class gpexpand:
     def prepare_schema(self):
         """Prepares the gpexpand schema"""
         self.statusLogger.set_status('PREPARE_EXPANSION_SCHEMA_STARTED')
-
-        if not self.conn:
-            self.conn = dbconn.connect(self.dburl, encoding='UTF8', allowSystemTableMods=True)
-            self.gparray = GpArray.initFromCatalog(self.dburl)
 
         nowStr = datetime.datetime.now()
         statusSQL = "INSERT INTO gpexpand.status VALUES ( 'SETUP', '%s' ) " % (nowStr)
@@ -2655,7 +2650,7 @@ def main(options, args, parser):
 
         # Get array configuration
         try:
-            gparray = GpArray.initFromCatalog(dburl, utility=True)
+            gparray = GpArray.initFromCatalog(dburl)
         except DatabaseError, ex:
             logger.error('Failed to connect to database.  Make sure the')
             logger.error('Greenplum instance you wish to expand is running')
