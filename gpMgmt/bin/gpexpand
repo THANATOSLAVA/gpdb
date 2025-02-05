@@ -1082,14 +1082,11 @@ class gpexpand:
         return gpexpand_db_status
 
     def validate_max_connections(self):
+        self.logger.info('Validating max_connections')
         try:
-            conn = dbconn.connect(self.dburl, utility=True, encoding='UTF8')
-            max_connections = int(catalog.getSessionGUC(conn, 'max_connections'))
-        except DatabaseError, ex:
-            if self.options.verbose:
-                logger.exception(ex)
-            logger.error('Failed to check max_connections GUC')
-            if conn: conn.close()
+            max_connections = int(catalog.getSessionGUC(self.conn, 'max_connections'))
+        except Exception as ex:
+            logger.error('Failed to check max_connections GUC: %s', str(ex))
             raise ex
 
         if max_connections < self.options.parallel * 2 + 1:
