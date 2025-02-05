@@ -1424,14 +1424,15 @@ class gpexpand:
         self.gparray.reOrderExpansionSegs()
 
         # increase expand version
-        self.conn = dbconn.connect(self.dburl, utility=True, encoding='UTF8')
+        self.logger.debug('Bumping expand version')
         dbconn.execSQL(self.conn, "select gp_expand_bump_version()")
-        self.conn.close()
+        self.conn.commit()
 
         inject_fault('gpexpand rollback test fault injection')
 
         self.statusLogger.set_status('UPDATE_CATALOG_DONE')
-        self.pastThePointOfNoReturn = True;
+        self.pastThePointOfNoReturn = True
+        self.logger.info('gpexpand is now past the point of rollback')
 
     # --------------------------------------------------------------------------
     def cleanup_new_segments(self):
