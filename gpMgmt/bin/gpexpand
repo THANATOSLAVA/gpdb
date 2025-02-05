@@ -1444,9 +1444,8 @@ class gpexpand:
         newSegments = self.gparray.getExpansionSegDbList()
 
         """ Get a list of databases. """
-        conn = dbconn.connect(self.dburl, utility=True, encoding='UTF8')
-        databases = catalog.getDatabaseList(conn)
-        conn.close()
+        databases = catalog.getDatabaseList(self.conn)
+        self.conn.commit()
 
         """
         Connect to each database in each segment and do some cleanup of tables that have stuff in them as a result of copying the segment from the master.
