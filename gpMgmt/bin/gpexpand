@@ -1429,11 +1429,6 @@ class gpexpand:
         # The content IDs may have changed, so we must make sure the array is in proper order.
         self.gparray.reOrderExpansionSegs()
 
-        # Issue checkpoint due to forced shutdown below
-        self.conn = dbconn.connect(self.dburl, utility=True, encoding='UTF8')
-        dbconn.execSQL(self.conn, "CHECKPOINT")
-        self.conn.close()
-
         # increase expand version
         self.conn = dbconn.connect(self.dburl, utility=True, encoding='UTF8')
         dbconn.execSQL(self.conn, "select gp_expand_bump_version()")
