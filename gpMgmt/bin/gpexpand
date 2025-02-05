@@ -1859,7 +1859,6 @@ class gpexpand:
         # setup a threadpool
         self.queue = WorkerPool(numWorkers=self.numworkers)
 
-        self.conn = dbconn.connect(self.dburl, encoding='UTF8')
         sql = "INSERT INTO gpexpand.status VALUES ( 'EXPANSION STARTED', '%s' ) " % (
             expansionStart)
         dbconn.execSQL(self.conn, sql)
