@@ -2072,18 +2072,17 @@ class gpexpand:
         And prompt user to set a proper value via gpconfig before expansion.
         Also, run a test query to ensure that exercises the IC setup, as a smoke test.
         """
-
-        conn = dbconn.connect(_gp_expand.dburl, encoding='UTF8')
-        # get GUC value: gp_interconnect_proxy_addresses
+        self.logger.info("Validating ICProxy addresses")
         sql = "show gp_interconnect_proxy_addresses;"
-        cursor = dbconn.execSQL(conn, sql)
+        cursor = dbconn.execSQL(self.conn, sql)
         icproxy_addresses_string = cursor.fetchone()[0].strip()
         cursor.close()
         # get GUC value: gp_interconnect_type
         sql = "show gp_interconnect_type;"
-        cursor = dbconn.execSQL(conn, sql)
+        cursor = dbconn.execSQL(self.conn, sql)
         ic_type = cursor.fetchone()[0].strip()
         cursor.close()
+        self.conn.commit()
 
         # check if newly added dbid exists in gp_interconnect_proxy_addresses
         need_prompt = False
@@ -2117,14 +2116,12 @@ class gpexpand:
         # check if a test query actually works, exercising the interconnect.
         if ic_type == "proxy":
             try:
-                dbconn.execSQLForSingleton(conn, "select count(*) from gp_dist_random('gp_id')")
+                dbconn.execSQLForSingleton(self.conn, "select count(*) from gp_dist_random('gp_id')")
+                self.conn.commit()
             except Exception as e:
                 self.logger.error("Simple test query failed. Please check if gp_interconnect_proxy_addresses is set properly")
                 raise Exception("simple query failed to exercise interconnect: %s" % str(e))
 
-        self.logger.info("Checking ICProxy addresses passed")
-
-        conn.close()
         return
 
     def is_cluster_up_and_balanced(self):
