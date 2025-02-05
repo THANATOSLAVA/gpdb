@@ -594,8 +594,8 @@ class SegmentTemplate:
 
     def __init__(self, logger, statusLogger, pool,
                  gparray, masterDataDirectory,
-                 dburl, conn, tempDir, batch_size, is_hba_hostnames,
-                 segTarDir='.'):
+                 dburl, tempDir, batch_size, is_hba_hostnames,
+                 segTarDir='.', schemaTarFile='gpexpand_schema.tar'):
         self.logger = logger
         self.statusLogger = statusLogger
         self.pool = pool
@@ -603,7 +603,6 @@ class SegmentTemplate:
         self.tempDir = tempDir
         self.batch_size = batch_size
         self.dburl = dburl
-        self.conn = conn
         self.masterDataDirectory = masterDataDirectory
         self.maxDbId = self.gparray.get_max_dbid()
         self.isHbaHostnames = is_hba_hostnames
@@ -677,8 +676,6 @@ class SegmentTemplate:
         self._validate_src_segment_pg_hba()
 
         self.oldSegCount = self.gparray.get_segment_count()
-
-        self.conn.close()
 
         # pg_basebackup in GreenplumDB need a parameter 'target_gp_dbid'
         # it uses it to create tablespace-related data dirs in corresponding
@@ -1132,8 +1129,6 @@ class gpexpand:
             else:
                 self.logger.debug('Skipping %s' % status[0])
 
-        self.conn.close()
-
         self.statusLogger.remove_status_file()
         self.statusLogger.remove_segment_configuration_backup_file()
 
@@ -1365,7 +1360,6 @@ class gpexpand:
                                            gparray=self.gparray,
                                            masterDataDirectory=self.options.master_data_directory,
                                            dburl=self.dburl,
-                                           conn=self.conn,
                                            tempDir=self.tempDir,
                                            segTarDir=self.options.tardir,
                                            batch_size=self.options.batch_size,
@@ -1659,8 +1653,6 @@ class gpexpand:
         dbconn.execSQL(self.conn, statusSQL)
 
         self.conn.commit()
-
-        self.conn.close()
 
         self.statusLogger.set_status('PREPARE_EXPANSION_SCHEMA_DONE')
         self.statusLogger.set_status('EXPANSION_PREPARE_DONE')
@@ -2810,6 +2802,14 @@ def main(options, args, parser):
 
 
     finally:
+        # There can be cases where we have already closed the connection (if
+        # shutdown() is called, so we have check to see if _cnx is there to
+        # avoid an annoying OperationalError("connection has been closed"). This
+        # is a bit of a kluge, but we break the pgdb interface fairly often, and
+        # it should be safe given we vendor pygresql. See pgdbCnx.close().
+        if _gp_expand is not None and _gp_expand.conn._cnx:
+            _gp_expand.conn.close()
+
         try:
             if remove_pid and options:
                 remove_pid_file(options.master_data_directory)
