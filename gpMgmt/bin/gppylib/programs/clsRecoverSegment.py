@@ -40,7 +40,6 @@ from gppylib.operations.package import SyncPackages
 from gppylib.heapchecksum import HeapChecksum
 from gppylib.mainUtils import ExceptionNoStackTraceNeeded
 from gppylib.programs.clsRecoverSegment_triples import RecoveryTripletsFactory
-from gppylib.operations.get_segments_in_recovery import *
 
 logger = gplog.get_default_logger()
 
@@ -456,7 +455,7 @@ class GpRecoverSegmentProgram:
                         return
 
                 self.termination_requested = True
-                self.shutdown(gpArray)
+                self.shutdown(current_hosts)
 
                 # Reset the signal handlers
                 signal.signal(signal.SIGINT, signal.SIG_DFL)
@@ -525,12 +524,11 @@ class GpRecoverSegmentProgram:
             self.__pool.joinWorkers()  # > all three of these appear necessary
             self.__pool.join()  # \ see MPP-12633, CR-2252 as well
 
-    def shutdown(self, gpArray):
+    def shutdown(self, hosts):
 
         # Clear out the existing pool to stop any pending recovery process
         while not self.__pool.isDone():
-
-            for host in gpArray.getHostList():
+            for host in hosts:
             # Iterate over segments and stop backups if needed. This is required in case of differential recovery
                 try:
                     logger.debug("Terminating recovery process on host {0}".format(host))
@@ -540,27 +538,6 @@ class GpRecoverSegmentProgram:
                     cmd.run(validateAfter=True)
                 except ExecutionError as e:
                     logger.error("Not able to terminate recovery process on host {0}: {1}".format(host, e))
-
-
-            for segment in gpArray.getSegDbList():
-                if segment.isSegmentPrimary(True):
-                    host, port = segment.hostname, segment.port
-
-                    if is_seg_in_backup_mode(host, port):
-                        logger.debug(
-                            "Executing pg_stop_backup() query for segment on host {} and port {}".format(host,
-                                                                                                port))
-                        sql = "SELECT pg_stop_backup();"
-                        try:
-                            RemoteQueryCommand("Stop backup", sql, host,
-                                                   port).run()
-                        except Exception as e:
-                            raise Exception(
-                                    "Failed to query pg_stop_backup() for segment with host {} and port {} : {}".
-                                            format(host, port, str(e)))
-
-                        logger.debug("Successfully ran pg_stop_backup for segment on host {}, port {}".
-                                             format(host, port))
 
     # -------------------------------------------------------------------------
 
