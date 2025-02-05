@@ -279,7 +279,6 @@ does_not_exist_status = 'NO LONGER EXISTS'
 failed_status = "FAILED"
 
 create_schema_sql = "CREATE SCHEMA gpexpand"
-drop_schema_sql = "DROP SCHEMA IF EXISTS gpexpand CASCADE"
 
 status_table_sql = """CREATE TABLE gpexpand.status
                         ( status text,
@@ -1975,19 +1974,24 @@ class gpexpand:
             self.queue.haltWork()
             self.queue.joinWorkers()
 
+    def drop_schema(self):
+        self.logger.info("Removing gpexpand schema")
+        drop_schema_sql = "DROP SCHEMA IF EXISTS gpexpand CASCADE"
+        dbconn.execSQL(self.conn, drop_schema_sql)
+        self.conn.commit()
+
     def cleanup_schema(self, gpexpand_db_status):
         """Removes the gpexpand schema"""
         # drop schema
         if gpexpand_db_status != 'EXPANSION COMPLETE':
-            c = dbconn.connect(self.dburl, encoding='UTF8')
             self.logger.warn('Expansion has not yet completed.  Removing the expansion')
             self.logger.warn('schema now will leave the following tables unexpanded:')
             unexpanded_tables_sql = "SELECT fq_name FROM gpexpand.status_detail WHERE status = 'NOT STARTED' ORDER BY rank"
 
-            cursor = dbconn.execSQL(c, unexpanded_tables_sql)
+            cursor = dbconn.execSQL(self.conn, unexpanded_tables_sql)
             unexpanded_tables_text = ''.join("\t%s\n" % row[0] for row in cursor)
-
-            c.close()
+            cursor.close()
+            self.conn.commit()
 
             self.logger.warn(unexpanded_tables_text)
             self.logger.warn('These tables will have to be expanded manually by setting')
@@ -1997,17 +2001,14 @@ class gpexpand:
                 sys.exit(0)
 
         # See if user wants to dump the status_detail table to file
-        c = dbconn.connect(self.dburl, encoding='UTF8')
         if ask_yesno('', "Do you want to dump the gpexpand.status_detail table to file?", 'Y'):
             self.logger.info(
                 "Dumping gpexpand.status_detail to %s/gpexpand.status_detail" % self.options.master_data_directory)
             copy_gpexpand_status_detail_sql = "COPY gpexpand.status_detail TO '%s/gpexpand.status_detail'" % self.options.master_data_directory
-            dbconn.execSQL(c, copy_gpexpand_status_detail_sql)
+            dbconn.execSQL(self.conn, copy_gpexpand_status_detail_sql)
+            self.conn.commit()
 
-        self.logger.info("Removing gpexpand schema")
-        dbconn.execSQL(c, drop_schema_sql)
-        c.commit()
-        c.close()
+        self.drop_schema()
 
     def connect_database(self, dbname):
         test_url = copy.deepcopy(self.dburl)
@@ -2734,10 +2735,7 @@ def main(options, args, parser):
             logger.warn('So retry the failing work again in gpexpand setup.')
 
             """Clean the schema first"""
-            conn = dbconn.connect(_gp_expand.dburl, encoding='UTF8')
-            dbconn.execSQL(conn, drop_schema_sql)
-            conn.commit()
-            conn.close()
+            _gp_expand.drop_schema()
 
             """
             Reset status to UPDATA_CATALOG_DONE
