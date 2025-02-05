@@ -1165,6 +1165,7 @@ class gpexpand:
         return outputfile
 
     def generate_tablespace_inputfile(self, filename):
+        self.logger.info('Generating a tablespace input file since it does not exist')
         master_tblspc_dir = self.gparray.master.getSegmentTableSpaceDirectory()
         tblspc_oids = os.listdir(master_tblspc_dir)
         if not tblspc_oids:
@@ -1199,9 +1200,16 @@ class gpexpand:
         return filename
 
     def get_tablespace_oid_names(self):
-        sql = "select oid, spcname from pg_tablespace"
-        cursor = dbconn.execSQL(self.conn, sql)
-        return dict(cursor.fetchall())
+        oid_names = None
+        try:
+            sql = "select oid, spcname from pg_tablespace"
+            cursor = dbconn.execSQL(self.conn, sql)
+            oid_names = dict(cursor.fetchall())
+            cursor.close()
+            self.conn.commit()
+        except Exception as e:
+            self.logger.error("Failed to query pg_tablespace for tablespace oids and names: %s" % str(e))
+        return oid_names
 
     def addNewSegments(self, inputFileEntryList):
         segments_with_running_basebackup = get_segments_with_running_basebackup()
@@ -1290,6 +1298,7 @@ class gpexpand:
           that are in the same order.
           newTableSpaceInfo[dbid] is a list of locations in the same order of oids.
         """
+        self.logger.info("Collecting cluster tablespace info")
         master_tblspc_dir = self.gparray.master.getSegmentTableSpaceDirectory()
         if not os.listdir(master_tblspc_dir):
             return None
