@@ -593,7 +593,7 @@ class SegmentTemplate:
 
     def __init__(self, logger, statusLogger, pool,
                  gparray, masterDataDirectory,
-                 dburl, tempDir, batch_size, is_hba_hostnames,
+                 tempDir, batch_size, is_hba_hostnames,
                  segTarDir='.', schemaTarFile='gpexpand_schema.tar'):
         self.logger = logger
         self.statusLogger = statusLogger
@@ -601,7 +601,6 @@ class SegmentTemplate:
         self.gparray = gparray
         self.tempDir = tempDir
         self.batch_size = batch_size
-        self.dburl = dburl
         self.masterDataDirectory = masterDataDirectory
         self.maxDbId = self.gparray.get_max_dbid()
         self.isHbaHostnames = is_hba_hostnames
@@ -1358,7 +1357,6 @@ class gpexpand:
                                            pool=self.pool,
                                            gparray=self.gparray,
                                            masterDataDirectory=self.options.master_data_directory,
-                                           dburl=self.dburl,
                                            tempDir=self.tempDir,
                                            segTarDir=self.options.tardir,
                                            batch_size=self.options.batch_size,
