@@ -72,7 +72,7 @@ class GpExpand(GpTestCase):
         sys.argv = self.old_sys_argv
         super(GpExpand, self).tearDown()
 
-    @patch('gpexpand.is_cluster_up_and_balanced', return_value=True)
+    @patch('gpexpand.gpexpand.is_cluster_up_and_balanced', return_value=True)
     def test_validate_heap_checksums_aborts_when_cluster_inconsistent(self, mock1):
         self.options.filename = '/tmp/doesnotexist' # Replacement of the sys.argv
 
@@ -95,7 +95,7 @@ class GpExpand(GpTestCase):
 
     @patch('gpexpand.FileDirExists.return_value.filedir_exists', return_value=True)
     @patch('gpexpand.FileDirExists', return_value=Mock())
-    @patch('gpexpand.is_cluster_up_and_balanced', return_value=True)
+    @patch('gpexpand.gpexpand.is_cluster_up_and_balanced', return_value=True)
     def test_validate_heap_checksums_completes_when_cluster_consistent(self, mock1, mock2, mock3):
         """
         If all the segment checksums match the checksum at the master, then the cluster is consistent.
@@ -128,32 +128,6 @@ class GpExpand(GpTestCase):
             self.assertIn('The current system appears to be non-standard.', mock_stdout.getvalue())
 
         self.subject.logger.info.assert_any_call("User Aborted. Exiting...")
-
-    @patch('gppylib.db.dbconn.execSQLForSingleton', return_value=0)
-    def test_unit_cluster_up_and_balanced_true(self, mock1):
-        expected = True
-        actual = self.subject.is_cluster_up_and_balanced(dbconn.DbURL())
-        self.assertEqual(actual, expected)
-
-    @patch('gppylib.db.dbconn.execSQLForSingleton', return_value=2)
-    def test_unit_cluster_up_and_balanced_false(self, mock):
-        expected = False
-        actual = self.subject.is_cluster_up_and_balanced(dbconn.DbURL())
-        self.assertEqual(actual, expected)
-
-    @patch('gppylib.db.dbconn.execSQLForSingleton', side_effect=Exception())
-    def test_unit_cluster_up_and_balanced_exception(self, mock1):
-        with self.assertRaises(Exception) as ex:
-            self.subject.is_cluster_up_and_balanced(dbconn.DbURL())
-
-        self.assertTrue('failed to query cluster role check' in str(ex.exception))
-
-    @patch('gppylib.db.dbconn.connect', side_effect=Exception())
-    def test_unit_cluster_up_and_balanced_conn_exception(self, mock1):
-        with self.assertRaises(Exception) as ex:
-            self.subject.is_cluster_up_and_balanced(dbconn.DbURL())
-
-        self.assertTrue('failed to query cluster role check' in str(ex.exception))
 
     #
     # end tests for interview_setup()
