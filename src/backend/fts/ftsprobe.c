@@ -244,7 +244,20 @@ checkIfFailedDueToNormalRestart(fts_segment_info *ftsInfo)
 		 * these cases of rolling panic or recovery hung we want to
 		 * mark the primary as down.
 		 */
-		if (tmpptr <= ftsInfo->xlogrecptr)
+		if (InvalidXLogRecPtr == ftsInfo->xlogrecptr)
+		{
+			/* This is our first probe, nothing to compare against. */
+			ftsInfo->restart_state = PM_IN_RECOVERY_NOT_MAKING_PROGRESS;
+			ftsInfo->xlogrecptr = tmpptr;
+			elogif(gp_log_fts >= GPVARS_VERBOSITY_VERBOSE, LOG,
+				   "FTS: Initializing the xlogrecptr for future probe comparision and "
+				   "considering segment not making progress (content=%d) "
+				   "primary dbid=%d, mirror dbid=%d",
+				 ftsInfo->primary_cdbinfo->config->segindex,
+				 ftsInfo->primary_cdbinfo->config->dbid,
+				 ftsInfo->mirror_cdbinfo->config->dbid);
+		}
+		else if (tmpptr <= ftsInfo->xlogrecptr)
 		{
 			ftsInfo->restart_state = PM_IN_RECOVERY_NOT_MAKING_PROGRESS;
 			elog(LOG, "FTS: detected segment is in recovery mode and not making progress (content=%d) "
@@ -789,7 +802,37 @@ retryForFtsFailed(fts_segment_info *ftsInfo, pg_time_t now)
 		return;
 	}
 
+
+	/*
+	 * If the segment is in resetting mode or in recovery making progress,
+	 * we shouldn't count this round in the `retry_count`, as we don't mark
+	 * as down when FTS exhausts the max retries in these states.
+	 * More importantly, if the segment was in resetting or making progress
+	 * during the final FTS retry probe cycle before reaching the max retries,
+	 * segment may take several seconds for the startup process to fork and
+	 * complete the replay of the first XLOG or to replay further XLOG records,
+	 * especially under high system load. During this period, FTS could
+	 * mistakenly mark the segment as down after just one probe
+	 * failure, interpreting it as "recovery mode making no progress."
+	 *
+	 * To avoid this, do not retry while the segment is in resetting/making
+	 * progress mode. We will ignore this probe failure in processResponse().
+	 */
+	if (ftsInfo->restart_state == PM_IN_RESETTING ||
+		ftsInfo->restart_state == PM_IN_RECOVERY_MAKING_PROGRESS)
+	{
+		elogif(gp_log_fts == GPVARS_VERBOSITY_DEBUG, LOG,
+			   "FTS: probe failure ignored since segment is in %s state"
+			   "(content=%d, dbid=%d) state=%d",
+			   ftsInfo->restart_state == PM_IN_RESETTING ? "resetting" : "recovery making progress",
+			   ftsInfo->primary_cdbinfo->config->segindex,
+			   ftsInfo->primary_cdbinfo->config->dbid, ftsInfo->state);
+		return;
+	}
+
+
 	ftsInfo->retry_count++;
+
 	if (ftsInfo->state == FTS_PROBE_SUCCESS ||
 		ftsInfo->state == FTS_PROBE_FAILED)
 		ftsInfo->state = FTS_PROBE_RETRY_WAIT;
@@ -981,8 +1024,14 @@ processResponse(fts_context *context)
 		if (!ftsResponseReady(ftsInfo))
 			continue;
 
-		/* All retries must have exhausted before a failure is processed. */
-		AssertImply(IsFtsMessageStateFailed(ftsInfo->state),
+		/*
+		 * All retries must have exhausted before a failure is processed except
+		 * resetting / recovery making progress state.
+		 * See retryForFtsFailed().
+		 */
+		AssertImply(IsFtsMessageStateFailed(ftsInfo->state) &&
+						(ftsInfo->restart_state != PM_IN_RESETTING &&
+							ftsInfo->restart_state != PM_IN_RECOVERY_MAKING_PROGRESS),
 					ftsInfo->retry_count == gp_fts_probe_retries);
 
 		CdbComponentDatabaseInfo *primary = ftsInfo->primary_cdbinfo;

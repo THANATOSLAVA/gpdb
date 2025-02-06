@@ -13,12 +13,9 @@
 -- in progress" stage and promote the mirror, we would need the FTS
 -- to make that decision a bit less frequently.
 !\retcode gpconfig -c gp_fts_probe_retries -v 15 --masteronly;
+!\retcode gpconfig -c  gp_log_fts -v debug  --skipvalidation --masteronly;
 !\retcode gpstop -u;
 
--- Let the background writer sleep 17 seconds to delay the resetting.
--- This number is selected to be larger than the 15-second retry window
--- which makes a meaningful test, meanwhile reduce the chance that FTS sees
--- a "recovery not in progress" primary as much as possible.
 select gp_inject_fault('fault_in_background_writer_quickdie', 'sleep', '', '', '', 1, 1, 17, dbid) 
 from gp_segment_configuration where role = 'p' and content = 0;
 
@@ -32,6 +29,11 @@ from gp_segment_configuration where role = 'p' and content = 0;
 -- The 3rd one with larger gang_creation timeout will wait until the segment gets out of the RESET state.
 
 select gp_inject_fault_infinite('postgres_main_exception_begin', 'skip', dbid)  from gp_segment_configuration where role = 'p' and content = -1;
+
+-- Store the test start timestamp, so that the required logs can be searched from
+-- this interval onwards
+1:CREATE TABLE start_timestamp AS
+SELECT logtime::timestamp AS timestamp FROM gp_toolkit.__gp_log_master_ext ORDER BY logtime DESC LIMIT 1;
 
 -- Now bring down primary of seg0. There're a lot of ways to do that, in order
 -- to better emulate a real-world scnarios we're injecting a PANIC to do that.
@@ -65,8 +67,16 @@ select dbid, role, preferred_role, status from gp_segment_configuration where co
 select gp_inject_fault('postmaster_server_loop_no_sigkill', 'reset', dbid) from gp_segment_configuration where role = 'p' and content = 0;
 select gp_inject_fault('fault_in_background_writer_quickdie', 'reset', dbid) from gp_segment_configuration where role = 'p' and content = 0;
 
+-- This should return true, since during resetting state fts skips current probe cycle
+SELECT COUNT(*) >= 1 AS results FROM gp_toolkit.__gp_log_master_ext
+WHERE logtime > (SELECT timestamp FROM start_timestamp LIMIT 1)
+AND logmessage LIKE 'FTS: probe failure ignored since segment is in resetting state%';
+
 -- The only table that should have been created successfully
 drop table fts_reset_t3;
+
+-- Clean up
+drop table start_timestamp;
 
 -- In case anything goes wrong, we don't want to affect other tests. So rebalance the cluster anyway.
 !\retcode gprecoverseg -aF
@@ -75,4 +85,5 @@ drop table fts_reset_t3;
 -- restore parameters
 !\retcode gpconfig -r gp_fts_probe_interval --masteronly;
 !\retcode gpconfig -r gp_fts_probe_retries --masteronly;
+!\retcode gpconfig -r gp_log_fts --masteronly --skipvalidation;
 !\retcode gpstop -u;
