@@ -335,6 +335,25 @@ ResetUnloggedRelationsInDbspaceDir(const char *dbspacedirname, int op)
 					 dbspacedirname, oidbuf, de->d_name + oidchars + 1 +
 					 strlen(forkNames[INIT_FORKNUM]));
 
+			/*
+			 * In some cases, if a data file exists for an unlogged relation, the copy
+			 * operation may fail, leading to a failure in mirror promotion or segment
+			 * recovery on the first attempt. During the next attempt, cleanup will be
+			 * performed (see StartupXlog), allowing the copy to succeed.
+			 *
+			 * To prevent this failure, we remove the destination file before copying
+			 * the source file.
+			 *
+			 * Here, we perform only minimal cleanup to prevent the copy failure. There
+			 * may be additional files associated with the relfilenode beyond the base
+			 * files, but we do not check for their presence or remove them.
+			 *
+			 * NOTE: This change is a preventative measure to avoid recovery failures caused by
+			 * attempting to copy to an already existing file.
+			 */
+			if (unlink(dstpath) == 0)
+				elog(LOG, "unlinked file \"%s\" before creating new one for unlogged relation", dstpath);
+
 			/* OK, we're ready to perform the actual copy. */
 			elog(DEBUG2, "copying %s to %s", srcpath, dstpath);
 			copy_file(srcpath, dstpath);
