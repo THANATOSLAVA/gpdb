@@ -15,7 +15,10 @@ SELECT gp_inject_fault_infinite('PostgresMain_front_end_finished', 'suspend', db
 SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE
 		query='CREATE temp TABLE tt_orphaned_backend(a int);';
 
-SELECT gp_wait_until_triggered_fault('PostgresMain_front_end_finished', 1, dbid) FROM
+-- This fault is expected to be hit twice: once by the gp_inject_fault_infinite
+-- backend, and once by the CREATE temp TABLE backend. We need to wait until
+-- the latter backend hits it.
+SELECT gp_wait_until_triggered_fault('PostgresMain_front_end_finished', 2, dbid) FROM
 	gp_segment_configuration WHERE content >= 0 AND role = 'p';
 
 SELECT segment_id, datname, query from gp_orphaned_backends
