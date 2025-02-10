@@ -12,6 +12,7 @@
 /dumputils.c
 /keywords.c
 /kwlookup.c
+/wchar.c
 /mbprint.c
 /print.c
 

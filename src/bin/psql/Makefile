@@ -18,6 +18,8 @@ include $(top_builddir)/src/Makefile.global
 
 REFDOCDIR= $(top_srcdir)/doc/src/sgml/ref
 
+# GPDB: need -DFRONTEND to make sure we compile wchar.o correctly. This is not needed in upstream
+# because since 588d963b00e5, some dumputils stuff is moved out so pg_dump doesn't need wchar.o.
 override CPPFLAGS := -DFRONTEND -I. -I$(srcdir) -I$(libpq_srcdir) -I$(top_srcdir)/src/bin/pg_dump $(CPPFLAGS)
 
 # necessary to get flex to play nice with large files on 32bit solaris sparc
@@ -38,6 +40,7 @@ OBJS=	command.o common.o help.o input.o stringutils.o mainloop.o copy.o \
 # The frontend doesn't need everything that's in LIBS, some are backend only
 LIBS := $(filter-out -lresolv -lbz2, $(LIBS))
 
+OBJS += wchar.o
 
 all: psql
 
@@ -50,6 +53,10 @@ dumputils.c keywords.c: % : $(top_srcdir)/src/bin/pg_dump/%
 	rm -f $@ && $(LN_S) $< .
 
 kwlookup.c: % : $(top_srcdir)/src/backend/parser/%
+	rm -f $@ && $(LN_S) $< .
+
+# GPDB: see comment above regarding -DFRONTEND
+wchar.c: % : $(top_srcdir)/src/backend/utils/mb/%
 	rm -f $@ && $(LN_S) $< .
 
 # See notes in src/backend/parser/Makefile about the following two rules
@@ -79,7 +86,7 @@ uninstall:
 
 # psqlscan.c is in the distribution tarball, so is not cleaned here
 clean distclean:
-	rm -f psql$(X) $(OBJS) dumputils.c keywords.c kwlookup.c psqlscan.o
+	rm -f psql$(X) $(OBJS) dumputils.c keywords.c kwlookup.c psqlscan.o wchar.c
 
 maintainer-clean: distclean
 	rm -f sql_help.h sql_help.c psqlscan.c
