@@ -2306,6 +2306,9 @@ ossldata
 pageCnvCtx
 parse_error_callback_arg
 pcolor
+pe_test_config
+pe_test_escape_func
+pe_test_vector
 pendingPosition
 pgParameterStatus
 pg_conv_map

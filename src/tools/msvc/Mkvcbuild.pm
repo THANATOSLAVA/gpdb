@@ -51,7 +51,7 @@ my $contrib_extraincludes =
 my $contrib_extrasource = {
 	'cube' => [ 'cubescan.l', 'cubeparse.y' ],
 	'seg'  => [ 'segscan.l',  'segparse.y' ], };
-my @contrib_excludes = ('pgcrypto', 'intagg', 'sepgsql', 'sasdemo');
+my @contrib_excludes = ('pgcrypto', 'intagg', 'sepgsql', 'sasdemo', 'test_escape');
 
 sub mkvcbuild
 {
