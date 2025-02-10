@@ -67,6 +67,16 @@ DROP MATERIALIZED VIEW create_table_distpol.mvreg;
 -- in earlier minor versions.
 DROP TABLE create_table_distpol.coord_only;
 
+-- These functions require regress.so which dynamically links libcommon which
+-- has new functions added between the "other" and "current" GPDB versions.
+-- One example is pg_encoding_set_invalid().
+-- These functions will be used for COPY a few tables with certain data types,
+-- so loading the dump script using "other" GPDB version would report a link
+-- error. So drop the functions and tables.
+DROP FUNCTION IF EXISTS widget_in(cstring) CASCADE;
+DROP FUNCTION IF EXISTS widget_out(widget) CASCADE;
+DROP FUNCTION IF EXISTS int44in(cstring) CASCADE;
+DROP FUNCTION IF EXISTS int44out(city_budget) CASCADE;
 
 \c isolation2test;
 DROP VIEW IF EXISTS locktest_segments;
