@@ -172,10 +172,6 @@ OPTIONS
  Display the utility's version number and exit.
 
 
--V | --novacuum
- Do not vacuum catalog tables before creating schema copy.
-
-
 -? | -h | --help
  Displays the online help.
 
