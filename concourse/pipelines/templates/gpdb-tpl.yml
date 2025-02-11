@@ -564,7 +564,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
     path: greenplum/gpdb-package-testing/deb_gpdb_ubuntu20.04
-    path_pattern: 'greenplum-db-6-(?P<version>)ubuntu20.04-amd64\.deb$'
+    path_pattern: 'greenplum-db-(?P<version>6)-ubuntu20.04-amd64\.deb$'
 {% elif compile_platform == "rocky9" %}
 - name: gpdb_package_rocky9
   type: artifactory-resource
@@ -574,7 +574,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
     path: greenplum/gpdb-package-testing/rpm_gpdb_rocky9/gpdb6
-    path_pattern: 'greenplum-db-6(?P<version>)-rhel9-x86_64\.rpm$'
+    path_pattern: 'greenplum-db-(?P<version>6)-rhel9-x86_64\.rpm$'
 {% elif os_type != "oel7-uek" and os_type != "oel8-uek" %}
 - name: previous_gpdb
   type: artifactory-resource
@@ -941,7 +941,7 @@ resources:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
     path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/bin_madlib_deb_ubuntu18
-    path_pattern: 'madlib-master-Linux(?P<version>)\.ubuntu18\.deb$'
+    path_pattern: 'madlib-master-Linux\.ubuntu(?P<version>18)\.deb$'
 {% else %}
 - name: madlib_gppkg_[[ os_type ]]
   type: artifactory-resource
