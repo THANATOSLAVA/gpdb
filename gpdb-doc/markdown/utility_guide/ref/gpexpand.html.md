@@ -68,7 +68,9 @@ To begin the redistribution phase, run `gpexpand` with no options or with the `-
 ## <a id="section5"></a>Options 
 
 -a \| --analyze
-:   Run `ANALYZE` to update the table statistics after expansion. The default is to not run `ANALYZE`.
+:   Run `ANALYZE` to update table statistics after redistribution. The default is to not run `ANALYZE`.
+
+> **Note**: Running with this option is **not usually necessary**, as statistics are preserved through redistribution. If a table hasn't been analyzed after becoming bloated (especially if `autovacuum` is `off`), then running with this option can improve statistics quality. This is because redistribution can remove a significant amount of table bloat. There will be better estimates for `pg_class.reltuples`, `pg_class.relpages` and `pg_class.relallvisible` along with better representation of live rows in `pg_statistic` in such a scenario.
 
 -B batch\_size
 :   Batch size of remote commands to send to a given host before making a one-second pause. Default is `16`. Valid values are 1-128.

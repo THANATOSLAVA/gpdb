@@ -86,7 +86,7 @@ OPTIONS
 ******************************************************
 
 -a | --analyze
- Run ANALYZE to update the table statistics after expansion. 
+ Run ANALYZE to update the table statistics after redistribution.
  The default is to not run ANALYZE.
 
 
