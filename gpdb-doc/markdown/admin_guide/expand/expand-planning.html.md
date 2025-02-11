@@ -49,12 +49,6 @@ This checklist summarizes the tasks for a Greenplum Database system expansion.
               </tr>
               <tr class="row">
                 <td class="entry">
-                  <img class="image" id="topic4__image_e2s_s1m_2r" src="../graphics/green-checkbox.jpg" alt="Checkbox" width="29" height="28">
-                </td>
-                <td class="entry">Perform a complete schema dump.</td>
-              </tr>
-              <tr class="row">
-                <td class="entry">
                   <img class="image" id="topic4__image_yq5_s1m_2r" src="../graphics/green-checkbox.jpg" alt="Checkbox" width="29" height="28">
                 </td>
                 <td class="entry">Install Greenplum Database binaries on new hosts. </td>
@@ -82,6 +76,11 @@ This checklist summarizes the tasks for a Greenplum Database system expansion.
                     will be performed (see Offline Pre-Expansion Tasks below). It is prudent to run all online checks with (<code class="ph codeph">gpcheckcat -O</code>).
                     Alternatively, running at least the following tests with (<code class="ph codeph">gpcheckcat -R distribution_policy,part_integrity,mix_distribution_policy</code>
                     is recommended.</td>
+              </tr>
+              <tr class="row">
+                <td class="entry"><img class="image" id="topic4__image_ogk_mj4_lhb" src="../graphics/green-checkbox.jpg" alt="Checkbox" width="29" height="28"></td>
+                <td class="entry">Perform a full schema dump with <code class="ph codeph">gpbackup</code>, and optionally back up the full data. Backups created now
+                    can also be restored post expansion, with <code class="ph codeph">gprestore --resize-cluster</code> .</td>
               </tr>
               <tr class="row">
                 <td class="entry" colspan="2"><p class="p"><strong class="ph b">Offline Pre-Expansion Tasks</strong></p>
@@ -156,13 +155,6 @@ This checklist summarizes the tasks for a Greenplum Database system expansion.
               <tr class="row">
                 <td class="entry" colspan="2"><p class="p"><strong class="ph b">Back Up Databases</strong></p><span class="ph">* System is up
                     and available</span></td>
-              </tr>
-              <tr class="row">
-                <td class="entry"><img class="image" id="topic4__image_ogk_mj4_lhb" src="../graphics/green-checkbox.jpg" alt="Checkbox" width="29" height="28"></td>
-                <td class="entry">Back up databases using the <code class="ph codeph">gpbackup</code> utility. Backups you
-                  created before you began the system expansion cannot be restored to the newly
-                  expanded system because the <code class="ph codeph">gprestore</code> utility can only restore
-                  backups to a Greenplum Database system with the same number of segments.</td>
               </tr>
             </tbody></table>
 
