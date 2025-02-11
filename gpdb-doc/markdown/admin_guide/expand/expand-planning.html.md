@@ -73,13 +73,6 @@ This checklist summarizes the tasks for a Greenplum Database system expansion.
                     (<code class="ph codeph">gpcheckperf</code>).</td>
               </tr>
               <tr class="row">
-                <td class="entry">
-                  <img class="image" id="topic4__image_ojd_t1m_2r" src="../graphics/green-checkbox.jpg" alt="Checkbox" width="29" height="28">
-                </td>
-                <td class="entry">Validate that the master data directory has no extremely large files in the
-                    <code class="ph codeph">log</code> directory.</td>
-              </tr>
-              <tr class="row">
                 <td class="entry" colspan="2"><p class="p"><strong class="ph b">Offline Pre-Expansion Tasks</strong></p>
                   <span class="ph">* The system is unavailable to all user activity during this process.</span>
                 </td>
