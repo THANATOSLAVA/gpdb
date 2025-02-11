@@ -67,6 +67,15 @@ This checklist summarizes the tasks for a Greenplum Database system expansion.
               </tr>
               <tr class="row">
                 <td class="entry">
+                  <img class="image" id="topic4__image_gr2_s1m_2r" src="../graphics/green-checkbox.jpg" alt="Checkbox" width="29" height="28">
+                </td>
+                <td class="entry">Run gpcheckcat online checks for catalog validation. This step is not necessary if full gpcheckcat validation
+                    will be performed (see Offline Pre-Expansion Tasks below). It is prudent to run all online checks with (<code class="ph codeph">gpcheckcat -O</code>).
+                    Alternatively, running at least the following tests with (<code class="ph codeph">gpcheckcat -R distribution_policy,part_integrity,mix_distribution_policy</code>
+                    is recommended.</td>
+              </tr>
+              <tr class="row">
+                <td class="entry">
                   <img class="image" id="topic4__image_qkb_t1m_2r" src="../graphics/green-checkbox.jpg" alt="Checkbox" width="29" height="28">
                 </td>
                 <td class="entry">Validate disk I/O and memory bandwidth of the new hardware or cloud resources
@@ -81,8 +90,7 @@ This checklist summarizes the tasks for a Greenplum Database system expansion.
                 <td class="entry">
                   <img class="image" id="topic4__image_wch_t1m_2r" src="../graphics/green-checkbox.jpg" alt="Checkbox" width="29" height="28">
                 </td>
-                <td class="entry">Validate that there are no catalog issues
-                  (<code class="ph codeph">gpcheckcat</code>).</td>
+                <td class="entry"> (Optional) Validate that there are no catalog issues. Run the full <code class="ph codeph">gpcheckcat</code> suite with the database in restricted mode.</td>
               </tr>
               <tr class="row">
                 <td class="entry">
