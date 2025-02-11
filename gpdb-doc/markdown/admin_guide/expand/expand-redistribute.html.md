@@ -31,6 +31,8 @@ To rank tables for redistribution by updating `rank` values in *[gpexpand.status
 
 These commands lower the priority of all tables to `10` and then assign a rank of `1` to `lineitem` and a rank of `2` to `orders`. When table redistribution begins, `lineitem` is redistributed first, followed by `orders` and all other tables in *gpexpand.status\_detail*. To exclude a table from redistribution, remove the table from the *gpexpand.status\_detail* table.
 
+> **Note** Temporary tables are not redistributed, given their transient nature. Thus, they are absent from `gpexpand.status_detail`.
+
 > **Note** By default, the system assigns a rank of `2` to all tables.
 
 ## <a id="topic30"></a>Redistributing Tables Using gpexpand 
