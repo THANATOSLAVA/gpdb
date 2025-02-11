@@ -67,6 +67,15 @@ This checklist summarizes the tasks for a Greenplum Database system expansion.
               </tr>
               <tr class="row">
                 <td class="entry">
+                  <img class="image" id="topic4__image_vxw_s1m_2r" src="../graphics/green-checkbox.jpg" alt="Checkbox" width="29" height="28">
+                </td>
+                <td class="entry">If resource groups are being used, **it is important to review their configuration with respect to the share of resources `gpadmin` will be assigned.**
+                    In typical deployments (and with default settings), the <code class="ph codeph">admin_group</code> has a rather limited share. It will be especially important to assign at least
+                    as many concurrency slots as the batch size (<code class="ph codeph">-B flag</code>) and the number of parallel jobs (<code class="ph codeph">-n flag</code>) during redistribution.
+                    Doing so will avoid unnecessary queuing. CPU and I/O limits should be accommodating as well, to keep step with the demanding nature of the expansion process.</td>
+              </tr>
+              <tr class="row">
+                <td class="entry">
                   <img class="image" id="topic4__image_gr2_s1m_2r" src="../graphics/green-checkbox.jpg" alt="Checkbox" width="29" height="28">
                 </td>
                 <td class="entry">Run gpcheckcat online checks for catalog validation. This step is not necessary if full gpcheckcat validation
