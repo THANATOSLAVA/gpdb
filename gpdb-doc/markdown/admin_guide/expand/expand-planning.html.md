@@ -75,13 +75,6 @@ This checklist summarizes the tasks for a Greenplum Database system expansion.
                     is recommended.</td>
               </tr>
               <tr class="row">
-                <td class="entry">
-                  <img class="image" id="topic4__image_qkb_t1m_2r" src="../graphics/green-checkbox.jpg" alt="Checkbox" width="29" height="28">
-                </td>
-                <td class="entry">Validate disk I/O, memory bandwidth and network performance of the new hardware or cloud resources
-                    (<code class="ph codeph">gpcheckperf</code>).</td>
-              </tr>
-              <tr class="row">
                 <td class="entry" colspan="2"><p class="p"><strong class="ph b">Offline Pre-Expansion Tasks</strong></p>
                   <span class="ph">* The system is unavailable to all user activity during this process.</span>
                 </td>
@@ -96,7 +89,7 @@ This checklist summarizes the tasks for a Greenplum Database system expansion.
                 <td class="entry">
                   <img class="image" id="topic4__image_q3q_t1m_2r" src="../graphics/green-checkbox.jpg" alt="Checkbox" width="29" height="28">
                 </td>
-                <td class="entry">Validate disk I/O, memory bandwidth and network performance of the combined existing and new
+                <td class="entry">Validate disk I/O, memory bandwidth and network performance of the **combined** existing and new
                   hardware or cloud resources (<code class="ph codeph">gpcheckperf</code>). </td>
               </tr>
               <tr class="row">
