@@ -137,9 +137,9 @@ export PATH=\$HOME/go/bin:\$PATH
 EOF
 source ~/.bash_profile
 
-# Step: Configure
+# Step: Add setsid to PATH
 cat >> ~/.bashrc << EOF
-export PATH="/usr/local/opt/util-linux/sbin:/usr/local/opt/util-linux/bin:$PATH"
+export PATH="/opt/homebrew/opt/util-linux/sbin:/opt/homebrew/opt/util-linux/bin:$PATH"
 EOF
 
 #Softlinks for openssl

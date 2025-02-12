@@ -88,7 +88,7 @@ export GOPATH=\$HOME/go
 export PATH=\$HOME/go/bin:\$PATH
 EOF
 
-# Step: Configure
+# Step: Add setsid to PATH
 cat >> ~/.bashrc << EOF
 export PATH="/usr/local/opt/util-linux/sbin:/usr/local/opt/util-linux/bin:$PATH"
 EOF
