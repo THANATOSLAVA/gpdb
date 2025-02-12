@@ -49,71 +49,156 @@ alter table checkfuncs_ao_test_empty2 drop column a;
 NOTICE:  dropping a column that is part of the distribution policy forces a NULL distribution policy
 alter table checkfuncs_aocs_test_empty2 drop column a;
 NOTICE:  dropping a column that is part of the distribution policy forces a NULL distribution policy
+-- AO/CO partitioned tables have empty aoseg info. They won't produce any rows in the aoseg UDFs.
+create table checkfuncs_ao_test_part(a int, b int, c text)  with (appendonly)
+partition by range (b) 
+subpartition by list(c) 
+subpartition template
+(
+	subpartition l1 values ('subpart')
+)
+(
+	partition p1 start(0) end(100),
+	partition p2 start(100) end(200)
+);
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'a' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+NOTICE:  CREATE TABLE will create partition "checkfuncs_ao_test_part_1_prt_p1" for table "checkfuncs_ao_test_part"
+NOTICE:  CREATE TABLE will create partition "checkfuncs_ao_test_part_1_prt_p1_2_prt_l1" for table "checkfuncs_ao_test_part_1_prt_p1"
+NOTICE:  CREATE TABLE will create partition "checkfuncs_ao_test_part_1_prt_p2" for table "checkfuncs_ao_test_part"
+NOTICE:  CREATE TABLE will create partition "checkfuncs_ao_test_part_1_prt_p2_2_prt_l1" for table "checkfuncs_ao_test_part_1_prt_p2"
+insert into checkfuncs_ao_test_part select i,i,'subpart' from generate_series(1,199)i;
+create table checkfuncs_co_test_part(a int, b int, c text) with (appendonly, orientation=column)
+partition by range (b) 
+subpartition by list(c) 
+subpartition template
+(
+	subpartition l1 values ('subpart')
+)
+(
+	partition p1 start(0) end(100),
+	partition p2 start(100) end(200)
+);
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'a' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+NOTICE:  CREATE TABLE will create partition "checkfuncs_co_test_part_1_prt_p1" for table "checkfuncs_co_test_part"
+NOTICE:  CREATE TABLE will create partition "checkfuncs_co_test_part_1_prt_p1_2_prt_l1" for table "checkfuncs_co_test_part_1_prt_p1"
+NOTICE:  CREATE TABLE will create partition "checkfuncs_co_test_part_1_prt_p2" for table "checkfuncs_co_test_part"
+NOTICE:  CREATE TABLE will create partition "checkfuncs_co_test_part_1_prt_p2_2_prt_l1" for table "checkfuncs_co_test_part_1_prt_p2"
+insert into checkfuncs_co_test_part select i,i,'subpart' from generate_series(1,199)i;
 -- Functions to collect all ao or co tables' segfile info in one dispatch.
 select aorel::regclass, segment_id, segno, eof, tupcount, varblockcount, eof_uncompressed, modcount, formatversion, state
 from (select (__gp_aoseg_all()).* from gp_dist_random('gp_id'))q order by 1,2,3;
-           aorel           | segment_id | segno | eof | tupcount | varblockcount | eof_uncompressed | modcount | formatversion | state 
----------------------------+------------+-------+-----+----------+---------------+------------------+----------+---------------+-------
- checkfuncs_ao_test        |          0 |     0 | 240 |       45 |             1 |              848 |        1 |             3 |     1
- checkfuncs_ao_test        |          1 |     0 | 224 |       39 |             1 |              736 |        1 |             3 |     1
- checkfuncs_ao_test        |          2 |     0 | 192 |       31 |             1 |              592 |        1 |             3 |     1
- checkfuncs_ao_test_empty2 |          0 |     1 |  88 |        5 |             1 |               88 |        1 |             3 |     1
- checkfuncs_ao_test_empty2 |          1 |     1 |  32 |        1 |             1 |               32 |        1 |             3 |     1
- checkfuncs_ao_test_empty2 |          2 |     1 |  72 |        4 |             1 |               72 |        1 |             3 |     1
-(6 rows)
+                   aorel                   | segment_id | segno | eof  | tupcount | varblockcount | eof_uncompressed | modcount | formatversion | state 
+-------------------------------------------+------------+-------+------+----------+---------------+------------------+----------+---------------+-------
+ checkfuncs_ao_test                        |          0 |     0 |  240 |       45 |             1 |              848 |        1 |             3 |     1
+ checkfuncs_ao_test                        |          1 |     0 |  224 |       39 |             1 |              736 |        1 |             3 |     1
+ checkfuncs_ao_test                        |          2 |     0 |  192 |       31 |             1 |              592 |        1 |             3 |     1
+ checkfuncs_ao_test_empty2                 |          0 |     1 |   88 |        5 |             1 |               88 |        1 |             3 |     1
+ checkfuncs_ao_test_empty2                 |          1 |     1 |   32 |        1 |             1 |               32 |        1 |             3 |     1
+ checkfuncs_ao_test_empty2                 |          2 |     1 |   72 |        4 |             1 |               72 |        1 |             3 |     1
+ checkfuncs_ao_test_part_1_prt_p1_2_prt_l1 |          0 |     1 | 1024 |       38 |             1 |             1024 |        1 |             3 |     1
+ checkfuncs_ao_test_part_1_prt_p1_2_prt_l1 |          1 |     1 | 1000 |       37 |             1 |             1000 |        1 |             3 |     1
+ checkfuncs_ao_test_part_1_prt_p1_2_prt_l1 |          2 |     1 |  656 |       24 |             1 |              656 |        1 |             3 |     1
+ checkfuncs_ao_test_part_1_prt_p2_2_prt_l1 |          0 |     1 |  864 |       32 |             1 |              864 |        1 |             3 |     1
+ checkfuncs_ao_test_part_1_prt_p2_2_prt_l1 |          1 |     1 |  792 |       29 |             1 |              792 |        1 |             3 |     1
+ checkfuncs_ao_test_part_1_prt_p2_2_prt_l1 |          2 |     1 | 1048 |       39 |             1 |             1048 |        1 |             3 |     1
+(12 rows)
 
 select aocsrel::regclass, segment_id, segno, column_num, physical_segno, tupcount, eof, eof_uncompressed, modcount, formatversion, state
 from (select (__gp_aocsseg_all()).* from gp_dist_random('gp_id'))q order by 1,2,3,4;
-           aocsrel           | segment_id | segno | column_num | physical_segno | tupcount | eof | eof_uncompressed | modcount | formatversion | state 
------------------------------+------------+-------+------------+----------------+----------+-----+------------------+----------+---------------+-------
- checkfuncs_aocs_test        |          0 |     1 |          0 |              1 |       43 | 176 |              256 |        5 |             3 |     1
- checkfuncs_aocs_test        |          0 |     1 |          1 |            129 |       43 | 256 |              256 |        5 |             3 |     1
- checkfuncs_aocs_test        |          0 |     1 |          2 |            257 |       43 |  96 |               96 |        5 |             3 |     1
- checkfuncs_aocs_test        |          0 |     2 |          0 |              2 |        2 |  48 |               48 |        3 |             3 |     1
- checkfuncs_aocs_test        |          0 |     2 |          1 |            130 |        2 |  48 |               48 |        3 |             3 |     1
- checkfuncs_aocs_test        |          0 |     2 |          2 |            258 |        2 |  48 |               48 |        3 |             3 |     1
- checkfuncs_aocs_test        |          1 |     1 |          0 |              1 |       39 | 216 |              288 |        5 |             3 |     1
- checkfuncs_aocs_test        |          1 |     1 |          1 |            129 |       39 | 288 |              288 |        5 |             3 |     1
- checkfuncs_aocs_test        |          1 |     1 |          2 |            257 |       39 | 144 |              144 |        5 |             3 |     1
- checkfuncs_aocs_test        |          1 |     2 |          0 |              2 |        0 |   0 |                0 |        3 |             3 |     1
- checkfuncs_aocs_test        |          1 |     2 |          1 |            130 |        0 |   0 |                0 |        3 |             3 |     1
- checkfuncs_aocs_test        |          1 |     2 |          2 |            258 |        0 |   0 |                0 |        3 |             3 |     1
- checkfuncs_aocs_test        |          2 |     1 |          0 |              1 |       29 | 152 |              200 |        5 |             3 |     1
- checkfuncs_aocs_test        |          2 |     1 |          1 |            129 |       29 | 200 |              200 |        5 |             3 |     1
- checkfuncs_aocs_test        |          2 |     1 |          2 |            257 |       29 |  96 |               96 |        5 |             3 |     1
- checkfuncs_aocs_test        |          2 |     2 |          0 |              2 |        2 |  48 |               48 |        3 |             3 |     1
- checkfuncs_aocs_test        |          2 |     2 |          1 |            130 |        2 |  48 |               48 |        3 |             3 |     1
- checkfuncs_aocs_test        |          2 |     2 |          2 |            258 |        2 |  48 |               48 |        3 |             3 |     1
- checkfuncs_aocs_test_empty2 |          0 |     1 |          0 |              1 |        5 |  64 |               64 |        1 |             3 |     1
- checkfuncs_aocs_test_empty2 |          1 |     1 |          0 |              1 |        1 |  48 |               48 |        1 |             3 |     1
- checkfuncs_aocs_test_empty2 |          2 |     1 |          0 |              1 |        4 |  56 |               56 |        1 |             3 |     1
-(21 rows)
+                  aocsrel                  | segment_id | segno | column_num | physical_segno | tupcount | eof | eof_uncompressed | modcount | formatversion | state 
+-------------------------------------------+------------+-------+------------+----------------+----------+-----+------------------+----------+---------------+-------
+ checkfuncs_aocs_test                      |          0 |     1 |          0 |              1 |       43 | 176 |              256 |        5 |             3 |     1
+ checkfuncs_aocs_test                      |          0 |     1 |          1 |            129 |       43 | 256 |              256 |        5 |             3 |     1
+ checkfuncs_aocs_test                      |          0 |     1 |          2 |            257 |       43 |  96 |               96 |        5 |             3 |     1
+ checkfuncs_aocs_test                      |          0 |     2 |          0 |              2 |        2 |  48 |               48 |        3 |             3 |     1
+ checkfuncs_aocs_test                      |          0 |     2 |          1 |            130 |        2 |  48 |               48 |        3 |             3 |     1
+ checkfuncs_aocs_test                      |          0 |     2 |          2 |            258 |        2 |  48 |               48 |        3 |             3 |     1
+ checkfuncs_aocs_test                      |          1 |     1 |          0 |              1 |       39 | 216 |              288 |        5 |             3 |     1
+ checkfuncs_aocs_test                      |          1 |     1 |          1 |            129 |       39 | 288 |              288 |        5 |             3 |     1
+ checkfuncs_aocs_test                      |          1 |     1 |          2 |            257 |       39 | 144 |              144 |        5 |             3 |     1
+ checkfuncs_aocs_test                      |          1 |     2 |          0 |              2 |        0 |   0 |                0 |        3 |             3 |     1
+ checkfuncs_aocs_test                      |          1 |     2 |          1 |            130 |        0 |   0 |                0 |        3 |             3 |     1
+ checkfuncs_aocs_test                      |          1 |     2 |          2 |            258 |        0 |   0 |                0 |        3 |             3 |     1
+ checkfuncs_aocs_test                      |          2 |     1 |          0 |              1 |       29 | 152 |              200 |        5 |             3 |     1
+ checkfuncs_aocs_test                      |          2 |     1 |          1 |            129 |       29 | 200 |              200 |        5 |             3 |     1
+ checkfuncs_aocs_test                      |          2 |     1 |          2 |            257 |       29 |  96 |               96 |        5 |             3 |     1
+ checkfuncs_aocs_test                      |          2 |     2 |          0 |              2 |        2 |  48 |               48 |        3 |             3 |     1
+ checkfuncs_aocs_test                      |          2 |     2 |          1 |            130 |        2 |  48 |               48 |        3 |             3 |     1
+ checkfuncs_aocs_test                      |          2 |     2 |          2 |            258 |        2 |  48 |               48 |        3 |             3 |     1
+ checkfuncs_aocs_test_empty2               |          0 |     1 |          0 |              1 |        5 |  64 |               64 |        1 |             3 |     1
+ checkfuncs_aocs_test_empty2               |          1 |     1 |          0 |              1 |        1 |  48 |               48 |        1 |             3 |     1
+ checkfuncs_aocs_test_empty2               |          2 |     1 |          0 |              1 |        4 |  56 |               56 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          0 |     1 |          0 |              1 |       38 | 192 |              192 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          0 |     1 |          1 |            129 |       38 | 192 |              192 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          0 |     1 |          2 |            257 |       38 | 344 |              344 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          1 |     1 |          0 |              1 |       37 | 192 |              192 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          1 |     1 |          1 |            129 |       37 | 192 |              192 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          1 |     1 |          2 |            257 |       37 | 336 |              336 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          2 |     1 |          0 |              1 |       24 | 136 |              136 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          2 |     1 |          1 |            129 |       24 | 136 |              136 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          2 |     1 |          2 |            257 |       24 | 232 |              232 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          0 |     1 |          0 |              1 |       32 | 168 |              168 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          0 |     1 |          1 |            129 |       32 | 168 |              168 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          0 |     1 |          2 |            257 |       32 | 296 |              296 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          1 |     1 |          0 |              1 |       29 | 160 |              160 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          1 |     1 |          1 |            129 |       29 | 160 |              160 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          1 |     1 |          2 |            257 |       29 | 272 |              272 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          2 |     1 |          0 |              1 |       39 | 200 |              200 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          2 |     1 |          1 |            129 |       39 | 200 |              200 |        1 |             3 |     1
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          2 |     1 |          2 |            257 |       39 | 352 |              352 |        1 |             3 |     1
+(39 rows)
 
 -- function to collect _both_ ao and co tables' segfile info in one dispatch,
 -- only showing the summary of all segs per-table (if AO) or per-table-per-column (if CO).
 select rel::regclass, segment_id, column_num, tupcount, varblockcount, eof, eof_uncompressed, modcount, formatversion
 from __gp_seg_all_summary() order by 1,2,3;
-             rel             | segment_id | column_num | tupcount | varblockcount | eof | eof_uncompressed | modcount | formatversion 
------------------------------+------------+------------+----------+---------------+-----+------------------+----------+---------------
- checkfuncs_ao_test          |          0 |          0 |       45 |             1 | 240 |              848 |        1 |             3
- checkfuncs_ao_test          |          1 |          0 |       39 |             1 | 224 |              736 |        1 |             3
- checkfuncs_ao_test          |          2 |          0 |       31 |             1 | 192 |              592 |        1 |             3
- checkfuncs_aocs_test        |          0 |          0 |       45 |            -1 | 224 |              304 |        8 |             3
- checkfuncs_aocs_test        |          0 |          1 |       45 |            -1 | 304 |              304 |        8 |             3
- checkfuncs_aocs_test        |          0 |          2 |       45 |            -1 | 144 |              144 |        8 |             3
- checkfuncs_aocs_test        |          1 |          0 |       39 |            -1 | 216 |              288 |        8 |             3
- checkfuncs_aocs_test        |          1 |          1 |       39 |            -1 | 288 |              288 |        8 |             3
- checkfuncs_aocs_test        |          1 |          2 |       39 |            -1 | 144 |              144 |        8 |             3
- checkfuncs_aocs_test        |          2 |          0 |       31 |            -1 | 200 |              248 |        8 |             3
- checkfuncs_aocs_test        |          2 |          1 |       31 |            -1 | 248 |              248 |        8 |             3
- checkfuncs_aocs_test        |          2 |          2 |       31 |            -1 | 144 |              144 |        8 |             3
- checkfuncs_ao_test_empty2   |          0 |          0 |        5 |             1 |  88 |               88 |        1 |             3
- checkfuncs_ao_test_empty2   |          1 |          0 |        1 |             1 |  32 |               32 |        1 |             3
- checkfuncs_ao_test_empty2   |          2 |          0 |        4 |             1 |  72 |               72 |        1 |             3
- checkfuncs_aocs_test_empty2 |          0 |          0 |        5 |            -1 |  64 |               64 |        1 |             3
- checkfuncs_aocs_test_empty2 |          1 |          0 |        1 |            -1 |  48 |               48 |        1 |             3
- checkfuncs_aocs_test_empty2 |          2 |          0 |        4 |            -1 |  56 |               56 |        1 |             3
-(18 rows)
+                    rel                    | segment_id | column_num | tupcount | varblockcount | eof  | eof_uncompressed | modcount | formatversion 
+-------------------------------------------+------------+------------+----------+---------------+------+------------------+----------+---------------
+ checkfuncs_ao_test                        |          0 |          0 |       45 |             1 |  240 |              848 |        1 |             3
+ checkfuncs_ao_test                        |          1 |          0 |       39 |             1 |  224 |              736 |        1 |             3
+ checkfuncs_ao_test                        |          2 |          0 |       31 |             1 |  192 |              592 |        1 |             3
+ checkfuncs_aocs_test                      |          0 |          0 |       45 |            -1 |  224 |              304 |        8 |             3
+ checkfuncs_aocs_test                      |          0 |          1 |       45 |            -1 |  304 |              304 |        8 |             3
+ checkfuncs_aocs_test                      |          0 |          2 |       45 |            -1 |  144 |              144 |        8 |             3
+ checkfuncs_aocs_test                      |          1 |          0 |       39 |            -1 |  216 |              288 |        8 |             3
+ checkfuncs_aocs_test                      |          1 |          1 |       39 |            -1 |  288 |              288 |        8 |             3
+ checkfuncs_aocs_test                      |          1 |          2 |       39 |            -1 |  144 |              144 |        8 |             3
+ checkfuncs_aocs_test                      |          2 |          0 |       31 |            -1 |  200 |              248 |        8 |             3
+ checkfuncs_aocs_test                      |          2 |          1 |       31 |            -1 |  248 |              248 |        8 |             3
+ checkfuncs_aocs_test                      |          2 |          2 |       31 |            -1 |  144 |              144 |        8 |             3
+ checkfuncs_ao_test_empty2                 |          0 |          0 |        5 |             1 |   88 |               88 |        1 |             3
+ checkfuncs_ao_test_empty2                 |          1 |          0 |        1 |             1 |   32 |               32 |        1 |             3
+ checkfuncs_ao_test_empty2                 |          2 |          0 |        4 |             1 |   72 |               72 |        1 |             3
+ checkfuncs_aocs_test_empty2               |          0 |          0 |        5 |            -1 |   64 |               64 |        1 |             3
+ checkfuncs_aocs_test_empty2               |          1 |          0 |        1 |            -1 |   48 |               48 |        1 |             3
+ checkfuncs_aocs_test_empty2               |          2 |          0 |        4 |            -1 |   56 |               56 |        1 |             3
+ checkfuncs_ao_test_part_1_prt_p1_2_prt_l1 |          0 |          0 |       38 |             1 | 1024 |             1024 |        1 |             3
+ checkfuncs_ao_test_part_1_prt_p1_2_prt_l1 |          1 |          0 |       37 |             1 | 1000 |             1000 |        1 |             3
+ checkfuncs_ao_test_part_1_prt_p1_2_prt_l1 |          2 |          0 |       24 |             1 |  656 |              656 |        1 |             3
+ checkfuncs_ao_test_part_1_prt_p2_2_prt_l1 |          0 |          0 |       32 |             1 |  864 |              864 |        1 |             3
+ checkfuncs_ao_test_part_1_prt_p2_2_prt_l1 |          1 |          0 |       29 |             1 |  792 |              792 |        1 |             3
+ checkfuncs_ao_test_part_1_prt_p2_2_prt_l1 |          2 |          0 |       39 |             1 | 1048 |             1048 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          0 |          0 |       38 |            -1 |  192 |              192 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          0 |          1 |       38 |            -1 |  192 |              192 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          0 |          2 |       38 |            -1 |  344 |              344 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          1 |          0 |       37 |            -1 |  192 |              192 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          1 |          1 |       37 |            -1 |  192 |              192 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          1 |          2 |       37 |            -1 |  336 |              336 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          2 |          0 |       24 |            -1 |  136 |              136 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          2 |          1 |       24 |            -1 |  136 |              136 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p1_2_prt_l1 |          2 |          2 |       24 |            -1 |  232 |              232 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          0 |          0 |       32 |            -1 |  168 |              168 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          0 |          1 |       32 |            -1 |  168 |              168 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          0 |          2 |       32 |            -1 |  296 |              296 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          1 |          0 |       29 |            -1 |  160 |              160 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          1 |          1 |       29 |            -1 |  160 |              160 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          1 |          2 |       29 |            -1 |  272 |              272 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          2 |          0 |       39 |            -1 |  200 |              200 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          2 |          1 |       39 |            -1 |  200 |              200 |        1 |             3
+ checkfuncs_co_test_part_1_prt_p2_2_prt_l1 |          2 |          2 |       39 |            -1 |  352 |              352 |        1 |             3
+(42 rows)
 
 -- Zero-column CO tables might have problem with pg_dumpall in later tests.
 -- We've decided to ignore that problem in 6X (in 7X it's fixed in https://github.com/greenplum-db/gpdb/pull/17157).

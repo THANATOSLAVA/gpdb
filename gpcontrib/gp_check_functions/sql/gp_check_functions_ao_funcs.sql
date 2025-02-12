@@ -38,6 +38,33 @@ insert into checkfuncs_aocs_test_empty2 select * from generate_series(1,10);
 alter table checkfuncs_ao_test_empty2 drop column a;
 alter table checkfuncs_aocs_test_empty2 drop column a;
 
+-- AO/CO partitioned tables have empty aoseg info. They won't produce any rows in the aoseg UDFs.
+create table checkfuncs_ao_test_part(a int, b int, c text)  with (appendonly)
+partition by range (b) 
+subpartition by list(c) 
+subpartition template
+(
+	subpartition l1 values ('subpart')
+)
+(
+	partition p1 start(0) end(100),
+	partition p2 start(100) end(200)
+);
+insert into checkfuncs_ao_test_part select i,i,'subpart' from generate_series(1,199)i;
+
+create table checkfuncs_co_test_part(a int, b int, c text) with (appendonly, orientation=column)
+partition by range (b) 
+subpartition by list(c) 
+subpartition template
+(
+	subpartition l1 values ('subpart')
+)
+(
+	partition p1 start(0) end(100),
+	partition p2 start(100) end(200)
+);
+insert into checkfuncs_co_test_part select i,i,'subpart' from generate_series(1,199)i;
+
 -- Functions to collect all ao or co tables' segfile info in one dispatch.
 select aorel::regclass, segment_id, segno, eof, tupcount, varblockcount, eof_uncompressed, modcount, formatversion, state
 from (select (__gp_aoseg_all()).* from gp_dist_random('gp_id'))q order by 1,2,3;
