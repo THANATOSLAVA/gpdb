@@ -1,6 +1,6 @@
 MODULES = gp_count_cores
 EXTENSION = gp_count_cores
-DATA = gp_count_cores--1.0.0.sql
+DATA = gp_count_cores--1.0.0--1.1.0.sql gp_count_cores--1.1.0.sql
 
 REGRESS = gp_count_cores
 PG_CPPFLAGS = -I$(libpq_srcdir)

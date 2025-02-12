@@ -31,10 +31,10 @@ language plpythonu;
 select py_get_num_logical_cores(true) = gp_get_num_logical_cores();
 
 explain (costs off, verbose)
-select * from gp_num_physical_cores;
+select * from gp_num_cores;
 
 explain (costs off, verbose)
-select * from gp_num_physical_cores_segments;
+select * from gp_num_cores_segments;
 
 -- psutil version view
 create view py_num_physical_cores_per_host as
@@ -57,12 +57,12 @@ from
 where gsc.dbid = s.dbid;
 
 select * from py_num_physical_cores_per_host except
-select * from gp_num_physical_cores_per_host;
+select * from gp_num_cores_per_server;
 
-select * from gp_num_physical_cores_per_host except
+select * from gp_num_cores_per_server except
 select * from py_num_physical_cores_per_host;
 
-select count(1) > 0 from gp_num_physical_cores_per_host;
+select count(1) > 0 from gp_num_cores_per_server;
 
 drop extension gp_count_cores;
 reset optimizer;
