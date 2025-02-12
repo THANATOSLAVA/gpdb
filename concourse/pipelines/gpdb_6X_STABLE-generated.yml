@@ -240,7 +240,7 @@ groups:
   - resource_group_rocky8
   - gate_cli_ccp_end
   - gate_cli_start
-  - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_rocky8
+  - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_rocky8
   - gpexpand_demo_rocky8
   - check_rocky8
   - gate_cli_end
@@ -325,7 +325,7 @@ groups:
   jobs:
   - gate_cli_start
   - gpexpand_demo_rocky8
-  - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_rocky8
+  - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_rocky8
   - check_rocky8
   - gate_cli_end
 
@@ -2632,7 +2632,7 @@ jobs:
         passed:
         - gate_compile_end
 
-- name: gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_rocky8
+- name: gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_rocky8
   build_logs_to_retain: 50
   plan:
   - in_parallel:
@@ -2701,6 +2701,13 @@ jobs:
           params:
             BEHAVE_FLAGS: --tags=gpssh --tags=~concourse_cluster,demo_cluster
             
+      - do:
+        - task: gplogfilter_demo_cluster_tests
+          file: gpdb_src/concourse/tasks/behave_gpdb.yml
+          image: gpdb6-rocky8-test
+          params:
+            BEHAVE_FLAGS: --tags=gplogfilter --tags=~concourse_cluster,demo_cluster
+            
 
 - name: gpexpand_demo_rocky8
   build_logs_to_retain: 50
@@ -2758,7 +2765,7 @@ jobs:
               skip_download: 'true'
               submodules: none
             passed:
-              - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_rocky8
+              - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_rocky8
               - check_rocky8
               - gpexpand_demo_rocky8
             trigger: true
@@ -2767,7 +2774,7 @@ jobs:
             params:
               skip_download: 'true'
             passed:
-              - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_rocky8
+              - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_rocky8
               - gpexpand_demo_rocky8
               - check_rocky8
  # end cli test_sections

@@ -59,6 +59,8 @@
                         'use_concourse_cluster': false },
                       { 'name': 'gpssh',
                         'use_concourse_cluster': false },
+                      { 'name': 'gplogfilter',
+                        'use_concourse_cluster': false},
                     ] %}
 
 
@@ -300,7 +302,7 @@ groups:
 {% endif %}
 {% if "cli" in test_sections %}
   - gate_cli_start
-  - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_[[ os_type ]]
+  - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_[[ os_type ]]
   - gpexpand_demo_[[ os_type ]]
   - check_[[ os_type ]]
   - gate_cli_end
@@ -414,7 +416,7 @@ groups:
   jobs:
   - gate_cli_start
   - gpexpand_demo_[[ os_type ]]
-  - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_[[ os_type ]]
+  - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_[[ os_type ]]
   - check_[[ os_type ]]
   - gate_cli_end
 {% endif %}
@@ -2833,7 +2835,7 @@ jobs:
         passed:
         - gate_compile_end
 
-- name: gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_[[ os_type ]]
+- name: gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_[[ os_type ]]
 {% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
   build_logs_to_retain: 50
 {% endif %}
@@ -2931,7 +2933,7 @@ jobs:
               skip_download: 'true'
               submodules: none
             passed:
-              - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_[[ os_type ]]
+              - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_[[ os_type ]]
               - check_[[ os_type ]]
               - gpexpand_demo_[[ os_type ]]
             trigger: true
@@ -2940,7 +2942,7 @@ jobs:
             params:
               skip_download: 'true'
             passed:
-              - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_[[ os_type ]]
+              - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_[[ os_type ]]
               - gpexpand_demo_[[ os_type ]]
               - check_[[ os_type ]]
 {% endif %} # end cli test_sections

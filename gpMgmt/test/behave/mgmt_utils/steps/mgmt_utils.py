@@ -862,6 +862,7 @@ def impl(context, HOST, port, dir, ctxt):
     gpfdist.cleanupGpfdist()
 
 @then('{command} should print "{err_msg}" error message')
+@then('{command} should print "{err_msg}" on stderr as message')
 def impl(context, command, err_msg):
     check_err_msg(context, err_msg)
 
