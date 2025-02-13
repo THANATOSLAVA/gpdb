@@ -158,7 +158,7 @@ select gp_wait_until_triggered_fault('restartpoint_guts', 3, dbid) from gp_segme
 (1 row)
 
 -- Expect the segment files that were updated by vacuum to be fsync'ed.
-select gp_wait_until_triggered_fault('ao_fsync_counter', 12, dbid) from gp_segment_configuration where content=0 and role='m';
+select gp_wait_until_triggered_fault('ao_fsync_counter', 14, dbid) from gp_segment_configuration where content=0 and role='m';
  gp_wait_until_triggered_fault 
 -------------------------------
  Success:                      
@@ -200,7 +200,7 @@ select gp_wait_until_triggered_fault('restartpoint_guts', 4, dbid) from gp_segme
 
 -- Expect that fsync is only performed for fsync_ao table (1 file) but
 -- not for fsync_co table because it was dropped after being updated.
-select gp_wait_until_triggered_fault('ao_fsync_counter', 13, dbid) from gp_segment_configuration where content=0 and role='m';
+select gp_wait_until_triggered_fault('ao_fsync_counter', 15, dbid) from gp_segment_configuration where content=0 and role='m';
  gp_wait_until_triggered_fault 
 -------------------------------
  Success:                      
