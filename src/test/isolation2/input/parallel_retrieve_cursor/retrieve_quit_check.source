@@ -36,7 +36,7 @@ insert into t1 select generate_series(1,100);
 -- so here the sleep time should be greater than WAIT_NORMAL_TIMEOUT.
 1: SELECT pg_sleep(0.4);
 -- make sure no error for c2
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', 0);
+1: SELECT 'no_error' FROM gp_wait_parallel_retrieve_cursor('c2', 0);
 -- When the retrieve session was terminated, the endpoint has not been fully retrieved
 -- by this retrieve process should be cancelled.
 -- The endpoint on seg0 for c1 should firstly become to RELEASED (the retrieve process set it),

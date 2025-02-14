@@ -18,11 +18,6 @@ DECLARE
  endpoint_id1 | token_id | host_id | port_id | READY
  endpoint_id1 | token_id | host_id | port_id | READY
 (3 rows)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c1', 0);
- finished 
-----------
- f        
-(1 row)
 
 *U: @pre_run 'set_endpoint_variable @ENDPOINT1': SELECT state FROM gp_get_segment_endpoints() WHERE endpointname='@ENDPOINT1';
  state 
@@ -227,11 +222,6 @@ DECLARE
  22 
  24 
 (10 rows)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', 0);
- finished 
-----------
- f        
-(1 row)
 
 -- check initial state after "CHECK PARALLEL RETRIEVE CURSOR"
 2: SELECT state FROM gp_get_endpoints() WHERE cursorname='c2';
@@ -479,11 +469,6 @@ DECLARE
  endpoint_id3 | token_id | host_id | port_id | READY
  endpoint_id3 | token_id | host_id | port_id | READY
 (3 rows)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c3', 0);
- finished 
-----------
- f        
-(1 row)
 0R: @pre_run 'set_endpoint_variable @ENDPOINT3': RETRIEVE 10 FROM ENDPOINT "@ENDPOINT3";
  a  
 ----
@@ -630,11 +615,6 @@ DECLARE
  endpoint_id4 | token_id | host_id | port_id | READY
  endpoint_id4 | token_id | host_id | port_id | READY
 (3 rows)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c4', 0);
- finished 
-----------
- f        
-(1 row)
 -- some endpoint retrieve partial results, some endpoint finished retrieving, some endpoint not start retrieving
 0R: @pre_run 'set_endpoint_variable @ENDPOINT4': RETRIEVE 10 FROM ENDPOINT "@ENDPOINT4";
  a  
@@ -780,11 +760,6 @@ DECLARE
  endpoint_id5 | token_id | host_id | port_id | READY
  endpoint_id5 | token_id | host_id | port_id | READY
 (3 rows)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c5', 0);
- finished 
-----------
- f        
-(1 row)
 -- some endpoint retrieve partial results, some endpoint finished retrieving, some endpoint not start retrieving
 0R: @pre_run 'set_endpoint_variable @ENDPOINT5': RETRIEVE 10 FROM ENDPOINT "@ENDPOINT5";
  a  

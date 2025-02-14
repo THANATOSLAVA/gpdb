@@ -147,10 +147,10 @@ ERROR:  another session (pid: 49941) used the endpoint and completed retrieving
           
 (1 row)
 -- make sure no error for c2
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', 0);
- finished 
+1: SELECT 'no_error' FROM gp_wait_parallel_retrieve_cursor('c2', 0);
+ ?column? 
 ----------
- f        
+ no_error 
 (1 row)
 -- When the retrieve session was terminated, the endpoint has not been fully retrieved
 -- by this retrieve process should be cancelled.

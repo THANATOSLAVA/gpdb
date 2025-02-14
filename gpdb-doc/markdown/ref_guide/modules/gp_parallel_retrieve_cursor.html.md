@@ -185,6 +185,8 @@ You must identify the name of the cursor when you invoke this function. The time
 -   A timeout has occurred.
 -   An error has occurred.
 
+>**Note**: If this function returns true, then all the endpoints have been successfully retrieved. **However, if it returns false, then it is inconclusive whether the function was unable to determine completion (due to a timeout) or whether retrieval actually remains incomplete.**
+
 ### <a id="error_handling"></a>Handling Data Retrieval Errors 
 
 An error can occur in a retrieve sesson when:

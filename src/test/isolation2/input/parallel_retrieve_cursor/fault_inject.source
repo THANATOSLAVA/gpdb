@@ -167,7 +167,7 @@ SELECT gp_inject_fault('fetch_tuples_from_endpoint', 'suspend', '', '', '', 5, 5
 2U: SELECT state FROM gp_get_segment_endpoints() WHERE cursorname='c1';
 2R&: @pre_run 'set_endpoint_variable @ENDPOINT7': RETRIEVE ALL FROM ENDPOINT "@ENDPOINT7";
 
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c1', 0);
+1: SELECT 'no_error' FROM gp_wait_parallel_retrieve_cursor('c1', 0);
 1: CLOSE c1;
 
 SELECT gp_inject_fault('fetch_tuples_from_endpoint', 'resume', 2);
@@ -178,6 +178,7 @@ SELECT gp_inject_fault('fetch_tuples_from_endpoint', 'resume', 4);
 1R<:
 2R<:
 
+-- should ERROR out
 1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c1', 0);
 1: END;
 1: SELECT gp_inject_fault('fetch_tuples_from_endpoint', 'reset', 2);

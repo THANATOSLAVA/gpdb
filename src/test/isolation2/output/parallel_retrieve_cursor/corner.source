@@ -159,6 +159,7 @@ ROLLBACK
 BEGIN
 1: DECLARE c1 PARALLEL RETRIEVE CURSOR FOR SELECT * FROM t1;
 DECLARE
+-- should ERROR out
 1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', 0);
 ERROR:  cursor "c2" does not exist
 1: ROLLBACK;
@@ -199,12 +200,6 @@ DECLARE
  endpoint_id2 | token_id | host_id | port_id | READY
  endpoint_id2 | token_id | host_id | port_id | READY
 (3 rows)
--- test check and wait in normal way
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', 0);
- finished 
-----------
- f        
-(1 row)
 1&: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', -1);  <waiting ...>
 
 *U: @pre_run 'set_endpoint_variable @ENDPOINT2': SELECT state FROM gp_get_segment_endpoints() WHERE endpointname='@ENDPOINT2';
@@ -342,11 +337,6 @@ DECLARE
 (25 rows)
 
 1<:  <... completed>
- finished 
-----------
- t        
-(1 row)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', 0);
  finished 
 ----------
  t        
@@ -600,12 +590,6 @@ DECLARE
 
 #2retrieve> FATAL:  retrieve auth token is invalid
 
--- test check and wait after finished retrieving
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', 0);
- finished 
-----------
- t        
-(1 row)
 1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', -1);
  finished 
 ----------
@@ -632,11 +616,6 @@ BEGIN
 DECLARE
 1: @post_run 'parse_endpoint_info 2 1 2 3 4': SELECT endpointname,auth_token,hostname,port,state FROM gp_get_endpoints() WHERE cursorname='c2';
  endpoint_id2 | token_id | host_id | port_id | READY
-(1 row)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', 0);
- finished 
-----------
- f        
 (1 row)
 1&: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', -1);  <waiting ...>
 
@@ -673,11 +652,6 @@ DECLARE
 ----------
  t        
 (1 row)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', 0);
- finished 
-----------
- t        
-(1 row)
 -- check no endpoint info
 1: SELECT state FROM gp_get_endpoints() WHERE cursorname='c2';
  state    
@@ -702,11 +676,6 @@ DECLARE
  endpoint_id2 | token_id | host_id | port_id | READY
  endpoint_id2 | token_id | host_id | port_id | READY
 (3 rows)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', 0);
- finished 
-----------
- f        
-(1 row)
 1&: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', -1);  <waiting ...>
 
 *U: @pre_run 'set_endpoint_variable @ENDPOINT2': SELECT state FROM gp_get_segment_endpoints() WHERE endpointname='@ENDPOINT2';
@@ -748,11 +717,6 @@ DECLARE
 ----------
  t        
 (1 row)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', 0);
- finished 
-----------
- t        
-(1 row)
 -- check no endpoint info
 1: SELECT state FROM gp_get_endpoints() WHERE cursorname='c2';
  state    
@@ -779,11 +743,6 @@ DECLARE
  endpoint_id2 | token_id | host_id | port_id | READY
  endpoint_id2 | token_id | host_id | port_id | READY
 (3 rows)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', 0);
- finished 
-----------
- f        
-(1 row)
 1&: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', -1);  <waiting ...>
 
 *U: @pre_run 'set_endpoint_variable @ENDPOINT2': SELECT state FROM gp_get_segment_endpoints() WHERE endpointname='@ENDPOINT2';
@@ -835,11 +794,6 @@ DECLARE
 ----------
  t        
 (1 row)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', 0);
- finished 
-----------
- t        
-(1 row)
 -- check no endpoint info
 1: SELECT state FROM gp_get_endpoints() WHERE cursorname='c2';
  state    
@@ -866,11 +820,6 @@ DECLARE
  endpoint_id2 | token_id | host_id | port_id | READY
  endpoint_id2 | token_id | host_id | port_id | READY
 (3 rows)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', 0);
- finished 
-----------
- f        
-(1 row)
 1&: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', -1);  <waiting ...>
 
 *U: @pre_run 'set_endpoint_variable @ENDPOINT2': SELECT state FROM gp_get_segment_endpoints() WHERE endpointname='@ENDPOINT2';
@@ -912,11 +861,6 @@ DECLARE
 ----------
  t        
 (1 row)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c2', 0);
- finished 
-----------
- t        
-(1 row)
 -- check no endpoint info
 1: SELECT state FROM gp_get_endpoints() WHERE cursorname='c2';
  state    
@@ -941,11 +885,6 @@ DECLARE
 1: @post_run 'parse_endpoint_info 2 1 2 3 4': SELECT endpointname,auth_token,hostname,port,state FROM gp_get_endpoints() WHERE cursorname='c1';
  endpoint_id2 | token_id | host_id | port_id | READY
 (1 row)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c1', 0);
- finished 
-----------
- f        
-(1 row)
 1&: SELECT * FROM gp_wait_parallel_retrieve_cursor('c1', -1);  <waiting ...>
 
 1U: @pre_run 'set_endpoint_variable @ENDPOINT2': SELECT state FROM gp_get_segment_endpoints() WHERE endpointname='@ENDPOINT2';
@@ -960,11 +899,6 @@ DECLARE
 (1 row)
 
 1<:  <... completed>
- finished 
-----------
- t        
-(1 row)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c1', 0);
  finished 
 ----------
  t        
@@ -988,11 +922,6 @@ DECLARE
 1: @post_run 'parse_endpoint_info 2 1 2 3 4': SELECT endpointname,auth_token,hostname,port,state FROM gp_get_endpoints() WHERE cursorname='c1';
  endpoint_id2 | token_id | host_id | port_id | READY
 (1 row)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c1', 0);
- finished 
-----------
- f        
-(1 row)
 1&: SELECT * FROM gp_wait_parallel_retrieve_cursor('c1', -1);  <waiting ...>
 
 -1U: @pre_run 'set_endpoint_variable @ENDPOINT2': SELECT state FROM gp_get_segment_endpoints() WHERE endpointname='@ENDPOINT2';
@@ -1007,11 +936,6 @@ DECLARE
 (1 row)
 
 1<:  <... completed>
- finished 
-----------
- t        
-(1 row)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c1', 0);
  finished 
 ----------
  t        
@@ -1046,11 +970,6 @@ DECLARE
  50.5000000000000000 
 (1 row)
 
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c1', 0);
- finished 
-----------
- t        
-(1 row)
 1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c1', -1);
  finished 
 ----------
@@ -1903,11 +1822,6 @@ DECLARE
 1: @post_run 'parse_endpoint_info 22 1 2 3 4' : SELECT endpointname,auth_token,hostname,port,state FROM gp_get_endpoints() WHERE cursorname='c22';
  endpoint_id22 | token_id | host_id | port_id | READY
 (1 row)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c22', 0);
- finished 
-----------
- f        
-(1 row)
 
 *U: @pre_run 'set_endpoint_variable @ENDPOINT22': SELECT state FROM gp_get_segment_endpoints() WHERE endpointname='@ENDPOINT22';
  state 
@@ -1947,7 +1861,6 @@ DECLARE
 
 #2retrieve> FATAL:  retrieve auth token is invalid
 
--- test check and wait after finished retrieving
 1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c22', -1);
  finished 
 ----------
@@ -1976,11 +1889,6 @@ BEGIN
 DECLARE
 1: @post_run 'parse_endpoint_info 23 1 2 3 4': SELECT endpointname,auth_token,hostname,port,state FROM gp_get_endpoints() WHERE cursorname='c23';
  endpoint_id23 | token_id | host_id | port_id | READY
-(1 row)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c23', 0);
- finished 
-----------
- f        
 (1 row)
 
 *U: @pre_run 'set_endpoint_variable @ENDPOINT23': SELECT state FROM gp_get_segment_endpoints() WHERE endpointname='@ENDPOINT23';
@@ -2012,7 +1920,6 @@ DECLARE
 
 #2retrieve> FATAL:  retrieve auth token is invalid
 
--- test check and wait after finished retrieving
 1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c23', -1);
  finished 
 ----------
@@ -2188,11 +2095,6 @@ DECLARE
 1: @post_run 'parse_endpoint_info 27 1 2 3 4': SELECT endpointname,auth_token,hostname,port,state FROM gp_get_endpoints() WHERE cursorname='c27';
  endpoint_id27 | token_id | host_id | port_id | READY
 (1 row)
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c27', 0);
- finished 
-----------
- f        
-(1 row)
 
 *U: @pre_run 'set_endpoint_variable @ENDPOINT27': SELECT state FROM gp_get_segment_endpoints() WHERE endpointname='@ENDPOINT27';
  state 
@@ -2232,7 +2134,6 @@ DECLARE
 
 #2retrieve> FATAL:  retrieve auth token is invalid
 
--- test check and wait after finished retrieving
 1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c27', -1);
  finished 
 ----------

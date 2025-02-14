@@ -603,10 +603,10 @@ DECLARE
 (1 row)
 2R&: @pre_run 'set_endpoint_variable @ENDPOINT7': RETRIEVE ALL FROM ENDPOINT "@ENDPOINT7";  <waiting ...>
 
-1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c1', 0);
- finished 
+1: SELECT 'no_error' FROM gp_wait_parallel_retrieve_cursor('c1', 0);
+ ?column? 
 ----------
- f        
+ no_error 
 (1 row)
 1: CLOSE c1;
 CLOSE
@@ -634,6 +634,7 @@ ERROR:  endpoint is not available because the parallel retrieve cursor was abort
 2R<:  <... completed>
 ERROR:  endpoint is not available because the parallel retrieve cursor was aborted (cdbendpointretrieve.c:245)
 
+-- should ERROR out
 1: SELECT * FROM gp_wait_parallel_retrieve_cursor('c1', 0);
 ERROR:  cursor "c1" does not exist
 1: END;
