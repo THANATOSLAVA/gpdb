@@ -69,7 +69,7 @@ This view shows regular heap-storage tables that have bloat \(the actual number 
 
 > **Caution:** A table is not reported if actual pages exceeds expected pages by less than 3x.
 
-> **Caution:** This view depends on table statistics collected by `ANALYZE` to form estimates. If a table has no statistics, or if it has outdated statistics, bloated tables may not be reported by this view. Alternatively, bloat reported may overshoot actual bloat. Normally, table stats are regularly updated if `autovacuum` is turned on, and this is not an issue.
+> **Caution:** This view depends on table statistics collected by `ANALYZE` (either the explicit form or the implicit autostats form) to form estimates. If a table has no statistics, or if it has outdated statistics, bloated tables may not be reported by this view. Alternatively, bloat reported may overshoot actual bloat.
 
 Run this view to identify tables in need of routine `VACUUM` or `VACUUM FULL` operations. This view is accessible to all users, however non-superusers will only be able to see the tables that they have permission to access.
 
