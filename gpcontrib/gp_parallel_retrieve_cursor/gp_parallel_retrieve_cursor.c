@@ -375,6 +375,17 @@ gp_get_segment_endpoints(PG_FUNCTION_ARGS)
  *
  * Return true means finished, false for unfinished. Error out when parallel
  * retrieve cursor has exception raised.
+ *
+ * FIXME: Currently, when this function is called with a timeout value other
+ * than (-1), this function may return false without consulting the low level
+ * ack message state to determine if the cursor is truly done (for instance if
+ * the timeout is low, like 0, and the socket is not ready..see
+ * checkDispatchResult()). This means that this may return false even when all
+ * retrieval operations are complete. To fix this in higher major versions, we
+ * could potentially have a ternary return value for this function: FINISHED,
+ * IN_PROGRESS and TIMEOUT. Alternatively, with a slight loss of functionality,
+ * we could make the function return void, and not worry about the state of the
+ * cursor.
  */
 PG_FUNCTION_INFO_V1(gp_wait_parallel_retrieve_cursor);
 Datum

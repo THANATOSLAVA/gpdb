@@ -220,51 +220,25 @@ exec_sql_with_resultset(PGconn *conn, const char *sql, int conn_idx)
 	return 0;
 }
 
-/* this function is in the master connection */
+/*
+ * Check to verify that NONE of the endpoints have finished.
+ */
 static int
-exec_check_parallel_cursor(PGconn *master_conn, int isCheckFinish)
+check_endpoints_not_finished(PGconn *master_conn)
 {
-	int			result = 0;
-	PGresult   *res1;
-	const char *check_sql = "SELECT * FROM pg_catalog.gp_wait_parallel_retrieve_cursor('myportal', 0);";
+	char		status_sql[256];
+	PGresult   	*res;
 
-
-	printf("\n------ Begin checking parallel retrieve cursor status ------\n");
-	/* call wait mode monitor UDF and it will wait for finish retrieving. */
-	if (!isCheckFinish)
+	sprintf(status_sql, "select count(*) from gp_endpoints where cursorname = 'myportal' and state = 'READY'");
+	res = PQexec(master_conn, status_sql);
+	if (PQresultStatus(res) != PGRES_TUPLES_OK)
 	{
-		result = exec_sql_with_resultset(master_conn, check_sql, MASTER_CONNECT_INDEX);
-	}
-	else
-	{
-		printf("\nExec SQL on Master:\n\t> %s\n", check_sql);
-		res1 = PQexec(master_conn, check_sql);
-		if (PQresultStatus(res1) != PGRES_TUPLES_OK)
-		{
-			fprintf(stderr, "\"%s\" didn't return tuples properly\n", check_sql);
-			PQclear(res1);
-			return 1;
-		}
-		/* firstly check that the row == 1 */
-		int			ntup = PQntuples(res1);
-
-		if (ntup != 1)
-		{
-			fprintf(stderr, "\"%s\" doesn't return correct row number\n", check_sql);
-			return 1;
-		}
-
-		result = strcmp(PQgetvalue(res1, 0, 0), "t");
-		PQclear(res1);
-		if (result)
-		{
-			fprintf(stderr, "\"%s\" doesn't return 'true'\n", check_sql);
-			return 1;
-		}
+		fprintf(stderr, "Cannot get the endpoint information for cursor myportal");
+		PQclear(res);
+		return 1;
 	}
 
-	printf("\n------ End checking parallel retrieve cursor status ------\n");
-	return result;
+	return !(atoi(PQgetvalue(res, 0, 0)) == 3);
 }
 
 int
@@ -397,17 +371,6 @@ main(int argc, char **argv)
 		char		sql[256];
 
 		/*
-		 * Run nowait mode monitor UDF to check the parallel retrieve cursor
-		 * status at specific time in master connection, so that if any error
-		 * occurs, it will detect ASAP.
-		 */
-		if (exec_check_parallel_cursor(master_conn, 0))
-		{
-			fprintf(stderr, "Error when checking the PARALLEL RETRIEVE CURSOR\n");
-			goto LABEL_ERR;
-		}
-
-		/*
 		 * the endpoint is ready to be retrieved when 'DECLARE PARALLEL
 		 * RETRIEVE CURSOR returns, here begin to retrieve
 		 */
@@ -428,9 +391,9 @@ main(int argc, char **argv)
 	}
 
 	/* Check the status returns not finished */
-	if (!exec_check_parallel_cursor(master_conn, 1))
+	if (check_endpoints_not_finished(master_conn))
 	{
-		fprintf(stderr, "Error during check the PARALLEL RETRIEVE CURSOR\n");
+		fprintf(stderr, "Check for endpoints to see if they are NOT finished failed.\n");
 		goto LABEL_ERR;
 	}
 
