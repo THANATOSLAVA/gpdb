@@ -246,3 +246,64 @@ SET
  10    
 (1 row)
 
+----------------------------------------------------------------
+-- Test: Ensure that relcache init file invalidation messages
+-- are generated and processed for:
+--    * Coordinator and standby (on distributed commit).
+--    * Primary and mirror (on commit prepared).
+--    * Local commit (utility mode)
+----------------------------------------------------------------
+select gp_inject_fault('process_init_file_invalidation', 'skip', dbid) from gp_segment_configuration where role = 'm';
+ gp_inject_fault 
+-----------------
+ Success:        
+ Success:        
+ Success:        
+ Success:        
+(4 rows)
+-- Cause a relcache init file invalidation on the coordinator and segments
+create user hs_basic_user;
+CREATE
+grant all on pg_authid to hs_basic_user;
+GRANT
+-- Ensure that we received and processed the invalidation on all mirrors
+select gp_wait_until_triggered_fault('process_init_file_invalidation', 1, dbid) from gp_segment_configuration where role = 'm';
+ gp_wait_until_triggered_fault 
+-------------------------------
+ Success:                      
+ Success:                      
+ Success:                      
+ Success:                      
+(4 rows)
+select gp_inject_fault('process_init_file_invalidation', 'reset', dbid) from gp_segment_configuration where role = 'm';
+ gp_inject_fault 
+-----------------
+ Success:        
+ Success:        
+ Success:        
+ Success:        
+(4 rows)
+revoke all on pg_authid from hs_basic_user;
+REVOKE
+drop user hs_basic_user;
+DROP
+
+select gp_inject_fault('process_init_file_invalidation', 'skip', dbid) from gp_segment_configuration where role = 'm' and content = -1;
+ gp_inject_fault 
+-----------------
+ Success:        
+(1 row)
+-- Cause a relcache init file invalidation in utility mode
+-1U: vacuum full pg_attribute;
+VACUUM
+-- Ensure that we received and processed the invalidation on the standby
+select gp_wait_until_triggered_fault('process_init_file_invalidation', 1, dbid) from gp_segment_configuration where role = 'm' and content = -1;
+ gp_wait_until_triggered_fault 
+-------------------------------
+ Success:                      
+(1 row)
+select gp_inject_fault('process_init_file_invalidation', 'reset', dbid) from gp_segment_configuration where role = 'm' and content = -1;
+ gp_inject_fault 
+-----------------
+ Success:        
+(1 row)

@@ -112,6 +112,7 @@
 
 #include "catalog/gp_policy.h"
 #include "cdb/cdbvars.h"
+#include "utils/faultinjector.h"
 
 
 /*
@@ -930,6 +931,8 @@ ProcessCommittedInvalidationMessages(SharedInvalidationMessage *msgs,
 	{
 		elog(trace_recovery(DEBUG4), "removing relcache init files for database %u",
 			 dbid);
+
+		SIMPLE_FAULT_INJECTOR("process_init_file_invalidation");
 
 		/*
 		 * RelationCacheInitFilePreInvalidate, when the invalidation message

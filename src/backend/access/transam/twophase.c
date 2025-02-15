@@ -2182,6 +2182,9 @@ RecordTransactionCommitPrepared(TransactionId xid,
 
 	/* Emit the XLOG commit record */
 	xlrec.xid = xid;
+
+	xlrec.crec.xinfo = initfileinval ? XACT_COMPLETION_UPDATE_RELCACHE_FILE : 0;
+
 	xlrec.distribTimeStamp = distribTimeStamp;
 	xlrec.distribXid = distribXid;
 
@@ -2193,7 +2196,6 @@ RecordTransactionCommitPrepared(TransactionId xid,
 	xlrec.crec.ndeldbs = ndeldbs;
 	xlrec.crec.nsubxacts = nchildren;
 	xlrec.crec.nmsgs = ninvalmsgs;
-	xlrec.crec.xinfo = 0;
 	/*
 	 * GPDB: Backport synchronous_commit = 'remote_apply':
 	 * Check if the caller would like to ask standbys for immediate feedback

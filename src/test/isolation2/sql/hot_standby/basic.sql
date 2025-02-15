@@ -96,3 +96,32 @@ checkpoint;
 -- no WAL is being generated (otherwise an error would occur "cannot make new WAL entries during recovery")
 -1S: SELECT count(*) FROM hs_nohintbit;
 
+----------------------------------------------------------------
+-- Test: Ensure that relcache init file invalidation messages
+-- are generated and processed for:
+--    * Coordinator and standby (on distributed commit).
+--    * Primary and mirror (on commit prepared).
+--    * Local commit (utility mode)
+----------------------------------------------------------------
+select gp_inject_fault('process_init_file_invalidation', 'skip', dbid)
+    from gp_segment_configuration where role = 'm';
+-- Cause a relcache init file invalidation on the coordinator and segments
+create user hs_basic_user;
+grant all on pg_authid to hs_basic_user;
+-- Ensure that we received and processed the invalidation on all mirrors
+select gp_wait_until_triggered_fault('process_init_file_invalidation', 1, dbid)
+    from gp_segment_configuration where role = 'm';
+select gp_inject_fault('process_init_file_invalidation', 'reset', dbid)
+    from gp_segment_configuration where role = 'm';
+revoke all on pg_authid from hs_basic_user;
+drop user hs_basic_user;
+
+select gp_inject_fault('process_init_file_invalidation', 'skip', dbid)
+    from gp_segment_configuration where role = 'm' and content = -1;
+-- Cause a relcache init file invalidation in utility mode
+-1U: vacuum full pg_attribute;
+-- Ensure that we received and processed the invalidation on the standby
+select gp_wait_until_triggered_fault('process_init_file_invalidation', 1, dbid)
+    from gp_segment_configuration where role = 'm' and content = -1;
+select gp_inject_fault('process_init_file_invalidation', 'reset', dbid)
+    from gp_segment_configuration where role = 'm' and content = -1;
