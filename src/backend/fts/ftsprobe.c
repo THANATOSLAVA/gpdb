@@ -293,7 +293,7 @@ ftsConnectStart(fts_segment_info *ftsInfo)
  * and there's a timeout in postmaster to guard against long wait.
  */
 static void
-checkIfFailedDueToNormalRestart(fts_segment_info *ftsInfo)
+checkIfFailedDueToNormalRestart(fts_segment_info *ftsInfo, bool hasMirrors)
 {
 	if (strstr(PQerrorMessage(ftsInfo->conn), _(POSTMASTER_IN_RECOVERY_MSG)) ||
 		strstr(PQerrorMessage(ftsInfo->conn), _(POSTMASTER_IN_STARTUP_MSG)))
@@ -343,7 +343,7 @@ checkIfFailedDueToNormalRestart(fts_segment_info *ftsInfo)
 				   "primary dbid=%d, mirror dbid=%d",
 				   FTS_LOG_PREFIX, ftsInfo->primary_cdbinfo->config->segindex,
 				   ftsInfo->primary_cdbinfo->config->dbid,
-				   ftsInfo->mirror_cdbinfo->config->dbid);
+				   hasMirrors ? ftsInfo->mirror_cdbinfo->config->dbid : -1);
 		}
 		else if (tmpptr <= ftsInfo->xlogrecptr)
 		{
@@ -353,7 +353,7 @@ checkIfFailedDueToNormalRestart(fts_segment_info *ftsInfo)
 				   "primary dbid=%d, mirror dbid=%d", FTS_LOG_PREFIX,
 				   ftsInfo->primary_cdbinfo->config->segindex,
 				   ftsInfo->primary_cdbinfo->config->dbid,
-				   ftsInfo->mirror_cdbinfo->config->dbid);
+				   hasMirrors ? ftsInfo->mirror_cdbinfo->config->dbid : -1);
 		}
 		else
 		{
@@ -366,7 +366,7 @@ checkIfFailedDueToNormalRestart(fts_segment_info *ftsInfo)
 				   (uint32) tmpptr,
 				   ftsInfo->primary_cdbinfo->config->segindex,
 				   ftsInfo->primary_cdbinfo->config->dbid,
-				   ftsInfo->mirror_cdbinfo->config->dbid);
+				   hasMirrors ? ftsInfo->mirror_cdbinfo->config->dbid : -1);
 		}
 	}
 	else if (strstr(PQerrorMessage(ftsInfo->conn), _(POSTMASTER_IN_RESET_MSG)))
@@ -377,7 +377,7 @@ checkIfFailedDueToNormalRestart(fts_segment_info *ftsInfo)
 			   "primary dbid=%d, mirror dbid=%d", FTS_LOG_PREFIX,
 			   ftsInfo->primary_cdbinfo->config->segindex,
 			   ftsInfo->primary_cdbinfo->config->dbid,
-			   ftsInfo->mirror_cdbinfo->config->dbid);
+			   hasMirrors ? ftsInfo->mirror_cdbinfo->config->dbid : -1);
 	}
 }
 
@@ -469,7 +469,7 @@ ftsConnect(fts_context *context)
 
 						case PGRES_POLLING_FAILED:
 							ftsInfo->state = nextFailedState(ftsInfo->state);
-							checkIfFailedDueToNormalRestart(ftsInfo);
+							checkIfFailedDueToNormalRestart(ftsInfo, context->has_mirrors);
 							elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, LOG,
 								   "%s cannot establish libpq connection "
 								   "(content=%d, dbid=%d): %s, retry_count=%d",
@@ -1294,7 +1294,7 @@ processResponse(fts_context *context)
 					elogif(gp_log_fts >= GPVARS_VERBOSITY_VERBOSE, LOG,
 						 "%s detected segment is in resetting mode "
 						 "(content=%d) primary dbid=%d, mirror dbid=%d",
-						   FTS_LOG_PREFIX, primary->config->segindex, primary->config->dbid, mirror->config->dbid);
+						   FTS_LOG_PREFIX, primary->config->segindex, primary->config->dbid, context->has_mirrors ? mirror->config->dbid : -1);
 
 					ftsInfo->state = FTS_RESPONSE_PROCESSED;
 					break;
@@ -1306,7 +1306,7 @@ processResponse(fts_context *context)
 					elogif(gp_log_fts >= GPVARS_VERBOSITY_VERBOSE, LOG,
 						 "%s detected segment is in recovery mode and making "
 						 "progress (content=%d) primary dbid=%d, mirror dbid=%d",
-						   FTS_LOG_PREFIX, primary->config->segindex, primary->config->dbid, mirror->config->dbid);
+						   FTS_LOG_PREFIX, primary->config->segindex, primary->config->dbid, context->has_mirrors ? mirror->config->dbid : -1);
 
 					ftsInfo->state = FTS_RESPONSE_PROCESSED;
 					break;

@@ -62,7 +62,7 @@ select gp_inject_fault('postgres_main_exception_begin', 'reset', dbid)  from gp_
 
 -- We shouldn't see failover to mirror
 select gp_request_fts_probe_scan();
-select dbid, role, preferred_role, status from gp_segment_configuration where content = 0;
+select dbid, role, preferred_role, status from gp_segment_configuration where content = 0 AND role='p' AND preferred_role='p';
 
 select gp_inject_fault('postmaster_server_loop_no_sigkill', 'reset', dbid) from gp_segment_configuration where role = 'p' and content = 0;
 select gp_inject_fault('fault_in_background_writer_quickdie', 'reset', dbid) from gp_segment_configuration where role = 'p' and content = 0;

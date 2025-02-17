@@ -15,3 +15,5 @@ test: upgrade_numsegments
 
 # fts tests
 test: fts_mirrorless
+test: fts_segment_reset
+test: fts_manual_probe
