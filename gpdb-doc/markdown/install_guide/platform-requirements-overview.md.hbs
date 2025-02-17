@@ -321,6 +321,24 @@ Greenplum Database can be deployed to virtualized systems only if the storage is
 
 Greenplum Database is supported on Amazon Web Services \(AWS\) servers using either Amazon instance store \(Amazon uses the volume names `ephemeral[0-23]`\) or Amazon Elastic Block Store \(Amazon EBS\) storage. If using Amazon EBS storage the storage should be RAID of Amazon EBS volumes and mounted with the XFS file system for it to be a supported configuration.
 
+## <a id="storage-reservation"></a>Storage Reservation
+
+It is recommended for Greenplum Database a minimum of 25% reservation in the data volumes of Greenplum Segments (no more than 75% full). This reservation is recommended for the following reasons:
+
+-  If free space is not available for new data change, the Greenplum Segment will fail. If the situation exists on a corresponding Greenplum Mirror Segment, then the Mirror will fail and the database will be unavailable.
+-  Queries executed in Greenplum will use free space for workfiles, temporary files, memory spill, etc.
+-  Greenplum utilizes a Write Ahead Log (WAL) for replication to Greenplum Mirrors. This replication requires free space for buffering and in failure scenarios.
+-  Data within Greenplum is often skewed, to varying degrees, across Greenplum Segments. Free space allows for temporary skew.
+-  Typical usage of Greenplum Backup and Restore can involve backups being stored, staged for restore, or staged for export in the same data volumes.
+-  Segment recovery actions, with gprecoverseg, involve using free space for recovery operations.
+-  Database operations to alter existing tables, such as changing table layout, distribution, or compression, require free, temporary space to run successfully. Some operations can require double the space used by the existing table until the operation completes.
+-  Greenplum expansion operations with gpexpand require free, temporary space to run successfully.
+-  Free space is often required during support issues for the purposes of higher logging levels and process/stack dumps.
+
+A combination of the above scenarios is possible. For example, a query may use an excessive amount of temporary space at the same time as data changes. While the data changes alone may not use all remaining free space, the combination of scenarios will still lead to database failures.
+
+The risk of having inadequate free space for the above reasons can lead to Greenplum Database unavailability or inoperability. When the scenario occurs, it is often difficult to determine what data may be removed to resume operation of Greenplum Database.
+
 ## <a id="topic36"></a>Hadoop Distributions 
 
 Greenplum Database provides access to HDFS with the [Greenplum Platform Extension Framework \(PXF\)](https://techdocs.broadcom.com/us/en/vmware-tanzu/data-solutions/tanzu-greenplum-platform-extension-framework/6-6/gp-pxf/overview_pxf.html).
