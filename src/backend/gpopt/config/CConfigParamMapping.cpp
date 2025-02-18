@@ -275,6 +275,11 @@ CConfigParamMapping::SConfigMappingElem CConfigParamMapping::m_elements[] = {
 	 false,	 // m_negate_param
 	 GPOS_WSZ_LIT("Enable ordered aggregate plans.")},
 
+	{EopttraceDisablePostprocessor,
+	 &optimizer_enable_subplans_with_cte_nomotion,
+	 false,	 // m_negate_param
+	 GPOS_WSZ_LIT("Enable Subplans with CTE consumer and no motion.")},
+
 	{EopttraceExpandFullJoin, &optimizer_expand_fulljoin,
 	 false,	 // m_negate_param
 	 GPOS_WSZ_LIT(

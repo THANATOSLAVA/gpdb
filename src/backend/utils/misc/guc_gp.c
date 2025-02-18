@@ -433,6 +433,7 @@ bool		optimizer_enable_associativity;
 bool		optimizer_enable_eageragg;
 bool		optimizer_enable_range_predicate_dpe;
 bool		optimizer_enable_orderedagg;
+bool		optimizer_enable_subplans_with_cte_nomotion;
 
 /* Analyze related GUCs for Optimizer */
 bool		optimizer_analyze_root_partition;
@@ -3289,6 +3290,16 @@ struct config_bool ConfigureNamesBool_gp[] =
 			NULL
 		},
 		&optimizer_enable_orderedagg,
+		false,
+		NULL, NULL, NULL
+	},
+
+	{
+		{"optimizer_enable_subplans_with_cte_nomotion", PGC_USERSET, DEVELOPER_OPTIONS,
+			gettext_noop("Enable SubPlans with CTE consumer and no motion on top."),
+			NULL
+		},
+		&optimizer_enable_subplans_with_cte_nomotion,
 		false,
 		NULL, NULL, NULL
 	},
