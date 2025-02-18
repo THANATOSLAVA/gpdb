@@ -10,6 +10,7 @@ gprecoverseg [[-p <new_recover_host>[,...]] | -i <recover_config_file>] [-d <coo
 	           [--hba-hostnames <boolean>] 
              [--no-progress] [-l <logfile_directory>]
 
+gprecoverseg -r [--replay-lag <replay_lag>] [-c <content>]
 gprecoverseg -r [--replay-lag <replay_lag>]
 
 gprecoverseg -o <output_recover_config_file> 
@@ -195,6 +196,11 @@ The recovery process marks the segment as up again in the Greenplum Database sys
 --replay-lag
 :   Replay lag(in GBs) allowed on mirror when rebalancing the segments. If the replay_lag (flush_lsn-replay_lsn) is more than the value provided with this option then rebalance will be aborted.
 
+-c <content>\[,...\]
+:   This option allows the user to rebalance primary and mirror segments by specifying the content. In the case of multiple contents, the user can specify a
+comma-separated list. All segments must be valid and synchronized before running `gprecoverseg -r -c <content>`. If there are any in-progress queries, they will
+be cancelled and rolled back. The `-c` option should always be specified along with `-r`.
+
 -s \(sequential progress\)
 :   Show `pg_basebackup` or `pg_rewind` progress sequentially instead of in-place. Useful when writing to a file, or if a tty does not support escape sequences. The default is to show progress in-place.
 
@@ -238,6 +244,12 @@ Then, if necessary, rebalance the segments:
 
 ```
 $ gprecoverseg -r
+```
+
+The following command can be used to rebalance specific contents:
+
+```
+$ gprecoverseg -r -c 0,1
 ```
 
 **Example 3: Recover Failed Segments to a Separate Host**
