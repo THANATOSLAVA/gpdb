@@ -227,9 +227,14 @@ class GenericPlatform():
         # exception (which is what we rely on below for the fallback).
         #
         try:
-            if not decompress:
-                # Add the multi-threading flag -T0 to compress with
-                # num_threads = number of physical cores.
+            # Add the multi-threading flag -T0 to compress with
+            # num_threads = number of physical cores.
+            # Note: only tar versions 1.27 and up support arguments for the
+            # binary specified in --use-compress-program. Only zstd version 1.2
+            # and above support -T0.
+            if (not decompress and
+                validate_binary_version(binary='tar', min_ver='1.27') and
+                    validate_binary_version(binary='zstd', min_ver='1.2')):
                 return findCmdInPath('zstd', missing_ok=True) + " -T0", 'zst'
             else:
                 return findCmdInPath('zstd', missing_ok=True), 'zst'
@@ -851,24 +856,20 @@ def isScpEnabled(hostlist):
     return True
 
 
-
-def validate_rsync_version(min_ver):
+def validate_binary_version(binary, min_ver):
     """
-    checks the version of the 'rsync' command and compares it with a required version.
-    If the current version is lower than the required version, it raises an exception
+    Checks the version of the binary and compares it with a required version.
+    Respects patch versions. Returns true if we meet the min_ver.
     """
-    rsync_version_info = get_rsync_version()
-    pattern = r"version (\d+\.\d+\.\d+)"
-    match = re.search(pattern, rsync_version_info)
-    current_rsync_version = match.group(1)
-    if LooseVersion(current_rsync_version) < LooseVersion(min_ver):
-        return False
-    return True
+    pattern = r"(\d+\.\d+(\.\d+)?)"
+    match = re.search(pattern, get_binary_version(binary))
+    current_binary_version = match.group(1)
+    return LooseVersion(current_binary_version) >= LooseVersion(min_ver)
 
-def get_rsync_version():
-    """ get the rsync current version """
-    cmdStr = findCmdInPath("rsync") + " --version"
-    cmd = Command("get rsync version", cmdStr=cmdStr)
+# Assumes that the supplied binary has a long --version argument.
+def get_binary_version(binary):
+    cmdStr = findCmdInPath(binary) + " --version"
+    cmd = Command('get {0} version'.format(binary), cmdStr=cmdStr)
     cmd.run(validateAfter=True)
     return cmd.get_stdout()
 

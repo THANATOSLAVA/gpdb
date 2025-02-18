@@ -65,21 +65,21 @@ class UnixCommandTestCase(GpTestCase):
         self.subject.logger.info.assert_called_once_with('Terminating processes for segment /data/primary/gpseg0')
         self.subject.logger.error.assert_called_once_with('Failed to kill process 789 for segment /data/primary/gpseg0: Kill Error')
 
+    @patch('gppylib.commands.unix.get_binary_version', return_value='tar (GNU tar) 1.34')
+    def test_min_binary_version_passes(self, mock_parse_version):
+        self.assertTrue(self.subject.validate_binary_version('tar', min_ver='1.27'))
 
-    @patch('gppylib.commands.unix.get_rsync_version', return_value='rsync version 3.2.7')
-    @patch('gppylib.commands.unix.LooseVersion', side_effect=['3.2.7', '3.1.0'])
-    def test_compare_rsync_version(self, mock_parse_version, mock_get_cmd_version):
+    @patch('gppylib.commands.unix.get_binary_version', return_value='*** zstd command line interface 64-bits v1.4.8, by Yann Collet ***')
+    def test_min_binary_version_passes_with_patch(self, mock_parse_version):
+        self.assertTrue(self.subject.validate_binary_version('zstd', min_ver='1.4.8'))
 
-        result = self.subject.validate_rsync_version("3.2.7")
-        self.assertTrue(result)
+    @patch('gppylib.commands.unix.get_binary_version', return_value='rsync  version 3.2.7  protocol version 31')
+    def test_min_binary_version_fails(self, mock_parse_version):
+        self.assertFalse(self.subject.validate_binary_version('rsync', min_ver='3.3.0'))
 
-
-    @patch('gppylib.commands.unix.get_rsync_version', return_value='rsync version 2.6.9')
-    @patch('gppylib.commands.unix.LooseVersion', side_effect=['2.6.9', '3.1.0'])
-    def test_validate_rsync_version_false(self, mock_parse_version, mock_get_cmd_version):
-
-        result =self.subject.validate_rsync_version("2.6.9")
-        self.assertFalse(result)
+    @patch('gppylib.commands.unix.get_binary_version', return_value='tar (GNU tar) 1.26.9')
+    def test_min_binary_version_fails_with_patch(self, mock_parse_version):
+        self.assertFalse(self.subject.validate_binary_version('tar', min_ver='1.27'))
 
 if __name__ == '__main__':
     run_tests()
