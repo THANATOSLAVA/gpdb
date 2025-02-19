@@ -6,7 +6,6 @@
 -- Also note that some of the queries will return partial results on the standby
 -- (as compared to returning no results on 7X)
 include: helpers/server_helpers.sql;
-CREATE EXTENSION IF NOT EXISTS gp_inject_fault;
 
 ----------------------------------------------------------------
 -- Test transaction isolation in general, not specific to dtx

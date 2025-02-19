@@ -14,10 +14,6 @@ CREATE
 --
 -- end_matchsubs
 
--- Setup fault injectors
-CREATE EXTENSION IF NOT EXISTS gp_inject_fault;
-CREATE
-
 -- Let FTS detect/declare failure sooner
 !\retcode gpconfig -c gp_fts_probe_interval -v 10 --masteronly;
 (exited with code 0)

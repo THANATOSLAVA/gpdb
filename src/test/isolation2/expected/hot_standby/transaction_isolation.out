@@ -7,8 +7,6 @@
 -- (as compared to returning no results on 7X)
 include: helpers/server_helpers.sql;
 CREATE
-CREATE EXTENSION IF NOT EXISTS gp_inject_fault;
-CREATE
 
 ----------------------------------------------------------------
 -- Test transaction isolation in general, not specific to dtx

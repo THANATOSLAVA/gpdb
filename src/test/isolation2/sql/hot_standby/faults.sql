@@ -13,9 +13,6 @@ include: helpers/server_helpers.sql;
 --
 -- end_matchsubs
 
--- Setup fault injectors
-CREATE EXTENSION IF NOT EXISTS gp_inject_fault;
-
 -- Let FTS detect/declare failure sooner
 !\retcode gpconfig -c gp_fts_probe_interval -v 10 --masteronly;
 !\retcode gpstop -u;

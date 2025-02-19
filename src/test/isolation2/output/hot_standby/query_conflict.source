@@ -1,8 +1,5 @@
 include: helpers/server_helpers.sql;
 CREATE
--- Setup fault injectors
-CREATE EXTENSION IF NOT EXISTS gp_inject_fault;
-CREATE
 
 -- Tests for query conflict detection and cancellation on the hot standby.
 
