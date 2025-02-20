@@ -450,7 +450,7 @@ resources:
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
-    path: greenplum/server/ci/prod/released/gpdb6
+    path: greenplum/server/released/gpdb6
     path_pattern: 'greenplum-db-(((binswap-test-gpdb-version)))-rhel8-x86_64\.rpm$'
 
 
