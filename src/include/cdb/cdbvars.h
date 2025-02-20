@@ -811,6 +811,8 @@ extern bool gp_cte_sharing;
 extern bool gp_recursive_cte;
 /* Enable shared scan in three stage agg */
 extern bool gp_enable_mdqa_shared_scan;
+/* Compare two vars without typmode when setting true */
+extern bool gp_flow_compare_var_ignore_typmod;
 
 /* Enable check for compatibility of encoding and locale in createdb */
 extern bool gp_encoding_check_locale_compatibility;

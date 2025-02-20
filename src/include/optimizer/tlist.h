@@ -22,6 +22,7 @@
 // return the first target entries that match the node expression
 extern TargetEntry *tlist_member(Node *node, List *targetlist);
 extern TargetEntry *tlist_member_ignore_relabel(Node *node, List *targetlist);
+extern TargetEntry *tlist_member_ignore_relabel_spec_for_var(Node *node, List *targetlist);
 extern TargetEntry *tlist_member_match_var(Var *var, List *targetlist);
 
 // return a list a target entries that match the node expression
@@ -32,6 +33,7 @@ extern TargetEntry *tlist_member_ignoring_RelabelType(Expr *expr, List *targetli
 extern List *flatten_tlist(List *tlist, PVCAggregateBehavior aggbehavior,
 			  PVCPlaceHolderBehavior phbehavior);
 extern List *add_to_flat_tlist_junk(List *tlist, List *exprs, bool resjunk);
+extern List *add_to_flat_tlist_junk_spec_for_var(List *tlist, List *exprs, bool resjunk);
 extern List *add_to_flat_tlist(List *tlist, List *exprs);
 
 extern List *get_tlist_exprs(List *tlist, bool includeJunk);

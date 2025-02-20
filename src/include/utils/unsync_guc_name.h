@@ -196,6 +196,7 @@
 		"gp_encoding_check_locale_compatibility",
 		"gp_external_enable_exec",
 		"gp_external_max_segs",
+		"gp_flow_compare_var_ignore_typmod",
 		"gp_fts_mark_mirror_down_grace_period",
 		"gp_fts_probe_interval",
 		"gp_fts_probe_retries",

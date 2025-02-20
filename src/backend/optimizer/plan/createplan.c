@@ -664,7 +664,18 @@ disuse_physical_tlist(PlannerInfo *root, Plan *plan, Path *path)
 			 */
 			if (plan->flow && plan->flow->hashExprs)
 			{
-				plan->targetlist = add_to_flat_tlist_junk(plan->targetlist, plan->flow->hashExprs, true /* resjunk */);
+				if (gp_flow_compare_var_ignore_typmod)
+				{
+					plan->targetlist = add_to_flat_tlist_junk_spec_for_var(plan->targetlist,
+																		   plan->flow->hashExprs,
+																		   true /* resjunk */);
+				}
+				else
+				{
+					plan->targetlist = add_to_flat_tlist_junk(plan->targetlist,
+															  plan->flow->hashExprs,
+															  true /* resjunk */);
+				}
 			}
 			break;
 		default:

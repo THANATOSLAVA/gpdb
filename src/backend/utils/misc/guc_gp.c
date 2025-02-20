@@ -299,6 +299,7 @@ bool		gp_cte_sharing = false;
 bool		gp_enable_relsize_collection = false;
 bool		gp_recursive_cte = true;
 bool		gp_enable_mdqa_shared_scan = true;
+bool		gp_flow_compare_var_ignore_typmod = true;
 
 /* Optimizer related gucs */
 bool		optimizer;
@@ -2113,6 +2114,17 @@ struct config_bool ConfigureNamesBool_gp[] =
 		},
 		&gp_enable_mdqa_shared_scan,
 		true, NULL, NULL
+	},
+
+	{
+		{"gp_flow_compare_var_ignore_typmod", PGC_USERSET, QUERY_TUNING_METHOD,
+			gettext_noop("Planner only. True: ignore typmode for two Vars when "
+						 "adding columns to cover flow."),
+			NULL,
+			GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+		},
+		&gp_flow_compare_var_ignore_typmod,
+		false, NULL, NULL
 	},
 
 	{

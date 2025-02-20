@@ -115,6 +115,39 @@ tlist_member_ignore_relabel(Node *node, List *targetlist)
 }
 
 /*
+ * tlist_member_ignore_relabel_spec_for_var
+ *   almost the same as tlist_member_ignore_relabel but
+ *   take special care of Var Compare to ignore typmod.
+ */
+TargetEntry *
+tlist_member_ignore_relabel_spec_for_var(Node *node, List *targetlist)
+{
+	ListCell   *temp;
+
+	while (node && IsA(node, RelabelType))
+		node = (Node *) ((RelabelType *) node)->arg;
+
+	foreach(temp, targetlist)
+	{
+		TargetEntry *tlentry = (TargetEntry *) lfirst(temp);
+		Expr	   *tlexpr = tlentry->expr;
+
+		while (tlexpr && IsA(tlexpr, RelabelType))
+			tlexpr = ((RelabelType *) tlexpr)->arg;
+
+		if(IsA(node, Var) && IsA(tlexpr, Var) &&
+		   ((Var *) node)->varno == ((Var *) tlexpr)->varno &&
+		   ((Var *) node)->varattno == ((Var *) tlexpr)->varattno &&
+		   ((Var *) node)->varlevelsup == ((Var *) tlexpr)->varlevelsup)
+			return tlentry;
+
+		if (equal(node, tlexpr))
+			return tlentry;
+	}
+	return NULL;
+}
+
+/*
  * tlist_member_match_var
  *	  Same as above, except that we match the provided Var on the basis
  *	  of varno/varattno/varlevelsup only, rather than using full equal().
@@ -197,6 +230,30 @@ add_to_flat_tlist_junk(List *tlist, List *exprs, bool resjunk)
 		Node	   *expr = (Node *) lfirst(lc);
 
 		if (!tlist_member_ignore_relabel(expr, tlist))
+		{
+			TargetEntry *tle;
+
+			tle = makeTargetEntry(copyObject(expr),		/* copy needed?? */
+								  next_resno++,
+								  NULL,
+								  resjunk);
+			tlist = lappend(tlist, tle);
+		}
+	}
+	return tlist;
+}
+
+List *
+add_to_flat_tlist_junk_spec_for_var(List *tlist, List *exprs, bool resjunk)
+{
+	int			next_resno = list_length(tlist) + 1;
+	ListCell   *lc;
+
+	foreach(lc, exprs)
+	{
+		Node	   *expr = (Node *) lfirst(lc);
+
+		if (!tlist_member_ignore_relabel_spec_for_var(expr, tlist))
 		{
 			TargetEntry *tle;
 

@@ -835,6 +835,68 @@ AND d11 = g11 AND f11 = e11 AND e11 = timestamp '2016/09/11';
 ----------
 (0 rows)
 
+-- test for add_to_flat_tlist_junk for varchar type
+set gp_flow_compare_var_ignore_typmod to on;
+create table t1_tlist_mismatch(sale_money bigint);
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'sale_money' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+create table t2_tlist_mismatch(shop_no varchar(60), bill_money bigint);
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'shop_no' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+insert into t1_tlist_mismatch values (1), (2), (3);
+insert into t2_tlist_mismatch values ('', 1), ('', 2), ('a', 3), ('a', 4);
+explain (costs off, verbose)
+select  '' shop_no,  sum(a.sale_money) bill_money_cj
+from  t1_tlist_mismatch a
+union all
+select b.shop_no, sum(a.bill_money) bill_money_cj
+from  t2_tlist_mismatch a join t2_tlist_mismatch b
+      on a.shop_no = b.shop_no
+group by  b.shop_no;
+                                 QUERY PLAN                                 
+----------------------------------------------------------------------------
+ Append
+   ->  Aggregate
+         Output: ''::character varying, pg_catalog.sum((sum(a.sale_money)))
+         ->  Gather Motion 3:1  (slice1; segments: 3)
+               Output: (sum(a.sale_money))
+               ->  Aggregate
+                     Output: sum(a.sale_money)
+                     ->  Seq Scan on public.t1_tlist_mismatch a
+                           Output: a.sale_money
+   ->  Gather Motion 3:1  (slice2; segments: 3)
+         Output: b.shop_no, (sum(a_1.bill_money))
+         ->  HashAggregate
+               Output: b.shop_no, sum(a_1.bill_money)
+               Group Key: b.shop_no
+               ->  Hash Join
+                     Output: b.shop_no, a_1.bill_money
+                     Hash Cond: ((a_1.shop_no)::text = (b.shop_no)::text)
+                     ->  Seq Scan on public.t2_tlist_mismatch a_1
+                           Output: a_1.bill_money, a_1.shop_no
+                     ->  Hash
+                           Output: b.shop_no
+                           ->  Seq Scan on public.t2_tlist_mismatch b
+                                 Output: b.shop_no
+ Optimizer: Postgres query optimizer
+ Settings: enable_bitmapscan=off, enable_seqscan=off, optimizer=off
+(25 rows)
+
+select  '' shop_no,  sum(a.sale_money) bill_money_cj
+from  t1_tlist_mismatch a
+union all
+select b.shop_no, sum(a.bill_money) bill_money_cj
+from  t2_tlist_mismatch a join t2_tlist_mismatch b
+      on a.shop_no = b.shop_no
+group by  b.shop_no;
+ shop_no | bill_money_cj 
+---------+---------------
+         |             6
+ a       |            14
+         |             6
+(3 rows)
+
+reset gp_flow_compare_var_ignore_typmod;
 -- start_ignore
 drop table if exists bfv_planner_x;
 drop table if exists testbadsql;
@@ -844,4 +906,6 @@ drop table if exists bfv_planner_t1;
 drop table if exists bfv_planner_t2;
 drop table if exists gp_timestamp_err_stack1;
 drop table if exists gp_timestamp_err_stack2;
+drop table if exists t1_tlist_mismatch;
+drop table if exists t2_tlist_mismatch;
 -- end_ignore

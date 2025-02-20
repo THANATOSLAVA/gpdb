@@ -489,6 +489,34 @@ AND d9 = g9 AND f9 = e9 AND e9 = timestamp '2010/11/11'
 AND d10 = g10 AND f10 = e10 AND e10 = timestamp '2016/10/11'
 AND d11 = g11 AND f11 = e11 AND e11 = timestamp '2016/09/11';
 
+-- test for add_to_flat_tlist_junk for varchar type
+set gp_flow_compare_var_ignore_typmod to on;
+
+create table t1_tlist_mismatch(sale_money bigint);
+create table t2_tlist_mismatch(shop_no varchar(60), bill_money bigint);
+
+insert into t1_tlist_mismatch values (1), (2), (3);
+insert into t2_tlist_mismatch values ('', 1), ('', 2), ('a', 3), ('a', 4);
+
+explain (costs off, verbose)
+select  '' shop_no,  sum(a.sale_money) bill_money_cj
+from  t1_tlist_mismatch a
+union all
+select b.shop_no, sum(a.bill_money) bill_money_cj
+from  t2_tlist_mismatch a join t2_tlist_mismatch b
+      on a.shop_no = b.shop_no
+group by  b.shop_no;
+
+select  '' shop_no,  sum(a.sale_money) bill_money_cj
+from  t1_tlist_mismatch a
+union all
+select b.shop_no, sum(a.bill_money) bill_money_cj
+from  t2_tlist_mismatch a join t2_tlist_mismatch b
+      on a.shop_no = b.shop_no
+group by  b.shop_no;
+
+reset gp_flow_compare_var_ignore_typmod;
+
 -- start_ignore
 drop table if exists bfv_planner_x;
 drop table if exists testbadsql;
@@ -498,4 +526,7 @@ drop table if exists bfv_planner_t1;
 drop table if exists bfv_planner_t2;
 drop table if exists gp_timestamp_err_stack1;
 drop table if exists gp_timestamp_err_stack2;
+drop table if exists t1_tlist_mismatch;
+drop table if exists t2_tlist_mismatch;
 -- end_ignore
+
