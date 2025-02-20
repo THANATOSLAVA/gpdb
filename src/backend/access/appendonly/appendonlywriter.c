@@ -63,7 +63,10 @@ static AORelHashEntry AORelGetHashEntry(Oid relid);
 static AORelHashEntry AORelLookupHashEntry(Oid relid);
 static bool AORelCreateHashEntry(Oid relid);
 static bool *get_awaiting_drop_status_from_segments(Relation parentrel);
-static int64 *GetTotalTupleCountFromSegments(Relation parentrel, int segno);
+static void GetFileSegSummaryFromSegments(Relation parentrel, int segno,
+											int64 *total_tupcount,bool *awaiting_drop);
+static void RevertCompactionUseSegnos(VacuumStmt *vacstmt, Relation parentrel,
+									  bool *awaiting_drop);
 
 static void
 acquire_lightweight_lock() {
@@ -894,11 +897,10 @@ SetSegnoForCompaction(Relation rel,
 	 */
 	if (!compactedSegmentFileList)
 	{
-		int64	   *total_tupcount;
+		int64 total_tupcount[MAX_AOREL_CONCURRENCY] = {0};
 
-		total_tupcount = GetTotalTupleCountFromSegments(rel, 0);
+		GetFileSegSummaryFromSegments(rel, /* segno */0, total_tupcount, NULL);
 		segzero_tupcount = total_tupcount[0];
-		pfree(total_tupcount);
 	}
 
 	acquire_lightweight_lock();
@@ -1411,24 +1413,33 @@ assignPerRelSegno(List *all_relids)
 }
 
 /*
- * Collects tupcount for each segfile from all segdbs by sending a query.
- * Returns an array of int64, each of whose element has the aggregated
- * total tupcount for corresponding segfile.  This fills elements for all
- * segfiles that are available in segments if segno is negative, otherwise
- * tries to fetch the tupcount for only the segfile that is passed by segno.
+ * Summarizes segfile info across all segdbs by dispatching a query on the
+ * aux table.
+ *
+ * 'total_tupcount' is a caller-allocated array to hold the total tupcounts
+ * for each segno across segdbs.
+ *
+ * If 'segno' is negative, all tuple counts are populated.
+ * If 'segno' is non-negative, 'total_tupcount' only populates the entry for 'segno'.
+ *
+ * 'awaiting_drop' is a caller-allocated array where an element is true if the
+ * corresponding segno is AWAITING_DROP in AT LEAST ONE of the segdbs.
  */
-static int64 *
-GetTotalTupleCountFromSegments(Relation parentrel,
-							   int segno)
+static void
+GetFileSegSummaryFromSegments(Relation parentrel,
+							  int segno,
+							  int64 *total_tupcount,
+							  bool *awaiting_drop)
 {
 	StringInfoData sqlstmt;
 	Relation	aosegrel;
 	CdbPgResults cdb_pgresults = {NULL, 0};
 	int			i,
 				j;
-	int64	   *total_tupcount = NULL;
 	Oid			save_userid;
 	bool		save_secdefcxt;
+
+	Assert(total_tupcount);
 
 	/*
 	 * get the name of the aoseg relation
@@ -1439,15 +1450,12 @@ GetTotalTupleCountFromSegments(Relation parentrel,
 	 * assemble our query string
 	 */
 	initStringInfo(&sqlstmt);
-	appendStringInfo(&sqlstmt, "SELECT tupcount, segno FROM %s.%s",
+	appendStringInfo(&sqlstmt, "SELECT tupcount, segno, state FROM %s.%s",
 					 get_namespace_name(RelationGetNamespace(aosegrel)),
 					 RelationGetRelationName(aosegrel));
 	if (segno >= 0)
 		appendStringInfo(&sqlstmt, " WHERE segno = %d", segno);
 	heap_close(aosegrel, AccessShareLock);
-
-	/* Allocate result array to be returned. */
-	total_tupcount = palloc0(sizeof(int64) * MAX_AOREL_CONCURRENCY);
 
 	/*
 	 * Dispatch the query to segments.  Although this path is not critical to
@@ -1496,7 +1504,33 @@ GetTotalTupleCountFromSegments(Relation parentrel,
 					tupcount = DatumGetInt64(DirectFunctionCall1(int8in, CStringGetDatum(value)));
 					value = PQgetvalue(pgresult, j, 1);
 					segno = pg_atoi(value, sizeof(int32), 0);
+
+					ValidateAppendonlySegmentDataBeforeStorage(segno);
+
 					total_tupcount[segno] += tupcount;
+
+					if (awaiting_drop)
+					{
+						int			qe_state;
+
+						if (PQgetisnull(pgresult, j, 2) == 1)
+							elog(ERROR, "unexpected NULL in state in results[%d]: %s",
+								i, sqlstmt.data);
+
+						value = PQgetvalue(pgresult, j, 2);
+						qe_state = pg_atoi(value, sizeof(int32), 0);
+
+						if (qe_state == AOSEG_STATE_AWAITING_DROP)
+						{
+							awaiting_drop[segno] = true;
+							elogif(Debug_appendonly_print_segfile_choice, LOG,
+								   "Found awaiting drop segment file: "
+								   "relation %s (%d), segno = %d",
+								   RelationGetRelationName(parentrel),
+								   RelationGetRelid(parentrel),
+								   segno);
+						}
+					}
 				}
 			}
 		}
@@ -1511,8 +1545,6 @@ GetTotalTupleCountFromSegments(Relation parentrel,
 
 	pfree(sqlstmt.data);
 	cdbdisp_clearCdbPgResults(&cdb_pgresults);
-
-	return total_tupcount;
 }
 
 /*
@@ -1655,26 +1687,51 @@ get_awaiting_drop_status_from_segments(Relation parentrel)
 }
 
 /*
- * Updates the tupcount information from the segments.
- * Should only be called in rare circumstances from the QD.
+ * Obtains segfile summary information from the segdbs and updates the AO hash
+ * table. Should only be called in rare circumstances from the QD.
  */
 void
-UpdateMasterAosegTotalsFromSegments(Relation parentrel,
-									Snapshot appendOnlyMetaDataSnapshot,
-									List *segmentNumList,
-									int64 modcount_added)
+AOUpdateMasterWithFileSegSummary(Relation parentrel, VacuumStmt *vacstmt)
 {
-	ListCell   *l;
-	int64	   *total_tupcount;
+	ListCell *l;
+	List     *segmentNumList = NIL;
+	int64    total_tupcount[MAX_AOREL_CONCURRENCY] = {0};
+	bool     awaiting_drop[MAX_AOREL_CONCURRENCY] = {0};
+	Snapshot appendOnlyMetaDataSnapshot;
 
 	Assert(RelationIsAppendOptimized(parentrel));
 	Assert(Gp_role == GP_ROLE_DISPATCH);
 
-	/* Give -1 for segno, so that we'll have all segfile tupcount. */
-	total_tupcount = GetTotalTupleCountFromSegments(parentrel, -1);
+	appendOnlyMetaDataSnapshot = RegisterSnapshot(GetCatalogSnapshot(InvalidOid));
+
+	/* Pass -1 for segno, so that we'll have all segfile summary info. */
+	GetFileSegSummaryFromSegments(parentrel, /* segno */ -1, total_tupcount, awaiting_drop);
+
+	/* Based on the phase, choose the segfiles we are interested in */
+	if (vacstmt->appendonly_phase == AOVAC_COMPACT)
+	{
+		if (list_length(vacstmt->appendonly_compaction_insert_segno) == 1 &&
+			linitial_int(vacstmt->appendonly_compaction_insert_segno) == APPENDONLY_COMPACTION_SEGNO_INVALID)
+		{
+			/* This was a "pseudo" compaction phase. Do nothing. */
+			UnregisterSnapshot(appendOnlyMetaDataSnapshot);
+			return;
+		}
+
+		/* In the compact phase, we need to update the information of the segment file we inserted into */
+		segmentNumList = vacstmt->appendonly_compaction_insert_segno;
+
+		/* We might have to adjust segfile availability too */
+		RevertCompactionUseSegnos(vacstmt, parentrel, awaiting_drop);
+	}
+	else if (vacstmt->appendonly_phase == AOVAC_DROP)
+	{
+		/* In the drop phase, we need to update the information of the compacted segment file(s) */
+		segmentNumList = vacstmt->appendonly_compaction_segno;
+	}
 
 	/*
-	 * We are interested in only the segfiles that were told to be updated.
+	 * Now update according to the chosen list
 	 */
 	foreach(l, segmentNumList)
 	{
@@ -1732,11 +1789,58 @@ UpdateMasterAosegTotalsFromSegments(Relation parentrel,
 				 qe_tupcount,
 				 known_tupcount);
 			UpdateMasterAosegTotals(parentrel, qe_segno,
-									tupcount_diff, modcount_added);
+									tupcount_diff, /* modcount_added */ 0);
 		}
 	}
 
-	pfree(total_tupcount);
+	UnregisterSnapshot(appendOnlyMetaDataSnapshot);
+}
+
+/*
+ * We had optimistically marked segfiles as COMPACTION_USE before in
+ * SetSegnoForCompaction(). Now, double check if they actually got compacted in
+ * ALL segdbs. We check the awaiting_drop segdb summary information to see if
+ * that is the case. If not, we will have to revert to AVAILABLE.
+ */
+void
+RevertCompactionUseSegnos(VacuumStmt *vacstmt,
+						  Relation parentrel,
+						  bool *awaiting_drop)
+{
+	ListCell       *lc;
+	AORelHashEntry aoentry;
+
+	acquire_lightweight_lock();
+
+	aoentry = AORelGetHashEntry(RelationGetRelid(parentrel));
+	Assert(aoentry);
+	Assert(awaiting_drop);
+
+	foreach(lc, vacstmt->appendonly_compaction_segno)
+	{
+		int             segno = lfirst_int(lc);
+		AOSegfileStatus *segfilestat;
+
+		ValidateAppendonlySegmentDataBeforeStorage(segno);
+
+		if (!awaiting_drop[segno])
+		{
+			segfilestat = &aoentry->relsegfiles[segno];
+			Assert(segfilestat->state == COMPACTION_USE);
+
+			elogif(Debug_appendonly_print_segfile_choice,
+				   LOG,
+				   "Revert the file segment state from COMPACTION_USE to AVAILABLE: "
+				   "relation \"%s\" (%d), segno %d",
+				   get_rel_name(RelationGetRelid(parentrel)),
+				   RelationGetRelid(parentrel),
+				   segno);
+
+			segfilestat->state = AVAILABLE;
+			segfilestat->xid   = InvalidTransactionId;
+		}
+	}
+	release_lightweight_lock();
 }
 
 /*

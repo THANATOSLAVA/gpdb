@@ -970,6 +970,7 @@ vacuumStatement_Relation(VacuumStmt *vacstmt, Oid relid,
 				 * iterating through all segfiles so that the relfrozenxid
 				 * value is updated correctly in pg_class.
 				 */
+				SIMPLE_FAULT_INJECTOR("vacuum_ao_aelock_unsuccessful");
 				continue;
 			}
 
@@ -2600,33 +2601,12 @@ vacuum_rel(Relation onerel, Oid relid, VacuumStmt *vacstmt, LOCKMODE lmode,
 	}
 
 	/*
-	 * Update ao master tupcount the hard way after the compaction and
-	 * after the drop.
+	 * Update ao master catalog and hash table the hard way after compaction and
+	 * drop phases.
 	 */
 	if (Gp_role == GP_ROLE_DISPATCH && vacstmt->appendonly_compaction_segno &&
 		RelationIsAppendOptimized(onerel))
-	{
-		Snapshot	appendOnlyMetaDataSnapshot = RegisterSnapshot(GetCatalogSnapshot(InvalidOid));
-
-		if (vacstmt->appendonly_phase == AOVAC_COMPACT)
-		{
-			/* In the compact phase, we need to update the information of the segment file we inserted into */
-			if (list_length(vacstmt->appendonly_compaction_insert_segno) == 1 &&
-				linitial_int(vacstmt->appendonly_compaction_insert_segno) == APPENDONLY_COMPACTION_SEGNO_INVALID)
-			{
-				/* this was a "pseudo" compaction phase. */
-			}
-			else
-				UpdateMasterAosegTotalsFromSegments(onerel, appendOnlyMetaDataSnapshot, vacstmt->appendonly_compaction_insert_segno, 0);
-		}
-		else if (vacstmt->appendonly_phase == AOVAC_DROP)
-		{
-			/* In the drop phase, we need to update the information of the compacted segment file(s) */
-			UpdateMasterAosegTotalsFromSegments(onerel, appendOnlyMetaDataSnapshot, vacstmt->appendonly_compaction_segno, 0);
-		}
-
-		UnregisterSnapshot(appendOnlyMetaDataSnapshot);
-	}
+		AOUpdateMasterWithFileSegSummary(onerel, vacstmt);
 
 	/* all done with this class, but hold lock until commit */
 	if (onerel)

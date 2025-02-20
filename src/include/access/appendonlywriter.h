@@ -95,6 +95,7 @@ extern int	MaxAppendOnlyTables;	/* Max # of concurrently used AO rels */
  * 3 -> 1 (insertion committed or aborted)
  * 4 -> 6 (compaction transaction committed)
  * 4 -> 1 (compaction transaction aborted)
+ * 4 -> 1 (compaction unsuccessful on segdbs? revert to available)
  * 5 -> 1 (drop transaction committed)
  * 5 -> 2 (drop transaction aborted)
  * 6 -> 5 (drop transaction started)
@@ -240,9 +241,7 @@ extern void UpdateMasterAosegTotals(Relation parentrel,
 						int segno,
 						int64 tupcount,
 						int64 modcount_added);
-extern void UpdateMasterAosegTotalsFromSegments(Relation parentrel,
-									Snapshot appendOnlyMetaDataSnapshot, List *segmentNumList,
-									int64 modcount_added);
+extern void AOUpdateMasterWithFileSegSummary(Relation parentrel, VacuumStmt *vacstmt);
 extern bool AORelRemoveHashEntry(Oid relid);
 extern void AtCommit_AppendOnly(void);
 extern void AtAbort_AppendOnly(void);
