@@ -1309,13 +1309,20 @@ ReceiveAndUnpackTarFile(PGconn *conn, PGresult *res, int rownum)
 					{
 						/*
 						 * We want to retain the contents of pg_log. And for
-						 * pg_xlog we assume is deleted at the start of
-						 * pg_basebackup. We cannot delete pg_xlog because if
-						 * streammode was used then it may have already copied
-						 * new xlog files into pg_xlog directory.
+						 * pg_xlog, we assume that it is deleted at the
+						 * beginning of pg_basebackup execution. We should not
+						 * delete pg_xlog here because if stream mode was
+						 * used, then pg_basebackup's forked WAL receiver
+						 * process may have already written WAL records from
+						 * the replication stream into the basebackup's
+						 * pg_xlog directory. We also prevent the deletion of
+						 * the archive_status directory because the forked WAL
+						 * receiver process will create .done files for
+						 * completed WAL segment files.
 						 */
 						if (pg_str_endswith(filename, "/pg_log") ||
-							pg_str_endswith(filename, "/pg_xlog"))
+							pg_str_endswith(filename, "/pg_xlog") ||
+							pg_str_endswith(filename, "/archive_status"))
 							continue;
 
 						rmtree(filename, true);
