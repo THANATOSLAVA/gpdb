@@ -150,6 +150,13 @@ GPDB supports Python3 with plpython3u UDF
 
 See [how to enable Python3](src/pl/plpython/README.md) for details.
 
+### Bulding GPDB with Go
+
+GPDB has some part of the code written using Go and requires the latest version of golang
+to compile.
+Make sure you download the latest go version from [installing go](https://go.dev/doc/install)
+and update the PATH to make sure you can invoke them
+
 
 ### Building GPDB client tools on Windows
 
@@ -180,6 +187,12 @@ throughout the codebase, but a few larger additions worth noting:
   Contains Greenplum-specific command-line tools for managing the
   cluster. Scripts like gpinit, gpstart, gpstop live here. They are
   mostly written in Python.
+
+* __gpMgmt/bin/go-tools/__
+
+  Contains Greenplum-specific command-line tools.
+  Commands like gpservice live here. They are mostly written in Go.
+*
 
 * __gpAux/__
 

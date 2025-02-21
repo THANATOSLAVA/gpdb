@@ -30,12 +30,17 @@ installprograms: installdirs
 	if [ ! -L $(DESTDIR)$(bindir)/lib/gpcheckcat  ]; then \
 		$(LN_S) ../gpcheckcat $(DESTDIR)$(bindir)/lib/gpcheckcat; \
 	fi
+	# install go-tools
+	$(MAKE) -C go-tools/gpservice install
 	$(INSTALL_DATA) gpload.bat '$(DESTDIR)$(bindir)/gpload.bat'
+
 
 uninstall:
 	for file in $(PROGRAMS); do \
 		rm -f '$(DESTDIR)$(bindir)/'$$file ; \
 	done
+	# uninstall go-tools
+	$(MAKE) -C go-tools/gpservice uninstall
 	rm -f '$(DESTDIR)$(bindir)/gpload.bat'
 
 #

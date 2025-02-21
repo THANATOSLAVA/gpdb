@@ -148,3 +148,10 @@ then run command `ldconfig`.
 
     EOF'
     ```
+
+## Troubleshooting Linux specific issues:
+### Compilation failing for go-tools directory
+When compiling GPDB, if there is an failure because of golang version mismatch, with error:
+`invalid go version` make sure you are on the latest version of golang.
+Latest version of golang can be downloaded and installed from [Installing golang](https://go.dev/doc/install)
+Also update the PATH to use latest golang binary.

@@ -42,6 +42,10 @@ After installation, open MSYS2 command line, run ```pacman -S flex bison```. Add
 
 [Download](https://www.python.org/downloads/release/python-2715/) Windows x86-64 MSI installer and install.
 
+6. Go latest version
+
+[Download](https://go.dev/dl/) Windows x86-64 MSI installer and install.
+
 ## Required dependencies of gpfdist
 
 We will install all dependencies to C:\dep. If you want another location,

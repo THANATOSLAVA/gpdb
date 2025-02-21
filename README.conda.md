@@ -27,7 +27,7 @@ IMPORTANT: Add this path to head of PATH environment, so that Anaconda become th
 Following instructions are for Centos/RHEL/Fedora as example. 
 	sudo yum install git
 	sudo yum groupinstall "Development tools"
-	sudo yum install curl-devel bzip2-devel openssl-devel perl-ExtUtils-Embed   libxml2-devel  openldap-devel  pam pam-devel  perl-devel  readline-devel 
+	sudo yum install curl-devel bzip2-devel openssl-devel perl-ExtUtils-Embed   libxml2-devel  openldap-devel  pam pam-devel  perl-devel  readline-devel golang
 
 The python-devel is not required here because it is provided by Anaconda.
 
