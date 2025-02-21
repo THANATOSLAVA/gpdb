@@ -1,0 +1,226 @@
+syntax = "proto3";
+
+package idl;
+
+option go_package = "../idl";
+
+service Hub {
+    rpc Stop(StopHubRequest) returns (StopHubReply) {}
+    rpc StartAgents(StartAgentsRequest) returns (StartAgentsReply) {}
+    rpc StatusAgents(StatusAgentsRequest) returns (StatusAgentsReply) {}
+    rpc StopAgents(StopAgentsRequest) returns (StopAgentsReply) {}
+    rpc ReportAgentHealth(ReportAgentHealthRequest) returns (ReportAgentHealthResponse) {}
+    rpc GetAllHostNames(GetAllHostNamesRequest) returns (GetAllHostNamesReply) {}
+    rpc IsAgentInitialised(IsAgentInitialisedRequest) returns (IsAgentInitialisedResponse) {}
+    rpc ScheduleTasks(ScheduleTasksRequest) returns (ScheduleTasksReply) {}
+    rpc PauseTasks(PauseTasksRequest) returns (PauseTasksReply) {}
+    rpc ResumeTasks(ResumeTasksRequest) returns (ResumeTasksReply) {}
+    rpc GetTaskStatus(GetTaskStatusRequest) returns (GetTaskStatusReply) {}
+    rpc DispatchInstantTasks(DispatchInstantTasksRequest) returns (stream HubReply) {}
+    rpc ExportTasks(ExportTasksRequest) returns (ExportTasksReply) {}
+}
+
+
+message GetAllHostNamesRequest{
+    repeated string hostList = 1;
+}
+
+message GetAllHostNamesReply{
+    map<string, string> hostNameMap = 1;
+}
+
+message StopHubRequest {}
+
+message StopHubReply {}
+
+message StartAgentsRequest {}
+
+message StartAgentsReply {}
+
+message StatusAgentsRequest {}
+
+message ReportAgentHealthRequest{}
+message ReportAgentHealthResponse{}
+
+message IsAgentInitialisedRequest{
+    repeated string hosts = 1;
+}
+message IsAgentInitialisedResponse{}
+
+
+message ServiceStatus {
+    string role = 1;
+    string host = 2;
+    string status = 3;
+    string uptime = 4;
+    uint32 pid = 5;
+}
+message StatusAgentsReply {
+    repeated ServiceStatus statuses = 1;
+}
+
+message StopAgentsRequest {}
+
+message StopAgentsReply {}
+
+
+message HubReply {
+    oneof message {
+        LogMessage logMsg = 1;
+        string stdoutMsg = 2;
+        ProgressMessage progressMsg = 3;
+        DispatchInstantTasksReply runTaskResponseMsg = 4;
+    };
+}
+
+message LogMessage {
+    string message = 1;
+    logLevel level = 2;
+}
+enum logLevel {
+    FATAL = 0;
+    ERROR = 1;
+    WARNING = 2;
+    INFO = 3;
+    DEBUG = 4;
+}
+message ProgressMessage {
+    string label = 1;
+    int32 current = 2;
+    int32 total = 3;
+}
+
+message gpArray {
+    Segment Coordinator = 1;
+    repeated SegmentPair SegmentArray = 2;
+}
+
+message Segment {
+    int32 port = 1;
+    string dataDirectory = 2;
+    string hostName = 3;
+    string hostAddress = 4;
+    int32 contentid = 5;
+    int32 dbid = 6;
+}
+
+message SegmentPair {
+    Segment primary = 1;
+    Segment mirror = 2;
+}
+
+message ClusterParams {
+    map<string, string> CoordinatorConfig = 1;
+    map<string, string> SegmentConfig = 2;
+    map<string, string> CommonConfig = 3;
+    Locale locale = 4;
+    bool hbaHostnames = 5;
+    string encoding = 6;
+    string suPassword = 7;
+    string dbName = 8;
+    bool dataChecksums = 9;
+}
+
+message Locale {
+    string lc_all = 1;
+    string lc_collate = 2;
+    string lc_ctype = 3;
+    string lc_messages = 4;
+    string lc_monetory = 5;
+    string lc_numeric = 6;
+    string lc_time = 7;
+}
+
+message tasksNameList {
+    repeated string taskList = 1;
+}
+
+message ScheduleTasksRequest {
+    map<string, tasksNameList> schedule_request_arg = 1;
+}
+
+message ScheduleReturnStatus {
+    string status = 1;
+    string errorMsg = 2;
+    repeated TaskStatusResult task_return_status = 3;
+}
+message ScheduleTasksReply {
+    map<string, ScheduleReturnStatus> return_status = 1;
+}
+
+message ResumeTasksRequest {
+    repeated string task_list = 1;
+    bool allTasksIncluded = 2;
+}
+
+message TaskCommandStatus {
+    string status = 1;
+    int32 pid  =2;
+}
+
+message TaskExecutionStatus {
+    string name = 1;
+    string schedule_state = 2;
+    string schedule = 3;
+    string current_execution_status = 4;
+    TaskCommandStatus pre_hook_status = 5;
+    TaskCommandStatus gp_cmd_status = 6;
+    TaskCommandStatus post_hook_status = 7;
+    string LastTriggeredTime = 8;
+    string NextScheduledTime = 9;
+    string startTime = 10;
+    string endTime = 11;
+    int64 runID = 12;
+}
+
+message TaskStatusResult {
+    string name = 1;
+    string status = 2;
+    string errorMsg = 3;
+}
+
+message ResumeTasksReply {
+    repeated TaskStatusResult  task_status = 1;
+}
+
+message DispatchInstantTasksRequest {
+    string task = 1;
+}
+
+message DispatchInstantTasksReply {
+    TaskStatusResult taskStatus = 1;
+    TaskExecutionStatus taskRetStatus = 2;
+}
+
+enum PauseTaskMode {
+    DefaultMode = 0;
+    GracefulMode = 1;
+    ForceMode = 2;
+}
+message PauseTasksRequest {
+    PauseTaskMode pauseMode = 1;
+    repeated string taskList = 2;
+    bool allTasksIncluded = 3;
+}
+
+message PauseTasksReply {
+    repeated TaskStatusResult task_status= 1;
+}
+
+message GetTaskStatusRequest {
+    bool detailed_status = 1;
+}
+
+message StatusHistory{
+    repeated TaskExecutionStatus run_instance_list= 1;
+}
+
+message  GetTaskStatusReply {
+    map<string, StatusHistory> taskStatus = 1;
+}
+
+message ExportTasksRequest {}
+
+message ExportTasksReply {
+    string task_config_in_yaml = 1;
+}
