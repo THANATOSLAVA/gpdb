@@ -57,6 +57,13 @@ resources:
     tag: latest
     <<: *brcm_jfrog_svc_account_docker_credentials
 
+- name: golang-image
+  type: registry-image
+  source:
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/golang"
+    tag: '1.23'
+    <<: *brcm_jfrog_svc_account_credentials
+
 - name: postgres_for_fdw
   type: artifactory-resource
   icon: linux
@@ -87,6 +94,7 @@ jobs:
         unpack: true
     - get: gpdb6-rocky8-build
     - get: gpdb6-rocky8-test
+    - get: golang-image
 
   - put: report_pr_pending
     resource: gpdb_pr
@@ -112,6 +120,14 @@ jobs:
         path: gpdb_pr
         status: success
     do:
+    - task: download_go_dependencies
+      file: gpdb_pr/concourse/tasks/download_go_dependencies.yml
+      input_mapping:
+        gpdb_src: gpdb_pr
+        image: golang-image
+        params:
+          GIT_TOKEN: ((brcm-service-account-github-auth-token))
+
     - task: compile_gpdb_rocky8
       file: gpdb_pr/concourse/tasks/compile_gpdb.yml
       image: gpdb6-rocky8-build
@@ -167,6 +183,7 @@ jobs:
         unpack: true
     - get: gpdb6-rocky8-build
     - get: gpdb6-rocky8-test
+    - get: golang-image
 
   - put: report_pr_pending
     resource: gpdb_pr
@@ -192,6 +209,13 @@ jobs:
         path: gpdb_pr
         status: success
     do:
+    - task: download_go_dependencies
+      file: gpdb_pr/concourse/tasks/download_go_dependencies.yml
+      input_mapping:
+        gpdb_src: gpdb_pr
+      image: golang-image
+      params:
+          GIT_TOKEN: ((brcm-service-account-github-auth-token))
     - task: compile_gpdb_rocky8
       file: gpdb_pr/concourse/tasks/compile_gpdb.yml
       image: gpdb6-rocky8-build

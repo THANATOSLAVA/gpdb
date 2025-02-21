@@ -62,8 +62,11 @@
                       { 'name': 'gplogfilter',
                         'use_concourse_cluster': false},
                     ] %}
-
-
+{% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and  os_type != "oel7-uek" %}
+  {% set GO_TOOLS_TESTS = [
+      {'name': 'gpservice_cli', 'package': 'gpservice'},
+    ] %}
+{% endif %}
 ## ======================================================================
 ##                   _
 ##   __ _ _ __   ___| |__   ___  _ __ ___
@@ -294,6 +297,11 @@ groups:
 {% for test in CLI_BEHAVE_TESTS %}
   - [[ test.name ]]_[[ os_type ]]
 {% endfor %}
+  {% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
+{% for test in GO_TOOLS_TESTS %}
+  - [[ test.name ]]_[[ os_type ]]
+{% endfor %}
+  {% endif %}
   - gpmovemirrors_gpaddmirrors_gpssh-exkeys_[[ os_type ]]
   - gpexpand_[[ os_type ]]
   - gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
@@ -305,6 +313,10 @@ groups:
   - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_[[ os_type ]]
   - gpexpand_demo_[[ os_type ]]
   - check_[[ os_type ]]
+{% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
+  - unit_tests_gotools_[[ os_type ]]
+  - lint_gotools_[[ os_type ]]
+{% endif %}
   - gate_cli_end
 {% endif %}
 
@@ -404,6 +416,11 @@ groups:
   {% for test in CLI_BEHAVE_TESTS %}
   - [[ test.name ]]_[[ os_type ]]
   {% endfor %}
+  {% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
+  {% for test in GO_TOOLS_TESTS %}
+  - [[ test.name ]]_[[ os_type ]]
+  {% endfor %}
+  {% endif %}
   - gpmovemirrors_gpaddmirrors_gpssh-exkeys_[[ os_type ]]
   - gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
   - gpexpand_[[ os_type ]]
@@ -418,6 +435,10 @@ groups:
   - gpexpand_demo_[[ os_type ]]
   - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_[[ os_type ]]
   - check_[[ os_type ]]
+{% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
+  - unit_tests_gotools_[[ os_type ]]
+  - lint_gotools_[[ os_type ]]
+{% endif %}
   - gate_cli_end
 {% endif %}
 
@@ -1028,6 +1049,15 @@ resources:
     interval: 336h
 {% endif %}
 
+- name: golang-image
+  type: registry-image
+  icon: docker
+  tags: [broadcom-internal]
+  check_every: 24h
+  source:
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/golang"
+    tag: 1.23
+    <<: *brcm_jfrog_svc_account_docker_credentials
 ## ======================================================================
 ##    _       _
 ##   (_) ___ | |__  ___
@@ -1104,6 +1134,14 @@ jobs:
         trigger: true
       - get: gpdb6-[[ compile_platform ]]-build
         <<: *get_default_params
+      - get: golang-image
+        <<: *get_default_params
+  - task: download_go_dependencies
+    file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+    image: golang-image
+    tags: [broadcom-internal]
+    params:
+      GIT_TOKEN: ((brcm-service-account-github-auth-token))
   - task: compile_gpdb
     timeout: 24h
     file: gpdb_src/concourse/tasks/compile_gpdb.yml
@@ -2515,6 +2553,73 @@ jobs:
                     [[ test.env ]]
               {% endfor %}
 
+{% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
+{% for test in GO_TOOLS_TESTS %}
+- name: [[ test.name ]]_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+        - get: gpdb_binary
+          <<: *get_default_params
+          resource: bin_gpdb
+          passed: [gate_cli_ccp_start]
+          trigger: true
+        - get: gpdb_src
+          <<: *get_default_params
+          passed: [gate_cli_ccp_start]
+        - get: ccp_src
+          <<: *get_default_params
+        - get: ccp-image
+          <<: *get_default_params
+        - get: golang-image
+          <<: *get_default_params
+  - task: download_go_dependencies
+    file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+    image: golang-image
+    tags: [broadcom-internal]
+    params:
+      GIT_TOKEN: ((brcm-service-account-github-auth-token))
+  - put: terraform
+    inputs: detect
+    params:
+      <<: *ccp_default_params
+      vars:
+        <<: *ccp_default_vars
+        instance_type: n1-standard-2
+        number_of_nodes: 1
+  - task: gen_cluster_single_host
+    file: ccp_src/ci/tasks/gen_cluster.yml
+    image: ccp-image
+    params:
+      <<: *ccp_gen_cluster_default_params
+  - task: single_host_tests
+    image: ccp-image
+    config:
+      platform: linux
+      inputs:
+        - name: gpdb_src
+        - name: ccp_src
+        - name: cluster_env_files
+        - name: ccp-image
+      params:
+        utility: [[ test.name ]]
+        {% if test.package %}
+        package: [[ test.package ]]
+        {% else %}
+        package: gpctl
+        {% endif %}
+      run:
+        path: gpdb_src/gpMgmt/bin/go-tools/ci/scripts/run_integration_tests.bash
+      on_success:
+        <<: *ccp_destroy
+  ensure:
+    <<: *set_failed
+{% endfor %}
+{% endif %}
+
 - name: cli_cross_subnet_[[ os_type ]]
 {% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
   build_logs_to_retain: 50
@@ -2896,6 +3001,87 @@ jobs:
       image: gpdb6-[[ os_type ]]-test
       params:
         BEHAVE_FLAGS: --tags=gpexpand --tags=demo_cluster
+
+{% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
+- name: lint_gotools_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - get: gpdb_src
+      <<: *get_default_params
+      passed: [gate_cli_start]
+      trigger: true
+    - get: golang-image
+      <<: *get_default_params
+    - task: download_go_dependencies
+      file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+      image: golang-image
+      tags: [broadcom-internal]
+      params:
+        GIT_TOKEN: ((brcm-service-account-github-auth-token))
+    - task: lint_gotools_[[ os_type ]]
+      config:
+        platform: linux
+        image_resource:
+          type: registry-image
+          tags: [broadcom-internal]
+          source:
+            repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/golangci/golangci-lint"
+            tag: latest
+            <<: *brcm_jfrog_svc_account_docker_credentials
+        inputs:
+          - name: gpdb_src
+        run:
+          path: bash
+          args:
+            - -c
+            - |
+              set -eux -o pipefail
+              cd gpdb_src/gpMgmt/bin/go-tools/gpservice
+              make lint
+{% endif %}
+
+{% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
+- name: unit_tests_gotools_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            <<: *get_default_params
+            passed: [gate_cli_start]
+            trigger: true
+          - get: gpdb6-[[ os_type ]]-test
+            <<: *get_default_params
+          - get: golang-image
+            <<: *get_default_params
+    - task: download_go_dependencies
+      file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+      image: golang-image
+      tags: [broadcom-internal]
+      params:
+        GIT_TOKEN: ((brcm-service-account-github-auth-token))
+    - task: unit_tests_gotools_[[ os_type ]]
+      image: gpdb6-[[ os_type ]]-test
+      config:
+        platform: linux
+        inputs:
+          - name: gpdb_src
+        run:
+          path: bash
+          args:
+            - -c
+            - |
+              set -eux -o pipefail
+              ./gpdb_src/concourse/scripts/setup_gpadmin_user.bash
+              chown -R gpadmin:gpadmin gpdb_src
+              su gpadmin -c '
+              cd gpdb_src/gpMgmt/bin/go-tools/gpservice
+              make unit'
+{% endif %}
 
 - name: check_[[ os_type ]]
 {% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}

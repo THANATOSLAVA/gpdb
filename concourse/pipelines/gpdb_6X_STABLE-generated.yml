@@ -20,8 +20,6 @@
 
 
 
-
-
 ## ======================================================================
 ##                   _
 ##   __ _ _ __   ___| |__   ___  _ __ ___
@@ -234,6 +232,7 @@ groups:
   - gpinitstandby_rocky8
   - gprecoverseg_rocky8
   - gprecoverseg_newhost_rocky8
+  - gpservice_cli_rocky8
   - gpmovemirrors_gpaddmirrors_gpssh-exkeys_rocky8
   - gpexpand_rocky8
   - gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_rocky8
@@ -243,6 +242,8 @@ groups:
   - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_rocky8
   - gpexpand_demo_rocky8
   - check_rocky8
+  - unit_tests_gotools_rocky8
+  - lint_gotools_rocky8
   - gate_cli_end
 
   ## --------------------------------------------------------------------
@@ -315,6 +316,7 @@ groups:
   - gpinitstandby_rocky8
   - gprecoverseg_rocky8
   - gprecoverseg_newhost_rocky8
+  - gpservice_cli_rocky8
   - gpmovemirrors_gpaddmirrors_gpssh-exkeys_rocky8
   - gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_rocky8
   - gpexpand_rocky8
@@ -327,6 +329,8 @@ groups:
   - gpexpand_demo_rocky8
   - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_rocky8
   - check_rocky8
+  - unit_tests_gotools_rocky8
+  - lint_gotools_rocky8
   - gate_cli_end
 
 - name: advancedanalytics
@@ -752,6 +756,14 @@ resources:
     path_pattern: 'postgresql-(?P<version>10\.4)\.tar\.gz$'
 
 
+- name: golang-image
+  type: registry-image
+  icon: docker
+  check_every: 24h
+  source:
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/golang"
+    tag: 1.23
+    <<: *brcm_jfrog_svc_account_docker_credentials
 ## ======================================================================
 ##    _       _
 ##   (_) ___ | |__  ___
@@ -816,6 +828,13 @@ jobs:
         trigger: true
       - get: gpdb6-rocky8-build
         <<: *get_default_params
+      - get: golang-image
+        <<: *get_default_params
+  - task: download_go_dependencies
+    file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+    image: golang-image
+    params:
+      GIT_TOKEN: ((brcm-service-account-github-auth-token))
   - task: compile_gpdb
     timeout: 24h
     file: gpdb_src/concourse/tasks/compile_gpdb.yml
@@ -2358,6 +2377,62 @@ jobs:
                     BEHAVE_FLAGS: --tags=gpactivatestandby --tags=~concourse_cluster,demo_cluster
                     
 
+- name: gpservice_cli_rocky8
+  build_logs_to_retain: 50
+  plan:
+  - in_parallel:
+      steps:
+        - get: gpdb_binary
+          <<: *get_default_params
+          resource: bin_gpdb
+          passed: [gate_cli_ccp_start]
+          trigger: true
+        - get: gpdb_src
+          <<: *get_default_params
+          passed: [gate_cli_ccp_start]
+        - get: ccp_src
+          <<: *get_default_params
+        - get: ccp-image
+          <<: *get_default_params
+        - get: golang-image
+          <<: *get_default_params
+  - task: download_go_dependencies
+    file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+    image: golang-image
+    params:
+      GIT_TOKEN: ((brcm-service-account-github-auth-token))
+  - put: terraform
+    inputs: detect
+    params:
+      <<: *ccp_default_params
+      vars:
+        <<: *ccp_default_vars
+        instance_type: n1-standard-2
+        number_of_nodes: 1
+  - task: gen_cluster_single_host
+    file: ccp_src/ci/tasks/gen_cluster.yml
+    image: ccp-image
+    params:
+      <<: *ccp_gen_cluster_default_params
+  - task: single_host_tests
+    image: ccp-image
+    config:
+      platform: linux
+      inputs:
+        - name: gpdb_src
+        - name: ccp_src
+        - name: cluster_env_files
+        - name: ccp-image
+      params:
+        utility: gpservice_cli
+        package: gpservice
+      run:
+        path: gpdb_src/gpMgmt/bin/go-tools/ci/scripts/run_integration_tests.bash
+      on_success:
+        <<: *ccp_destroy
+  ensure:
+    <<: *set_failed
+
 - name: cli_cross_subnet_rocky8
   build_logs_to_retain: 50
   plan:
@@ -2732,6 +2807,76 @@ jobs:
       image: gpdb6-rocky8-test
       params:
         BEHAVE_FLAGS: --tags=gpexpand --tags=demo_cluster
+
+- name: lint_gotools_rocky8
+  build_logs_to_retain: 50
+  plan:
+    - get: gpdb_src
+      <<: *get_default_params
+      passed: [gate_cli_start]
+      trigger: true
+    - get: golang-image
+      <<: *get_default_params
+    - task: download_go_dependencies
+      file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+      image: golang-image
+      params:
+        GIT_TOKEN: ((brcm-service-account-github-auth-token))
+    - task: lint_gotools_rocky8
+      config:
+        platform: linux
+        image_resource:
+          type: registry-image
+          source:
+            repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/golangci/golangci-lint"
+            tag: latest
+            <<: *brcm_jfrog_svc_account_docker_credentials
+        inputs:
+          - name: gpdb_src
+        run:
+          path: bash
+          args:
+            - -c
+            - |
+              set -eux -o pipefail
+              cd gpdb_src/gpMgmt/bin/go-tools/gpservice
+              make lint
+
+- name: unit_tests_gotools_rocky8
+  build_logs_to_retain: 50
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            <<: *get_default_params
+            passed: [gate_cli_start]
+            trigger: true
+          - get: gpdb6-rocky8-test
+            <<: *get_default_params
+          - get: golang-image
+            <<: *get_default_params
+    - task: download_go_dependencies
+      file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+      image: golang-image
+      params:
+        GIT_TOKEN: ((brcm-service-account-github-auth-token))
+    - task: unit_tests_gotools_rocky8
+      image: gpdb6-rocky8-test
+      config:
+        platform: linux
+        inputs:
+          - name: gpdb_src
+        run:
+          path: bash
+          args:
+            - -c
+            - |
+              set -eux -o pipefail
+              ./gpdb_src/concourse/scripts/setup_gpadmin_user.bash
+              chown -R gpadmin:gpadmin gpdb_src
+              su gpadmin -c '
+              cd gpdb_src/gpMgmt/bin/go-tools/gpservice
+              make unit'
 
 - name: check_rocky8
   build_logs_to_retain: 50

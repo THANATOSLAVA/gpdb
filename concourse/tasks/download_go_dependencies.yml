@@ -1,0 +1,16 @@
+platform: linux
+
+image_resource:
+  type: registry-image
+
+inputs:
+  - name: gpdb_src
+
+outputs:
+  - name: gpdb_src
+
+params:
+    GIT_TOKEN:
+
+run:
+  path: gpdb_src/concourse/scripts/download_go_dependencies.bash
