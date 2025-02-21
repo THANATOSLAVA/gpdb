@@ -41,26 +41,17 @@ relation = 'gp_configuration_history'::regclass;
 select count(*) = 2 as in_sync from gp_segment_configuration
 where content = 0 and mode = 's';
 
+-- Ensure that we don't mark a segment down if the libpq prober -> handler
+-- connection is busy.
 alter system set gp_fts_probe_retries to 0;
 select pg_reload_conf();
 
-set optimizer = off;
-
--- start_ignore
-\! gpconfig -c client_min_messages -v DEBUG1
-\! gpstop -u
--- end_ignore
-
+select gp_inject_fault('fts_receive_busy_conn', 'skip', 1);
 select gp_request_fts_probe_scan();
+select gp_wait_until_triggered_fault('fts_receive_busy_conn', 1, 1);
+select gp_inject_fault('fts_receive_busy_conn', 'reset', 1);
 
 select count(*) from gp_segment_configuration where status = 'd';
-
--- start_ignore
-\! gpconfig -r client_min_messages
-\! gpstop -u
--- end_ignore
-
-reset optimizer;
 
 alter system reset gp_fts_probe_interval;
 alter system reset gp_fts_probe_retries;

@@ -760,6 +760,7 @@ ftsReceive(fts_context *context)
 
 	for (i = 0; i < context->num_pairs; i++)
 	{
+		bool	isBusy;
 		ftsInfo = &context->perSegInfos[i];
 		switch(ftsInfo->state)
 		{
@@ -788,8 +789,14 @@ ftsReceive(fts_context *context)
 					ftsInfo->state = nextFailedState(ftsInfo->state);
 					break;
 				}
+
+				isBusy = PQisBusy(ftsInfo->conn);
+#ifdef FAULT_INJECTOR
+				if (SIMPLE_FAULT_INJECTOR("fts_receive_busy_conn") == FaultInjectorTypeSkip)
+					isBusy = true;
+#endif
 				/* Parse the response. */
-				if (PQisBusy(ftsInfo->conn))
+				if (isBusy)
 				{
 					/*
 					 * There is not enough data in the buffer.
