@@ -1,7 +1,8 @@
 use strict;
 use warnings;
+use PostgresNode;
 use TestLib;
-use Test::More tests => 13;
+use Test::More tests => 16;
 
 my $tempdir = TestLib::tempdir;
 
@@ -11,6 +12,23 @@ program_options_handling_ok('pg_controldata');
 command_fails(['pg_controldata'], 'pg_controldata without arguments fails');
 command_fails([ 'pg_controldata', 'nonexistent' ],
 	'pg_controldata with nonexistent directory fails');
-system_or_bail 'initdb', '-D', "$tempdir/data", '-A', 'trust';
-command_like([ 'pg_controldata', "$tempdir/data" ],
-	qr/checkpoint/, 'pg_controldata produces output');
+
+my $node = get_new_node('main');
+$node->init;
+
+command_like([ 'pg_controldata', $node->data_dir ],
+    qr/checkpoint/, 'pg_controldata produces output');
+
+# check with a corrupted pg_control
+my $pg_control = $node->data_dir . '/global/pg_control';
+my $size = (stat($pg_control))[7];
+
+open my $fh, '>', $pg_control or BAIL_OUT($!);
+binmode $fh;
+# fill file with zeros
+print $fh pack("x[$size]");
+close $fh;
+
+command_like([ 'pg_controldata', $node->data_dir ],
+     qr/WARNING: Calculated CRC checksum does not match value stored in file/,
+    'pg_controldata with corrupted pg_control');
