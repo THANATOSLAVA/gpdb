@@ -30,28 +30,28 @@ rc-build-type-gcs: ".debug"
 rc-build-type-regex: "\\.debug"
 reduced-frequency-trigger-start-rocky8: 0:00 AM
 reduced-frequency-trigger-stop-rocky8: 0:59 AM
-reduced-frequency-trigger-start-rhel8: 1:00 AM
+reduced-frequency-trigger-start-rhel8: 2:00 AM
 reduced-frequency-trigger-stop-rhel8: 2:59 AM
-reduced-frequency-trigger-start-ubuntu20.04: 2:30 AM
-reduced-frequency-trigger-stop-ubuntu20.04: 3:29 AM
-reduced-frequency-trigger-start-centos7: 5:00 AM
-reduced-frequency-trigger-stop-centos7: 5:59 AM
-reduced-frequency-trigger-start-centos6: 7:30 AM
-reduced-frequency-trigger-stop-centos6: 8:29 AM
+reduced-frequency-trigger-start-ubuntu20.04: 4:00 AM
+reduced-frequency-trigger-stop-ubuntu20.04: 4:59 AM
+reduced-frequency-trigger-start-centos7: 6:00 AM
+reduced-frequency-trigger-stop-centos7: 6:59 AM
+reduced-frequency-trigger-start-centos6: 8:00 AM
+reduced-frequency-trigger-stop-centos6: 8:59 AM
 reduced-frequency-trigger-start-oel8: 10:00 AM
 reduced-frequency-trigger-stop-oel8: 10:59 AM
-reduced-frequency-trigger-start-oel7: 12:30 AM
-reduced-frequency-trigger-stop-oel7: 1:29 PM
-reduced-frequency-trigger-start-oel7-uek: 3:00 PM
-reduced-frequency-trigger-stop-oel7-uek: 3:59 PM
-reduced-frequency-trigger-start-rhel9: 5:30 PM
-reduced-frequency-trigger-stop-rhel9: 6:29 PM
-reduced-frequency-trigger-start-oel9: 7:00 PM
-reduced-frequency-trigger-stop-oel9: 7:59 PM
-reduced-frequency-trigger-start-rocky9: 11:00 PM
-reduced-frequency-trigger-stop-rocky9: 11:59 PM
-reduced-frequency-trigger-start-oel8-uek: 11:00 AM
-reduced-frequency-trigger-stop-oel8-uek: 11:59 AM
+reduced-frequency-trigger-start-oel7: 12:00 PM
+reduced-frequency-trigger-stop-oel7: 1:00 PM
+reduced-frequency-trigger-start-oel7-uek: 2:00 PM
+reduced-frequency-trigger-stop-oel7-uek: 2:59 PM
+reduced-frequency-trigger-start-rhel9: 4:00 PM
+reduced-frequency-trigger-stop-rhel9: 4:59 PM
+reduced-frequency-trigger-start-oel9: 6:00 PM
+reduced-frequency-trigger-stop-oel9: 6:59 PM
+reduced-frequency-trigger-start-rocky9: 8:00 PM
+reduced-frequency-trigger-stop-rocky9: 8:59 PM
+reduced-frequency-trigger-start-oel8-uek: 10:30 PM
+reduced-frequency-trigger-stop-oel8-uek: 10:59 PM
 gpdb_src-trigger-flag: true
 configure_flags: "--enable-cassert --enable-tap-tests"
 configure_flags_with_extensions: "--enable-cassert --enable-tap-tests --enable-debug-extensions"
