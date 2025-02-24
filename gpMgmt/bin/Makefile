@@ -30,8 +30,12 @@ installprograms: installdirs
 	if [ ! -L $(DESTDIR)$(bindir)/lib/gpcheckcat  ]; then \
 		$(LN_S) ../gpcheckcat $(DESTDIR)$(bindir)/lib/gpcheckcat; \
 	fi
-	# install go-tools
-	$(MAKE) -C go-tools/gpservice install
+
+	# Install go-tools if required
+	if [ "$(SKIP_GOLANG_TOOLS)" != "true" ]; then \
+		$(MAKE) -C go-tools/gpservice install; \
+	fi
+
 	$(INSTALL_DATA) gpload.bat '$(DESTDIR)$(bindir)/gpload.bat'
 
 
