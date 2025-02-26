@@ -2090,13 +2090,13 @@ Specifies the maximum amount of memory to be used in maintenance operations, suc
 
 ## <a id="max_appendonly_tables"></a>max\_appendonly\_tables 
 
-Sets the maximum number of concurrent transactions that can write to or update append-optimized tables. Transactions that exceed the maximum return an error.
+Sets the maximum number of append-optimized tables that can be written to or updated at the same time. Operations that exceed the maximum return an error.
 
-Operations that are counted are `INSERT`, `UPDATE`, `COPY`, and `VACUUM` operations. The limit is only for in-progress transactions. Once a transaction ends \(either aborted or committed\), it is no longer counted against this limit.
+Operations that are counted are `INSERT`, `UPDATE`, `COPY`, and `VACUUM` operations. The limit is only for append-optimized tables that are being modified by in-progress transactions. Once a transaction ends \(either aborted or committed\), the tables that are being modified no longer counted against this limit.
 
 > **Note** Greenplum Database limits the maximum number of concurrent inserts into an append-only table to 127.
 
-For operations against a partitioned table, each subpartition \(child table\) that is an append-optimized table and is changed counts as a single table towards the maximum. For example, a partitioned table `p_tbl` is defined with three subpartitions that are append-optimized tables `p_tbl_ao1`, `p_tbl_ao2`, and `p_tbl_ao3`. An `INSERT` or `UPDATE` command against the partitioned table `p_tbl` that changes append-optimized tables `p_tbl_ao1` and `p_tbl_ao2` is counted as two transactions.
+For operations against a partitioned table, each leaf partition that is an append-optimized table and is changed counts as a single table towards the maximum. For example, a partitioned table `p_tbl` is defined with three subpartitions that are append-optimized tables `p_tbl_ao1`, `p_tbl_ao2`, and `p_tbl_ao3`. An `INSERT` or `UPDATE` command against the partitioned table `p_tbl` that changes append-optimized tables `p_tbl_ao1` and `p_tbl_ao2` will contribute two towards the limit.
 
 Increasing the limit allocates more shared memory on the master host at server start.
 
