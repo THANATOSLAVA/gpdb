@@ -73,7 +73,7 @@ class StartSegmentsOperation:
     def __init__(self, workerPool, quiet, gpVersion,
                  gpHome, masterDataDirectory, master_checksum_value=None, timeout=SEGMENT_TIMEOUT_DEFAULT,
                  specialMode=None, wrapper=None, wrapper_args=None, parallel=gp.DEFAULT_GPSTART_NUM_WORKERS,
-                 logfileDirectory=False, restrictedMode=False):
+                 logfileDirectory=False, restrictedMode=False, enableRestrictedModeResMgmt=False):
         checkNotNone("workerPool", workerPool)
         self.__workerPool = workerPool
         self.__quiet = quiet
@@ -89,6 +89,7 @@ class StartSegmentsOperation:
         self.master_checksum_value = master_checksum_value
         self.logfileDirectory = logfileDirectory
         self.restrictedMode = restrictedMode
+        self.enableRestrictedModeResMgmt = enableRestrictedModeResMgmt
 
     def startSegments(self, gpArray, segments, startMethod, era):
         """
@@ -185,7 +186,8 @@ class StartSegmentsOperation:
                                    wrapper_args=self.__wrapper_args,
                                    parallel=self.__parallel,
                                    logfileDirectory=self.logfileDirectory,
-                                   restrictedMode=self.restrictedMode)
+                                   restrictedMode=self.restrictedMode,
+                                   enableRestrictedModeResMgmt=self.enableRestrictedModeResMgmt)
             self.__workerPool.addCommand(cmd)
 
         if self.__quiet:

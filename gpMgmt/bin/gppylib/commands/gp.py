@@ -241,31 +241,38 @@ class PgCtlBackendOptions(CmdArgs):
         if utility: self.append("-c gp_role=utility")
         return self
 
-    def set_restricted_master(self, restricted, max_connections):
+    def set_restricted_master(self, restricted, max_connections, enable_resource_management):
         """
         @param restricted: true if restricting connections
         @param max_connections: connection limit
-        @param gp_resource_manager: queue
+        @param enable_resource_management: true if gp_resource_manager is not altered
+                                           if false gp_resource_manager: queue
         Superuser sessions are the only ones allowed in restricted mode.
         Typically superusers (such as gpadmin) are assigned to resource groups with limited
         resources (where regular users get more resources)
         In restricted mode, we typically want to skip any unnecessary resource throttling as superuser sessions are the only ones running.
         Failing to do this would mean we would be throttling critical recovery/backup/etc actions undertaken in restricted mode.
         """
-        if restricted:
+        if restricted and enable_resource_management:
+            self.append("-c superuser_reserved_connections=%s " % max_connections)
+        elif restricted and not enable_resource_management:
             self.append("-c superuser_reserved_connections=%s -c gp_resource_manager=queue" % max_connections)
+
         return self
 
-    def set_restricted_segment(self, restricted):
+    def set_restricted_segment(self, restricted, enable_resource_management):
         """
         @param restricted: true if restricting connections
-        @param gp_resource_manager: queue
+        @param enable_resource_management: true if gp_resource_manager is not altered
+                                           if false gp_resource_manager: queue
         Typically superusers (such as gpadmin) are assigned to resource groups with limited
         resources (where regular users get more resources)
         In restricted mode, we typically want to skip any unnecessary resource throttling as superuser sessions are the only ones running.
         Failing to do this would mean we would be throttling critical recovery/backup/etc actions undertaken in restricted mode.
         """
-        if restricted: self.append("-c gp_resource_manager=queue")
+        if restricted and not enable_resource_management:
+            self.append("-c gp_resource_manager=queue")
+
         return self
 
 
@@ -341,7 +348,7 @@ class MasterStart(Command):
     def __init__(self, name, dataDir, port, era,
                  wrapper, wrapper_args, specialMode=None, restrictedMode=False, timeout=SEGMENT_TIMEOUT_DEFAULT,
                  max_connections=1, utilityMode=False, ctxt=LOCAL, remoteHost=None,
-                 wait=True
+                 wait=True, enable_restricted_mode_resmgmt=False
                  ):
         self.dataDir=dataDir
         self.port=port
@@ -354,7 +361,7 @@ class MasterStart(Command):
         b.set_master(is_utility_mode=utilityMode)
         b.set_utility(utilityMode)
         b.set_special(specialMode)
-        b.set_restricted_master(restrictedMode, max_connections)
+        b.set_restricted_master(restrictedMode, max_connections, enable_restricted_mode_resmgmt)
 
         # build pg_ctl command
         c = PgCtlStartArgs(dataDir, b, era, wrapper, wrapper_args, wait, timeout)
@@ -365,10 +372,10 @@ class MasterStart(Command):
     @staticmethod
     def local(name, dataDir, port, era,
               wrapper, wrapper_args, specialMode=None, restrictedMode=False, timeout=SEGMENT_TIMEOUT_DEFAULT,
-              max_connections=1, utilityMode=False):
+              max_connections=1, utilityMode=False, enable_restricted_mode_resmgmt=False):
         cmd=MasterStart(name, dataDir, port, era,
                         wrapper, wrapper_args, specialMode, restrictedMode, timeout,
-                        max_connections, utilityMode)
+                        max_connections, utilityMode, enable_restricted_mode_resmgmt=enable_restricted_mode_resmgmt)
         cmd.run(validateAfter=True)
 
 #-----------------------------------------------
@@ -396,7 +403,7 @@ class SegmentStart(Command):
                  utilityMode=False, ctxt=LOCAL, remoteHost=None,
                  pg_ctl_wait=True, timeout=SEGMENT_TIMEOUT_DEFAULT,
                  specialMode=None, wrapper=None, wrapper_args=None,
-                 restrictedMode=False):
+                 restrictedMode=False, enableRestrictedModeResMgmt=False):
 
         # This is referenced from calling code
         self.segment = gpdb
@@ -409,7 +416,7 @@ class SegmentStart(Command):
         b = PgCtlBackendOptions(port)
         b.set_utility(utilityMode)
         b.set_special(specialMode)
-        b.set_restricted_segment(restrictedMode)
+        b.set_restricted_segment(restrictedMode, enableRestrictedModeResMgmt)
 
         # build pg_ctl command
         c = PgCtlStartArgs(datadir, b, era, wrapper, wrapper_args, pg_ctl_wait, timeout)
@@ -650,6 +657,13 @@ class GpSegStartArgs(CmdArgs):
         if restricted: self.append("-R")
         return self
 
+    def set_enable_restricted_mode_resmgmt(self, enable_restricted_mode_resmgmt):
+        """
+        @param enable_restricted_mode_resmgmt: true if resource management is enabled in restricted mode
+        """
+        if enable_restricted_mode_resmgmt: self.append("--enable-restricted-mode-resmgmt")
+        return self
+
 
 
 class GpSegStartCmd(Command):
@@ -658,7 +672,7 @@ class GpSegStartCmd(Command):
                  timeout=SEGMENT_TIMEOUT_DEFAULT, verbose=False,
                  ctxt=LOCAL, remoteHost=None, pickledTransitionData=None,
                  specialMode=None, wrapper=None, wrapper_args=None,
-                 parallel=None, logfileDirectory=False, restrictedMode=False):
+                 parallel=None, logfileDirectory=False, restrictedMode=False, enableRestrictedModeResMgmt=False):
 
         # Referenced by calling code (in operations/startSegments.py), create a clone
         self.dblist = [x for x in segments]
@@ -672,6 +686,7 @@ class GpSegStartCmd(Command):
         c.set_segments(segments)
         c.set_parallel(parallel)
         c.set_restricted(restrictedMode)
+        c.set_enable_restricted_mode_resmgmt(enableRestrictedModeResMgmt)
 
         cmdStr = str(c)
         logger.debug(cmdStr)

@@ -7,7 +7,7 @@ Starts a Greenplum Database system.
 ```
 gpstart [-d <master_data_directory>] [-B <parallel_processes>] [-R]
         [-m] [-y] [-a] [-t <timeout_seconds>] [-l <logfile_directory>] 
-        [--skip-heap-checksum-validation]
+        [--skip-heap-checksum-validation] [--enable-restricted-mode-resmgmt]
         [-v | -q]
 
 gpstart -? | -h | --help 
@@ -73,6 +73,9 @@ If the standby master is not accessible, you can start the system and troublesho
 
 -R
 :   Starts Greenplum Database in restricted mode with resource management turned off \(only database superusers are allowed to connect\).
+
+--enable-restricted-mode-resmgmt
+:   Enable resource management in restricted mode. By default, resource management is disabled in restricted mode. Typical maintenance tasks conducted in restricted mode should not be throttled by the usually low resources configured for superusers. If you have superusers spread across multiple groups, and these groups are all running queries during restricted mode, enable this flag to respect their resource allocations.
 
 --skip-heap-checksum-validation
 :   During startup, the utility does not validate the consistency of the heap checksum setting among the Greenplum Database master and segment instances. The default is to ensure that the heap checksum setting is the same on all instances, either enabled or deactivated.

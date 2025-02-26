@@ -174,15 +174,25 @@ Feature: gpstart behave tests
           Then psql should return a return code of 0
 
     @demo_cluster
-    Scenario: gpstart in restricted mode should start the cluster with resource manager as "queue"
+    Scenario Outline: <command> in restricted mode should start the cluster with resource manager <resource_manager_state>
       Given the database is running
       And the user runs "gpstop -a"
-      When the user runs "gpstart -aR"
-      Then "gpstart -aR" should return a return code of 0
+
+      When the user runs <command>
+      Then <command> should return a return code of 0
       And the user runs "gpconfig -s gp_resource_manager"
+      Then gpconfig should return a return code of 0
+      And gpconfig should print "Master  value: <resource_manager_value>" to stdout
+      And gpconfig should print "Segment value: <resource_manager_value>" to stdout
+
+      Then the user runs "gpstop -ar"
+      And "gpstop -ar" should return a return code of 0
+      When the user runs "gpconfig -s gp_resource_manager"
       Then gpconfig should return a return code of 0
       And gpconfig should print "Master  value: queue" to stdout
       And gpconfig should print "Segment value: queue" to stdout
 
-      Then the user runs "gpstop -ar"
-      And "gpstop -ar" should return a return code of 0
+      Examples:
+        | command                                            | resource_manager_state  | resource_manager_value |
+        | "gpstart -aR"                                      | off                     | queue                  |
+        | "gpstart -aR --enable-restricted-mode-resmgmt"     | on                      | queue                  |

@@ -53,6 +53,7 @@ class GpStart:
                  timeout=SEGMENT_TIMEOUT_DEFAULT,
                  logfileDirectory=False,
                  skip_heap_checksum_validation=False,
+                 enable_restricted_mode_resmgmt=False
                  ):
         assert (specialMode in [None, 'maintenance'])
         self.specialMode = specialMode
@@ -71,6 +72,7 @@ class GpStart:
         self.skip_standby_check = skip_standby_check
         self.logfileDirectory = logfileDirectory
         self.skip_heap_checksum_validation = skip_heap_checksum_validation
+        self.enable_restricted_mode_resmgmt = enable_restricted_mode_resmgmt
 
         #
         # Some variables that are set during execution
@@ -410,7 +412,9 @@ class GpStart:
 
     ######
     def _startMaster(self):
-        if self.restricted:
+        if self.restricted and self.enable_restricted_mode_resmgmt:
+            logger.info("Starting Master instance in RESTRICTED mode with resource management turned on")
+        elif self.restricted and not self.enable_restricted_mode_resmgmt:
             logger.info("Starting Master instance in RESTRICTED mode with resource management turned off")
         else:
             logger.info("Starting Master instance in admin mode")
@@ -419,7 +423,8 @@ class GpStart:
                              self.master_datadir, self.port, self.era, wrapper=self.wrapper,
                              wrapper_args=self.wrapper_args, specialMode=self.specialMode,
                              restrictedMode=self.restricted, timeout=self.timeout, utilityMode=True,
-                             max_connections=self.max_connections)
+                             max_connections=self.max_connections,
+                             enable_restricted_mode_resmgmt=self.enable_restricted_mode_resmgmt)
         cmd.run()
 
         if cmd.get_results().rc != 0:
@@ -466,7 +471,8 @@ class GpStart:
         segmentStartOp = StartSegmentsOperation(self.pool, self.quiet, self.gpversion,
                                                 self.gphome, self.master_datadir, self.master_checksum_value,
                                                 self.timeout, self.specialMode, self.wrapper, self.wrapper_args, self.parallel,
-                                                logfileDirectory=self.logfileDirectory, restrictedMode=self.restricted)
+                                                logfileDirectory=self.logfileDirectory, restrictedMode=self.restricted,
+                                                enableRestrictedModeResMgmt=self.enable_restricted_mode_resmgmt)
         segmentStartResult = segmentStartOp.startSegments(self.gparray, segmentsToStart, startMode, self.era)
 
         # see if we have at least one segment per content
@@ -699,7 +705,9 @@ class GpStart:
             Returns a tuple of (result[bool], message[string])
         """
         restrict_txt = ""
-        if self.restricted:
+        if self.restricted and self.enable_restricted_mode_resmgmt:
+            restrict_txt = "in RESTRICTED mode with resource management turned on"
+        elif self.restricted and not self.enable_restricted_mode_resmgmt:
             restrict_txt = "in RESTRICTED mode with resource management turned off"
 
         logger.info("Starting Master instance %s directory %s %s" % (
@@ -710,7 +718,7 @@ class GpStart:
                              self.master_datadir, self.port, self.era,
                              wrapper=self.wrapper, wrapper_args=self.wrapper_args,
                              specialMode=self.specialMode, restrictedMode=self.restricted, timeout=self.timeout,
-                             max_connections=self.max_connections
+                             max_connections=self.max_connections, enable_restricted_mode_resmgmt=self.enable_restricted_mode_resmgmt
                              )
 
         # check that master is running now
@@ -793,6 +801,10 @@ class GpStart:
                          help='number of segment hosts to run in parallel. Default is %d' % gp.DEFAULT_GPSTART_NUM_WORKERS)
         addTo.add_option('-R', '--restricted', action='store_true',
                          help='start in restricted mode with resource management turned off. Only users with superuser privilege are allowed to connect.')
+        addTo.add_option('--enable-restricted-mode-resmgmt', dest='enable_restricted_mode_resmgmt',
+                         action='store_true', default=False, help='Enable resource management in restricted mode. '
+                                                                  'Note: Starting up the cluster in restricted mode without this '
+                                                                  'will disable resource management if configured.')
         addTo.add_option('-t', '--timeout', dest='timeout', default=SEGMENT_TIMEOUT_DEFAULT, type='int',
                          help='time to wait for segment startup (in seconds)')
         addTo.add_option('', '--wrapper', dest="wrapper", default=None, type='string')
@@ -834,7 +846,8 @@ class GpStart:
                        wrapper_args=options.wrapper_args,
                        skip_standby_check=options.skip_standby_check,
                        logfileDirectory=logfileDirectory,
-                       skip_heap_checksum_validation=options.skip_heap_checksum_validation
+                       skip_heap_checksum_validation=options.skip_heap_checksum_validation,
+                       enable_restricted_mode_resmgmt=options.enable_restricted_mode_resmgmt
                        )
 
 

@@ -132,7 +132,8 @@ class GpSegStart:
 
     def __init__(self, dblist, gpversion, mirroringMode, num_cids, era,
                  timeout, pickledTransitionData, specialMode, wrapper, wrapper_args,
-                 master_checksum_version, segment_batch_size, logfileDirectory=False, restrictedMode=False):
+                 master_checksum_version, segment_batch_size, logfileDirectory=False, restrictedMode=False,
+                 enableRestrictedModeResMgmt=False):
 
         # validate/store arguments
         #
@@ -167,6 +168,7 @@ class GpSegStart:
         self.logfileDirectory      = logfileDirectory
         self.master_checksum_version = master_checksum_version
         self.restricted            = restrictedMode
+        self.enableRestrictedModeResMgmt = enableRestrictedModeResMgmt
 
     def getOverallStatusKeys(self):
         return self.overall_status.dirmap.keys()
@@ -266,7 +268,8 @@ class GpSegStart:
                                   specialMode=self.specialMode,
                                   wrapper=self.wrapper,
                                   wrapper_args=self.wrapper_args,
-                                  restrictedMode=self.restricted)
+                                  restrictedMode=self.restricted,
+                                  enableRestrictedModeResMgmt=self.enableRestrictedModeResMgmt)
             self.pool.addCommand(cmd)
 
         self.pool.join()
@@ -359,6 +362,10 @@ class GpSegStart:
                           help='Max number of segments per host to operate on in parallel.')
         parser.add_option('-R', '--restricted', action='store_true',
                           help='start in restricted mode with resource management turned off. Only users with superuser privilege are allowed to connect.')
+        parser.add_option('--enable-restricted-mode-resmgmt', dest='enable_restricted_mode_resmgmt',
+                         action='store_true', default=False, help='Enable resource management in restricted mode. '
+                                                                  'Note: Starting up the cluster in restricted mode without this '
+                                                                  'will disable resource management if configured.')
 
         return parser
 
@@ -382,7 +389,8 @@ class GpSegStart:
                           options.master_checksum_version,
                           options.segment_batch_size,
                           logfileDirectory=logfileDirectory,
-                          restrictedMode=options.restricted)
+                          restrictedMode=options.restricted,
+                          enableRestrictedModeResMgmt=options.enable_restricted_mode_resmgmt)
 
 #-------------------------------------------------------------------------
 if __name__ == '__main__':

@@ -147,7 +147,7 @@ class GpStart(GpTestCase):
         expected_args = call('master in utility mode with restricted set to True', gpstart.master_datadir,
                              99, None, wrapper=None, wrapper_args=None,
                              specialMode=None, restrictedMode=True, timeout=600, utilityMode=True,
-                             max_connections=99)
+                             max_connections=99, enable_restricted_mode_resmgmt=False)
 
         self.assertEqual([expected_args],
                          self.subject.gp.MasterStart.call_args_list)  # assert that the MasterStart function was called with the right arguments
@@ -171,7 +171,7 @@ class GpStart(GpTestCase):
         expected_args = call('master in utility mode with restricted set to True', gpstart.master_datadir,
                              99, None, wrapper=None, wrapper_args=None,
                              specialMode=None, restrictedMode=True, timeout=600, utilityMode=True,
-                             max_connections=99)
+                             max_connections=99, enable_restricted_mode_resmgmt=False)
 
         self.assertEqual([expected_args],
                          self.subject.gp.MasterStart.call_args_list)  # assert that the MasterStart function was called with the right arguments
