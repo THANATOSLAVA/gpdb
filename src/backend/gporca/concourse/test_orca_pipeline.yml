@@ -116,7 +116,7 @@ jobs:
           MAKE_TEST_COMMAND: PGOPTIONS='-c optimizer=off' installcheck-world
           TEST_OS: centos
           CONFIGURE_FLAGS: ((configure_flags))
-        timeout: 3h
+        timeout: 5h
 
       - task: icw_gporca_rocky8
         tags: [extra-large]

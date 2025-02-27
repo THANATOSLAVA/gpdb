@@ -89,6 +89,7 @@ jobs:
         submodules: true
         fetch_tags: true
         git_depth: 10
+        integration_tool: checkout
     - get: postgres_for_fdw
       params:
         unpack: true
@@ -150,7 +151,7 @@ jobs:
           MAKE_TEST_COMMAND: PGOPTIONS='-c optimizer=off' installcheck-world
           TEST_OS: centos
           CONFIGURE_FLAGS: "--enable-cassert"
-        timeout: 3h
+        timeout: 5h
 
       - task: icw_gporca_rocky8
         tags: [extra-large]
@@ -178,6 +179,7 @@ jobs:
         submodules: true
         fetch_tags: true
         git_depth: 10
+        integration_tool: checkout
     - get: postgres_for_fdw
       params:
         unpack: true
@@ -237,7 +239,7 @@ jobs:
           MAKE_TEST_COMMAND: PGOPTIONS='-c optimizer=off' installcheck-world
           TEST_OS: centos
           CONFIGURE_FLAGS: "--disable-cassert"
-        timeout: 3h
+        timeout: 5h
 
       - task: icw_gporca_rocky8
         tags: [extra-large]

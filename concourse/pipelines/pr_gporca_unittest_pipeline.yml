@@ -69,6 +69,7 @@ jobs:
       params:
         fetch_tags: false
         git_depth: 10
+        integration_tool: checkout
     - get: gpdb6-rocky8-build
     - get: clang-toolchain
 
