@@ -1,1 +1,14 @@
 FTSGetReplicationDisconnectTime
+ConfigureNamesBool_gp
+ConfigureNamesInt_gp
+ConfigureNamesEnum_gp
+ConfigureNamesString_gp
+QEDtxContextInfo
+CatalogSnapshotData
+SnapshotSelfData
+SnapshotAnyData
+SetSerializableTransactionSnapshot
+ProcArrayInstallImportedXmin
+SnapshotToastData
+GetCurrentDistributedSnapshotWithLocalMapping
+DeleteAllExportedSnapshotFiles
