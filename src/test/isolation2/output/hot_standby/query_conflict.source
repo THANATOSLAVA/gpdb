@@ -21,6 +21,14 @@ CREATE
 -- See https://www.postgresql.org/docs/12/hot-standby.html#HOT-STANDBY-CONFLICT for more details.
 ----------------------------------------------------------------
 
+-- turn off autostats since it causes unexpected conflicts on the standby by
+-- creating update/delete like xlog records for pg_statistic which are then
+-- "cleaned" using the clean record. This clean record causes the conflict
+!\retcode gpconfig -c gp_autostats_mode -v none;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+
 -- We assume we start the test with clean records
 -1S: select max(confl_tablespace), max(confl_lock), max(confl_snapshot), max(confl_bufferpin), max(confl_deadlock) from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
  max | max | max | max | max 
@@ -489,6 +497,11 @@ HINT:  In a moment you should be able to reconnect to the database and repeat yo
  2   
 (1 row)
 
+-- we can't simply reset gp_autostats_mode since it's default value(none) gets
+-- overwritten(on_no_stats) in the postgresql.conf sample file. So we explicitly
+-- set it to on_no_stats
+!\retcode gpconfig -c gp_autostats_mode -v on_no_stats;
+(exited with code 0)
 !\retcode gpconfig -r vacuum_defer_cleanup_age --skipvalidation;
 (exited with code 0)
 !\retcode gpstop -u;

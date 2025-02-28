@@ -20,6 +20,12 @@
 -- s/HINT:  In a moment you should be able to reconnect to the database and repeat your command.\n//
 -- end_matchsubs
 
+-- turn off autostats since it causes unexpected conflicts on the standby by
+-- creating update/delete like xlog records for pg_statistic which are then
+-- "cleaned" using the clean record. This clean record causes the conflict
+!\retcode gpconfig -c gp_autostats_mode -v none;
+!\retcode gpstop -u;
+
 -- Helper function to inject fault in the snapshot conflict resolution path for the relfilenode
 -- of our test table. We will only create conflict on seg0.
 create or replace function inject_resolve_snapshot_fault(p_relname text) returns void as $$
@@ -176,6 +182,11 @@ create index on hs_qc_@orientation@(a);
 -- And our erstwhile AccessShareLock will conflict with the AccessExclusive lock taken by VACUUM
 -1S: select count(*) from hs_qc_@orientation@;
 -1Sq:
+
+-- we can't simply reset gp_autostats_mode since it's default value(none) gets
+-- overwritten(on_no_stats) in the postgresql.conf sample file. So we explicitly
+-- set it to on_no_stats
+!\retcode gpconfig -c gp_autostats_mode -v on_no_stats;
 
 !\retcode gpconfig -r vacuum_defer_cleanup_age --skipvalidation;
 !\retcode gpstop -u;
