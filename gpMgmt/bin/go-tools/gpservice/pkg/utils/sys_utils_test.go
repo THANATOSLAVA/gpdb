@@ -302,7 +302,6 @@ func TestReadEntriesFromFile(t *testing.T) {
 		if !reflect.DeepEqual(entries, expectedEntries) {
 			t.Fatalf("expected entries %v, got %v", expectedEntries, entries)
 		}
-
 	})
 
 	// Test case 2: file exists but is empty
@@ -348,7 +347,6 @@ func TestRemoveDirContents(t *testing.T) {
 		if !errors.Is(err, expectedErr) {
 			t.Errorf("got %#v, want %#v", err, expectedErr)
 		}
-
 	})
 
 	t.Run("when directory is empty", func(t *testing.T) {
@@ -400,7 +398,6 @@ func TestCheckPid(t *testing.T) {
 	})
 
 	t.Run("Checkpid failure case", func(t *testing.T) {
-
 		pid := rand.Int()
 		check := utils.CheckPid(pid)
 
@@ -408,7 +405,6 @@ func TestCheckPid(t *testing.T) {
 			t.Fatalf("Unexpected error, pid should not be running")
 		}
 	})
-
 }
 
 func TestIsAddressLocal(t *testing.T) {

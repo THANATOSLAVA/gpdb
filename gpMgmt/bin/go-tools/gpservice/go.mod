@@ -1,18 +1,17 @@
 module github.com/greenplum-db/gpdb/gpservice
 
-go 1.23.1
+go 1.23.6
 
 require (
-	github.com/DATA-DOG/go-sqlmock v1.5.0
-	github.com/fatih/color v1.17.0
-	github.com/jmoiron/sqlx v1.3.5
-	github.com/onsi/gomega v1.27.10
+	github.com/DATA-DOG/go-sqlmock v1.5.2
+	github.com/fatih/color v1.18.0
+	github.com/jmoiron/sqlx v1.4.0
+	github.com/onsi/gomega v1.36.2
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/sergi/go-diff v1.3.1
 	github.gwd.broadcom.net/TNZ/gp-common-go-libs v1.0.25
-	golang.org/x/crypto v0.24.0
-	golang.org/x/exp v0.0.0-20240525044651-4c93da0ed11d
-	google.golang.org/protobuf v1.33.0
+	golang.org/x/crypto v0.35.0
+	golang.org/x/exp v0.0.0-20250228200357-dead58393ab7
 	gopkg.in/yaml.v3 v3.0.1
 )
 
@@ -49,10 +48,11 @@ require (
 	github.com/subosito/gotenv v1.6.0 // indirect
 	go.uber.org/atomic v1.9.0 // indirect
 	go.uber.org/multierr v1.9.0 // indirect
-	golang.org/x/net v0.26.0 // indirect
-	golang.org/x/sys v0.21.0 // indirect
-	golang.org/x/text v0.16.0 // indirect
+	golang.org/x/net v0.35.0 // indirect
+	golang.org/x/sys v0.30.0 // indirect
+	golang.org/x/text v0.22.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20240318140521-94a12d6c2237 // indirect
+	google.golang.org/protobuf v1.36.1 // indirect
 	gopkg.in/ini.v1 v1.67.0 // indirect
 )
 
