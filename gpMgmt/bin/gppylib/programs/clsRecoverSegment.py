@@ -323,9 +323,12 @@ class GpRecoverSegmentProgram:
         if self.__options.forceFullResynchronization and self.__options.differentialResynchronization:
             raise ProgramArgumentValidationException("Only one of -F and --differential may be specified")
 
-        # verify differential supported options
-        if self.__options.differentialResynchronization and self.__options.outputSampleConfigFile:
-            raise ProgramArgumentValidationException("Invalid -o provided with --differential argument")
+        if self.__options.outputSampleConfigFile:
+            if self.__options.rebalanceSegments or \
+                self.__options.recoveryConfigFile or \
+                self.__options.differentialResynchronization or \
+                self.__options.forceFullResynchronization:
+                raise ProgramArgumentValidationException("-o must be used either alone or only with -p.")
 
         if self.__options.rebalanceSegmentsContentId and not self.__options.rebalanceSegments:
             raise ProgramArgumentValidationException("-c should be used only with -r option.")

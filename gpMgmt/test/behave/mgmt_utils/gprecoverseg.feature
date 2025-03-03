@@ -106,7 +106,7 @@ Feature: gprecoverseg tests
         And gprecoverseg should print "Only one of -p, -r and --differential may be specified" to stdout
        When the user runs "gprecoverseg -a --differential -o outputConfigFile"
        Then gprecoverseg should return a return code of 2
-        And gprecoverseg should print "Invalid -o provided with --differential argument" to stdout
+        And gprecoverseg should print "-o must be used either alone or only with -p" to stdout
        When the user runs "gprecoverseg -a --differential"
        Then gprecoverseg should return a return code of 0
         And the segments are synchronized
@@ -1605,6 +1605,23 @@ Feature: gprecoverseg tests
         Then gprecoverseg should print "1 segment\(s\) to recover" to stdout
         And all the segments are running
         And the segments are synchronized
+
+    Scenario: gprecoverseg throws exception when -o flag used with invalid flags
+      Given the database is running
+      And all the segments are running
+      And the segments are synchronized
+      When the user runs "gprecoverseg -o output_config -i input_config"
+      Then gprecoverseg should return a return code of 2
+      And gprecoverseg should print "-o must be used either alone or only with -p" to stdout
+      When the user runs "gprecoverseg -o /tmp/output_config -r"
+      Then gprecoverseg should return a return code of 2
+      And gprecoverseg should print "-o must be used either alone or only with -p" to stdout
+      When the user runs "gprecoverseg -o /tmp/output_config -aF"
+      Then gprecoverseg should return a return code of 2
+      And gprecoverseg should print "-o must be used either alone or only with -p" to stdout
+      When the user runs "gprecoverseg -o /tmp/output_config -a --differential"
+      Then gprecoverseg should return a return code of 2
+      And gprecoverseg should print "-o must be used either alone or only with -p" to stdout
 
     @concourse_cluster
     Scenario: gprecoverseg should not throw exception for empty input file
