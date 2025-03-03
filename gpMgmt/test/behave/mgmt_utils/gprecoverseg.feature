@@ -716,6 +716,12 @@ Feature: gprecoverseg tests
     Given the database is running
     And user stops all primary processes
     And user can start transactions
+    When the user runs "gprecoverseg -a -F -r"
+    Then gprecoverseg should return a return code of 2
+    And gprecoverseg should print "-F option is not supported with -r option" to stdout
+    When the user runs "gprecoverseg -a -p localhost -F"
+    Then gprecoverseg should return a return code of 2
+    And gprecoverseg should print "-F option is not supported with -p option" to stdout
     When the user runs "gprecoverseg xyz"
     Then gprecoverseg should return a return code of 2
     And gprecoverseg should print "Recovers a primary or mirror segment instance" to stdout

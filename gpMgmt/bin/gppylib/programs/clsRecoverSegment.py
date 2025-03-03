@@ -333,6 +333,13 @@ class GpRecoverSegmentProgram:
         if self.__options.replayLag and not self.__options.rebalanceSegments:
             raise ProgramArgumentValidationException("--replay-lag should be used only with -r")
 
+        # Verify if full recovery option provided along with rebalance and recovery to new host option
+        if self.__options.forceFullResynchronization:
+            if self.__options.rebalanceSegments:
+                raise ProgramArgumentValidationException("-F option is not supported with -r option")
+            if self.__options.newRecoverHosts is not None:
+                raise ProgramArgumentValidationException("-F option is not supported with -p option")
+
         # Checking rsync version before performing a differential recovery operation.
         # the --info=progress2 option, which provides whole file transfer progress, requires rsync 3.1.0 or above
         min_rsync_ver = "3.1.0"
