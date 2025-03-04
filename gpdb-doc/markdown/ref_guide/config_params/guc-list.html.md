@@ -1752,6 +1752,16 @@ Controls the time \(in seconds\) that Greenplum Database waits before returning 
 |-----------|-------|-------------------|
 |integer|8888|master, system, restart|
 
+## <a id="hot_standby"></a>hot\_standby
+
+Specifies whether or not you can connect and run queries during recovery. This parameter can only be set at server start. It only has effect during archive recovery or in standby mode.
+
+> **Note** This setting is managed by the [gpdr binary](https://techdocs.broadcom.com/us/en/vmware-tanzu/data-solutions/tanzu-greenplum-disaster-recovery/1-2/gp-disaster-recovery/ref-gpdr.html) on a [Disaster Recovery cluster under Read Replica Mode](https://techdocs.broadcom.com/us/en/vmware-tanzu/data-solutions/tanzu-greenplum-disaster-recovery/1-2/gp-disaster-recovery/read_replica.html). It is not meant to be set directly by the user.
+
+|Value Range|Default|Set Classifications|
+|-----------|-------|-------------------|
+|Boolean|false|local, system, restart|
+
 ## <a id="ignore_checksum_failure"></a>ignore\_checksum\_failure 
 
 Only has effect if [data\_checksums](#data_checksums) is enabled.
@@ -2191,6 +2201,16 @@ Specifies the maximum safe depth of the server's execution stack. The ideal sett
 |Value Range|Default|Set Classifications|
 |-----------|-------|-------------------|
 |number of kilobytes|2MB|local, session, reload|
+
+## <a id="max_standby_archive_delay"></a>max\_standby\_archive\_delay
+
+When a Disaster Recovery cluster is under [Read Replica Mode](https://techdocs.broadcom.com/us/en/vmware-tanzu/data-solutions/tanzu-greenplum-disaster-recovery/1-2/gp-disaster-recovery/read_replica.html), this parameter determines how long the Disaster Recovery server should wait before canceling queries that conflict with about-to-be-applied WAL entries. If this value is specified without units, it is taken as milliseconds. The default is 30 seconds. A value of -1 allows the Disaster Recovery cluster to wait forever for conflicting queries to complete. This parameter can only be set in the postgresql.conf file or on the server command line.
+
+Note that `max_standby_archive_delay` is not the same as the maximum length of time a query can run before cancellation; rather it is the maximum total time allowed to apply any one WAL segment's data. Thus, if one query has resulted in significant delay earlier in the WAL segment, subsequent conflicting queries will have much less grace time.
+
+|Value Range|Default|Set Classifications|
+|-----------|-------|-------------------|
+|-1 - `INT_MAX` \(2147483647\)|30000|local, system, reload|
 
 ## <a id="max_statement_mem"></a>max\_statement\_mem 
 
@@ -3262,6 +3282,16 @@ The estimated cost for vacuuming a buffer that has to be read from disk. This re
 |Value Range|Default|Set Classifications|
 |-----------|-------|-------------------|
 |integer \> 0|10|local, session, reload|
+
+## <a id="vacuum_defer_cleanup_age"></a>vacuum\_defer\_cleanup\_age
+
+Specifies the number of transactions by which VACUUM and HOT updates will defer cleanup of dead row versions. The default is zero transactions, meaning that dead row versions can be removed as soon as possible, that is, as soon as they are no longer visible to any open transaction. You may wish to set this to a non-zero value on the primary cluster for a Disaster Recovery cluster in Read Replica mode. This allows more time for queries on the read replica to complete without incurring conflicts due to early cleanup of rows. However, since the value is measured in terms of number of write transactions occurring on the primary cluster, it is difficult to predict just how much additional grace time will be made available to read replica queries. This parameter can only be set in the postgresql.conf file or on the server command line.
+
+> **Note** This parameter only applies to heap table, and not append-optimized tables.
+
+|Value Range|Default|Set Classifications|
+|-----------|-------|-------------------|
+|0 \< integer \< 1000000|0|local, system, reload|
 
 ## <a id="vacuum_freeze_min_age"></a>vacuum\_freeze\_min\_age 
 
