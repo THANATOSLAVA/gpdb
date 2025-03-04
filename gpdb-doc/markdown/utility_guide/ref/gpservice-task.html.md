@@ -17,6 +17,10 @@ Available Commands:
   schedule    Add, update and delete gpservice tasks
   status      Display execution status of configured gpservice tasks
 
+Available flags: 
+  --show-env Show current task environment
+  --help     Show help for gpservice task
+
 Use "gpservice task [command] --help" for more information about a command.
 
 gpservice task schedule [--config-file <string>] [--delete-all] 
@@ -144,7 +148,23 @@ If this command fails and its exit status is a non-zero value, neither the main 
   schedule: '* * * * 5-6'
 ````
 
-How to set an environment variable and use it in a single command:
+While adding new tasks, deleting tasks, or updating the tasks, the current environment variables are preserved and utilized during the execution of task's pre-hooks, post-hooks and main command.
+
+The task environment also gets updated when the user deletes all tasks by executing the command  `gpservice task schedule --delete-all`.
+
+The `gpservice task schedule` command will show a difference of current task environment and newly updated environment while scheduling.
+
+The following example shows scheduling tasks with the above task configuration file and environment variable applied to all tasks:
+
+  ```bash
+  export COORDINATOR_DATA_DIRECTORY=<coordinator_env_location>
+  export PGPORT=<coodinator-port> 
+  gpservice task schedule --config-file <config-file-name> 
+  ```
+Preference will be given to the variables defined with the command.
+
+The following example shows setting specific environment variables if required for an individual task for command parameter in task configuration file:
+
   ```yaml
     cmd : export COORDINATOR_DATA_DIRECTORY=<coordinator_env_location> & gprecoverseg -a 
   ```
@@ -167,6 +187,10 @@ How to set an environment variable and use it in a single command:
 ```bash
 gpservice task [command] [flags]
 ```
+### Available Flags
+| Flag         | Description                                      |
+|--------------|--------------------------------------------------|
+| `--show-env` | Shows a list of current task environment.           |
 
 #### Available Commands
 
@@ -188,6 +212,9 @@ Use `gpservice task [command] --help` for more details on each command.
 The `schedule` command is used to add, update, or delete tasks based on the [task configuration](#task-configuration-file-guidelines) file. By default, 
 any newly added tasks are scheduled immediately.
 
+   > **Note** Task environment will be updated  eachtime we schedule the tasks. Even if there's no change in the tasks, current shell environment variables will be updated based on current environment. This environment will be applicable for all task commands, pre-hook and post-hooks. When there is no change in the environment and the tasks, no updates will be made.
+
+
 To pause a task explicitly, you can use the `--pause flag` for a specific task or the `--pause-all` flag to pause all tasks.
 
 ### **Examples:**
@@ -200,10 +227,10 @@ To pause a task explicitly, you can use the `--pause flag` for a specific task o
         ```
         gpservice task schedule --config-file $GPHOME/docs/cli_help/gpconfigs/gpservice_task_configuration_template.yaml 
         ```
-        
-   > **Limitation**:  
-   >1. If the hub service goes down or stops, all tasks are automatically paused. If hubs service restarted , it need 
-          to resume all task manually . 
+
+   > **Limitation** If the hub service goes down or stops, all tasks are automatically paused. If the hub service is restarted, you must resume all tasks manually. 
+   
+   > **Task Environment** `gpservice task schedule` command saves current environment from the shell and uses when tasks are run.
 
 2. To pause all the tasks added as part of initial configuration .
     ```bash
@@ -235,7 +262,21 @@ of '--pause' flag .
     ```
     > **Note**: Any old tasks that are deleted in the updated configuration should not be in the scheduled state.
 
-## View Task Configuration ( `export` )
+7. To only update the environment without updating the tasks, set the current environment and use the `gpservice task schedule --config-file <config-file>` command with the same config file as before.
+
+    ```bash
+   # Schedule tasks for first time
+   gpservice task schedule --config-file task-config-file1.yaml
+
+   # Update required shell variables
+   export PGPORT=7000
+   export COORDINATOR_DATA_DIRECTORY=/data/qddir/
+
+   # Use the same task configuration file as before, execute task schedule again
+   gpservice task schedule --config-file task-config-file1.yaml
+    ```
+## View Task Configuration (`export`)
+
 Use `export` command to export the current task configuration in YAML format for review or reuse for updating schedule task.
 ```bash
 gpservice task export
@@ -248,9 +289,18 @@ gpservice task export
    gpservice task schedule --config-file /path/to/updated/task_config.yaml
    ```
 
-## Pausing Tasks ( `pause` )
-Use `pause` to pause scheduled gpservice tasks .The pause operation for gpservice tasks is a serialized process ,
-pausing one task at a time.
+## Viewing Task Environment (`--show-env`)
+Use the `--show-env` flag under `gpservice task` to view current gpservice common task environment used for executing tasks. When tasks are added, deleted or updated using `gpservice task schedule` command, environment gets updated. Current task
+environment can be viewed with the following command:
+
+   ```bash
+   gpservice task --show-env
+   ```
+
+
+## Pausing Tasks (`pause`)
+
+Use `pause` to pause scheduled gpservice tasks .The pause operation for gpservice tasks is a serialized process, pausing one task at a time.
 
 ### **Examples:**
 
