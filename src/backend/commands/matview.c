@@ -46,6 +46,7 @@
 #include "utils/rel.h"
 #include "utils/snapmgr.h"
 #include "utils/syscache.h"
+#include "catalog/heap.h"
 
 
 typedef struct
@@ -375,6 +376,27 @@ ExecRefreshMatView(RefreshMatViewStmt *stmt, const char *queryString,
 	}
 	else
 		refresh_by_heap_swap(matviewOid, OIDNewHeap);
+
+	/* MPP-6929: metadata tracking */
+	if (Gp_role == GP_ROLE_DISPATCH)
+	{
+		StringInfoData subtype_buf;
+
+		initStringInfo(&subtype_buf);
+		appendStringInfo(&subtype_buf, "MATVIEW");
+		if (concurrent)
+			appendStringInfo(&subtype_buf, " CONCURRENTLY");
+		if (stmt->skipData)
+			appendStringInfo(&subtype_buf, " WITH NO DATA");
+		else
+			appendStringInfo(&subtype_buf, " WITH DATA");
+
+		MetaTrackUpdObject(RelationRelationId,
+						   matviewOid,
+						   GetUserId(),
+						   "REFRESH",
+						   subtype_buf.data);
+	}
 
 	/* Roll back any GUC changes */
 	AtEOXact_GUC(false, save_nestlevel);

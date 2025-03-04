@@ -17,6 +17,20 @@ AND actionname = 'TRUNCATE';
 (0 rows)
 
 CREATE VIEW
+    pg_stat_last_operation_testview AS
+SELECT
+    c.relname AS objname, staactionname AS actionname, stasubtype AS subtype
+FROM
+    pg_stat_last_operation lo
+        JOIN pg_catalog.pg_class c ON (
+        c.oid = lo.objid
+        )
+        JOIN pg_catalog.pg_namespace nsp ON (
+        c.relnamespace = nsp.oid
+        )
+ORDER BY
+    statime;
+CREATE VIEW
 	pg_stat_last_operation_testview_schema AS
 SELECT lo.staactionname,
        lo.stasubtype,
@@ -51,4 +65,55 @@ SELECT * FROM pg_stat_last_operation_testview_schema WHERE nspname LIKE 'mdt_%';
  staactionname | stasubtype | nspname 
 ---------------+------------+---------
 (0 rows)
+
+-- MATVIEW
+-- Note: ANALYZE is also reported, as autostats is on.
+CREATE TABLE mdt_mv_base(i int);
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'i' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+CREATE MATERIALIZED VIEW mdt_mv AS SELECT * FROM mdt_mv_base DISTRIBUTED BY (i);
+SELECT * FROM pg_stat_last_operation_testview WHERE objname = 'mdt_mv';
+ objname | actionname | subtype 
+---------+------------+---------
+ mdt_mv  | CREATE     | MATVIEW
+ mdt_mv  | ANALYZE    | 
+(2 rows)
+
+REFRESH MATERIALIZED VIEW mdt_mv;
+SELECT * FROM pg_stat_last_operation_testview WHERE objname = 'mdt_mv';
+ objname | actionname |      subtype      
+---------+------------+-------------------
+ mdt_mv  | CREATE     | MATVIEW
+ mdt_mv  | ANALYZE    | 
+ mdt_mv  | REFRESH    | MATVIEW WITH DATA
+(3 rows)
+
+REFRESH MATERIALIZED VIEW mdt_mv WITH NO DATA;
+SELECT * FROM pg_stat_last_operation_testview WHERE objname = 'mdt_mv';
+ objname | actionname |       subtype        
+---------+------------+----------------------
+ mdt_mv  | CREATE     | MATVIEW
+ mdt_mv  | ANALYZE    | 
+ mdt_mv  | REFRESH    | MATVIEW WITH NO DATA
+(3 rows)
+
+REFRESH MATERIALIZED VIEW mdt_mv WITH DATA;
+SELECT * FROM pg_stat_last_operation_testview WHERE objname = 'mdt_mv';
+ objname | actionname |      subtype      
+---------+------------+-------------------
+ mdt_mv  | CREATE     | MATVIEW
+ mdt_mv  | ANALYZE    | 
+ mdt_mv  | REFRESH    | MATVIEW WITH DATA
+(3 rows)
+
+CREATE UNIQUE INDEX ON mdt_mv(i);
+INSERT INTO mdt_mv_base SELECT generate_series(1, 10);
+REFRESH MATERIALIZED VIEW CONCURRENTLY mdt_mv;
+SELECT * FROM pg_stat_last_operation_testview WHERE objname = 'mdt_mv';
+ objname | actionname |            subtype             
+---------+------------+--------------------------------
+ mdt_mv  | CREATE     | MATVIEW
+ mdt_mv  | ANALYZE    | 
+ mdt_mv  | REFRESH    | MATVIEW CONCURRENTLY WITH DATA
+(3 rows)
 
