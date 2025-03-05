@@ -3,6 +3,7 @@ package utils_test
 import (
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net"
 	"os"
 	"path/filepath"
@@ -12,7 +13,6 @@ import (
 	"time"
 
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
-	"golang.org/x/exp/rand"
 
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
