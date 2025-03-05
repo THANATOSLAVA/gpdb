@@ -219,8 +219,6 @@ jobs:
     - task: compile_gpdb_rocky8
       file: gpdb_pr/concourse/tasks/compile_gpdb.yml
       image: gpdb6-rocky8-build
-      input_mapping:
-        gpdb_src: gpdb_pr
       params:
         CONFIGURE_FLAGS: "--disable-cassert --enable-debug-extensions"
         BLD_TARGETS: "clients loaders"
