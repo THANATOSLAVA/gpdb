@@ -42,6 +42,13 @@ resources:
     tag: latest
     <<: *brcm_jfrog_svc_account_credentials
 
+- name: golang-image
+  type: registry-image
+  source:
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/golang"
+    tag: '1.23'
+    <<: *brcm_jfrog_svc_account_credentials
+
 - name: clang-toolchain
   type: registry-image
   check_every: 24h
@@ -70,6 +77,7 @@ jobs:
     - get: postgres_for_fdw
       params:
         unpack: true
+    - get: golang-image
     - get: clang-toolchain
 
   - do:
@@ -94,6 +102,15 @@ jobs:
             git clone -b $BRANCH --single-branch $REMOTE gpdb_src
         inputs: [{ name: gporca-commits-to-test }]
         outputs: [{ name: gpdb_src }]
+
+    - task: download_go_dependencies
+      image: golang-image
+      file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+      input_mapping:
+        gpdb_src: gpdb_src
+      params:
+        GIT_TOKEN: ((brcm-service-account-github-auth-token))
+
     - task: compile_gpdb_rocky8
       file: gpdb_src/concourse/tasks/compile_gpdb.yml
       image: gpdb6-rocky8-build
@@ -103,7 +120,6 @@ jobs:
         TARGET_OS_VERSION: 7
         BLD_TARGETS: "clients loaders"
       timeout: 30m
-
 
     - in_parallel:
       - task: icw_planner_rocky8
