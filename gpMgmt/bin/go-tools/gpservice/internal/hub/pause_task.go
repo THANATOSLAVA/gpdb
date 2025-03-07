@@ -92,7 +92,7 @@ func (s *Server) InterruptedScheduledTaskCleanup(rpcCtx context.Context, pauseMo
 			if pauseMode == idl.PauseTaskMode_GracefulMode {
 				localCtx = taskData.pauseTaskCmdState.gracefulPause.runningContext.localCtx
 			}
-			err := waitTillTaskPause(pauseMode, taskData.TaskConfigOptions.Name, localCtx, rpcCtx, taskData.pauseTaskChan)
+			err := waitTillTaskPause(pauseMode, taskData.TaskConfigOptions.Name, localCtx, rpcCtx, taskData.pauseTaskChan, taskData.pauseTaskDoneChan)
 			if err != nil {
 				return fmt.Errorf("failed to wait till task pause: %w", err)
 			}
@@ -196,7 +196,7 @@ func (s *Server) InterruptedTaskPause(rpcCtx context.Context, pauseMode idl.Paus
 // For default pause mode the time taken is more than other modes. During the interval
 // if the user cancels the pause operation than localcontext will be canceled.
 // This local context is derived from the gRPC context.
-func waitTillTaskPause(pauseMode idl.PauseTaskMode, taskName string, localCtx context.Context, rpcCtx context.Context, pauseChan chan bool) error {
+func waitTillTaskPause(pauseMode idl.PauseTaskMode, taskName string, localCtx context.Context, rpcCtx context.Context, pauseChan, pauseDoneChan chan bool) error {
 	gplog.Verbose("Waiting for task to pause...")
 	for {
 		select {
@@ -222,6 +222,7 @@ func waitTillTaskPause(pauseMode idl.PauseTaskMode, taskName string, localCtx co
 			return fmt.Errorf("Pause context for task %s in %s failed: %s: %w", taskName, pauseMode.String(), cancellationReason, err)
 		case pauseChan <- true:
 			gplog.Debug("Pause signal sent successfully to the task %s in %s", taskName, pauseMode.String())
+			<- pauseDoneChan // wait till the task has been paused
 			return nil
 		}
 	}
@@ -231,7 +232,7 @@ func (s *Server) DefaultTaskPause(rpcCtx context.Context, pauseMode idl.PauseTas
 	gplog.Verbose("Waiting to pause until the running task completes")
 
 	// Pause the task.
-	err := waitTillTaskPause(pauseMode, taskData.TaskConfigOptions.Name, taskData.pauseTaskCmdState.defaultWaitPause.runningContext.localCtx, rpcCtx, taskData.pauseTaskChan)
+	err := waitTillTaskPause(pauseMode, taskData.TaskConfigOptions.Name, taskData.pauseTaskCmdState.defaultWaitPause.runningContext.localCtx, rpcCtx, taskData.pauseTaskChan, taskData.pauseTaskDoneChan)
 	if err != nil {
 		return fmt.Errorf("failed to wait till task pause: %w", err)
 	}

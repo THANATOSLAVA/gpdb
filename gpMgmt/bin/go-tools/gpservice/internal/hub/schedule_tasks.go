@@ -27,6 +27,7 @@ type TaskDescriptor struct {
 	TaskConfigOptions utils.Task
 	TaskCmdStatus     *[]TaskExecutionHistory
 	pauseTaskChan     chan bool
+	pauseTaskDoneChan chan bool
 	pauseTaskCmdState PauseCommandState
 	updateTaskChan    chan utils.Task
 	ExecutionCount    int64
@@ -127,6 +128,7 @@ func NewTaskDescriptor() *TaskDescriptor {
 		TaskConfigOptions: utils.Task{},
 		ScheduleState:     utils.PAUSED,
 		pauseTaskChan:     make(chan bool),
+		pauseTaskDoneChan: make(chan bool),
 		updateTaskChan:    make(chan utils.Task, 1),
 		TaskCmdStatus: &[]TaskExecutionHistory{
 			*NewTaskExecutionHistory(),
@@ -686,6 +688,7 @@ func (s *Server) ScheduleTaskHandler(taskArgs *TaskDescriptor, nextScheduledTime
 				timer.Stop()
 				taskArgs.ScheduleState = utils.PAUSED
 				gplog.Info("Received Shutdown signal, Shutting down task %s", taskArgs.TaskConfigOptions.Name)
+				taskArgs.pauseTaskDoneChan <- true // indicate the pause initiator that the task has been paused
 				return
 			}
 		}
@@ -820,6 +823,7 @@ func (s *Server) InitializeAndStartTask(statusResponse *idl.TaskStatusResult, ta
 	if err != nil {
 		// If add fails, mostly there already a context for this task, then cleanup the current new context.
 		close(taskArg.pauseTaskChan)
+		close(taskArg.pauseTaskDoneChan)
 		statusResponse.Status = FAILURE
 		statusResponse.ErrorMsg = fmt.Sprintf("failed to add task %s to scheduled task list with error %s: %s", taskName, ErrSchedule, err)
 		return fmt.Errorf("%w: %s", ErrSchedule, err)
