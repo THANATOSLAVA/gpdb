@@ -1,7 +1,6 @@
 # gpservice
 
-A utility for initializing, managing and monitoring services, as well as scheduling tasks in the Greenplum Database 
-environment.
+A utility for initializing, managing and monitoring services, as well as scheduling tasks in the Greenplum Database environment.
 
 
 ## <a id="section2"></a>Synopsis 
@@ -31,7 +30,7 @@ gpservice delete [--verbose]
 gpservice stop [--verbose]
 
 
-Task Scheduler : 
+Task Scheduler:
 
 gpservice task [flags] [command]
 
@@ -69,30 +68,26 @@ effectively.
 The [`gpservice task`](gpservice-task.html.md) is a Greenplum serviceability task scheduler designed to execute
 repetitive tasks  while monitoring their status and execution within a Greenplum Database-aware environment. 
 
-### This utility performs the following tasks:
- - [**Initialize gpservice**](#section4) ( gpservice init )
- - [**Controlling Hub Services**](#section5) ( gpservice [start/stop] )
- - [**Monitoring Service Status**](#section6) ( gpservice status )
- - [**Greenplum Serviceability Task Schedule**](gpservice-task.html.md)r ( gpservice task )
--  [**De-Register Service**](#section7) ( gpservice delete )
+This utility performs the following tasks:
+
+ - [**Initialize gpservice**](#section4) (gpservice init)
+ - [**Controlling Hub Services**](#section5) (gpservice [start/stop])
+ - [**Monitoring Service Status**](#section6) (gpservice status)
+ - [**Greenplum Serviceability Task Scheduler**](gpservice-task.html.md) (gpservice task)
+-  [**De-Register Service**](#section7) (gpservice delete)
 
 ## <a id="section4"></a>Initialize gpservice
-Initializes Greenplum services (hub) as systemd services, enabling efficient process management.
- This is one-time activity required to generate the required configuration for the hub.
+Initializes Greenplum services (hub) as systemd services, enabling efficient process management.  This is a one-time activity required to generate the required configuration for the hub.
 
 ```bash
 gpservice init         # It will initialize gpservice  
 gpservice init --help  # to view the config options for gpservice 
 ```
 
->  Note : 
-> - **Systemd** permissions are required to create the service. 
-> - After running `gpservice init`, the configuration and default log file will be created.
+> **Note** **Systemd** permissions are required to create the service. After running `gpservice init`, the configuration and default log file will be created.
 
 
->  **Limitation :**  
-> - The `gpservice init` command is expected to initialize only on the coordinator. Simultaneous initialization on a 
-> standby coordinator or other machine is not yet supported.  
+> **Limitation** The `gpservice init` command is expected to initialize only on the coordinator. Simultaneous initialization on a standby coordinator or other machine is not yet supported.  
 
 
 #### Flag Options for `gpservice init`
@@ -102,51 +97,56 @@ gpservice init --help  # to view the config options for gpservice
 | `--gphome`                | Path to the Greenplum installation directory.                                              | `/usr/local/greenplum-db6` |
 | `--hub-port`              | Port on which the hub should listen.                                                       | `4242`                     |
 | `--log-dir`               | Path to the Greenplum log directory.                                                       | `~/gpAdminLogs`            |
-#### Example 
-1. Basic Initialization without TLS
+
+#### Examples
+1. Basic Initialization without TLS.
+
     ```commandline
     gpservice init 
     ```
 
-4. Basic Initialization with custom port,log directory, gphome location  
+1. Basic Initialization with custom port,log directory, gphome location. 
+
     ```bash
     gpservice init \
       --hub-port 5000 \
       --log-dir /var/log/gpdb \
       --gphome /usr/local/greenplum-db
     ```
+
 ## <a id="section5"></a> Controlling Hub Service
 Hub Service can be controlled and monitored using the following command:
+
 ```
 gpservice [start/stop] 
 ```
-Example :
+### Example
+
 - `gpservice start` starts the hub service
 - `gpservice stop` stops the hub service
 
 
 ## Monitoring Service Status <a id="section6"></a>
+
 To check the status of the services, you can use the following command:
+
 ```bash 
 gpservice status
 ``` 
 This command reports the status of the hub service.
 
 
-## De-Register Service  <a id="section7"></a> 
-De-register services and cleanup related files like configurations, logs, and related files associated with gpservice.
+## De-Register Service <a id="section7"></a>
+
+De-register services and cleanup files such as configurations, logs, and related files associated with gpservice.
+
 ```bash
 gpservice delete 
 ```
-> **Warning**: 
-> 
->1. This action is irreversible. 
->2. It will stop all services and remove required configurations.
+> **Warning** This action is irreversible. It will stop all services and remove required configurations.
 
 
-> **Note:**
-> Deleting service doesn't delete task schedule configuration.
-> For deleting task read [delete tasks](gpservice-task.html.md#delete-tasks) information before deleting service.
+> **Note** Deleting service doesn't delete task schedule configuration. For deleting tasks, see the [delete tasks](gpservice-task.html.md#delete-tasks) information before deleting service.
 
 ## <a id="section10"></a>See Also
 [gpservice-task](gpservice-task.html.md), [gpctl-init](gpctl-init.html.md),[gpssh-exkeys](gpssh-exkeys.html), [Initializing Greenplum Database](../../install_guide/init_gpdb.html).
