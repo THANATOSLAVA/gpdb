@@ -423,6 +423,9 @@ sub init
 	# GPDB: this GUC is not yet supported
 	# print $conf "wal_retrieve_retry_interval = '500ms'\n";
 	print $conf "port = $port\n";
+    # Turn gp_debug_linger off so that tests involving FATAL errors
+    # don't hang for the default of 2mins.
+    print $conf "gp_debug_linger = 0\n";
 
 	# In GPDB, logging_collector is enabled by default. Disable it, so that
 	# upstream tests behave the same as in PostgreSQL. In particular, the
