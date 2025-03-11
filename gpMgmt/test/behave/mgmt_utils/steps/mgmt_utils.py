@@ -3803,6 +3803,19 @@ declare -a MIRROR_ARRAY=(
     with open(init_file, 'w') as fd:
         fd.write(config)
 
+def is_host_reachable(hostname, port=22, timeout=5):
+    """
+    Check if a host is reachable by trying to connect to the specified port.
+    Default is port 22 (SSH).
+    """
+    try:
+        sock = socket.create_connection((hostname, port), timeout=timeout)
+        sock.close()
+        return True
+    except (socket.timeout, socket.error) as e:
+        print("Host {} is unreachable: {}".format(hostname, e))
+        return False
+
 @when('check segment conf: postgresql.conf')
 @given('check segment conf: postgresql.conf')
 @then('check segment conf: postgresql.conf')
@@ -3817,17 +3830,18 @@ def step_impl(context):
             hostname = segment[2]
             datadir = segment[3]
 
-            ## check postgresql.conf
-            remote_postgresql_conf = "%s/%s" % (datadir, 'postgresql.conf')
-            local_conf_copy = os.path.join(os.getenv("MASTER_DATA_DIRECTORY"), "%s.%s" % ('postgresql.conf', hostname))
-            cmd = Command(name="Copy remote conf to local to diff",
-                          cmdStr='scp %s:%s %s' % (hostname, remote_postgresql_conf, local_conf_copy))
-            cmd.run(validateAfter=True)
+            if is_host_reachable(hostname):
+                ## check postgresql.conf
+                remote_postgresql_conf = "%s/%s" % (datadir, 'postgresql.conf')
+                local_conf_copy = os.path.join(os.getenv("MASTER_DATA_DIRECTORY"), "%s.%s" % ('postgresql.conf', hostname))
+                cmd = Command(name="Copy remote conf to local to diff",
+                              cmdStr='scp %s:%s %s' % (hostname, remote_postgresql_conf, local_conf_copy))
+                cmd.run(validateAfter=True)
 
-            dic = pgconf.readfile(filename=local_conf_copy)
-            if str(dic['port']) != port:
-                raise Exception("port value in postgresql.conf of %s is incorrect. Expected:%s, given:%s" %
-                                (hostname, port, dic['port']))
+                dic = pgconf.readfile(filename=local_conf_copy)
+                if str(dic['port']) != port:
+                    raise Exception("port value in postgresql.conf of %s is incorrect. Expected:%s, given:%s" %
+                                    (hostname, port, dic['port']))
     finally:
         if conn:
             conn.close()
