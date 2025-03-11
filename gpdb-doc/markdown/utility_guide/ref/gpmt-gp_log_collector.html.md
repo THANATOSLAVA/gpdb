@@ -7,7 +7,7 @@ This tool collects Greenplum and system log files, along with the relevant confi
 ```
 gpmt gp_log_collector [-failed-segs | -c <ID1,ID2,...>| -hostfile <file> | -h <host1, host2,...>]
 [ -start <YYYY-MM-DD> ] [ -end <YYYY-MM-DD> ]
-[ -dir <path> ] [ -segdir <path> ] [ -a ] [-skip-master] [-with-gpbackup] [-with-gptext] [-with-gptext-only] [-with-gpcc] [-with-gpss] [-gpss_logdir <gpss_log_directory>] [-with-pxf] [-with-pxf-only] [-with-gpupgrade] [-with-gpdr-primary] [-with-gpdr-recovery]
+[ -dir <path> ] [ -segdir <path> ] [ -a ] [-skip-master] [-with-gpbackup] [-with-gptext] [-with-gptext-only] [-with-gpcc] [-with-gpss] [-gpsslogdir <gpss_log_directory>] [-with-pxf] [-with-pxf-only] [-with-gpupgrade] [-with-gpdr-primary] [-with-gpdr-recovery]
 ```
 
 ## <a id="opts"></a>Options 
@@ -28,10 +28,10 @@ gpmt gp_log_collector [-failed-segs | -c <ID1,ID2,...>| -hostfile <file> | -h <h
 :   Comma separated list of hostnames to collect logs from.
 
 -start
-:   Start date for logs to collect \(defaults to current date\).
+:   Start date timestamp for collecting logs. It should be in the 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM' format \(defaults to current date\). HH:MM is only applicable for the csv log file.
 
 -end
-:   End date for logs to collect \(defaults to current date\).
+:   End date timestamp for collecting logs. It should be in the 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM' format \(defaults to current date\). HH:MM is only applicable for the csv log file.
 
 -dir
 :   Working directory \(defaults to current directory\).
@@ -99,8 +99,28 @@ Also, the `pg_log` file is collected from the master and segment hosts.
 -with-gpdr-recovery
 :   Collect all logs relevant for a Greenplum Disaster Recovery recovery cluster, along with Greenplum logs.
 
-> **Note**:
-> Hostnames provided through `-hostfile` or `-h` must match the hostname column in `gp_segment_configuration`.
+-with-gpcc
+: Collect all logs relevant to gpcc.
+
+With this option, `gpmt` collects these log files from `$GPCC_HOME/logs`:
+
+- `agent.log`
+- `cli.log`
+- `gpccws.log`
+- `webserver.log`
+- `gpccws_metrics*.prof`
+- `gpccws_heap*.prof`
+- `ccagent_metrics*.prof`
+- `ccagent_heap*.prof`
+- `../conf/app.conf`
+
+And from `$GPADMIN_HOME/gpmetrics`:
+
+- `gpcc-alert.yaml`
+- `gpcc.conf`
+- `send_alert.sh.sample`
+
+> **Note** Hostnames specified using `-hostfile` or `-h` must match the entries in the `gp_segment_configuration` hostname column. Additionally, `-hostfile` and `-h` cannot be used simultaneously.
 
 The tool also collects the following information:
 
