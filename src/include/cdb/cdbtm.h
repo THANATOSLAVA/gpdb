@@ -109,6 +109,7 @@ typedef enum
 	DTX_PROTOCOL_COMMAND_RETRY_ABORT_PREPARED,
 	DTX_PROTOCOL_COMMAND_RECOVERY_COMMIT_PREPARED,
 	DTX_PROTOCOL_COMMAND_RECOVERY_ABORT_PREPARED,
+	DTX_PROTOCOL_COMMAND_RECOVERY_TERMINATE_BACKENDS,
 
 	DTX_PROTOCOL_COMMAND_SUBTRANSACTION_BEGIN_INTERNAL,
 	DTX_PROTOCOL_COMMAND_SUBTRANSACTION_ROLLBACK_INTERNAL,
@@ -274,6 +275,7 @@ extern DtxContext DistributedTransactionContext;
 /* state variables for how much of the log file has been flushed */
 extern volatile bool *shmDtmStarted;
 extern volatile pid_t *shmDtxRecoveryPid;
+extern volatile bool *shmCleanupBackends;
 extern volatile DistributedTransactionTimeStamp *shmDistribTimeStamp;
 extern volatile DistributedTransactionId *shmGIDSeq;
 extern slock_t *shmGxidGenLock;

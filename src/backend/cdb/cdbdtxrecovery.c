@@ -43,6 +43,7 @@ static int frequent_check_times;
 
 volatile bool *shmDtmStarted = NULL;
 volatile pid_t *shmDtxRecoveryPid = NULL;
+volatile bool *shmCleanupBackends;
 
 /* transactions need recover */
 TMGXACT_LOG *shmCommittedGxactArray;
@@ -71,6 +72,7 @@ typedef struct InDoubtDtx
 static void recoverTM(void);
 static bool recoverInDoubtTransactions(void);
 static HTAB *gatherRMInDoubtTransactions(int prepared_seconds, bool raiseError);
+static void dispatchTerminateBackends(void);
 static void abortRMInDoubtTransactions(HTAB *htab);
 static void doAbortInDoubt(char *gid);
 static bool doNotifyCommittedInDoubt(char *gid);
@@ -152,6 +154,18 @@ recoverTM(void)
 {
 	elogif(Debug_print_full_dtm, LOG,
 		   "Starting to Recover DTM...");
+
+	/*
+	 * We'd better terminate residual QE processes to avoid potential issues,
+	 * e.g. shared snapshot collision, etc. We do soft-terminate here so it is
+	 * still possible there are residual QE processes but it's better than doing
+	 * nothing.
+	 *
+	 * We just do this when there was abnormal shutdown on master or standby
+	 * promote, else mostly there should not have residual QE processes.
+	 */
+	if (*shmCleanupBackends)
+		dispatchTerminateBackends();
 
 	/*
 	 * attempt to recover all in-doubt transactions.
@@ -239,6 +253,34 @@ recoverInDoubtTransactions(void)
 	RemoveRedoUtilityModeFile();
 
 	return true;
+}
+
+/*
+ * TerminateMppBackends:
+ * Try to terminates all mpp backend processes.
+ */
+static void
+dispatchTerminateBackends()
+{
+	char		gid[TMGIDSIZE];
+	bool		succeeded;
+
+	dtxFormGID(gid, getDistributedTransactionTimestamp(),
+							getDistributedTransactionId());
+
+	succeeded = doDispatchDtxProtocolCommand(
+			DTX_PROTOCOL_COMMAND_RECOVERY_TERMINATE_BACKENDS,
+			gid,
+			NULL, /* raiseError */ false,
+			cdbcomponent_getCdbComponentsList(),
+			NULL, 0);
+
+	if (!succeeded)
+		elog(LOG, "Crash recovery broadcast of the distributed transaction "
+			"'Terminate Backends' broadcast failed to one or more segments.");
+	else
+		elog(LOG, "Crash recovery broadcast of the distributed transaction "
+			"'Terminate Backends' broadcast succeeded.");
 }
 
 /*

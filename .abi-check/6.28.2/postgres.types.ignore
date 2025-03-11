@@ -1,3 +1,4 @@
 struct DtxContextInfo
 struct SnapshotData
 struct SharedSnapshotSlot
+enum DtxProtocolCommand

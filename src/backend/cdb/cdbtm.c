@@ -62,6 +62,7 @@ typedef struct TmControlBlock
 	DistributedTransactionTimeStamp	distribTimeStamp;
 	DistributedTransactionId	seqno;
 	bool						DtmStarted;
+	bool						CleanupBackends;
 	pid_t						DtxRecoveryPid;
 	uint32						NextSnapshotId;
 	int							num_committed_xacts;
@@ -1172,6 +1173,7 @@ tmShmemInit(void)
 	}
 	shmDtmStarted = &shared->DtmStarted;
 	shmDtxRecoveryPid = &shared->DtxRecoveryPid;
+	shmCleanupBackends = &shared->CleanupBackends;
 	shmNextSnapshotId = &shared->NextSnapshotId;
 	shmNumCommittedGxacts = &shared->num_committed_xacts;
 	shmGxidGenLock = &shared->gxidGenLock;
@@ -1183,6 +1185,7 @@ tmShmemInit(void)
 		*shmNextSnapshotId = 0;
 		*shmDtmStarted = false;
 		*shmDtxRecoveryPid = 0;
+		*shmCleanupBackends = false;
 		*shmNumCommittedGxacts = 0;
 	}
 }
@@ -2262,6 +2265,20 @@ performDtxProtocolAbortPrepared(const char *gid, bool raiseErrorIfNotFound)
 }
 
 /**
+ * On the QE, run the terminate backends operation
+ */
+static void
+performDtxProtocolTerminateBackends(void)
+{
+	Assert(Gp_role == GP_ROLE_EXECUTE);
+	Assert(gp_terminate_backends_on_QD_reset);
+
+	elog(LOG, "performDtxProtocolTerminateBackends tried to terminate all "
+			  "(%d) mpp backends except self",
+						SignalMppBackends(SIGTERM));
+}
+
+/**
  * On the QE, handle a DtxProtocolCommand
  */
 void
@@ -2395,6 +2412,11 @@ performDtxProtocolCommand(DtxProtocolCommand dtxProtocolCommand,
 		case DTX_PROTOCOL_COMMAND_RECOVERY_ABORT_PREPARED:
 			requireDistributedTransactionContext(DTX_CONTEXT_LOCAL_ONLY);
 			performDtxProtocolAbortPrepared(gid, /* raiseErrorIfNotFound */ false);
+			break;
+
+		case DTX_PROTOCOL_COMMAND_RECOVERY_TERMINATE_BACKENDS:
+			requireDistributedTransactionContext(DTX_CONTEXT_LOCAL_ONLY);
+			performDtxProtocolTerminateBackends();
 			break;
 
 		case DTX_PROTOCOL_COMMAND_SUBTRANSACTION_BEGIN_INTERNAL:

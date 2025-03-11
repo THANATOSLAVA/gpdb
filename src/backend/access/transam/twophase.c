@@ -692,6 +692,7 @@ LockGXact(const char *gid, Oid user, bool raiseErrorIfNotFound)
 
 		LWLockRelease(TwoPhaseStateLock);
 
+		SIMPLE_FAULT_INJECTOR("LockGXact");
 
 		return gxact;
 	}

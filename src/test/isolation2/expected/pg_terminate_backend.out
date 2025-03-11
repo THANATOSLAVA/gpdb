@@ -99,3 +99,53 @@ server closed the connection unexpectedly
 1q: ... <quitting>
 drop table terminate_residual;
 DROP
+
+-- Residual QE process test, which verifies if residual QE process
+-- is terminated during dtx recovery.
+-- fault on seg0 to mark the transaction as busy during prepare
+SELECT gp_inject_fault('LockGXact', 'sleep', '', '', '', 1, 1, 7200, dbid) FROM gp_segment_configuration WHERE role = 'p' AND content = 0;
+ gp_inject_fault 
+-----------------
+ Success:        
+(1 row)
+
+-- run a query that needs distributed transaction
+1&: create table terminate_residual_qe_1 (a int) distributed by (a);  <waiting ...>
+select gp_wait_until_triggered_fault('LockGXact', 1, dbid) from gp_segment_configuration where content = 0 and role = 'p';
+ gp_wait_until_triggered_fault 
+-------------------------------
+ Success:                      
+(1 row)
+
+select gp_inject_fault('exec_simple_query_start', 'panic', current_setting('gp_dbid')::smallint);
+ gp_inject_fault 
+-----------------
+ Success:        
+(1 row)
+-- this will panic the database and start dtx recovery on database restart
+create table terminate_residual_qe_2 (a int);
+PANIC:  fault triggered, fault name:'exec_simple_query_start' fault type:'panic'
+server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+
+-- query the database to ensures that dtx recovery was successful
+-- and residual seg0 process was terminated
+2: select 1;
+ ?column? 
+----------
+ 1        
+(1 row)
+
+2: select gp_inject_fault('LockGXact', 'reset', dbid) from gp_segment_configuration where content = 0 and role = 'p';
+ gp_inject_fault 
+-----------------
+ Success:        
+(1 row)
+
+1<:  <... completed>
+server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+1q: ... <quitting>
+2q: ... <quitting>

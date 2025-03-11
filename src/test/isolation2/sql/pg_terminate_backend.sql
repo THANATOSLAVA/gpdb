@@ -47,3 +47,30 @@ select * from terminate_backend_t;
 1: select gp_inject_fault('skip_send_signal', 'reset', '', '', '', 1, 4, 0, dbid) from gp_segment_configuration where role = 'p' and content = -1;
 1q:
 drop table terminate_residual;
+
+-- Residual QE process test, which verifies if residual QE process
+-- is terminated during dtx recovery.
+-- fault on seg0 to mark the transaction as busy during prepare
+SELECT gp_inject_fault('LockGXact', 'sleep', '', '', '', 1, 1, 7200, dbid)
+			FROM gp_segment_configuration WHERE role = 'p' AND content = 0;
+
+-- run a query that needs distributed transaction
+1&: create table terminate_residual_qe_1 (a int) distributed by (a);
+select gp_wait_until_triggered_fault('LockGXact', 1, dbid)
+			from gp_segment_configuration where content = 0 and role = 'p';
+
+select gp_inject_fault('exec_simple_query_start', 'panic',
+					current_setting('gp_dbid')::smallint);
+-- this will panic the database and start dtx recovery on database restart
+create table terminate_residual_qe_2 (a int);
+
+-- query the database to ensures that dtx recovery was successful
+-- and residual seg0 process was terminated
+2: select 1;
+
+2: select gp_inject_fault('LockGXact', 'reset', dbid) from
+	gp_segment_configuration where content = 0 and role = 'p';
+
+1<:
+1q:
+2q:

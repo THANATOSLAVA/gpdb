@@ -162,6 +162,7 @@ bool        gp_use_synchronize_seqscans_catalog_vacuum_full = false;
 
 bool		log_dispatch_stats = false;
 bool		gp_keep_partition_children_locks = false;
+bool		gp_terminate_backends_on_QD_reset = true;
 
 int			explain_memory_verbosity = 0;
 char	   *memory_profiler_run_id = "none";
@@ -508,6 +509,7 @@ static const struct config_enum_entry debug_dtm_action_protocol_options[] = {
 	{"retry_abort_prepared", DTX_PROTOCOL_COMMAND_RETRY_ABORT_PREPARED},
 	{"recovery_commit_prepared", DTX_PROTOCOL_COMMAND_RECOVERY_COMMIT_PREPARED},
 	{"recovery_abort_prepared", DTX_PROTOCOL_COMMAND_RECOVERY_ABORT_PREPARED},
+	{"recovery_terminate_backends", DTX_PROTOCOL_COMMAND_RECOVERY_TERMINATE_BACKENDS},
 	{"subtransaction_begin", DTX_PROTOCOL_COMMAND_SUBTRANSACTION_BEGIN_INTERNAL},
 	{"subtransaction_release", DTX_PROTOCOL_COMMAND_SUBTRANSACTION_RELEASE_INTERNAL},
 	{"subtransaction_rollback", DTX_PROTOCOL_COMMAND_SUBTRANSACTION_ROLLBACK_INTERNAL},
@@ -3456,6 +3458,17 @@ struct config_bool ConfigureNamesBool_gp[] =
 		},
 		&gp_keep_partition_children_locks,
 		false,
+		NULL, NULL, NULL
+	},
+
+	{
+		{"gp_terminate_backends_on_QD_reset", PGC_POSTMASTER, PRESET_OPTIONS,
+		 gettext_noop("Terminates all QE backend processes if coordinator "
+					  "reset happens"),
+		 NULL
+		},
+		&gp_terminate_backends_on_QD_reset,
+		true,
 		NULL, NULL, NULL
 	},
 

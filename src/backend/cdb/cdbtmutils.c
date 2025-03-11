@@ -116,6 +116,8 @@ DtxProtocolCommandToString(DtxProtocolCommand command)
 			return "Recovery Commit Prepared";
 		case DTX_PROTOCOL_COMMAND_RECOVERY_ABORT_PREPARED:
 			return "Recovery Abort Prepared";
+		case DTX_PROTOCOL_COMMAND_RECOVERY_TERMINATE_BACKENDS:
+			return "Recovery Terminate Backends";
 		case DTX_PROTOCOL_COMMAND_SUBTRANSACTION_BEGIN_INTERNAL:
 			return " Begin Internal Subtransaction";
 		case DTX_PROTOCOL_COMMAND_SUBTRANSACTION_RELEASE_INTERNAL:

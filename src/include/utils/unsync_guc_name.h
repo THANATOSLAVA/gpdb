@@ -215,6 +215,7 @@
 		"gp_is_writer",
 		"gp_keep_all_xlog",
 		"gp_keep_partition_children_locks",
+		"gp_terminate_backends_on_QD_reset",
 		"gp_local_distributed_cache_stats",
 		"gp_log_dynamic_partition_pruning",
 		"gp_log_format",

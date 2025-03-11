@@ -6759,6 +6759,9 @@ StartupXLOG(void)
 		 */
 		if (access(BACKUP_LABEL_FILE, F_OK) != 0)
 				SyncAllXLogFiles();
+
+		if (Gp_role == GP_ROLE_DISPATCH && gp_terminate_backends_on_QD_reset)
+			*shmCleanupBackends = true;
 	}
 
 	/*
@@ -8327,6 +8330,9 @@ StartupXLOG(void)
 	 */
 	if (fast_promoted)
 		RequestCheckpoint(CHECKPOINT_FORCE);
+
+	if (Gp_role == GP_ROLE_DISPATCH && gp_terminate_backends_on_QD_reset)
+		*shmCleanupBackends = true;
 }
 
 /*
