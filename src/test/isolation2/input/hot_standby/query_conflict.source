@@ -1,4 +1,6 @@
-include: helpers/server_helpers.sql;
+-- start_ignore
+create extension if not exists gp_pitr;
+-- end_ignore
 
 -- Tests for query conflict detection and cancellation on the hot standby.
 
@@ -265,4 +267,3 @@ checkpoint;
 !\retcode gpconfig -c gp_autostats_mode -v on_no_stats;
 !\retcode gpconfig -r vacuum_defer_cleanup_age --skipvalidation;
 !\retcode gpstop -u;
-

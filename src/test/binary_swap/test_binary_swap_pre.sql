@@ -74,6 +74,5 @@ DROP VIEW IF EXISTS locktest_master;
 DROP VIEW IF EXISTS locktest_segments_dist;
 DROP TABLE IF EXISTS pg_partitions_ddl_tab;
 DROP VIEW IF EXISTS show_locks_lockmodes;
-DROP VIEW IF EXISTS gp_stat_database_conflicts;
 DROP TABLE coord_only_conc_heap;
 DROP TABLE coord_only_conc_ao;

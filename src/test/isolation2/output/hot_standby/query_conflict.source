@@ -1,5 +1,6 @@
-include: helpers/server_helpers.sql;
-CREATE
+-- start_ignore
+create extension if not exists gp_pitr;
+-- end_ignore
 
 -- Tests for query conflict detection and cancellation on the hot standby.
 
@@ -506,4 +507,3 @@ HINT:  In a moment you should be able to reconnect to the database and repeat yo
 (exited with code 0)
 !\retcode gpstop -u;
 (exited with code 0)
-
