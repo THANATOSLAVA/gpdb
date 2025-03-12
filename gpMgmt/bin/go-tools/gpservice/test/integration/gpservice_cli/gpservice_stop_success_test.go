@@ -1,9 +1,10 @@
 package gpservice_cli
 
 import (
-	"github.com/greenplum-db/gpdb/gpservice/internal/platform"
 	"strings"
 	"testing"
+
+	"github.com/greenplum-db/gpdb/gpservice/internal/platform"
 
 	"github.com/greenplum-db/gpdb/gpservice/test/integration/testutils"
 )

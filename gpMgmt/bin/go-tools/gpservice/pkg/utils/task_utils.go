@@ -4,12 +4,14 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
-	"github.com/greenplum-db/gpdb/gpservice/constants"
-	"github.com/robfig/cron/v3"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/greenplum-db/gpdb/gpservice/constants"
+
+	"github.com/robfig/cron/v3"
 
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 )
@@ -391,20 +393,6 @@ func CheckInSkipList(inputVar string) bool {
 		}
 	}
 	return false
-}
-
-func PrintCurrentTaskEnv() error {
-	configDir := GetServiceTasksEnvironmentConfigPath()
-	envContent, err := os.ReadFile(filepath.Join(configDir, constants.TaskEnvironmentConfigFileName))
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			gplog.Info("No environment is set for task scheduler currently. The file will be created when scheduling task")
-			return nil
-		}
-		return fmt.Errorf("failed to open task environment configuration file:%x", err)
-	}
-	gplog.Info("Current environment variables in config file:\n%s", string(envContent))
-	return nil
 }
 
 // ReadFileToArray reads the content of a file into a string array.

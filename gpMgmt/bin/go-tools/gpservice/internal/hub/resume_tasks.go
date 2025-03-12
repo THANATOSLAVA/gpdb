@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"errors"
+
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 

@@ -3,10 +3,11 @@ package cli_test
 import (
 	"errors"
 	"fmt"
-	"github.com/greenplum-db/gpdb/gpservice/idl"
-	"github.com/greenplum-db/gpdb/gpservice/idl/mock_idl"
 	"strings"
 	"testing"
+
+	"github.com/greenplum-db/gpdb/gpservice/idl"
+	"github.com/greenplum-db/gpdb/gpservice/idl/mock_idl"
 
 	"github.com/golang/mock/gomock"
 	"github.com/spf13/cobra"

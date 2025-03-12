@@ -3,9 +3,10 @@ package cli_test
 import (
 	"errors"
 	"fmt"
-	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"os"
 	"testing"
+
+	"github.com/greenplum-db/gpdb/gpservice/idl"
 
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
 	"github.com/greenplum-db/gpdb/gpservice/testutils/exectest"

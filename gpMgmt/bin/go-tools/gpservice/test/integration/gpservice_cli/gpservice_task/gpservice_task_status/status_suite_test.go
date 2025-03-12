@@ -2,9 +2,10 @@ package status
 
 import (
 	"flag"
-	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"os"
 	"testing"
+
+	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 
 	"github.com/greenplum-db/gpdb/gpservice/test/integration/testutils"
 )

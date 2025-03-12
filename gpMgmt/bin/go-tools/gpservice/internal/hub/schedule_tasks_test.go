@@ -3,13 +3,14 @@ package hub_test
 import (
 	"errors"
 	"fmt"
-	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/greenplum-db/gpdb/gpservice/constants"
 
 	"github.com/greenplum-db/gpdb/gpservice/testutils/exectest"
 

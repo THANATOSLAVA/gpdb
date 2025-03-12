@@ -1,7 +1,6 @@
 package utils_test
 
 import (
-	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"os"
 	"path/filepath"
 	"strings"
@@ -496,36 +495,6 @@ func TestCheckInSkipList(t *testing.T) {
 		retVal := utils.CheckInSkipList("NONEXISTENT_VAR")
 		if retVal != false {
 			t.Fatalf("Expected false but got true for env var 'NONEXISTENT_VAR'")
-		}
-	})
-}
-func TestPrintCurrentTaskEnv(t *testing.T) {
-	tempDirPath := "/tmp/"
-	envFile := filepath.Join(tempDirPath, constants.TaskEnvironmentConfigFileName)
-	utils.GetServiceTasksEnvironmentConfigPath = func() string {
-		return tempDirPath
-	}
-	defer func() {
-		utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
-	}()
-
-	testhelper.SetupTestLogger()
-
-	t.Run("returns success when no error in opening file", func(t *testing.T) {
-		data := []byte("A=a\nBB=bb\nCC=cc")
-		err := os.WriteFile(envFile, data, 0777)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer func(name string) {
-			err := os.Remove(name)
-			if err != nil {
-				t.Fatal(err)
-			}
-		}(envFile)
-		err = utils.PrintCurrentTaskEnv()
-		if err != nil {
-			t.Fatalf("expected no error, got error : %s", err.Error())
 		}
 	})
 }

@@ -1,13 +1,14 @@
 package schedule
 
 import (
-	"github.com/greenplum-db/gpdb/gpservice/constants"
-	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
-	"github.com/greenplum-db/gpdb/gpservice/test/integration/testutils"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/greenplum-db/gpdb/gpservice/constants"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
+	"github.com/greenplum-db/gpdb/gpservice/test/integration/testutils"
 )
 
 func TestScheduleEnvFunctionality(t *testing.T) {

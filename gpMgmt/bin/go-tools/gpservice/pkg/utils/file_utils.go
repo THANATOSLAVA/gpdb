@@ -2,11 +2,12 @@ package utils
 
 import (
 	"fmt"
+	"io"
+	"path/filepath"
+
 	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 	"gopkg.in/yaml.v3"
-	"io"
-	"path/filepath"
 )
 
 var (

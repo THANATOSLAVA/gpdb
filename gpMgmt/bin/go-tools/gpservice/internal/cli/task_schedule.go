@@ -5,11 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/greenplum-db/gpdb/gpservice/constants"
 
 	"github.com/greenplum-db/gpdb/gpservice/pkg/ui"
 	"gopkg.in/yaml.v3"

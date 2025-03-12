@@ -2,11 +2,12 @@ package hub_test
 
 import (
 	"errors"
-	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/greenplum-db/gpdb/gpservice/constants"
 
 	"github.com/greenplum-db/gpdb/gpservice/testutils/exectest"
 

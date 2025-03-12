@@ -195,14 +195,14 @@ func TestInitCmd(t *testing.T) {
 
 			return &remote.RemoteClient{
 				Conns: mockSFTPConns,
-				}, nil
+			}, nil
 
-			}
-			defer remote.ResetRemoteClient()
+		}
+		defer remote.ResetRemoteClient()
 
-			_, err := testutils.ExecuteCobraCommand(t, cli.RootCommand(), "init", "--gphome", t.TempDir())
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-		})
+		_, err := testutils.ExecuteCobraCommand(t, cli.RootCommand(), "init", "--gphome", t.TempDir())
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	})
 }

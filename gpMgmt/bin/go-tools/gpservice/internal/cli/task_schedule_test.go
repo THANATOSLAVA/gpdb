@@ -1,12 +1,13 @@
 package cli_test
 
 import (
-	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/greenplum-db/gpdb/gpservice/constants"
 
 	"github.com/golang/mock/gomock"
 	"github.com/greenplum-db/gpdb/gpservice/idl"

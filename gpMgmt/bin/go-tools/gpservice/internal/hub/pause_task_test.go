@@ -3,13 +3,14 @@ package hub_test
 import (
 	"context"
 	"errors"
-	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/greenplum-db/gpdb/gpservice/constants"
 
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/internal/hub"

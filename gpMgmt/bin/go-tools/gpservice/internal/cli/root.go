@@ -3,8 +3,9 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 	"os"
+
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 
 	config "github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/greenplum"
@@ -70,8 +71,6 @@ func RootCommand() *cobra.Command {
 	root.PersistentFlags().BoolVar(&verbose, "verbose", false, `Provide verbose output`)
 
 	root.CompletionOptions.DisableDefaultCmd = true
-
-	root.PersistentFlags().Bool("show-env", false, "prints current tasks environment")
 
 	root.AddCommand(
 		AgentCmd(),
