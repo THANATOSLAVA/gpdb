@@ -27,7 +27,7 @@ var (
 type TaskScheduleAction int
 
 const (
-	NA TaskScheduleAction = iota
+	NONE TaskScheduleAction = iota
 	ADD
 	DELETE
 	UPDATE
@@ -36,6 +36,39 @@ const (
 func (ts TaskScheduleAction) String() string {
 	return [...]string{"NA", "ADD", "DELETE", "UPDATE"}[ts]
 }
+
+// Initially all the scheduled task execution will have "Not Started".
+// Based on their execution state further state is assigned.
+type TaskExecutionState int
+
+const (
+	NA TaskExecutionState = iota
+	NOT_STARTED
+	RUNNING
+	FAILED
+	SUCCEEDED
+)
+
+func (ts TaskExecutionState) String() string {
+	return [...]string{"NA", "Not Started", "Running", "Failed", "Succeeded"}[ts]
+}
+
+type TaskScheduleState int
+
+const (
+	PAUSED TaskScheduleState = iota
+	SCHEDULED
+)
+
+func (ts TaskScheduleState) String() string {
+	return [...]string{"Paused", "Scheduled"}[ts]
+}
+
+// TaskOperationStatus
+const (
+	FAILURE = "FAILURE"
+	SUCCESS = "SUCCESS"
+)
 
 // Required task configuration parameters collected from the user
 type Task struct {

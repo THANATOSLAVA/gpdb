@@ -37,8 +37,8 @@ func TestPushNotificationToScheduledTaskUpdate(t *testing.T) {
 
 		// Status should be in failed state, since nothing has updated
 		for _, status := range updateStatus {
-			if status.Status != "FAILURE" {
-				t.Fatalf("got %v, expected %v", status.Status, "FAILURE")
+			if status.Status != utils.FAILURE {
+				t.Fatalf("got %v, expected %v", status.Status, utils.FAILURE)
 			}
 		}
 
@@ -112,7 +112,7 @@ func TestPushNotificationToScheduledTaskUpdate(t *testing.T) {
 		defer utils.ResetLoadTaskConfigurationFile()
 
 		// Call the schedule function where the configuration parameters are updated
-		err = hubServer.ScheduleTaskHandler(taskArg, hub.NA.String())
+		err = hubServer.ScheduleTaskHandler(taskArg, utils.NA.String())
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
@@ -123,8 +123,8 @@ func TestPushNotificationToScheduledTaskUpdate(t *testing.T) {
 		}
 
 		// status should be successful
-		if updateStatus[0].Status != "SUCCESS" {
-			t.Fatalf("got %v, expected %v", updateStatus[0].Status, "SUCCESS")
+		if updateStatus[0].Status != utils.SUCCESS {
+			t.Fatalf("got %v, expected %v", updateStatus[0].Status, utils.SUCCESS)
 		}
 
 		//wait for till the timeout to check config is updated
@@ -154,7 +154,7 @@ func TestPushNotificationToScheduledTaskUpdate(t *testing.T) {
 
 		// check task is listed in Scheduled tasks list in Paused state
 		task := hubServer.GetTaskFromTaskRegistryList("sample_task1")
-		if task == nil || (task.ScheduleState != hub.PAUSED) {
+		if task == nil || (task.ScheduleState != utils.PAUSED) {
 			t.Fatalf("expected the task should be in Paused state")
 		}
 	})
@@ -198,8 +198,8 @@ func TestScheduleTasks(t *testing.T) {
 			t.Fatalf("didn't find the entry for update result")
 		}
 
-		if updateRes.Status != "SUCCESS" {
-			t.Fatalf("got %v, expected %v", updateRes.Status, "SUCCESS")
+		if updateRes.Status != utils.SUCCESS {
+			t.Fatalf("got %v, expected %v", updateRes.Status, utils.SUCCESS)
 		}
 
 		testutils.AssertLogMessage(t, testLogfile, "No Scheduled task running, skipping the Scheduled task configuration update")
@@ -227,8 +227,8 @@ func TestScheduleTasks(t *testing.T) {
 			t.Fatalf("didn't find the entry for update result")
 		}
 
-		if updateRes.Status != "FAILURE" {
-			t.Fatalf("got %v, expected %v", updateRes.Status, "FAILURE")
+		if updateRes.Status != utils.FAILURE {
+			t.Fatalf("got %v, expected %v", updateRes.Status, utils.FAILURE)
 		}
 	})
 }
@@ -362,7 +362,7 @@ func TestExecuteCommandHandler(t *testing.T) {
 			t.Fatalf("got %v, expected no error", err)
 		}
 
-		if (*taskArg.TaskCmdStatus)[0].PreHook.Status != hub.SUCCEEDED {
+		if (*taskArg.TaskCmdStatus)[0].PreHook.Status != utils.SUCCEEDED {
 			t.Fatalf("got %v, expected success", (*taskArg.TaskCmdStatus)[0].PostHook.Status)
 		}
 	})
@@ -387,7 +387,7 @@ func TestExecuteCommandHandler(t *testing.T) {
 			t.Fatalf("got %v, expected no error", err)
 		}
 
-		if (*taskArg.TaskCmdStatus)[0].PreHook.Status != hub.FAILED {
+		if (*taskArg.TaskCmdStatus)[0].PreHook.Status != utils.FAILED {
 			t.Fatalf("got %v, expected no error", err)
 		}
 	})
@@ -429,13 +429,13 @@ func TestExecuteTask(t *testing.T) {
 			t.Fatalf("got %v, expected no error", err)
 		}
 
-		if (*taskArg.TaskCmdStatus)[0].PreHook.Status != hub.SUCCEEDED {
+		if (*taskArg.TaskCmdStatus)[0].PreHook.Status != utils.SUCCEEDED {
 			t.Fatalf("got %v, expected success", (*taskArg.TaskCmdStatus)[0].PreHook.Status)
 		}
-		if (*taskArg.TaskCmdStatus)[0].GpCmd.Status != hub.SUCCEEDED {
+		if (*taskArg.TaskCmdStatus)[0].GpCmd.Status != utils.SUCCEEDED {
 			t.Fatalf("got %v, expected success", (*taskArg.TaskCmdStatus)[0].GpCmd.Status)
 		}
-		if (*taskArg.TaskCmdStatus)[0].PostHook.Status != hub.SUCCEEDED {
+		if (*taskArg.TaskCmdStatus)[0].PostHook.Status != utils.SUCCEEDED {
 			t.Fatalf("got %v, expected success", (*taskArg.TaskCmdStatus)[0].PostHook.Status)
 		}
 	})
@@ -459,13 +459,13 @@ func TestExecuteTask(t *testing.T) {
 		if err == nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
-		if (*taskArg.TaskCmdStatus)[0].PreHook.Status != hub.FAILED {
+		if (*taskArg.TaskCmdStatus)[0].PreHook.Status != utils.FAILED {
 			t.Fatalf("got %v, expected success", (*taskArg.TaskCmdStatus)[0].PreHook.Status)
 		}
-		if (*taskArg.TaskCmdStatus)[0].GpCmd.Status != hub.NA {
+		if (*taskArg.TaskCmdStatus)[0].GpCmd.Status != utils.NA {
 			t.Fatalf("got %v, expected success", (*taskArg.TaskCmdStatus)[0].GpCmd.Status)
 		}
-		if (*taskArg.TaskCmdStatus)[0].PostHook.Status != hub.NA {
+		if (*taskArg.TaskCmdStatus)[0].PostHook.Status != utils.NA {
 			t.Fatalf("got %v, expected success", (*taskArg.TaskCmdStatus)[0].PostHook.Status)
 		}
 	})
@@ -526,7 +526,7 @@ func TestInitializeAndStartTask(t *testing.T) {
 			t.Fatalf("expected %s but  got error %s ", expectedErr, err)
 		}
 
-		if status.Status != "FAILURE" {
+		if status.Status != utils.FAILURE {
 			t.Fatalf("expected status FAILURE but got %v", status.Status)
 		}
 	})
@@ -552,7 +552,7 @@ func TestInitializeAndStartTask(t *testing.T) {
 			t.Fatalf("expected no err but got error %s", err)
 		}
 
-		if status.Status != "SUCCESS" {
+		if status.Status != utils.SUCCESS {
 			t.Fatalf("expected status SUCCESS but got %v", status.Status)
 		}
 
@@ -571,7 +571,7 @@ func TestInitializeAndStartTask(t *testing.T) {
 			if taskArg == nil {
 				t.Fatalf("expected taskArg but got nil")
 			}
-			return taskArg.ScheduleState == hub.PAUSED
+			return taskArg.ScheduleState == utils.PAUSED
 		}, 500*time.Millisecond, 10*time.Second)
 	})
 

@@ -37,19 +37,19 @@ func TestDoCallScheduleRPC(t *testing.T) {
 		).Return(&idl.ScheduleTasksReply{
 			ReturnStatus: map[string]*idl.ScheduleReturnStatus{
 				utils.ADD.String(): {
-					Status:   "SUCCESS",
+					Status:   utils.SUCCESS,
 					ErrorMsg: "",
 					TaskReturnStatus: []*idl.TaskStatusResult{
 						{
-							Status:   "SUCCESS",
+							Status:   utils.SUCCESS,
 							ErrorMsg: "",
 						},
 						{
-							Status:   "SUCCESS",
+							Status:   utils.SUCCESS,
 							ErrorMsg: "",
 						},
 						{
-							Status:   "SUCCESS",
+							Status:   utils.SUCCESS,
 							ErrorMsg: "",
 						},
 					},
@@ -59,13 +59,13 @@ func TestDoCallScheduleRPC(t *testing.T) {
 					ErrorMsg: "",
 					TaskReturnStatus: []*idl.TaskStatusResult{
 						{
-							Status: "SUCCESS",
+							Status: utils.SUCCESS,
 						},
 						{
-							Status: "SUCCESS",
+							Status: utils.SUCCESS,
 						},
 						{
-							Status: "SUCCESS",
+							Status: utils.SUCCESS,
 						},
 					},
 				},
@@ -116,19 +116,19 @@ task3 : SUCCESS
 		).Return(&idl.ScheduleTasksReply{
 			ReturnStatus: map[string]*idl.ScheduleReturnStatus{
 				utils.ADD.String(): {
-					Status:   "FAILURE",
+					Status:   utils.FAILURE,
 					ErrorMsg: "mock error for schedule add failure",
 					TaskReturnStatus: []*idl.TaskStatusResult{
 						{
-							Status:   "FAILURE",
+							Status:   utils.FAILURE,
 							ErrorMsg: "mock",
 						},
 						{
-							Status:   "SUCCESS",
+							Status:   utils.SUCCESS,
 							ErrorMsg: "",
 						},
 						{
-							Status:   "FAILURE",
+							Status:   utils.FAILURE,
 							ErrorMsg: "mock",
 						},
 					},
@@ -138,15 +138,15 @@ task3 : SUCCESS
 					ErrorMsg: "",
 					TaskReturnStatus: []*idl.TaskStatusResult{
 						{
-							Status:   "SUCCESS",
+							Status:   utils.SUCCESS,
 							ErrorMsg: "",
 						},
 						{
-							Status:   "SUCCESS",
+							Status:   utils.SUCCESS,
 							ErrorMsg: "",
 						},
 						{
-							Status:   "SUCCESS",
+							Status:   utils.SUCCESS,
 							ErrorMsg: "",
 						},
 					},
@@ -606,15 +606,15 @@ func TestDoCallScheduleRPCHandler(t *testing.T) {
 		).Return(&idl.ScheduleTasksReply{
 			ReturnStatus: map[string]*idl.ScheduleReturnStatus{
 				utils.ADD.String(): {
-					Status:   "SUCCESS",
+					Status:   utils.SUCCESS,
 					ErrorMsg: "",
 					TaskReturnStatus: []*idl.TaskStatusResult{
 						{
-							Status:   "SUCCESS",
+							Status:   utils.SUCCESS,
 							ErrorMsg: "",
 						},
 						{
-							Status:   "SUCCESS",
+							Status:   utils.SUCCESS,
 							ErrorMsg: "",
 						},
 					},
@@ -624,7 +624,7 @@ func TestDoCallScheduleRPCHandler(t *testing.T) {
 					ErrorMsg: "",
 					TaskReturnStatus: []*idl.TaskStatusResult{
 						{
-							Status: "SUCCESS",
+							Status: utils.SUCCESS,
 						},
 					},
 				},

@@ -491,13 +491,13 @@ func processScheduleResponse(request map[string]*idl.TasksNameList, response map
 
 	// Check the returned response
 	for action, retStatus := range response {
-		if retStatus.Status == "FAILURE" {
+		if retStatus.Status == utils.FAILURE {
 			isTaskActionFailed = true
 			outputBuf.WriteString(fmt.Sprintf("Task %s failed with error:%s\n", action, retStatus.ErrorMsg))
 			taskList := request[action]
 			// print each task status if available
 			for index, status := range retStatus.TaskReturnStatus {
-				if status.Status == "FAILURE" {
+				if status.Status == utils.FAILURE {
 					outputBuf.WriteString(fmt.Sprintf("%-*s : %s - %s\n", maxTaskNameLength, taskList.TaskList[index], status.Status, status.ErrorMsg))
 				} else {
 					outputBuf.WriteString(fmt.Sprintf("%-*s : %s\n", maxTaskNameLength, taskList.TaskList[index], status.Status))
@@ -729,7 +729,7 @@ func GetTaskWithActionMappingList(oldTaskConfig []utils.Task, newTaskConfig []ut
 		if isTaskFound {
 			// If change in oldTask parameters then add to the appropriate list
 			if newTask.Equals(oldTask) { //NA
-				taskActions = append(taskActions, TaskAction{name: oldTask.Name, action: utils.NA})
+				taskActions = append(taskActions, TaskAction{name: oldTask.Name, action: utils.NONE})
 			} else { // UPDATE
 				taskActions = append(taskActions, TaskAction{name: oldTask.Name, action: utils.UPDATE})
 			}
@@ -776,7 +776,7 @@ func DisplayTaskDiffToConsole(taskToActionList []TaskAction, oldTaskConfig []uti
 		}
 
 		switch list.action {
-		case utils.NA:
+		case utils.NONE:
 			fmt.Println(yellow(fmt.Sprintf("\nNo Change for Task \"%s\":", name)))
 			printDiff(string(oldTaskYamlData), string(newTaskYamlData))
 		case utils.ADD:

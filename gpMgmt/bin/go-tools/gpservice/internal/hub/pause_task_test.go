@@ -76,8 +76,8 @@ func TestPauseTasks(t *testing.T) {
 			t.Fatalf("got %v, expected no error", err)
 		}
 
-		if res.TaskStatus[0].Status != "FAILURE" {
-			t.Fatalf("got %s, expected %s", res.TaskStatus[0].Status, "FAILURE")
+		if res.TaskStatus[0].Status != utils.FAILURE {
+			t.Fatalf("got %s, expected %s", res.TaskStatus[0].Status, utils.FAILURE)
 		}
 	})
 }
@@ -115,7 +115,7 @@ func TestForcePauseTask(t *testing.T) {
 		}
 
 		// Call the schedule function where the configuration parameters are updated
-		err = hubServer.ScheduleTaskHandler(taskArg, hub.NA.String())
+		err = hubServer.ScheduleTaskHandler(taskArg, utils.NA.String())
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
@@ -127,7 +127,7 @@ func TestForcePauseTask(t *testing.T) {
 
 		// check task is listed in Scheduled tasks list
 		task := hubServer.GetTaskFromTaskRegistryList("sample_task1")
-		if task == nil || task.ScheduleState != hub.PAUSED {
+		if task == nil || task.ScheduleState != utils.PAUSED {
 			t.Fatalf("expected the task should be in Paused state")
 		}
 
@@ -154,7 +154,7 @@ func TestForcePauseTask(t *testing.T) {
 		}
 
 		// Call the schedule function where the configuration parameters are updated
-		err = hubServer.ScheduleTaskHandler(taskArg, hub.NA.String())
+		err = hubServer.ScheduleTaskHandler(taskArg, utils.NA.String())
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
@@ -186,7 +186,7 @@ func TestForcePauseTask(t *testing.T) {
 
 		// check task is listed in Scheduled tasks list
 		task := hubServer.GetTaskFromTaskRegistryList("sample_task1")
-		if task == nil || task.ScheduleState != hub.PAUSED {
+		if task == nil || task.ScheduleState != utils.PAUSED {
 			t.Fatalf("expected the task should be in Paused state")
 		}
 
@@ -223,7 +223,7 @@ func TestForcePauseTask(t *testing.T) {
 		}
 
 		// Call the schedule function where the configuration parameters are updated
-		err = hubServer.ScheduleTaskHandler(taskArg, hub.NA.String())
+		err = hubServer.ScheduleTaskHandler(taskArg, utils.NA.String())
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
@@ -233,7 +233,7 @@ func TestForcePauseTask(t *testing.T) {
 		utils.System.FindProcess = func(pid int) (*os.Process, error) {
 			return nil, expectedErr
 		}
-		(*taskArg.TaskCmdStatus)[0].PreHook.Status = hub.RUNNING
+		(*taskArg.TaskCmdStatus)[0].PreHook.Status = utils.RUNNING
 		(*taskArg.TaskCmdStatus)[0].PreHook.Pid = 1234
 
 		dummyCmd := exectest.NewCommand(DummyCommand)
@@ -258,7 +258,7 @@ func TestForcePauseTask(t *testing.T) {
 
 		// check task is listed in Scheduled tasks list
 		task := hubServer.GetTaskFromTaskRegistryList("sample_task1")
-		if task == nil || task.ScheduleState != hub.PAUSED {
+		if task == nil || task.ScheduleState != utils.PAUSED {
 			t.Fatalf("expected the task should be in Paused state")
 		}
 
@@ -285,7 +285,7 @@ func TestForcePauseTask(t *testing.T) {
 		}
 
 		// Call the schedule function where the configuration parameters are updated
-		err = hubServer.ScheduleTaskHandler(taskArg, hub.NA.String())
+		err = hubServer.ScheduleTaskHandler(taskArg, utils.NA.String())
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
@@ -295,7 +295,7 @@ func TestForcePauseTask(t *testing.T) {
 		utils.System.FindProcess = func(pid int) (*os.Process, error) {
 			return nil, expectedErr
 		}
-		(*taskArg.TaskCmdStatus)[0].GpCmd.Status = hub.RUNNING
+		(*taskArg.TaskCmdStatus)[0].GpCmd.Status = utils.RUNNING
 		(*taskArg.TaskCmdStatus)[0].GpCmd.Pid = 1234
 
 		dummyCmd := exectest.NewCommand(DummyCommand)
@@ -320,7 +320,7 @@ func TestForcePauseTask(t *testing.T) {
 
 		// check task is listed in Scheduled tasks list
 		task := hubServer.GetTaskFromTaskRegistryList("sample_task1")
-		if task == nil || task.ScheduleState != hub.PAUSED {
+		if task == nil || task.ScheduleState != utils.PAUSED {
 			t.Fatalf("expected the task should be in Paused state")
 		}
 
@@ -346,7 +346,7 @@ func TestForcePauseTask(t *testing.T) {
 		}
 
 		// Call the schedule function where the configuration parameters are updated
-		err = hubServer.ScheduleTaskHandler(taskArg, hub.NA.String())
+		err = hubServer.ScheduleTaskHandler(taskArg, utils.NA.String())
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
@@ -356,7 +356,7 @@ func TestForcePauseTask(t *testing.T) {
 		utils.System.FindProcess = func(pid int) (*os.Process, error) {
 			return nil, expectedErr
 		}
-		(*taskArg.TaskCmdStatus)[0].PostHook.Status = hub.RUNNING
+		(*taskArg.TaskCmdStatus)[0].PostHook.Status = utils.RUNNING
 		(*taskArg.TaskCmdStatus)[0].PostHook.Pid = 1234
 
 		dummyCmd := exectest.NewCommand(DummyCommand)
@@ -381,7 +381,7 @@ func TestForcePauseTask(t *testing.T) {
 
 		// check task is listed in Scheduled tasks list
 		task := hubServer.GetTaskFromTaskRegistryList("sample_task1")
-		if task == nil || task.ScheduleState != hub.PAUSED {
+		if task == nil || task.ScheduleState != utils.PAUSED {
 			t.Fatalf("expected the task should be in Paused state")
 		}
 
@@ -407,21 +407,21 @@ func TestPauseTask(t *testing.T) {
 
 		taskArg := hub.NewTaskDescriptor()
 		taskArg.TaskConfigOptions = taskConfigOptions
-		taskArg.ScheduleState = hub.SCHEDULED
+		taskArg.ScheduleState = utils.SCHEDULED
 		err := hubServer.AddTaskToTaskRegistryList("sample_task1", taskArg)
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
 
 		// Call the schedule function where the configuration parameters are updated
-		err = hubServer.ScheduleTaskHandler(taskArg, hub.NA.String())
+		err = hubServer.ScheduleTaskHandler(taskArg, utils.NA.String())
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
 
 		response, _ := hubServer.PauseTaskHandler(context.Background(), []string{"sample_task1"}, idl.PauseTaskMode_DefaultMode, true)
-		if response[0].Status != "SUCCESS" {
-			t.Fatalf("got %s, expected %s", response[0].Status, "SUCCESS")
+		if response[0].Status != utils.SUCCESS {
+			t.Fatalf("got %s, expected %s", response[0].Status, utils.SUCCESS)
 		}
 
 		err = hubServer.DeleteTaskFromTaskRegistryList("sample_task1")
@@ -439,14 +439,14 @@ func TestPauseTask(t *testing.T) {
 		}
 		taskArg := hub.NewTaskDescriptor()
 		taskArg.TaskConfigOptions = oldTaskConfigOptions
-		taskArg.ScheduleState = hub.SCHEDULED
+		taskArg.ScheduleState = utils.SCHEDULED
 		err := hubServer.AddTaskToTaskRegistryList("sample_task1", taskArg)
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
 
 		// Call the schedule function where the configuration parameters are updated
-		err = hubServer.ScheduleTaskHandler(taskArg, hub.NA.String())
+		err = hubServer.ScheduleTaskHandler(taskArg, utils.NA.String())
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
@@ -456,8 +456,8 @@ func TestPauseTask(t *testing.T) {
 		defer utils.ResetSystemFunctions()
 
 		response, _ := hubServer.PauseTaskHandler(context.Background(), []string{"sample_task1"}, idl.PauseTaskMode_ForceMode, true)
-		if response[0].Status != "SUCCESS" {
-			t.Fatalf("got %s, expected %s", response[0].Status, "SUCCESS")
+		if response[0].Status != utils.SUCCESS {
+			t.Fatalf("got %s, expected %s", response[0].Status, utils.SUCCESS)
 		}
 
 		// Sleep since once pause signal is received, it takes some time to update the state.
@@ -465,7 +465,7 @@ func TestPauseTask(t *testing.T) {
 
 		// check task is listed in Scheduled tasks list
 		task := hubServer.GetTaskFromTaskRegistryList("sample_task1")
-		if task == nil || task.ScheduleState != hub.PAUSED {
+		if task == nil || task.ScheduleState != utils.PAUSED {
 			t.Fatalf("expected the task should be in Paused state")
 		}
 
@@ -477,8 +477,8 @@ func TestPauseTask(t *testing.T) {
 
 	t.Run("Should send correct status response for not scheduled task", func(t *testing.T) {
 		response, _ := hubServer.PauseTaskHandler(context.Background(), []string{"paused_task"}, idl.PauseTaskMode_DefaultMode, true)
-		if response[0].Status != "FAILURE" {
-			t.Fatalf("got %s, expected %s", response[0].Status, "FAILURE")
+		if response[0].Status != utils.FAILURE {
+			t.Fatalf("got %s, expected %s", response[0].Status, utils.FAILURE)
 		}
 	})
 

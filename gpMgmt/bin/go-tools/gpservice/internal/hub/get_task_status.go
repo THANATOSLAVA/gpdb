@@ -81,9 +81,9 @@ func (s *Server) GetTaskStatus(ctx context.Context, in *idl.GetTaskStatusRequest
 
 			// Reset the Next Scheduled Time to NA for Paused task
 			// Since for paused the next scheduled time is unknown and also for Currently running task
-			if task.ScheduleState == PAUSED && status.NextScheduledTime != NA.String() ||
-				task.ScheduleState == SCHEDULED && status.CurrentExecutionStatus == RUNNING.String() {
-				status.NextScheduledTime = NA.String()
+			if task.ScheduleState == utils.PAUSED && status.NextScheduledTime != utils.NA.String() ||
+				task.ScheduleState == utils.SCHEDULED && status.CurrentExecutionStatus == utils.RUNNING.String() {
+				status.NextScheduledTime = utils.NA.String()
 			}
 
 			statusList := &idl.StatusHistory{

@@ -316,13 +316,13 @@ func TestDisplayExecuteStatus(t *testing.T) {
 			streamMsg: &idl.DispatchInstantTasksReply{
 				TaskStatus: &idl.TaskStatusResult{
 					Name:   "task1",
-					Status: hub.RUNNING.String(),
+					Status: utils.RUNNING.String(),
 				},
 				TaskRetStatus: &idl.TaskExecutionStatus{
 					Name:                   "task1",
-					CurrentExecutionStatus: hub.RUNNING.String(),
+					CurrentExecutionStatus: utils.RUNNING.String(),
 					PreHookStatus: &idl.TaskCommandStatus{
-						Status: hub.RUNNING.String(),
+						Status: utils.RUNNING.String(),
 						Pid:    1234,
 					},
 					GpCmdStatus: &idl.TaskCommandStatus{
@@ -347,13 +347,13 @@ func TestDisplayExecuteStatus(t *testing.T) {
 			streamMsg: &idl.DispatchInstantTasksReply{
 				TaskStatus: &idl.TaskStatusResult{
 					Name:   "task1",
-					Status: hub.RUNNING.String(),
+					Status: utils.RUNNING.String(),
 				},
 				TaskRetStatus: &idl.TaskExecutionStatus{
 					Name:                   "task1",
-					CurrentExecutionStatus: hub.RUNNING.String(),
+					CurrentExecutionStatus: utils.RUNNING.String(),
 					PreHookStatus: &idl.TaskCommandStatus{
-						Status: hub.SUCCEEDED.String(),
+						Status: utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 					GpCmdStatus: &idl.TaskCommandStatus{
@@ -378,17 +378,17 @@ func TestDisplayExecuteStatus(t *testing.T) {
 			streamMsg: &idl.DispatchInstantTasksReply{
 				TaskStatus: &idl.TaskStatusResult{
 					Name:   "task1",
-					Status: hub.RUNNING.String(),
+					Status: utils.RUNNING.String(),
 				},
 				TaskRetStatus: &idl.TaskExecutionStatus{
 					Name:                   "task1",
-					CurrentExecutionStatus: hub.RUNNING.String(),
+					CurrentExecutionStatus: utils.RUNNING.String(),
 					PreHookStatus: &idl.TaskCommandStatus{
-						Status: hub.SUCCEEDED.String(),
+						Status: utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 					GpCmdStatus: &idl.TaskCommandStatus{
-						Status: hub.RUNNING.String(),
+						Status: utils.RUNNING.String(),
 						Pid:    1234,
 					},
 					PostHookStatus: &idl.TaskCommandStatus{
@@ -409,17 +409,17 @@ func TestDisplayExecuteStatus(t *testing.T) {
 			streamMsg: &idl.DispatchInstantTasksReply{
 				TaskStatus: &idl.TaskStatusResult{
 					Name:   "task1",
-					Status: hub.RUNNING.String(),
+					Status: utils.RUNNING.String(),
 				},
 				TaskRetStatus: &idl.TaskExecutionStatus{
 					Name:                   "task1",
-					CurrentExecutionStatus: hub.RUNNING.String(),
+					CurrentExecutionStatus: utils.RUNNING.String(),
 					PreHookStatus: &idl.TaskCommandStatus{
-						Status: hub.SUCCEEDED.String(),
+						Status: utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 					GpCmdStatus: &idl.TaskCommandStatus{
-						Status: hub.SUCCEEDED.String(),
+						Status: utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 					PostHookStatus: &idl.TaskCommandStatus{
@@ -440,21 +440,21 @@ func TestDisplayExecuteStatus(t *testing.T) {
 			streamMsg: &idl.DispatchInstantTasksReply{
 				TaskStatus: &idl.TaskStatusResult{
 					Name:   "task1",
-					Status: hub.RUNNING.String(),
+					Status: utils.RUNNING.String(),
 				},
 				TaskRetStatus: &idl.TaskExecutionStatus{
 					Name:                   "task1",
-					CurrentExecutionStatus: hub.RUNNING.String(),
+					CurrentExecutionStatus: utils.RUNNING.String(),
 					PreHookStatus: &idl.TaskCommandStatus{
-						Status: hub.SUCCEEDED.String(),
+						Status: utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 					GpCmdStatus: &idl.TaskCommandStatus{
-						Status: hub.SUCCEEDED.String(),
+						Status: utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 					PostHookStatus: &idl.TaskCommandStatus{
-						Status: hub.RUNNING.String(),
+						Status: utils.RUNNING.String(),
 						Pid:    1234,
 					},
 				},
@@ -471,21 +471,21 @@ func TestDisplayExecuteStatus(t *testing.T) {
 			streamMsg: &idl.DispatchInstantTasksReply{
 				TaskStatus: &idl.TaskStatusResult{
 					Name:   "task1",
-					Status: hub.SUCCEEDED.String(),
+					Status: utils.SUCCEEDED.String(),
 				},
 				TaskRetStatus: &idl.TaskExecutionStatus{
 					Name:                   "task1",
-					CurrentExecutionStatus: hub.RUNNING.String(),
+					CurrentExecutionStatus: utils.RUNNING.String(),
 					PreHookStatus: &idl.TaskCommandStatus{
-						Status: hub.SUCCEEDED.String(),
+						Status: utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 					GpCmdStatus: &idl.TaskCommandStatus{
-						Status: hub.SUCCEEDED.String(),
+						Status: utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 					PostHookStatus: &idl.TaskCommandStatus{
-						Status: hub.SUCCEEDED.String(),
+						Status: utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 				},

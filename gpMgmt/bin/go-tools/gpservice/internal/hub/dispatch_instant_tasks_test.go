@@ -87,7 +87,7 @@ func TestDispatchInstantTasks(t *testing.T) {
 		}
 
 		expectedTaskStatusResult := &idl.TaskStatusResult{
-			Status: hub.SUCCEEDED.String(),
+			Status: utils.SUCCEEDED.String(),
 		}
 
 		for _, streamData := range stream.GetBuffer() {

@@ -64,7 +64,7 @@ func createTaskExecutionResponseTemplate(task string) *idl.TaskExecutionStatus {
 	//Construct the return status
 	returnStatus = &idl.TaskExecutionStatus{
 		Name:                   task,
-		CurrentExecutionStatus: NOT_STARTED.String(),
+		CurrentExecutionStatus: utils.NOT_STARTED.String(),
 		PreHookStatus: &idl.TaskCommandStatus{
 			Status: taskStatus.PreHook.Status.String(),
 			Pid:    int32(taskStatus.PreHook.Pid),
@@ -110,7 +110,7 @@ func sendStreamData(streamArgs *StreamArgs, taskArg *TaskDescriptor) {
 //
 // TODO: Multiple task can be parallelized here.Currently instant task execution is serialized.
 func (s *Server) RunTasks(in *idl.DispatchInstantTasksRequest, stream idl.Hub_DispatchInstantTasksServer) error {
-	runTasksStatus := &idl.TaskStatusResult{Status: NOT_STARTED.String()}
+	runTasksStatus := &idl.TaskStatusResult{Status: utils.NOT_STARTED.String()}
 
 	// Load the config file and get the task data
 	taskFileConfigMap, err := utils.GetFilteredTaskConfigurationMapList(utils.GetServiceTaskConfigPath(), []string{in.Task})
@@ -147,7 +147,7 @@ func (s *Server) RunTasks(in *idl.DispatchInstantTasksRequest, stream idl.Hub_Di
 	if _, ok := s.instantTaskRunList[in.Task]; ok {
 		s.taskMutexRWLock.RUnlock()
 		gplog.Info("Another instance of this task %s is running through the execute command", in.Task)
-		runTasksStatus.Status = FAILED.String()
+		runTasksStatus.Status = utils.FAILED.String()
 		runTasksStatus.ErrorMsg = fmt.Sprintf("Another instance of this task %s is running through the execute command", in.Task)
 		sendStreamData(&streamArgInfo, taskArg)
 		return nil
@@ -158,7 +158,7 @@ func (s *Server) RunTasks(in *idl.DispatchInstantTasksRequest, stream idl.Hub_Di
 	task, isTaskFound := taskFileConfigMap[in.Task]
 	if !isTaskFound {
 		gplog.Error("task %s configuration not found: %s", in.Task, err)
-		runTasksStatus.Status = FAILED.String()
+		runTasksStatus.Status = utils.FAILED.String()
 		runTasksStatus.ErrorMsg = fmt.Sprintf("task %s configuration not found: %s", in.Task, err)
 		// Send the task completion message for each instant task
 		sendStreamData(&streamArgInfo, taskArg)
@@ -166,9 +166,9 @@ func (s *Server) RunTasks(in *idl.DispatchInstantTasksRequest, stream idl.Hub_Di
 	}
 
 	taskArg.TaskConfigOptions = task
-	taskArg.ScheduleState = SCHEDULED
+	taskArg.ScheduleState = utils.SCHEDULED
 
-	runTasksStatus.Status = RUNNING.String()
+	runTasksStatus.Status = utils.RUNNING.String()
 
 	s.taskMutexRWLock.Lock()
 	s.instantTaskRunList[task.Name] = taskArg
@@ -180,10 +180,10 @@ func (s *Server) RunTasks(in *idl.DispatchInstantTasksRequest, stream idl.Hub_Di
 	err = s.ExecuteTask(taskArg, &streamArgInfo)
 	if err != nil {
 		gplog.Error("Error: %s", err.Error())
-		runTasksStatus.Status = FAILED.String()
+		runTasksStatus.Status = utils.FAILED.String()
 		runTasksStatus.ErrorMsg = fmt.Sprintf("%s", err)
 	} else {
-		runTasksStatus.Status = SUCCEEDED.String()
+		runTasksStatus.Status = utils.SUCCEEDED.String()
 	}
 
 	// Send the task completion message for each instant task

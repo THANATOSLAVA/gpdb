@@ -23,7 +23,7 @@ import (
 
 // Required task information used for handling configured tasks.
 type TaskDescriptor struct {
-	ScheduleState     TaskExecutionState
+	ScheduleState     TaskScheduleState
 	TaskConfigOptions utils.Task
 	TaskCmdStatus     *[]TaskExecutionHistory
 	pauseTaskChan     chan bool
@@ -54,7 +54,7 @@ type CancellableContext struct {
 }
 
 type TaskCommandStatus struct {
-	Status TaskExecutionState
+	Status utils.TaskExecutionState
 	Pid    int
 }
 
@@ -62,7 +62,7 @@ type TaskCommandStatus struct {
 // These information needs to be stored for showing command execution history
 type TaskExecutionHistory struct {
 	RunID             int64
-	CompleteStatus    TaskExecutionState
+	CompleteStatus    utils.TaskExecutionState
 	PreHook           TaskCommandStatus
 	GpCmd             TaskCommandStatus
 	PostHook          TaskCommandStatus
@@ -92,21 +92,6 @@ func AppendStatusToTaskExecutionHistory(taskCmdStatus *[]TaskExecutionHistory, n
 	*taskCmdStatus = append(*taskCmdStatus, *nextTaskStatus)
 }
 
-// Initially all the scheduled task execution will have "Not Started".
-// Based on their execution state further state is assigned.
-type TaskExecutionState int
-
-const (
-	NA TaskExecutionState = iota
-	NOT_STARTED
-	RUNNING
-	FAILED
-	SUCCEEDED
-	STOPPED
-	PAUSED
-	SCHEDULED
-)
-
 // TaskOperationStatus
 const (
 	FAILURE = "FAILURE"
@@ -122,21 +107,17 @@ const (
 	RESCHEDULE_TIME_WINDOW_BUFFER = 1 * time.Minute
 )
 
-func (ts TaskExecutionState) String() string {
-	return [...]string{"NA", "Not Started", "Running", "Failed", "Succeeded", "Stopped", "Paused", "Scheduled"}[ts]
-}
-
 func NewTaskExecutionHistory() *TaskExecutionHistory {
 	return &TaskExecutionHistory{
 		RunID:             -1,
-		CompleteStatus:    NOT_STARTED,
-		PreHook:           TaskCommandStatus{Status: NA, Pid: -1},
-		GpCmd:             TaskCommandStatus{Status: NA, Pid: -1},
-		PostHook:          TaskCommandStatus{Status: NA, Pid: -1},
-		LastTriggeredTime: NA.String(),
-		NextScheduledTime: NA.String(),
-		CurrentStartTime:  NA.String(),
-		CurrentEndTime:    NA.String(),
+		CompleteStatus:    utils.NOT_STARTED,
+		PreHook:           TaskCommandStatus{Status: utils.NA, Pid: -1},
+		GpCmd:             TaskCommandStatus{Status: utils.NA, Pid: -1},
+		PostHook:          TaskCommandStatus{Status: utils.NA, Pid: -1},
+		LastTriggeredTime: utils.NA.String(),
+		NextScheduledTime: utils.NA.String(),
+		CurrentStartTime:  utils.NA.String(),
+		CurrentEndTime:    utils.NA.String(),
 	}
 }
 
@@ -144,21 +125,11 @@ func NewTaskDescriptor() *TaskDescriptor {
 	return &TaskDescriptor{
 		ExecutionCount:    -1,
 		TaskConfigOptions: utils.Task{},
-		ScheduleState:     PAUSED,
+		ScheduleState:     utils.PAUSED,
 		pauseTaskChan:     make(chan bool),
 		updateTaskChan:    make(chan utils.Task, 1),
 		TaskCmdStatus: &[]TaskExecutionHistory{
-			{
-				RunID:             -1,
-				CompleteStatus:    NOT_STARTED,
-				PreHook:           TaskCommandStatus{Status: NA, Pid: -1},
-				GpCmd:             TaskCommandStatus{Status: NA, Pid: -1},
-				PostHook:          TaskCommandStatus{Status: NA, Pid: -1},
-				LastTriggeredTime: NA.String(),
-				NextScheduledTime: NA.String(),
-				CurrentStartTime:  NA.String(),
-				CurrentEndTime:    NA.String(),
-			},
+			*NewTaskExecutionHistory(),
 		},
 	}
 }
@@ -566,7 +537,7 @@ func IsCurrentTimeWithinNextSchedule(nextScheduleTime string, bufferWindowInMinu
 func GetNextScheduledTaskDuration(taskArgs *TaskDescriptor, nextScheduledTime string) (time.Duration, error) {
 	// Check if the given next schedule time can be scheduled or not.
 	isWithinTimeBuffer := false
-	if nextScheduledTime != NA.String() {
+	if nextScheduledTime != utils.NA.String() {
 		var err error
 		isWithinTimeBuffer, err = IsCurrentTimeWithinNextSchedule(nextScheduledTime, RESCHEDULE_TIME_WINDOW_BUFFER)
 		if err != nil {
@@ -576,7 +547,7 @@ func GetNextScheduledTaskDuration(taskArgs *TaskDescriptor, nextScheduledTime st
 
 	// Fetch the NextSchedule time and configure the timer to run the task
 	var duration time.Duration
-	if nextScheduledTime == NA.String() || !isWithinTimeBuffer {
+	if nextScheduledTime == utils.NA.String() || !isWithinTimeBuffer {
 		gplog.Debug("Calculating next schedule: current nextScheduledTime '%s' is within time buffer: %t", nextScheduledTime, isWithinTimeBuffer)
 		NextSchedule, err := NextScheduledTime(taskArgs.TaskConfigOptions.Name, taskArgs.TaskConfigOptions.Schedule)
 		if err != nil {
@@ -648,7 +619,7 @@ func (s *Server) ScheduleTaskHandler(taskArgs *TaskDescriptor, nextScheduledTime
 		for {
 			select {
 			case timerTick := <-timer.C:
-				GetLatestStatusInstance(taskArgs).CompleteStatus = RUNNING
+				GetLatestStatusInstance(taskArgs).CompleteStatus = utils.RUNNING
 				startFormattedTime := timerTick.Format(SCHEDULE_TIME_FORMAT)
 				GetLatestStatusInstance(taskArgs).CurrentStartTime = time.Now().Format(SCHEDULE_TIME_FORMAT)
 				gplog.Verbose("RunID [%d]: task %s execution started with timer ticked at %s", GetLatestStatusInstance(taskArgs).RunID, taskArgs.TaskConfigOptions.Name, startFormattedTime)
@@ -656,13 +627,13 @@ func (s *Server) ScheduleTaskHandler(taskArgs *TaskDescriptor, nextScheduledTime
 				// For any error, the retry will be done in the next attempt
 				err := s.ExecuteTask(taskArgs, nil)
 				if err != nil {
-					GetLatestStatusInstance(taskArgs).CompleteStatus = FAILED
+					GetLatestStatusInstance(taskArgs).CompleteStatus = utils.FAILED
 					// display error by default and not if turned off in task configuration
 					if taskArgs.TaskConfigOptions.LogCommandError == nil || (taskArgs.TaskConfigOptions.LogCommandError != nil && *taskArgs.TaskConfigOptions.LogCommandError) {
 						gplog.Error("RunID [%d]: Task %s execution failed with: %s", GetLatestStatusInstance(taskArgs).RunID, taskArgs.TaskConfigOptions.Name, err)
 					}
 				} else {
-					GetLatestStatusInstance(taskArgs).CompleteStatus = SUCCEEDED
+					GetLatestStatusInstance(taskArgs).CompleteStatus = utils.SUCCEEDED
 				}
 
 				// Update the duration for the next scheduled time
@@ -713,7 +684,7 @@ func (s *Server) ScheduleTaskHandler(taskArgs *TaskDescriptor, nextScheduledTime
 			case <-taskArgs.pauseTaskChan:
 				// pause the task
 				timer.Stop()
-				taskArgs.ScheduleState = PAUSED
+				taskArgs.ScheduleState = utils.PAUSED
 				gplog.Info("Received Shutdown signal, Shutting down task %s", taskArgs.TaskConfigOptions.Name)
 				return
 			}
@@ -752,7 +723,7 @@ func (s *Server) ReScheduleTask(taskDescriptor *TaskDescriptor) error {
 	// If Schedule is changed then don't consider previous next schedule value
 	var nextScheduledTime string
 	if taskDescriptor.TaskConfigOptions.Schedule != taskConfig.Schedule {
-		nextScheduledTime = NA.String()
+		nextScheduledTime = utils.NA.String()
 	} else {
 		nextScheduledTime = GetLatestStatusInstance(taskDescriptor).NextScheduledTime
 	}
@@ -776,14 +747,14 @@ func (s *Server) InitializeAndStartTask(statusResponse *idl.TaskStatusResult, ta
 	s.taskMutexRWLock.RLock()
 	// Check if any existing task is present, if yes then return
 	if taskDescriptor, ok := s.taskRegistryList[taskName]; ok {
-		if taskDescriptor.ScheduleState == SCHEDULED { // Resume Called for Already Scheduled Task
+		if taskDescriptor.ScheduleState == utils.SCHEDULED { // Resume Called for Already Scheduled Task
 			s.taskMutexRWLock.RUnlock()
 			statusResponse.Status = FAILURE
 			statusResponse.ErrorMsg = fmt.Sprintf("task %s is already scheduled", taskName)
 			gplog.Debug("task %s already Scheduled", taskName)
 			return nil
 		} else if isResumeContext { // Resume Called for Paused task
-			taskDescriptor.ScheduleState = SCHEDULED
+			taskDescriptor.ScheduleState = utils.SCHEDULED
 			s.taskMutexRWLock.RUnlock()
 			err := s.ReScheduleTask(taskDescriptor)
 			if err != nil {
@@ -824,7 +795,7 @@ func (s *Server) InitializeAndStartTask(statusResponse *idl.TaskStatusResult, ta
 	taskArg := NewTaskDescriptor()
 	taskArg.TaskConfigOptions = task
 	GetLatestStatusInstance(taskArg).RunID = GetNextRunID(taskArg)
-	nextScheduledTime := NA.String()
+	nextScheduledTime := utils.NA.String()
 
 	// populate all the previous status
 	if defaultStatus != nil {
@@ -854,7 +825,7 @@ func (s *Server) InitializeAndStartTask(statusResponse *idl.TaskStatusResult, ta
 		return fmt.Errorf("%w: %s", ErrSchedule, err)
 	}
 	statusResponse.Status = SUCCESS
-	taskArg.ScheduleState = SCHEDULED
+	taskArg.ScheduleState = utils.SCHEDULED
 	gplog.Info("Successfully scheduled tasks %s", taskName)
 
 	return nil
@@ -882,7 +853,7 @@ func GetCommandStr(cmdType TaskCommandType, taskArgs *TaskDescriptor) string {
 	}
 }
 
-func GetCommandStatusRef(cmdType TaskCommandType, taskStatus *TaskExecutionHistory) *TaskExecutionState {
+func GetCommandStatusRef(cmdType TaskCommandType, taskStatus *TaskExecutionHistory) *utils.TaskExecutionState {
 	switch cmdType {
 	case PreHook:
 		return &taskStatus.PreHook.Status
@@ -895,7 +866,7 @@ func GetCommandStatusRef(cmdType TaskCommandType, taskStatus *TaskExecutionHisto
 	}
 }
 
-func SetCommandStatus(cmdType TaskCommandType, taskStatus *TaskExecutionHistory, state TaskExecutionState) error {
+func SetCommandStatus(cmdType TaskCommandType, taskStatus *TaskExecutionHistory, state utils.TaskExecutionState) error {
 	switch cmdType {
 	case PreHook:
 		taskStatus.PreHook.Status = state

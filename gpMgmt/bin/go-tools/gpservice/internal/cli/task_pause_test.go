@@ -35,17 +35,17 @@ func TestDoCallPauseTasksRPC(t *testing.T) {
 			TaskStatus: []*idl.TaskStatusResult{
 				{
 					Name:     "task1",
-					Status:   "SUCCESS",
+					Status:   utils.SUCCESS,
 					ErrorMsg: "",
 				},
 				{
 					Name:     "task2",
-					Status:   "SUCCESS",
+					Status:   utils.SUCCESS,
 					ErrorMsg: "",
 				},
 				{
 					Name:     "task3",
-					Status:   "SUCCESS",
+					Status:   utils.SUCCESS,
 					ErrorMsg: "",
 				},
 			},
@@ -85,17 +85,17 @@ task3 : SUCCESS
 			TaskStatus: []*idl.TaskStatusResult{
 				{
 					Name:     "task1",
-					Status:   "SUCCESS",
+					Status:   utils.SUCCESS,
 					ErrorMsg: "",
 				},
 				{
 					Name:     "task2",
-					Status:   "FAILURE",
+					Status:   utils.FAILURE,
 					ErrorMsg: "mocked pause rpc error message",
 				},
 				{
 					Name:     "task3",
-					Status:   "SUCCESS",
+					Status:   utils.SUCCESS,
 					ErrorMsg: "",
 				},
 			},

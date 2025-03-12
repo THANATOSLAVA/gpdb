@@ -216,7 +216,7 @@ func FormatReturnStatusWithFailureIndicator(taskStatuses []*idl.TaskStatusResult
 	maxTaskNameLength := utils.GetMaxStringLengthOfSlice(tasksList)
 	for i, outStatus := range taskStatuses {
 		outputBuf.WriteString(fmt.Sprintf("%-*s : %s\n", maxTaskNameLength, tasksList[i], outStatus.Status))
-		if outStatus.Status == "FAILURE" {
+		if outStatus.Status == utils.FAILURE {
 			isCmdFailed = true
 			outputBuf.WriteString(fmt.Sprintf("%-*s   Error Message: %s\n", maxTaskNameLength, "", outStatus.ErrorMsg))
 		} else {

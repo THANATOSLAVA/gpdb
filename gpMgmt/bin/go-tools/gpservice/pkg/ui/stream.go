@@ -182,12 +182,12 @@ func DisplayExecuteStatus(streamMsg *idl.DispatchInstantTasksReply, isPreHookSuc
 	status := streamMsg.GetTaskStatus()
 	taskExecutionStatus := streamMsg.GetTaskRetStatus()
 
-	if status.Status == hub.FAILED.String() {
+	if status.Status == utils.FAILED.String() {
 		return errors.New(status.ErrorMsg)
 	}
 
 	gplog.Debug("Execute task overall status: %+v /n Detailed status: %+v", status, taskExecutionStatus)
-	if taskExecutionStatus.CurrentExecutionStatus == hub.RUNNING.String() {
+	if taskExecutionStatus.CurrentExecutionStatus == utils.RUNNING.String() {
 		tasks := []struct {
 			name       string
 			status     *idl.TaskCommandStatus
@@ -199,8 +199,8 @@ func DisplayExecuteStatus(streamMsg *idl.DispatchInstantTasksReply, isPreHookSuc
 		}
 
 		for _, task := range tasks {
-			if !*task.doneOutput && (task.status.Status == hub.RUNNING.String() || task.status.Status == hub.SUCCEEDED.String() || task.status.Status == hub.FAILED.String()) {
-				if task.status.Status == hub.SUCCEEDED.String() || task.status.Status == hub.FAILED.String() {
+			if !*task.doneOutput && (task.status.Status == utils.RUNNING.String() || task.status.Status == utils.SUCCEEDED.String() || task.status.Status == utils.FAILED.String()) {
+				if task.status.Status == utils.SUCCEEDED.String() || task.status.Status == utils.FAILED.String() {
 					*task.doneOutput = true
 				}
 				gplog.Info("%s %s with Pid %d", task.status.Status, task.name, task.status.Pid)

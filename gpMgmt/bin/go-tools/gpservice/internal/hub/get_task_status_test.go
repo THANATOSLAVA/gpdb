@@ -21,7 +21,7 @@ func TestGetTaskStatus(t *testing.T) {
 		taskData := hub.NewTaskDescriptor()
 		(*taskData.TaskCmdStatus)[0].NextScheduledTime = "12:45 12"
 		taskData.TaskConfigOptions.Name = "sample_task1"
-		taskData.ScheduleState = hub.SCHEDULED
+		taskData.ScheduleState = utils.SCHEDULED
 		err := hubServer.AddTaskToTaskRegistryList("sample_task1", taskData)
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)

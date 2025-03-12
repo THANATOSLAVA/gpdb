@@ -66,7 +66,7 @@ func (s *Server) GetAllPausedTasks(grpcTaskList *[]string) error {
 	taskList := []string{}
 	s.taskMutexRWLock.RLock()
 	for _, task := range s.taskRegistryList {
-		if task.ScheduleState == SCHEDULED {
+		if task.ScheduleState == utils.SCHEDULED {
 			delete(taskFileConfigMap, task.TaskConfigOptions.Name)
 		}
 	}
