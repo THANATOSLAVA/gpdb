@@ -203,6 +203,13 @@ func TestScheduleCommand(t *testing.T) {
 			utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
 		}()
 
+		utils.GetServiceTaskConfigPath = func() string {
+			return filepath.Join(tmpDir, constants.TaskConfigFileName)
+		}
+		defer func() {
+			utils.GetServiceTaskConfigPath = utils.GetServiceTaskConfigPathFn
+		}()
+
 		err := os.WriteFile(filepath.Join(tmpDir, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
 		if err != nil {
 			t.Fatal(err)
@@ -263,6 +270,9 @@ func TestScheduleTasksCmd(t *testing.T) {
 		}
 
 		utils.System.OSExit = func(code int) {}
+		utils.System.FileExistsAndIsReadable = func(filename string) bool {
+			return false
+		}
 		defer utils.ResetSystemFunctions()
 
 		expectedErrMsg := "delete-all flag can only be used if tasks have already been scheduled. Please run 'gpservice task schedule --config-file /path/to/task.yaml' to schedule tasks"

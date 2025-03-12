@@ -19,6 +19,7 @@ var (
 	FilterTasksForAddition    = FilterTasksForAdditionFn
 	FilterTasksForUpdate      = FilterTasksForUpdateFn
 	FilterTasksForDelete      = FilterTasksForDeleteFn
+	GetServiceTaskConfigPath  = GetServiceTaskConfigPathFn
 )
 
 type TaskScheduleAction int
@@ -463,4 +464,43 @@ func FilterEnv(env []string) []string {
 		}
 	}
 	return filteredEnv
+}
+
+// GetServiceTaskConfigPathFn returns the path of greenplum config directory
+// TODO to move this function to greenplum library and rename as GetConfigDir
+func GetServiceTaskConfigPathFn() string {
+	baseDir, err := GetBaseDir()
+	if err != nil {
+		//TODO to return proper error and handle error in parent if this fails
+		gplog.Error("while getting greenplum base directory: %s", err.Error())
+		return "/nonexistent-path"
+	}
+
+	return filepath.Join(baseDir, constants.GPDBConfigDirName, constants.TaskConfigFileName)
+}
+
+/*
+GetBaseDir returns greenplum base directory
+This function is exact copy of GetBaseDir:pkg/greenplum/utils.go
+A copy is made to avoid circular dependency insertion of utils and greenplum packages.
+TODO To remove this function and refactor to resolve circular dependency
+*/
+func GetBaseDir() (string, error) {
+	var baseDir string
+	var err error
+
+	value, ok := os.LookupEnv(constants.GPDBBaseHomeEnv)
+	if !ok {
+		baseDir, err = System.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("failed to get GPDB base directory: %w", err)
+		}
+	} else {
+		baseDir = strings.TrimSpace(value)
+		if value == "" {
+			return "", fmt.Errorf("value for GREENPLUM_BASE_HOME environment variable cannot be empty")
+		}
+	}
+
+	return filepath.Join(baseDir, fmt.Sprintf("greenplum-%d", constants.GPDBMajorVersion)), nil
 }

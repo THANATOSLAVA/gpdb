@@ -1,7 +1,6 @@
 package schedule
 
 import (
-	"fmt"
 	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/greenplum-db/gpdb/gpservice/test/integration/testutils"
@@ -12,7 +11,7 @@ import (
 )
 
 func TestScheduleEnvFunctionality(t *testing.T) {
-	defaultTaskConfigFilePath := fmt.Sprintf("%s/%s", testutils.GpHome, constants.TaskConfigFileName)
+	defaultTaskConfigFilePath := utils.GetServiceTaskConfigPath()
 	fd, _ := testutils.CreateTmpTaskFile("user-task-configuration-*.yaml")
 	defer func() {
 		err := testutils.DeleteTmpTaskFile(fd)
@@ -51,7 +50,7 @@ func TestScheduleEnvFunctionality(t *testing.T) {
 	if err != nil {
 		t.Errorf("\nexpected no error but got %#v, output:%s", err, result.OutputMsg)
 	}
-	taskEnvFile := filepath.Join(homeDir, "greenplum-7", "config", constants.TaskEnvironmentConfigFileName)
+	taskEnvFile := filepath.Join(homeDir, "greenplum-6", "config", constants.TaskEnvironmentConfigFileName)
 	isFileExists := utils.System.FileExistsAndIsReadable(taskEnvFile)
 	if !isFileExists {
 		t.Errorf("\nExpected file exists: %v \nGot: %v", true, isFileExists)

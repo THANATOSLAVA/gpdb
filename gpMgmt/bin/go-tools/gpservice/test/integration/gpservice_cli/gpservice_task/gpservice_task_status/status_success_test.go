@@ -9,8 +9,6 @@ import (
 
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 
-	"github.com/greenplum-db/gpdb/gpservice/constants"
-
 	"github.com/greenplum-db/gpdb/gpservice/test/integration/testutils"
 )
 
@@ -18,7 +16,7 @@ var TASK_STATUS_HEADER_REGEXP = `Task_Name\s+Schedule\s+Schedule_Status\s+RunID:
 var TASK_STATUS_VALUES_REGEXP_TEMPLATE = `(?m)%s\s+%s\s+%s\s+%s\s+%s\s+%s\s+%s\s+%s\s+%s\s+%s\s+%s\s*\n`
 
 func TestStatusSuccess(t *testing.T) {
-	defaultTaskConfigFilePath := fmt.Sprintf("%s/%s", testutils.GpHome, constants.TaskConfigFileName)
+	defaultTaskConfigFilePath := utils.GetServiceTaskConfigPath()
 	fd, _ := testutils.CreateTmpTaskFile("user-task-configuration-*.yaml")
 	defer func() {
 		err := testutils.DeleteTmpTaskFile(fd)

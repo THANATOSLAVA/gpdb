@@ -2,16 +2,15 @@ package execute
 
 import (
 	"flag"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"os"
-	"path/filepath"
 	"testing"
 
-	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.com/greenplum-db/gpdb/gpservice/test/integration/testutils"
 )
 
 var (
-	taskConfig = filepath.Join(testutils.GpHome, constants.TaskConfigFileName)
+	taskConfig = utils.GetServiceTaskConfigPath()
 	hostfile   = flag.String("hostfile", "", "file containing list of hosts")
 )
 

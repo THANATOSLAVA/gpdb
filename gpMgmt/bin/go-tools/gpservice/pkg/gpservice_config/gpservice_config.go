@@ -142,6 +142,12 @@ func (conf *Config) SetupGreenplumBaseDir() error {
 		return fmt.Errorf("%s: %w", errPrefix, err)
 	}
 
+	gpConfigDir := filepath.Dir(utils.GetServiceTaskConfigPath())
+	err = os.MkdirAll(gpConfigDir, 0755)
+	if err != nil {
+		return fmt.Errorf("%s: %w", errPrefix, err)
+	}
+
 	return nil
 }
 

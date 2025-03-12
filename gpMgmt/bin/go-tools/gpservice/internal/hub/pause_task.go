@@ -4,11 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"syscall"
 
-	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
@@ -45,7 +43,7 @@ func (s *Server) PauseTasks(rpcCtx context.Context, in *idl.PauseTasksRequest) (
 	}
 
 	// if a task list is empty and contains an invalid task name,then bail out here itself
-	err := utils.ValidateTaskList(in.TaskList, filepath.Join(s.GpHome, constants.TaskConfigFileName))
+	err := utils.ValidateTaskList(in.TaskList, utils.GetServiceTaskConfigPath())
 	if err != nil {
 		return &idl.PauseTasksReply{}, err
 	}

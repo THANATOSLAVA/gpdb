@@ -8,13 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/greenplum-db/gpdb/gpservice/test/integration/testutils"
 )
 
 func TestPauseSuccess(t *testing.T) {
-	defaultTaskConfigFilePath := fmt.Sprintf("%s/%s", testutils.GpHome, constants.TaskConfigFileName)
+	defaultTaskConfigFilePath := utils.GetServiceTaskConfigPath()
 
 	fd, _ := testutils.CreateTmpTaskFile("user-task-configuration-*.yaml")
 	fdScript, _ := testutils.CreateTmpTaskFile("mock-greenplum-command-utility-*.sh", "0755")

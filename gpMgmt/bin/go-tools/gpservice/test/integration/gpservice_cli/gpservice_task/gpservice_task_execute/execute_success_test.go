@@ -1,7 +1,6 @@
 package execute
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,7 +12,7 @@ import (
 )
 
 func TestExecuteSuccess(t *testing.T) {
-	defaultTaskConfigFilePath := fmt.Sprintf("%s/%s", testutils.GpHome, constants.TaskConfigFileName)
+	defaultTaskConfigFilePath := utils.GetServiceTaskConfigPath()
 	fd, _ := testutils.CreateTmpTaskFile("user-task-configuration-*.yaml")
 	defer func() {
 		err := testutils.DeleteTmpTaskFile(fd)

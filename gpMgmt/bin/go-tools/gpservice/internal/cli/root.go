@@ -3,9 +3,8 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"os"
-
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
+	"os"
 
 	config "github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/greenplum"

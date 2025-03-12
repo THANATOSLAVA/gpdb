@@ -198,7 +198,7 @@ func (s *Server) ScheduleTasks(ctx context.Context, in *idl.ScheduleTasksRequest
 			gplog.Info("Updating the Scheduled task %s with latest configuration", taskNameList.TaskList)
 
 			// if task list is empty and contains invalid task name then bail out here itself
-			err = utils.ValidateTaskList(taskNameList.TaskList, filepath.Join(s.GpHome, constants.TaskConfigFileName))
+			err = utils.ValidateTaskList(taskNameList.TaskList, utils.GetServiceTaskConfigPath())
 			if err != nil {
 				returnStatus[utils.UPDATE.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: err.Error(), TaskReturnStatus: scheduleTasksStatus}
 				continue
@@ -225,7 +225,7 @@ func (s *Server) ScheduleTasks(ctx context.Context, in *idl.ScheduleTasksRequest
 		case utils.ADD.String():
 			gplog.Info("Scheduling the newly added task %s", taskNameList.TaskList)
 			// if task list is empty and contains invalid task name then bail out here itself
-			err = utils.ValidateTaskList(taskNameList.TaskList, filepath.Join(s.GpHome, constants.TaskConfigFileName))
+			err = utils.ValidateTaskList(taskNameList.TaskList, utils.GetServiceTaskConfigPath())
 			if err != nil {
 				returnStatus[utils.ADD.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: err.Error(), TaskReturnStatus: scheduleTasksStatus}
 				continue
@@ -342,7 +342,7 @@ func (s *Server) PushNotificationToScheduledTaskUpdate(taskList []string) ([]*id
 	s.taskMutexRWLock.RUnlock()
 
 	// Load the config file and get the task data
-	taskFileConfigMap, err := utils.GetFilteredTaskConfigurationMapList(filepath.Join(s.GpHome, constants.TaskConfigFileName), taskList)
+	taskFileConfigMap, err := utils.GetFilteredTaskConfigurationMapList(utils.GetServiceTaskConfigPath(), taskList)
 	if err != nil {
 		return nil, err
 	}
@@ -739,7 +739,7 @@ func (s *Server) ReScheduleTask(taskDescriptor *TaskDescriptor) error {
 	taskDescriptor.pauseTaskCmdState.forcePause.isRunning = false
 
 	// Update the task configuration
-	taskFileConfigMap, err := utils.GetFilteredTaskConfigurationMapList(filepath.Join(s.GpHome, constants.TaskConfigFileName), []string{taskDescriptor.TaskConfigOptions.Name})
+	taskFileConfigMap, err := utils.GetFilteredTaskConfigurationMapList(utils.GetServiceTaskConfigPath(), []string{taskDescriptor.TaskConfigOptions.Name})
 	if err != nil {
 		return err
 	}
@@ -808,7 +808,7 @@ func (s *Server) InitializeAndStartTask(statusResponse *idl.TaskStatusResult, ta
 	s.taskMutexRWLock.RUnlock()
 
 	// Load the config file and get the task data
-	taskFileConfigMap, err := utils.GetTaskConfigurationMapList(filepath.Join(s.GpHome, constants.TaskConfigFileName))
+	taskFileConfigMap, err := utils.GetTaskConfigurationMapList(utils.GetServiceTaskConfigPath())
 	if err != nil || len(taskFileConfigMap) == 0 {
 		return fmt.Errorf("%w: %s", ErrConfigFile, err)
 	}

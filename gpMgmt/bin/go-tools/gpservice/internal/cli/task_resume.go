@@ -96,7 +96,8 @@ func DoResumeTasks(cmd *cobra.Command, allTasksFlag bool, namesFlag []string) er
 
 func DoCommonValidation(taskList []string) error {
 	// If task is not configured then error out
-	if !utils.System.FileExistsAndIsReadable(utils.GetServiceTaskConfigPath()) {
+	configFile := utils.GetServiceTaskConfigPath()
+	if !utils.System.FileExistsAndIsReadable(configFile) {
 		return fmt.Errorf("no tasks have been scheduled. Please run 'gpservice task schedule' to schedule tasks")
 	}
 
@@ -105,7 +106,7 @@ func DoCommonValidation(taskList []string) error {
 
 		gplog.Verbose("Checking if the given task list has valid task names %+#v", strings.Join(taskList, ","))
 		// check if the given task list have a valid task name
-		err := utils.ValidateTaskList(taskList, utils.GetServiceTaskConfigPath())
+		err := utils.ValidateTaskList(taskList, configFile)
 		if err != nil {
 			return err
 		}

@@ -47,6 +47,7 @@ const (
 	GPDBBaseHomeEnv       = "GREENPLUM_BASE_HOME"
 	GPDBUtilsDirName      = "utilities"
 	GPDBDefaultLogDirPath = "gpAdminlogs"
+	GPDBConfigDirName     = "config"
 )
 
 // gp_segment_configuration specific constants

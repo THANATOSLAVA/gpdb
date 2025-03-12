@@ -2,13 +2,11 @@ package utils
 
 import (
 	"fmt"
-	"io"
-	"os"
-	"path/filepath"
-
 	"github.com/greenplum-db/gpdb/gpservice/constants"
-	"github.com/spf13/viper"
+	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 	"gopkg.in/yaml.v3"
+	"io"
+	"path/filepath"
 )
 
 var (
@@ -40,20 +38,20 @@ func ReadYamlFile[T any](contents *T, filePath string) error {
 	return nil
 }
 
-func GetServiceTaskConfigPath() string {
-	return filepath.Join(viper.GetString("gphome"), constants.TaskConfigFileName)
-}
-
+// TODO rename as GetConfDir and move to greenpum packages, return error and handle
 func GetServiceTasksEnvironmentConfigPathFn() string {
-	userHome, err := os.UserHomeDir()
+
+	baseDir, err := GetBaseDir()
 	if err != nil {
-		panic("error getting user home directory")
+		gplog.Error("error getting user home directory")
+		return "/nonexistent-path"
 	}
-	return filepath.Join(userHome, "greenplum-7", "config")
+	return filepath.Join(baseDir, constants.GPDBConfigDirName)
 }
 
 // copies the content of the source file to the destination file
 func CopyToReadOnlyFileFn(destFilePath string, srcFilePath string) error {
+	gplog.Debug("Starting to copy source file %s to read only destination file %s", srcFilePath, destFilePath)
 	// Read the content of the source file
 	srcContents, err := System.ReadFile(srcFilePath)
 	if err != nil {
@@ -63,7 +61,7 @@ func CopyToReadOnlyFileFn(destFilePath string, srcFilePath string) error {
 	// Write the content to the destination file
 	err = System.WriteFile(destFilePath, srcContents, 0644)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to write to destination file %s: %w", destFilePath, err)
 	}
 
 	return nil

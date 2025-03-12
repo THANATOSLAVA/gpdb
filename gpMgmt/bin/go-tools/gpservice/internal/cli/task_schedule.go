@@ -306,7 +306,7 @@ func InitializeTasks(taskConfigOptionList []utils.Task, userTaskConfigurationPat
 	// bail out if there is any Scheduled tasks
 	scheduledTaskList, pausedTaskList, err := GetScheduledAndPreviouslyPausedTasks()
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to get previously scheduled and paused tasks: %w", err)
 	}
 
 	if len(scheduledTaskList) > 0 || len(pausedTaskList) > 0 {
@@ -329,7 +329,7 @@ func InitializeTasks(taskConfigOptionList []utils.Task, userTaskConfigurationPat
 	// Save the service configuration file
 	err = utils.CopyToReadOnlyFile(utils.GetServiceTaskConfigPath(), userTaskConfigurationPath)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to copy task configuration file to %s: %w", utils.GetServiceTaskConfigPath(), err)
 	}
 	gplog.Verbose("Successfully saved service configuration file")
 
@@ -538,7 +538,7 @@ func DoCallScheduleRPC(req map[string]*idl.TasksNameList) error {
 				"gpservice must be running to schedule the configured task. If it is not, start the services using the 'gpservice start' command. "+
 					"Then Please use 'gpservice task resume' to schedule the task")
 		}
-		return err
+		return fmt.Errorf("failed to call schedule task rpc: %w", err)
 	}
 
 	err = processScheduleResponse(req, result.ReturnStatus)

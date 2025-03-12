@@ -4,10 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"runtime/debug"
 
-	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 
@@ -28,7 +26,7 @@ func (s *Server) DispatchInstantTasks(in *idl.DispatchInstantTasksRequest, strea
 	gplog.Debug("ExecuteTasks operation requested with arg %v", in.Task)
 
 	// Validate the given list of tasks
-	err := utils.ValidateTaskList([]string{in.Task}, filepath.Join(s.GpHome, constants.TaskConfigFileName))
+	err := utils.ValidateTaskList([]string{in.Task}, utils.GetServiceTaskConfigPath())
 	if err != nil {
 		return err
 	}
@@ -115,7 +113,7 @@ func (s *Server) RunTasks(in *idl.DispatchInstantTasksRequest, stream idl.Hub_Di
 	runTasksStatus := &idl.TaskStatusResult{Status: NOT_STARTED.String()}
 
 	// Load the config file and get the task data
-	taskFileConfigMap, err := utils.GetFilteredTaskConfigurationMapList(filepath.Join(s.GpHome, constants.TaskConfigFileName), []string{in.Task})
+	taskFileConfigMap, err := utils.GetFilteredTaskConfigurationMapList(utils.GetServiceTaskConfigPath(), []string{in.Task})
 	if err != nil || len(taskFileConfigMap) == 0 {
 		return fmt.Errorf("error fetching task configuration: %w", err)
 	}
