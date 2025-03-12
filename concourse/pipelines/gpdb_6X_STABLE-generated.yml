@@ -866,8 +866,6 @@ jobs:
       - get: gpdb_package
         <<: *get_default_params
         resource: previous_gpdb
-        params:
-          globs: [greenplum-db-6*-rhel8-x86_64.rpm]
       - get: gpdb6-rocky8-build
         <<: *get_default_params
   - task: generate_previous_bin_gpdb

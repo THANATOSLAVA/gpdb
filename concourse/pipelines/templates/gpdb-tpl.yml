@@ -1185,18 +1185,6 @@ jobs:
       - get: gpdb_package
         <<: *get_default_params
         resource: previous_gpdb
-        params:
-          {% if os_type == "rocky8" %}
-          globs: [greenplum-db-6*-rhel8-x86_64.rpm]
-          {% elif os_type == "oel8" %}
-          globs: [greenplum-db-6*-rhel8-x86_64.rpm]
-          {% elif os_type == "rhel8" %}
-          globs: [greenplum-db-6*-rhel8-x86_64.rpm]
-          {% elif os_type == "oel7" %}
-          globs: [greenplum-db-6*-rhel7-x86_64.rpm]
-          {% else %}
-          globs: [greenplum-db-6*-[[ dist ]]-x86_64.rpm]
-          {% endif %}
       {% endif %}
       - get: gpdb6-[[ compile_platform ]]-build
         <<: *get_default_params
