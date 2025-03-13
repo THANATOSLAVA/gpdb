@@ -31,6 +31,7 @@
 extern "C" {
 #include "catalog/pg_collation.h"
 #include "catalog/pg_inherits_fn.h"
+#include "cdb/cdbllize.h"
 #include "utils/memutils.h"
 }
 #define GP_WRAP_START                                            \
@@ -2460,6 +2461,17 @@ gpdb::RunStaticPartitionSelection(PartitionSelector *ps)
 	}
 	GP_WRAP_END;
 	return NULL;
+}
+
+bool
+gpdb::ContainsParam(Node *expr, void *ctx)
+{
+	GP_WRAP_START;
+	{
+		return ContainsParamWalker(expr, ctx);
+	}
+	GP_WRAP_END;
+	return false;
 }
 
 FaultInjectorType_e

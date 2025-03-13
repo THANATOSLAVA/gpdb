@@ -23,6 +23,7 @@ extern "C" {
 #include "access/sdir.h"
 #include "access/skey.h"
 #include "nodes/parsenodes.h"
+#include "nodes/plannodes.h"
 }
 
 #include "gpos/base.h"
@@ -369,6 +370,8 @@ public:
 	// check if const func returns composite type
 	static BOOL IsCompositeConst(CMemoryPool *mp, CMDAccessor *md_accessor,
 								 const RangeTblFunction *rtfunc);
+
+	static BOOL ContainsParam(PartitionSelector *ps);
 };
 }  // namespace gpdxl
 

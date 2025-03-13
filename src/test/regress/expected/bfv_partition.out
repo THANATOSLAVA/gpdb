@@ -4502,6 +4502,146 @@ and user_log not in (select user_log from user_log_test);
  Optimizer: Postgres query optimizer
 (20 rows)
 
+-- Ensure ORCA disables SPE in case of parameterized filters on part keys
+set optimizer_trace_fallback=on;
+set optimizer_enable_query_parameter=on;
+CREATE TABLE mpt (empid int, departmentid int, year int, region varchar(20))
+DISTRIBUTED BY (empid)
+  PARTITION BY RANGE (year)
+  SUBPARTITION BY LIST (region)
+    SUBPARTITION TEMPLATE (
+       SUBPARTITION usa VALUES ('usa'),
+       SUBPARTITION europe VALUES ('europe'),
+       SUBPARTITION asia VALUES ('asia'),
+       DEFAULT SUBPARTITION other_regions)
+( START (2012) END (2015) EVERY (3),
+  DEFAULT PARTITION outlying_years);
+NOTICE:  CREATE TABLE will create partition "mpt_1_prt_outlying_years" for table "mpt"
+NOTICE:  CREATE TABLE will create partition "mpt_1_prt_outlying_years_2_prt_usa" for table "mpt_1_prt_outlying_years"
+NOTICE:  CREATE TABLE will create partition "mpt_1_prt_outlying_years_2_prt_europe" for table "mpt_1_prt_outlying_years"
+NOTICE:  CREATE TABLE will create partition "mpt_1_prt_outlying_years_2_prt_asia" for table "mpt_1_prt_outlying_years"
+NOTICE:  CREATE TABLE will create partition "mpt_1_prt_outlying_years_2_prt_other_regions" for table "mpt_1_prt_outlying_years"
+NOTICE:  CREATE TABLE will create partition "mpt_1_prt_2" for table "mpt"
+NOTICE:  CREATE TABLE will create partition "mpt_1_prt_2_2_prt_usa" for table "mpt_1_prt_2"
+NOTICE:  CREATE TABLE will create partition "mpt_1_prt_2_2_prt_europe" for table "mpt_1_prt_2"
+NOTICE:  CREATE TABLE will create partition "mpt_1_prt_2_2_prt_asia" for table "mpt_1_prt_2"
+NOTICE:  CREATE TABLE will create partition "mpt_1_prt_2_2_prt_other_regions" for table "mpt_1_prt_2"
+INSERT INTO mpt (empid, departmentid, year, region) VALUES
+(1, 101, 2012, 'usa'),
+(2, 102, 2013, 'usa'),
+(3, 103, 2014, 'asia'),
+(4, 104, 2015, 'usa'),  -- Falls into default partition (outlying_years)
+(5, 105, 2016, 'europe'), -- Falls into outlying_years (default partition)
+(6, 106, 2013, 'asia'),
+(7, 107, 2014, 'usa'),
+(8, 108, 2012, 'other'),  -- Falls into other_regions subpartition
+(9, 109, 2012, 'europe'),
+(10, 110, 2014, 'other'), -- Falls into other_regions subpartition
+(11, 111, 2015, 'usa'),  -- Falls into outlying_years partition
+(12, 112, 2012, 'asia'),
+(13, 113, 2016, 'africa'); -- Falls into outlying_years -> other_regions
+-- equality parameterized predicate on the part key
+CREATE OR REPLACE FUNCTION part_tbl_eq_pred(year int)
+ 	RETURNS TABLE (empid int, departmentid int, year int, region varchar(20))
+	LANGUAGE sql
+	STABLE
+AS $$
+select * from mpt where year = $1;
+$$
+EXECUTE ON ANY;
+select * from part_tbl_eq_pred(2013);
+ empid | departmentid | year | region 
+-------+--------------+------+--------
+     6 |          106 | 2013 | asia
+     2 |          102 | 2013 | usa
+(2 rows)
+
+-- equality parameterized predicates on the part keys
+CREATE OR REPLACE FUNCTION part_tbl_eq_preds(year int, region varchar(20))
+ 	RETURNS TABLE (empid int, departmentid int, year int, region varchar(20))
+	LANGUAGE sql
+	STABLE
+AS $$
+select * from mpt where year = $1 and region = $2;
+$$
+EXECUTE ON ANY;
+select * from part_tbl_eq_preds(2013, 'usa');
+ empid | departmentid | year | region 
+-------+--------------+------+--------
+     2 |          102 | 2013 | usa
+(1 row)
+
+-- equality parameterized predicate on the subpart key
+CREATE OR REPLACE FUNCTION part_tbl_sub_eq_pred(year int, region varchar(20))
+ 	RETURNS TABLE (empid int, departmentid int, year int, region varchar(20))
+	LANGUAGE sql
+	STABLE
+AS $$
+select * from mpt where year = 2012 and region = $2;
+$$
+EXECUTE ON ANY;
+select * from part_tbl_sub_eq_pred(2013, 'usa');
+ empid | departmentid | year | region 
+-------+--------------+------+--------
+     1 |          101 | 2012 | usa
+(1 row)
+
+-- general parameterized predicate on the part key
+CREATE OR REPLACE FUNCTION part_tbl_gen_pred(year int)
+ 	RETURNS TABLE (empid int, departmentid int, year int, region varchar(20))
+	LANGUAGE sql
+	STABLE
+AS $$
+select * from mpt where year > $1;
+$$
+EXECUTE ON ANY;
+select * from part_tbl_gen_pred(2013);
+ empid | departmentid | year | region 
+-------+--------------+------+--------
+    11 |          111 | 2015 | usa
+     5 |          105 | 2016 | europe
+    13 |          113 | 2016 | africa
+    10 |          110 | 2014 | other
+     4 |          104 | 2015 | usa
+     7 |          107 | 2014 | usa
+     3 |          103 | 2014 | asia
+(7 rows)
+
+-- general parameterized predicates on the part keys
+CREATE OR REPLACE FUNCTION part_tbl_gen_preds(year int, region varchar(20))
+ 	RETURNS TABLE (empid int, departmentid int, year int, region varchar(20))
+	LANGUAGE sql
+	STABLE
+AS $$
+select * from mpt where year > $1 and region = $2;
+$$
+EXECUTE ON ANY;
+select * from part_tbl_gen_preds(2013, 'usa');
+ empid | departmentid | year | region 
+-------+--------------+------+--------
+    11 |          111 | 2015 | usa
+     4 |          104 | 2015 | usa
+     7 |          107 | 2014 | usa
+(3 rows)
+
+-- general parameterized predicate on the subpart key
+CREATE OR REPLACE FUNCTION part_tbl_sub_gen_pred(year int, region varchar(20))
+ 	RETURNS TABLE (empid int, departmentid int, year int, region varchar(20))
+	LANGUAGE sql
+	STABLE
+AS $$
+select * from mpt where year > 2012 and region = $2;
+$$
+EXECUTE ON ANY;
+select * from part_tbl_sub_gen_pred(2013, 'usa');
+ empid | departmentid | year | region 
+-------+--------------+------+--------
+     4 |          104 | 2015 | usa
+     2 |          102 | 2013 | usa
+     7 |          107 | 2014 | usa
+    11 |          111 | 2015 | usa
+(4 rows)
+
 -- join
 DROP TABLE t_list;
 DROP TABLE t_range;

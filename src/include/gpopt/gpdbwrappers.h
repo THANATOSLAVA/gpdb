@@ -677,6 +677,9 @@ Node *EvalConstExpressions(Node *node);
 // static partition selection given a PartitionSelector node
 SelectedParts *RunStaticPartitionSelection(PartitionSelector *ps);
 
+// check if the node contains a param
+bool ContainsParam(Node *expr, void *ctx);
+
 // simple fault injector used by COptTasks.cpp to inject GPDB fault
 FaultInjectorType_e InjectFaultInOptTasks(const char *fault_name);
 

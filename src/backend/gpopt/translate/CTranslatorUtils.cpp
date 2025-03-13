@@ -2642,4 +2642,38 @@ CTranslatorUtils::IsCompositeConst(CMemoryPool *mp, CMDAccessor *md_accessor,
 	return type->IsComposite();
 }
 
+BOOL
+CTranslatorUtils::ContainsParam(PartitionSelector *ps)
+{
+	for (int level = 0; level < ps->nLevels; level++)
+	{
+		List *equalityPredicate =
+			(List *) lfirst(list_nth_cell(ps->levelEqExpressions, level));
+		Expr *generalPredicate =
+			(Expr *) lfirst(list_nth_cell(ps->levelExpressions, level));
+
+		// If equality predicates contain params, abandon SPE
+		if (NULL != equalityPredicate)
+		{
+			ListCell *lc;
+			foreach (lc, equalityPredicate)
+			{
+				Expr *eq_expr = (Expr *) lfirst(lc);
+				if (gpdb::ContainsParam((Node *) eq_expr, NULL /* ctx */))
+				{
+					return true;
+				}
+			}
+		}  // If general predicate contains params, abandon SPE
+		else if (NULL != generalPredicate)
+		{
+			if (gpdb::ContainsParam((Node *) generalPredicate, NULL /* ctx */))
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 // EOF

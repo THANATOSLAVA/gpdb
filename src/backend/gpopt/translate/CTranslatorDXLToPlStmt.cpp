@@ -3327,8 +3327,27 @@ CTranslatorDXLToPlStmt::TranslateDXLPartSelector(
 
 	partition_selector->staticPartOids = NIL;
 	partition_selector->staticScanIds = NIL;
-	partition_selector->staticSelection = !has_childs;
 
+	// Wipe out the equality and general expressions if either contains params
+	//
+	// We handle this as a post-translation step rather than modifying the existing
+	// `TranslateDXLFilterList` function. Altering the existing logic introduces
+	// additional complexity to the recursive structure, potentially making future
+	// support for SPE in parameterized predicates more challenging.
+	if (CTranslatorUtils::ContainsParam(partition_selector))
+	{
+		List *filters_list = NIL;
+
+		for (int level = 0; level < partition_selector->nLevels; level++)
+		{
+			filters_list = gpdb::LAppend(filters_list, NULL /*datum*/);
+		}
+
+		partition_selector->levelEqExpressions = filters_list;
+		partition_selector->levelExpressions = filters_list;
+	}
+
+	partition_selector->staticSelection = !has_childs;
 	if (partition_selector->staticSelection)
 	{
 		SelectedParts *sp =
@@ -3406,15 +3425,7 @@ CTranslatorDXLToPlStmt::TranslateDXLFilterList(
 			Expr *filter_expr =
 				m_translator_dxl_to_scalar->TranslateDXLToScalar(
 					child_filter_dxlnode, &colid_var_mapping);
-			// Don't attempt static partition selection for query parameters
-			if (filter_expr->type == T_Param)
-			{
-				continue;
-			}
-			else
-			{
-				filters_list = gpdb::LAppend(filters_list, filter_expr);
-			}
+			filters_list = gpdb::LAppend(filters_list, filter_expr);
 		}
 	}
 

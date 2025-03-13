@@ -35,4 +35,5 @@ extern bool repartitionPlan(Plan *plan, bool stable, bool rescannable,
 extern bool broadcastPlan(Plan *plan, bool stable, bool rescannable,
 						  int numsegments);
 
+extern bool ContainsParamWalker(Node *expr, void *ctx);
 #endif   /* CDBLLIZE_H */

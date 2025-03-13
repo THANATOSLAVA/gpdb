@@ -276,7 +276,6 @@ typedef struct MapVarsMutatorContext
 /**
  * Forward declarations of static functions
  */
-static bool ContainsParamWalker(Node *expr, void *ctx);
 static void ParallelizeSubplan(SubPlan *spExpr, PlanProfile *context);
 static Plan *ParallelizeCorrelatedSubPlan(PlannerInfo *root, SubPlan *spExpr, Plan *plan, Movement m, bool subPlanDistributed, Flow *currentPlanFlow);
 static Node *MapVarsMutator(Node *expr, MapVarsMutatorContext *ctx);
@@ -286,7 +285,7 @@ static Node *ParallelizeCorrelatedSubPlanUpdateFlowMutator(Node *node);
 /**
  * Does an expression contain a parameter?
  */
-static bool
+bool
 ContainsParamWalker(Node *expr, void *ctx)
 {
 	Assert(ctx == NULL);
