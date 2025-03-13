@@ -2,6 +2,7 @@ package cli
 
 import (
 	"github.com/greenplum-db/gpdb/gpservice/internal/agent"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/greenplum"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/spf13/cobra"
 )
@@ -34,7 +35,7 @@ func runAgentCmd() error {
 	a := agent.New(agentConf)
 
 	// Setup the GPDB base directory
-	err := serviceConfig.SetupGreenplumBaseDir()
+	err := greenplum.SetupBaseDir()
 	if err != nil {
 		return err
 	}

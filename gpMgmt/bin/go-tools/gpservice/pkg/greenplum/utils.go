@@ -98,3 +98,43 @@ func GetBaseDir() (string, error) {
 
 	return filepath.Join(baseDir, fmt.Sprintf("greenplum-%d", constants.GPDBMajorVersion)), nil
 }
+
+func GetUtilsDir() (string, error) {
+	gpBaseDir, err := GetBaseDir()
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(gpBaseDir, constants.GPDBUtilsDirName), nil
+}
+
+func SetupBaseDir() error {
+	errPrefix := "initialising GPDB base directory"
+
+	gpUtilsDir, err := GetUtilsDir()
+	if err != nil {
+		return fmt.Errorf("%s: %w", errPrefix, err)
+	}
+
+	gpConfigDir := filepath.Dir(utils.GetServiceTaskConfigPath())
+	err = os.MkdirAll(gpConfigDir, 0755)
+	if err != nil {
+		return fmt.Errorf("%s: %w", errPrefix, err)
+	}
+
+	err = os.MkdirAll(gpUtilsDir, 0755)
+	if err != nil {
+		return fmt.Errorf("%s: %w", errPrefix, err)
+	}
+
+	return nil
+}
+
+func GetClusterCleanupFilepath() (string, error) {
+	gpUtilsDir, err := GetUtilsDir()
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(gpUtilsDir, constants.GpctlInitCleanupFile), nil
+}

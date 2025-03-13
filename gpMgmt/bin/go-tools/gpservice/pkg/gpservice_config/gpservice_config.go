@@ -31,13 +31,12 @@ type Config struct {
 	ServiceName   string   `json:"serviceName"`
 	GpHome        string   `json:"gphome"`
 	DefaultConfig bool     `json:"defaultConfig"`
-	GPDBBaseDir   string   `json:"gpdbBaseDir"`
 
 	Credentials utils.Credentials
 }
 
 func (conf *Config) Write() error {
-	err := conf.SetupGreenplumBaseDir()
+	err := greenplum.SetupBaseDir()
 	if err != nil {
 		return err
 	}
@@ -86,8 +85,8 @@ func (conf *Config) Remove() error {
 	return nil
 }
 
-func Create(hubPort, agentPort int, hostnames []string, logdir, serviceName, gphome,
-	gpdbBaseDir string, creds utils.Credentials, defaultConfig bool) error {
+func Create(hubPort, agentPort int, hostnames []string, logdir, serviceName,
+	gphome string, creds utils.Credentials, defaultConfig bool) error {
 	conf := &Config{
 		HubPort:       hubPort,
 		AgentPort:     agentPort,
@@ -95,7 +94,6 @@ func Create(hubPort, agentPort int, hostnames []string, logdir, serviceName, gph
 		LogDir:        logdir,
 		ServiceName:   serviceName,
 		GpHome:        gphome,
-		GPDBBaseDir:   gpdbBaseDir,
 		Credentials:   creds,
 		DefaultConfig: defaultConfig,
 	}
@@ -134,28 +132,7 @@ func (conf *Config) copyConfigFileToAgents(filepath string) error {
 	return nil
 }
 
-func (conf *Config) SetupGreenplumBaseDir() error {
-	errPrefix := "initialising GPDB base directory"
-
-	err := os.MkdirAll(conf.GetGPDBUtilsDir(), 0755)
-	if err != nil {
-		return fmt.Errorf("%s: %w", errPrefix, err)
-	}
-
-	gpConfigDir := filepath.Dir(utils.GetServiceTaskConfigPath())
-	err = os.MkdirAll(gpConfigDir, 0755)
-	if err != nil {
-		return fmt.Errorf("%s: %w", errPrefix, err)
-	}
-
-	return nil
-}
-
-func (conf *Config) GetGPDBUtilsDir() string {
-	return filepath.Join(conf.GPDBBaseDir, constants.GPDBUtilsDirName)
-}
-
-func (conf *Config) GetGPDBLogDir() string {
+func (conf *Config) GetLogDir() string {
 	return conf.LogDir
 }
 

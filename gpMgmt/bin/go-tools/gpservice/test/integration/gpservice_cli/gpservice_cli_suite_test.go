@@ -41,6 +41,8 @@ func init() {
 	p := platform.GetPlatform()
 	defaultServiceDir, serviceExt, _ = testutils.GetServiceDetails(p)
 
+	logdir := greenplum.GetDefaultLogDir()
+
 	cred_notls := &utils.GpCredentials{
 		CACertPath:     "",
 		ServerCertPath: "",
@@ -67,10 +69,8 @@ func init() {
 		LogDir:      logdir,
 		ServiceName: constants.DefaultServiceName,
 		GpHome:      testutils.GpHome,
-		GPDBBaseDir: gpBaseDir,
 		Credentials: cred_notls,
 	}
-
 }
 
 func TestMain(m *testing.M) {

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/program"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
@@ -19,11 +20,10 @@ import (
 func TestNewLockDir(t *testing.T) {
 	testhelper.SetupTestLogger()
 
-	baseDir, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
 	defer cleanup()
 
 	config := testutils.CreateDummyServiceConfig(t)
-	config.GPDBBaseDir = baseDir
 
 	cmd := &cobra.Command{
 		Use: "test",
@@ -52,13 +52,7 @@ func TestNewLockDir(t *testing.T) {
 	})
 
 	t.Run("when the PID is already running", func(t *testing.T) {
-		var called bool
 		utils.System.ReadFile = func(name string) ([]byte, error) {
-			if !called {
-				called = true
-				return json.Marshal(config)
-			}
-
 			return []byte(fmt.Sprint(os.Getpid())), nil
 		}
 		defer utils.ResetSystemFunctions()
@@ -68,24 +62,6 @@ func TestNewLockDir(t *testing.T) {
 		expectedErrString := fmt.Sprintf("lockfile .*/pid indicates that an instance of %s is already running with PID %d. If this is not the case, remove the lockfile directory at .*",
 			cmd.CommandPath(), os.Getpid())
 		testutils.MatchString(t, expectedErrString, err.Error())
-	})
-
-	t.Run("when fails read the gpservice configuration", func(t *testing.T) {
-		expectedErr := errors.New("error")
-		utils.System.ReadFile = func(name string) ([]byte, error) {
-			return []byte{}, expectedErr
-		}
-		defer utils.ResetSystemFunctions()
-
-		_, err := program.NewLockDir(cmd)
-		if !errors.Is(err, expectedErr) {
-			t.Errorf("got %#v, want %#v", err, expectedErr)
-		}
-
-		expectedErrPrefix := fmt.Sprintf("creating lock directory for %s:", cmd.CommandPath())
-		if !strings.HasPrefix(err.Error(), expectedErrPrefix) {
-			t.Errorf("got %v, want %s", err, expectedErrPrefix)
-		}
 	})
 
 	t.Run("when fails to create the lock directory", func(t *testing.T) {
@@ -106,6 +82,18 @@ func TestNewLockDir(t *testing.T) {
 		expectedErrPrefix := fmt.Sprintf("creating lock directory for %s:", cmd.CommandPath())
 		if !strings.HasPrefix(err.Error(), expectedErrPrefix) {
 			t.Errorf("got %v, want %s", err, expectedErrPrefix)
+		}
+	})
+
+	t.Run("when fails to get the GPDB utils directory", func(t *testing.T) {
+		os.Setenv(constants.GPDBBaseHomeEnv, "")
+		defer os.Unsetenv(constants.GPDBBaseHomeEnv)
+
+		_, err := program.NewLockDir(cmd)
+
+		expectedErrString := fmt.Sprintf("creating lock directory for %s: value for GREENPLUM_BASE_HOME environment variable cannot be empty", cmd.CommandPath())
+		if !strings.Contains(err.Error(), expectedErrString) {
+			t.Errorf("got %v, want %s", err, expectedErrString)
 		}
 	})
 }

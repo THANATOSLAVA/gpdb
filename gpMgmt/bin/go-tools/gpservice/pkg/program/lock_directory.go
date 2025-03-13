@@ -7,10 +7,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/greenplum-db/gpdb/gpservice/constants"
-	"github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
-	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/spf13/cobra"
+
+	"github.com/greenplum-db/gpdb/gpservice/constants"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/greenplum"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 )
 
@@ -21,13 +22,13 @@ type LockDir struct {
 func NewLockDir(cmd *cobra.Command) (*LockDir, error) {
 	errPrefix := fmt.Sprintf("creating lock directory for %s", cmd.CommandPath())
 
-	conf, err := gpservice_config.Read()
+	gpUtilsDir, err := greenplum.GetUtilsDir()
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errPrefix, err)
 	}
 
 	lockDir := &LockDir{
-		DirPath: filepath.Join(conf.GetGPDBUtilsDir(), strings.ReplaceAll(cmd.CommandPath(), " ", "_")),
+		DirPath: filepath.Join(gpUtilsDir, strings.ReplaceAll(cmd.CommandPath(), " ", "_")),
 	}
 
 	if lockDir.IsProcessRunning() {

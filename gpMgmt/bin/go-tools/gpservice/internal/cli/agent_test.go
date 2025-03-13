@@ -14,12 +14,11 @@ import (
 
 func TestAgentCmd(t *testing.T) {
 	testhelper.SetupTestLogger()
-	baseDir, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
 	defer cleanup()
 
 	t.Run("agent command starts the agent server", func(t *testing.T) {
 		config := testutils.CreateDummyServiceConfig(t)
-		config.GPDBBaseDir = baseDir
 		config.AgentPort = testutils.GetPort(t)
 		resetConf := cli.SetConf(config)
 		defer resetConf()
@@ -38,7 +37,6 @@ func TestAgentCmd(t *testing.T) {
 		defer cleanup()
 
 		config := testutils.CreateDummyServiceConfig(t)
-		config.GPDBBaseDir = baseDir
 		config.AgentPort = port
 		resetConf := cli.SetConf(config)
 		defer resetConf()

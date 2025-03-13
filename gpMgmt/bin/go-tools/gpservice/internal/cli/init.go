@@ -15,7 +15,6 @@ import (
 	"github.com/greenplum-db/gpdb/gpservice/constants"
 	. "github.com/greenplum-db/gpdb/gpservice/internal/platform"
 	svcConfig "github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
-	"github.com/greenplum-db/gpdb/gpservice/pkg/greenplum"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/remote"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
@@ -181,12 +180,7 @@ func InitGpService(hubPort, agentPort int, hostnames []string, logDir, serviceNa
 		credentials.TlsEnabled = false
 	}
 
-	gpBaseDir, err := greenplum.GetBaseDir()
-	if err != nil {
-		return err
-	}
-
-	err = svcConfig.Create(hubPort, agentPort, hostnames, logDir, serviceName, gpHome, gpBaseDir, credentials, false)
+	err := svcConfig.Create(hubPort, agentPort, hostnames, logDir, serviceName, gpHome, credentials, false)
 	if err != nil {
 		return err
 	}

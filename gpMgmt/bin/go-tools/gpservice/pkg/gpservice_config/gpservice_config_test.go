@@ -34,7 +34,6 @@ func TestConfig(t *testing.T) {
 		LogDir:      "logdir",
 		ServiceName: "serviceName",
 		GpHome:      "gphome",
-		GPDBBaseDir: "gpBaseDir",
 		Credentials: &utils.GpCredentials{
 			CACertPath:     "ca-cert",
 			ServerCertPath: "server-cert",
@@ -60,7 +59,7 @@ func TestConfig(t *testing.T) {
 		defer cleanup()
 
 		err := gpservice_config.Create(expected.HubPort, expected.AgentPort, expected.Hostnames, expected.LogDir,
-			expected.ServiceName, expected.GpHome, expected.GPDBBaseDir, expected.Credentials, false)
+			expected.ServiceName, expected.GpHome, expected.Credentials, false)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}

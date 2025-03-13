@@ -4,6 +4,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/greenplum-db/gpdb/gpservice/internal/hub"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/greenplum"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 )
 
@@ -33,7 +34,7 @@ func runHubCmd() error {
 	h := hub.New(serviceConfig)
 
 	// Setup the GPDB base directory
-	err := serviceConfig.SetupGreenplumBaseDir()
+	err := greenplum.SetupBaseDir()
 	if err != nil {
 		return err
 	}
