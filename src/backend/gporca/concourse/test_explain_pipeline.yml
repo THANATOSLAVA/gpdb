@@ -38,6 +38,13 @@ resources:
     private_key: ((qp/gp-pipeline-slack-triggers_rsa_read_deploy_key))
     uri: ((slack-trigger-git-remote))
 
+- name: golang-image
+  type: registry-image
+  source:
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/golang"
+    tag: '1.23'
+    <<: *brcm_jfrog_svc_account_docker_credentials
+
 - name: gp_workloads
   type: git-lfs
   check_every: 24h0m0s
@@ -250,6 +257,7 @@ jobs:
       trigger: true
       version: every
     - get: gpdb6-centos7-build
+    - get: golang-image
     - get: libquicklz-installer
       resource: libquicklz-centos7
     - get: libquicklz-devel-installer
@@ -279,6 +287,11 @@ jobs:
             git clone -b $BRANCH --depth 10 $REMOTE gpdb_src
         inputs: [{ name: gporca-commits-to-test }]
         outputs: [{ name: gpdb_src }]
+    - task: download_go_dependencies
+      file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+      image: golang-image
+      params:
+        GIT_TOKEN: ((brcm-service-account-github-auth-token))
     - task: compile_gpdb_centos7
       file: gpdb_src/concourse/tasks/compile_gpdb.yml
       image: gpdb6-centos7-build
@@ -300,6 +313,7 @@ jobs:
       trigger: true
       version: every
     - get: gpdb6-centos7-build
+    - get: golang-image
     - get: libquicklz-installer
       resource: libquicklz-centos7
     - get: libquicklz-devel-installer
@@ -329,6 +343,11 @@ jobs:
             git clone -b $BRANCH --depth 10 $REMOTE gpdb_src
         inputs: [{ name: gporca-commits-to-test }]
         outputs: [{ name: gpdb_src }]
+    - task: download_go_dependencies
+      file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+      image: golang-image
+      params:
+        GIT_TOKEN: ((brcm-service-account-github-auth-token))
     - task: compile_gpdb_centos7
       file: gpdb_src/concourse/tasks/compile_gpdb.yml
       image: gpdb6-centos7-build
