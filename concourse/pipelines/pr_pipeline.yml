@@ -5,6 +5,11 @@ anchors:
 - &brcm_jfrog_svc_account_docker_credentials
   username: ((brcm-service-account-jfrog-user))
   password: ((brcm-service-account-jfrog-identity-token))
+- &brcm_jfrog_svc_account_artifacts_credentials
+  url: https://usw1.packages.broadcom.com/artifactory/
+  repository: tds-greenplum-generic-virtual
+  user: ((brcm-service-account-jfrog-user))
+  password: ((brcm-service-account-jfrog-identity-token))
 
 ## ======================================================================
 ## resource_types
@@ -39,9 +44,16 @@ resources:
     v3_endpoint: https://github.gwd.broadcom.net/api/v3
     v4_endpoint: https://github.gwd.broadcom.net/api/graphql
     disable_forks: true
-    ignore_paths:
-    - gpdb-doc/*
-    - README*
+    ignore_paths: [ "gpdb-doc/*", "README*" ]
+
+- name: previous_gpdb
+  type: artifactory-resource
+  icon: linux
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/server/released/gpdb6
+    path_pattern: 'greenplum-db-(((binswap-test-gpdb-version)))-rhel8-x86_64\.rpm$'
 
 - name: gpdb6-rocky8-build
   type: registry-image
@@ -96,7 +108,8 @@ jobs:
     - get: gpdb6-rocky8-build
     - get: gpdb6-rocky8-test
     - get: golang-image
-
+    - get: gpdb_package
+      resource: previous_gpdb
   - put: report_pr_pending
     resource: gpdb_pr
     params:
@@ -129,18 +142,23 @@ jobs:
       params:
         GIT_TOKEN: ((brcm-service-account-github-auth-token))
 
-    - task: compile_gpdb_rocky8
-      file: gpdb_pr/concourse/tasks/compile_gpdb.yml
-      image: gpdb6-rocky8-build
-      params:
-        CONFIGURE_FLAGS: "--enable-cassert --enable-debug-extensions"
-        BLD_TARGETS: "clients loaders"
-      timeout: 30m
-
+    - in_parallel:
+      - task: prepare_binary_swap_gpdb
+        file: gpdb_pr/concourse/tasks/extract_package.yml
+        image: gpdb6-rocky8-build
+        output_mapping:
+          gpdb_artifacts: binary_swap_gpdb
+      - task: compile_gpdb_rocky8
+        file: gpdb_pr/concourse/tasks/compile_gpdb.yml
+        image: gpdb6-rocky8-build
+        params:
+          CONFIGURE_FLAGS: "--enable-cassert --enable-debug-extensions"
+          BLD_TARGETS: "clients loaders"
+        timeout: 30m
     - in_parallel:
       - task: icw_planner_rocky8
         tags: [extra-large]
-        file: gpdb_pr/concourse/tasks/ic_gpdb.yml
+        file: gpdb_pr/concourse/tasks/ic_gpdb_binary_swap.yml
         image: gpdb6-rocky8-test
         input_mapping:
           gpdb_src: gpdb_pr
@@ -149,11 +167,11 @@ jobs:
           MAKE_TEST_COMMAND: PGOPTIONS='-c optimizer=off' installcheck-world
           TEST_OS: centos
           CONFIGURE_FLAGS: "--enable-cassert"
+          TEST_BINARY_SWAP: "true"
         timeout: 5h
-
       - task: icw_gporca_rocky8
         tags: [extra-large]
-        file: gpdb_pr/concourse/tasks/ic_gpdb.yml
+        file: gpdb_pr/concourse/tasks/ic_gpdb_binary_swap.yml
         image: gpdb6-rocky8-test
         input_mapping:
           gpdb_src: gpdb_pr
@@ -162,6 +180,7 @@ jobs:
           MAKE_TEST_COMMAND: PGOPTIONS='-c optimizer=on' installcheck-world
           TEST_OS: centos
           CONFIGURE_FLAGS: "--enable-cassert"
+          TEST_BINARY_SWAP: "true"
         timeout: 5h
 
 - name: compile_and_test_gpdb_without_assert
@@ -184,6 +203,8 @@ jobs:
     - get: gpdb6-rocky8-build
     - get: gpdb6-rocky8-test
     - get: golang-image
+    - get: gpdb_package
+      resource: previous_gpdb
 
   - put: report_pr_pending
     resource: gpdb_pr
@@ -216,13 +237,19 @@ jobs:
         gpdb_src: gpdb_pr
       params:
         GIT_TOKEN: ((brcm-service-account-github-auth-token))
-    - task: compile_gpdb_rocky8
-      file: gpdb_pr/concourse/tasks/compile_gpdb.yml
-      image: gpdb6-rocky8-build
-      params:
-        CONFIGURE_FLAGS: "--disable-cassert --enable-debug-extensions"
-        BLD_TARGETS: "clients loaders"
-      timeout: 30m
+    - in_parallel:
+      - task: prepare_binary_swap_gpdb
+        file: gpdb_pr/concourse/tasks/extract_package.yml
+        image: gpdb6-rocky8-build
+        output_mapping:
+          gpdb_artifacts: binary_swap_gpdb
+      - task: compile_gpdb_rocky8
+        file: gpdb_pr/concourse/tasks/compile_gpdb.yml
+        image: gpdb6-rocky8-build
+        params:
+          CONFIGURE_FLAGS: "--disable-cassert --enable-debug-extensions"
+          BLD_TARGETS: "clients loaders"
+        timeout: 30m
     - in_parallel:
       - task: icw_planner_rocky8
         tags: [extra-large]
@@ -235,6 +262,7 @@ jobs:
           MAKE_TEST_COMMAND: PGOPTIONS='-c optimizer=off' installcheck-world
           TEST_OS: centos
           CONFIGURE_FLAGS: "--disable-cassert"
+          TEST_BINARY_SWAP: "true"
         timeout: 5h
 
       - task: icw_gporca_rocky8
@@ -248,4 +276,5 @@ jobs:
           MAKE_TEST_COMMAND: PGOPTIONS='-c optimizer=on' installcheck-world
           TEST_OS: centos
           CONFIGURE_FLAGS: "--disable-cassert"
+          TEST_BINARY_SWAP: "true"
         timeout: 5h
