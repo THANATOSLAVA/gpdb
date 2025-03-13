@@ -654,7 +654,7 @@ func TestPauseSuccess(t *testing.T) {
 		doneChan := make(chan bool, 1)
 		go func() {
 			// Now pause the task
-			result, err = testutils.RuntaskPauseWithUserInput("y\n", cliParams...)
+			result, err := testutils.RuntaskPauseWithUserInput("y\n", cliParams...)
 			// check for a command result
 			if err == nil {
 				errChan <- fmt.Errorf("\nexpected no error but got %#v, output:%s", err, result.OutputMsg)

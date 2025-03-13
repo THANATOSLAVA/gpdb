@@ -41,8 +41,6 @@ func init() {
 	p := platform.GetPlatform()
 	defaultServiceDir, serviceExt, _ = testutils.GetServiceDetails(p)
 
-	logdir := greenplum.GetDefaultLogDir()
-
 	cred_notls := &utils.GpCredentials{
 		CACertPath:     "",
 		ServerCertPath: "",
@@ -51,12 +49,6 @@ func init() {
 	}
 
 	logdir, err := greenplum.GetDefaultLogDir()
-	if err != nil {
-		fmt.Println(err)
-		os.Exit(1)
-	}
-
-	gpBaseDir, err := greenplum.GetBaseDir()
 	if err != nil {
 		fmt.Println(err)
 		os.Exit(1)

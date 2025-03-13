@@ -620,6 +620,8 @@ func TestSetupInitAndStartService(t *testing.T, hostfile string) {
 			t.Errorf("Error deleting gpservice hosts: %vm Out:%v", err, result)
 		}
 
+		homeDir, _ := os.UserHomeDir()
+		os.RemoveAll(filepath.Join(homeDir, fmt.Sprintf("greenplum-%d", constants.GPDBMajorVersion)))
 	})
 
 }
