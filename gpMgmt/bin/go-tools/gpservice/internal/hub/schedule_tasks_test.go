@@ -28,6 +28,15 @@ func TestPushNotificationToScheduledTaskUpdate(t *testing.T) {
 	_, _, testLogfile := testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
+	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	defer cleanup()
+
+	sm, err := program.NewStateManager("test", false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	hubServer.SetTaskStateManager(sm)
+
 	t.Run("Should be successful if no Scheduled task is running and update status message should be failed", func(t *testing.T) {
 		dummyTaskList := []string{"sample_task1", "sample_task2", "sample_task3"}
 		updateStatus, err := hubServer.PushNotificationToScheduledTaskUpdate(dummyTaskList)
@@ -164,6 +173,15 @@ func TestScheduleTasks(t *testing.T) {
 	_, _, testLogfile := testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
+	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	defer cleanup()
+
+	sm, err := program.NewStateManager("test", false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	hubServer.SetTaskStateManager(sm)
+
 	t.Run("RPC should be successful if there is no Scheduled task", func(*testing.T) {
 		newTaskConfigOptions := []utils.Task{
 			{
@@ -299,6 +317,15 @@ func TestExecuteCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	defer cleanup()
+
+	sm, err := program.NewStateManager("test", false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	hubServer.SetTaskStateManager(sm)
+
 	t.Run("Should give a correct error on failure", func(t *testing.T) {
 		utils.System.ExecCommand = exectest.NewCommand(exectest.Failure)
 		defer utils.ResetSystemFunctions()
@@ -341,6 +368,15 @@ func TestExecuteCommandHandler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	defer cleanup()
+
+	sm, err := program.NewStateManager("test", false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	hubServer.SetTaskStateManager(sm)
 
 	t.Run("Correct task state should be set on success", func(t *testing.T) {
 		taskConfigOptions := utils.Task{
@@ -408,6 +444,15 @@ func TestExecuteTask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	defer cleanup()
+
+	sm, err := program.NewStateManager("test", false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	hubServer.SetTaskStateManager(sm)
 
 	t.Run("Given Prehook the command should be executed", func(t *testing.T) {
 		taskConfigOptions := utils.Task{
@@ -487,6 +532,15 @@ func TestInitializeAndStartTask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	defer cleanup()
+
+	sm, err := program.NewStateManager("test", false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	hubServer.SetTaskStateManager(sm)
 
 	t.Run("Should error out if schedule fails", func(t *testing.T) {
 		// mock or send invalid schedule
@@ -581,6 +635,15 @@ func TestAddTaskToTaskRegistryList(t *testing.T) {
 	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
+	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	defer cleanup()
+
+	sm, err := program.NewStateManager("test", false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	hubServer.SetTaskStateManager(sm)
+
 	t.Run("Should add the valid task", func(t *testing.T) {
 		taskConfigOptions := utils.Task{
 			Name:     "sample_task1",
@@ -674,6 +737,15 @@ func TestGetTaskFromTaskRegistryList(t *testing.T) {
 func TestDeleteTaskFromTaskRegistryList(t *testing.T) {
 	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
+
+	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	defer cleanup()
+
+	sm, err := program.NewStateManager("test", false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	hubServer.SetTaskStateManager(sm)
 
 	// Setup function to initialize common variables and operations
 	setupTest := func() {

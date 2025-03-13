@@ -65,3 +65,6 @@ const (
 const (
 	CleanOutputMsg = "Cluster cleanup file not found, nothing to clean"
 )
+
+// state file names
+const GpserviceTaskStateFile = "gpservice_task"

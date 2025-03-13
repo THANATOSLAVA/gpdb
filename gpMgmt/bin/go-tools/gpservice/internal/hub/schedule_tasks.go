@@ -16,6 +16,7 @@ import (
 
 	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.com/greenplum-db/gpdb/gpservice/idl"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/program"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
@@ -23,14 +24,14 @@ import (
 
 // Required task information used for handling configured tasks.
 type TaskDescriptor struct {
-	ScheduleState     TaskScheduleState
-	TaskConfigOptions utils.Task
-	TaskCmdStatus     *[]TaskExecutionHistory
+	ScheduleState     utils.TaskScheduleState `json:"ScheduleState"`
+	TaskConfigOptions utils.Task              `json:"-"`
+	TaskCmdStatus     *[]TaskExecutionHistory `json:"TaskCmdStatus"`
+	ExecutionCount    int64                   `json:"ExecutionCount"`
 	pauseTaskChan     chan bool
 	pauseTaskDoneChan chan bool
 	pauseTaskCmdState PauseCommandState
 	updateTaskChan    chan utils.Task
-	ExecutionCount    int64
 }
 
 // Pause Command State is used to store the state of the pause command to handle
@@ -160,6 +161,16 @@ func NewTaskDescriptor() *TaskDescriptor {
 func (s *Server) ScheduleTasks(ctx context.Context, in *idl.ScheduleTasksRequest) (*idl.ScheduleTasksReply, error) {
 	gplog.Debug("ScheduleTasks operation requested")
 
+	// initialise the state manager if the tasks are scheduled for the first time
+	if s.taskStateManager == nil {
+		sm, err := program.NewStateManager(constants.GpserviceTaskStateFile, false)
+		if err != nil {
+			return &idl.ScheduleTasksReply{}, err
+		}
+
+		s.SetTaskStateManager(sm)
+	}
+
 	returnStatus := make(map[string]*idl.ScheduleReturnStatus)
 	var err error
 	for action, taskNameList := range in.ScheduleRequestArg {
@@ -257,6 +268,15 @@ func (s *Server) ScheduleTasks(ctx context.Context, in *idl.ScheduleTasksRequest
 			errorMsg := "given task action is not supported"
 			returnStatus[action] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: errorMsg}
 		}
+	}
+
+	// cleanup the state file if the all the tasks are deleted
+	if s.GetLengthOfTaskRegistryList() == 0 {
+		err := s.taskStateManager.Cleanup()
+		if err != nil {
+			return &idl.ScheduleTasksReply{}, err
+		}
+		s.SetTaskStateManager(nil)
 	}
 
 	gplog.Info("ScheduleTasks operation is successful")
@@ -421,6 +441,14 @@ func (s *Server) ExecuteCommand(cmdType TaskCommandType, taskArgs *TaskDescripto
 	}
 	gplog.Debug("Waiting for command %s with process ID %d to complete ", cmdStr, cmd.Process.Pid)
 
+	// do not persist the state in case of instant execution request
+	if streamSender == nil {
+		err := s.taskStateManager.Put(taskArgs.TaskConfigOptions.Name, taskArgs)
+		if err != nil {
+			return err
+		}
+	}
+
 	// Check if the optional argument is provided and send the in-progress stream buffer to client
 	// This stream buffer output which contains the PID of the command is used to kill process manually
 	// if the implicit command cleanup(task command cleanup) fails for some reason.
@@ -452,22 +480,30 @@ func (s *Server) ExecuteCommandHandler(cmdType TaskCommandType, taskArgs *TaskDe
 	}
 
 	// task will be switched to running state
-	setErr := SetCommandStatus(cmdType, taskStatus, RUNNING)
+	setErr := SetCommandStatus(cmdType, taskStatus, utils.RUNNING)
 	if setErr != nil {
 		return setErr
 	}
 
 	err := s.ExecuteCommand(cmdType, taskArgs, taskStatus, streamSender)
 	if err != nil {
-		setErr := SetCommandStatus(cmdType, taskStatus, FAILED)
+		setErr := SetCommandStatus(cmdType, taskStatus, utils.FAILED)
 		if setErr != nil {
 			return setErr
 		}
 	} else {
 		gplog.Debug("Successfully executed the task \"%s\" command \"%s\"", taskArgs.TaskConfigOptions.Name, GetCommandStr(cmdType, taskArgs))
-		setErr := SetCommandStatus(cmdType, taskStatus, SUCCEEDED)
+		setErr := SetCommandStatus(cmdType, taskStatus, utils.SUCCEEDED)
 		if setErr != nil {
 			return setErr
+		}
+	}
+
+	// do not persist the state in case of instant execution request
+	if streamSender == nil {
+		err := s.taskStateManager.Put(taskArgs.TaskConfigOptions.Name, taskArgs)
+		if err != nil {
+			return err
 		}
 	}
 
@@ -691,6 +727,11 @@ func (s *Server) ScheduleTaskHandler(taskArgs *TaskDescriptor, nextScheduledTime
 				taskArgs.pauseTaskDoneChan <- true // indicate the pause initiator that the task has been paused
 				return
 			}
+
+			err := s.taskStateManager.Put(taskArgs.TaskConfigOptions.Name, taskArgs)
+			if err != nil {
+				gplog.Error("failed to persist the state for task %s: %v", taskArgs.TaskConfigOptions.Name, err)
+			}
 		}
 	}()
 
@@ -701,6 +742,11 @@ func (s *Server) ScheduleTaskHandler(taskArgs *TaskDescriptor, nextScheduledTime
 			return err
 		}
 	case <-doneChan:
+	}
+
+	err := s.taskStateManager.Put(taskArgs.TaskConfigOptions.Name, taskArgs)
+	if err != nil {
+		return err
 	}
 
 	return nil
@@ -830,6 +876,12 @@ func (s *Server) InitializeAndStartTask(statusResponse *idl.TaskStatusResult, ta
 	}
 	statusResponse.Status = SUCCESS
 	taskArg.ScheduleState = utils.SCHEDULED
+
+	err = s.taskStateManager.Put(task.Name, taskArg)
+	if err != nil {
+		return err
+	}
+
 	gplog.Info("Successfully scheduled tasks %s", taskName)
 
 	return nil
@@ -937,6 +989,11 @@ func (s *Server) DeleteTaskFromTaskRegistryList(taskName string) error {
 		return fmt.Errorf("task %s does not exists", taskName)
 	}
 	delete(s.taskRegistryList, taskName)
+
+	err := s.taskStateManager.Delete(taskName)
+	if err != nil {
+		return err
+	}
 	s.taskMutexRWLock.Unlock()
 
 	return nil
@@ -958,4 +1015,8 @@ func (s *Server) GetTaskFromTaskRegistryList(taskName string) *TaskDescriptor {
 
 func (s *Server) GetLengthOfTaskRegistryList() int {
 	return len(s.taskRegistryList)
+}
+
+func (s *Server) SetTaskStateManager(sm *program.StateManager) {
+	s.taskStateManager = sm
 }

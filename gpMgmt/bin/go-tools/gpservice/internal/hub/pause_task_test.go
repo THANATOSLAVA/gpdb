@@ -37,6 +37,15 @@ func TestPauseTasks(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	defer cleanup()
+
+	sm, err := program.NewStateManager("test", false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	hubServer.SetTaskStateManager(sm)
+
 	t.Run("errors out if task list is empty", func(t *testing.T) {
 		_, err := hubServer.PauseTasks(context.Background(), &idl.PauseTasksRequest{})
 		if err == nil {
@@ -98,6 +107,15 @@ func TestForcePauseTask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	defer cleanup()
+
+	sm, err := program.NewStateManager("test", false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	hubServer.SetTaskStateManager(sm)
 
 	t.Run("Successfully stops if there is no Scheduled command running", func(t *testing.T) {
 		oldTaskConfigOptions := utils.Task{
@@ -395,6 +413,15 @@ func TestForcePauseTask(t *testing.T) {
 func TestPauseTask(t *testing.T) {
 	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
+
+	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	defer cleanup()
+
+	sm, err := program.NewStateManager("test", false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	hubServer.SetTaskStateManager(sm)
 
 	t.Run("Should gracefully stop the task", func(t *testing.T) {
 		taskConfigOptions := utils.Task{

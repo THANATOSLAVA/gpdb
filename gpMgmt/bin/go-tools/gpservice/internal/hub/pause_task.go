@@ -53,6 +53,14 @@ func (s *Server) PauseTasks(rpcCtx context.Context, in *idl.PauseTasksRequest) (
 		return &idl.PauseTasksReply{}, err
 	}
 
+	// persist the paused state for the tasks
+	for _, taskName := range in.TaskList {
+		err = s.taskStateManager.Put(taskName, s.taskRegistryList[taskName])
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	gplog.Info("Successfully executed pause method for tasks %v with %s", strings.Join(in.TaskList, ","), in.GetPauseMode().String())
 	return &idl.PauseTasksReply{TaskStatus: returnStatus}, nil
 }

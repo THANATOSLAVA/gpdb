@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 
-	"golang.org/x/exp/slices"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/health"
@@ -17,9 +17,11 @@ import (
 	"google.golang.org/grpc/reflection"
 	grpcStatus "google.golang.org/grpc/status"
 
+	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	. "github.com/greenplum-db/gpdb/gpservice/internal/platform"
 	. "github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/program"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/remote"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
@@ -46,6 +48,9 @@ type Server struct {
 	// with key as task name and value is task related metadata.
 	// This will be used to close/terminate as part of cleanup if client is interrupted.
 	instantTaskRunList map[string]*TaskDescriptor
+	// `taskStateManager` holds the task state manager object which is responsible
+	// to persist the task metadata and its execution history.
+	taskStateManager *program.StateManager
 }
 
 type Connection struct {
@@ -105,6 +110,15 @@ func (s *Server) Start() error {
 		gplog.Info("gRPC server has shut down")
 		wg.Done()
 	}()
+
+	// populate the task states if the tasks are scheduled
+	stateManagerInitialised, err := s.LoadPersistedTaskConfiguration()
+	if stateManagerInitialised {
+		defer s.taskStateManager.Close()
+	}
+	if err != nil {
+		return err
+	}
 
 	err = grpcServer.Serve(listener)
 	if err != nil {
@@ -374,6 +388,83 @@ func ExecuteRPC(agentConns []*Connection, executeRequest func(conn *Connection) 
 	}
 
 	return err
+}
+
+// LoadPersistedTaskConfiguration loads the persisted task configuration from a file.
+// It initializes the task state manager and updates the task registry list with the
+// task configurations. If the task configuration file does not exist or is not readable,
+// it returns without error.
+func (s *Server) LoadPersistedTaskConfiguration() (bool, error) {
+	var stateManagerInitialised bool
+
+	// return if there are not tasks scheduled
+	configFilePath := utils.GetServiceTaskConfigPath()
+	if !utils.System.FileExistsAndIsReadable(configFilePath) {
+		return stateManagerInitialised, nil
+	}
+
+	tasks, err := utils.GetTaskConfigurationMapList(configFilePath)
+	if err != nil {
+		return stateManagerInitialised, err
+	}
+
+	sm, err := program.NewStateManager(constants.GpserviceTaskStateFile, false)
+	if err != nil {
+		return stateManagerInitialised, err
+	}
+
+	s.SetTaskStateManager(sm)
+	stateManagerInitialised = true
+
+	var scheduledTaskList []string
+	for taskName, task := range tasks {
+		taskArg := NewTaskDescriptor()
+		err = s.taskStateManager.GetObject(taskName, &taskArg)
+		if err != nil {
+			gplog.Warn("Failed to get the state for task %s: %v", taskName, err)
+		}
+
+		// we are pausing the tasks here as we will reschedule them
+		// using the ResumeTasksHandler
+		if taskArg.ScheduleState == utils.SCHEDULED {
+			taskArg.ScheduleState = utils.PAUSED
+			scheduledTaskList = append(scheduledTaskList, taskName)
+		}
+
+		// if the task was in running state, we do not know its
+		// execution status as it is no longer under hub's control
+		// due to the restart. In such cases, set the state to NA
+		latestInstance := GetLatestStatusInstance(taskArg)
+		if latestInstance.CompleteStatus == utils.RUNNING {
+			switch {
+			case latestInstance.PreHook.Status == utils.RUNNING:
+				latestInstance.PreHook.Status = utils.NA
+			case latestInstance.GpCmd.Status == utils.RUNNING:
+				latestInstance.GpCmd.Status = utils.NA
+			default:
+				latestInstance.PostHook.Status = utils.NA
+			}
+
+			latestInstance.CompleteStatus = utils.NA
+
+			taskExecutionHistory := NewTaskExecutionHistory()
+			taskExecutionHistory.RunID = GetNextRunID(taskArg)
+			AppendStatusToTaskExecutionHistory(taskArg.TaskCmdStatus, taskExecutionHistory)
+		}
+
+		taskArg.TaskConfigOptions = task
+		err = s.AddTaskToTaskRegistryList(taskName, taskArg)
+		if err != nil {
+			return stateManagerInitialised, err
+		}
+	}
+
+	_, err = s.ResumeTasksHandler(scheduledTaskList, true)
+	if err != nil {
+		return stateManagerInitialised, err
+	}
+
+	return stateManagerInitialised, nil
 }
 
 func SetPlatform(p Platform) {
