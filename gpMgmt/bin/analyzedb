@@ -69,11 +69,12 @@ select n.nspname as schemaname, c.relname as tablename from pg_class c, pg_names
 c.relnamespace = n.oid and c.oid in (%s) and  (c.relkind='r'::char or c.relkind = 'm'::char) and (c.relnamespace >= 16384 or n.nspname = 'public' or n.nspname = 'pg_catalog') and c.oid not in (select reloid from pg_exttable)
 """
 
+# Note: We exclude ao matviews - they are handled through pg_stat_last_operation
 GET_REQUESTED_AO_DATA_TABLE_INFO_SQL = """
     SELECT ALL_DATA_TABLES.oid, ALL_DATA_TABLES.schemaname, ALL_DATA_TABLES.tablename, OUTER_PG_CLASS.relname as tupletable FROM
     (
     select c.oid as oid, n.nspname as schemaname, c.relname as tablename from pg_class c, pg_namespace n where
-    c.relnamespace = n.oid and c.oid in (%s)
+    c.relnamespace = n.oid and c.oid in (%s) and c.relkind='r'::char
     ) as ALL_DATA_TABLES, pg_appendonly, pg_class OUTER_PG_CLASS
     WHERE ALL_DATA_TABLES.oid = pg_appendonly.relid
     AND OUTER_PG_CLASS.oid = pg_appendonly.segrelid
@@ -84,7 +85,7 @@ GET_REQUESTED_LAST_OP_INFO_SQL = """
     WHERE objid = PGC.oid
     AND objid in (%s)
     AND PGC.relnamespace = PGN.oid
-    AND staactionname IN ('CREATE', 'ALTER', 'TRUNCATE')
+    AND staactionname IN ('CREATE', 'ALTER', 'TRUNCATE', 'REFRESH')
     ORDER BY objid, staactionname
 """
 
@@ -657,6 +658,7 @@ class AnalyzeDb(Operation):
         """
         dirty data tables include:
         - heap tables
+        - ao materialized view that have gone through DDL (including REFRESH)
         - ao tables that have gone through DML or DDL
         """
         logger.debug("getting dirty data tables...")

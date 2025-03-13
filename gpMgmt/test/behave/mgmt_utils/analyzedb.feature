@@ -1789,6 +1789,41 @@ Feature: Incrementally analyze the database
         And the user runs "analyzedb -a -t public.mv_test_view -d incr_analyze"
         Then analyzedb should print "-public.mv_test_view" to stdout
 
+    Scenario: Incremental analyzedb omits AO materialized views if they haven't been refreshed/altered
+        Given no state files exist for database "incr_analyze"
+        When the user runs "psql -d incr_analyze -c 'create table foo(a int)  with (appendonly=true);'"
+        And the user runs "psql -d incr_analyze -c 'insert into foo values (1);'"
+        And the user runs "psql -d incr_analyze -c 'create materialized view mv_foo with (appendonly=true) as select * from foo;'"
+        And the user runs "analyzedb -a -d incr_analyze"
+        Then analyzedb should print "-public.mv_foo" to stdout
+        When the user runs "analyzedb -a -d incr_analyze"
+        Then analyzedb should not print "-public.mv_foo" to stdout
+        And the user runs "psql -d incr_analyze -c 'drop table foo cascade'"
+
+    Scenario: analyzedb runs finds AO materialized views after refresh with data
+        Given no state files exist for database "incr_analyze"
+        When the user runs "psql -d incr_analyze -c 'create table foo(a int)  with (appendonly=true);'"
+        And the user runs "psql -d incr_analyze -c 'insert into foo values (1);'"
+        And the user runs "psql -d incr_analyze -c 'create materialized view mv_foo with (appendonly=true) as select * from foo;'"
+        And the user runs "analyzedb -a -d incr_analyze"
+        Then analyzedb should print "-public.mv_foo" to stdout
+        When the user runs "psql -d incr_analyze -c 'refresh materialized view mv_foo'"
+        And the user runs "analyzedb -a -d incr_analyze"
+        Then analyzedb should print "-public.mv_foo" to stdout
+        And the user runs "psql -d incr_analyze -c 'drop table foo cascade'"
+
+    Scenario: analyzedb runs finds AO materialized views after refresh with no data
+        Given no state files exist for database "incr_analyze"
+        When the user runs "psql -d incr_analyze -c 'create table foo(a int)  with (appendonly=true);'"
+        And the user runs "psql -d incr_analyze -c 'insert into foo values (1);'"
+        And the user runs "psql -d incr_analyze -c 'create materialized view mv_foo with (appendonly=true) as select * from foo;'"
+        And the user runs "analyzedb -a -d incr_analyze"
+        Then analyzedb should print "-public.mv_foo" to stdout
+        When the user runs "psql -d incr_analyze -c 'refresh materialized view mv_foo with no data'"
+        And the user runs "analyzedb -a -d incr_analyze"
+        Then analyzedb should print "-public.mv_foo" to stdout
+        And the user runs "psql -d incr_analyze -c 'drop table foo cascade'"
+
     Scenario: Table name with spaces in config file
         Given schema ""my schema with spaces"" exists in "incr_analyze"
         And there is a regular "ao" table ""my ao with spaces"" with column name list ""mycol",z" and column type list "int,real" in schema ""my schema with spaces""
