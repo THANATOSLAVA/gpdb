@@ -8,10 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/greenplum-db/gpdb/gpservice/internal/hub"
-
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/ui"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )

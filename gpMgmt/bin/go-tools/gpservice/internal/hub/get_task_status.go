@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/greenplum-db/gpdb/gpservice/idl"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 )
 

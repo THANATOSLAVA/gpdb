@@ -9,10 +9,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/greenplum-db/gpdb/gpservice/constants"
-
 	"github.com/robfig/cron/v3"
 
+	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 )
 

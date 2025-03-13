@@ -230,7 +230,7 @@ func waitTillTaskPause(pauseMode idl.PauseTaskMode, taskName string, localCtx co
 			return fmt.Errorf("Pause context for task %s in %s failed: %s: %w", taskName, pauseMode.String(), cancellationReason, err)
 		case pauseChan <- true:
 			gplog.Debug("Pause signal sent successfully to the task %s in %s", taskName, pauseMode.String())
-			<- pauseDoneChan // wait till the task has been paused
+			<-pauseDoneChan // wait till the task has been paused
 			return nil
 		}
 	}

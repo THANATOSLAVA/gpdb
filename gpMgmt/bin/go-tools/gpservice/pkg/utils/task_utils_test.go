@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
-
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
 
