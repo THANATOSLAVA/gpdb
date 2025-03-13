@@ -506,3 +506,26 @@ select relhassubclass from gp_dist_random('pg_class') where relname = 'test_tb_1
 ANALYZE;
 select relhassubclass from pg_class where relname = 'test_tb_14644';
 select relhassubclass from gp_dist_random('pg_class') where relname = 'test_tb_14644';
+
+-- Test workaround that we have to perform for ANALYZE (plain and autostats
+-- flavors) when it comes to timestampwithtz types. See gp_acquire_sample_rows()
+-- for details.
+
+-- datestyle should default to ISO
+SHOW datestyle;
+CREATE TABLE timestamptz_tst1 (a int , b timestamptz);
+INSERT INTO timestamptz_tst1 VALUES(1, 'Sat Mar 12 23:58:48 1000 IST');
+
+-- Now set datestyle to Postgres and run ANALYZE. Earlier, this would result in
+-- the following:
+-- ERROR:  invalid input syntax for type timestamp with time zone: "Wed
+-- Mar 12 14:05:50 1000 LMT"
+SET datestyle TO postgres;
+ANALYZE timestamptz_tst1;
+
+-- Should be on_no_stats so that it will trigger on the first insert below.
+SHOW gp_autostats_mode;
+
+CREATE TABLE timestamptz_tst2 (a int , b timestamptz);
+-- This used to fail with the same error due to autostats-issued ANALYZE.
+INSERT INTO timestamptz_tst2 VALUES(1, 'Sat Mar 12 23:58:48 1000 IST');

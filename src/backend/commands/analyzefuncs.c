@@ -136,6 +136,30 @@ gp_acquire_sample_rows(PG_FUNCTION_ARGS)
 			aclcheck_error(ACLCHECK_NOT_OWNER, ACL_KIND_CLASS,
 						   get_rel_name(relOid));
 
+		/*
+		 * Force datestyle to "ISO" standard for timestamptz to text conversion.
+		 *
+		 * This is necessary to work-around an issue which may manifest if
+		 * DateStyle is set to non-ISO styles such as "Postgres", and we are
+		 * analyzing timestampwithtz types.
+		 *
+		 * Since we return rows in textual form and consume them on the QD,
+		 * a timestamptz -> text -> timestamptz conversion is involved (while
+		 * the Datestyle is non-ISO). That conversion is error-prone and hasn't
+		 * been fixed until PG18 (non-backportable). See PG18 commit
+		 * d7674c9fab09d5bab427ba3b9b7a20b169aba715 for details.
+		 *
+		 * Note: We use GUC_ACTION_LOCAL to restrict the GUC change to the
+		 * extent of the sample collection process.
+		 */
+		(void) set_config_option("datestyle",
+								 "ISO",
+								 PGC_USERSET,
+								 PGC_S_SESSION,
+								 GUC_ACTION_LOCAL,
+								 true,
+								 0);
+
 		onerel = relation_open(relOid, AccessShareLock);
 		relDesc = RelationGetDescr(onerel);
 
