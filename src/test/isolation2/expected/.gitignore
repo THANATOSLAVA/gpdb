@@ -11,3 +11,4 @@ resgroup_bypass_optimizer.out
 resgroup_cpuset.out
 gp_collation.out
 distributed_snapshot.out
+gp_terminate_mpp_backends.out

@@ -1,0 +1,56 @@
+-- create function to simulate DTX recovery terminating mpp backends
+-- on the primary segments
+CREATE OR REPLACE FUNCTION terminate_mpp_backends() RETURNS int AS '@abs_builddir@/isolation2_regress@DLSUFFIX@', 'terminate_mpp_backends' LANGUAGE C;
+CREATE
+
+-- test gp_terminate_mpp_backends
+1:create table gp_terminate_mpp_backends_t (a int);
+CREATE
+
+select terminate_mpp_backends() > 0 from gp_dist_random('gp_id');
+ ?column? 
+----------
+ t        
+ t        
+ t        
+(3 rows)
+
+-- expect following to fail as writer gang was killed
+1:select count(*) from gp_terminate_mpp_backends_t;
+ERROR:  terminating connection due to administrator command  (seg0 slice1 127.0.0.1:6002 pid=64916)
+
+-- Test that gp_terminate_mpp_backends does not try to kill dummy
+-- PGPROCs that represent prepared transactions. If it tries, it will
+-- end up terminating itself.
+-- start_matchsubs
+-- m/ERROR:  Terminating the connection \(DTM protocol command 'Distributed Prepare' for gid=\d+/
+-- s/gid=\d+/gid=xxxxxx/
+-- end_matchsubs
+1: SELECT gp_inject_fault('end_prepare_two_phase', 'suspend', dbid) FROM gp_segment_configuration WHERE content = 0 AND role = 'p';
+ gp_inject_fault 
+-----------------
+ Success:        
+(1 row)
+1&: INSERT INTO gp_terminate_mpp_backends_t SELECT generate_series(1,10);  <waiting ...>
+2: SELECT gp_wait_until_triggered_fault('end_prepare_two_phase', 1, dbid) FROM gp_segment_configuration WHERE content = 0 AND role = 'p';
+ gp_wait_until_triggered_fault 
+-------------------------------
+ Success:                      
+(1 row)
+-- should succeed and not terminate itself
+2: SELECT terminate_mpp_backends() > 0 FROM gp_dist_random('gp_id');
+ ?column? 
+----------
+ t        
+ t        
+ t        
+(3 rows)
+2: SELECT gp_inject_fault('end_prepare_two_phase', 'reset', dbid) from gp_segment_configuration where content=0 and role='p';
+ gp_inject_fault 
+-----------------
+ Success:        
+(1 row)
+1<:  <... completed>
+ERROR:  Error on receive from seg0 : server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.

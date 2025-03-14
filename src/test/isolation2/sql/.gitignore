@@ -12,3 +12,4 @@ gp_collation.sql
 distributed_snapshot.sql
 /hot_standby/setup.sql
 hot_standby/query_conflict.sql
+gp_terminate_mpp_backends.sql

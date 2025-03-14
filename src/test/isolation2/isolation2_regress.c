@@ -7,6 +7,7 @@
 #include "access/aocssegfiles.h"
 #include "access/heapam.h"
 #include "storage/bufmgr.h"
+#include "storage/procarray.h"
 #include "utils/numeric.h"
 #include "utils/snapmgr.h"
 
@@ -92,4 +93,15 @@ setAOFormatVersion(PG_FUNCTION_ARGS)
 	pfree(values);
 
 	PG_RETURN_BOOL(true);
+}
+
+PG_FUNCTION_INFO_V1(terminate_mpp_backends);
+Datum
+terminate_mpp_backends(PG_FUNCTION_ARGS)
+{
+	int count;
+
+	count = SignalMppBackends(SIGTERM);
+
+	PG_RETURN_INT32(count);
 }

@@ -3718,7 +3718,12 @@ SignalMppBackends(int sig)
 		if (MyProc == proc)
 			continue;
 
-		if (proc->mppSessionId > 0)
+		/*
+		 * Signal backends that have a valid mpp session id. Make sure to skip
+		 * over dummy PGPROCs that represent prepared transactions where the
+		 * pid will be 0. See header comment for struct PGPROC.
+		 */
+		if (proc->mppSessionId > 0 && proc->pid > 0)
 		{
 			count++;
 
