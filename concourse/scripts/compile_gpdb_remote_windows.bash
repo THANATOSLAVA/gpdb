@@ -51,7 +51,7 @@ function remote_copy_source() {
     ssh -A -T -p "${REMOTE_PORT}" "${REMOTE_USER}"@"${REMOTE_HOST}" <<- EOF
     mkdir "${WORK_DIR}"
 EOF
-    scp -r gpdb_src "${REMOTE_USER}"@"${REMOTE_HOST}":${WORK_DIR}/gpdb_src
+    tar --exclude='gpdb_src/src/backend/gpopt/.clang-format' --exclude='gpdb_src/src/include/gpopt/.clang-format' --exclude='gpdb_src/gpAux/extensions/pgbouncer' --exclude='gpdb_src/.git' -cjf - gpdb_src | ssh "${REMOTE_USER}"@"${REMOTE_HOST}" tar xjfC - ${WORK_DIR}
 }
 
 function remote_compile() {
