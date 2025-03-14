@@ -578,6 +578,7 @@ sub mkvcbuild
 	$psql->AddIncludeDir('src\bin\pg_dump');
 	$psql->AddIncludeDir('src\backend');
 	$psql->AddFile('src\bin\psql\psqlscan.l');
+	$psql->AddDefine('FRONTEND');
 	$psql->AddLibrary('ws2_32.lib');
 
 	my $pgdump = AddSimpleFrontend('pg_dump', 1);
@@ -587,6 +588,8 @@ sub mkvcbuild
 	$pgdump->AddFile('src\bin\pg_dump\pg_dump_sort.c');
 	$pgdump->AddFile('src\bin\pg_dump\keywords.c');
 	$pgdump->AddFile('src\backend\parser\kwlookup.c');
+	$pgdump->AddFile('src\backend\utils\mb\wchar.c');
+	$pgdump->AddDefine('FRONTEND');
 	$pgdump->AddLibrary('ws2_32.lib');
 
 	my $pgdumpall = AddSimpleFrontend('pg_dump', 1);
@@ -604,6 +607,8 @@ sub mkvcbuild
 	$pgdumpall->AddFile('src\bin\pg_dump\dumputils.c');
 	$pgdumpall->AddFile('src\bin\pg_dump\keywords.c');
 	$pgdumpall->AddFile('src\backend\parser\kwlookup.c');
+	$pgdumpall->AddFile('src\backend\utils\mb\wchar.c');
+	$pgdumpall->AddDefine('FRONTEND');
 	$pgdumpall->AddLibrary('ws2_32.lib');
 
 	my $pgrestore = AddSimpleFrontend('pg_dump', 1);
@@ -612,6 +617,8 @@ sub mkvcbuild
 	$pgrestore->AddFile('src\bin\pg_dump\pg_restore.c');
 	$pgrestore->AddFile('src\bin\pg_dump\keywords.c');
 	$pgrestore->AddFile('src\backend\parser\kwlookup.c');
+	$pgrestore->AddFile('src\backend\utils\mb\wchar.c');
+	$pgrestore->AddDefine('FRONTEND');
 	$pgrestore->AddLibrary('ws2_32.lib');
 
 	if (!$buildclient)
@@ -743,6 +750,10 @@ sub mkvcbuild
 			{
 				$proj->AddFile('src\backend\parser\kwlookup.c');
 			}
+			elsif ($f eq 'wchar.c')
+			{
+				$proj->AddFile('src\backend\utils\mb\wchar.c');
+			}
 			elsif ($f eq 'dumputils.c')
 			{
 				$proj->AddFile('src\bin\pg_dump\dumputils.c');
@@ -762,6 +773,7 @@ sub mkvcbuild
 		$proj->AddReference($libpq, $libpgcommon, $libpgport);
 		$proj->AddResourceFile('src\bin\scripts', 'PostgreSQL Utility', 'win32');
 		$proj->AddLibrary('ws2_32.lib');
+		$proj->AddDefine('FRONTEND'); # GPDB: to compile wchar.c
 	}
 
 	if (!$buildclient)
