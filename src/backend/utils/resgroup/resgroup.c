@@ -409,8 +409,8 @@ static bool groupIsNotDropped(const ResGroupData *group);
 static bool groupWaitQueueFind(ResGroupData *group, const PGPROC *proc);
 #endif /* USE_ASSERT_CHECKING */
 
-static bool is_pure_catalog_plan(PlannedStmt *stmt);
-static bool is_pure_catalog_query(List *raw_parsetree_list);
+static bool can_bypass_pure_catalog_plan(PlannedStmt *stmt);
+static bool can_bypass_pure_catalog_query(List *raw_parsetree_list);
 static bool is_set_statement(List *raw_parsetree_list);
 static bool hasResGroup(void);
 
@@ -2735,6 +2735,9 @@ AssignResGroupOnMaster(List *raw_parsetree_list)
 
 		/* Set spill guc */
 		groupSetMemorySpillRatio(&slot->caps);
+
+		ereportif(gp_resource_group_log_statement >= RES_GROUP_LOG_ASSIGN, LOG,
+			(errmsg("statement assigned to resource group: %s", GetResGroupNameForId(self->groupId))));
 	}
 	PG_CATCH();
 	{
@@ -2742,6 +2745,7 @@ AssignResGroupOnMaster(List *raw_parsetree_list)
 		PG_RE_THROW();
 	}
 	PG_END_TRY();
+
 }
 
 /*
@@ -3811,7 +3815,7 @@ static bool
 shouldBypassQuery(List *raw_parsetree_list)
 {
 	if (gp_resource_group_bypass ||
-		(gp_resource_group_bypass_catalog_query && is_pure_catalog_query(raw_parsetree_list)) ||
+		(can_bypass_pure_catalog_query(raw_parsetree_list)) ||
 		is_set_statement(raw_parsetree_list))
 		return true;
 
@@ -3828,8 +3832,16 @@ shouldBypassQuery(List *raw_parsetree_list)
 static bool
 shouldSkipQuery(List *raw_parsetree_list)
 {
-	return (!gp_resource_group_assign_on_set_command &&
-	is_set_statement(raw_parsetree_list));
+	if (!gp_resource_group_assign_on_set_command &&
+		is_set_statement(raw_parsetree_list))
+	{
+		ereportif(gp_resource_group_log_statement == RES_GROUP_LOG_BYPASS, LOG,
+			(errmsg("statement will skip resource group assignment: %s", GetResGroupNameForId(self->groupId)),
+			errdetail("statement is SET/SHOW and gp_resource_group_assign_on_set_command is disabled.")));
+		return true;
+	}
+
+	return false;
 }
 
 /*
@@ -5220,7 +5232,7 @@ check_and_unassign_from_resgroup(PlannedStmt* stmt)
 	/*
 	 * If none of the bypass(unassign) rule satisfy, return directly
 	 */
-	if (!(gp_resource_group_bypass_catalog_query && is_pure_catalog_plan(stmt)))
+	if (!can_bypass_pure_catalog_plan(stmt))
 		return;
 
 	/* Unassign from resgroup and bypass */
@@ -5256,17 +5268,24 @@ check_and_unassign_from_resgroup(PlannedStmt* stmt)
 
 /*
  * Given a planned statement, check if pure catalog query or a very simple query.
- * Return true only when
+ * Return true only when gp_resource_group_bypass_catalog_query = on and
  *   - there must be no motion nodes
  *   - there is no FuncExpr in target list
  *   - range table cannot contain FUNCTION or TABLEFUNC
  *   - range table must be catalog if it is RTE_RELATION
  */
 static bool
-is_pure_catalog_plan(PlannedStmt *stmt)
+can_bypass_pure_catalog_plan(PlannedStmt *stmt)
 {
 	ListCell *rtable;
 	List     *func_tag;
+
+	if (!gp_resource_group_bypass_catalog_query)
+		return false;
+
+	/* For catalog SQL, we only consider SELECT stmt. */
+	if (stmt->commandType != CMD_SELECT)
+		return false;
 
 	if (stmt->nMotionNodes != 0)
 		return false;
@@ -5304,33 +5323,42 @@ is_pure_catalog_plan(PlannedStmt *stmt)
 			return false;
 	}
 
+	ereportif(gp_resource_group_log_statement == RES_GROUP_LOG_ALL, LOG,
+		(errmsg("statement will bypass resource group: %s", GetResGroupNameForId(self->groupId)),
+		 errdetail("statement solely contains catalog relations and catalog query bypass is active")));
+
 	return true;
 }
 
 /*
- * Scan the raw parse tree and check if the query is a schema qualified catalog query.
+ * If gp_resource_group_bypass_catalog_query=on, scan the raw parse tree
+ * and check if the query is a schema qualified catalog query.
  */
 static bool
-is_pure_catalog_query(List *raw_parsetree_list)
+can_bypass_pure_catalog_query(List *raw_parsetree_list)
 {
 
 	ListCell   *lc;
 	Node *parsetree;
-	bool catalog_bypass = false;
+	bool bypass = false;
+
+	if (!gp_resource_group_bypass_catalog_query)
+		return false;
 
 	foreach(lc, raw_parsetree_list)
 	{
 		parsetree = ((Node *) lfirst(lc));
 
 		if (IsA(parsetree, SelectStmt))
-		{
-			raw_expression_tree_walker((Node *)parsetree, checkBypassWalker, &catalog_bypass);
-			if (catalog_bypass)
-				return true;
-		}
+			raw_expression_tree_walker((Node *)parsetree, checkBypassWalker, &bypass);
 	}
 
-	return false;
+	if (bypass)
+		ereportif(gp_resource_group_log_statement == RES_GROUP_LOG_ALL, LOG,
+			(errmsg("statement will bypass resource group: %s", GetResGroupNameForId(self->groupId)),
+			 errdetail("statement solely contains pg_catalog qualified relations and catalog query bypass is active")));
+
+	return bypass;
 }
 
 static bool

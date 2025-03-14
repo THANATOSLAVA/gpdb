@@ -648,6 +648,10 @@ You can provide an optional message in a second argument to `pg_cancel_backend()
 
 > **Note** Do not use an operating system `KILL` command to cancel any Greenplum Database process.
 
+### <a id="logrg"></a>Resource Group Logging
+
+The [gp_resource_group_log_statement](../ref_guide/config_params/guc-list.html#gp_resource_group_log_statement) server configuration parameter, when enabled, logs when a statement is assigned to or bypasses a resource group. When set to `all` details on why a statement bypassed a resource group will also be logged.
+
 ## <a id="moverg"></a>Moving a Query to a Different Resource Group 
 
 A user with Greenplum Database superuser privileges can run the `gp_toolkit.pg_resgroup_move_query()` function to move a running query from one resource group to another, without stopping the query. Use this function to expedite a long-running query by moving it to a resource group with a higher resource allotment or availability.

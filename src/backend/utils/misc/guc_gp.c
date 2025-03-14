@@ -243,6 +243,7 @@ int			gp_perfmon_segment_interval;
 /* Perfmon debug GUC */
 bool		gp_perfmon_print_packet_info;
 bool		gp_resource_group_bypass_catalog_query;
+int			gp_resource_group_log_statement;
 
 bool		vmem_process_interrupt = false;
 bool		execute_pruned_plan = false;
@@ -641,6 +642,14 @@ static const struct config_enum_entry gp_hot_standby_snapshot_mode_options[] = {
 		{"inconsistent", HS_SNAPSHOT_INCONSISTENT},
 		{"restorepoint", HS_SNAPSHOT_RESTOREPOINT},
 		{NULL, 0}
+};
+
+static const struct config_enum_entry gp_resource_group_log_statement_options[] = {
+	{"none", RES_GROUP_LOG_NONE},
+	{"assign", RES_GROUP_LOG_ASSIGN},
+	{"bypass", RES_GROUP_LOG_BYPASS},
+	{"all", RES_GROUP_LOG_ALL},
+	{NULL, 0}
 };
 
 IndexCheckType gp_indexcheck_insert = INDEX_CHECK_NONE;
@@ -5557,6 +5566,18 @@ struct config_enum ConfigureNamesEnum_gp[] =
 		},
 		&gp_hot_standby_snapshot_mode,
 		HS_SNAPSHOT_RESTOREPOINT, gp_hot_standby_snapshot_mode_options,
+		NULL, NULL, NULL
+	},
+
+	{
+		{"gp_resource_group_log_statement", PGC_USERSET, RESOURCES,
+			gettext_noop("Log when a statement is assigned to or bypasses a resource group."),
+			gettext_noop("Valid values are 'none' for no logging (default), 'bypass' for query "
+				"bypass and early unassign events, 'assign' for assignment events in addition "
+				"to 'bypass' events, and 'all' for all events.")
+		},
+		&gp_resource_group_log_statement,
+		RES_GROUP_LOG_NONE, gp_resource_group_log_statement_options,
 		NULL, NULL, NULL
 	},
 

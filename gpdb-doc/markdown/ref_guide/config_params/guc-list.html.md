@@ -1450,6 +1450,19 @@ Cancel a transaction queued in a resource group that waits longer than the speci
 |-----------|-------|-------------------|
 |0 - `INT_MAX` millisecs|0 millisecs|master, session, reload|
 
+## <a id="gp_resource_group_log_statement"></a>gp\_resource\_group\_log\_statement
+
+Log when a statement is assigned to or bypasses a resource group.
+
+ - `none` - no logging. This is the default.
+ - `bypass` - log bypass and early unassign events.
+ - `assign` - log assignment events in addition to `bypass` events.
+ - `all` - log all events.
+
+|Value Range|Default|Set Classifications|
+|-----------|-------|-------------------|
+|none, bypass, assign, all|none|coordinator, session, reload
+
 ## <a id="gp_resource_manager"></a>gp\_resource\_manager 
 
 Identifies the resource management scheme currently enabled in the Greenplum Database cluster. The default scheme is to use resource queues. For information about Greenplum Database resource management, see [Managing Resources](../../admin_guide/wlmgmt.html).
