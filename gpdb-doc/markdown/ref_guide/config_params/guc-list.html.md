@@ -2453,6 +2453,18 @@ You can set this parameter for a database system, an individual database, or a s
 |-----------|-------|-------------------|
 |Boolean|off|coordinator, session, reload|
 
+## <a id="optimizer_enable_subplans_with_cte_nomotion"></a>optimizer\_enable\_subplans\_with\_cte\_nomotion
+
+When GPORCA is enabled \(the default\), this parameter determines whether or not GPORCA generates a query plan for queries with CTE's involving table value functions or constant table.
+
+The default value is set to `off`. When this is the case, GPORCA attempts to create a plan but will fall back if it selects an alternative that includes CTE consumers under SubPlans without any motion node, as such plans may cause a query hang or error. If set to `on`, GPORCA will skip this check and generate such plans anyway.
+
+You can set this parameter for a database system, an individual database, or a session or query.
+
+|Value Range|Default|Set Classifications|
+|-----------|-------|-------------------|
+|Boolean|off|coordinator, session, reload|
+
 ## <a id="optimizer_enable_replicated_table"></a>optimizer\_enable\_replicated\_table 
 
 When GPORCA is enabled \(the default\), this parameter controls GPORCA's behavior when it encounters DML operations on a replicated table.
