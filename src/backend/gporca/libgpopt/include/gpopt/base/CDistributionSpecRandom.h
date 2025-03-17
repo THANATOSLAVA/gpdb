@@ -129,7 +129,7 @@ public:
 	PdsConvert(CDistributionSpec *pds)
 	{
 		GPOS_ASSERT(NULL != pds);
-		GPOS_ASSERT(EdtRandom == pds->Edt());
+		GPOS_ASSERT(EdtRandom == pds->Edt() || EdtStrictRandom == pds->Edt());
 
 		return dynamic_cast<CDistributionSpecRandom *>(pds);
 	}

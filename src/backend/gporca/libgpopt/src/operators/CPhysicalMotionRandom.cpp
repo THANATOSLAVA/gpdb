@@ -13,6 +13,7 @@
 
 #include "gpos/base.h"
 
+#include "gpopt/base/CDistributionSpecRandom.h"
 #include "gpopt/operators/CExpressionHandle.h"
 
 using namespace gpopt;
@@ -176,7 +177,28 @@ CPhysicalMotionRandom::PosDerive(CMemoryPool *mp,
 IOstream &
 CPhysicalMotionRandom::OsPrint(IOstream &os) const
 {
-	os << SzId();
+	os << SzId() << ": [ ";
+
+	if (CDistributionSpec::EdtRandom == Pds()->Edt())
+	{
+		os << "hash filter";
+	}
+	else
+	{
+		GPOS_ASSERT(CDistributionSpec::EdtStrictRandom == Pds()->Edt());
+		os << "redistribution";
+	}
+
+	if (IsDuplicateSensitive())
+	{
+		os << ", duplicate sensitive";
+	}
+
+	if (CDistributionSpecRandom::PdsConvert(Pds())->FSatisfiedBySingleton())
+	{
+		os << ", satisfied by singleton";
+	}
+	os << " ]";
 
 	return os;
 }
