@@ -37,6 +37,8 @@ The `btdrelid` is the object ID of the table. The `btdrelpages` column reports t
 
 > **Note:** For reporting bloat in append-optimized tables, please use the `gp_bloat_diag_appendoptimized` and `gp_bloat_estimates_appendoptimized` views instead, that are available with the `gp_check_functions` extension.
 
+> **Caution** A table with a small `fillfactor` table option (e.g. 10) reserves more space than usual, so they are more likely to be reported as bloated than other tables. The `gp_toolkit.gp_bloat_estimates` view displays the table options which can be referenced.
+
 ## <a id="remove_bloat"></a>Removing Bloat from Database Tables 
 
 Running `VACUUM` marks these "dead" rows as free space that is available for reuse by subsequent inserts, and removes their corresponding index entries. Although `VACUUM` makes the reclaimed space available for future tuple insertions, it does not return the space to the operating system. To return the freed space to the operating system, `VACUUM FULL` must be run, which is significantly more expensive than regular `VACUUM`. `VACUUM FULL` actively compacts tables by writing a complete new version of the table file with no dead rows. This minimizes the size of the table, but can take a long time. It also requires extra disk space for the new copy of the table, until the operation completes. While regular `VACUUM` can run in parallel with DML operations, `VACUUM FULL` requires an `ACCESS EXCLUSIVE` lock, which precludes any other concurrent operation on the subject table.

@@ -211,7 +211,8 @@ The input argument is the name or the oid of an append-optimized table.
 |varblockcount|The total number of varblocks in the file segment.|
 |eof\_uncompressed|The end of file if the file segment were uncompressed.|
 |modcount|The number of data modification operations.|
-|state|The state of the file segment. Indicates if the segment is active or ready to be dropped after compaction.|
+|formatversion|Internally used version number of the file format.|
+|state|The state of the file segment. Indicates if the segment is active (1) or ready to be dropped after compaction (2).|
 
 ### <a id="topic10"></a>\_\_gp\_aoseg\_history\(regclass\) 
 
@@ -255,7 +256,7 @@ The input argument is the name or the oid of a column-oriented append-optimized 
 |eof|The effective end of file for the segment.|
 |eof\_uncompressed|The end of file for the segment if the data were uncompressed.|
 |modcount|A count of data modification operations for the segment.|
-|state|The status of the segment.|
+|state|The state of the file segment. Indicates if the segment is active (1) or ready to be dropped after compaction (2).|
 
 ### <a id="topic12"></a>\_\_gp\_aocsseg\_history\(regclass\) 
 

@@ -121,3 +121,76 @@ Move orphaned files to the `/home/gpadmin/orphaned` directory:
 SELECT * FROM gp_move_orphaned_files('/home/gpadmin/orphaned');
 ```
 
+## <a id="aoseg"></a>Checking Append-Optimized Tables
+
+Every append-optimized table has a separate metadata table which includes information such as the number of records in each of the table's file segments. The `gp_toolkit` schema includes a set of diagnostic functions for checking such metadata tables. Refer to [gp_toolkit](../../ref_guide/gp_toolkit.html) for more information.
+
+The `gp_check_functions` module also provides several diagnostic functions for checking append-optimized metadata tables.
+
+### <a id="aosegall"></a>\_\_gp\_aoseg\_all\(\)
+
+This function returns metadata information contained in the append-optimized table's on-disk segment file of all append-optimized table in the current database.
+
+Compared to [gp_toolkit.\_\_gp_aoseg(regclass)](../../ref_guide/gp_toolkit.html), this function is more efficient in retrieving information for all/many append-optimized tables in one single query.
+
+|Column|Description|
+|------|-----------|
+|aorel|The append-optimized table OID.|
+|segment\_id|The database segment ID.|
+|segno|The file segment number.|
+|eof|The effective end of file for this file segment.|
+|tupcount|The total number of tuples in the segment, including invisible tuples.|
+|varblockcount|The total number of varblocks in the file segment.|
+|eof\_uncompressed|The effective end of file for this file segment.|
+|modcount|The number of data modification operations.|
+|formatversion|Internally used version number of the file format.|
+|state|The state of the file segment. Indicates if the segment is active (1) or ready to be dropped after compaction (2).|
+
+### <a id="aocssegall"></a>\_\_gp\_aocsseg\_all\(\)
+
+This function returns metadata information contained in a column-oriented append-optimized table's on-disk segment file, excluding non-visible rows, of all column-oriented append-optimized tables in the current database. Each row describes a segment for a column in the table.
+
+Compared to [gp_toolkit.\_\_gp_aocsseg(regclass)](../../ref_guide/gp_toolkit.html), this function is more efficient in retrieving information for all/many append-optimized tables in one single query.
+
+|Column|Description|
+|------|-----------|
+|aocsrel|The column-oriented append-optimized table OID.|
+|segment\_id|The database segment ID.|
+|segno|The file segment number.|
+|column\_num|The column number.|
+|physical\_segno|The number of the segment in the segment file.|
+|tupcount|The number of rows in the segment, excluding hidden tuples.|
+|eof|The effective end of file for the segment.|
+|eof\_uncompressed|The end of file for the segment if the data were uncompressed.|
+|modcount|A count of data modification operations for the segment.|
+|formatversion|Internally used version number of the file format.|
+|state|The state of the file segment. Indicates if the segment is active (1) or ready to be dropped after compaction (2).|
+
+### <a id="aosegallsummary"></a>\_\_gp\_aoseg\_all\_summary\(\)
+
+This function returns aggregated metadata information contained in all the on-disk segment files of every append-optimized table \(row-oriented and column-oriented included\) in the current database.
+
+|Column|Description|
+|------|-----------|
+|rel|The append-optimized table OID.|
+|segment\_id|The database segment ID.|
+|column\_num|The column number \(only meaningful for column-oriented tables\).|
+|tupcount|The total number of tuples in the segment, including invisible tuples.|
+|varblockcount|The total number of varblocks in the file segment.|
+|eof|The effective end of file for this file segment.|
+|eof\_uncompressed|The effective end of file for this file segment.|
+|modcount|The number of data modification operations.|
+|formatversion|Internally used version number of the file format.|
+
+## <a id="bloatdiag"></a>Checking for Tables that Need Routine VACUUM
+### <a id="bloatdiagao"></a>gp\_bloat\_diag/gp\_bloat\_diag\_appendoptimized
+
+This view shows append-optimized tables that have bloat \(the actual number of pages on disk exceeds the expected number of pages given the table statistics\).
+
+The columns displayed by this view are identical to [gp_toolkit.\_\_gp_bloat_diag(regclass)](../../ref_guide/gp_toolkit.html) which shows table bloat information for heap-storage tables. Please refer to the documentation page of [gp_toolkit.\_\_gp_bloat_diag(regclass)](../../ref_guide/gp_toolkit.html) for usage and notes. 
+
+### <a id="bloatestimateao"></a>gp\_bloat\_diag/gp\_bloat\_estimates\_appendoptimized
+
+This view shows unopinionated information about table bloat in all append-optimized tables.
+
+The columns displayed by this view are identical to [gp_toolkit.\_\_gp_bloat_estimates(regclass)](../../ref_guide/gp_toolkit.html) which shows unopinionated table bloat information for heap-storage tables. Please refer to the documentation page of [gp_toolkit.\_\_gp_bloat_diag(regclass)](../../ref_guide/gp_toolkit.html) for usage and notes. 
