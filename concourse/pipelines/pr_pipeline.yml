@@ -253,7 +253,7 @@ jobs:
     - in_parallel:
       - task: icw_planner_rocky8
         tags: [extra-large]
-        file: gpdb_pr/concourse/tasks/ic_gpdb.yml
+        file: gpdb_pr/concourse/tasks/ic_gpdb_binary_swap.yml
         image: gpdb6-rocky8-test
         input_mapping:
           gpdb_src: gpdb_pr
