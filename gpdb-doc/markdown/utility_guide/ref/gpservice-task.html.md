@@ -216,7 +216,9 @@ any newly added tasks are scheduled immediately.
 
 To pause a task explicitly, you can use the `--pause flag` for a specific task or the `--pause-all` flag to pause all tasks.
 
-### **Examples**
+   > **Note** Tasks in a scheduled state will be automatically rescheduled if the hub service restarts.
+
+### Examples
 1. To add a new task, add the task entry in the task configuration and run below command.
 
     ```bash
@@ -229,8 +231,6 @@ To pause a task explicitly, you can use the `--pause flag` for a specific task o
         gpservice task schedule --config-file $GPHOME/docs/cli_help/gpconfigs/gpservice_task_configuration_template.yaml 
         ```
 
-   > **Limitation** If the hub service goes down or stops, all tasks are automatically paused. If the hub service is restarted, you must resume all tasks manually.  
-   
    > **Task Environment** `gpservice task schedule` command saves current environment from the shell and uses when tasks are run.
 
 2. To pause all the tasks added as part of initial configuration.
