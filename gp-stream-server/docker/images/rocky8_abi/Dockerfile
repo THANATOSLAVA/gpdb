@@ -1,4 +1,4 @@
-FROM gcr.io/data-gpdb-public-images/gpdb7-rocky8-build:latest
+FROM tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb7-rocky8-build:latest
 
 # necessary packages for running gpdb
 RUN dnf --enablerepo=powertools -y install \
@@ -29,6 +29,8 @@ RUN dnf --enablerepo=powertools -y install \
         libsepol-devel \
         libyaml \
         zip \
+        sudo \
+        unzip \
         socat \
         openldap \
         openldap-clients \
@@ -36,6 +38,12 @@ RUN dnf --enablerepo=powertools -y install \
         dnf clean all
 
 RUN chmod u+s /bin/ping
+
+RUN curl -k "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip && \
+    unzip -q /tmp/awscliv2.zip -d /tmp && \
+    rm /tmp/awscliv2.zip && \
+    /tmp/aws/install --update && \
+    rm -rf "/tmp/aws/"
 
 # Install cmake
 ADD https://github.com/Kitware/CMake/releases/download/v3.17.2/cmake-3.17.2-Linux-x86_64.sh /

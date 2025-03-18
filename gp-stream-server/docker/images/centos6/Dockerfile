@@ -1,5 +1,5 @@
 # Use gpdb6-centos6-test for both gpdb6.
-FROM gcr.io/data-gpdb-public-images/gpdb6-centos6-test:latest
+FROM tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-centos6-test:latest
 
 # Install necessary packags and export a so file list
 # The sys_so_list is useful for checking non-existing so in user's env is not accidentally
@@ -9,10 +9,12 @@ FROM gcr.io/data-gpdb-public-images/gpdb6-centos6-test:latest
 # the avro_datagen was linked with gcc6 libstdc++.so, but the system lib64 is at the first of
 # LD_LIBRARY_PATH.
 # libevent and libevent2 are both installed to support different pgbouncer versions.
+RUN rm -rf /etc/yum.repos.d/*
+COPY images/centos6/*.repo /etc/yum.repos.d/
 RUN yum -y update && yum -y install cyrus-sasl-gssapi xz-devel socat openldap openldap-clients openldap-servers gmp-devel gettext && \
         yum -y remove gcc git && \
         find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
-        yum -y install sudo patch rpm-build && \
+        yum -y install sudo patch rpm-build unzip && \
         yum clean all && \
         rm -rf /var/cache/yum
 
@@ -25,6 +27,10 @@ RUN useradd -rm -d /home/gpadmin -s /bin/bash -g root -G wheel -p "" -u 1000 gpa
 # Install cmake
 COPY --from=gpss-build /opt/cmake-3.17.2 /opt/cmake-3.17.2
 ENV PATH="/opt/cmake-3.17.2/bin:${PATH}"
+
+# Copy MUSL Library .so files
+COPY --from=gpss-build /lib/libc.musl-x86_64.so.1 /lib/libc.musl-x86_64.so.1
+COPY --from=gpss-build /lib/ld-musl-x86_64.so.1 /lib/ld-musl-x86_64.so.1
 
 # update OpenSSH for centos6
 COPY --from=gpss-build /opt/git-2.36.0 /home/gpadmin/git
@@ -103,7 +109,15 @@ RUN /install_maven_cnetos6.sh && rm /install_maven_cnetos6.sh
 COPY tmp/update_ld_version.sh /
 RUN /update_ld_version.sh && rm /update_ld_version.sh
 
-# Environment Variables
+RUN yum install -y  nss curl && \
+    yum install -y --enablerepo=ius python36u python36u-libs python36u-pip && \
+    ln -s /usr/bin/python3.6 /usr/bin/python3 && \
+    ln -s /usr/bin/pip3.6 /usr/bin/pip3 && \
+    pip3 install --trusted-host pypi.org --trusted-host pypi.python.org --trusted-host files.pythonhosted.org awscli && \
+    echo "# PATH for AWS CLI" >> ~/.bashrc && \
+    echo "export PATH=~/.local/bin:$PATH" >> ~/.bashrc && \
+    source ~/.bashrc
+
 ENV \
         GPDB_PREFIX=/usr/local/greenplum-db-devel \
         PGPORT=15432 \

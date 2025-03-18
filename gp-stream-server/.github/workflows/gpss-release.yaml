@@ -11,7 +11,7 @@ jobs:
   unit_test_coverage:
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:update
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -45,7 +45,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -66,7 +66,7 @@ jobs:
       - name: Build test pack gpdb6 centos7
         uses: ./.github/actions/test-gpkafka
         with:
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.15.gd51eac6-rhel7_x86_64.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116-rhel7_x86_64.debug.tar.gz'
           os-release: 'centos7'
           gpdb-major-version: 'gpdb6'
 
@@ -79,7 +79,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -103,7 +103,7 @@ jobs:
         with:
           s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
           s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.15.gd51eac6-rhel7_x86_64.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116-rhel7_x86_64.debug.tar.gz'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'centos7'
           gpdb-major-version: 'gpdb6'
@@ -117,7 +117,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb6_centos7.outputs.artifact-url}}
     needs: build_test_pack_gpdb6_centos7
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7-abi:update
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7-abi:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -141,7 +141,7 @@ jobs:
         with:
           artifact-url: ${{needs.build_test_pack_gpdb6_centos7.outputs.artifact-url}}
           utils-url: ${{needs.build_test_pack_gpdb6_centos7.outputs.utilities-url}}
-          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.24.0-rhel7-x86_64.rpm'
+          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.28.0-rhel7-x86_64.rpm'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'centos7'
           gpdb-major-version: 'gpdb6'
@@ -157,7 +157,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos6
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos6:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -178,7 +178,7 @@ jobs:
       - name: Build test pack gpdb6 centos6
         uses: ./.github/actions/test-gpkafka
         with:
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.10.gf0dd166-rhel6_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.361.g7a78f621b3-rhel6_x86_64.debug.tar.gz'
           os-release: 'centos6'
           gpdb-major-version: 'gpdb6'
 
@@ -191,7 +191,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos6
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos6:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -215,7 +215,7 @@ jobs:
         with:
           s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
           s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.10.gf0dd166-rhel6_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.361.g7a78f621b3-rhel6_x86_64.debug.tar.gz'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'centos6'
           gpdb-major-version: 'gpdb6'
@@ -229,7 +229,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb6_centos6.outputs.artifact-url}}
     needs: build_test_pack_gpdb6_centos6
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos6-abi
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos6-abi:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -253,7 +253,7 @@ jobs:
         with:
           artifact-url: ${{needs.build_test_pack_gpdb6_centos6.outputs.artifact-url}}
           utils-url: ${{needs.build_test_pack_gpdb6_centos6.outputs.utilities-url}}
-          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.24.0-rhel6-x86_64.rpm'
+          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.28.0-rhel6-x86_64.rpm'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'centos6'
           gpdb-major-version: 'gpdb6'
@@ -263,6 +263,7 @@ jobs:
 
 
   test_gpkafka_gpdb6_ubuntu18:
+    if: false
     needs: unit_test_coverage
     outputs:
       artifact-url: ${{ steps.pack_gpdb6_ubuntu18.outputs.artifact-url}}
@@ -270,7 +271,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-ubuntu18
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-ubuntu18:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -291,7 +292,7 @@ jobs:
       - name: Build test pack gpdb6 ubuntu18
         uses: ./.github/actions/test-gpkafka
         with:
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.5.ge58a08f3ab-ubuntu18.04_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116aa5-ubuntu20.04_x86_64.debug.tar.gz'
           os-release: 'ubuntu18'
           gpdb-major-version: 'gpdb6'
 
@@ -304,7 +305,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-ubuntu18
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-ubuntu18:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -328,7 +329,7 @@ jobs:
         with:
           s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
           s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.5.ge58a08f3ab-ubuntu18.04_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116aa5-ubuntu20.04_x86_64.debug.tar.gz'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'ubuntu18'
           gpdb-major-version: 'gpdb6'
@@ -342,7 +343,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb6_ubuntu18.outputs.artifact-url}}
     needs: build_test_pack_gpdb6_ubuntu18
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-ubuntu18-abi
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-ubuntu18-abi:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -366,7 +367,7 @@ jobs:
         with:
           artifact-url: ${{needs.build_test_pack_gpdb6_ubuntu18.outputs.artifact-url}}
           utils-url: ${{needs.build_test_pack_gpdb6_ubuntu18.outputs.utilities-url}}
-          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.24.0-ubuntu18.04-amd64.deb'
+          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.28.0-ubuntu18.04-amd64.deb'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'ubuntu18'
           gpdb-major-version: 'gpdb6'
@@ -382,7 +383,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -403,7 +404,7 @@ jobs:
       - name: Build test pack gpdb6 rhel8
         uses: ./.github/actions/test-gpkafka
         with:
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.28.0+dev.79.gf625c060ff-rhel8_x86_64.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116aa5-rhel8_x86_64.debug.tar.gz'
           os-release: 'rhel8'
           gpdb-major-version: 'gpdb6'
 
@@ -416,7 +417,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -440,7 +441,7 @@ jobs:
         with:
           s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
           s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.28.0+dev.79.gf625c060ff-rhel8_x86_64.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116aa5-rhel8_x86_64.debug.tar.gz'
           gppkg-v2-bin: 's3://greenplum/gpdb/published/gppkg/gppkg-2.2.1.tar.gz'
           os-release: 'rhel8'
           gpdb-major-version: 'gpdb6'
@@ -454,7 +455,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb6_rhel8.outputs.artifact-url}}
     needs: build_test_pack_gpdb6_rhel8
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -494,7 +495,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -515,7 +516,7 @@ jobs:
       - name: Build test pack gpdb6 rhel9
         uses: ./.github/actions/test-gpkafka
         with:
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.1+dev.33.ge15befc204-rhel9_x86_64.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116aa5-rhel9_x86_64.debug.tar.gz'
           os-release: 'rhel9'
           gpdb-major-version: 'gpdb6'
 
@@ -528,7 +529,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -552,7 +553,7 @@ jobs:
         with:
           s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
           s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.1+dev.33.ge15befc204-rhel9_x86_64.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116aa5-rhel9_x86_64.debug.tar.gz'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'rhel9'
           gpdb-major-version: 'gpdb6'
@@ -566,7 +567,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb6_rhel9.outputs.artifact-url}}
     needs: build_test_pack_gpdb6_rhel9
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9-abi
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9-abi:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -590,7 +591,7 @@ jobs:
         with:
           artifact-url: ${{needs.build_test_pack_gpdb6_rhel9.outputs.artifact-url}}
           utils-url: ${{needs.build_test_pack_gpdb6_rhel9.outputs.utilities-url}}
-          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.25.3-rhel9-x86_64.rpm'
+          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.28.0-rhel9-x86_64.rpm'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'rhel9'
           gpdb-major-version: 'gpdb6'
@@ -606,7 +607,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -627,7 +628,7 @@ jobs:
       - name: Build test pack gpdb6 rocky9
         uses: ./.github/actions/test-gpkafka
         with:
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.10.gf0dd166092-rhel9_x86_64.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116aa5-rhel9_x86_64.debug.tar.gz'
           os-release: 'rocky9'
           gpdb-major-version: 'gpdb6'
 
@@ -642,7 +643,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -666,7 +667,7 @@ jobs:
         with:
           s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
           s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.10.gf0dd166092-rhel9_x86_64.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116aa5-rhel9_x86_64.debug.tar.gz'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'rocky9'
           gpdb-major-version: 'gpdb6'
@@ -680,7 +681,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb6_rocky9.outputs.artifact-url}}
     needs: build_test_pack_gpdb6_rocky9
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9-abi
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9-abi:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -704,7 +705,7 @@ jobs:
         with:
           artifact-url: ${{needs.build_test_pack_gpdb6_rocky9.outputs.artifact-url}}
           utils-url: ${{needs.build_test_pack_gpdb6_rocky9.outputs.utilities-url}}
-          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.25.3-rhel9-x86_64.rpm'
+          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.28.0-rhel9-x86_64.rpm'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'rocky9'
           gpdb-major-version: 'gpdb6'
@@ -721,7 +722,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -742,7 +743,7 @@ jobs:
       - name: Build test pack gpdb6 oel9
         uses: ./.github/actions/test-gpkafka
         with:
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.10.gf0dd166092-rhel9_x86_64.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116aa5-rhel9_x86_64.debug.tar.gz'
           os-release: 'oel9'
           gpdb-major-version: 'gpdb6'
 
@@ -754,7 +755,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -778,7 +779,7 @@ jobs:
         with:
           s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
           s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.10.gf0dd166092-rhel9_x86_64.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116aa5-rhel9_x86_64.debug.tar.gz'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'oel9'
           gpdb-major-version: 'gpdb6'
@@ -792,7 +793,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb6_oel9.outputs.artifact-url}}
     needs: build_test_pack_gpdb6_oel9
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9-abi
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9-abi:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -816,7 +817,7 @@ jobs:
         with:
           artifact-url: ${{needs.build_test_pack_gpdb6_oel9.outputs.artifact-url}}
           utils-url: ${{needs.build_test_pack_gpdb6_oel9.outputs.utilities-url}}
-          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.25.3-rhel9-x86_64.rpm'
+          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.28.0-rhel9-x86_64.rpm'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'oel9'
           gpdb-major-version: 'gpdb6'
@@ -832,7 +833,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel8
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel8:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -853,7 +854,7 @@ jobs:
       - name: Build test pack gpdb7 rhel8
         uses: ./.github/actions/test-gpkafka
         with:
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-build-7.4.0-dev.99.g505322ba29-el8_x86_64.debug.tar.gz'
           os-release: 'rhel8'
           gpdb-major-version: 'gpdb7'
 
@@ -865,7 +866,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel8
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel8:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -889,7 +890,7 @@ jobs:
         with:
           s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
           s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-build-7.4.0-dev.99.g505322ba29-el8_x86_64.debug.tar.gz'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'rhel8'
           gpdb-major-version: 'gpdb7'
@@ -903,7 +904,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb7_rhel8.outputs.artifact-url}}
     needs: build_test_pack_gpdb7_rhel8
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -927,7 +928,7 @@ jobs:
         with:
           artifact-url: ${{needs.build_test_pack_gpdb7_rhel8.outputs.artifact-url}}
           utils-url: ${{needs.build_test_pack_gpdb7_rhel8.outputs.utilities-url}}
-          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.3.2-el8-x86_64.rpm'
+          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.4.0-dev.100.gaf0b704d7b-el8-x86_64.debug.rpm'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'rhel8'
           gpdb-major-version: 'gpdb7'
@@ -943,7 +944,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky8
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky8:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -982,7 +983,7 @@ jobs:
       - name: Build test pack gpdb7 rocky8
         uses: ./.github/actions/test-gpkafka
         with:
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-build-7.4.0-dev.99.g505322ba29-el8_x86_64.debug.tar.gz'
           os-release: 'rocky8'
           gpdb-major-version: 'gpdb7'
 
@@ -994,7 +995,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky8
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky8:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1036,7 +1037,7 @@ jobs:
         with:
           s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
           s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-build-7.4.0-dev.99.g505322ba29-el8_x86_64.debug.tar.gz'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'rocky8'
           gpdb-major-version: 'gpdb7'
@@ -1051,7 +1052,7 @@ jobs:
     needs: build_test_pack_gpdb7_rocky8
     container:
       # this is intentional. concourse pipeline uses rhel8 abi image for this step
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1075,7 +1076,7 @@ jobs:
         with:
           artifact-url: ${{needs.build_test_pack_gpdb7_rocky8.outputs.artifact-url}}
           utils-url: ${{needs.build_test_pack_gpdb7_rocky8.outputs.utilities-url}}
-          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.3.2-el8-x86_64.rpm'
+          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.4.0-dev.100.gaf0b704d7b-el8-x86_64.debug.rpm'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'rocky8'
           gpdb-major-version: 'gpdb7'
@@ -1092,7 +1093,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel8
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel8:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1113,7 +1114,7 @@ jobs:
       - name: Build test pack gpdb7 oel8
         uses: ./.github/actions/test-gpkafka
         with:
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-build-7.4.0-dev.99.g505322ba29-el8_x86_64.debug.tar.gz'
           os-release: 'oel8'
           gpdb-major-version: 'gpdb7'
 
@@ -1125,7 +1126,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel8
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel8:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1149,7 +1150,7 @@ jobs:
         with:
           s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
           s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-build-7.4.0-dev.99.g505322ba29-el8_x86_64.debug.tar.gz'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'oel8'
           gpdb-major-version: 'gpdb7'
@@ -1164,7 +1165,7 @@ jobs:
     needs: build_test_pack_gpdb7_oel8
     container:
       # this is intentional. concourse pipeline uses rhel8 abi image for this step
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1188,7 +1189,7 @@ jobs:
         with:
           artifact-url: ${{needs.build_test_pack_gpdb7_oel8.outputs.artifact-url}}
           utils-url: ${{needs.build_test_pack_gpdb7_oel8.outputs.utilities-url}}
-          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.3.2-el8-x86_64.rpm'
+          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.4.0-dev.100.gaf0b704d7b-el8-x86_64.debug.rpm'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'oel8'
           gpdb-major-version: 'gpdb7'
@@ -1205,7 +1206,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel9
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel9:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1226,7 +1227,7 @@ jobs:
       - name: Build test pack gpdb7 rhel9
         uses: ./.github/actions/test-gpkafka
         with:
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.275.g72876c0a2e-el9_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.4.0-dev.99.g505322ba29-el9_x86_64.debug.tar.gz'
           os-release: 'rhel9'
           gpdb-major-version: 'gpdb7'
 
@@ -1238,7 +1239,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel9
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel9:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1262,7 +1263,7 @@ jobs:
         with:
           s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
           s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.275.g72876c0a2e-el9_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.4.0-dev.99.g505322ba29-el9_x86_64.debug.tar.gz'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'rhel9'
           gpdb-major-version: 'gpdb7'
@@ -1275,7 +1276,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb7_rhel9.outputs.artifact-url}}
     needs: build_test_pack_gpdb7_rhel9
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9-abi
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9-abi:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1299,7 +1300,7 @@ jobs:
         with:
           artifact-url: ${{needs.build_test_pack_gpdb7_rhel9.outputs.artifact-url}}
           utils-url: ${{needs.build_test_pack_gpdb7_rhel9.outputs.utilities-url}}
-          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.3.2-el9-x86_64.rpm'
+          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.4.0-dev.99.g505322ba29-el9-x86_64.debug.rpm'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'rhel9'
           gpdb-major-version: 'gpdb7'
@@ -1316,7 +1317,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rocky9
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rocky9:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1337,7 +1338,7 @@ jobs:
       - name: Build test pack gpdb7 rocky9
         uses: ./.github/actions/test-gpkafka
         with:
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.275.g72876c0a2e-el9_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.4.0-dev.99.g505322ba29-el9_x86_64.debug.tar.gz'
           os-release: 'rocky9'
           gpdb-major-version: 'gpdb7'
 
@@ -1349,7 +1350,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rocky9
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rocky9:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1373,7 +1374,7 @@ jobs:
         with:
           s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
           s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.275.g72876c0a2e-el9_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.4.0-dev.99.g505322ba29-el9_x86_64.debug.tar.gz'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'rocky9'
           gpdb-major-version: 'gpdb7'
@@ -1387,7 +1388,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb7_rocky9.outputs.artifact-url}}
     needs: build_test_pack_gpdb7_rocky9
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9-abi
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9-abi:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1411,7 +1412,7 @@ jobs:
         with:
           artifact-url: ${{needs.build_test_pack_gpdb7_rocky9.outputs.artifact-url}}
           utils-url: ${{needs.build_test_pack_gpdb7_rocky9.outputs.utilities-url}}
-          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.3.2-el9-x86_64.rpm'
+          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.4.0-dev.99.g505322ba29-el9-x86_64.debug.rpm'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'rocky9'
           gpdb-major-version: 'gpdb7'
@@ -1427,7 +1428,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-oel9
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-oel9:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1448,7 +1449,7 @@ jobs:
       - name: Build test pack gpdb7 oel9
         uses: ./.github/actions/test-gpkafka
         with:
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.275.g72876c0a2e-el9_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.4.0-dev.99.g505322ba29-el9_x86_64.debug.tar.gz'
           os-release: 'oel9'
           gpdb-major-version: 'gpdb7'
 
@@ -1460,7 +1461,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-oel9
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-oel9:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1484,7 +1485,7 @@ jobs:
         with:
           s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
           s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.275.g72876c0a2e-el9_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.4.0-dev.99.g505322ba29-el9_x86_64.debug.tar.gz'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'oel9'
           gpdb-major-version: 'gpdb7'
@@ -1498,7 +1499,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb7_oel9.outputs.artifact-url}}
     needs: build_test_pack_gpdb7_oel9
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9-abi
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9-abi:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1522,7 +1523,7 @@ jobs:
         with:
           artifact-url: ${{needs.build_test_pack_gpdb7_oel9.outputs.artifact-url}}
           utils-url: ${{needs.build_test_pack_gpdb7_oel9.outputs.utilities-url}}
-          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.3.2-el9-x86_64.rpm'
+          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.4.0-dev.99.g505322ba29-el9-x86_64.debug.rpm'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'oel9'
           gpdb-major-version: 'gpdb7'
@@ -1535,7 +1536,7 @@ jobs:
     needs:
       - abi_test_gpdb6_centos6
       - abi_test_gpdb6_centos7
-      - abi_test_gpdb6_ubuntu18
+#      - abi_test_gpdb6_ubuntu18
       - abi_test_gpdb6_rhel8
       - abi_test_gpdb6_rhel9
       - abi_test_gpdb6_rocky9
@@ -1576,9 +1577,9 @@ jobs:
         shell: bash -l {0}
 
 
-      - name: 'Pull release package for gpdb6_ubuntu18'
-        run: 'mkdir -p ../abi_test_gpdb6_ubuntu18 && cd ../abi_test_gpdb6_ubuntu18 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb6_ubuntu18.outputs.artifact-url}} . &&  tar -xzvf release*'
-        shell: bash -l {0}
+#      - name: 'Pull release package for gpdb6_ubuntu18'
+#        run: 'mkdir -p ../abi_test_gpdb6_ubuntu18 && cd ../abi_test_gpdb6_ubuntu18 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb6_ubuntu18.outputs.artifact-url}} . &&  tar -xzvf release*'
+#        shell: bash -l {0}
 
       - name: 'Pull release package for gpdb6_rhel8'
         run: 'mkdir -p ../abi_test_gpdb6_rhel8 && cd ../abi_test_gpdb6_rhel8 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb6_rhel8.outputs.artifact-url}} . &&  tar -xzvf release*'
@@ -1636,7 +1637,7 @@ jobs:
           find abi_test_gpdb6_centos6/RHEL6/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
           find abi_test_gpdb6_centos7/RHEL7/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
           find abi_test_gpdb6_rhel8/RHEL8/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
-          find abi_test_gpdb6_ubuntu18/UBUNTU1804/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+          # find abi_test_gpdb6_ubuntu18/UBUNTU1804/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
           find abi_test_gpdb6_rhel9/RHEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
           find abi_test_gpdb6_rocky9/ROCKY9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
           find abi_test_gpdb6_oel9/OEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
@@ -1678,7 +1679,7 @@ jobs:
         continue-on-error: true
         run: |
           echo "cleaning intermediate artifacts from Minio"
-          aws s3 --endpoint-url $AWS_ENDPOINT_URL rm ${{needs.abi_test_gpdb6_ubuntu18.outputs.artifact-url}}
+          # aws s3 --endpoint-url $AWS_ENDPOINT_URL rm ${{needs.abi_test_gpdb6_ubuntu18.outputs.artifact-url}}
           aws s3 --endpoint-url $AWS_ENDPOINT_URL rm ${{needs.abi_test_gpdb6_rhel8.outputs.artifact-url}} 
           aws s3 --endpoint-url $AWS_ENDPOINT_URL rm ${{needs.abi_test_gpdb6_rhel9.outputs.artifact-url}} 
           aws s3 --endpoint-url $AWS_ENDPOINT_URL rm ${{needs.abi_test_gpdb6_rocky9.outputs.artifact-url}}

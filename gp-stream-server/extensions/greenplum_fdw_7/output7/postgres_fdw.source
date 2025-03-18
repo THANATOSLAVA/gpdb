@@ -5030,9 +5030,10 @@ INSERT INTO rw_view VALUES (0, 5);
  Insert on public.parent_tbl
    ->  Result
          Output: 0, 5
+         Hash Filter
  Optimizer: Postgres-based planner
  Settings: constraint_exclusion = 'off', optimizer = 'off'
-(5 rows)
+(6 rows)
 
 INSERT INTO rw_view VALUES (0, 5); -- should fail
 ERROR:  new row violates check option for view "rw_view"
@@ -5044,9 +5045,10 @@ INSERT INTO rw_view VALUES (0, 15);
  Insert on public.parent_tbl
    ->  Result
          Output: 0, 15
+         Hash Filter
  Optimizer: Postgres-based planner
  Settings: constraint_exclusion = 'off', optimizer = 'off'
-(5 rows)
+(6 rows)
 
 INSERT INTO rw_view VALUES (0, 15); -- ok
 SELECT * FROM foreign_tbl;

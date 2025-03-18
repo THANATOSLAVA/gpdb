@@ -89,7 +89,7 @@ func GetStartOffsetFromLog(output string) []int {
 	offsets := make([]int, len(matches))
 	for _, m := range matches {
 		var worker, topic, part, offset int
-		fmt.Sscanf(m, "Setup Worker:%d: topic 'test%d', partition %d, offset %d",
+		_, _ = fmt.Sscanf(m, "Setup Worker:%d: topic 'test%d', partition %d, offset %d",
 			&worker, &topic, &part, &offset)
 		offsets[part] = offset
 	}

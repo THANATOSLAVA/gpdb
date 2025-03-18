@@ -639,7 +639,8 @@ var _ = Describe("gpss data API end2end test", func() {
 			Expect(err).To(BeNil())
 			_, err = dataapiutil.ConnectGpss(c, cli)
 			Expect(err).NotTo(BeNil())
-			Expect(err.Error()).To(ContainSubstring("transport: authentication handshake failed: x509: certificate signed by unknown authority"))
+			Expect(err.Error()).To(ContainSubstring("transport: authentication handshake failed:"))
+			Expect(err.Error()).To(ContainSubstring("x509: certificate signed by unknown authority"))
 		})
 		It("gpss data API insert table with ssl, encrypted write", func() {
 			testutil.ShutdownGpssAndSaveCoverageProfile(gpsscmd)

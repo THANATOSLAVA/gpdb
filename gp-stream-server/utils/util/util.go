@@ -25,7 +25,7 @@ var (
 )
 
 func init() {
-	rand.Seed(time.Now().UnixNano())
+	rand.NewSource(time.Now().UnixNano())
 }
 
 // ErrWrap wraps an err with description, and return a new err with "description :" as prefix.

@@ -30,6 +30,7 @@ RUN apt-get update && \
         libreadline-dev \
         rsync \
         unzip \
+        curl \
         vim-tiny \
         wget \
         zip \
@@ -62,6 +63,10 @@ RUN rm /bin/sh && ln -s /bin/bash /bin/sh
 RUN useradd -rm -d /home/gpadmin -s /bin/bash -g root -G sudo -p "" -u 1000 gpadmin && \
     echo "gpadmin ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
 
+# Copy MUSL Library .so files
+COPY --from=gpss-build /lib/libc.musl-x86_64.so.1 /lib/libc.musl-x86_64.so.1
+COPY --from=gpss-build /lib/ld-musl-x86_64.so.1 /lib/ld-musl-x86_64.so.1
+
 # Install go
 RUN rm -rf /usr/local/go
 COPY --from=gpss-build /usr/local/go /usr/local/go
@@ -84,6 +89,12 @@ RUN test -e /etc/ssh/ssh_host_rsa_key || ssh-keygen -f /etc/ssh/ssh_host_rsa_key
     # Disable password authentication so builds never hang given bad keys \
     echo PasswordAuthentication no >> /etc/ssh/sshd_config && \
     mkdir -p /run/sshd
+
+RUN curl -k "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip && \
+    unzip -q /tmp/awscliv2.zip -d /tmp && \
+    rm /tmp/awscliv2.zip && \
+    /tmp/aws/install --update && \
+    rm -rf "/tmp/aws/"
 
 COPY tmp/install_rabbitmq.sh /
 RUN /install_rabbitmq.sh && rm /install_rabbitmq.sh

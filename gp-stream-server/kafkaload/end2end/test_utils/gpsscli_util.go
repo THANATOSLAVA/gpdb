@@ -26,7 +26,7 @@ func getExitCode(output []byte) int {
 	str := reg.FindString(string(output))
 
 	var code int
-	fmt.Sscanf(str, "kafkaload.ErrCode: %d", &code)
+	_, _ = fmt.Sscanf(str, "kafkaload.ErrCode: %d", &code)
 	return code
 }
 

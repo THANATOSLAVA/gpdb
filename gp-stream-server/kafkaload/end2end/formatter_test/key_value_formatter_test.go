@@ -2,8 +2,8 @@ package end2end
 
 import (
 	"bytes"
+	"crypto/rand"
 	"fmt"
-	"math/rand"
 	"os"
 	"regexp"
 
@@ -16,7 +16,7 @@ import (
 
 func genRandomString() string {
 	data := make([]byte, 16)
-	rand.Read(data)
+	_, _ = rand.Read(data)
 	return string(data)
 }
 

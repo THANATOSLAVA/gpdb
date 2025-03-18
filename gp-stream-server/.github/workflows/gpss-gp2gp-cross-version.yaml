@@ -17,7 +17,7 @@ jobs:
         AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
         AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
         AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
-        GPDB7_BIN: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+        GPDB7_BIN: 's3://greenplum/gpdb/published/gpdb7/server-build-7.4.0-dev.99.g505322ba29-el8_x86_64.debug.tar.gz'
         GPDB6_BIN: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.15.gd51eac64d6-rhel8_x86_64.tar.gz'
 
     steps:

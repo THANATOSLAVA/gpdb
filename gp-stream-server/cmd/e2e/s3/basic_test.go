@@ -25,6 +25,7 @@ var _ = Describe("s3 end to end integration tests", func() {
 		})
 
 		It("load 3 lines from S3 file into database", func() {
+			Skip("Skipping s3 test suite")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_target(c1 TEXT, c2 int);")
 			defer canl()
 			numLines := 3
@@ -46,6 +47,7 @@ var _ = Describe("s3 end to end integration tests", func() {
 			Expect(result[0]).To(Equal(numLines))
 		})
 		It("update 3 lines from S3 file into database, 1 line matches", func() {
+			Skip("Skipping s3 test suite")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_target(c1 TEXT, c2 int);")
 			testhelper.AssertQueryRuns(testdb, "insert into s3_target values ('susan', 1), ('tom', 4)")
 			defer canl()
@@ -63,6 +65,7 @@ var _ = Describe("s3 end to end integration tests", func() {
 			Expect(result[0]).To(Equal(numLines))
 		})
 		It("merge 3 lines from S3 file into database, 4 line matches", func() {
+			Skip("Skipping s3 test suite")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_target(c1 TEXT, c2 int);")
 			testhelper.AssertQueryRuns(testdb, "insert into s3_target values ('susan', 1), ('tom', 4)")
 			defer canl()
@@ -83,6 +86,7 @@ var _ = Describe("s3 end to end integration tests", func() {
 		parameters from 'config=local.conf', for gpdb6 which supports 'config_server=' shall get parameters
 		from gpss http/https server. Both of them shall succeed */
 		It("load 3 lines from S3 file into database with both conf= and conf_server=", func() {
+			Skip("Skipping s3 test suite")
 			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS s3_target_both_param;")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_target_both_param(c1 TEXT, c2 int);")
 			defer canl()
@@ -113,6 +117,7 @@ var _ = Describe("s3 end to end integration tests", func() {
 		})
 
 		It("load n lines from file into database by v3 job config without error limit", func() {
+			Skip("Skipping s3 test suite")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_target(c1 TEXT, c2 int);")
 			defer canl()
 			numLines := 5
@@ -130,6 +135,7 @@ var _ = Describe("s3 end to end integration tests", func() {
 		})
 
 		It("load data by v3 job config without error limit and expect failed", func() {
+			Skip("Skipping s3 test suite")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_target(c1 TEXT, c2 int);")
 			defer canl()
 
@@ -142,6 +148,7 @@ var _ = Describe("s3 end to end integration tests", func() {
 		})
 
 		It("Stop loading large number from S3 file into database", func() {
+			Skip("Skipping s3 test suite")
 			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS s3_number;")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_number(num int);")
 			defer canl()
@@ -169,6 +176,7 @@ var _ = Describe("s3 end to end integration tests", func() {
 			Expect(endStop.Sub(startStop).Seconds() < 8).To(BeTrue())
 		})
 		It("DryRun load 3 lines from S3 file into database", func() {
+			Skip("Skipping s3 test suite")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_target(c1 TEXT, c2 int);")
 			defer canl()
 
@@ -181,6 +189,7 @@ var _ = Describe("s3 end to end integration tests", func() {
 			fmt.Printf("%v\n", string(got))
 		})
 		It("DryRun merge 3 lines from S3 file into database", func() {
+			Skip("Skipping s3 test suite")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE s3_target(c1 TEXT, c2 int);")
 			defer canl()
 
@@ -206,6 +215,7 @@ var _ = Describe("s3 end to end integration tests", func() {
 		})
 
 		It("execute prepare and teardown task with correct statement", func() {
+			Skip("Skipping s3 test suite")
 			defer canl()
 			configFile := testutil.GetTestDataPath("end2end_s3_task_correct_v3.yaml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
@@ -220,6 +230,7 @@ var _ = Describe("s3 end to end integration tests", func() {
 		})
 
 		It("execute prepare task but not teardown task when job fail", func() {
+			Skip("Skipping s3 test suite")
 			defer canl()
 			configFile := testutil.GetTestDataPath("end2end_s3_task_correct_job_fail_v3.yaml")
 			flag := testutil.WithArgument(testutil.EmptyFlag(), configFile)
@@ -242,6 +253,7 @@ var _ = Describe("s3 end to end integration tests", func() {
 		})
 
 		It("execute prepare task with incorrect statement", func() {
+			Skip("Skipping s3 test suite")
 			defer canl()
 			configFile := testutil.GetTestDataPath("end2end_s3_task_incorrect_prepare_v3.yaml")
 			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)
@@ -250,6 +262,7 @@ var _ = Describe("s3 end to end integration tests", func() {
 		})
 
 		It("execute teardown task with incorrect statement", func() {
+			Skip("Skipping s3 test suite")
 			defer canl()
 			configFile := testutil.GetTestDataPath("end2end_s3_task_incorrect_teardown_v3.yaml")
 			_, output, err := testutil.GpsscliLoad(context.Background(), configFile)

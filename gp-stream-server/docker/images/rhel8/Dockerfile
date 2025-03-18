@@ -1,7 +1,7 @@
-FROM gcr.io/data-gpdb-private-images/gpdb6-rhel8-build:latest
+FROM tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-rhel8-build:latest
 
 RUN yum -y install cyrus-sasl-gssapi patch iputils sudo hostname rpm-build libstdc++-static socat \
-    openssh-clients openssh-server xz-devel net-tools iproute procps-ng glibc-langpack-en perl-Env maven gmp-devel && \
+    openssh-clients openssh-server xz-devel net-tools iproute procps-ng glibc-langpack-en perl-Env maven gmp-devel sudo unzip && \
     find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
     yum clean all && \
     rm -rf /var/cache/yum
@@ -12,6 +12,10 @@ RUN useradd -rm -d /home/gpadmin -s /bin/bash -g root -G wheel -p "" -u 1000 gpa
 # Install cmake
 COPY --from=gpss-build /opt/cmake-3.17.2 /opt/cmake-3.17.2
 ENV PATH="/opt/cmake-3.17.2/bin:${PATH}"
+
+# Copy MUSL Library .so files
+COPY --from=gpss-build /lib/libc.musl-x86_64.so.1 /lib/libc.musl-x86_64.so.1
+COPY --from=gpss-build /lib/ld-musl-x86_64.so.1 /lib/ld-musl-x86_64.so.1
 
 # Add python3 link
 RUN ln -s /opt/python-3.9.13/bin/python3.9 /usr/bin/python3
@@ -45,6 +49,13 @@ RUN \
         mkdir -p /home/gpadmin/gpss_src && \
         mkdir -p /home/gpadmin/go && \
         chown -R gpadmin /home/gpadmin
+
+RUN curl -k "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip && \
+    unzip -q /tmp/awscliv2.zip -d /tmp && \
+    rm /tmp/awscliv2.zip && \
+    /tmp/aws/install --update && \
+    rm -rf "/tmp/aws/"
+
 VOLUME ["/home/gpadmin/gpss_src", "/home/gpadmin/go"]
 
 # Environment Variables

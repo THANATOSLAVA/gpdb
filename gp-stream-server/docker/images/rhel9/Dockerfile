@@ -1,4 +1,4 @@
-FROM gcr.io/data-gpdb-private-images/gpdb6-rhel9-test:latest
+FROM tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-rhel9-test:latest
 
 RUN yum -y install cyrus-sasl-gssapi patch iputils sudo hostname rpm-build libstdc++-static socat \
     openssh-clients openssh-server xz-devel net-tools iproute procps-ng glibc-langpack-en perl-Env maven gmp-devel && \
@@ -15,6 +15,10 @@ ENV PATH="/opt/cmake-3.17.2/bin:${PATH}"
 
 # Add python3 link
 # RUN ln -s /opt/python-3.9.13/bin/python3.9 /usr/bin/python3
+
+# Copy MUSL Library .so files
+COPY --from=gpss-build /lib/libc.musl-x86_64.so.1 /lib/libc.musl-x86_64.so.1
+COPY --from=gpss-build /lib/ld-musl-x86_64.so.1 /lib/ld-musl-x86_64.so.1
 
 # Install go
 RUN rm -rf /usr/local/go
@@ -41,10 +45,20 @@ RUN /install_rabbitmq.sh && rm /install_rabbitmq.sh
 COPY --from=gpss-build /usr/local/etcd/ /usr/local/etcd/
 ENV PATH="/usr/local/etcd/bin:${PATH}"
 
+# For kafka server deployment, changing default java version to java 8 as confluent 5.0.3 only supports java 8
+RUN update-alternatives --set java java-1.8.0-openjdk.x86_64
+
 RUN \
         mkdir -p /home/gpadmin/gpss_src && \
         mkdir -p /home/gpadmin/go && \
         chown -R gpadmin /home/gpadmin
+
+RUN curl -k "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip && \
+    unzip -q /tmp/awscliv2.zip -d /tmp && \
+    rm /tmp/awscliv2.zip && \
+    /tmp/aws/install --update && \
+    rm -rf "/tmp/aws/"
+
 VOLUME ["/home/gpadmin/gpss_src", "/home/gpadmin/go"]
 
 # Environment Variables

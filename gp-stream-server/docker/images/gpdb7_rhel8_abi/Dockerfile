@@ -1,4 +1,4 @@
-FROM gcr.io/data-gpdb-private-images/gpdb7-rhel8-test:latest
+FROM tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb7-rhel8-test:latest
 
 # necessary packages for running gpdb
 RUN yum -y install \
@@ -28,7 +28,9 @@ RUN yum -y install \
         libselinux-devel \
         libsepol-devel \
         libyaml \
-        zip \
+        zip  \
+        unzip  \
+        sudo \
         socat && \
         yum clean all
 
@@ -38,4 +40,11 @@ RUN chmod u+s /bin/ping
 ADD https://github.com/Kitware/CMake/releases/download/v3.17.2/cmake-3.17.2-Linux-x86_64.sh /
 RUN mkdir -p /opt/cmake-3.17.2 && \
         sh cmake-3.17.2-Linux-x86_64.sh --prefix=/opt/cmake-3.17.2 --skip-license
+
+RUN curl -k "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip && \
+    unzip -q /tmp/awscliv2.zip -d /tmp && \
+    rm /tmp/awscliv2.zip && \
+    /tmp/aws/install --update && \
+    rm -rf "/tmp/aws/"
+
 ENV PATH="/opt/cmake-3.17.2/bin:${PATH}"

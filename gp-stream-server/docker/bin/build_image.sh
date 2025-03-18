@@ -10,56 +10,76 @@ source ${BIN_DIR}/env.sh
 IMAGE_DIR="${DOCKER_BUILD_DIR}/images"
 BUILD_TMP_DIR="${DOCKER_BUILD_DIR}/tmp"
 WORK_DIR="/home/gpadmin"
-IMAGE_TAG="latest"
+IMAGE_TAG=${IMAGE_TAG:latest}
+JFROG_USER=${JFROG_USER}
+JFROG_PASSWORD=${JFROG_PASSWORD}
+JFROG_URL=${JFROG_URL}
+DOCKER_URL=${DOCKER_URL}
 
-# To download a default version gpdb which will be copied to the docker images.
-function download_gpdb() {
-    if [ "${IMAGE_TO_BUILT}" == "centos7" ] || [ "${IMAGE_TO_BUILT}" == "oel7" ]; then
-        # gpdb6_centos7
-        gsutil cp -n \
-            gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.12.0+dev.38.gd0921a8-rhel7_x86_64.tar.gz \
-            "${BUILD_TMP_DIR}/gpdb6-centos7.tar.gz"
-    elif [ "${IMAGE_TO_BUILT}" == "centos6" ]; then
-        # gpdb6_centos6
-        gsutil cp -n \
-            gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.12.0+dev.38.gd0921a8-rhel6_x86_64.tar.gz \
-            "${BUILD_TMP_DIR}/gpdb6-centos6.tar.gz"
-    elif [ "${IMAGE_TO_BUILT}" == "ubuntu18" ]; then
-        # gpdb6_ubuntu18
-        gsutil cp -n \
-            gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.12.0+dev.38.gd0921a8-ubuntu18.04_x86_64.tar.gz \
-            "${BUILD_TMP_DIR}/gpdb6-ubuntu18.tar.gz"
-    elif [ "${IMAGE_TO_BUILT}" == "rhel8" ]; then
-        # gpdb6_redhat8
-        gsutil cp -n \
-            gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.19.1+dev.14.g3592c3e-rhel8_x86_64.tar.gz \
-            "${BUILD_TMP_DIR}/gpdb6-rhel8.tar.gz"
-    elif [ "${IMAGE_TO_BUILT}" == "rhel9" ]; then
-        # gpdb6_redhat9
-        gsutil cp -n \
-            gs://pivotal-gpdb-concourse-resources-prod/server/published/gpdb6/server-rc-6.25.1+dev.18.g9d65b5b093-rhel9_x86_64.tar.gz \
-            "${BUILD_TMP_DIR}/gpdb6-rhel9.tar.gz"
-    elif [ "${IMAGE_TO_BUILT}" == "rocky8" ]; then
-        # gpdb7_rocky8
-        gsutil cp -n \
-            gs://pivotal-gpdb-concourse-resources-prod/server/published/main/server-rc-7.0.0-beta.3+dev.223.g71ba71f71e-el8_x86_64.tar.gz \
-            "${BUILD_TMP_DIR}/gpdb7-rocky8.tar.gz"
-    elif [ "${IMAGE_TO_BUILT}" == "oel8" ]; then
-        # gpdb7_oel8
-        gsutil cp -n \
-            gs://pivotal-gpdb-concourse-resources-prod/server/published/main/server-rc-7.0.0-beta.3+dev.223.g71ba71f71e-el8_x86_64.tar.gz \
-            "${BUILD_TMP_DIR}/gpdb7-oel8.tar.gz"
-    elif [ "${IMAGE_TO_BUILT}" == "rhel8" ]; then
-        # gpdb7_redhat8
-        gsutil cp -n \
-            gs://pivotal-gpdb-concourse-resources-prod/server/published/main/server-rc-7.0.0-beta.3+dev.223.g71ba71f71e-el8_x86_64.tar.gz \
-            "${BUILD_TMP_DIR}/gpdb7-rhel8.tar.gz"
-    elif [ "${IMAGE_TO_BUILT}" == "rhel9" ]; then
+docker login ${DOCKER_URL} -u ${JFROG_USER} -p ${JFROG_PASSWORD}
+
+# shellcheck disable=SC2112
+function download_from_jfrog() {
+  local BINARY_PATH=$1
+  local DESTINATION_DIR=$2
+  sudo wget --header 'Content-Type: application/json' --auth-no-challenge \
+          --http-user "${JFROG_USER}" \
+          --http-password "${JFROG_PASSWORD}" \
+          "${JFROG_URL}/${BINARY_PATH}" -o ${DESTINATION_DIR}
+}
+
+# shellcheck disable=SC2112
+function download_gpdb_new() {
+  local bin_key=$1
+  if [ "${bin_key}" == "centos7" ] || [ "${bin_key}" == "oel7" ]; then
+      # gpdb6_centos7
+      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502050757-dc1f640-centos7.tar.gz "${BUILD_TMP_DIR}/gpdb6-centos7.tar.gz"
+  elif [ "${bin_key}" == "centos6" ]; then
+      # gpdb6_centos6
+      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502050800-dc1f640-centos6.tar.gz "${BUILD_TMP_DIR}/gpdb6-centos6.tar.gz"
+  elif [ "${bin_key}" == "ubuntu18" ]; then
+      # gpdb6_ubuntu18
+      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502080250-dc1f640-ubuntu18.04.tar.gz "${BUILD_TMP_DIR}/gpdb6-ubuntu18.tar.gz"
+  elif [ "${bin_key}" == "ubuntu20" ]; then
+        # gpdb6_ubuntu20
+        download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502080255-dc1f640-ubuntu20.04.tar.gz "${BUILD_TMP_DIR}/gpdb6-ubuntu20.tar.gz"
+  elif [ "${bin_key}" == "rhel8" ]; then
+      # gpdb6_redhat8
+      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502080247-dc1f640-rhel8.tar.gz "${BUILD_TMP_DIR}/gpdb6-rhel8.tar.gz"
+  elif [ "${bin_key}" == "gpdb7_rhel9" ]; then
         # gpdb7_redhat9
-        gsutil cp -n \
-            gs://pivotal-gpdb-concourse-resources-prod/server/published/main/server-build-7.0.0-beta.5+dev.187.g535b2026ba-el9_x86_64.tar.gz \
-            "${BUILD_TMP_DIR}/gpdb7-rhel9.tar.gz"
-    fi
+        download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/greenplum-db-server-7.3.0-dev.202502050805-ebf6c7d-el9.tar.gz "${BUILD_TMP_DIR}/gpdb7-rhel9.tar.gz"
+  elif [ "${bin_key}" == "rhel9" ]; then
+      # gpdb6_redhat9
+      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502080258-dc1f640-rhel9.tar.gz "${BUILD_TMP_DIR}/gpdb6-rhel9.tar.gz"
+
+  elif [ "${bin_key}" == "rocky8" ]; then
+      # gpdb7_rocky8
+      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/greenplum-db-server-7.3.0-dev.202502050806-ebf6c7d-el8.tar.gz "${BUILD_TMP_DIR}/gpdb7-rocky8.tar.gz"
+  elif [ "${bin_key}" == "oel8" ]; then
+      # gpdb7_oel8
+      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/greenplum-db-server-7.3.0-dev.202502050806-ebf6c7d-el8.tar.gz "${BUILD_TMP_DIR}/gpdb7-oel8.tar.gz"
+  elif [ "${bin_key}" == "gpdb7_rhel8" ]; then
+      # gpdb7_redhat8
+      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/greenplum-db-server-7.3.0-dev.202502050806-ebf6c7d-el8.tar.gz "${BUILD_TMP_DIR}/gpdb7-rhel8.tar.gz"
+  elif [ "${bin_key}" == "rhel8" ]; then
+        # gpdb7_redhat8
+        download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502080247-dc1f640-rhel8.tar.gz "${BUILD_TMP_DIR}/gpdb6-rhel8.tar.gz"
+  elif [ "${bin_key}" == "gpdb7_oel9" ]; then
+          # gpdb7_oel9
+         download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/server-rc-7.4.0-dev.99.g505322ba29-el9_x86_64.debug.tar.gz "${BUILD_TMP_DIR}/gpdb7-oel9.tar.gz"
+  elif [ "${bin_key}" == "oel9" ]; then
+        # gpdb6_oel9
+        download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502080258-dc1f640-rhel9.tar.gz "${BUILD_TMP_DIR}/gpdb6-oel9.tar.gz"
+  elif [ "${bin_key}" == "gpdb7_rocky9" ]; then
+            # gpdb7_rocky9
+            download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/server-rc-7.4.0-dev.99.g505322ba29-el9_x86_64.debug.tar.gz "${BUILD_TMP_DIR}/gpdb7-rocky9.tar.gz"
+  elif [ "${bin_key}" == "rocky9" ]; then
+          # gpdb6_oel9
+          download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502080258-dc1f640-rhel9.tar.gz "${BUILD_TMP_DIR}/gpdb6-rocky9.tar.gz"
+
+  fi
+
 }
 
 # copy the scripts which is needed by Dockerfile
@@ -81,9 +101,52 @@ function build_share_image() {
 }
 
 function build_image_local() {
-    local target=$1
 
-    docker build . -f ${IMAGE_DIR}/${target}/Dockerfile -t "${IMAGE_PREFIX}${target}:${IMAGE_TAG}"
+    local target=$1
+    local dir_to_ref=$2
+
+    # remove gpdb version info for rhel8.
+    if [ ${dir_to_ref} == "gpdb7_rhel8" ]; then
+        target="gpdb7-rhel8"
+    fi
+    # remove gpdb version info for rhel9.
+    if [ ${dir_to_ref} == "gpdb7_rhel9" ]; then
+        target="gpdb7-rhel9"
+    fi
+    # remove gpdb version info for rhel9.
+    if [ ${dir_to_ref} == "gpdb7_oel9" ]; then
+        target="gpdb7-oel9"
+    fi
+    # remove gpdb version info for rocky9.
+    if [ ${dir_to_ref} == "gpdb7_rocky9" ]; then
+        target="gpdb7-rocky9"
+    fi
+
+    docker build . -f ${IMAGE_DIR}/${dir_to_ref}/Dockerfile -t "${IMAGE_PREFIX}${target}:${IMAGE_TAG}"
+}
+
+function push_image() {
+    local target=$1
+    local dir_to_ref=$2
+
+    # remove gpdb version info for rhel8.
+    if [ ${dir_to_ref} == "gpdb7_rhel8" ]; then
+        target="gpdb7-rhel8"
+    fi
+    # remove gpdb version info for rhel9.
+    if [ ${dir_to_ref} == "gpdb7_rhel9" ]; then
+        target="gpdb7-rhel9"
+    fi
+    # remove gpdb version info for rhel9.
+    if [ ${dir_to_ref} == "gpdb7_oel9" ]; then
+        target="gpdb7-oel9"
+    fi
+    # remove gpdb version info for rocky9.
+    if [ ${dir_to_ref} == "gpdb7_rocky9" ]; then
+        target="gpdb7-rocky9"
+    fi
+
+    docker push "${IMAGE_PREFIX}${target}:${IMAGE_TAG}"
 }
 
 function build_image_ci() {
@@ -166,10 +229,33 @@ function show_usage() {
 while [[ $# -gt 0 ]]
 do
     key="$1"
+    target="$1"
+    export DOWNLOAD_REF="$1"
 
-    case $key in
+     # oel7 and centos7 share the same gpdb binary release.
+        if [ ${target} == "oel7" ]; then
+            target="centos7"
+        fi
+        # remove gpdb version info for rhel8.
+        if [ ${target} == "gpdb7_rhel8" ]; then
+            target="rhel8"
+        fi
+        # remove gpdb version info for rhel9.
+        if [ ${target} == "gpdb7_rhel9" ]; then
+            target="rhel9"
+        fi
+        # remove gpdb version info for rhel9.
+        if [ ${target} == "gpdb7_oel9" ]; then
+            target="oel9"
+        fi
+        # remove gpdb version info for rocky9.
+        if [ ${target} == "gpdb7_rocky9" ]; then
+            target="rocky9"
+        fi
+
+    case $target in
         centos*|ubuntu*|oel*|rhel8|rocky*|rhel9)
-            IMAGE_TO_BUILT="$key"
+            IMAGE_TO_BUILT="$target"
             shift # past argument
             ;;
         -h|--help)    # unknown option
@@ -190,28 +276,11 @@ if [ -z "$DOCKERFILE" ]; then
         IMAGE_TO_BUILT=${DEFAULT_DISTRO}
     fi
     mkdir -p "$BUILD_TMP_DIR"
-    download_gpdb
+    download_gpdb_new ${DOWNLOAD_REF}
     copy_scripts
     build_share_image
-    build_image_local ${IMAGE_TO_BUILT}
-
-    # test
-    case ${IMAGE_TO_BUILT} in
-        centos6)
-            test_image ${IMAGE_TO_BUILT} gpdb6
-            ;;
-        centos7)
-            test_image ${IMAGE_TO_BUILT} gpdb6
-            test_image ${IMAGE_TO_BUILT} gpdb7
-            ;;
-        ole7)
-            test_image ${IMAGE_TO_BUILT} gpdb6
-            ;;
-        ubunt18)
-            test_image ${IMAGE_TO_BUILT} gpdb6
-            ;;
-    esac
-
+    build_image_local ${IMAGE_TO_BUILT} ${DOWNLOAD_REF}
+    push_image ${IMAGE_TO_BUILT} ${DOWNLOAD_REF}
     popd
 else
     # Build on CI

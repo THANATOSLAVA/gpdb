@@ -1,0 +1,75 @@
+name: GPSS Image Builder
+on:
+#  push:
+#    branch:
+#      - tvs-scan2
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'branch or tag'
+        required: true
+        default: 'tvs-scan2'
+      IMAGE_TAG:
+        description: 'image tag you want to build'
+        required: true
+        default: 'tvs'
+
+
+env:
+  jfrog-docker-url: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com
+
+jobs:
+  build-docker-images:
+    runs-on: [ gp-tooling ]
+    name: gpss image build
+    strategy:
+      matrix:
+        os: [ oel7, gpdb7_rhel9, gpdb7_rhel8, gpdb7_oel9, centos6, centos7, ubuntu18, rocky9, rocky8, rhel9, rhel8, oel9, oel8, gpdb7_rocky9, ubuntu20 ]
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - shell: bash
+        name: Build and Push Image for ${{ matrix.os }}
+        run: |-
+          echo "Building image for : ${{ matrix.os }}"
+          ./docker/bin/build_image.sh ${{ matrix.os }}
+        env:
+          JFROG_USER: gp-github-admin
+          JFROG_PASSWORD: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+          JFROG_URL: https://usw1.packages.broadcom.com/artifactory
+          DOCKER_URL: "tds-greenplum-docker-prod-local.usw1.packages.broadcom.com"
+          IMAGE_TAG: "tvs"
+
+  build-docker-abi-images:
+#    if: false
+    runs-on: [ gp-tooling ]
+    name: gpss abi image build
+    strategy:
+      matrix:
+        os: [ ubuntu18_abi, rocky9_abi, rocky8_abi, rhel9_abi, rhel8_abi, oel9_abi, oel8_abi, gpdb7_rocky9_abi, gpdb7_rhel8_abi, gpdb7_oel9_abi, centos7_abi, centos6_abi, ubuntu20_abi ]
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - shell: bash
+        name: Build and Push abi Image for ${{ matrix.os }}
+        run: |-
+          echo "Building abi image for : ${{ matrix.os }}"
+          ./docker/bin/build_abi_image.sh ${{ matrix.os }}
+        env:
+          JFROG_USER: gp-github-admin
+          JFROG_PASSWORD: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+          JFROG_URL: https://usw1.packages.broadcom.com/artifactory
+          DOCKER_URL: "tds-greenplum-docker-prod-local.usw1.packages.broadcom.com"
+          IMAGE_TAG: "tvs"

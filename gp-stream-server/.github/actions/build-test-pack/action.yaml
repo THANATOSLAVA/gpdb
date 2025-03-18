@@ -38,23 +38,13 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Install AWS CLI v2
-      uses: ./.github/actions/get-aws-cli
-      with:
-        os-release: ${{ inputs.os-release }}
-
-    - name: 'Fix aws for centos6'
-      if: ${{ inputs.os-release == 'centos6' }}
-      run: 'sudo mkdir -p /github/home/.local/bin && sudo  rm -rf /github/home/.local/bin/aws && sudo ln -s /usr/local/bin/aws /github/home/.local/bin/aws'
-      shell: bash -l {0}
-
     - name: 'Pull GPDB binary for ${{ inputs.gpdb-major-version }} ${{ inputs.os-release }}'
-      run: 'mkdir -p /home/gpadmin/gpdb_bin && /github/home/.local/bin/aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{ inputs.gpdb-bin }} /home/gpadmin/gpdb_bin'
+      run: 'mkdir -p /home/gpadmin/gpdb_bin && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{ inputs.gpdb-bin }} /home/gpadmin/gpdb_bin'
       shell: bash -l {0}
 
     - name: 'Pull GPPKG binary'
       if: ${{ inputs.gpdb-major-version == 'gpdb7' }}
-      run: 'mkdir -p /home/gpadmin/gppkg_v2_bin && cd /home/gpadmin/gppkg_v2_bin && /github/home/.local/bin/aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{ inputs.gppkg-v2-bin }} /home/gpadmin/gppkg_v2_bin && tar -xzvf gppkg*'
+      run: 'mkdir -p /home/gpadmin/gppkg_v2_bin && cd /home/gpadmin/gppkg_v2_bin && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{ inputs.gppkg-v2-bin }} /home/gpadmin/gppkg_v2_bin && tar -xzvf gppkg*'
       shell: bash -l {0}
 
     - name: Build GPSS
@@ -73,7 +63,6 @@ runs:
         GPDB_MAJOR_VERSION: ${{ inputs.gpdb-major-version }}
         S3-ACCESS-ID: ${{ inputs.s3-access-key-id }}
         S3-ACCESS-KEY: ${{ inputs.s3-access-key }}
-
 
     - name: 'Test gpkafka for ${{ inputs.gpdb-major-version }} ${{ inputs.os-release }}'
       if: ${{ false }}
@@ -95,7 +84,12 @@ runs:
     - name: "upload release artifacts"
       id: upload_release
       shell: bash -l {0}
-      run: '/github/home/.local/bin/aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{ inputs.artifact-path }} s3://greenplum/gpss/release/'
+      run: |
+        for i in "${{ inputs.artifact-path }}"; do
+        bname=`basename $i`
+        echo "Uploading tar Tar name : $bname and full path: $i to s3://greenplum/gpss/release/$bname"
+        aws s3api --endpoint-url $AWS_ENDPOINT_URL put-object --bucket greenplum --key gpss/release/$bname --body $i
+        done
 
     - name: "Generate artifact s3 url"
       id: get_release_url
@@ -105,13 +99,13 @@ runs:
         if [[ -z "$filename" ]]; then
           echo "could not find release file"; exit 1;
         fi
-        echo "url=s3://greenplum/gpss/release/$filename" 
+        echo "url=s3://greenplum/gpss/release/$filename"
         echo "url=s3://greenplum/gpss/release/$filename" >> "$GITHUB_OUTPUT"
 
     - name: "upload test utilities"
       id: upload_test_util
       shell: bash -l {0}
-      run: '/github/home/.local/bin/aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{ inputs.utilities-artifact-path }} s3://greenplum/gpss/utils/${{github.run_id}}/test_utilities_${{ inputs.gpdb-major-version }}_${{ inputs.os-release }}.tar.gz'
+      run: 'aws s3api --endpoint-url $AWS_ENDPOINT_URL put-object --bucket greenplum --key gpss/utils/${{github.run_id}}/test_utilities_${{ inputs.gpdb-major-version }}_${{ inputs.os-release }}.tar.gz --body ${{ inputs.utilities-artifact-path }}'
 
     - name: "Generate artifact s3 url"
       id: get_release_util_url
@@ -119,7 +113,6 @@ runs:
       run: |
         echo "url=s3://greenplum/gpss/utils/${{github.run_id}}/test_utilities_${{ inputs.gpdb-major-version }}_${{ inputs.os-release }}.tar.gz" 
         echo "url=s3://greenplum/gpss/utils/${{github.run_id}}/test_utilities_${{ inputs.gpdb-major-version }}_${{ inputs.os-release }}.tar.gz" >> "$GITHUB_OUTPUT"
-
 
     - name: Output artifact ID
       shell: bash -l {0}

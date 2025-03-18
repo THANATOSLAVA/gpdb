@@ -1168,9 +1168,9 @@ INSERT INTO ft2 (c1,c2,c3)
 (3 rows)
 
 UPDATE ft2 SET c2 = c2 + 300, c3 = c3 || '_update3' WHERE c1 % 10 = 3;
-ERROR:  could not find gp_segment_id column in target list (cdbmutate.c:1292)
+ERROR:  could not find gp_segment_id column in target list (cdbmutate.c:1288)
 DELETE FROM ft2 WHERE c1 = 9999 RETURNING tableoid::regclass;
-ERROR:  could not find gp_segment_id column in target list (cdbmutate.c:1292)
+ERROR:  could not find gp_segment_id column in target list (cdbmutate.c:1288)
 -- ===================================================================
 -- test serial columns (ie, sequence-based defaults)
 -- ===================================================================

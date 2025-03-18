@@ -1,8 +1,8 @@
-FROM gcr.io/data-gpdb-public-images/gpdb6-oel9-test:latest
+FROM tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-oel9-test:latest
 
 RUN dnf -y install epel-release && \
     dnf --enablerepo=ol9_codeready_builder -y install cyrus-sasl-gssapi patch iputils sudo hostname rpm-build gcc gcc-c++ libstdc++-static socat python3\
-    openssh-clients openssh-server xz-devel net-tools iproute procps-ng glibc-langpack-en perl-Env openldap openldap-clients openldap-servers maven gmp-devel && \
+    openssh-clients openssh-server xz-devel net-tools iproute procps-ng glibc-langpack-en perl-Env openldap openldap-clients openldap-servers maven gmp-devel unzip sudo && \
     find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
     dnf clean all && \
     rm -rf /var/cache/dnf
@@ -15,6 +15,10 @@ RUN useradd -rm -d /home/gpadmin -s /bin/bash -g root -G wheel -p "" -u 1000 gpa
 COPY --from=gpss-build /opt/cmake-3.17.2 /opt/cmake-3.17.2
 ENV PATH="/opt/cmake-3.17.2/bin:${PATH}"
 
+# Copy MUSL Library .so files
+COPY --from=gpss-build /lib/libc.musl-x86_64.so.1 /lib/libc.musl-x86_64.so.1
+COPY --from=gpss-build /lib/ld-musl-x86_64.so.1 /lib/ld-musl-x86_64.so.1
+
 # Install go
 RUN rm -rf /usr/local/go
 COPY --from=gpss-build /usr/local/go /usr/local/go
@@ -24,6 +28,9 @@ ENV PATH="/usr/local/go/bin:/home/gpadmin/go/bin:${PATH}"
 COPY --from=gpss-build /opt/confluent-5.0.3 /opt/confluent-5.0.3
 ENV CONFLUENT_HOME=/opt/confluent-5.0.3
 ENV PATH="/opt/confluent-5.0.3/bin:/home/gpadmin/go/bin:${PATH}"
+
+# For kafka server deployment, changing default java version to java 8 as confluent 5.0.3 only supports java 8
+RUN update-alternatives --set java java-1.8.0-openjdk.x86_64
 
 # Ship a default gpdb tarball
 COPY tmp/gpdb6-oel9.tar.gz /home/gpadmin/gpdb6.tar.gz
@@ -47,6 +54,13 @@ RUN \
         mkdir -p /home/gpadmin/gpss_src && \
         mkdir -p /home/gpadmin/go && \
         chown -R gpadmin /home/gpadmin
+
+RUN curl -k "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip && \
+    unzip -q /tmp/awscliv2.zip -d /tmp && \
+    rm /tmp/awscliv2.zip && \
+    /tmp/aws/install --update && \
+    rm -rf "/tmp/aws/"
+
 VOLUME ["/home/gpadmin/gpss_src", "/home/gpadmin/go"]
 
 # Environment Variables

@@ -18,18 +18,8 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Install AWS CLI v2
-      uses: ./.github/actions/get-aws-cli
-      with:
-        os-release: ${{ inputs.os-release }}
-
-    - name: 'Fix aws for centos6'
-      if: ${{ inputs.os-release == 'centos6' }}
-      run: 'sudo mkdir -p /github/home/.local/bin && sudo rm -rf /github/home/.local/bin/aws && sudo ln -s /usr/local/bin/aws /github/home/.local/bin/aws'
-      shell: bash -l {0}
-
     - name: 'Pull GPDB binary for ${{ inputs.gpdb-major-version }} ${{ inputs.os-release }}'
-      run: 'mkdir -p /home/gpadmin/gpdb_bin && /github/home/.local/bin/aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{ inputs.gpdb-bin }} /home/gpadmin/gpdb_bin'
+      run: 'mkdir -p /home/gpadmin/gpdb_bin && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{ inputs.gpdb-bin }} /home/gpadmin/gpdb_bin'
       shell: bash -l {0}
 
     - name: Build GPSS
@@ -38,7 +28,6 @@ runs:
       env:
         HOME: '/home/gpadmin'
         GPSS_SRC_PATH: ${{ github.workspace }}
-
 
     - name: 'Test gpkafka for ${{ inputs.gpdb-major-version }} ${{ inputs.os-release }}'
       run: ./docker/docker_bin/task_test_gpkafka.sh

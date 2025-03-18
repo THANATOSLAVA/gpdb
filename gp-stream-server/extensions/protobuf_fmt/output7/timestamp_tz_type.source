@@ -17,7 +17,7 @@ SELECT t1 FROM tbl_ext_protobuf;
                t1                
 ---------------------------------
  Fri Jan 08 04:05:06 1999 PST
- Tue Jan 08 04:05:06 1999 PST BC
+ Tue Jan 08 04:12:08 1999 LMT BC
  Wed Dec 31 16:00:00 1969 PST
  -infinity
  Tue Oct 19 01:23:54 2004 PDT

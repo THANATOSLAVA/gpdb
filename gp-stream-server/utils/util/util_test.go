@@ -109,7 +109,7 @@ func TestDuration(t *testing.T) {
 	}
 
 	//random test
-	rand.Seed(time.Now().UnixNano())
+	rand.NewSource(time.Now().UnixNano())
 	for i := 0; i < 10; i++ {
 		str, duration := generateDuration()
 		d := NewDuration(str)

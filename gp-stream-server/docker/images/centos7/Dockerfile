@@ -1,4 +1,4 @@
-FROM gcr.io/data-gpdb-public-images/gpdb6-centos7-test:latest
+FROM tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-centos7-test:latest
 
 # Install necessary packags and export a so file list
 # The sys_so_list is useful for checking non-existing so in user's env is not accidentally
@@ -13,7 +13,7 @@ RUN sed -i 's/mirror.centos.org/vault.centos.org/g' /etc/yum.repos.d/*.repo &&  
     yum -y update && yum -y install cyrus-sasl-gssapi socat python3 python36-psutil perl-Env openldap openldap-clients openldap-servers maven gmp-devel && \
         yum -y remove gcc && \
         find /lib64/ -maxdepth 1 -type f  -printf '%f\n' > /sys_so_list && \
-        yum -y install sudo patch rpm-build && \
+        yum -y install sudo unzip patch rpm-build && \
         yum clean all && \
         rm -rf /var/cache/yum
 RUN yum -y install \
@@ -25,6 +25,11 @@ RUN useradd -rm -d /home/gpadmin -s /bin/bash -g root -G wheel -p "" -u 1000 gpa
 # Install cmake
 COPY --from=gpss-build /opt/cmake-3.17.2 /opt/cmake-3.17.2
 ENV PATH="/opt/cmake-3.17.2/bin:${PATH}"
+
+# Copy MUSL Library .so files
+COPY --from=gpss-build /lib/libc.musl-x86_64.so.1 /lib/libc.musl-x86_64.so.1
+COPY --from=gpss-build /lib/ld-musl-x86_64.so.1 /lib/ld-musl-x86_64.so.1
+#RUN mkdir -p /lib64 && ln -s /lib/libc.musl-x86_64.so.1 /lib64/ld-linux-x86-64.so.2
 
 # Install go
 RUN rm -rf /usr/local/go
@@ -56,6 +61,13 @@ RUN \
         mkdir -p /home/gpadmin/gpss_src && \
         mkdir -p /home/gpadmin/go && \
         chown -R gpadmin /home/gpadmin
+
+RUN curl -k "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip && \
+    unzip -q /tmp/awscliv2.zip -d /tmp && \
+    rm /tmp/awscliv2.zip && \
+    /tmp/aws/install --update && \
+    rm -rf "/tmp/aws/" \
+
 VOLUME ["/home/gpadmin/gpss_src", "/home/gpadmin/go"]
 
 # Environment Variables

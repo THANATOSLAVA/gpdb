@@ -12,7 +12,7 @@ jobs:
   unit_test_coverage:
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:update
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -51,7 +51,7 @@ jobs:
     runs-on: [ gp-tooling ]
     needs: test_gpkafka_gpdb6_rhel8
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -90,7 +90,7 @@ jobs:
         with:
           s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
           s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.28.0+dev.79.gf625c060ff-rhel8_x86_64.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116aa5-rhel8_x86_64.debug.tar.gz'
           os-release: 'rhel8'
           gpdb-major-version: 'gpdb6'
           oauth-token: '${{ secrets.OAUTH_TOKEN }}'
@@ -99,7 +99,7 @@ jobs:
     runs-on: [ gp-tooling ]
     needs: unit_test_coverage
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -136,7 +136,7 @@ jobs:
       - name: Build and test gpkafka gpdb6 rhel8
         uses: ./.github/actions/test-gpkafka
         with:
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.28.0+dev.79.gf625c060ff-rhel8_x86_64.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116aa5-rhel8_x86_64.debug.tar.gz'
           os-release: 'rhel8'
           gpdb-major-version: 'gpdb6'
           oauth-token: '${{ secrets.OAUTH_TOKEN }}'
@@ -146,7 +146,7 @@ jobs:
     runs-on: [ gp-tooling ]
     needs: test_gpkafka_gpdb7_rocky8
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky8
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky8:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -185,7 +185,7 @@ jobs:
         with:
           s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
           s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-build-7.4.0-dev.99.g505322ba29-el8_x86_64.debug.tar.gz'
           os-release: 'rocky8'
           gpdb-major-version: 'gpdb7'
           oauth-token: '${{ secrets.OAUTH_TOKEN }}'
@@ -195,7 +195,7 @@ jobs:
     runs-on: [ gp-tooling ]
     needs: unit_test_coverage
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky8
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky8:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -232,7 +232,7 @@ jobs:
       - name: Build and test gpdb7 rocky8
         uses: ./.github/actions/test-gpkafka
         with:
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.3.0+dev.298.g1c4e89602a-el8_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-build-7.4.0-dev.99.g505322ba29-el8_x86_64.debug.tar.gz'
           os-release: 'rocky8'
           gpdb-major-version: 'gpdb7'
           oauth-token: '${{ secrets.OAUTH_TOKEN }}'
@@ -242,7 +242,7 @@ jobs:
     runs-on: [ gp-tooling ]
     needs: test_gpkafka_gpdb6_centos7
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:update
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -291,7 +291,7 @@ jobs:
     runs-on: [ gp-tooling ]
     needs: unit_test_coverage
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:update
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:tvs
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}

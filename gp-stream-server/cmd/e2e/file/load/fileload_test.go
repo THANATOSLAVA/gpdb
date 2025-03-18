@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/md5"
+	crand "crypto/rand"
 	"encoding/binary"
 	"encoding/csv"
 	"encoding/hex"
@@ -1116,10 +1117,11 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			defer canl()
 			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_1_column_text;")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_1_column_text(c1 text);")
-			rand.Seed(time.Now().UnixNano())
+
+			rand.New(rand.NewSource(time.Now().UnixNano()))
 			size := 100 * 1024 * 1024 // 100MB
 			data := make([]byte, size)
-			rand.Read(data)
+			_, _ = crand.Read(data)
 			configFile := testutil.GetTestDataPath("end2end_file_binary_udf.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
@@ -1283,7 +1285,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			dir := "/tmp/orderdata"
 			_ = os.RemoveAll(dir)
 			_ = os.MkdirAll(dir, 0755)
-			rand.Seed(time.Now().UnixNano())
+			rand.New(rand.NewSource(time.Now().UnixNano()))
 
 			// Run the same case multiple times.
 			for n := 0; n < 10; n++ {
@@ -1349,7 +1351,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			dir := "/tmp/orderdata"
 			_ = os.RemoveAll(dir)
 			_ = os.MkdirAll(dir, 0755)
-			rand.Seed(time.Now().UnixNano())
+			rand.New(rand.NewSource(time.Now().UnixNano()))
 
 			testhelper.AssertQueryRuns(testdb, "TRUNCATE tbl_with_2seq")
 			testhelper.AssertQueryRuns(testdb, "INSERT INTO tbl_with_2seq VALUES(1,1,0,'aa'),(2,2,0,'bb');")
@@ -1421,7 +1423,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			dir := "/tmp/orderdata"
 			_ = os.RemoveAll(dir)
 			_ = os.MkdirAll(dir, 0755)
-			rand.Seed(time.Now().UnixNano())
+			rand.New(rand.NewSource(time.Now().UnixNano()))
 
 			testhelper.AssertQueryRuns(testdb, "INSERT INTO tbl_with_seq VALUES(1,0,'aa'),(2,0,'bb');")
 			// Generate 200 files, one line each. This can ensure it spreads in to all segments
@@ -1493,7 +1495,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			dir := "/tmp/orderdata"
 			_ = os.RemoveAll(dir)
 			_ = os.MkdirAll(dir, 0755)
-			rand.Seed(time.Now().UnixNano())
+			rand.New(rand.NewSource(time.Now().UnixNano()))
 
 			// Generate 1 file contains 200 lines.
 			var content string
@@ -1585,7 +1587,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			dir := "/tmp/orderdata"
 			_ = os.RemoveAll(dir)
 			_ = os.MkdirAll(dir, 0755)
-			rand.Seed(time.Now().UnixNano())
+			rand.New(rand.NewSource(time.Now().UnixNano()))
 
 			testhelper.AssertQueryRuns(testdb, "INSERT INTO tbl_with_seq VALUES(1,0,'aa'),(2,0,'bb');")
 			f, err := os.Create(path.Join(dir, "0"))
@@ -1629,7 +1631,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			dir := "/tmp/orderdata"
 			_ = os.RemoveAll(dir)
 			_ = os.MkdirAll(dir, 0755)
-			rand.Seed(time.Now().UnixNano())
+			rand.New(rand.NewSource(time.Now().UnixNano()))
 
 			testhelper.AssertQueryRuns(testdb, "INSERT INTO tbl_with_seq VALUES(1,0,'aa'),(2,0,'bb');")
 			f, err := os.Create(path.Join(dir, "0"))
@@ -1678,10 +1680,10 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			defer canl()
 			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_text_path;")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_text_path(c1 text, c2 text);")
-			rand.Seed(time.Now().UnixNano())
+			rand.New(rand.NewSource(time.Now().UnixNano()))
 			size := rand.Intn(128) + 1
 			data := make([]byte, size)
-			rand.Read(data)
+			_, _ = crand.Read(data)
 			configFile := testutil.GetTestDataPath("end2end_file_meta_column.yml")
 			config, err := jobconfig.ParseConfig(configFile)
 			Expect(err).To(BeNil())
@@ -1830,7 +1832,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			defer canl()
 			testhelper.AssertQueryRuns(testdb, "DROP TABLE IF EXISTS tbl_bytea_path;")
 			testhelper.AssertQueryRuns(testdb, "CREATE TABLE tbl_bytea_path(c2 text, c1 bytea);")
-			rand.Seed(time.Now().UnixNano())
+			rand.New(rand.NewSource(time.Now().UnixNano()))
 
 			folder := "/tmp/image"
 			_ = os.RemoveAll(folder)
@@ -1842,7 +1844,7 @@ var _ = Describe("kafkloader end to end integration tests", func() {
 			for i := 0; i < numFiles; i++ {
 				filename := path.Join(folder, fmt.Sprintf("%d.bin", i))
 				data := make([]byte, filesize)
-				rand.Read(data)
+				_, _ = crand.Read(data)
 				_ = os.WriteFile(filename, data, 0644)
 
 				m := md5.New()

@@ -1,7 +1,10 @@
 FROM centos:6.10
 
 # add repo configuration for vault.centos.org
-ADD gpss_src/docker/images/centos6_abi/CentOS6.10-Vault.repo /etc/yum.repos.d/
+RUN rm -rf /etc/yum.repos.d/*
+COPY images/centos6_abi/*.repo /etc/yum.repos.d/
+
+# ADD images/centos6_abi/CentOS6.10-Vault.repo /etc/yum.repos.d/
 
 # disable base repos
 RUN sed -i -E -e 's/\[(base|updates|extras)\]/[\1]\nenabled=0/' /etc/yum.repos.d/CentOS-Base.repo
@@ -33,11 +36,19 @@ RUN yum -y install \
         zip \
         socat \
         openldap \
+        sudo \
+        unzip \
         openldap-clients \
         openldap-servers && \
         yum clean all
 
 RUN chmod u+s /bin/ping
+
+RUN curl -k "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip && \
+    unzip -q /tmp/awscliv2.zip -d /tmp && \
+    rm /tmp/awscliv2.zip && \
+    /tmp/aws/install --update && \
+    rm -rf "/tmp/aws/"
 
 # Install cmake
 ADD https://github.com/Kitware/CMake/releases/download/v3.17.2/cmake-3.17.2-Linux-x86_64.sh /
