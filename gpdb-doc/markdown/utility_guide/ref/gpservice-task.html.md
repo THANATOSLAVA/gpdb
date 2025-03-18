@@ -9,6 +9,7 @@ The `gpservice task` is a Greenplum serviceability task scheduler designed to ex
 gpservice task [flags] [command]
 
 Available Commands:
+  environment Display current task envinronment
   execute     Instantly execute the configured gpservice task
   export      Display current gpservice tasks configuration in yaml format
   pause       Pause the scheduled gpservice tasks
@@ -16,9 +17,6 @@ Available Commands:
   schedule    Add, update and delete gpservice tasks
   status      Displays execution status of configured gpservice tasks
 
-Available flags: 
-  --show-env Show current task environment
-  --help     Show help for gpservice task
 
 Use "gpservice task [command] --help" for more information about a command.
 
@@ -183,21 +181,18 @@ Run the following command to start the command syntax of the task scheduler:
 ```bash
 gpservice task [command] [flags]
 ```
-### Available Flags
-| Flag         | Description                                      |
-|--------------|--------------------------------------------------|
-| `--show-env` | Shows a list of current task environment.           |
 
 ### Available Commands
 
-| Command   | Description                                      |
-|-----------|--------------------------------------------------|
-| `execute` | Instantly execute a specified task.              |
-| `export`  | Export current task configurations in YAML.      |
-| `pause`   | Pause one or more tasks with various options.    |
-| `resume`  | Resume paused tasks.                             |
-| `schedule`| Add, update, or delete task configurations.      |
-| `status`  | Display the status of current or past task runs. |
+| Command       | Description                                      |
+|---------------|--------------------------------------------------|
+| `environment` | Display the current task environment             |
+| `execute`     | Instantly execute a specified task.              |
+| `export`      | Export current task configurations in YAML.      |
+| `pause`       | Pause one or more tasks with various options.    |
+| `resume`      | Resume paused tasks.                             |
+| `schedule`    | Add, update, or delete task configurations.      |
+| `status`      | Display the status of current or past task runs. |
 
 Use `gpservice task [command] --help` for more details on each command.
 
@@ -295,11 +290,12 @@ gpservice task export
    gpservice task schedule --config-file /path/to/updated/task_config.yaml
    ```
 
-## Viewing Task Environment (`--show-env`)
-Use the `--show-env` flag under `gpservice task` to view current gpservice common task environment used for executing tasks. When tasks are added, deleted or updated using `gpservice task schedule` command, environment gets updated. Current task environment can be viewed with the following command:
-
+## Viewing Task Environment
+Use the `gpservice task environment` command to view the current gpservice common task environment used for executing tasks.
+When tasks are added, deleted or updated using the `gpservice task schedule` command, the task environment gets updated.
+The current task environment can be viewed with the following command:
    ```bash
-   gpservice task --show-env
+   gpservice task environment
    ```
 
 
