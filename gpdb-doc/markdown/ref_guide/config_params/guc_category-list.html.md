@@ -99,6 +99,7 @@ You can configure the execution cost of `VACUUM` and `ANALYZE` commands to reduc
 
 - [xid_stop_limit](guc-list.html#xid_stop_limit)
 - [xid_warn_limit](guc-list.html#xid_warn_limit)
+- [gxid_warn_limit_percentage](guc-list.html#gxid_warn_limit_percentage)
 
 ### <a id="topic20other"></a>Other Parameters 
 

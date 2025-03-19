@@ -3436,6 +3436,14 @@ The number of transaction IDs prior to the limit specified by [xid\_stop\_limit]
 |-----------|-------|-------------------|
 |integer 10000000 - INT\_MAX|500000000|local, system, restart|
 
+## <a id="gxid_warn_limit_percentage"></a>gxid\_warn\_limit\_percentage
+
+The percentage of total global transaction IDs space (4294967295). When this limit is reached, Greenplum Database emits warnings about impending GXID wraparound.
+
+|Value Range| Default | Set Classifications    |
+|-----------|---------|------------------------|
+|integer \(%\)| 95      | local, session, reload, superuser |
+
 ## <a id="xmlbinary"></a>xmlbinary 
 
 Specifies how binary values are encoded in XML data. For example, when `bytea` values are converted to XML. The binary data can be converted to either base64 encoding or hexadecimal encoding. The default is base64.
