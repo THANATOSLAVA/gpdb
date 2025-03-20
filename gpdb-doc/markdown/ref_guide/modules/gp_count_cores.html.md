@@ -2,7 +2,7 @@
 title: gp_count_cores 
 ---
 
-The following views can be used to count the number of Cores in use by a single Tanzu Greenplum Database cluster. `Core` is a unit of measurement dependent on the environment containing the Greenplum Database cluster. For example, in a physical computing enviornment, a Core is a single, physical computational unit of the Processor. In a virtual computing environment, a single, physical computational unit may be presented as one or more vCPUs which are measured as Cores. For more information about definitions of terms pertaining to Broadcom software, such as Core, see [Broadcom Software Offerings — Agreements and Resources](https://www.broadcom.com/company/legal/licensing).
+The following views can be used to count the number of Cores in use by a single Tanzu Greenplum Database cluster. `Core` is a unit of measurement dependent on the environment containing the Greenplum Database cluster. For example, in a physical computing environment, a Core is a single, physical computational unit of the Processor. In a virtual computing environment, a single, physical computational unit may be presented as one or more vCPUs which are measured as Cores. For more information about definitions of terms pertaining to Broadcom software, such as Core, see [Broadcom Software Offerings — Agreements and Resources](https://www.broadcom.com/company/legal/licensing).
 
 The `gp_count_cores` module is a Greenplum Database extension.
 
@@ -35,7 +35,7 @@ The `gp_num_cores_segments` view returns the total number of Cores in the runnin
 
 |Column|Type|Description|
 |------|------|---------|
-|n_cores|numeric|The total number of cores in the running Greenplum cluster excluding the coordinator|
+|n_cores|numeric|The total number of cores in the running Greenplum cluster excluding the coordinator.|
 
 
 ### The gp_num_cores_per_host View
