@@ -653,6 +653,63 @@ on t2_issue_12407.c = any (array(select xxx.tc union all select t1_issue_12407.a
 select * from (select 'str' tc) xxx left join  t2_issue_12407
 on t2_issue_12407.c = any (array(select xxx.tc union all select t1_issue_12407.a::text from t1_issue_12407));
 
+-- The following tests ensure that Orca generates a valid plan when a
+-- Union expression includes a Universal outer child along with a mix
+-- of Replicated and Non-Singleton inner children. Before this
+-- commit, while aligning the distribution of the inner children with
+-- that of the outer child, we requested the inner children to be
+-- segment-only Singletons, as the query was a DML operation. As a
+-- result, the Replicated child remained Replicated, while the
+-- Non-Singleton child was converted to a Singleton, causing them to
+-- mismatch. Moving forward, we will request a coordinator-only
+-- Singleton for all inner children to prevent this conflict, if the
+-- Union All has more than two children.
+
+-- Before this fix, ORCA added a hash filter above the Union All, which
+-- was incompatible with the segment-only Singleton child. This resulted
+-- in an invalid plan that led to the "unexpected gang size" error.
+
+create table rep (a int) distributed replicated;
+insert into rep select i from generate_series (1, 10) i; 
+analyze rep;
+create table rand (a int) distributed randomly;
+insert into rand select i from generate_series (1, 10000) i;
+analyze rand;
+
+explain create table union_mix as select * from (
+select 0 as flag
+union all select 0 as flag from rep
+union all select 0 as flag from rand
+) as v distributed randomly;
+
+create table union_mix as select * from (
+select 0 as flag
+union all select 0 as flag from rep
+union all select 0 as flag from rand
+) as v distributed randomly;
+
+select count(*) from union_mix;
+drop table union_mix;
+
+-- Before this fix, ORCA incorrectly concluded the Union All output to
+-- be Replicated, despite the fact that one of the children was enforced
+-- into a segment-only Singleton. This resulted in missing data in the
+-- final output.
+explain create table union_mix as select * from (
+select 0 as flag
+union all select 0 as flag from rep
+union all select 0 as flag from rand
+) as v distributed replicated;
+
+create table union_mix as select * from (
+select 0 as flag
+union all select 0 as flag from rep
+union all select 0 as flag from rand
+) as v distributed replicated;
+
+select count(*) from union_mix;
+drop table union_mix, rep, rand;
+
 --
 -- Clean up
 --

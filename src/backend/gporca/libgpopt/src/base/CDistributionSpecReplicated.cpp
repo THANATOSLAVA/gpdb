@@ -39,6 +39,8 @@ using namespace gpopt;
 BOOL
 CDistributionSpecReplicated::FSatisfies(const CDistributionSpec *pdss) const
 {
+	// EdtReplicated is required only
+	// A derived replicated property has to be either strict or tainted
 	GPOS_ASSERT(Edt() != CDistributionSpec::EdtReplicated);
 
 	if (Edt() == CDistributionSpec::EdtTaintedReplicated)

@@ -119,6 +119,9 @@ CDistributionSpecRandom::FSatisfies(const CDistributionSpec *pds) const
 		return true;
 	}
 
+	// Random satisfies Random if the requested spec is NOT duplicate
+	// sensitive. If the requested spec is duplicate sensitive, the
+	// derived property has to be duplicate sensitive as well.
 	if (EdtRandom == pds->Edt() &&
 		(IsDuplicateSensitive() ||
 		 !CDistributionSpecRandom::PdsConvert(pds)->IsDuplicateSensitive()))

@@ -116,10 +116,29 @@ CPhysicalSerialUnionAll::PdsRequired(
 
 	if (CDistributionSpec::EdtUniversal == pdsOuter->Edt())
 	{
-		// require inner child to be on a single host in order to avoid
-		// duplicate values when doing UnionAll operation with Universal outer child
-		// Example: select 1 union all select i from x;
-		return GPOS_NEW(mp) CDistributionSpecSingleton();
+		if (2 == exprhdl.Arity())
+		{
+			// require inner child to be on a single host in order to avoid
+			// duplicate values when doing UnionAll operation with Universal
+			// outer child Example: select 1 union all select i from x;
+			return GPOS_NEW(mp) CDistributionSpecSingleton();
+		}
+		else
+		{
+			// If the arity exceeds 2, we have to be prepared for the
+			// scenario where the inner children consists a mix of
+			// Universal, Replicated, Hash and Random inputs. In that
+			// case, we should request a coordinator-only Singleton.
+			// This prevents a situation where a Replicated child
+			// satisfies a segment-only Singleton request and remains
+			// Replicated, while a Non-Singleton (Hash, Random) child
+			// fails to satisfy the Singleton request and is forced
+			// into a Singleton via a Gather motion, leading to a
+			// conflict in deriving Replicated vs. Singleton
+			// properties from Union All.
+			return GPOS_NEW(mp) CDistributionSpecSingleton(
+				CDistributionSpecSingleton::EstMaster);
+		}
 	}
 
 	if (CDistributionSpec::EdtStrictReplicated == pdsOuter->Edt() ||
