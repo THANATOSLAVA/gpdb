@@ -626,3 +626,16 @@ reset gp_print_create_gang_time;
 reset optimizer;
 drop function cleanupAllGangs();
 drop table t_create_gang_time;
+
+-- test for shared snapshot collision when restore_guc_to_QE called
+set gp_gang_creation_retry_count = 0;
+create table t_snapshot_collision(a int);
+insert into t_snapshot_collision values(1);
+select gp_inject_fault_infinite('set_variable_fault', 'error', dbid) from gp_segment_configuration where content=0 and role='p';
+select gp_inject_fault('proc_kill', 'suspend', 2, sess_id) from pg_stat_activity where sess_id = current_setting('gp_session_id')::int; -- force ResetAllGangs()
+set gp_interconnect_transmit_timeout = '3s'; -- fails due to set_variable_fault
+select * from t_snapshot_collision;
+select gp_inject_fault('proc_kill', 'reset', 2);
+select gp_inject_fault('set_variable_fault', 'reset', dbid) from gp_segment_configuration where content=0 and role='p';
+drop table t_snapshot_collision;
+reset gp_gang_creation_retry_count;
