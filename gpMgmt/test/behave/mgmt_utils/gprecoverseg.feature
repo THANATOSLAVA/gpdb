@@ -2637,6 +2637,7 @@ Scenario Outline: <scenario> gprecoverseg -c content should succeed when one or 
       And the user immediately restarts mirror 0
       And gp_segment_connect_timeout GUC value is updated to 1s
       And the user runs sql "DROP TABLE IF EXISTS test_recoverseg; CREATE TABLE test_recoverseg AS SELECT generate_series(1,100000000) AS a;" in "postgres" on primary segment with content 0
+      And user can start transactions
       And wal file is switched 10 times on primary 0
      When the user runs "gprecoverseg -ar"
      Then gprecoverseg should return a return code of 0
