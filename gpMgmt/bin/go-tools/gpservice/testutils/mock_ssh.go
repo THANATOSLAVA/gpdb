@@ -68,7 +68,6 @@ func (s *sshSession) Exit(code int) {
 		s.testHandler.Fatalf("unexpected error: %v", err)
 	}
 
-	s.Close()
 }
 
 func (s *sshSession) Close() {
