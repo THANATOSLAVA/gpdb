@@ -2718,7 +2718,7 @@ jobs:
               opts="-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -i cluster_1/private_key.pem"
               while read -r ip host extra; do
                   scp $opts cluster_2/.ssh/*private_key.pem gpadmin@"$ip":~/.ssh/
-                  ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/config && chmod 0600 ~/.ssh/config" < cluster_2/.ssh/config
+                  ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/config && chmod 0600 ~/.ssh/config" < cluster_2/ssh_config_internal
                   ssh $opts [[ os_username ]]@"$ip" -- "sudo bash -c 'cat - >> /etc/hosts'" < cluster_2/etc_hostfile
                   ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/known_hosts" < cluster_2/.ssh/known_hosts
               done < cluster_1/ssh_config_hostfile
@@ -2726,7 +2726,7 @@ jobs:
               opts="-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -i cluster_2/private_key.pem"
               while read -r ip host extra; do
                   scp $opts cluster_1/.ssh/*private_key.pem gpadmin@"$ip":~/.ssh/
-                  ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/config && chmod 0600 ~/.ssh/config" < cluster_1/.ssh/config
+                  ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/config && chmod 0600 ~/.ssh/config" < cluster_1/ssh_config_internal
                   ssh $opts [[ os_username ]]@"$ip" -- "sudo bash -c 'cat - >> /etc/hosts'" < cluster_1/etc_hostfile
                   ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/known_hosts" < cluster_1/.ssh/known_hosts
               done < cluster_2/ssh_config_hostfile
@@ -2749,6 +2749,9 @@ jobs:
               cp -r cluster_1/.ssh cluster_env_files
               cat cluster_2/hostfile_all >> cluster_env_files/hostfile_all
               cat cluster_2/etc_hostfile >> cluster_env_files/etc_hostfile
+              cat cluster_2/ssh_config_hostfile >> cluster_env_files/ssh_config_hostfile
+              cat cluster_2/ssh_config_external >> cluster_env_files/ssh_config_external
+              cat cluster_2/ssh_config_internal >> cluster_env_files/ssh_config_internal
               cat cluster_2/hostfile_init >> cluster_env_files/hostfile_init
 
               cp cluster_2/.ssh/*.pem cluster_env_files/.ssh
