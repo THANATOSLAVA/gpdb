@@ -611,7 +611,7 @@ Feature: gpstate tests
         And the user asynchronously runs "gprecoverseg -aF" and the process is saved
         Then the user just waits until recovery_progress.file is created in gpAdminLogs
         And verify that pg_basebackup is running for content 0
-        And sql "begin; DROP TABLE IF EXISTS test1; CREATE TABLE test1 AS SELECT generate_series(1,10000000) AS a; commit;" is executed in "postgres" db
+        And sql "begin; DROP TABLE IF EXISTS test1; CREATE TABLE test1 AS SELECT generate_series(1,90000000) AS a; commit;" is executed in "postgres" db
         And the user reset the base_backup_post_create_checkpoint on the primary on content 0
         And verify that pg_basebackup is not running for content 0
         And the user runs "gpstate -e"

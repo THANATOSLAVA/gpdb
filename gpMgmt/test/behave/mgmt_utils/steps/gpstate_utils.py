@@ -75,7 +75,7 @@ def impl(context):
         time.sleep(2)
 
     if attempt == num_retries:
-        raise Exception('Could not find matching string')
+        raise Exception('Either startup recovery of segment is already completed or gprecoverseg failed')
 
 @then('gpstate output contains "{recovery_types}" entries for mirrors of content {contents}')
 def impl(context, recovery_types, contents):
