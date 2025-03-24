@@ -1,0 +1,16 @@
+#! /bin/bash
+
+set -eux -o pipefail
+
+su gpadmin -c "
+source /usr/local/greenplum-db/greenplum_path.sh
+export PATH=/usr/local/go/bin:\$PATH
+export GPHOME=/usr/local/greenplum-db
+
+mkdir -p /home/gpadmin/.config/systemd/user
+cd /home/gpadmin/
+/gpdb-scripts/generate_ssl_cert_multi_host.bash
+cd /gpdb_src/gpMgmt/bin/go-tools/
+make integration FILE=/gpdb-scripts/configs/allhosts UTILITY='$1' PACKAGE='$2'
+"
+

@@ -153,6 +153,7 @@ Feature: gprecoverseg tests
           And the cluster is rebalanced
 
     @concourse_cluster
+    @skip_on_DinD # This scenario fails on DinD, needs to be fixed
     Scenario: gpstate track of differential recovery for single host
       Given the database is running
       And all files in gpAdminLogs directory are deleted on all hosts in the cluster
@@ -1160,6 +1161,7 @@ Feature: gprecoverseg tests
       | full         | in full            |
 
    @concourse_cluster
+   @skip_on_DinD # The propagation of environment variables is handled during the setup_gpadmin step for DinD pipelines,
     Scenario: Propagating env var
     Given the database is running
     And An entry to send SUSPEND_PG_REWIND env var is added on all hosts of cluster

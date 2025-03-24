@@ -1263,7 +1263,7 @@ def impl(context, master, standby):
                        cmd,
                        context.master_hostname,
                        os.getenv("GPHOME") + '/greenplum_path.sh',
-                       'export MASTER_DATA_DIRECTORY=%s' % context.standby_data_dir)
+                       'export MASTER_DATA_DIRECTORY=%s;export PGPORT=%s' % (context.standby_data_dir, str(os.environ.get("PGPORT"))))
 
     context.stdout_position = 0
     context.master_port = os.environ.get("PGPORT")
@@ -1301,8 +1301,8 @@ def impl(context,master, standby, standby_address):
                        cmd,
                        context.master_hostname,
                        os.getenv("GPHOME") + '/greenplum_path.sh',
-                       'export MASTER_DATA_DIRECTORY=%s' % context.standby_data_dir,
-                        validateAfter)
+                       'export MASTER_DATA_DIRECTORY=%s;export PGPORT=%s' % (context.standby_data_dir,
+                       str(os.environ.get("PGPORT"))), validateAfter)
 
     context.stdout_position = 0
     context.master_port = os.environ.get("PGPORT")

@@ -1,0 +1,3445 @@
+{% set CLI_BEHAVE_TESTS = [
+                      { 'name': 'gpinitstandby',
+                        'use_concourse_cluster': true,
+                        'sudo_access_on_hosts': true,
+                        'number_of_nodes': '3' },
+                      { 'name': 'gprecoverseg',
+                        'use_concourse_cluster': true,
+                        'number_of_nodes': '3',
+                        'sudo_access_on_hosts': true },
+                      { 'name': 'gprecoverseg_newhost',
+                        'use_concourse_cluster': true,
+                        'number_of_nodes': '7',
+                        'reserve_spare_hosts': true,
+                        'sudo_access_on_hosts': true,
+                        'set_max_connections': true },
+                      { 'name': 'gpssh-exkeys',
+                        'use_concourse_cluster': true,
+                        'number_of_nodes': '4' },
+                      { 'name': 'gpmovemirrors',
+                        'use_concourse_cluster': true,
+                        'number_of_nodes': '4',
+                        'sudo_access_on_hosts': true },
+                      { 'name': 'gpaddmirrors',
+                        'use_concourse_cluster': true,
+                        'number_of_nodes': '4' },
+                      { 'name': 'gpstate',
+                        'use_concourse_cluster': true,
+                        'sudo_access_on_hosts': true,
+                        'number_of_nodes': '3' },
+                      { 'name': 'gpstart',
+                        'use_concourse_cluster': true,
+                        'sudo_access_on_hosts': true,
+                        'number_of_nodes': '3' },
+                      { 'name': 'gpstop',
+                        'use_concourse_cluster': true,
+                        'sudo_access_on_hosts': true,
+                        'number_of_nodes': '3' },
+                      { 'name': 'gpconfig',
+                        'use_concourse_cluster': true,
+                        'env': 'LC_CTYPE: en_US.utf8',
+                        'sudo_access_on_hosts': true,
+                        'number_of_nodes': '3' },
+                      { 'name': 'gpcheckperf',
+                        'use_concourse_cluster': true,
+                        'sudo_access_on_hosts': true ,
+                        'number_of_nodes': '3' },
+                      { 'name': 'gpactivatestandby',
+                        'use_concourse_cluster': true,
+                        'sudo_access_on_hosts': true,
+                        'set_max_connections': true,
+                        'number_of_nodes': '3'},
+                    ] %}
+
+{% set CLI_TESTS_GROUP3 = [
+                      {'name': 'replication_slots',
+                       'use_concourse_cluster': false},
+                      { 'name': 'analyzedb',
+                        'use_concourse_cluster': false },
+                      { 'name': 'gpreload',
+                        'use_concourse_cluster': false },
+                      { 'name': 'gpinitsystem',
+                        'use_concourse_cluster': false },
+                      { 'name': 'gpcheckcat',
+                        'use_concourse_cluster': false },
+                      { 'name': 'gp_bash_functions.sh',
+                        'use_concourse_cluster': false },
+                      { 'name': 'gpssh',
+                        'use_concourse_cluster': false },
+                      { 'name': 'gplogfilter',
+                        'use_concourse_cluster': false},
+                    ] %}
+## ======================================================================
+##                   _
+##   __ _ _ __   ___| |__   ___  _ __ ___
+##  / _` | '_ \ / __| '_ \ / _ \| '__/ __|
+## | (_| | | | | (__| | | | (_) | |  \__ \
+##  \__,_|_| |_|\___|_| |_|\___/|_|  |___/
+## ======================================================================
+## NOTE: only one anchors section is allowed per file, so we define this
+##  at the top of the file so anchors are usable as early as possible.
+anchors:
+- &brcm_svc_account_credentials
+  username: ((brcm-service-account-jfrog-user))
+  password: ((brcm-service-account-jfrog-identity-token))
+
+- &brcm_artifactory_info
+  uri: https://usw1.packages.broadcom.com
+  <<: *brcm_svc_account_credentials
+
+- &brcm_artifactory_put_params
+  repo: tds-greenplum-generic-dev-local
+  module_layout: none
+
+- &brcm_artifactory_repo_path
+  ARTIFACTORY_REPO_PATH: greenplum/gpdr/ci/prod
+
+- &default_platform
+  PLATFORM: [[ os_type ]]-gpdb6
+  GPDB_VERSION: 6
+
+- &get_default_params
+  tags: [broadcom-internal]
+  attempts: 5
+
+
+- &get_DinD_default_params
+  CONTAINER_REGISTRY: ((container-registry-pull))
+  CONTAINER_REGISTRY_PROJECT: ((container-registry-project))
+  CONTAINER_REGISTRY_USERNAME: ((brcm-service-account-jfrog-user))
+  CONTAINER_REGISTRY_CREDENTIALS: ((brcm-service-account-jfrog-identity-token))
+  OS_TYPE: [[ os_type ]]
+
+- &put_default_params
+  tags: [broadcom-internal]
+  inputs: detect
+  attempts: 5
+  timeout: 24h
+
+- &ccp_default_params
+  action: create
+  delete_on_failure: true
+  generate_random_name: true
+  terraform_source: ccp_src/google/
+
+- &ccp_default_vars
+  instance_type: n1-standard-1
+  <<: *default_platform
+
+- &destroy_common
+  action: destroy
+  terraform_source: ccp_src/google/
+
+- &ccp_destroy
+  put: terraform
+  inputs: detect
+  timeout: 24h
+  attempts: 5
+  params:
+    <<: *destroy_common
+    env_name_file: terraform/name
+  get_params:
+    action: destroy
+
+- &ccp_destroy_two_clusters
+  in_parallel:
+    - put: terraform_1
+      inputs: detect
+      timeout: 24h
+      attempts: 5
+      params:
+        <<: *destroy_common
+        env_name_file: terraform_1/name
+      get_params:
+        action: destroy
+    - put: terraform_2
+      inputs: detect
+      timeout: 24h
+      attempts: 5
+      params:
+        <<: *destroy_common
+        env_name_file: terraform_2/name
+      get_params:
+        action: destroy
+
+- &ccp_gen_cluster_default_params
+  GOOGLE_CREDENTIALS: ((google-service-account-key/[[ variables_type ]]))
+  GOOGLE_PROJECT_ID: ((google-project-id))
+  GOOGLE_ZONE: ((google-zone))
+  GOOGLE_SERVICE_ACCOUNT: ((google-service-account/[[ variables_type ]]))
+  BUCKET_PATH: clusters-google/
+  BUCKET_NAME: ((tf-bucket-name))
+  CLOUD_PROVIDER: google
+  <<: *default_platform
+
+- &brcm_jfrog_svc_account_docker_credentials
+  username: ((brcm-service-account-jfrog-user))
+  password: ((brcm-service-account-jfrog-identity-token))
+
+- &brcm_jfrog_svc_account_artifacts_credentials
+  url: https://usw1.packages.broadcom.com/artifactory/
+  user: ((brcm-service-account-jfrog-user))
+  password: ((brcm-service-account-jfrog-identity-token))
+
+- &set_failed
+  do:
+    - task: on_failure_set_failed
+      timeout: 24h
+      attempts: 5
+      config:
+        platform: linux
+        image_resource:
+          type: registry-image
+          tags: [broadcom-internal]
+          source:
+            repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
+            tag: "latest"
+            <<: *brcm_jfrog_svc_account_docker_credentials
+        inputs:
+          - name: ccp_src
+          - name: terraform
+        run:
+          path: 'ccp_src/google/ccp_failed_test.sh'
+        params:
+          GOOGLE_CREDENTIALS: ((google-service-account-key/[[ variables_type ]]))
+          GOOGLE_PROJECT_ID: ((google-project-id))
+          GOOGLE_ZONE: ((google-zone))
+          GOOGLE_SERVICE_ACCOUNT: ((google-service-account/[[ variables_type ]]))
+          BUCKET_PATH: clusters-google/
+          BUCKET_NAME: ((tf-bucket-name))
+
+- &set_failed_two_clusters_common
+  platform: linux
+  image_resource:
+    type: registry-image
+    tags: [broadcom-internal]
+    source:
+      repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
+      tag: "latest"
+      <<: *brcm_jfrog_svc_account_docker_credentials
+  run:
+    path: 'ccp_src/google/ccp_failed_test.sh'
+  params:
+    GOOGLE_CREDENTIALS: ((google-service-account-key/[[ variables_type ]]))
+    GOOGLE_PROJECT_ID: ((google-project-id))
+    GOOGLE_ZONE: ((google-zone))
+    GOOGLE_SERVICE_ACCOUNT: ((google-service-account/[[ variables_type ]]))
+    BUCKET_PATH: clusters-google/
+    BUCKET_NAME: ((tf-bucket-name))
+
+- &terraform_cluster
+  type: terraform
+  source:
+    env:
+      GOOGLE_CREDENTIALS: ((google-service-account-key/[[ variables_type ]]))
+    vars:
+      project_id: ((google-project-id))
+    backend_type: gcs
+    backend_config:
+      # This is not parameterized, on purpose. All tfstates will go to this spot,
+      # and different teams will place their clusters' tfstate files under different paths
+      bucket: gpdb-pipeline-dynamic-terraform
+      prefix: clusters-google/
+      credentials: ((google-service-account-key/[[ variables_type ]]))
+
+- &set_failed_two_clusters
+  in_parallel:
+    - task: on_failure_set_failed-1
+      timeout: 24h
+      attempts: 5
+      config:
+        <<: *set_failed_two_clusters_common
+        inputs:
+          - name: ccp_src
+          - name: terraform_1
+    - task: on_failure_set_failed-2
+      timeout: 24h
+      attempts: 5
+      config:
+        <<: *set_failed_two_clusters_common
+        inputs:
+          - name: ccp_src
+          - name: terraform_2
+
+## ======================================================================
+##   __ _ _ __ ___  _   _ _ __  ___
+##  / _` | '__/ _ \| | | | '_ \/ __|
+## | (_| | | | (_) | |_| | |_) \__ \
+##  \__, |_|  \___/ \__,_| .__/|___/
+##  |___/                |_|
+## ======================================================================
+
+groups:
+- name: all
+  jobs:
+  - gate_compile_start
+  - compile_gpdb_[[ compile_platform ]]
+  - check_format
+  {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
+  - prepare_binary_swap_gpdb_[[ os_type ]]
+  {% endif %}
+  - test_gpdb_clients_[[ os_type ]]
+  {% if os_type == compile_platform  %}
+  - publish_server_builds
+  {% endif %}
+  {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  - compile_gpdb_sles12
+  - test_gpdb_clients_sles12
+  - compile_gpdb_clients_windows
+  - test_gpdb_clients_windows
+  {% endif %}
+  - gate_compile_end
+{% if "icw" in test_sections %}
+  ## --------------------------------------------------------------------
+  - gate_icw_start
+  - icw_gporca_[[ os_type ]]
+  - icw_planner_[[ os_type ]]
+  - icw_gpexpand_[[ os_type ]]
+  - icw_gporca_icproxy_[[ os_type ]]
+  - icw_planner_icproxy_[[ os_type ]]
+  - icw_planner_ictcp_[[ os_type ]]
+  - icw_mirrorless_[[ os_type ]]
+  - icw_gporca_memory_[[ os_type ]]
+  # Not support enable fips on ubuntu20.04
+  {% if os_type != "ubuntu20.04" and os_type != "oel7-uek" and os_type != "oel8-uek" %}
+  - fips_[[ os_type ]]
+  {% endif %}
+  - unit_tests_gporca_[[ os_type ]]
+  - gpdb_pitr_[[ os_type ]]
+  - interconnect_[[ os_type ]]
+  - pg_upgrade_[[ os_type ]]
+  - hot_standby_[[ os_type ]]
+  - gate_icw_end
+{% endif %}
+
+{% if "cli_ccp" in test_sections %}
+  ## --------------------------------------------------------------------
+  - gate_cli_ccp_start
+  {% if os_type == "centos6" or os_type == "centos7" %}
+  - gpperfmon_[[ os_type ]]
+  {% endif %}
+  - cli_cross_subnet_[[ os_type ]]
+{% for test in CLI_BEHAVE_TESTS %}
+  - [[ test.name ]]_[[ os_type ]]
+{% endfor %}
+  - gpservice_cli_[[ os_type ]]
+  - gpexpand_[[ os_type ]]
+  - resource_group_[[ os_type ]]
+  - gate_cli_ccp_end
+{% endif %}
+{% if "cli" in test_sections %}
+  - gate_cli_start
+  - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_[[ os_type ]]
+  - gpexpand_demo_[[ os_type ]]
+  - check_[[ os_type ]]
+{% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
+  - unit_tests_gotools_[[ os_type ]]
+  - lint_gotools_[[ os_type ]]
+{% endif %}
+  - gate_cli_end
+{% endif %}
+
+{% if "aa" in test_sections %}
+  ## --------------------------------------------------------------------
+  - gate_advanced_analytics_start
+  - madlib_build_gppkg_[[ os_type ]]
+  - madlib_test_orca_[[ os_type ]]
+  - madlib_test_planner_[[ os_type ]]
+  - gate_advanced_analytics_end
+{% endif %}
+
+
+## ======================================================================
+{% if "release" in test_sections or build_test_rc_rpm or directed_release %}
+{% if os_type == compile_platform  %}
+- name: release
+  jobs:
+{% if "release" in test_sections or directed_release %}
+  - gate_icw_end
+  - gate_cli_ccp_end
+  - gate_cli_end
+  - gate_advanced_analytics_end
+  - gate_release_candidate_start
+  - release_candidate
+{% endif %}
+
+{% if not directed_release %}
+  {% if os_type != "ubuntu20.04" %}
+  - build_release_candidate_rpms
+  {% endif %}
+{% endif %}
+
+
+{% endif %}
+{% endif %}
+## ======================================================================
+
+- name: compile
+  jobs:
+  - gate_compile_start
+  - compile_gpdb_[[ compile_platform ]]
+  - check_format
+  {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
+  - prepare_binary_swap_gpdb_[[ os_type ]]
+  {% endif %}
+  - test_gpdb_clients_[[ os_type ]]
+  {% if os_type == compile_platform  %}
+  - publish_server_builds
+  {% endif %}
+  {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  - compile_gpdb_sles12
+  - test_gpdb_clients_sles12
+  - compile_gpdb_clients_windows
+  - test_gpdb_clients_windows
+  {% endif %}
+  - gate_compile_end
+
+{% if "icw" in test_sections %}
+## ======================================================================
+
+- name: icw
+  jobs:
+  - gate_compile_end
+  - gate_icw_start
+  - icw_gporca_[[ os_type ]]
+  - icw_planner_[[ os_type ]]
+  - icw_gporca_icproxy_[[ os_type ]]
+  - icw_planner_icproxy_[[ os_type ]]
+  - icw_planner_ictcp_[[ os_type ]]
+  - icw_mirrorless_[[ os_type ]]
+  - icw_gporca_memory_[[ os_type ]]
+  # Not support enable fips on ubuntu20.04
+  {% if os_type != "ubuntu20.04" and os_type != "oel7-uek" and os_type != "oel8-uek" %}
+  - fips_[[ os_type ]]
+  {% endif %}
+  - unit_tests_gporca_[[ os_type ]]
+  - gpdb_pitr_[[ os_type ]]
+  - interconnect_[[ os_type ]]
+  - icw_gpexpand_[[ os_type ]]
+  - pg_upgrade_[[ os_type ]]
+  - hot_standby_[[ os_type ]]
+  - gate_icw_end
+{% endif %}
+
+{% if "cli_ccp" in test_sections %}
+## ======================================================================
+
+- name: cli_ccp
+  jobs:
+  - gate_compile_end
+  - gate_cli_ccp_start
+  {% if os_type == "centos6" or os_type == "centos7" %}
+  - gpperfmon_[[ os_type ]]
+  {% endif %}
+  - cli_cross_subnet_[[ os_type ]]
+  {% for test in CLI_BEHAVE_TESTS %}
+  - [[ test.name ]]_[[ os_type ]]
+  {% endfor %}
+  - gpservice_cli_[[ os_type ]]
+  - gpexpand_[[ os_type ]]
+  - resource_group_[[ os_type ]]
+  - gate_cli_ccp_end
+{% endif %}
+
+{% if "cli" in test_sections %}
+- name: cli
+  jobs:
+  - gate_cli_start
+  - gpexpand_demo_[[ os_type ]]
+  - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_[[ os_type ]]
+  - check_[[ os_type ]]
+{% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
+  - unit_tests_gotools_[[ os_type ]]
+  - lint_gotools_[[ os_type ]]
+{% endif %}
+  - gate_cli_end
+{% endif %}
+
+{% if "aa" in test_sections %}
+- name: advancedanalytics
+  jobs:
+  - gate_compile_end
+  - gate_advanced_analytics_start
+  - madlib_build_gppkg_[[ os_type ]]
+  - madlib_test_orca_[[ os_type ]]
+  - madlib_test_planner_[[ os_type ]]
+  - gate_advanced_analytics_end
+{% endif %}
+
+## ======================================================================
+##                                           _
+##  _ __ ___  ___  ___  _   _ _ __ ___ ___  | |_ _   _ _ __   ___  ___
+## | '__/ _ \/ __|/ _ \| | | | '__/ __/ _ \ | __| | | | '_ \ / _ \/ __|
+## | | |  __/\__ \ (_) | |_| | | | (_|  __/ | |_| |_| | |_) |  __/\__ \
+## |_|  \___||___/\___/ \__,_|_|  \___\___|  \__|\__, | .__/ \___||___/
+##                                               |___/|_|
+## ======================================================================
+
+resource_types:
+- name: terraform
+  type: registry-image
+  tags: [broadcom-internal]
+  check_every: 24h
+  source:
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/terraform-resource"
+    tag: 1.9.4
+    <<: *brcm_jfrog_svc_account_docker_credentials
+- name: gcs
+  type: registry-image
+  tags: [broadcom-internal]
+  check_every: 24h
+  source:
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/frodenas/gcs-resource"
+    tag: latest
+    <<: *brcm_jfrog_svc_account_docker_credentials
+- name: artifactory-resource
+  tags: [broadcom-internal]
+  type: registry-image
+  source:
+    repository: "tas-ecosystem-docker-virtual.usw1.packages.broadcom.com/artifactory-path-version-resource"
+    <<: *brcm_jfrog_svc_account_docker_credentials
+    tag: 0.0.6
+- name: git
+  type: registry-image
+  tags: [broadcom-internal]
+  check_every: 24h
+  source:
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/concourse/git-resource"
+    tag: latest
+    <<: *brcm_jfrog_svc_account_docker_credentials
+
+## ======================================================================
+##  _ __ ___  ___  ___  _   _ _ __ ___ ___  ___
+## | '__/ _ \/ __|/ _ \| | | | '__/ __/ _ \/ __|
+## | | |  __/\__ \ (_) | |_| | | | (_|  __/\__ \
+## |_|  \___||___/\___/ \__,_|_|  \___\___||___/
+## ======================================================================
+
+resources:
+#used in test_gpdb_clients_windows and the job only created when os_type == default_os_type
+# also used in icw and cli section jobs
+{% if (os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod")) or "cli_ccp" in test_sections or "icw" in test_sections %}
+- name: ccp_src
+  type: git
+  icon: git
+  tags: [broadcom-internal]
+  source:
+    branch: main
+    private_key: ((releng/gp-concourse-cluster-provisioner_rsa_read_deploy_key))
+    uri: ((gp-concourse-cluster-provisioner-git-remote))
+    version_depth: 10
+{% endif %}
+
+{% if "cli_ccp" in test_sections or "icw" in test_sections %}
+- name: ccp-image
+  type: registry-image
+  icon: docker
+  tags: [broadcom-internal]
+  source:
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
+    tag: 'latest'
+    <<: *brcm_jfrog_svc_account_docker_credentials
+
+- name: alpine-docker
+  type: registry-image
+  icon: docker
+  tags: [broadcom-internal]
+  source:
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/alpine"
+    tag: latest
+    <<: *brcm_jfrog_svc_account_docker_credentials
+
+- name: terraform
+  <<: *terraform_cluster
+{% endif %}
+
+- name: docker-in-docker
+  type: registry-image
+  check_every: 24h
+  source:
+    # Tried using the dind-compose image but the docker-compose version was too old (1.23.2, build 1110ad01).
+    # This is the same dind image that we used in Runway Concourse before switching to TPE Concourse.
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/runway-concourse-centos-dind
+    tag: 20.10.16
+    <<: *brcm_svc_account_credentials
+
+{% if "cli_ccp" in test_sections %}
+- name: terraform_1
+  <<: *terraform_cluster
+
+- name: terraform_2
+  <<: *terraform_cluster
+{% endif %}
+
+{% if "icw" in test_sections %}
+- name: icw_planner_[[ os_type ]]_dump
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/icw_planner_[[ os_type ]]_dump
+    path_pattern: 'dump_(?P<version>.*)\.sql\.xz$'
+
+{% endif %}
+- name: gpdb_src
+  type: git
+  icon: git
+  tags: [broadcom-internal]
+  source:
+    branch: ((gpdb-git-branch))
+    private_key: ((server/gp-gpdb_rsa_read_deploy_key))
+    uri: ((gpdb-git-remote))
+    ignore_paths:
+    - gpdb-doc/*
+    - README*
+    submodule_credentials:
+      - host: github.gwd.broadcom.net
+      - private_key: ((dataflow/gp-pgbouncer_rsa_read_deploy_key))
+        url: ../gp-pgbouncer.git
+
+{% if os_type == "ubuntu20.04" %}
+- name: gpdb_package_ubuntu20.04
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/gpdb-package-testing/deb_gpdb_ubuntu20.04
+    path_pattern: 'greenplum-db-(?P<version>6)-ubuntu20.04-amd64\.deb$'
+{% elif compile_platform == "rocky9" %}
+- name: gpdb_package_rocky9
+  type: artifactory-resource
+  icon: linux
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/gpdb-package-testing/rpm_gpdb_rocky9/gpdb6
+    path_pattern: 'greenplum-db-(?P<version>6)-rhel9-x86_64\.rpm$'
+{% elif os_type != "oel7-uek" and os_type != "oel8-uek" %}
+- name: previous_gpdb
+  type: artifactory-resource
+  icon: linux
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/server/released/gpdb6
+    path_pattern: 'greenplum-db-(((binswap-test-gpdb-version)))-[[ dist ]]-x86_64\.rpm$'
+{% endif %}
+
+{% if os_type != compile_platform  %}
+- name: gpdb6-[[ compile_platform ]]-build
+  type: registry-image
+  icon: docker
+  tags: [broadcom-internal]
+  source:
+    tag: latest
+    <<: *brcm_jfrog_svc_account_docker_credentials
+    {% if compile_platform == "rhel8" or compile_platform == "rhel9" %}
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-[[ compile_platform ]]-build"
+    {% else %}
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ compile_platform ]]-build"
+    {% endif %}
+{% endif %}
+
+  {% if ( os_type == compile_platform ) or ( os_type != compile_platform and "icw" in test_sections) %}
+   # for os_type oel8 and rhel8, gpdb6-oel8-build and gpdb6-rhel8-build is only used in icw job: unit_tests_gporca_[[os_type]]
+- name: gpdb6-[[ os_type ]]-build
+  type: registry-image
+  icon: docker
+  tags: [broadcom-internal]
+  source:
+    tag: latest
+    <<: *brcm_jfrog_svc_account_docker_credentials
+    {% if os_type == "rhel8" or os_type == "rhel9" %}
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-[[ os_type ]]-build"
+    {% elif os_type == "oel7-uek" or os_type == "oel8-uek" %}
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ compile_platform ]]-build"
+    {% else %}
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ os_type ]]-build"
+    {% endif %}
+  {%endif%}
+
+- name: gpdb6-[[ os_type ]]-test
+  type: registry-image
+  icon: docker
+  tags: [broadcom-internal]
+  source:
+    tag: latest
+    <<: *brcm_jfrog_svc_account_docker_credentials
+    {% if os_type == "rhel8" or os_type == "rhel9" %}
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-[[ os_type ]]-test"
+    {% elif os_type == "oel7-uek" or os_type == "oel8-uek" %}
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ compile_platform ]]-test"
+    {% else %}
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ os_type ]]-test"
+    {% endif %}
+{% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+- name: gpdb6-sles12-build
+  type: registry-image
+  icon: docker
+  tags: [broadcom-internal]
+  source:
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-sles12-build"
+    tag: latest
+    <<: *brcm_jfrog_svc_account_docker_credentials
+
+- name: gpdb6-centos7-test-for-windows
+  type: registry-image
+  icon: docker
+  tags: [broadcom-internal]
+  source:
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-centos7-test-golang"
+    tag: latest
+    <<: *brcm_jfrog_svc_account_docker_credentials
+{% endif %}
+
+- name: bin_gpdb
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/bin_gpdb
+    path_pattern: 'bin_gpdb_server_(?P<version>.*)\.tar\.gz$'
+
+- name: bin_gpdb_clients
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/bin_gpdb_clients
+    path_pattern: 'bin_gpdb_clients_(?P<version>.*)\.tar\.gz$'
+
+{% if "release" in test_sections or directed_release %}
+{% if not directed_release %}
+
+- name: bin_gpdb_icw_green
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/icw_green
+    path_pattern: 'bin_gpdb_server_(?P<version>.*)\.tar\.gz$'
+
+{% if os_type == compile_platform  %}
+- name: bin_gpdb_clients_[[ os_type ]]_rc
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-repo))
+    path: ((jf-artifactory-repo-clients-path))
+    # The version_constraint here enables us to sort artifacts based on both the semver version and the stemcell version.
+    # Since GPDB uses a combination of semver_version and dev.version,
+    # the version_constraint is necessary not only to sort by semver version but also to account for the dev version,
+    # ensuring we select the latest one.
+    version_constraint: '>=0.0.0-build.0'
+    {% if os_type == default_os_type %}
+    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel8_x86_64((rc-build-type-regex))\.tar\.gz$'
+    {% else %}
+    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-[[ dist ]]_x86_64((rc-build-type-regex))\.tar\.gz$'
+    {% endif %}
+{% endif %}
+
+{% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+- name: bin_gpdb_clients_sles12_rc
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-repo))
+    path: ((jf-artifactory-repo-clients-path))
+    version_constraint: '>=0.0.0-build.0'
+    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-sles12_x86_64((rc-build-type-regex))\.tar\.gz$'
+{% endif %}
+
+{% endif %}
+{% if os_type == default_os_type %}
+- name: server_src_rc
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-repo))
+    path: ((jf-artifactory-repo-server-src-path))
+    version_constraint: '>=0.0.0-build.0'
+{% if directed_release %}
+    path_pattern: '((gpdb-git-branch))-server-src-rc-(?P<version>\d+\.\d+\.\d+-dev\.\d+)\.g[0-9a-f]+((rc-build-type-regex))\.tar\.gz$'
+{% else %}
+    path_pattern: 'server-src-rc-(?P<version>\d+\.\d+\.\d+-dev\.\d+)\.g[0-9a-f]+((rc-build-type-regex))\.tar\.gz$'
+{% endif %}
+{% endif %}
+{% endif %}
+
+{% if "release" in test_sections and not directed_release %}
+{% if os_type == compile_platform  %}
+- name: bin_gpdb_[[ os_type ]]_rc
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-repo))
+    path: ((jf-artifactory-repo-server-path))
+    version_constraint: '>=0.0.0-build.0'
+{% if os_type == default_os_type %}
+    path_pattern: 'server-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel8_x86_64((rc-build-type-regex))\.tar\.gz$'
+{% else %}
+    path_pattern: 'server-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-[[ dist ]]_x86_64((rc-build-type-regex))\.tar\.gz$'
+{% endif %}
+{% endif %}
+{% endif %}
+
+{% if not directed_release and "release" in test_sections or build_test_rc_rpm %}
+{% if os_type != "ubuntu20.04" and os_type == compile_platform  %}
+- name: gpdb_rpm_installer_[[ os_type ]]
+  type: artifactory-resource
+  icon: linux
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-repo))
+    path: ((jf-artifactory-repo-server-path))
+    version_constraint: '>=0.0.0-build.0'
+{% if os_type == default_os_type %}
+    path_pattern: 'greenplum-db-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel8-x86_64((rc-build-type-regex))\.rpm$'
+{% else %}
+    path_pattern: 'greenplum-db-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-[[ dist ]]-x86_64((rc-build-type-regex))\.rpm$'
+{% endif %}
+
+- name: greenplum-database-release
+  type: git
+  icon: git
+  tags: [broadcom-internal]
+  source:
+    branch: main
+    private_key: ((releng/gp-greenplum-database-release_rsa_read_deploy_key))
+    uri: git@github.gwd.broadcom.net:TNZ/gp-greenplum-database-release.git
+    version_depth: 10
+
+- name: license_file
+  type: artifactory-resource
+  icon: text
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/osl/released/gpdb6
+    path_pattern: 'open_source_license_VMware_Greenplum_(?P<version>\d+\.\d+\.\d+)_GA\.txt$'
+
+{% endif %}
+{% endif %}
+
+{% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
+- name: binary_swap_gpdb_[[ os_type ]]
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/binary_swap_gpdb_[[ os_type ]]
+    path_pattern: 'bin_gpdb_(?P<version>.*)\.tar\.gz$'
+{% endif %}
+
+{% if os_type == compile_platform  %}
+- name: server-build-[[ os_type ]]
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-repo))
+    path: ((jf-artifactory-repo-server-path))
+    version_constraint: '>=0.0.0-build.0'
+    {% if os_type == default_os_type %}
+    path_pattern: 'server-build-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel8_x86_64((rc-build-type-regex))\.tar\.gz$'
+    {% else %}
+    path_pattern: 'server-build-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-[[ dist ]]_x86_64((rc-build-type-regex))\.tar\.gz$'
+    {% endif %}
+{% endif %}
+
+{% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+- name: bin_gpdb_centos7_rc
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: ((jf-artifactory-repo-server-path))
+    version_constraint: '>=0.0.0-build.0'
+    path_pattern: 'server-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel7_x86_64((rc-build-type-gcs))\.tar\.gz$'
+
+- name: bin_gpdb_sles12
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/bin_gpdb_sles12
+    path_pattern: 'bin_gpdb_server_(?P<version>.*)\.tar\.gz$'
+
+- name: bin_gpdb_clients_sles12
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/bin_gpdb_clients_sles12
+    path_pattern: 'bin_gpdb_clients_(?P<version>.*)\.tar\.gz$'
+
+- name: bin_gpdb_clients_windows
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/bin_gpdb_clients_windows
+    path_pattern: 'greenplum_clients(?P<version>.*)_x86_64\.tar\.gz$'
+
+- name: terraform_windows
+  type: terraform
+  source:
+    env:
+      GOOGLE_CREDENTIALS: ((google-service-account-key/[[ variables_type ]]))
+    vars:
+      project_id: ((google-project-id))
+      region: ((google-region))
+      zone: ((google-zone))
+    backend_type: gcs
+    backend_config:
+      # This is not parameterized, on purpose. All tfstates will go to this spot,
+      # and different teams will place their clusters' tfstate files under different paths
+      bucket: gpdb-pipeline-dynamic-terraform
+      prefix: gp-clients-windows-tests-google/
+      credentials: ((google-service-account-key/[[ variables_type ]]))
+{% endif %}
+
+- name: clang-toolchain
+  type: registry-image
+  icon: docker
+  tags: [broadcom-internal]
+  check_every: 24h
+  source:
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/clang-toolchain"
+    tag: v0.3
+    <<: *brcm_jfrog_svc_account_docker_credentials
+
+{% if not directed_release %}
+{% if os_type == default_os_type and "release" in test_sections and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+- name: bin_gpdb_clients_windows_rc
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-repo))
+    path: ((jf-artifactory-repo-clients-path))
+    version_constraint: '>=0.0.0-build.0'
+    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-windows_x86_64((rc-build-type-regex))\.msi$'
+{% endif %}
+{% endif %}
+{% if "aa" in test_sections %}
+- name: madlib_src
+  type: git
+  icon: git
+  tags: [broadcom-internal]
+  source:
+    branch: ((madlib-git-branch))
+    tag_filter: ((madlib-git-tag-filter))
+    uri: ((madlib-git-remote))
+    version_depth: 10
+
+- name: madlib_ci
+  type: git
+  icon: git
+  tags: [broadcom-internal]
+  source:
+    tag_filter: ((madlib-ci-tag-filter))
+    uri: ((madlib-ci-git-remote))
+    private_key: ((gp-madlib-ci_rsa_read_deploy_key))
+    version_depth: 10
+{% if os_type == "ubuntu20.04" %}
+- name: madlib_master_deb
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/bin_madlib_deb_ubuntu18
+    path_pattern: 'madlib-master-Linux\.ubuntu(?P<version>18)\.deb$'
+{% else %}
+- name: madlib_gppkg_[[ os_type ]]
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-intermediate-repo))
+    path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/madlib_gppkg
+    path_pattern: 'madlib-(?P<version>\d+\.\d+\.\d+)-gp6-[[ dist ]]-x86_64-\d+\.gppkg$'
+{% endif %}
+- name: cmake_tar
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/gp-internal-artifacts/madlib-snowflakes
+    path_pattern: 'cmake-(?P<version>3\.5\.2)-Linux-x86_64\.tar\.gz$'
+
+- name: pyxb
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/gp-internal-artifacts/madlib-snowflakes
+    path_pattern: 'PyXB-(?P<version>1\.2\.6)\.tar\.gz$'
+
+- name: eigen
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/gp-internal-artifacts/madlib-snowflakes
+    path_pattern: '(?P<version>3\.2)\.tar\.gz$'
+
+- name: boost
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/gp-internal-artifacts/madlib-snowflakes
+# Here, we need (?P<version>) in all three places, as it is necessary for selecting the correct Boost version.
+# We cannot rename Boost because the naming convention is determined by upstream.
+# We can reconsider the approach once we have a better solution for sorting.
+    path_pattern: 'boost_(?P<version>\d+)_(?P<version>[\d]+)_(?P<version>[\d]+)\.tar\.gz$'
+{% endif %}
+{% if "icw" in test_sections %}
+
+- name: postgres_for_fdw
+  type: artifactory-resource
+  icon: archive
+  tags: [broadcom-internal]
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/gp-internal-artifacts/postgres-fdw-dependencies
+    path_pattern: 'postgresql-(?P<version>10\.4)\.tar\.gz$'
+{% endif %}
+
+{% if ( pipeline_target == "prod" or pipeline_target == "tpe-prod") and ( os_type == default_os_type and without_asserts == "True" ) %}
+- name: reduced-frequency-trigger
+  type: time
+  source:
+    location: Asia/Kolkata
+    start: ((reduced-frequency-trigger-start-[[ os_type ]]))
+    stop: ((reduced-frequency-trigger-stop-[[ os_type ]]))
+    days: [ Monday, Tuesday, Wednesday, Thursday, Friday ]
+{% elif (pipeline_target == "prod" or pipeline_target == "tpe-prod") and os_type != default_os_type %}
+- name: reduced-frequency-trigger
+  type: time
+  source:
+    location: Asia/Kolkata
+    start: (("reduced-frequency-trigger-start-[[ os_type ]]"))
+    stop: (("reduced-frequency-trigger-stop-[[ os_type ]]"))
+    days: [Saturday]
+    interval: 336h
+{% endif %}
+
+- name: golang-image
+  type: registry-image
+  icon: docker
+  tags: [broadcom-internal]
+  check_every: 24h
+  source:
+    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/golang"
+    tag: 1.23.6
+    <<: *brcm_jfrog_svc_account_docker_credentials
+## ======================================================================
+##    _       _
+##   (_) ___ | |__  ___
+##   | |/ _ \| '_ \/ __|
+##   | | (_) | |_) \__ \
+##  _/ |\___/|_.__/|___/
+## |__/
+## ======================================================================
+
+jobs:
+
+## ======================================================================
+##  ____  _            _ _              _   _       _ _     _____         _
+## |  _ \(_)_ __   ___| (_)_ __   ___  | | | |_ __ (_) |_  |_   _|__  ___| |_ ___
+## | |_) | | '_ \ / _ \ | | '_ \ / _ \ | | | | '_ \| | __|   | |/ _ \/ __| __/ __|
+## |  __/| | |_) |  __/ | | | | |  __/ | |_| | | | | | |_    | |  __/\__ \ |_\__ \
+## |_|   |_| .__/ \___|_|_|_| |_|\___|  \___/|_| |_|_|\__|   |_|\___||___/\__|___/
+##         |_|
+## ======================================================================
+
+
+## ======================================================================
+##   ____                      _ _
+##  / ___|___  _ __ ___  _ __ (_) | ___
+## | |   / _ \| '_ ` _ \| '_ \| | |/ _ \
+## | |__| (_) | | | | | | |_) | | |  __/
+##  \____\___/|_| |_| |_| .__/|_|_|\___|
+##                      |_|
+## ======================================================================
+
+- name: gate_compile_start
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - get: gpdb_src
+      <<: *get_default_params
+      params:
+        skip_download: 'true'
+    {% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") and os_type == default_os_type and without_asserts == "False" %}
+      trigger: true
+    {% endif %}
+    {% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") and ( os_type != default_os_type or without_asserts == "True" ) %}
+    - get: reduced-frequency-trigger
+      trigger: true
+    {% endif %}
+
+- name: check_format
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - get: gpdb_src
+      <<: *get_default_params
+      trigger: true
+      passed: [gate_compile_start]
+    - get: clang-toolchain
+      <<: *get_default_params
+    - task: check_format
+      image: clang-toolchain
+      timeout: 24h
+      file: gpdb_src/concourse/tasks/check_format.yml
+
+- name: compile_gpdb_[[ compile_platform ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        passed: [gate_compile_start]
+        trigger: true
+      - get: gpdb6-[[ compile_platform ]]-build
+        <<: *get_default_params
+      - get: golang-image
+        <<: *get_default_params
+  - task: download_go_dependencies
+    file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+    image: golang-image
+    tags: [broadcom-internal]
+    params:
+      GIT_TOKEN: ((brcm-service-account-github-auth-token))
+  - task: compile_gpdb
+    timeout: 24h
+    file: gpdb_src/concourse/tasks/compile_gpdb.yml
+    image: gpdb6-[[ compile_platform ]]-build
+    params:
+      CONFIGURE_FLAGS: ((configure_flags_with_extensions))
+      BLD_TARGETS: "clients"
+      RC_BUILD_TYPE_GCS: ((rc-build-type-gcs))
+  - in_parallel:
+      steps:
+      - put: bin_gpdb
+        <<: *put_default_params
+        params:
+          file_pattern: gpdb_artifacts/bin_gpdb_server_*.tar.gz
+      - put: bin_gpdb_clients
+        <<: *put_default_params
+        params:
+          file_pattern: gpdb_artifacts/bin_gpdb_clients_*.tar.gz
+
+{% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
+- name: prepare_binary_swap_gpdb_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        passed: [compile_gpdb_[[ compile_platform ]]]
+      {% if os_type == "ubuntu20.04" %}
+      - get: gpdb_package
+        <<: *get_default_params
+        resource: gpdb_package_ubuntu20.04
+      {% elif compile_platform == "rocky9" %}
+      - get: gpdb_package
+        <<: *get_default_params
+        resource: gpdb_package_rocky9
+      {% else %}
+      - get: gpdb_package
+        <<: *get_default_params
+        resource: previous_gpdb
+      {% endif %}
+      - get: gpdb6-[[ compile_platform ]]-build
+        <<: *get_default_params
+  - task: generate_previous_bin_gpdb
+    timeout: 24h
+    file: gpdb_src/concourse/tasks/extract_package.yml
+    image: gpdb6-[[ compile_platform ]]-build
+  - put: binary_swap_gpdb_[[ os_type ]]
+    <<: *put_default_params
+    params:
+      file_pattern: gpdb_artifacts/bin_gpdb_*.tar.gz
+{% endif %}
+
+- name: test_gpdb_clients_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            <<: *get_default_params
+            trigger: true
+            passed: [compile_gpdb_[[ compile_platform ]]]
+          - get: bin_gpdb
+            <<: *get_default_params
+            passed: [compile_gpdb_[[ compile_platform ]]]
+          - get: bin_gpdb_clients
+            <<: *get_default_params
+            passed: [compile_gpdb_[[ compile_platform ]]]
+          - get: gpdb6-[[ os_type ]]-test
+            <<: *get_default_params
+    - task: run_tests
+      timeout: 24h
+      image: gpdb6-[[ os_type ]]-test
+      file: gpdb_src/concourse/tasks/test_gpdb_clients.yml
+
+{% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+- name: compile_gpdb_sles12
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+        steps:
+        - get: gpdb_src
+          <<: *get_default_params
+          trigger: true
+          passed: [gate_compile_start]
+        - get: gpdb6-sles12-build
+          <<: *get_default_params
+    - task: compile_gpdb
+      timeout: 24h
+      image: gpdb6-sles12-build
+      file: gpdb_src/concourse/tasks/compile_gpdb.yml
+      params:
+        CONFIGURE_FLAGS: {{configure_flags_with_extensions}}
+        TARGET_OS: sles
+        TARGET_OS_VERSION: "12"
+        BLD_TARGETS: "clients"
+        RC_BUILD_TYPE_GCS: ((rc-build-type-gcs))
+        SKIP_GOLANG_TOOLS: "true"
+    - in_parallel:
+        steps:
+        - put: bin_gpdb_sles12
+          <<: *put_default_params
+          params:
+            file_pattern: gpdb_artifacts/bin_gpdb_server_*.tar.gz
+        - put: bin_gpdb_clients_sles12
+          <<: *put_default_params
+          params:
+            file_pattern: gpdb_artifacts/bin_gpdb_clients_*.tar.gz
+
+- name: test_gpdb_clients_sles12
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            <<: *get_default_params
+            trigger: true
+            passed: [compile_gpdb_sles12]
+          - get: bin_gpdb
+            <<: *get_default_params
+            resource: bin_gpdb_sles12
+            passed: [compile_gpdb_sles12]
+          - get: bin_gpdb_clients
+            <<: *get_default_params
+            resource: bin_gpdb_clients_sles12
+            passed: [compile_gpdb_sles12]
+          - get: gpdb6-sles12-build
+            <<: *get_default_params
+    - task: run_tests
+      timeout: 24h
+      image: gpdb6-sles12-build
+      file: gpdb_src/concourse/tasks/test_gpdb_clients.yml
+
+- name: compile_gpdb_clients_windows
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  serial: true
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        passed: [gate_compile_start]
+        trigger: true
+      - get: gpdb6-[[ os_type ]]-build
+        <<: *get_default_params
+  - task: compile_gpdb_windows_remote
+    timeout: 24h
+    file: gpdb_src/concourse/tasks/compile_gpdb_remote_windows.yml
+    image: gpdb6-[[ os_type ]]-build
+    params:
+      REMOTE_HOST: ((remote_win_host_build))
+      REMOTE_PORT: ((remote_win_port_build))
+      REMOTE_USER: ((remote_win_user_build))
+      REMOTE_KEY: ((remote_win_key_build))
+  - put: bin_gpdb_clients_windows
+    <<: *put_default_params
+    params:
+      file_pattern: "gpdb_artifacts/greenplum_clients_*_x86_64.tar.gz"
+
+- name: test_gpdb_clients_windows
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: ccp_src
+        <<: *get_default_params
+        params: { depth: 10 }
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        passed: [compile_gpdb_clients_windows]
+      - get: bin_gpdb_clients_windows
+        <<: *get_default_params
+        passed: [compile_gpdb_clients_windows]
+      - get: bin_gpdb
+        <<: *get_default_params
+        resource: bin_gpdb_centos7_rc
+      - get: gpdb6-centos7-test-for-windows
+        <<: *get_default_params
+  - put: terraform_windows
+    inputs: detect
+    timeout: 24h
+    params:
+      action: create
+      delete_on_failure: true
+      generate_random_name: true
+      terraform_source: ccp_src/gpdb_windows_client_test/
+  - task: run_tests
+    timeout: 24h
+    file: gpdb_src/concourse/tasks/windows_remote_test.yml
+    image: gpdb6-centos7-test-for-windows
+    params:
+      REMOTE_PORT: ((remote_win_port_test))
+      REMOTE_USER: ((remote_win_user_test))
+      REMOTE_KEY: ((remote_win_key_test))
+  ensure:
+    put: terraform_windows
+    inputs: detect
+    timeout: 24h
+    attempts: 5
+    params:
+      action: destroy
+      env_name_file: terraform_windows/name
+      terraform_source: ccp_src/gpdb_windows_client_test/
+    get_params:
+      action: destroy
+{% endif %}
+{% if os_type == compile_platform  %}
+- name: publish_server_builds
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  old_name: Publish Server Builds
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        passed:
+        - compile_gpdb_[[ compile_platform ]]
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [compile_gpdb_[[ compile_platform ]]]
+      - get: gpdb6-[[ os_type ]]-build
+        <<: *get_default_params
+  - task: rename_server_build_artifacts
+    timeout: 24h
+    image: gpdb6-[[ os_type ]]-build
+    config:
+      platform: linux
+      inputs:
+        - name: gpdb_src
+        - name: bin_gpdb
+      outputs:
+        - name: output
+      params:
+        RC_BUILD_TYPE_GCS: ((rc-build-type-gcs))
+      run:
+        path: bash
+        args:
+          - -exc
+          - |
+            server_version="$(./gpdb_src/getversion --short)"
+            cp bin_gpdb/bin_gpdb_server_*.tar.gz "output/server-build-${server_version}-[[ dist ]]_x86_64${RC_BUILD_TYPE_GCS}.tar.gz"
+  - in_parallel:
+    - put: server-build-[[ os_type ]]
+      <<: *put_default_params
+      params:
+        file_pattern: output/server-build-*-[[ dist ]]*.tar.gz
+{% endif %}
+
+- name: gate_compile_end
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - get: gpdb_src
+      <<: *get_default_params
+      trigger: true
+      params:
+        skip_download: 'true'
+      passed:
+        - check_format
+        {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
+        - prepare_binary_swap_gpdb_[[ os_type ]]
+        {% endif %}
+        - test_gpdb_clients_[[ os_type ]]
+        {% if os_type == compile_platform  %}
+        - publish_server_builds
+        {% endif %}
+        {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+        - test_gpdb_clients_sles12
+        - test_gpdb_clients_windows
+        {% endif %}
+    - get: bin_gpdb
+      <<: *get_default_params
+      params:
+        skip_download: 'true'
+      passed:
+      - test_gpdb_clients_[[ os_type ]]
+      {% if os_type == compile_platform  %}
+      - publish_server_builds
+      {% endif %}
+    - get: bin_gpdb_clients
+      <<: *get_default_params
+      params:
+        skip_download: 'true'
+      passed: [test_gpdb_clients_[[ os_type ]]]
+    {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
+    - get: binary_swap_gpdb_[[ os_type ]]
+      <<: *get_default_params
+      params:
+        skip_download: 'true'
+      passed: [ prepare_binary_swap_gpdb_[[ os_type ]] ]
+    {% endif %}
+    {% if os_type == compile_platform  %}
+    - get: server-build-[[ os_type ]]
+      <<: *get_default_params
+      params:
+        skip_download: 'true'
+      passed: [publish_server_builds]
+    {% endif %}
+    {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+    - get: bin_gpdb_sles12
+      <<: *get_default_params
+      params:
+        skip_download: 'true'
+      passed: [ test_gpdb_clients_sles12 ]
+    - get: bin_gpdb_clients_sles12
+      <<: *get_default_params
+      params:
+        skip_download: 'true'
+      passed: [ test_gpdb_clients_sles12 ]
+    - get: bin_gpdb_clients_windows
+      <<: *get_default_params
+      params:
+        skip_download: 'true'
+      passed: [ test_gpdb_clients_windows ]
+    {% endif %}
+
+
+{% if "icw" in test_sections %}
+## ======================================================================
+##  ___ ______        __
+## |_ _/ ___\ \      / /
+##  | | |    \ \ /\ / /
+##  | | |___  \ V  V /
+## |___\____|  \_/\_/
+## ======================================================================
+
+- name: gate_icw_start
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - get: gpdb_src
+      <<: *get_default_params
+      trigger: true
+      params:
+        skip_download: 'true'
+      passed: [ gate_compile_end ]
+    - get: bin_gpdb
+      <<: *get_default_params
+      params:
+        skip_download: 'true'
+      passed: [ gate_compile_end ]
+    {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
+    - get: binary_swap_gpdb_[[ os_type ]]
+      <<: *get_default_params
+      params:
+        skip_download: 'true'
+      passed: [ gate_compile_end ]
+    {% endif %}
+    - get: bin_gpdb_clients
+      <<: *get_default_params
+      params:
+        skip_download: 'true'
+      passed: [ gate_compile_end ]
+    {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+    - get: bin_gpdb_sles12
+      <<: *get_default_params
+      params:
+        skip_download: 'true'
+      passed: [ gate_compile_end ]
+    - get: bin_gpdb_clients_sles12
+      <<: *get_default_params
+      params:
+        skip_download: 'true'
+      passed: [ gate_compile_end ]
+    - get: bin_gpdb_clients_windows
+      <<: *get_default_params
+      params:
+        skip_download: 'true'
+      passed: [ gate_compile_end ]
+    {% endif %}
+
+- name: icw_planner_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        passed: [gate_icw_start]
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [gate_icw_start]
+      {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
+      - get: binary_swap_gpdb
+        <<: *get_default_params
+        passed: [gate_icw_start]
+        resource: binary_swap_gpdb_[[ os_type ]]
+      {% endif %}
+      - get: postgres_for_fdw
+        <<: *get_default_params
+        params:
+          unpack: true
+      - get: gpdb6-[[ os_type ]]-test
+        <<: *get_default_params
+  - task: ic_gpdb
+    {% if use_ICW_workers %}
+    tags: [icw-worker]
+    {% endif %}
+    file: gpdb_src/concourse/tasks/ic_gpdb_binary_swap.yml
+    image: gpdb6-[[ os_type ]]-test
+    timeout: 24h
+    params:
+      MAKE_TEST_COMMAND: -k PGOPTIONS='-c optimizer=off' installcheck-world
+      TEST_OS: [[ test_os ]]
+      {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
+      TEST_BINARY_SWAP: ((test-binary-swap))
+      {% endif %}
+      CONFIGURE_FLAGS: ((configure_flags))
+      DUMP_DB: "true"
+  - put: icw_planner_[[ os_type ]]_dump
+    <<: *put_default_params
+    params:
+      file_pattern: sqldump/dump*.sql.xz
+
+- name: icw_gporca_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        passed: [gate_icw_start]
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [gate_icw_start]
+      - get: postgres_for_fdw
+        <<: *get_default_params
+        params:
+          unpack: true
+      - get: gpdb6-[[ os_type ]]-test
+        <<: *get_default_params
+  - task: ic_gpdb
+    {% if use_ICW_workers %}
+    tags: [icw-worker]
+    {% endif %}
+    file: gpdb_src/concourse/tasks/ic_gpdb.yml
+    image: gpdb6-[[ os_type ]]-test
+    timeout: 24h
+    params:
+      MAKE_TEST_COMMAND: -k PGOPTIONS='-c optimizer=on' installcheck-world
+      TEST_OS: [[ test_os ]]
+      CONFIGURE_FLAGS: ((configure_flags))
+
+- name: icw_planner_icproxy_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        passed: [gate_icw_start]
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [gate_icw_start]
+      - get: postgres_for_fdw
+        <<: *get_default_params
+        params:
+          unpack: true
+      - get: gpdb6-[[ os_type ]]-test
+        <<: *get_default_params
+  - task: ic_gpdb
+    {% if use_ICW_workers %}
+    tags: [icw-worker]
+    {% endif %}
+    file: gpdb_src/concourse/tasks/ic_gpdb.yml
+    image: gpdb6-[[ os_type ]]-test
+    timeout: 24h
+    params:
+      MAKE_TEST_COMMAND: -k PGOPTIONS='-c gp_interconnect_type=proxy -c optimizer=off' EXTRA_REGRESS_OPTS=--exclude-tests=external_table installcheck-world
+      TEST_OS: [[ test_os ]]
+      CONFIGURE_FLAGS: ((configure_flags))
+
+- name: icw_gporca_icproxy_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        passed: [gate_icw_start]
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [gate_icw_start]
+      - get: postgres_for_fdw
+        <<: *get_default_params
+        params:
+          unpack: true
+      - get: gpdb6-[[ os_type ]]-test
+        <<: *get_default_params
+  - task: ic_gpdb
+    {% if use_ICW_workers %}
+    tags: [icw-worker]
+    {% endif %}
+    file: gpdb_src/concourse/tasks/ic_gpdb.yml
+    image: gpdb6-[[ os_type ]]-test
+    timeout: 24h
+    params:
+      MAKE_TEST_COMMAND: -k PGOPTIONS='-c gp_interconnect_type=proxy -c optimizer=on' EXTRA_REGRESS_OPTS=--exclude-tests=external_table installcheck-world
+      TEST_OS: [[ test_os ]]
+      CONFIGURE_FLAGS: ((configure_flags))
+
+- name: icw_planner_ictcp_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        passed: [gate_icw_start]
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [gate_icw_start]
+      - get: postgres_for_fdw
+        <<: *get_default_params
+        params:
+          unpack: true
+      - get: gpdb6-[[ os_type ]]-test
+        <<: *get_default_params
+  - task: ic_gpdb
+    {% if use_ICW_workers %}
+    tags: [icw-worker]
+    {% endif %}
+    file: gpdb_src/concourse/tasks/ic_gpdb.yml
+    image: gpdb6-[[ os_type ]]-test
+    timeout: 24h
+    params:
+      MAKE_TEST_COMMAND: -k PGOPTIONS='-c gp_interconnect_type=tcp -c optimizer=off' installcheck-world
+      TEST_OS: [[ test_os ]]
+
+- name: icw_mirrorless_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        passed: [gate_icw_start]
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [gate_icw_start]
+      - get: postgres_for_fdw
+        <<: *get_default_params
+        params:
+          unpack: true
+      - get: gpdb6-[[ os_type ]]-test
+        <<: *get_default_params
+  - task: ic_gpdb
+    {% if use_ICW_workers %}
+    tags: [icw-worker]
+    {% endif %}
+    file: gpdb_src/concourse/tasks/ic_gpdb.yml
+    image: gpdb6-[[ os_type ]]-test
+    timeout: 24h
+    params:
+      MAKE_TEST_COMMAND: -k PGOPTIONS='-c optimizer=on' installcheck-mirrorless
+      TEST_OS: [[ test_os ]]
+      CONFIGURE_FLAGS: ((configure_flags))
+      WITH_MIRRORS: false
+      BLDWRAP_POSTGRES_CONF_ADDONS:
+        - wal_level=minimal
+        - max_wal_senders=0
+        - max_replication_slots=0
+        - wal_keep_segments=0
+        - gp_dispatch_keepalives_idle=30
+        - gp_dispatch_keepalives_interval=10
+        - gp_dispatch_keepalives_count=4
+
+- name: icw_gporca_memory_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        passed: [gate_icw_start]
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [gate_icw_start]
+      - get: postgres_for_fdw
+        <<: *get_default_params
+        params:
+          unpack: true
+      - get: gpdb6-[[ os_type ]]-test
+        <<: *get_default_params
+  - task: ic_gpdb
+    {% if use_ICW_workers %}
+    tags: [icw-worker]
+    {% endif %}
+    file: gpdb_src/concourse/tasks/ic_gpdb.yml
+    image: gpdb6-[[ os_type ]]-test
+    timeout: 24h
+    params:
+      MAKE_TEST_COMMAND: -k PGOPTIONS='-c optimizer=on' installcheck-world
+      TEST_OS: [[ test_os ]]
+      CONFIGURE_FLAGS: ((configure_flags))
+      BLDWRAP_POSTGRES_CONF_ADDONS:
+        - optimizer_use_gpdb_allocators=off
+
+- name: unit_tests_gporca_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        passed: [gate_icw_start]
+        trigger: true
+      - get: gpdb6-[[ os_type ]]-build
+        <<: *get_default_params
+      - get: bin_gpdb
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed: [ gate_icw_start ]
+      - get: bin_gpdb_clients
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed: [ gate_icw_start ]
+      {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+      - get: bin_gpdb_sles12
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed: [ gate_icw_start ]
+      - get: bin_gpdb_clients_sles12
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed: [ gate_icw_start ]
+      - get: bin_gpdb_clients_windows
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed: [ gate_icw_start ]
+      {% endif %}
+  - task: unit_tests_gporca
+    timeout: 24h
+    file: gpdb_src/concourse/tasks/unit_tests_gporca.yml
+    image: gpdb6-[[ os_type ]]-build
+
+- name: hot_standby_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            tags: [broadcom-internal]
+            passed: [gate_icw_start]
+          - get: bin_gpdb
+            passed: [gate_icw_start]
+            trigger: true
+          - get: gpdb6-[[ os_type ]]-test
+    - task: ic_hot_standby
+      file: gpdb_src/concourse/tasks/ic_gpdb.yml
+      image: gpdb6-[[ os_type ]]-test
+      params:
+        MAKE_TEST_COMMAND: -k PGOPTIONS='-c optimizer=off'
+          BUILD_TYPE=((rc-build-type)) installcheck-hot-standby
+        TEST_OS: [[ test_os ]]
+
+- name: gpdb_pitr_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            <<: *get_default_params
+            trigger: true
+            passed: [gate_icw_start]
+          - get: bin_gpdb
+            <<: *get_default_params
+            passed: [gate_icw_start]
+          - get: gpdb6-[[ os_type ]]-test
+            <<: *get_default_params
+    - task: gpdb_pitr
+      timeout: 24h
+      file: gpdb_src/concourse/tasks/gpdb_pitr.yml
+      image: gpdb6-[[ os_type ]]-test
+      params:
+        WITH_MIRRORS: true
+        TEST_OS: [[ test_os ]]
+        CONFIGURE_FLAGS: ((configure_flags))
+
+{% if os_type != "ubuntu20.04" and os_type != "oel7-uek" and os_type != "oel8-uek"  %}
+- name: fips_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+    - get: gpdb_src
+      <<: *get_default_params
+      trigger: true
+      passed: [gate_icw_start]
+    - get: gpdb_binary
+      <<: *get_default_params
+      resource: bin_gpdb
+      passed: [gate_icw_start]
+    - get: ccp_src
+      <<: *get_default_params
+      params: { depth: 10 }
+    - get: ccp-image
+      <<: *get_default_params
+  - put: terraform
+    inputs: detect
+    timeout: 24h
+    params:
+      action: create
+      delete_on_failure: true
+      generate_random_name: true
+      terraform_source: ccp_src/google/
+      vars:
+        PLATFORM: [[ os_type ]]-fips
+        instance_type: n1-standard-2
+  - task: gen_cluster
+    image: ccp-image
+    timeout: 24h
+    file: ccp_src/ci/tasks/gen_cluster.yml
+    params:
+      <<: *ccp_gen_cluster_default_params
+      PLATFORM: [[ os_type ]]-fips
+  - task: gpinitsystem
+    image: ccp-image
+    timeout: 24h
+    file: ccp_src/ci/tasks/gpinitsystem.yml
+    params:
+      PLATFORM: [[ os_type ]]-fips
+  - task: test_fips
+    timeout: 24h
+    config:
+      platform: linux
+      image_resource:
+        type: registry-image
+        <<: *get_default_params
+        source:
+          repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
+          tag: "latest"
+          <<: *brcm_jfrog_svc_account_docker_credentials
+      inputs:
+        - name: ccp_src
+        - name: cluster_env_files
+      run:
+        path: bash
+        args:
+          - -c
+          - |
+            set -e
+
+            ccp_src/scripts/setup_ssh_to_cluster.sh
+            ssh -t cdw <<EOF
+                set -e
+                cat /proc/sys/crypto/fips_enabled
+                # python regression test for "ERROR:root:code for hash md5 was not found."
+                if ! python -c "import hashlib"; then
+                    echo "Failed to import hashlib on a FIPS enabled environment."
+                    exit 1
+                fi
+                echo "Successfully imported hashlib on a FIPS enabled environment."
+            EOF
+    on_success:
+      <<: *ccp_destroy
+  ensure:
+    <<: *set_failed
+{% endif %}
+
+- name: interconnect_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            <<: *get_default_params
+            trigger: true
+            passed: [gate_icw_start]
+          - get: bin_gpdb
+            <<: *get_default_params
+            passed: [gate_icw_start]
+          - get: gpdb6-[[ os_type ]]-test
+            <<: *get_default_params
+    - task: ic_gpdb
+      timeout: 24h
+      file: gpdb_src/concourse/tasks/ic_gpdb.yml
+      image: gpdb6-[[ os_type ]]-test
+      params:
+        MAKE_TEST_COMMAND: -k PGOPTIONS='-c optimizer=off'
+          BUILD_TYPE=((rc-build-type)) -C src/test/regress installcheck-icudp
+        TEST_OS: [[ test_os ]]
+
+- name: icw_gpexpand_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            <<: *get_default_params
+            params:
+              depth: 10
+              submodules:
+                - gpMgmt/bin/pythonSrc/ext
+            passed: [icw_planner_[[ os_type ]]]
+          - get: gpdb_binary
+            <<: *get_default_params
+            resource: bin_gpdb
+            passed: [icw_planner_[[ os_type ]]]
+            trigger: true
+          - get: ccp_src
+            <<: *get_default_params
+            params: { depth: 10 }
+          - get: ccp-image
+            <<: *get_default_params
+          - get: icw_planner_[[ os_type ]]_dump
+            <<: *get_default_params
+            passed: [icw_planner_[[ os_type ]]]
+    - put: terraform
+      inputs: detect
+      timeout: 24h
+      params:
+        <<: *ccp_default_params
+        vars:
+          <<: *ccp_default_vars
+          instance_type: n1-standard-4
+          number_of_nodes: 5
+    - task: gen_cluster
+      file: ccp_src/ci/tasks/gen_cluster.yml
+      image: ccp-image
+      params:
+        <<: *ccp_gen_cluster_default_params
+    - task: pre_run_test_setup
+      file: gpdb_src/concourse/tasks/setup_for_icw_gpexpand_to_make_new_gpdb.yml
+      image: ccp-image
+      input_mapping: {sqldump: icw_planner_[[ os_type ]]_dump}
+      params:
+        SUDO_CDW_USERNAME: [[ os_username ]]
+    - task: run_tests
+      file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
+      params:
+        BEHAVE_FLAGS: --tags=gpexpand --tags=icw_db_concourse
+      image: ccp-image
+      on_success:
+        <<: *ccp_destroy
+  ensure:
+    <<: *set_failed
+
+- name: pg_upgrade_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  ensure:
+    <<: *set_failed
+  on_success:
+    <<: *ccp_destroy
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            <<: *get_default_params
+            trigger: true
+            passed: [icw_planner_[[ os_type ]]]
+          - get: bin_gpdb
+            <<: *get_default_params
+            passed: [icw_planner_[[ os_type ]]]
+          - get: icw_planner_[[ os_type ]]_dump
+            <<: *get_default_params
+            passed: [icw_planner_[[ os_type ]]]
+          - get: ccp_src
+            <<: *get_default_params
+            params: { depth: 10 }
+          - get: ccp-image
+            <<: *get_default_params
+          - get: alpine-docker
+            <<: *get_default_params
+    - put: terraform
+      inputs: detect
+      timeout: 24h
+      params:
+        <<: *ccp_default_params
+        vars:
+          <<: *ccp_default_vars
+          instance_type: n1-highmem-4
+          number_of_nodes: 2
+    - task: gen_cluster
+      image: ccp-image
+      timeout: 24h
+      file: ccp_src/ci/tasks/gen_cluster.yml
+      params:
+        <<: *ccp_gen_cluster_default_params
+      input_mapping:
+        gpdb_binary: bin_gpdb
+    - task: set_gpinitsystem_config
+      image: alpine-docker
+      timeout: 24h
+      file: gpdb_src/concourse/tasks/set_gpinitsystem_config.yml
+      params:
+        GPINITSYSTEM_CONFIG: gpdb_src/concourse/scripts/configurations/pg_upgrade_gpinitsystem_config
+    - task: gpinitsystem
+      image: ccp-image
+      timeout: 24h
+      file: ccp_src/ci/tasks/gpinitsystem.yml
+      params:
+        PLATFORM: [[ os_type ]]
+    - task: test_upgrade
+      timeout: 24h
+      file: gpdb_src/concourse/tasks/test_upgrade.yml
+      image: ccp-image
+      input_mapping:
+        sqldump: icw_planner_[[ os_type ]]_dump
+      params:
+        NUMBER_OF_NODES: 2
+
+- name: gate_icw_end
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed:
+        - icw_gporca_[[ os_type ]]
+        - icw_gporca_icproxy_[[ os_type ]]
+        - icw_planner_icproxy_[[ os_type ]]
+        - icw_planner_ictcp_[[ os_type ]]
+        - icw_mirrorless_[[ os_type ]]
+        - icw_gporca_memory_[[ os_type ]]
+        # Not support enable fips on ubuntu20.04
+        {% if os_type != "ubuntu20.04" and os_type != "oel7-uek" and os_type != "oel8-uek" %}
+        - fips_[[ os_type ]]
+        {% endif %}
+        - unit_tests_gporca_[[ os_type ]]
+        - gpdb_pitr_[[ os_type ]]
+        - icw_gpexpand_[[ os_type ]]
+        - interconnect_[[ os_type ]]
+        - pg_upgrade_[[ os_type ]]
+        - hot_standby_[[ os_type ]]
+      - get: gpdb_src
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed:
+        - icw_gporca_[[ os_type ]]
+        - icw_gporca_icproxy_[[ os_type ]]
+        - icw_planner_icproxy_[[ os_type ]]
+        - icw_planner_ictcp_[[ os_type ]]
+        - icw_mirrorless_[[ os_type ]]
+        - icw_gporca_memory_[[ os_type ]]
+        # Not support enable fips on ubuntu20.04
+        {% if os_type != "ubuntu20.04" and os_type != "oel7-uek" and os_type != "oel8-uek" %}
+        - fips_[[ os_type ]]
+        {% endif %}
+        - unit_tests_gporca_[[ os_type ]]
+        - gpdb_pitr_[[ os_type ]]
+        - interconnect_[[ os_type ]]
+        - icw_gpexpand_[[ os_type ]]
+        - pg_upgrade_[[ os_type ]]
+        - hot_standby_[[ os_type ]]
+        trigger: true
+      - get: bin_gpdb_clients
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed: [ unit_tests_gporca_[[ os_type ]] ]
+      {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+      - get: bin_gpdb_sles12
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed: [ unit_tests_gporca_[[ os_type ]] ]
+      - get: bin_gpdb_clients_sles12
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed: [ unit_tests_gporca_[[ os_type ]] ]
+      - get: bin_gpdb_clients_windows
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed: [ unit_tests_gporca_[[ os_type ]] ]
+      {% endif %}
+{% if not directed_release and "release" in test_sections %}
+  - put: bin_gpdb_icw_green
+    <<: *put_default_params
+    params:
+      file_pattern: bin_gpdb/bin_gpdb_server_*.tar.gz
+{% endif %}
+{% endif %}
+
+###CLI_CCP###
+{% if "cli_ccp" in test_sections %}
+## ======================================================================
+##   ____ _     ___
+##  / ___| |   |_ _|
+## | |   | |    | |
+## | |___| |___ | |
+##  \____|_____|___|
+## ======================================================================
+
+- name: gate_cli_ccp_start
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed:
+        - gate_compile_end
+        trigger: true
+      - get: bin_gpdb
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed:
+        - gate_compile_end
+      {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
+      - get: binary_swap_gpdb_[[ os_type ]]
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed:
+          - gate_compile_end
+      {% endif %}
+
+{% for test in CLI_BEHAVE_TESTS %}
+- name: [[ test.name ]]_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+        steps:
+        - get: gpdb_src
+          <<: *get_default_params
+          trigger: true
+          params:
+            submodules:
+              - gpMgmt/bin/pythonSrc/ext
+          passed: [gate_cli_ccp_start]
+        - get: gpdb6-[[ os_type ]]-test
+          <<: *get_default_params
+        - get: bin_gpdb
+          <<: *get_default_params
+          passed: [gate_cli_ccp_start]
+          trigger: true
+    - in_parallel:
+        steps:
+      {% if test.use_concourse_cluster %}
+        - do:
+          - get: docker-in-docker
+          - get: golang-image
+          - task: download_go_dependencies
+            file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+            image: golang-image
+            params:
+              GIT_TOKEN: ((brcm-service-account-github-auth-token))
+          - task: [[ test.name ]]_concourse_cluster_tests
+            image: docker-in-docker
+            privileged: true # required by '/entrypoint.sh'
+            file: gpdb_src/concourse/tasks/build_docker_compose_cluster.yml
+            params:
+              <<: *brcm_artifactory_repo_path
+              <<: *brcm_svc_account_credentials
+              <<: *get_DinD_default_params
+              GPDB_VERSION: 6
+              BEHAVE_FLAGS: --tags=[[ test.name ]] --tags=~skip_on_DinD --tags=concourse_cluster
+              NUMBER_OF_NODES: [[ test.number_of_nodes ]]
+              SUDO_ACCESS_ON_HOSTS: 1
+              {% if test.reserve_spare_hosts %}
+              RESERVE_SPARE_HOSTS: true
+              {% endif %}
+        {% endif %}
+        - do:
+          - task: [[ test.name ]]_demo_cluster_tests
+            file: gpdb_src/concourse/tasks/behave_gpdb.yml
+            image: gpdb6-[[ os_type ]]-test
+            params:
+              BEHAVE_FLAGS: --tags=[[ test.name ]] --tags=~concourse_cluster,demo_cluster
+              [[ test.env ]]
+{% endfor %}
+
+
+- name: gpservice_cli_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+        - get: gpdb_src
+          <<: *get_default_params
+          params:
+            depth: 10
+            submodules:
+              - gpMgmt/bin/pythonSrc/ext
+          passed: [gate_cli_ccp_start]
+        - get: bin_gpdb
+          <<: *get_default_params
+          passed: [gate_cli_ccp_start]
+          trigger: true
+        - get: docker-in-docker
+        - get: golang-image
+  - task: download_go_dependencies
+    file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+    image: golang-image
+    params:
+      GIT_TOKEN: ((brcm-service-account-github-auth-token))
+  - in_parallel:
+      steps:
+        - do:
+            - task: single_host_tests
+              image: docker-in-docker
+              privileged: true # required by '/entrypoint.sh'
+              file: gpdb_src/concourse/tasks/build_docker_compose_cluster.yml
+              params:
+                <<: *brcm_artifactory_repo_path
+                <<: *brcm_svc_account_credentials
+                <<: *get_DinD_default_params
+                GPDB_VERSION: 6
+                NUMBER_OF_NODES: 1
+                SUDO_ACCESS_ON_HOSTS: 1
+                utility: gpservice_cli
+                package: gpservice
+
+- name: gpexpand_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        params:
+          depth: 10
+          submodules:
+            - gpMgmt/bin/pythonSrc/ext
+        passed: [gate_cli_ccp_start]
+      - get: gpdb6-[[ os_type ]]-test
+        <<: *get_default_params
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [gate_cli_ccp_start]
+        trigger: true
+  - in_parallel:
+      steps:
+      - do:
+        - get: docker-in-docker
+        - get: golang-image
+        - task: download_go_dependencies
+          file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+          image: golang-image
+          params:
+            GIT_TOKEN: ((brcm-service-account-github-auth-token))
+        - task: gpexpand_concourse_cluster_tests
+          image: docker-in-docker
+          privileged: true # required by '/entrypoint.sh'
+          file: gpdb_src/concourse/tasks/build_docker_compose_cluster.yml
+          params:
+            <<: *brcm_artifactory_repo_path
+            <<: *brcm_svc_account_credentials
+            <<: *get_DinD_default_params
+            GPDB_VERSION: 6
+            BEHAVE_FLAGS: --tags=gpexpand --tags=~skip_on_DinD --tags=concourse_cluster
+            NUMBER_OF_NODES: 5
+            SUDO_ACCESS_ON_HOSTS: 1
+
+- name: cli_cross_subnet_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        params:
+          submodules:
+            - gpMgmt/bin/pythonSrc/ext
+        passed: [gate_cli_ccp_start]
+      - get: gpdb6-[[ os_type ]]-test
+        <<: *get_default_params
+      - get: gpdb_binary
+        <<: *get_default_params
+        resource: bin_gpdb
+        passed: [gate_cli_ccp_start]
+      - get: ccp_src
+        <<: *get_default_params
+        params: { depth: 10 }
+      - get: ccp-image
+        <<: *get_default_params
+      - get: alpine-docker
+        <<: *get_default_params
+    - task: generate-ssh-keys
+      timeout: 24h
+      image: alpine-docker
+      config:
+        platform: linux
+        outputs:
+          - name: ssh-extra-key
+        run:
+          path: sh
+          args:
+            - -exc
+            - |
+              apk add --update --no-progress openssh-client openssl
+              ssh-keygen -b 4096 -t rsa -m PEM -f ssh-extra-key/key -N "" -C ""
+              openssl rsa -in ssh-extra-key/key -pubout -out ssh-extra-key/key.pem
+              sed -i 's/*//;s/ *$//' ssh-extra-key/key.pub
+    - in_parallel:
+      - do:
+        - put: terraform_1
+          inputs:
+            - ssh-extra-key
+            - ccp_src
+          timeout: 24h
+          params:
+            <<: *ccp_default_params
+            vars:
+              <<: *ccp_default_vars
+              instance_type: n1-standard-2
+              subnet: dynamic
+              cluster_suffix: '-1'
+              custom_ssh_key: "/tmp/build/put/ssh-extra-key/key"
+        - task: gen_cluster_1
+          image: ccp-image
+          timeout: 24h
+          file: ccp_src/ci/tasks/gen_cluster.yml
+          params:
+            <<: *ccp_gen_cluster_default_params
+          input_mapping:
+            terraform: terraform_1
+          output_mapping:
+            cluster_env_files: cluster_1
+      - do:
+        - put: terraform_2
+          inputs:
+            - ssh-extra-key
+            - ccp_src
+          timeout: 24h
+          params:
+            <<: *ccp_default_params
+            vars:
+              <<: *ccp_default_vars
+              instance_type: n1-standard-2
+              subnet: toolshed
+              cluster_suffix: '-2'
+              custom_ssh_key: "/tmp/build/put/ssh-extra-key/key"
+        - task: gen_cluster_2
+          image: ccp-image
+          timeout: 24h
+          file: ccp_src/ci/tasks/gen_cluster.yml
+          params:
+            <<: *ccp_gen_cluster_default_params
+          input_mapping:
+            terraform: terraform_2
+          output_mapping:
+            cluster_env_files: cluster_2
+    - task: exchange_keys
+      timeout: 24h
+      image: alpine-docker
+      config:
+        platform: linux
+        inputs:
+          - name: cluster_1
+          - name: cluster_2
+        run:
+          path: sh
+          args:
+            - -exc
+            - |
+              apk add --update --no-progress openssh-client
+
+              opts="-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -i cluster_1/private_key.pem"
+              while read -r ip host extra; do
+                  scp $opts cluster_2/.ssh/*private_key.pem gpadmin@"$ip":~/.ssh/
+                  ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/config && chmod 0600 ~/.ssh/config" < cluster_2/.ssh/config
+                  ssh $opts [[ os_username ]]@"$ip" -- "sudo bash -c 'cat - >> /etc/hosts'" < cluster_2/etc_hostfile
+                  ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/known_hosts" < cluster_2/.ssh/known_hosts
+              done < cluster_1/ssh_config_hostfile
+
+              opts="-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -i cluster_2/private_key.pem"
+              while read -r ip host extra; do
+                  scp $opts cluster_1/.ssh/*private_key.pem gpadmin@"$ip":~/.ssh/
+                  ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/config && chmod 0600 ~/.ssh/config" < cluster_1/.ssh/config
+                  ssh $opts [[ os_username ]]@"$ip" -- "sudo bash -c 'cat - >> /etc/hosts'" < cluster_1/etc_hostfile
+                  ssh $opts gpadmin@"$ip" -- bash -c "cat - >> ~/.ssh/known_hosts" < cluster_1/.ssh/known_hosts
+              done < cluster_2/ssh_config_hostfile
+    - task: combine_cluster_config_files
+      timeout: 24h
+      image: alpine-docker
+      config:
+        platform: linux
+        inputs:
+          - name: cluster_1
+          - name: cluster_2
+        outputs:
+          - name: cluster_env_files
+        run:
+          path: sh
+          args:
+            - -exc
+            - |
+              cp -r cluster_1/* cluster_env_files
+              cp -r cluster_1/.ssh cluster_env_files
+              cat cluster_2/hostfile_all >> cluster_env_files/hostfile_all
+              cat cluster_2/etc_hostfile >> cluster_env_files/etc_hostfile
+              cat cluster_2/hostfile_init >> cluster_env_files/hostfile_init
+
+              cp cluster_2/.ssh/*.pem cluster_env_files/.ssh
+              cat cluster_2/.ssh/known_hosts >> cluster_env_files/.ssh/known_hosts
+              cat cluster_2/.ssh/config >> cluster_env_files/.ssh/config
+              sed -i '/^Host cdw-1/ s/$/ cdw/' cluster_env_files/.ssh/config
+    - task: gpinitsystem
+      image: ccp-image
+      timeout: 24h
+      file: ccp_src/ci/tasks/gpinitsystem.yml
+      params:
+        GPINIT_STANDBY_COORDINATOR: '-s cdw-2'
+        PLATFORM: [[ os_type ]]
+    - task: cross_subnet_tests
+      timeout: 24h
+      file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
+      image: ccp-image
+      params:
+        BEHAVE_FLAGS: --tags=cross_subnet
+        TEST_NAME: cross_subnet
+  on_success:
+    <<: *ccp_destroy_two_clusters
+  ensure:
+    <<: *set_failed_two_clusters
+
+{% if os_type == "centos6" or os_type == "centos7" %}
+- name: gpperfmon_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            <<: *get_default_params
+            passed: [gate_cli_ccp_start]
+            trigger: true
+            params:
+              submodules:
+                - gpMgmt/bin/pythonSrc/ext
+          - get: bin_gpdb
+            <<: *get_default_params
+            passed: [gate_cli_ccp_start]
+          - get: gpdb6-[[ os_type ]]-test
+            <<: *get_default_params
+    - task: gpperfmon
+      timeout: 24h
+      file: gpdb_src/concourse/tasks/behave_gpdb.yml
+      image: gpdb6-[[ os_type ]]-test
+      params:
+        BEHAVE_TAGS: gpperfmon
+{% endif %}
+- name: resource_group_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            <<: *get_default_params
+            trigger: true
+            passed: [gate_cli_ccp_start]
+          - get: gpdb_binary
+            <<: *get_default_params
+            resource: bin_gpdb
+            passed: [gate_cli_ccp_start]
+          - get: ccp_src
+            <<: *get_default_params
+            params: { depth: 10 }
+          - get: ccp-image
+            <<: *get_default_params
+          {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
+          - get: binary_swap_gpdb
+            <<: *get_default_params
+            passed: [gate_cli_ccp_start]
+            resource: binary_swap_gpdb_[[ os_type ]]
+          {% endif %}
+    - put: terraform
+      inputs: detect
+      timeout: 24h
+      params:
+        <<: *ccp_default_params
+        vars:
+          <<: *ccp_default_vars
+          instance_type: n1-standard-2
+    - task: gen_cluster
+      image: ccp-image
+      timeout: 24h
+      file: ccp_src/ci/tasks/gen_cluster.yml
+      params:
+        <<: *ccp_gen_cluster_default_params
+    - task: gpinitsystem
+      image: ccp-image
+      timeout: 24h
+      file: ccp_src/ci/tasks/gpinitsystem.yml
+      params:
+        PLATFORM: [[ os_type ]]
+    - task: run_tests
+      timeout: 24h
+      file: gpdb_src/concourse/tasks/ic_gpdb_resgroup.yml
+      image: ccp-image
+      params:
+        TEST_OS: [[ os_type ]]
+      on_success:
+        <<: *ccp_destroy
+  ensure:
+    <<: *set_failed
+
+- name: gate_cli_ccp_end
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            <<: *get_default_params
+            trigger: true
+            params:
+              skip_download: 'true'
+            passed:
+            {% if os_type == "centos6" or os_type == "centos7" %}
+            - gpperfmon_[[ os_type ]]
+            {% endif %}
+            - cli_cross_subnet_[[ os_type ]]
+            {% for test in CLI_BEHAVE_TESTS %}
+            - [[ test.name ]]_[[ os_type ]]
+            {% endfor %}
+            - resource_group_[[ os_type ]]
+            - gpexpand_[[ os_type ]]
+          - get: bin_gpdb
+            <<: *get_default_params
+            params:
+              skip_download: 'true'
+            passed:
+            {% if os_type == "centos6" or os_type == "centos7" %}
+            - gpperfmon_[[ os_type ]]
+            {% endif %}
+            - cli_cross_subnet_[[ os_type ]]
+            {% for test in CLI_BEHAVE_TESTS %}
+            - [[ test.name ]]_[[ os_type ]]
+            {% endfor %}
+            - resource_group_[[ os_type ]]
+            - gpexpand_[[ os_type ]]
+          {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
+          - get: binary_swap_gpdb_[[ os_type ]]
+            <<: *get_default_params
+            params:
+              skip_download: 'true'
+            passed:
+            - resource_group_[[ os_type ]]
+          {% endif %}
+
+{% endif %} # end cli_ccp test_sections
+
+###CLI###
+{% if "cli" in test_sections %}
+- name: gate_cli_start
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+          submodules: none
+        passed:
+        - gate_compile_end
+        trigger: true
+      - get: bin_gpdb
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed:
+        - gate_compile_end
+
+- name: gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        params:
+          depth: 10
+          submodules:
+            - gpMgmt/bin/pythonSrc/ext
+        passed: [gate_cli_start]
+      - get: gpdb6-[[ os_type ]]-test
+        <<: *get_default_params
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [gate_cli_start]
+        trigger: true
+  - in_parallel:
+      steps:
+      {% for test in CLI_TESTS_GROUP3 %}
+      - do:
+        - task: [[ test.name ]]_demo_cluster_tests
+          file: gpdb_src/concourse/tasks/behave_gpdb.yml
+          image: gpdb6-[[ os_type ]]-test
+          params:
+            {% if test.sudo_access_on_hosts %}
+            SUDO_ACCESS_ON_HOSTS: 1
+            SUDO_CDW_USERNAME: [[ os_username ]]
+            {% endif %}
+            BEHAVE_FLAGS: --tags=[[ test.name ]] --tags=~concourse_cluster,demo_cluster
+            [[ test.env ]]
+      {% endfor %}
+
+- name: gpexpand_demo_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            <<: *get_default_params
+            params:
+              depth: 10
+              submodules:
+                - gpMgmt/bin/pythonSrc/ext
+            passed: [gate_cli_start]
+          - get: gpdb6-[[ os_type ]]-test
+            <<: *get_default_params
+          - get: bin_gpdb
+            <<: *get_default_params
+            passed: [ gate_cli_start ]
+            trigger: true
+    - task: gpexpand_demo_cluster_tests
+      file: gpdb_src/concourse/tasks/behave_gpdb.yml
+      image: gpdb6-[[ os_type ]]-test
+      params:
+        BEHAVE_FLAGS: --tags=gpexpand --tags=demo_cluster
+
+{% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
+- name: lint_gotools_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - get: gpdb_src
+      <<: *get_default_params
+      passed: [gate_cli_start]
+      trigger: true
+    - get: golang-image
+      <<: *get_default_params
+    - task: download_go_dependencies
+      file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+      image: golang-image
+      tags: [broadcom-internal]
+      params:
+        GIT_TOKEN: ((brcm-service-account-github-auth-token))
+    - task: lint_gotools_[[ os_type ]]
+      config:
+        platform: linux
+        image_resource:
+          type: registry-image
+          tags: [broadcom-internal]
+          source:
+            repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/golangci/golangci-lint"
+            tag: v1.60.3
+            <<: *brcm_jfrog_svc_account_docker_credentials
+        inputs:
+          - name: gpdb_src
+        run:
+          path: bash
+          args:
+            - -c
+            - |
+              set -eux -o pipefail
+              cd gpdb_src/gpMgmt/bin/go-tools/gpservice
+              make lint
+{% endif %}
+
+{% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
+- name: unit_tests_gotools_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            <<: *get_default_params
+            passed: [gate_cli_start]
+            trigger: true
+          - get: gpdb6-[[ os_type ]]-test
+            <<: *get_default_params
+          - get: golang-image
+            <<: *get_default_params
+    - task: download_go_dependencies
+      file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+      image: golang-image
+      tags: [broadcom-internal]
+      params:
+        GIT_TOKEN: ((brcm-service-account-github-auth-token))
+    - task: unit_tests_gotools_[[ os_type ]]
+      image: gpdb6-[[ os_type ]]-test
+      config:
+        platform: linux
+        inputs:
+          - name: gpdb_src
+        run:
+          path: bash
+          args:
+            - -c
+            - |
+              set -eux -o pipefail
+              ./gpdb_src/concourse/scripts/setup_gpadmin_user.bash
+              chown -R gpadmin:gpadmin gpdb_src
+              su gpadmin -c '
+              cd gpdb_src/gpMgmt/bin/go-tools/gpservice
+              make unit'
+{% endif %}
+
+- name: check_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        passed: [gate_cli_start]
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [gate_cli_start]
+      - get: gpdb6-[[ os_type ]]-test
+        <<: *get_default_params
+  - task: check_[[ os_type ]]
+    timeout: 24h
+    file: gpdb_src/concourse/tasks/gpMgmt_check_gpdb.yml
+    image: gpdb6-[[ os_type ]]-test
+    params:
+      TEST_OS: [[ test_os ]]
+
+- name: gate_cli_end
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            <<: *get_default_params
+            params:
+              skip_download: 'true'
+              submodules: none
+            passed:
+              - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_[[ os_type ]]
+              - check_[[ os_type ]]
+              - gpexpand_demo_[[ os_type ]]
+            trigger: true
+          - get: bin_gpdb
+            <<: *get_default_params
+            params:
+              skip_download: 'true'
+            passed:
+              - gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_[[ os_type ]]
+              - gpexpand_demo_[[ os_type ]]
+              - check_[[ os_type ]]
+{% endif %} # end cli test_sections
+
+{% if "aa" in test_sections %}
+## ======================================================================
+##     _        _
+##    / \      / \
+##   / _ \    / _ \
+##  / ___ \  / ___ \
+## /_/   \_\/_/   \_\
+## ======================================================================
+- name: gate_advanced_analytics_start
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed:
+        - gate_compile_end
+        trigger: true
+      - get: bin_gpdb
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed:
+        - gate_compile_end
+
+{% if os_type == "ubuntu20.04" %}
+- name: madlib_build_gppkg_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: madlib_src
+        <<: *get_default_params
+        params: { depth: 10 }
+      - get: madlib_ci
+        <<: *get_default_params
+        params: { depth: 10 }
+      - get: cmake_tar
+        <<: *get_default_params
+      - get: pyxb
+        <<: *get_default_params
+      - get: eigen
+        <<: *get_default_params
+      - get: boost
+        <<: *get_default_params
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        passed: [gate_advanced_analytics_start]
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [gate_advanced_analytics_start]
+      - get: gpdb6-[[ os_type ]]-test
+        <<: *get_default_params
+  - in_parallel:
+    - task: build_madlib_debian
+      timeout: 24h
+      file: madlib_ci/concourse/tasks/madlib_master_build_ubuntu.yml
+      image: gpdb6-[[ os_type ]]-test
+      params:
+        TEST_OS: ubuntu18
+        DB_TYPE: all
+        CMAKE_BUILD_TYPE: Release
+        GCC_VERSION: "gcc6"
+  - in_parallel:
+    - put: madlib_master_deb
+      <<: *put_default_params
+      params:
+        file_pattern: madlib_master_deb/madlib-*ubuntu18*.deb
+{% else %}
+- name: madlib_build_gppkg_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: madlib_src
+        <<: *get_default_params
+        params: { depth: 10 }
+      - get: madlib_ci
+        <<: *get_default_params
+        params: { depth: 10 }
+      - get: cmake_tar
+        <<: *get_default_params
+      - get: pyxb
+        <<: *get_default_params
+      - get: eigen
+        <<: *get_default_params
+      - get: boost
+        <<: *get_default_params
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        passed: [gate_advanced_analytics_start]
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [gate_advanced_analytics_start]
+      {% if os_type == "centos6" or os_type == "centos7" %}
+      - get: gpdb6-[[ os_type ]]-build
+        <<: *get_default_params
+      {% else %}
+      - get: gpdb6-[[ os_type ]]-test
+        <<: *get_default_params
+      {% endif %}
+  - in_parallel:
+    - task: build_madlib_gppkg_from_source_[[ os_type ]]
+      timeout: 24h
+      file: madlib_ci/concourse/tasks/madlib_build_gppkg_from_source.yml
+      {% if os_type == "centos6" or os_type == "centos7" %}
+      image: gpdb6-[[ os_type ]]-build
+      {% else %}
+      image: gpdb6-[[ os_type ]]-test
+      {% endif %}
+      output_mapping:
+        madlib_master_artifacts: madlib_master_artifacts_[[ os_type ]]
+      params:
+        TEST_OS: [[ os_type ]]
+        DB_TYPE: gpdb6
+        CMAKE_BUILD_TYPE: Release
+  - in_parallel:
+    - put: madlib_gppkg_[[ os_type ]]
+      <<: *put_default_params
+      params:
+        file_pattern: madlib_master_artifacts_[[ os_type ]]/madlib-*.gppkg
+{% endif %}
+- name: madlib_test_planner_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  old_name: MADlib_Test_planner_[[ os_type ]]
+  plan:
+  - in_parallel:
+      steps:
+      - get: madlib_ci
+        <<: *get_default_params
+        params: { depth: 10 }
+        passed: [madlib_build_gppkg_[[ os_type ]]]
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        passed: [madlib_build_gppkg_[[ os_type ]]]
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [madlib_build_gppkg_[[ os_type ]]]
+      - get: gpdb6-[[ os_type ]]-test
+        <<: *get_default_params
+      {% if os_type == "ubuntu20.04" %}
+      - get: madlib_src
+        <<: *get_default_params
+        params: { depth: 10 }
+        passed: [madlib_build_gppkg_[[ os_type ]]]
+      - get: cmake_tar
+        <<: *get_default_params
+      - get: pyxb
+        <<: *get_default_params
+      - get: eigen
+        <<: *get_default_params
+      - get: boost
+        <<: *get_default_params
+      - get: madlib_master_deb
+        <<: *get_default_params
+      {% else %}
+      - get: madlib_gppkg
+        <<: *get_default_params
+        resource: madlib_gppkg_[[ os_type ]]
+      {% endif %}
+        passed: [madlib_build_gppkg_[[ os_type ]]]
+  - task: madlib_test
+    timeout: 24h
+    {% if os_type == "ubuntu20.04" %}
+    file: madlib_ci/concourse/tasks/madlib_master_ic_gpdb_ubuntu.yml
+    image: gpdb6-[[ os_type ]]-test
+    params:
+      TEST_OS: ubuntu18
+      DB_TYPE: gpdb6
+      ORCA: "off"
+      CMAKE_BUILD_TYPE: Release
+      GCC_VERSION: "gcc6"
+    {% elif os_type == "oel7-uek" or os_type == "oel8-uek" %}
+    file: madlib_ci/concourse/tasks/madlib_test_gppkg.yml
+    image: gpdb6-[[ os_type ]]-test
+    params:
+      TEST_OS: [[ compile_platform ]]
+      ORCA: "off"
+      DBVER: gpdb6
+    {% else %}
+    file: madlib_ci/concourse/tasks/madlib_test_gppkg.yml
+    image: gpdb6-[[ os_type ]]-test
+    params:
+      TEST_OS: [[ os_type ]]
+      ORCA: "off"
+      DBVER: gpdb6
+    {% endif %}
+
+- name: madlib_test_orca_[[ os_type ]]
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  old_name: MADlib_Test_orca_[[ os_type ]]
+  plan:
+  - in_parallel:
+      steps:
+      - get: madlib_ci
+        <<: *get_default_params
+        params: { depth: 10 }
+        passed: [madlib_build_gppkg_[[ os_type ]]]
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        passed: [madlib_build_gppkg_[[ os_type ]]]
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [madlib_build_gppkg_[[ os_type ]]]
+      - get: gpdb6-[[ os_type ]]-test
+        <<: *get_default_params
+      {% if os_type == "ubuntu20.04" %}
+      - get: madlib_src
+        <<: *get_default_params
+        params: { depth: 10 }
+        passed: [madlib_build_gppkg_[[ os_type ]]]
+      - get: cmake_tar
+        <<: *get_default_params
+      - get: pyxb
+        <<: *get_default_params
+      - get: eigen
+        <<: *get_default_params
+      - get: boost
+        <<: *get_default_params
+      - get: madlib_master_deb
+      {% else %}
+      - get: madlib_gppkg
+        <<: *get_default_params
+        resource: madlib_gppkg_[[ os_type ]]
+      {% endif %}
+        passed: [madlib_build_gppkg_[[ os_type ]]]
+  - task: madlib_test
+    timeout: 24h
+    {% if os_type == "ubuntu20.04" %}
+    file: madlib_ci/concourse/tasks/madlib_master_ic_gpdb_ubuntu.yml
+    image: gpdb6-[[ os_type ]]-test
+    params:
+      TEST_OS: ubuntu18
+      DB_TYPE: gpdb6
+      ORCA: "on"
+      CMAKE_BUILD_TYPE: Release
+      GCC_VERSION: "gcc6"
+    {% elif os_type == "oel7-uek" or os_type == "oel8-uek" %}
+    file: madlib_ci/concourse/tasks/madlib_test_gppkg.yml
+    image: gpdb6-[[ os_type ]]-test
+    params:
+      TEST_OS: [[ compile_platform ]]
+      ORCA: "on"
+      DBVER: gpdb6
+    {% else %}
+    file: madlib_ci/concourse/tasks/madlib_test_gppkg.yml
+    image: gpdb6-[[ os_type ]]-test
+    params:
+      TEST_OS: [[ os_type ]]
+      ORCA: "on"
+      DBVER: gpdb6
+    {% endif %}
+
+- name: gate_advanced_analytics_end
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            <<: *get_default_params
+            params:
+              skip_download: 'true'
+            passed:
+              - madlib_test_orca_[[ os_type ]]
+              - madlib_test_planner_[[ os_type ]]
+            trigger: true
+          - get: bin_gpdb
+            <<: *get_default_params
+            params:
+              skip_download: 'true'
+            passed:
+              - madlib_test_orca_[[ os_type ]]
+              - madlib_test_planner_[[ os_type ]]
+
+{% endif %}
+
+{% if "release" in test_sections or build_test_rc_rpm or directed_release %}
+## ======================================================================
+##  ____      _
+## |  _ \ ___| | ___  __ _ ___  ___
+## | |_) / _ \ |/ _ \/ _` / __|/ _ \
+## |  _ <  __/ |  __/ (_| \__ \  __/
+## |_| \_\___|_|\___|\__,_|___/\___|
+## ======================================================================
+{% if os_type == compile_platform %}
+{% if "release" in test_sections or directed_release %}
+- name: gate_release_candidate_start
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        params:
+          skip_download: 'true'
+        passed:
+        - gate_icw_end
+        - gate_cli_ccp_end
+        - gate_cli_end
+        - gate_advanced_analytics_end
+      - get: bin_gpdb
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed:
+        - gate_icw_end
+        - gate_cli_ccp_end
+        - gate_cli_end
+        - gate_advanced_analytics_end
+      - get: bin_gpdb_clients
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed:
+        - gate_icw_end
+      {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+      - get: bin_gpdb_sles12
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed: [ gate_icw_end ]
+      - get: bin_gpdb_clients_sles12
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed: [ gate_icw_end ]
+      - get: bin_gpdb_clients_windows
+        <<: *get_default_params
+        params:
+          skip_download: 'true'
+        passed: [ gate_icw_end ]
+      {% endif %}
+
+- name: release_candidate
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  old_name: Release_Candidate
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+        passed: [gate_release_candidate_start]
+      - get: gpdb6-[[ os_type ]]-build
+        <<: *get_default_params
+{% if not directed_release %}
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [gate_release_candidate_start]
+      - get: bin_gpdb_clients
+        <<: *get_default_params
+        passed: [gate_release_candidate_start]
+      {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+      - get: bin_gpdb_clients_windows
+        <<: *get_default_params
+        passed: [gate_release_candidate_start]
+      - get: bin_gpdb_sles12
+        <<: *get_default_params
+        passed: [ gate_release_candidate_start ]
+      - get: bin_gpdb_clients_sles12
+        <<: *get_default_params
+        passed: [gate_release_candidate_start]
+     {% endif %}
+{% endif %}
+  - in_parallel:
+      steps:
+{% if not directed_release %}
+      - task: rename_rc_artifacts
+        timeout: 24h
+        image: gpdb6-[[ os_type ]]-build
+        config:
+          platform: linux
+          inputs:
+            - name: gpdb_src
+            - name: bin_gpdb
+            - name: bin_gpdb_clients
+            {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+            - name: bin_gpdb_clients_windows
+            - name: bin_gpdb_sles12
+            - name: bin_gpdb_clients_sles12
+            {% endif %}
+          outputs:
+            - name: release_candidates
+          params:
+            RC_BUILD_TYPE_GCS: ((rc-build-type-gcs))
+          run:
+            path: bash
+            args:
+              - -ec
+              - |
+                gpdb_semver=$(gpdb_src/getversion | cut -d' ' -f1)
+                cp -v bin_gpdb/bin_gpdb_server*.tar.gz release_candidates/server-rc-${gpdb_semver}-[[ dist ]]_x86_64${RC_BUILD_TYPE_GCS}.tar.gz
+                cp -v bin_gpdb_clients/bin_gpdb_clients*.tar.gz release_candidates/clients-rc-${gpdb_semver}-[[ dist ]]_x86_64${RC_BUILD_TYPE_GCS}.tar.gz
+                {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+                cp -v bin_gpdb_clients_sles12/bin_gpdb_clients*.tar.gz release_candidates/clients-rc-${gpdb_semver}-sles12_x86_64${RC_BUILD_TYPE_GCS}.tar.gz
+                pushd bin_gpdb_clients_windows
+                tar xzvf *.tar.gz
+                popd
+                cp bin_gpdb_clients_windows/greenplum-clients-x86_64.msi release_candidates/clients-rc-${gpdb_semver}-windows_x86_64${RC_BUILD_TYPE_GCS}.msi
+                {% endif %}
+      - task: verify_gpdb_versions
+        timeout: 24h
+        file: gpdb_src/concourse/tasks/verify_gpdb_versions.yml
+        image: gpdb6-[[ os_type ]]-build
+{% endif %}
+      - task: tar_git_repo
+        timeout: 24h
+        file: gpdb_src/concourse/tasks/tar_git_repo.yml
+        image: gpdb6-[[ os_type ]]-build
+        params:
+{% if directed_release %}
+          SERVER_SRC_RC_PREFIX: ((gpdb-git-branch))-
+{% else %}
+          SERVER_SRC_RC_PREFIX: ""
+{% endif %}
+          RC_BUILD_TYPE_GCS: ((rc-build-type-gcs))
+  - in_parallel:
+      steps:
+{% if not directed_release %}
+      - put: bin_gpdb_[[ os_type ]]_rc
+        <<: *put_default_params
+        params:
+          file_pattern: "release_candidates/server-rc-*[[ dist ]]*.tar.gz"
+      - put: bin_gpdb_clients_[[ os_type ]]_rc
+        <<: *put_default_params
+        params:
+          file_pattern: "release_candidates/clients-rc-*[[ dist ]]*.tar.gz"
+      {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+      - put: bin_gpdb_clients_windows_rc
+        <<: *put_default_params
+        params:
+          file_pattern: "release_candidates/clients-rc-*-windows*.msi"
+      - put: bin_gpdb_clients_sles12_rc
+        <<: *put_default_params
+        params:
+          file_pattern: "release_candidates/clients-rc-*sles12*.tar.gz"
+     {% endif %}
+{% endif %}
+      {% if os_type == default_os_type %}
+      - put: server_src_rc
+        <<: *put_default_params
+        params:
+          file_pattern: "server_tar/*server-src-rc-*.tar.gz"
+      {% endif %}
+{% endif %}
+
+{% if not directed_release %}
+{% if os_type != "ubuntu20.04"%}
+- name: build_release_candidate_rpms
+{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  build_logs_to_retain: 50
+{% endif %}
+  old_name: Build_Release_Candidate_RPMs
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        trigger: true
+{% if not build_test_rc_rpm %}
+        passed: [gate_release_candidate_start]
+{% endif %}
+      - get: bin_gpdb
+        <<: *get_default_params
+{% if not build_test_rc_rpm %}
+        passed: [gate_release_candidate_start]
+{% endif %}
+      - get: gpdb6-[[ os_type ]]-build
+        <<: *get_default_params
+      - get: greenplum-database-release
+        <<: *get_default_params
+        params: { depth: 10 }
+      - get: license_file
+        <<: *get_default_params
+  - task: create_gpdb_rpm_package_[[ os_type ]]
+    timeout: 24h
+    file: greenplum-database-release/ci/concourse/tasks/build-gpdb-rpm.yml
+    image: gpdb6-[[ os_type ]]-build
+    output_mapping:
+      gpdb_rpm_installer: gpdb_rpm_[[ os_type ]]
+    params:
+      PLATFORM: [[ rpm_platform ]]
+      GPDB_NAME: greenplum-db-6
+      GPDB_RELEASE: 1
+      GPDB_LICENSE: Broadcom Software EULA
+      GPDB_URL: https://support.broadcom.com
+      GPDB_OSS: false
+  - task: rename_rc_artifacts
+    timeout: 24h
+    image: gpdb6-[[ os_type ]]-build
+    config:
+      platform: linux
+      inputs:
+        - name: gpdb_src
+        - name: gpdb_rpm_[[ os_type ]]
+      outputs:
+        - name: renamed_gpdb_rpm_[[ os_type ]]
+      params:
+        RC_BUILD_TYPE_GCS: ((rc-build-type-gcs))
+      run:
+        path: sh
+        args:
+          - -exc
+          - |
+            gpdb_semver=$(gpdb_src/getversion | cut -d' ' -f1)
+{% if build_test_rc_rpm %}
+              # Uniquely name the rpm using the github username and test branch
+              # to prevent filename collisions on GCS.
+            cp -v gpdb_rpm_[[ os_type ]]/*.rpm renamed_gpdb_rpm_[[ os_type ]]/greenplum-db-[[ git_username ]]-[[ git_branch ]]-${gpdb_semver}-[[ dist ]]-x86_64${RC_BUILD_TYPE_GCS}.rpm
+{% else %}
+            cp -v gpdb_rpm_[[ os_type ]]/*.rpm renamed_gpdb_rpm_[[ os_type ]]/greenplum-db-${gpdb_semver}-[[ dist ]]-x86_64${RC_BUILD_TYPE_GCS}.rpm
+{% endif %}
+  - in_parallel:
+      steps:
+      - put: gpdb_rpm_installer_[[ os_type ]]
+        <<: *put_default_params
+        params:
+          file_pattern: renamed_gpdb_rpm_[[ os_type ]]/*.rpm
+{% endif %}
+{% endif %}
+{% endif %}
+{% endif %}

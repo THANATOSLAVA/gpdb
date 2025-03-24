@@ -108,7 +108,9 @@ class TestCluster:
         # run gpinitsystem
         clean_env = 'unset MASTER_DATA_DIRECTORY; unset PGPORT;'
         segment_mirroring_option = '--mirror-mode=spread' if mirroring_configuration == 'spread' else ''
-        gpinitsystem_cmd = clean_env + 'gpinitsystem -a -c  %s %s' % (self.init_file, segment_mirroring_option)
+        # gpinitsystem return rc=1, even if there are ignorable warnings during installation.
+        # Please check documentation of gpinitsystem for more details.
+        gpinitsystem_cmd = clean_env + 'gpinitsystem --ignore-warnings -a -c  %s %s' % (self.init_file, segment_mirroring_option)
         res = run_shell_command(gpinitsystem_cmd, 'run gpinitsystem', verbose=True)
         if res['rc'] != 0:
             raise Exception("Failed initializing the cluster. Look into gpAdminLogs for more information")

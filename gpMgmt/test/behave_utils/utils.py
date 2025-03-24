@@ -111,6 +111,9 @@ def run_command_remote(context, command, host, source_file, export_mdd, validate
 
 def run_gpcommand(context, command, cmd_prefix=''):
     context.exception = None
+    # For Python2, converting Unicode characters to utf-8, avoiding UnicodeEncodeError
+    command = [s.encode('utf-8') if isinstance(s, unicode) else s for s in command]
+    command = ''.join(command)
     cmd = Command(name='run %s' % command, cmdStr='$GPHOME/bin/%s' % (command))
     if cmd_prefix:
         cmd = Command(name='run %s' % command, cmdStr='%s;$GPHOME/bin/%s' % (cmd_prefix, command))

@@ -527,7 +527,7 @@ Feature: Tests for gpaddmirrors
         And edit the input file to add mirror with contents 0,1,2,3 to a new directory with mode 0700 on invalid host
         When the user runs gpaddmirrors with input file and additional args "-a"
         Then gpaddmirrors should return a return code of 2
-        And gpaddmirrors should print "gpaddmirrors failed. \(Reason=\'Command \'\[\'ssh\', \'-n\', \'invalid_host\', \'echo \"START_CMD_OUTPUT\";/usr/local/greenplum-db-devel/libexec/ifaddrs --no-loopback\']\' returned non-zero exit status 255\'\)" to stdout
+        And gpaddmirrors should print "gpaddmirrors failed. \(Reason=\'Command \'\[\'ssh\', \'-n\', \'invalid_host\', \'echo \"START_CMD_OUTPUT\";.*/libexec/ifaddrs --no-loopback\']\' returned non-zero exit status 255\'\)" to stdout
         And user can start transactions
         And verify the database has no mirrors
         And check segment conf: postgresql.conf

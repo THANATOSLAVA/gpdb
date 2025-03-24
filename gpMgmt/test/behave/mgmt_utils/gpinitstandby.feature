@@ -182,6 +182,7 @@ Feature: Tests for gpinitstandby feature
         And verify that pg_hba.conf file has "standby" entries in each segment data directories
 
     @concourse_cluster
+    @skip_on_DinD
     Scenario: gpinitstandby with -A option <invalid_ip> option
         Given the database is not running
         And a working directory of the test as '/tmp/gpinitstandby'

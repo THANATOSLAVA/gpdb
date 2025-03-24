@@ -1,3 +1,5 @@
+# -*- coding: utf-8 -*-
+
 @gpconfig
 Feature: gpconfig integration tests
 

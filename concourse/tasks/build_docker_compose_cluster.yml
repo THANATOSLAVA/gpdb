@@ -1,0 +1,18 @@
+platform: linux
+
+inputs:
+  - name: gpdb_src
+  - name: bin_gpdb
+
+params:
+  GPDB_VERSION: ""
+  ARTIFACTORY_REPO_PATH: ""
+  username: ""
+  password: ""
+
+run:
+  #TODO make a local copy of https://gitlab.eng.vmware.com/devtools/runway/utils/-/blob/master/app/dind/centos/entrypoint.sh
+  # We can then to control the start and stop of the docker daemon
+  path: /entrypoint.sh # required since '/entrypoint.sh' will start a local docker daemon
+  args:
+    - gpdb_src/concourse/scripts/build_docker_compose_cluster.bash

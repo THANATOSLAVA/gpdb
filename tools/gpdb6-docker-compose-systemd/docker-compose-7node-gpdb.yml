@@ -1,0 +1,150 @@
+version: '3.8'
+
+services:
+  cdw:
+    container_name: cdw
+    image: gpdb6-multinode-cluster/gpdb-systemd-image
+    privileged: true
+    cgroup: host
+    restart: always
+    hostname: cdw
+    tty: true
+    networks:
+      - the-network
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - gpdb-src-volume:/gpdb_src
+      - gpdb-scripts-volume:/gpdb-scripts
+      - gpdb-rpm-volume:/gpdb-rpm
+      - bin_gpdb-volume:/bin_gpdb
+
+  sdw1:
+    container_name: sdw1
+    hostname: sdw1
+    image: gpdb6-multinode-cluster/gpdb-systemd-image
+    privileged: true
+    cgroup: host
+    restart: always
+    tty: true
+    networks:
+      - the-network
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - gpdb-src-volume:/gpdb_src
+      - gpdb-scripts-volume:/gpdb-scripts
+      - gpdb-rpm-volume:/gpdb-rpm
+      - bin_gpdb-volume:/bin_gpdb
+
+  sdw2:
+    container_name: sdw2
+    hostname: sdw2
+    image: gpdb6-multinode-cluster/gpdb-systemd-image
+    privileged: true
+    cgroup: host
+    restart: always
+    tty: true
+    networks:
+      - the-network
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - gpdb-src-volume:/gpdb_src
+      - gpdb-scripts-volume:/gpdb-scripts
+      - gpdb-rpm-volume:/gpdb-rpm
+      - bin_gpdb-volume:/bin_gpdb
+
+  sdw3:
+    container_name: sdw3
+    hostname: sdw3
+    image: gpdb6-multinode-cluster/gpdb-systemd-image
+    privileged: true
+    cgroup: host
+    restart: always
+    tty: true
+    networks:
+      - the-network
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - gpdb-src-volume:/gpdb_src
+      - gpdb-scripts-volume:/gpdb-scripts
+      - gpdb-rpm-volume:/gpdb-rpm
+      - bin_gpdb-volume:/bin_gpdb
+
+  sdw4:
+    container_name: sdw4
+    hostname: sdw4
+    image: gpdb6-multinode-cluster/gpdb-systemd-image
+    privileged: true
+    cgroup: host
+    restart: always
+    tty: true
+    networks:
+      - the-network
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - gpdb-src-volume:/gpdb_src
+      - gpdb-scripts-volume:/gpdb-scripts
+      - gpdb-rpm-volume:/gpdb-rpm
+      - bin_gpdb-volume:/bin_gpdb
+
+  sdw5:
+    container_name: sdw5
+    hostname: sdw5
+    image: gpdb6-multinode-cluster/gpdb-systemd-image
+    privileged: true
+    cgroup: host
+    restart: always
+    tty: true
+    networks:
+      - the-network
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - gpdb-src-volume:/gpdb_src
+      - gpdb-scripts-volume:/gpdb-scripts
+      - gpdb-rpm-volume:/gpdb-rpm
+      - bin_gpdb-volume:/bin_gpdb
+
+  sdw6:
+    container_name: sdw6
+    hostname: sdw6
+    image: gpdb6-multinode-cluster/gpdb-systemd-image
+    privileged: true
+    cgroup: host
+    restart: always
+    tty: true
+    networks:
+      - the-network
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - gpdb-src-volume:/gpdb_src
+      - gpdb-scripts-volume:/gpdb-scripts
+      - gpdb-rpm-volume:/gpdb-rpm
+      - bin_gpdb-volume:/bin_gpdb
+
+
+networks:
+  the-network:
+
+volumes:
+  gpdb-src-volume:
+    driver_opts:
+      o: bind
+      type: none
+      device: ${GPDB6_SRC}
+
+  gpdb-scripts-volume:
+    driver_opts:
+      o: bind
+      type: none
+      device: ${GPDB6_SRC:?err}/tools/gpdb6-docker-compose-systemd/scripts
+
+  gpdb-rpm-volume:
+    driver_opts:
+      o: bind
+      type: none
+      device: ${GPDB_RPM:-/tmp}
+
+  bin_gpdb-volume:
+    driver_opts:
+      o: bind
+      type: none
+      device: ${BIN_GPDB:-bin_gpdb}

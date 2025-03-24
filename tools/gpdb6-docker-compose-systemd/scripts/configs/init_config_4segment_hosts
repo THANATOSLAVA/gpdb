@@ -1,0 +1,19 @@
+ARRAY_NAME="EMC Greenplum DW"
+
+MASTER_HOSTNAME=cdw
+MASTER_DIRECTORY=/data/gpdata/master
+MASTER_PORT=5432
+
+SEG_PREFIX=gpseg
+PORT_BASE=20000
+declare -a DATA_DIRECTORY=(/data/gpdata/primary /data/gpdata/primary)
+
+MIRROR_PORT_BASE=21000
+declare -a MIRROR_DATA_DIRECTORY=(/data/gpdata/mirror /data/gpdata/mirror)
+
+TRUSTED_SHELL=ssh
+ENCODING=UNICODE
+DEFAULT_QD_MAX_CONNECT=150
+QE_CONNECT_FACTOR=5
+
+
