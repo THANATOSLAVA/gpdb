@@ -34,6 +34,11 @@ if [ $1 == "rpm" ]; then
 	yum -y install /gpdb-rpm/greenplum-db-*.rpm
 	chown -R gpadmin:gpadmin /usr/local/greenplum-db-*
 else
+	# Treat server-rc similar to bin_gpdb_server.tar.gz
+	if test -f bin_gpdb/server-rc*.tar.gz; then
+		sudo mv bin_gpdb/server-rc*.tar.gz bin_gpdb/bin_gpdb_server.tar.gz
+	fi
+
 	sudo mkdir -p /usr/local/greenplum-db/
 	sudo tar -xzf bin_gpdb/bin_gpdb_server*.tar.gz -C /usr/local/greenplum-db
 	sudo chown -R gpadmin:gpadmin /usr/local/greenplum-db/
@@ -55,8 +60,10 @@ else
 	sudo mkdir -p "${DATA_MOUNT_DIR}/primary" "${DATA_MOUNT_DIR}/mirror"
 fi
 
-sudo chown -R gpadmin:gpadmin /gpdb_src/
-sudo chmod -R 755 /gpdb_src/
+if [ "$CHOWN_GPDB_SRC" == "true" ]; then
+  chown -R gpadmin:gpadmin /gpdb_src/
+  chmod -R 755 /gpdb_src/
+fi
 
 chown -R gpadmin:gpadmin /usr/local/greenplum-db/
 mkdir -p /data/primary /data/mirror && chown -R gpadmin:gpadmin /data/primary /data/mirror
