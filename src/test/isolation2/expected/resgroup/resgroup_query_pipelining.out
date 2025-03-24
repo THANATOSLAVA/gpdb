@@ -1,0 +1,94 @@
+!\retcode gpconfig -c gp_resource_group_bypass_catalog_query -v off;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+!\retcode gpconfig -c gp_resource_group_assign_on_set_command -v on;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+!\retcode gpstop -u;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+!\retcode ./resgroup_query_pipelining_test;
+-- start_ignore
+Running resgroup_query_pipelining_test
+set_role test failed: expected 0 bypassed queries but got 1
+set_role test failed: expected rsgname rg_pipelining_test but got admin_group
+
+superuser_set test failed: expected 0 bypassed queries but got 1
+superuser_set test reported rg check ok
+
+bypass_guc bypass check ok
+bypass_guc test reported rg check ok
+
+bypass_guc_begin bypass check ok
+bypass_guc_begin test reported rg check ok
+
+catalog_query test failed: expected 0 bypassed queries but got 1
+catalog_query test reported rg check ok
+
+memory_intensive test failed: expected 0 bypassed queries but got 1
+memory_intensive test reported rg check ok
+
+memory_intensive query failed:
+ERROR:  Out of memory
+DETAIL:  Resource group memory limit reached
+
+Finished resgroup_query_pipelining_test
+
+-- end_ignore
+(exited with code 1)
+!\retcode gpconfig -c gp_resource_group_assign_on_set_command -v off;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+!\retcode gpstop -u;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+!\retcode ./resgroup_query_pipelining_test;
+-- start_ignore
+Running resgroup_query_pipelining_test
+set_role bypass check ok
+set_role test reported rg check ok
+
+superuser_set bypass check ok
+superuser_set test reported rg check ok
+
+bypass_guc bypass check ok
+bypass_guc test reported rg check ok
+
+bypass_guc_begin bypass check ok
+bypass_guc_begin test reported rg check ok
+
+catalog_query bypass check ok
+catalog_query test reported rg check ok
+
+memory_intensive bypass check ok
+memory_intensive test reported rg check ok
+
+Finished resgroup_query_pipelining_test
+
+-- end_ignore
+(exited with code 0)
+!\retcode gpconfig -c gp_resource_group_bypass_catalog_query -v on;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+!\retcode gpconfig -c gp_resource_group_assign_on_set_command -v on;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)
+!\retcode gpstop -u;
+-- start_ignore
+
+-- end_ignore
+(exited with code 0)

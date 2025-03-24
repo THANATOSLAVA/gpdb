@@ -365,8 +365,8 @@ static PGPROC *groupWaitQueuePop(ResGroupData *group);
 static void groupWaitQueueErase(ResGroupData *group, PGPROC *proc);
 static bool groupWaitQueueIsEmpty(const ResGroupData *group);
 static bool checkBypassWalker(Node *node, void *context);
-static bool shouldBypassSelectQuery(Node *node);
-static bool shouldBypassQuery(const char *query_string);
+static bool shouldBypassQuery(List *raw_parsetree_list);
+static bool shouldSkipQuery(List *raw_parsetree_list);
 static void lockResGroupForDrop(ResGroupData *group);
 static void unlockResGroupForDrop(ResGroupData *group);
 static bool groupIsDropped(ResGroupInfo *pGroupInfo);
@@ -410,6 +410,9 @@ static bool groupWaitQueueFind(ResGroupData *group, const PGPROC *proc);
 #endif /* USE_ASSERT_CHECKING */
 
 static bool is_pure_catalog_plan(PlannedStmt *stmt);
+static bool is_pure_catalog_query(List *raw_parsetree_list);
+static bool is_set_statement(List *raw_parsetree_list);
+static bool hasResGroup(void);
 
 /*
  * Operations of memory for resource groups with vmtracker memory auditor.
@@ -985,6 +988,15 @@ ResGroupIsBypassed(void)
 	return bypassedGroup != NULL;
 }
 
+static bool
+hasResGroup(void)
+{
+	AssertImply(ResGroupIsBypassed(), !ResGroupIsAssigned());
+	AssertImply(ResGroupIsAssigned(), !ResGroupIsBypassed());
+
+	return (ResGroupIsAssigned() || ResGroupIsBypassed());
+}
+
 /*
  * Get resource group id of my proc.
  *
@@ -1278,7 +1290,8 @@ ResourceGroupGetQueryMemoryLimit(void)
 
 	Assert(Gp_role == GP_ROLE_DISPATCH);
 
-	if (bypassedGroup)
+	/* for bypass query, or if a group has not been assigned */
+	if (bypassedGroup || !selfIsAssigned())
 	{
 		int64		bytesInMB = 1 << BITS_IN_MB;
 		int64		bytesInChunk = (int64) 1 << VmemTracker_GetChunkSizeInBits();
@@ -1291,8 +1304,6 @@ ResourceGroupGetQueryMemoryLimit(void)
 		return Min(bytesInMB,
 				   bytesInChunk * RESGROUP_BYPASS_MODE_MEMORY_LIMIT_ON_QE / 2);
 	}
-
-	Assert(selfIsAssigned());
 
 	if (IsResManagerMemoryPolicyNone())
 		return 0;
@@ -2586,34 +2597,29 @@ DeserializeResGroupInfo(struct ResGroupCaps *capsOut,
 /*
  * Check whether resource group should be assigned on master.
  *
- * Resource group will not be assigned if we are in SIGUSR1 handler.
- * This is to avoid the deadlock situation cased by the following scenario:
+ * Do not assign resource group when:
  *
- * Suppose backend A starts a transaction and acquires the LAST slot in resource
- * group G. Then backend A signals other backends who need a catchup interrupt.
- * Suppose backend B receives the signal and wants to respond to catchup event.
- * If backend B is assigned the same resource group G and tries to acquire a slot,
- * it will hang. Backend A will also hang because it is waiting for backend B to
- * catch up and free its space in the global SI message queue.
+ * 1) A resource group is already assigned
+ * 2) Proc is waiting for a resource group slot. e.g.
+ *     MyProc was interrupted by SIGTERM while waiting for resource group slot.
+ * 3) Proc is exiting
+ * 4) Proc is vacuum worker process
+ * 5) Some callbacks - RemoveTempRelationsCallback for example - open new
+ *    transactions on proc exit. It can cause a double add of MyProc to the
+ *    waiting queue (and its corruption).
+ * 6) In aborted transaction block
  */
 bool
 ShouldAssignResGroupOnMaster(void)
 {
-	/*
-	 * Bypass resource group when it's waiting for a resource group slot. e.g.
-	 * MyProc was interrupted by SIGTERM while waiting for resource group slot.
-	 * Some callbacks - RemoveTempRelationsCallback for example - open new
-	 * transactions on proc exit. It can cause a double add of MyProc to the
-	 * waiting queue (and its corruption).
-	 *
-	 * Also bypass resource group when it's exiting.
-	 */
 	return IsResGroupActivated() &&
 		IsNormalProcessingMode() &&
 		Gp_role == GP_ROLE_DISPATCH &&
 		!AmIInSIGUSR1Handler() &&
 		!proc_exit_inprogress &&
-		!procIsWaiting(MyProc);
+		!procIsWaiting(MyProc) &&
+		!IsAbortedTransactionBlockState() &&
+		!hasResGroup();
 }
 
 /*
@@ -2630,13 +2636,15 @@ ShouldUnassignResGroup(void)
 }
 
 /*
- * On master, QD is assigned to a resource group at the beginning of a transaction.
- * It will first acquire a slot from the resource group, and then, it will get the
+ * On master, QD is assigned to a resource group during pg_parse_query.
+ *
+ * First it checks if the query should be skipped or bypassed.
+ * If not, It will first acquire a slot from the resource group, and then, it will get the
  * current capability snapshot, update the memory usage information, and add to
  * the corresponding cgroup.
  */
 void
-AssignResGroupOnMaster(void)
+AssignResGroupOnMaster(List *raw_parsetree_list)
 {
 	ResGroupSlotData	*slot;
 	ResGroupInfo		groupInfo;
@@ -2644,10 +2652,18 @@ AssignResGroupOnMaster(void)
 	Assert(Gp_role == GP_ROLE_DISPATCH);
 
 	/*
+	 * Check if this parsed query should skip assignment
+	 * of resource group.
+	 */
+
+	if (shouldSkipQuery(raw_parsetree_list))
+		return;
+
+	/*
 	 * if query should be bypassed, do not assign a
 	 * resource group, leave self unassigned
 	 */
-	if (shouldBypassQuery(debug_query_string))
+	if (shouldBypassQuery(raw_parsetree_list))
 	{
 		/*
 		 * Although we decide to bypass this query we should load the
@@ -2711,8 +2727,9 @@ AssignResGroupOnMaster(void)
 		self->caps = slot->caps;
 
 		/* Don't error out before this line in this function */
+#ifdef FAULT_INJECTOR
 		SIMPLE_FAULT_INJECTOR("resgroup_assigned_on_master");
-
+#endif
 		/* Add into cgroup */
 		ResGroupOps_AssignGroup(self->groupId, &(self->caps), MyProcPid);
 
@@ -2755,11 +2772,13 @@ UnassignResGroup(void)
 		return;
 	}
 
-	if (Gp_role == GP_ROLE_EXECUTE && IS_QUERY_DISPATCHER())
-		SIMPLE_FAULT_INJECTOR("unassign_resgroup_start_entrydb");
-
 	if (!selfIsAssigned())
 		return;
+
+#ifdef FAULT_INJECTOR
+	if (Gp_role == GP_ROLE_EXECUTE && IS_QUERY_DISPATCHER())
+		SIMPLE_FAULT_INJECTOR("unassign_resgroup_start_entrydb");
+#endif
 
 	/* Cleanup self */
 	if (self->memUsage > 10)
@@ -2787,8 +2806,10 @@ UnassignResGroup(void)
 
 	LWLockRelease(ResGroupLock);
 
+#ifdef FAULT_INJECTOR
 	if (Gp_role == GP_ROLE_DISPATCH)
 		SIMPLE_FAULT_INJECTOR("unassign_resgroup_end_qd");
+#endif
 
 	pgstat_report_resgroup(0, InvalidOid);
 }
@@ -3776,100 +3797,39 @@ checkBypassWalker(Node *node, void *context)
 	return raw_expression_tree_walker(node, checkBypassWalker, context);
 }
 
+
+/*
+ * Check if this parsed query should
+ * bypass the management of resource group.
+ *
+ * If gp_resource_group_bypass is set, all queries should bypass.
+ *
+ * Otherwise, only SET/RESET/SHOW command and SELECT with only catalog tables
+ * can be bypassed.
+ */
 static bool
-shouldBypassSelectQuery(Node *node)
+shouldBypassQuery(List *raw_parsetree_list)
 {
-	bool catalog_bypass = false;
+	if (gp_resource_group_bypass ||
+		(gp_resource_group_bypass_catalog_query && is_pure_catalog_query(raw_parsetree_list)) ||
+		is_set_statement(raw_parsetree_list))
+		return true;
 
-	if (gp_resource_group_bypass_catalog_query)
-		raw_expression_tree_walker(node, checkBypassWalker, &catalog_bypass);
-
-	return catalog_bypass;
+	return false;
 }
 
 /*
- * Parse the query and check if this query should
- * bypass the management of resource group.
+ * Check if this parsed query should skip assignment
+ * of resource group.
  *
- * Currently, only SET/RESET/SHOW command and SELECT with only catalog tables
- * can be bypassed
+ * Currently, only SET/SHOW queries are skipped when
+ * gp_resource_group_assign_on_set_command is disabled.
  */
 static bool
-shouldBypassQuery(const char *query_string)
+shouldSkipQuery(List *raw_parsetree_list)
 {
-	MemoryContext oldcontext = NULL;
-	MemoryContext tmpcontext = NULL;
-	List *parsetree_list; 
-	ListCell *parsetree_item;
-	Node *parsetree;
-	bool		bypass;
-
-	if (gp_resource_group_bypass)
-		return true;
-
-	if (!query_string)
-		return false;
-
-	/*
-	 * Switch to appropriate context for constructing parsetrees.
-	 *
-	 * It is possible that MessageContext is NULL, for example in a bgworker:
-	 *
-	 *     debug_query_string = "select 1";
-	 *     StartTransactionCommand();
-	 *
-	 * This is not the recommended order of setting debug_query_string, but we
-	 * should not put a constraint on the order by resource group anyway.
-	 */
-	if (MessageContext)
-		oldcontext = MemoryContextSwitchTo(MessageContext);
-	else
-	{
-		/* Create a temp memory context to prevent memory leaks */
-		tmpcontext = AllocSetContextCreate(CurrentMemoryContext,
-										   "resgroup temporary context",
-										   ALLOCSET_DEFAULT_MINSIZE,
-										   ALLOCSET_DEFAULT_INITSIZE,
-										   ALLOCSET_DEFAULT_MAXSIZE);
-		oldcontext = MemoryContextSwitchTo(tmpcontext);
-	}
-
-	parsetree_list = pg_parse_query(query_string);
-
-	MemoryContextSwitchTo(oldcontext);
-
-	if (parsetree_list == NULL)
-		return false;
-
-	/* Only bypass SET/RESET/SHOW command and SELECT with only catalog tables
-	 * for now */
-	bypass = true;
-	foreach(parsetree_item, parsetree_list)
-	{
-		parsetree = (Node *) lfirst(parsetree_item);
-
-		if (IsA(parsetree, SelectStmt))
-		{
-			if (!shouldBypassSelectQuery(parsetree))
-			{
-				bypass = false;
-				break;
-			}
-		}
-		else if (nodeTag(parsetree) != T_VariableSetStmt &&
-			nodeTag(parsetree) != T_VariableShowStmt)
-		{
-			bypass = false;
-			break;
-		}
-	}
-
-	list_free_deep(parsetree_list);
-
-	if (tmpcontext)
-		MemoryContextDelete(tmpcontext);
-
-	return bypass;
+	return (!gp_resource_group_assign_on_set_command &&
+	is_set_statement(raw_parsetree_list));
 }
 
 /*
@@ -4774,8 +4734,9 @@ HandleMoveResourceGroup(void)
 
 	if (Gp_role == GP_ROLE_DISPATCH)
 	{
+#ifdef FAULT_INJECTOR
 		SIMPLE_FAULT_INJECTOR("resource_group_move_handler_before_qd_control");
-
+#endif
 		SpinLockAcquire(&MyProc->movetoMutex);
 		slot = (ResGroupSlotData *) MyProc->movetoResSlot;
 		groupId = MyProc->movetoGroupId;
@@ -4804,8 +4765,9 @@ HandleMoveResourceGroup(void)
 		 */
 
 		Assert(groupId != InvalidOid);
+#ifdef FAULT_INJECTOR
 		SIMPLE_FAULT_INJECTOR("resource_group_move_handler_after_qd_control");
-
+#endif
 		ResGroupMoveNotifyInitiator(callerPid);
 
 		/* unassign the old resource group and release the old slot */
@@ -5008,9 +4970,9 @@ resGroupGiveSlotAway(int sessionId, ResGroupSlotData ** slot, Oid groupId)
 	int			latchRes;
 	bool		clean = false;
 	bool		res = false;
-
+#ifdef FAULT_INJECTOR
 	SIMPLE_FAULT_INJECTOR("resource_group_give_away_begin");
-
+#endif
 	if (!ResGroupMoveSignalTarget(sessionId, *slot, groupId, false))
 		ereport(ERROR,
 				(errcode(ERRCODE_UNDEFINED_OBJECT),
@@ -5026,8 +4988,9 @@ resGroupGiveSlotAway(int sessionId, ResGroupSlotData ** slot, Oid groupId)
 		{
 			PG_TRY();
 			{
+#ifdef FAULT_INJECTOR
 				SIMPLE_FAULT_INJECTOR("resource_group_give_away_wait_latch");
-
+#endif
 				/*
 				 * do check here to clean all target's moveto* params in case
 				 * of interruption or any exception
@@ -5062,9 +5025,9 @@ resGroupGiveSlotAway(int sessionId, ResGroupSlotData ** slot, Oid groupId)
 		}
 		else
 			latchRes = WL_TIMEOUT;
-
+#ifdef FAULT_INJECTOR
 		SIMPLE_FAULT_INJECTOR("resource_group_give_away_after_latch");
-
+#endif
 		clean = (latchRes & WL_TIMEOUT);
 		ResGroupMoveCheckTargetReady(sessionId, &clean, &res);
 		if (clean)
@@ -5235,13 +5198,16 @@ check_and_unassign_from_resgroup(PlannedStmt* stmt)
 	bool         inFunction;
 	ResGroupInfo groupInfo;
 
-	SIMPLE_FAULT_INJECTOR("check_and_unassign_from_resgroup_entry");
-
 	if (Gp_role != GP_ROLE_DISPATCH ||
 		!IsNormalProcessingMode() ||
 		!IsResGroupActivated() ||
-		bypassedGroup != NULL)
+		bypassedGroup != NULL ||
+		!selfIsAssigned())
 		return;
+
+#ifdef FAULT_INJECTOR
+	SIMPLE_FAULT_INJECTOR("check_and_unassign_from_resgroup_entry");
+#endif
 
 	/*
 	 * Don't need to consider the sql commands inside the UDF, they will also
@@ -5283,12 +5249,14 @@ check_and_unassign_from_resgroup(PlannedStmt* stmt)
 				MyProcPid);
 	groupSetMemorySpillRatio(&bypassedGroup->caps);
 
+#ifdef FAULT_INJECTOR
 	SIMPLE_FAULT_INJECTOR("check_and_unassign_from_resgroup_end");
+#endif
 }
 
 /*
- * Given a planned statement, check if it is pure catalog query or a very simple query.
- * Return true only when:
+ * Given a planned statement, check if pure catalog query or a very simple query.
+ * Return true only when
  *   - there must be no motion nodes
  *   - there is no FuncExpr in target list
  *   - range table cannot contain FUNCTION or TABLEFUNC
@@ -5337,4 +5305,38 @@ is_pure_catalog_plan(PlannedStmt *stmt)
 	}
 
 	return true;
+}
+
+/*
+ * Scan the raw parse tree and check if the query is a schema qualified catalog query.
+ */
+static bool
+is_pure_catalog_query(List *raw_parsetree_list)
+{
+
+	ListCell   *lc;
+	Node *parsetree;
+	bool catalog_bypass = false;
+
+	foreach(lc, raw_parsetree_list)
+	{
+		parsetree = ((Node *) lfirst(lc));
+
+		if (IsA(parsetree, SelectStmt))
+		{
+			raw_expression_tree_walker((Node *)parsetree, checkBypassWalker, &catalog_bypass);
+			if (catalog_bypass)
+				return true;
+		}
+	}
+
+	return false;
+}
+
+static bool
+is_set_statement(List *raw_parsetree_list)
+{
+	return ((list_length(raw_parsetree_list) == 1) &&
+			(IsA(linitial(raw_parsetree_list), VariableSetStmt) ||
+			IsA(linitial(raw_parsetree_list), VariableShowStmt)));
 }

@@ -4,6 +4,9 @@ test: resgroup/enable_resgroup
 # bypass catalog
 test: resgroup/resgroup_bypass_catalog
 
+# extended query pipelining bypass
+test: resgroup/resgroup_query_pipelining
+
 # basic syntax
 test: resgroup/resgroup_views
 test: resgroup/resgroup_syntax

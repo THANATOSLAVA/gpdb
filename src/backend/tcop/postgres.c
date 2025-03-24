@@ -788,6 +788,9 @@ pg_parse_query(const char *query_string)
 	if (log_parser_stats)
 		ShowUsage("PARSER STATISTICS");
 
+	if (ShouldAssignResGroupOnMaster())
+		AssignResGroupOnMaster(raw_parsetree_list);
+
 #ifdef COPY_PARSE_PLAN_TREES
 	/* Optional debugging check: pass raw parsetrees through copyObject() */
 	{

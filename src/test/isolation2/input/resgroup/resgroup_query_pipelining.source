@@ -1,0 +1,10 @@
+!\retcode gpconfig -c gp_resource_group_bypass_catalog_query -v off;
+!\retcode gpconfig -c gp_resource_group_assign_on_set_command -v on;
+!\retcode gpstop -u;
+!\retcode ./resgroup_query_pipelining_test;
+!\retcode gpconfig -c gp_resource_group_assign_on_set_command -v off;
+!\retcode gpstop -u;
+!\retcode ./resgroup_query_pipelining_test;
+!\retcode gpconfig -c gp_resource_group_bypass_catalog_query -v on;
+!\retcode gpconfig -c gp_resource_group_assign_on_set_command -v on;
+!\retcode gpstop -u;

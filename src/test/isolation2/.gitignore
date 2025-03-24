@@ -13,6 +13,7 @@ sql/workfile_mgr_test.sql
 expected/workfile_mgr_test.out
 expected/idle_gang_cleaner.out
 sql/idle_gang_cleaner.sql
+sql/resgroup/resgroup_query_pipelining.sql
 
 -- ignore generated pg_basebackup tests
 /sql/pg_basebackup*.sql
@@ -28,6 +29,7 @@ sql/idle_gang_cleaner.sql
 /gpdiff.pl
 /gpstringsubs.pl
 /data
+/resgroup_query_pipelining_test
 
 # Generated subdirectories
 /results/

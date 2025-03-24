@@ -235,6 +235,7 @@ bool		gp_resource_group_cpu_ceiling_enforcement;
 double		gp_resource_group_memory_limit;
 bool		gp_resource_group_bypass;
 bool		gp_resource_group_enable_recalculate_query_mem;
+bool		gp_resource_group_assign_on_set_command;
 
 /* Perfmon segment GUCs */
 int			gp_perfmon_segment_interval;
@@ -3214,6 +3215,17 @@ struct config_bool ConfigureNamesBool_gp[] =
 		},
 		&gp_resource_group_bypass_catalog_query,
 		false, NULL, NULL
+	},
+
+	{
+		{"gp_resource_group_assign_on_set_command", PGC_SIGHUP, RESOURCES,
+			gettext_noop("Assign a resource group for SET/SHOW commands"),
+			gettext_noop("Disable to support clients that issue multiple commands "
+						 "without waiting for a response from the server via "
+						 "extended query pipelining")
+		},
+		&gp_resource_group_assign_on_set_command,
+		true, NULL, NULL
 	},
 
 	{

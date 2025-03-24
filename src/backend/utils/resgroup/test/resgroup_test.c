@@ -283,78 +283,6 @@ test_CpusetOperation(void **state)
 	//assert_string_equal(cpuset, "0");
 }
 
-static void
-test__shouldBypassQuery__null_query(void **state)
-{
-	assert_false(shouldBypassQuery(NULL));
-}
-
-static void
-test__shouldBypassQuery__empty_query(void **state)
-{
-	assert_false(shouldBypassQuery(""));
-}
-
-static void
-test__shouldBypassQuery__cmd_select(void **state)
-{
-	assert_false(shouldBypassQuery("select 1"));
-}
-
-static void
-test__shouldBypassQuery__cmd_set(void **state)
-{
-	assert_true(shouldBypassQuery("set enable_sort to off"));
-}
-
-static void
-test__shouldBypassQuery__cmd_reset(void **state)
-{
-	assert_true(shouldBypassQuery("reset enable_sort"));
-}
-
-static void
-test__shouldBypassQuery__cmd_show(void **state)
-{
-	assert_true(shouldBypassQuery("show enable_sort"));
-}
-
-static void
-test__shouldBypassQuery__cmd_mixed(void **state)
-{
-	assert_false(shouldBypassQuery("select 1; show enable_sort;"));
-	assert_false(shouldBypassQuery("show enable_sort; select 1;"));
-	assert_true(shouldBypassQuery("reset enable_sort; show enable_sort;"));
-}
-
-static void
-test__shouldBypassQuery__forced_bypass_mode(void **state)
-{
-	gp_resource_group_bypass = true;
-
-	assert_true(shouldBypassQuery("select 1"));
-}
-
-static void
-test__shouldBypassQuery__message_context_is_null(void **state)
-{
-	MessageContext = NULL;
-
-	assert_false(shouldBypassQuery("select 1"));
-}
-
-static void
-test__shouldBypassQuery__with_only_catalog(void **state)
-{
-	MessageContext = NULL;
-
-	gp_resource_group_bypass_catalog_query = false;
-	assert_false(shouldBypassQuery("select * from pg_catalog.pg_rules"));
-
-	gp_resource_group_bypass_catalog_query = true;
-	assert_true(shouldBypassQuery("select * from pg_catalog.pg_rules"));
-}
-
 int
 main(int argc, char *argv[])
 {
@@ -369,16 +297,6 @@ main(int argc, char *argv[])
 			unit_test(test__CpusetToBitset_abnormal_case),
 			unit_test(test_BitsetToCpuset),
 			unit_test(test_CpusetOperation),
-			test_with_setup_and_teardown(test__shouldBypassQuery__null_query),
-			test_with_setup_and_teardown(test__shouldBypassQuery__empty_query),
-			test_with_setup_and_teardown(test__shouldBypassQuery__cmd_select),
-			test_with_setup_and_teardown(test__shouldBypassQuery__cmd_set),
-			test_with_setup_and_teardown(test__shouldBypassQuery__cmd_reset),
-			test_with_setup_and_teardown(test__shouldBypassQuery__cmd_show),
-			test_with_setup_and_teardown(test__shouldBypassQuery__cmd_mixed),
-			test_with_setup_and_teardown(test__shouldBypassQuery__forced_bypass_mode),
-			test_with_setup_and_teardown(test__shouldBypassQuery__message_context_is_null),
-			test_with_setup_and_teardown(test__shouldBypassQuery__with_only_catalog),
 	};
 
 	MemoryContextInit();
