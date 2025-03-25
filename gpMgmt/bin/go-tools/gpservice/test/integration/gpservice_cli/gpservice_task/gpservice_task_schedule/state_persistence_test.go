@@ -15,7 +15,7 @@ import (
 	"github.com/greenplum-db/gpdb/gpservice/test/integration/testutils"
 )
 
-var TASK_STATUS_HEADER_REGEXP = `Task_Name\s+Schedule\s+Schedule_Status\s+RunID:Execution_Status\s+Previous_Triggered_Time\s+Next_Scheduled_Time\s+Start_Time\s+End_Time\s+Pre-Hook_PID:Status\s+Cmd_PID:Status\s+Post-Hook_PID:Status\s*\n`
+var TASK_STATUS_HEADER_REGEXP = `Task_Name\s+Schedule\s+Schedule_Status\s+RunID:Execution_Status\s+Previous_Triggered_Time\s+Start_Time\s+End_Time\s+Next_Scheduled_Time\s+Pre-Hook_PID:Status\s+Cmd_PID:Status\s+Post-Hook_PID:Status\s*\n`
 var TASK_STATUS_VALUES_REGEXP_TEMPLATE = `(?m)%s\s+%s\s+%s\s+%s\s+%s\s+%s\s+%s\s+%s\s+%s\s+%s\s+%s\s*\n`
 
 func TestTaskStatePersistence(t *testing.T) {
@@ -228,28 +228,28 @@ func TestTaskStatePersistence(t *testing.T) {
 
 		fullRegex := fmt.Sprintf(
 			TASK_STATUS_HEADER_REGEXP+TASK_STATUS_VALUES_REGEXP_TEMPLATE+TASK_STATUS_VALUES_REGEXP_TEMPLATE,
-			"sample_task2",                          // Task_Name - "sample_task2"
-			`25\s+13\s+\*\s+\*\s+\*`,                // Schedule - "25 13 * * *")
-			"Scheduled",                             // Schedule_Status
-			`0:Not Started`,                         // RunID:Execution_Status
-			"NA",                                    // Previous_Triggered_Time
-			`\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}`, // Next_Scheduled_Time
-			"NA",                                    // Start_Time
-			"NA",                                    // End_Time
-			"NA",                                    // Pre-Hook_PID:Status
-			"NA",                                    // Cmd_PID:Status
-			"NA",                                    // Post-Hook_PID:Status
-			"sample_task1",                          // Task_Name - "sample_task1"
-			`25\s+13\s+\*\s+\*\s+\*`,                // Schedule - "25 13 * * *")
-			"Paused",                                // Schedule_Status
-			"NA",                                    // RunID:Execution_Status
-			"NA",                                    // Previous_Triggered_Time
-			"NA",                                    // Next_Scheduled_Time
-			"NA",                                    // Start_Time
-			"NA",                                    // End_Time
-			"NA",                                    // Pre-Hook_PID:Status
-			"NA",                                    // Cmd_PID:Status
-			"NA",                                    // Post-Hook_PID:Status
+			"sample_task2",           // Task_Name - "sample_task2"
+			`25\s+13\s+\*\s+\*\s+\*`, // Schedule - "25 13 * * *")
+			"Scheduled",              // Schedule_Status
+			`0:Not Started`,          // RunID:Execution_Status
+			"NA",                     // Previous_Triggered_Time
+			"NA",                     // Start_Time
+			"NA",                     // End_Time
+			"NA",                     // Next_Scheduled_Time
+			"NA",                     // Pre-Hook_PID:Status
+			"NA",                     // Cmd_PID:Status
+			"NA",                     // Post-Hook_PID:Status
+			"sample_task1",           // Task_Name - "sample_task1"
+			`25\s+13\s+\*\s+\*\s+\*`, // Schedule - "25 13 * * *")
+			"Paused",                 // Schedule_Status
+			"NA",                     // RunID:Execution_Status
+			"NA",                     // Previous_Triggered_Time
+			"NA",                     // Start_Time
+			"NA",                     // End_Time
+			"NA",                     // Next_Scheduled_Time
+			"NA",                     // Pre-Hook_PID:Status
+			"NA",                     // Cmd_PID:Status
+			"NA",                     // Post-Hook_PID:Status
 		)
 
 		matched, err := regexp.MatchString(fullRegex, result.OutputMsg)
@@ -455,9 +455,9 @@ func TestTaskStatePersistence(t *testing.T) {
 			"Scheduled",                             // Schedule_Status
 			`0:Running`,                             // RunID:Execution_Status
 			"NA",                                    // Previous_Triggered_Time
-			`\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}`, // Next_Scheduled_Time
 			`\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}`, // Start_Time
 			"NA",                                    // End_Time
+			"NA",                                    // Next_Scheduled_Time
 			"NA",                                    // Pre-Hook_PID:Status
 			`\d+:Running`,                           // Cmd_PID:Status
 			"NA",                                    // Post-Hook_PID:Status
@@ -502,9 +502,9 @@ func TestTaskStatePersistence(t *testing.T) {
 			"Scheduled",                             // Schedule_Status
 			`0:NA`,                                  // RunID:Execution_Status
 			"NA",                                    // Previous_Triggered_Time
-			`\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}`, // Next_Scheduled_Time
 			`\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}`, // Start_Time
 			"NA",                                    // End_Time
+			"NA",                                    // Next_Scheduled_Time
 			"NA",                                    // Pre-Hook_PID:Status
 			`\d+:NA`,                                // Cmd_PID:Status
 			"NA",                                    // Post-Hook_PID:Status

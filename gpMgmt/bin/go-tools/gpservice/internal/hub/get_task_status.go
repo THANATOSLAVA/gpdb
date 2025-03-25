@@ -74,7 +74,7 @@ func (s *Server) GetTaskStatus(ctx context.Context, in *idl.GetTaskStatusRequest
 					Pid:    int32(latestTaskStatusInstance.PostHook.Pid),
 				},
 				LastTriggeredTime: latestTaskStatusInstance.LastTriggeredTime,
-				NextScheduledTime: latestTaskStatusInstance.NextScheduledTime,
+				NextScheduledTime: latestTaskStatusInstance.ScheduledTime,
 				StartTime:         latestTaskStatusInstance.CurrentStartTime,
 				EndTime:           latestTaskStatusInstance.CurrentEndTime,
 				RunID:             latestTaskStatusInstance.RunID,

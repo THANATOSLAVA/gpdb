@@ -163,15 +163,15 @@ func TestFormatAndPrintDetailedStatus(t *testing.T) {
 		writer.Close()
 		stdout := <-buffer
 
-		expectedStdout := []string{"Task_Name         Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Next_Scheduled_Time  Start_Time        End_Time          Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status",
-			"sample_task1      * * * * *         Paused            NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"                                                      NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"sample_task2      * * * * *         Paused            NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"                                                      NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"sample_task3      * * * * *         Paused            NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"                                                      NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"sample_task4      * * * * *         Paused            NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"                                                      NA                      NA                       NA                   NA                NA                NA                   NA                NA",
+		expectedStdout := []string{"Task_Name         Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Start_Time        End_Time          Next_Scheduled_Time  Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status",
+			"sample_task1      * * * * *         Paused            NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"                                                      NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"sample_task2      * * * * *         Paused            NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"                                                      NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"sample_task3      * * * * *         Paused            NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"                                                      NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"sample_task4      * * * * *         Paused            NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"                                                      NA                      NA                       NA                NA                NA                   NA                   NA                NA",
 		}
 		for _, item := range expectedStdout {
 			if !strings.Contains(stdout, item) {
@@ -216,15 +216,15 @@ func TestFormatAndPrintDetailedStatus(t *testing.T) {
 		writer.Close()
 		stdout := <-buffer
 
-		expectedStdout := []string{"Task_Name                                                   Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Next_Scheduled_Time  Start_Time        End_Time          Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status",
-			"sample_task1_with_long_task_name_string_of_more_characters  * * * * *         Paused            NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"                                                                                                NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"sample_task2_with_long_task_name_string_of_more_characters  * * * * *         Paused            NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"                                                                                                NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"sample_task3_with_long_task_name_string_of_more_characters  * * * * *         Paused            NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"                                                                                                NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"sample_task4_with_long_task_name_string_of_more_characters  * * * * *         Paused            NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"                                                                                                NA                      NA                       NA                   NA                NA                NA                   NA                NA",
+		expectedStdout := []string{"Task_Name                                                   Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Start_Time        End_Time          Next_Scheduled_Time  Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status",
+			"sample_task1_with_long_task_name_string_of_more_characters  * * * * *         Paused            NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"                                                                                                NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"sample_task2_with_long_task_name_string_of_more_characters  * * * * *         Paused            NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"                                                                                                NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"sample_task3_with_long_task_name_string_of_more_characters  * * * * *         Paused            NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"                                                                                                NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"sample_task4_with_long_task_name_string_of_more_characters  * * * * *         Paused            NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"                                                                                                NA                      NA                       NA                NA                NA                   NA                   NA                NA",
 		}
 
 		for _, item := range expectedStdout {
@@ -269,15 +269,15 @@ func TestFormatAndPrintDetailedStatus(t *testing.T) {
 		writer.Close()
 		stdout := <-buffer
 
-		expectedStdout := []string{"Task_Name                                                   Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Next_Scheduled_Time  Start_Time        End_Time          Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status",
-			"sample                                                      * * * * *         Paused            NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"                                                                                                NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"sample_task2                                                * * * * *         Paused            NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"                                                                                                NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"sample_task3_with_long_task_name_string_of_more_characters  * * * * *         Paused            NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"                                                                                                NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"task                                                        * * * * *         Paused            NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"                                                                                                NA                      NA                       NA                   NA                NA                NA                   NA                NA",
+		expectedStdout := []string{"Task_Name                                                   Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Start_Time        End_Time          Next_Scheduled_Time  Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status",
+			"sample                                                      * * * * *         Paused            NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"                                                                                                NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"sample_task2                                                * * * * *         Paused            NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"                                                                                                NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"sample_task3_with_long_task_name_string_of_more_characters  * * * * *         Paused            NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"                                                                                                NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"task                                                        * * * * *         Paused            NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"                                                                                                NA                      NA                       NA                NA                NA                   NA                   NA                NA",
 		}
 
 		for _, item := range expectedStdout {
@@ -429,7 +429,7 @@ func TestGetScheduledAndPausedStatusList(t *testing.T) {
 			// Result
 			result := &idl.GetTaskStatusReply{
 				TaskStatus: map[string]*idl.StatusHistory{
-					"sample_task1": &idl.StatusHistory{
+					"sample_task1": {
 						RunInstanceList: []*idl.TaskExecutionStatus{
 							{
 								Name:          "sample_task1",
@@ -449,7 +449,7 @@ func TestGetScheduledAndPausedStatusList(t *testing.T) {
 							},
 						},
 					},
-					"sample_task2": &idl.StatusHistory{
+					"sample_task2": {
 						RunInstanceList: []*idl.TaskExecutionStatus{
 							{
 								Name:          "sample_task2",
@@ -535,7 +535,7 @@ func TestServiceStatusTaskCmd(t *testing.T) {
 			gomock.Any(),
 		).Return(&idl.GetTaskStatusReply{
 			TaskStatus: map[string]*idl.StatusHistory{
-				"sample_task1": &idl.StatusHistory{
+				"sample_task1": {
 					RunInstanceList: []*idl.TaskExecutionStatus{
 						{
 							Name:                   "sample_task1",
@@ -558,7 +558,7 @@ func TestServiceStatusTaskCmd(t *testing.T) {
 						},
 					},
 				},
-				"sample_task2": &idl.StatusHistory{
+				"sample_task2": {
 					RunInstanceList: []*idl.TaskExecutionStatus{
 						{
 							Name:                   "sample_task2",
@@ -623,9 +623,9 @@ func TestServiceStatusTaskCmd(t *testing.T) {
 		writer.Close()
 		stdout := <-buffer
 
-		expectedStdout := []string{"Task_Name         Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Next_Scheduled_Time  Start_Time        End_Time          Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status",
-			"sample_task2      * * * * *         Scheduled         0:Not Started                                                         NA                NA                NA                   NA                NA",
-			"sample_task1      * * * * *         Paused            0:NA                                                                  NA                NA                NA                   NA                NA",
+		expectedStdout := []string{"Task_Name         Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Start_Time        End_Time          Next_Scheduled_Time  Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status",
+			"sample_task2      * * * * *         Scheduled         0:Not Started                                    NA                NA                                     NA                   NA                NA",
+			"sample_task1      * * * * *         Paused            0:NA                                             NA                NA                                     NA                   NA                NA",
 		}
 		for _, item := range expectedStdout {
 			if !strings.Contains(stdout, item) {
@@ -687,9 +687,9 @@ func TestServiceStatusTaskCmd(t *testing.T) {
 		writer.Close()
 		stdout := <-buffer
 
-		expectedStdout := []string{"Task_Name         Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Next_Scheduled_Time  Start_Time        End_Time          Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status",
-			"sample_task1      * * * * *         Paused            NA                      NA                       NA                   NA                NA                NA                   NA                NA",
-			"sample_task2      * * * * *         Paused            NA                      NA                       NA                   NA                NA                NA                   NA                NA",
+		expectedStdout := []string{"Task_Name         Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Start_Time        End_Time          Next_Scheduled_Time  Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status",
+			"sample_task1      * * * * *         Paused            NA                      NA                       NA                NA                NA                   NA                   NA                NA",
+			"sample_task2      * * * * *         Paused            NA                      NA                       NA                NA                NA                   NA                   NA                NA",
 		}
 		for _, item := range expectedStdout {
 			if !strings.Contains(stdout, item) {
@@ -751,8 +751,8 @@ func TestServiceStatusTaskCmd(t *testing.T) {
 		writer.Close()
 		stdout := <-buffer
 
-		expectedStdout := `Task_Name         Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Next_Scheduled_Time  Start_Time        End_Time          Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status
-sample_task1      * * * * *         Paused            NA                      NA                       NA                   NA                NA                NA                   NA                NA
+		expectedStdout := `Task_Name         Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Start_Time        End_Time          Next_Scheduled_Time  Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status
+sample_task1      * * * * *         Paused            NA                      NA                       NA                NA                NA                   NA                   NA                NA
 `
 		if stdout != expectedStdout {
 			t.Fatalf("got\n%s, want\n%s", stdout, expectedStdout)

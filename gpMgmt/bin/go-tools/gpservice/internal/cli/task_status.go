@@ -118,7 +118,7 @@ func DoStatusTasks(namesFlag []string, detailFlag bool) error {
 	gplog.Verbose("Fetching the status of gpservice tasks")
 
 	// validation
-	err := doStatusValidation(namesFlag, detailFlag)
+	err := doStatusValidation(namesFlag)
 	if err != nil {
 		return err
 	}
@@ -145,7 +145,7 @@ func DoStatusTasks(namesFlag []string, detailFlag bool) error {
 	return nil
 }
 
-func doStatusValidation(namesFlag []string, detailFlag bool) error {
+func doStatusValidation(namesFlag []string) error {
 	err := DoCommonValidation(namesFlag)
 	if err != nil {
 		return err
@@ -302,14 +302,14 @@ func getDetailedFormattedOutput(w *tabwriter.Writer, scheduleTaskStatusList map[
 			if index == 0 {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 					status.name, status.schedule, status.scheduleStatus, getCommandOutputStatusWithValue(status.runID, status.executionStatus),
-					status.LastTriggered, status.NextSchedule, status.startTime, status.endTime,
+					status.LastTriggered, status.startTime, status.endTime, status.NextSchedule,
 					getCommandOutputStatusWithValue(int64(status.preHookPID), status.preHook),
 					getCommandOutputStatusWithValue(int64(status.gpCmdPID), status.gpCmd),
 					getCommandOutputStatusWithValue(int64(status.postHookPID), status.postHook))
 			} else {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 					"", "", "", getCommandOutputStatusWithValue(status.runID, status.executionStatus),
-					status.LastTriggered, status.NextSchedule, status.startTime, status.endTime,
+					status.LastTriggered, status.startTime, status.endTime, status.NextSchedule,
 					getCommandOutputStatusWithValue(int64(status.preHookPID), status.preHook),
 					getCommandOutputStatusWithValue(int64(status.gpCmdPID), status.gpCmd),
 					getCommandOutputStatusWithValue(int64(status.postHookPID), status.postHook))
@@ -320,7 +320,7 @@ func getDetailedFormattedOutput(w *tabwriter.Writer, scheduleTaskStatusList map[
 
 func FormatAndPrintDetailedStatus(order []string, scheduleTaskStatusList map[string][]*TaskOutputStatus, pauseTaskStatusList map[string][]*TaskOutputStatus) error {
 	detailedOutputHeader := fmt.Sprintf("%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
-		TASK_NAME_HEADER, SCHEDULE_HEADER, SCHEDULE_STATUS_HEADER, RUN_ID_HEADER+":"+EXECUTION_STATUS_HEADER, PREVIOUS_TRIGGERED_TIME_HEADER, NEXT_SCHEDULED_TIME_HEADER, START_TIME_HEADER, END_TIME_HEADER, PRE_HOOK_PID_STATUS_HEADER, CMD_PID_STATUS_HEADER, POST_HOOK_PID_STATUS_HEADER)
+		TASK_NAME_HEADER, SCHEDULE_HEADER, SCHEDULE_STATUS_HEADER, RUN_ID_HEADER+":"+EXECUTION_STATUS_HEADER, PREVIOUS_TRIGGERED_TIME_HEADER, START_TIME_HEADER, END_TIME_HEADER, NEXT_SCHEDULED_TIME_HEADER, PRE_HOOK_PID_STATUS_HEADER, CMD_PID_STATUS_HEADER, POST_HOOK_PID_STATUS_HEADER)
 	w := getNewTabWriterHeader(detailedOutputHeader)
 
 	getDetailedFormattedOutput(w, scheduleTaskStatusList, order)

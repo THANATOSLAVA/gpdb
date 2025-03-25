@@ -51,7 +51,7 @@ func TestGetTaskStatus(t *testing.T) {
 					Pid:    -1,
 				},
 				LastTriggeredTime: "NA",
-				NextScheduledTime: "12:45 12",
+				NextScheduledTime: "NA",
 				StartTime:         "NA",
 				EndTime:           "NA",
 				RunID:             -1,

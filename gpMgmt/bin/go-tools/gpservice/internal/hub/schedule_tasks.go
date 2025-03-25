@@ -72,6 +72,7 @@ type TaskExecutionHistory struct {
 	CurrentStartTime  string
 	CurrentEndTime    string
 	NextScheduledTime string
+	ScheduledTime     string
 }
 
 func GetLatestStatusInstance(taskData *TaskDescriptor) *TaskExecutionHistory {
@@ -117,6 +118,7 @@ func NewTaskExecutionHistory() *TaskExecutionHistory {
 		GpCmd:             TaskCommandStatus{Status: utils.NA, Pid: -1},
 		PostHook:          TaskCommandStatus{Status: utils.NA, Pid: -1},
 		LastTriggeredTime: utils.NA.String(),
+		ScheduledTime:     utils.NA.String(),
 		NextScheduledTime: utils.NA.String(),
 		CurrentStartTime:  utils.NA.String(),
 		CurrentEndTime:    utils.NA.String(),
@@ -595,8 +597,8 @@ func GetNextScheduledTaskDuration(taskArgs *TaskDescriptor, nextScheduledTime st
 		// Set timer to next schedule
 		duration = time.Until(NextSchedule)
 
-		// set the next scheduled time
-		GetLatestStatusInstance(taskArgs).NextScheduledTime = NextSchedule.Format(SCHEDULE_TIME_FORMAT)
+		// set the scheduled time for the next instance
+		GetLatestStatusInstance(taskArgs).ScheduledTime = NextSchedule.Format(SCHEDULE_TIME_FORMAT)
 	} else { // For the NextSchedule fetched from history file during grpc service crash recovery
 		gplog.Debug("Found existing schedule: %s", nextScheduledTime)
 		// Parse the string into a time.Time value
@@ -687,13 +689,14 @@ func (s *Server) ScheduleTaskHandler(taskArgs *TaskDescriptor, nextScheduledTime
 
 				nextTaskStatus := NewTaskExecutionHistory()
 				nextTaskStatus.LastTriggeredTime = startFormattedTime
-				nextTaskStatus.NextScheduledTime = nextSchedule.Format(SCHEDULE_TIME_FORMAT)
+				nextTaskStatus.ScheduledTime = nextSchedule.Format(SCHEDULE_TIME_FORMAT)
 				GetLatestStatusInstance(taskArgs).CurrentEndTime = time.Now().Format(SCHEDULE_TIME_FORMAT)
+				GetLatestStatusInstance(taskArgs).NextScheduledTime = nextTaskStatus.ScheduledTime
 
 				AppendStatusToTaskExecutionHistory(taskArgs.TaskCmdStatus, nextTaskStatus)
 				GetLatestStatusInstance(taskArgs).RunID = GetNextRunID(taskArgs)
 
-				gplog.Debug("Task %s scheduled to run in another %s at %s", taskArgs.TaskConfigOptions.Name, durationUntilNext, nextTaskStatus.NextScheduledTime)
+				gplog.Debug("Task %s scheduled to run in another %s at %s", taskArgs.TaskConfigOptions.Name, durationUntilNext, nextTaskStatus.ScheduledTime)
 			case task := <-taskArgs.updateTaskChan:
 				gplog.Verbose("Updating the task %s", taskArgs.TaskConfigOptions.Name)
 				s.taskMutexRWLock.Lock()
@@ -714,8 +717,8 @@ func (s *Server) ScheduleTaskHandler(taskArgs *TaskDescriptor, nextScheduledTime
 
 					durationUntilNext := time.Until(nextSchedule)
 					timer.Reset(durationUntilNext)
-					GetLatestStatusInstance(taskArgs).NextScheduledTime = nextSchedule.Format(SCHEDULE_TIME_FORMAT)
-					gplog.Verbose("Updated Task %s schedule to run in another %s at %s", taskArgs.TaskConfigOptions.Name, durationUntilNext, GetLatestStatusInstance(taskArgs).NextScheduledTime)
+					GetLatestStatusInstance(taskArgs).ScheduledTime = nextSchedule.Format(SCHEDULE_TIME_FORMAT)
+					gplog.Verbose("Updated Task %s schedule to run in another %s at %s", taskArgs.TaskConfigOptions.Name, durationUntilNext, GetLatestStatusInstance(taskArgs).ScheduledTime)
 				}
 				s.taskMutexRWLock.Unlock()
 				gplog.Verbose("Successfully updated the task %s", taskArgs.TaskConfigOptions.Name)
@@ -774,7 +777,7 @@ func (s *Server) ReScheduleTask(taskDescriptor *TaskDescriptor) error {
 	if taskDescriptor.TaskConfigOptions.Schedule != taskConfig.Schedule {
 		nextScheduledTime = utils.NA.String()
 	} else {
-		nextScheduledTime = GetLatestStatusInstance(taskDescriptor).NextScheduledTime
+		nextScheduledTime = GetLatestStatusInstance(taskDescriptor).ScheduledTime
 	}
 	taskDescriptor.TaskConfigOptions = taskConfig
 
@@ -851,7 +854,7 @@ func (s *Server) InitializeAndStartTask(statusResponse *idl.TaskStatusResult, ta
 		for _, history := range *defaultStatus {
 			//*taskArg.TaskCmdStatus = append(*taskArg.TaskCmdStatus, history)
 			AppendStatusToTaskExecutionHistory(taskArg.TaskCmdStatus, &history)
-			nextScheduledTime = history.NextScheduledTime
+			nextScheduledTime = history.ScheduledTime
 		}
 	}
 

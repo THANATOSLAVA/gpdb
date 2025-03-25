@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
-
 	"github.com/greenplum-db/gpdb/gpservice/test/integration/testutils"
 )
 
