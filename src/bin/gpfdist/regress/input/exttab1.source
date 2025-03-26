@@ -2,6 +2,10 @@
 -- external tables 1 - short and simple functional tests. The full set of tests
 -- exists in cdbunit.
 --
+-- start_matchsubs
+-- m/^ERROR:.*quit after (6|7) tries/
+-- s/^ERROR:.*quit after (6|7) tries/ERROR:  error when connecting to gpfdist, quit after X tries/
+-- end_matchsubs
 set optimizer_print_missing_stats = off;
 show writable_external_table_bufsize;
 CREATE TABLE REG_REGION (R_REGIONKEY INT, R_NAME CHAR(25), R_COMMENT VARCHAR(152)) DISTRIBUTED BY (R_REGIONKEY);
