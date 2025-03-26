@@ -228,6 +228,7 @@ groups:
   - interconnect_rocky8
   - pg_upgrade_rocky8
   - hot_standby_rocky8
+  - hot_standby_gporca_rocky8
   - gate_icw_end
 
   ## --------------------------------------------------------------------
@@ -315,6 +316,7 @@ groups:
   - icw_gpexpand_rocky8
   - pg_upgrade_rocky8
   - hot_standby_rocky8
+  - hot_standby_gporca_rocky8
   - gate_icw_end
 
 ## ======================================================================
@@ -1476,6 +1478,25 @@ jobs:
           BUILD_TYPE=((rc-build-type)) installcheck-hot-standby
         TEST_OS: centos
 
+- name: hot_standby_gporca_rocky8
+  build_logs_to_retain: 50
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            passed: [gate_icw_start]
+          - get: bin_gpdb
+            passed: [gate_icw_start]
+            trigger: true
+          - get: gpdb6-rocky8-test
+    - task: ic_hot_standby
+      file: gpdb_src/concourse/tasks/ic_gpdb.yml
+      image: gpdb6-rocky8-test
+      params:
+        MAKE_TEST_COMMAND: -k PGOPTIONS='-c optimizer=on'
+          BUILD_TYPE=((rc-build-type)) installcheck-hot-standby
+        TEST_OS: centos
+
 - name: gpdb_pitr_rocky8
   build_logs_to_retain: 50
   plan:
@@ -1742,6 +1763,7 @@ jobs:
         - interconnect_rocky8
         - pg_upgrade_rocky8
         - hot_standby_rocky8
+        - hot_standby_gporca_rocky8
       - get: gpdb_src
         <<: *get_default_params
         params:
@@ -1761,6 +1783,7 @@ jobs:
         - icw_gpexpand_rocky8
         - pg_upgrade_rocky8
         - hot_standby_rocky8
+        - hot_standby_gporca_rocky8
         trigger: true
       - get: bin_gpdb_clients
         <<: *get_default_params

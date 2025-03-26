@@ -289,6 +289,7 @@ groups:
   - interconnect_[[ os_type ]]
   - pg_upgrade_[[ os_type ]]
   - hot_standby_[[ os_type ]]
+  - hot_standby_gporca_[[ os_type ]]
   - gate_icw_end
 {% endif %}
 
@@ -403,6 +404,7 @@ groups:
   - icw_gpexpand_[[ os_type ]]
   - pg_upgrade_[[ os_type ]]
   - hot_standby_[[ os_type ]]
+  - hot_standby_gporca_[[ os_type ]]
   - gate_icw_end
 {% endif %}
 
@@ -1799,6 +1801,27 @@ jobs:
           BUILD_TYPE=((rc-build-type)) installcheck-hot-standby
         TEST_OS: [[ test_os ]]
 
+- name: hot_standby_gporca_[[ os_type ]]
+{% if is_prod %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            passed: [gate_icw_start]
+          - get: bin_gpdb
+            passed: [gate_icw_start]
+            trigger: true
+          - get: gpdb6-[[ os_type ]]-test
+    - task: ic_hot_standby
+      file: gpdb_src/concourse/tasks/ic_gpdb.yml
+      image: gpdb6-[[ os_type ]]-test
+      params:
+        MAKE_TEST_COMMAND: -k PGOPTIONS='-c optimizer=on'
+          BUILD_TYPE=((rc-build-type)) installcheck-hot-standby
+        TEST_OS: [[ test_os ]]
+
 - name: gpdb_pitr_[[ os_type ]]
 {% if is_prod %}
   build_logs_to_retain: 50
@@ -2081,6 +2104,7 @@ jobs:
         - interconnect_[[ os_type ]]
         - pg_upgrade_[[ os_type ]]
         - hot_standby_[[ os_type ]]
+        - hot_standby_gporca_[[ os_type ]]
       - get: gpdb_src
         <<: *get_default_params
         params:
@@ -2102,6 +2126,7 @@ jobs:
         - icw_gpexpand_[[ os_type ]]
         - pg_upgrade_[[ os_type ]]
         - hot_standby_[[ os_type ]]
+        - hot_standby_gporca_[[ os_type ]]
         trigger: true
       - get: bin_gpdb_clients
         <<: *get_default_params
