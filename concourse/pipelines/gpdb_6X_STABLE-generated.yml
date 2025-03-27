@@ -2831,7 +2831,7 @@ jobs:
           type: registry-image
           source:
             repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/golangci/golangci-lint"
-            tag: latest
+            tag: v1.60.3
             <<: *brcm_jfrog_svc_account_docker_credentials
         inputs:
           - name: gpdb_src
