@@ -105,6 +105,21 @@ var _ = Describe("StreamTest", func() {
 		Expect(result[0]).To(Equal(count))
 	})
 
+	It("simple rabbitmq stream test with SSL with strong consistency", func() {
+		count := 100
+		err := testutil.RabbitMQProduceCSVToStream(streamTlsEnvironment, streamSSL, count)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_simple_correct_csv_with_ssl_consistency_strong.yml")
+
+		_, output, err := testutil.GpsscliLoad(ctx, jobConfigFile)
+		Expect(err).To(BeNil(), string(output))
+
+		result := make([]int, 0)
+		_ = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", tableSSL))
+		Expect(result[0]).To(Equal(count))
+	})
+
 	It("simple rabbitmq stream test with incomplete config", func() {
 		count := 100
 		err := testutil.RabbitMQProduceCSVToStream(streamTlsEnvironment, streamSSL, count)

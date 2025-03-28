@@ -268,7 +268,7 @@ func (job *StreamJob) initStartOffset(initOptions gpss.JobInitOptions, offsetHis
 	}
 
 	offset := offsets[0].GetOffset(streamName)
-	earliest, latest, err := job.queryEarliestAndLatest(streamName)
+	earliest, latest, err := job.queryEarliestAndLatest(streamName, environment)
 	job.Infof("history store offset:%d, broker [earliest,latest):[%d,%d)", offset, earliest, latest)
 	if err != nil {
 		job.Errorf("error query earliest and latest offset for stream:%s,err:%v", streamName, err)
@@ -324,34 +324,21 @@ func (job *StreamJob) tryForceOffset(initOptions gpss.JobInitOptions) (offset st
 }
 
 // queryEarliestAndLatest returns the earliest and latest offset of current job's stream
-func (job *StreamJob) queryEarliestAndLatest(streamName string) (int64, int64, error) {
-	brokers := job.parseUris(streamUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)
-	options := stream.NewEnvironmentOptions().SetUris(brokers)
-	if err := job.applyProperties(options); err != nil {
+func (job *StreamJob) queryEarliestAndLatest(streamName string, environment *stream.Environment) (int64, int64, error) {
+	consumerName := job.getConsumerName(job.info.ID) + util.RandomString(10)
+	earliest, err := job.queryEarliest(environment, streamName, consumerName, 500)
+	if err != nil {
 		return -1, -1, err
 	}
-
-	// this established a connection to server, if server is unavailable or auth failed, an error is returned
-	if environment, err := stream.NewEnvironment(options); err != nil {
-		return -1, -1, err
-	} else {
-		// we should close environment once we finished the query, it'll close all consumers and release connections
-		defer environment.Close()
-		consumerName := job.getConsumerName(job.info.ID) + util.RandomString(10)
-		earliest, err := job.queryEarliest(environment, streamName, consumerName, 500)
-		if err != nil {
-			return -1, -1, err
-		}
-		// stream has no message
-		if earliest == -1 {
-			return -1, -1, nil
-		}
-		latest, err := job.queryLatest(environment, streamName, consumerName, 500)
-		if err != nil {
-			return -1, -1, err
-		}
-		return earliest, latest, nil
+	// stream has no message
+	if earliest == -1 {
+		return -1, -1, nil
 	}
+	latest, err := job.queryLatest(environment, streamName, consumerName, 500)
+	if err != nil {
+		return -1, -1, err
+	}
+	return earliest, latest, nil
 }
 
 // queryEarliest returns the first available message offset
