@@ -181,7 +181,7 @@ begin
 end;
 $$ language plpgsql;
 
-create or replace function wait_for_standby_promote(datadir text) returns bool as
+create or replace function wait_for_promotion(datadir text) returns bool as
 $$
     import time
     import subprocess
@@ -191,7 +191,7 @@ $$
         if state == 'in production':
             return True
         time.sleep(0.1)
-    plpy.error("standby did not get promoted in time")
+    plpy.error("segment %s did not get promoted in time", datadir)
 $$ language plpythonu;
 
 create or replace function wait_until_standby_in_state(targetstate text)

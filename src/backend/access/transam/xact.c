@@ -2521,7 +2521,7 @@ StartTransaction(void)
 	}
 
 	/* some verbose logging for the GPDB-specific snapshot info */
-	if (Debug_print_snapshot_dtm) 
+	if (Debug_print_snapshot_dtm)
 	{
 		char 	header[MAXFNAMELEN + 32]; /* max restore point name length is MAXFNAMELEN */
 		Snapshot ss = FirstSnapshotSet ? GetTransactionSnapshot() : NULL;

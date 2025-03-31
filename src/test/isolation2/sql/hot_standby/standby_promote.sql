@@ -35,7 +35,7 @@ select pg_ctl(datadir, 'promote') from gp_segment_configuration where content = 
 -- We need to wait here until promotion is past the point of deleting all the
 -- snapshot files. Checking for the 'in production' state in pg_control should
 -- be good enough
-select wait_for_standby_promote(datadir) from gp_segment_configuration where content = -1 and role = 'm';
+select wait_for_promotion(datadir) from gp_segment_configuration where content = -1 and role = 'm';
 
 -- check if exported snapshot is cleaned up
 -1S: select pg_ls_dir('pg_snapshots');

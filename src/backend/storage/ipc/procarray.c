@@ -2370,7 +2370,7 @@ GetSnapshotData(Snapshot snapshot, DtxContext distributedTransactionContext)
 	 * add this special hot standby check. But this needs a bit more work, so the
 	 * guard will do for now.
 	 */
-	if (!IS_HOT_STANDBY_QD() && distributedTransactionContext == DTX_CONTEXT_QD_DISTRIBUTED_CAPABLE)
+	if (!IS_HOT_STANDBY_BACKEND() && distributedTransactionContext == DTX_CONTEXT_QD_DISTRIBUTED_CAPABLE)
 	{
 		CreateDistributedSnapshot(ds, distributedTransactionContext);
 		snapshot->gpSnapshotMode = GP_SNAPSHOT_MODE_DISTRIBUTED;

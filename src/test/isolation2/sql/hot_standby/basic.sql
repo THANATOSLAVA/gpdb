@@ -3,6 +3,7 @@
 CREATE EXTENSION gp_internal_tools;
 
 -- hot standby must show on and the sync mode is remote_apply for the tests to make sense
+-1S: show gp_hot_standby_snapshot_mode;
 -1S: show hot_standby;
 -1S: show synchronous_commit;
 
@@ -18,8 +19,7 @@ create table hs_t2(a int);
 -- standby should see the results for 2pc immediately.
 insert into hs_t1 select * from generate_series(1,10);
 -1S: select * from hs_t1;
--- For 6X, we will see the 1pc result immediately since there is no
--- transaction isolation
+-- standby should see the results for 1pc immediately
 insert into hs_t2 values(1);
 -1S: select * from hs_t2;
 
@@ -125,3 +125,74 @@ select gp_wait_until_triggered_fault('process_init_file_invalidation', 1, dbid)
     from gp_segment_configuration where role = 'm' and content = -1;
 select gp_inject_fault('process_init_file_invalidation', 'reset', dbid)
     from gp_segment_configuration where role = 'm' and content = -1;
+
+----------------------------------------------------------------
+-- Repeatable-read isolation
+----------------------------------------------------------------
+1: create table hs_rr(a int) with (appendonly=true);
+1: insert into hs_rr select * from generate_series(1,10);
+
+-1S: begin isolation level repeatable read;
+-- should see 10
+-1S: select count(*) from hs_rr;
+
+-- do some more INSERT, DELETE and UPDATE
+1: insert into hs_rr select * from generate_series(11,20);
+1: delete from hs_rr where a <= 10;
+1: update hs_rr set a = a + 100;
+
+-- should still the initial rows {1...10}
+-1S: select * from hs_rr;
+-1S: end;
+
+-- should see the results from the INSERT, DELETE and UPDATE
+-1S: begin isolation level repeatable read;
+-1S: select * from hs_rr;
+
+-- standby won't see ongoing or aborted transactions either
+1: begin;
+1: insert into hs_rr select * from generate_series(1,10);
+2: begin;
+2: insert into hs_rr select * from generate_series(1,10);
+2: abort;
+
+-1S: select * from hs_rr;
+
+1: end;
+-1S: end;
+
+----------------------------------------------------------------
+-- Subtransactions
+----------------------------------------------------------------
+1: create table hs_subtrx(a int);
+
+-- (1) read-committed
+-1S: begin;
+-1S: select count(*) from hs_subtrx;
+-1S: savepoint s1;
+
+1: insert into hs_subtrx select * from generate_series(1,10);
+
+-1S: select count(*) from hs_subtrx;
+-1S: savepoint s2;
+-1S: select count(*) from hs_subtrx;
+-1S: rollback to savepoint s1;
+-1S: select count(*) from hs_subtrx;
+-1S: end;
+
+-- (2) repeatable-read
+-1S: begin isolation level repeatable read;
+-1S: select * from hs_subtrx;
+-1S: savepoint s1;
+
+1: insert into hs_subtrx select * from generate_series(11,20);
+1: delete from hs_subtrx where a <= 10;
+1: update hs_subtrx set a = a + 100;
+
+-1S: select * from hs_subtrx;
+-1S: savepoint s2;
+-1S: select * from hs_subtrx;
+-1S: rollback to savepoint s1;
+-1S: select * from hs_subtrx;
+-1S: end;
+-1S: select * from hs_subtrx;

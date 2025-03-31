@@ -159,10 +159,10 @@ CHECKPOINT
 (1 row)
 -- We need to wait until the mirror is promoted properly i.e. it is completely
 -- out of recovery. Running fts probe may not be enough
-1: select wait_for_standby_promote(datadir) from gp_segment_configuration where content = 1 and role = 'p';
- wait_for_standby_promote 
---------------------------
- t                        
+1: select wait_for_promotion(datadir) from gp_segment_configuration where content=1 and role='p';
+ wait_for_promotion 
+--------------------
+ t                  
 (1 row)
 1: select dbid, content, role, preferred_role, mode, status from gp_segment_configuration where content = 1;
  dbid | content | role | preferred_role | mode | status 
@@ -297,10 +297,10 @@ CREATE
 (1 row)
 -- We need to wait until the mirror is promoted properly i.e. it is completely
 -- out of recovery. Running fts probe may not be enough
-1: select wait_for_standby_promote(datadir) from gp_segment_configuration where content = 1 and role = 'p';
- wait_for_standby_promote 
---------------------------
- t                        
+1: select wait_for_promotion(datadir) from gp_segment_configuration where content=1 and role='p';
+ wait_for_promotion 
+--------------------
+ t                  
 (1 row)
 1: select dbid, content, role, preferred_role, mode, status from gp_segment_configuration where content = 1;
  dbid | content | role | preferred_role | mode | status 

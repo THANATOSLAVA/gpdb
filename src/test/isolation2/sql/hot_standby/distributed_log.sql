@@ -116,7 +116,7 @@ select pg_terminate_backend(pid) from pg_stat_activity where query like 'select 
 1: select gp_request_fts_probe_scan();
 -- We need to wait until the mirror is promoted properly i.e. it is completely
 -- out of recovery. Running fts probe may not be enough
-1: select wait_for_standby_promote(datadir) from gp_segment_configuration where content = 1 and role = 'p';
+1: select wait_for_promotion(datadir) from gp_segment_configuration where content=1 and role='p';
 1: select dbid, content, role, preferred_role, mode, status from gp_segment_configuration where content = 1;
 1q:
 
@@ -186,7 +186,7 @@ select pg_terminate_backend(pid) from pg_stat_activity where query like 'select 
 1: select gp_request_fts_probe_scan();
 -- We need to wait until the mirror is promoted properly i.e. it is completely
 -- out of recovery. Running fts probe may not be enough
-1: select wait_for_standby_promote(datadir) from gp_segment_configuration where content = 1 and role = 'p';
+1: select wait_for_promotion(datadir) from gp_segment_configuration where content=1 and role='p';
 1: select dbid, content, role, preferred_role, mode, status from gp_segment_configuration where content = 1;
 1q:
 

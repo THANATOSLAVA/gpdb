@@ -593,8 +593,8 @@ extern char  *gp_default_storage_options;
 
 /* Hot standby snapshot mode related settings */
 typedef enum {
-	HS_SNAPSHOT_INCONSISTENT = 0,
-	HS_SNAPSHOT_RESTOREPOINT = 1,
+	HS_SNAPSHOT_INCONSISTENT = 0, /* Segment local snapshots (not cluster consistent) */
+	HS_SNAPSHOT_RESTOREPOINT = 1, /* Restore point snapshots (cluster consistent) */
 } HotStandbySnapshotMode;
 extern int gp_hot_standby_snapshot_mode;
 extern char *gp_hot_standby_snapshot_restore_point_name;

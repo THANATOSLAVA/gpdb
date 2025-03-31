@@ -270,7 +270,7 @@ static Snapshot GetRestorePointBasedSnapshot(void)
 	LWLockRelease(RestorePointSnapshotHashLock);
 	FirstSnapshotSet = true;
 
-	/* For QD, populate the restore point name. */
+	/* Populate restore point name for both QD and QE */
 	StrNCpy(CurrentSnapshot->gpSnapshotInfo.rpname, rpname, MAXFNAMELEN);
 	CurrentSnapshot->gpSnapshotMode = GP_SNAPSHOT_MODE_RESTOREPOINT;
 
@@ -562,6 +562,19 @@ static void
 SetTransactionSnapshot(Snapshot sourcesnap, VirtualTransactionId *sourcevxid,
 					   int sourcepid)
 {
+	/* GPDB: sourcesnap's mode can either be DISTRIBUTED or LOCAL but never
+	 * RESTOREPOINT.
+	 * This is because there exists no inherent mechanism to definitively
+	 * distinguish between snapshot files created in LOCAL and RESTOREPOINT
+	 * modes. But for snapshot files created in the DISTRIBUTED mode, there exists
+	 * some additional metadata which makes it deterministic to set the sourcesnap's
+	 * mode to DISTRIBUTED.
+	 * So the caller of this function sets the mode to LOCAL or DISTRIBUTED or
+	 * doesn't set the mode at all i.e. LOCAL
+	 */
+	Assert(sourcesnap->gpSnapshotMode == GP_SNAPSHOT_MODE_LOCAL ||
+		   sourcesnap->gpSnapshotMode == GP_SNAPSHOT_MODE_DISTRIBUTED);
+
 	/* Caller should have checked this already */
 	Assert(!FirstSnapshotSet);
 
@@ -583,7 +596,7 @@ SetTransactionSnapshot(Snapshot sourcesnap, VirtualTransactionId *sourcevxid,
 
 	/*
 	 * Pass in DTX_CONTEXT_LOCAL_ONLY to prevent a distributed snapshot from
-	 * getting created here, as we will be using the one we parsed in
+     * getting created here, as we will be using the one we parsed in
 	 * ImportSnapshot.
 	 */
 	CurrentSnapshot = GetSnapshotData(&CurrentSnapshotData, DTX_CONTEXT_LOCAL_ONLY);
