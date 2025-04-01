@@ -291,6 +291,8 @@ $ sudo yum install tk
 
     The file name format of the package is `DataSciencePython<pythonversion>-gp6-rhel<n>-x86_64.gppkg`.  For example, the Data Science Package for Python 2.7 for Redhat 8 file is `DataSciencePython2.7-2.0.4-gp6-rhel8_x86_64.gppkg`, and the Python 3.9 package is `DataSciencePython3.9-3.0.0-gp6-rhel8_x86_64.gppkg`.
 
+    > **Important** The Data Science Package for Python 2.7 is no longer being updated due to Python 2's End of Life (EOL). The final released version is available in the Greenplum 6.28.2 release.
+
 2.  Copy the package to the Greenplum Database master host.
 3.  Follow the instructions in [Verifying the Greenplum Database Software Download](../install_guide/verify_sw.html) to verify the integrity of the *Greenplum Procedural Languages Python Data Science Package* software.
 4.  Use the `gppkg` command to install the package. For example:
