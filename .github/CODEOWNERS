@@ -11,5 +11,36 @@ concourse/
 gpMgmt/doc/
 gpdb-doc/
 README.*
-src/test/
 src/tools/
+
+# Code owners syntax:
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners#codeowners-syntax
+# In this example, @octocat owns any file in a `/logs` directory such as
+# `/build/logs`, `/scripts/logs`, and `/deeply/nested/logs`. Any changes
+# in a `/logs` directory will require approval from @octocat.
+# **/logs @octocat
+
+# Test exclusions
+
+# Exclude any file in a `/test` directory
+**/test
+# Exclude any file in a `/tests` directory
+**/tests
+# Exclude any file in a `/t` directory
+**/t
+
+# Exclude any file in an `/expected` directory
+**/expected
+# Exclude any file in a `/results` directory
+**/results
+# Exclude any file in an `/sql` directory
+**/sql
+# Exclude any file in an `/input` directory
+**/input
+# Exclude any file in an `/output` directory
+**/output
+
+# Special cases
+src/bin/gpfdist/regress
+src/bin/gpfdist/remote_regress
+gpcontrib/gpcloud/regress
