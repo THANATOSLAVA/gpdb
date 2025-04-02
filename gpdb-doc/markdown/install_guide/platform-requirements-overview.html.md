@@ -16,15 +16,13 @@ Greenplum Database 6 runs on the following operating system platforms:
 -   Rocky Linux 9.x or later
 -   Rocky Linux 8.7 or later
 -   CentOS 7.x or later
--   CentOS 6.x or later
--   Ubuntu 18.04 LTS
 
 <a name="rhel-issues"></a>
 
 > **Note** If you use endpoint security software on your Greenplum Database hosts, it may affect your database performance and stability. See [About Endpoint Security Sofware](../security-guide/topics/preface.html#endpoint_security) for more information.
 
 > **Caution** A kernel issue in Red Hat Enterprise Linux 8.5 and 8.6 can cause I/O freezes and synchronization problems with XFS filesystems. This issue is fixed in RHEL 8.7. See [RHEL8: xfs_buf deadlock between inode deletion and block allocation](https://access.redhat.com/solutions/6984334).
-> Significant Greenplum Database performance degradation has been observed when enabling resource group-based workload management on RedHat 6.x and CentOS 6.x systems. This issue is caused by a Linux cgroup kernel bug. This kernel bug has been fixed in CentOS 7.x and Red Hat 7.x/8.x systems.
+> Significant Greenplum Database performance degradation has been observed when enabling resource group-based workload management on RedHat 6.x systems. This issue is caused by a Linux cgroup kernel bug. This kernel bug has been fixed in CentOS 7.x and Red Hat 7.x/8.x systems.
 
 If you use RedHat 6 and the performance with resource groups is acceptable for your use case, upgrade your kernel to version 2.6.32-696 or higher to benefit from other fixes to the cgroups implementation.
 
@@ -34,11 +32,11 @@ RHEL 7.3 and CentOS 7.3 resolves the issue.
 
 > **Caution** A kernel issue in Red Hat Enterprise Linux 8.5 and 8.6 can cause I/O freezes and synchronization problems with XFS filesystems. This issue is fixed in RHEL 8.7. See [RHEL8: xfs_buf deadlock between inode deletion and block allocation](https://access.redhat.com/solutions/6984334).
 
-Greenplum Database server supports TLS version 1.2 on RHEL/CentOS systems, and TLS version 1.3 on Ubuntu systems.
+Greenplum Database server supports TLS version 1.2 on RHEL/CentOS systems.
 
 ### <a id="topic_i4k_nlx_zgb"></a>Software Dependencies 
 
-Greenplum Database 6 requires the following software packages on RHEL/CentOS 6/7 systems which are installed automatically as dependencies when you install the Greenplum RPM package\):
+Greenplum Database 6 requires the following software packages on RHEL/CentOS 7 systems which are installed automatically as dependencies when you install the Greenplum RPM package\):
 
 -   apr
 -   apr-util
@@ -48,11 +46,9 @@ Greenplum Database 6 requires the following software packages on RHEL/CentOS 6/7
 -   compat-openssl11 (RHEL/Rocky 9)
 -   iproute
 -   krb5-devel
--   libcgroup (RHEL/CentOS 6)
 -   libcgroup-tools (RHEL/CentOS 7 and RHEL/Rocky 8)
 -   libcurl
 -   libevent (RHEL/CentOS 7 and RHEL/Rocky 8)
--   libevent2 (RHEL/CentOS 6)
 -   libuuid
 -   libxml2
 -   libyaml
@@ -82,39 +78,9 @@ VMware Greenplum Database 6 client software requires these operating system pack
 -   libedit
 -   libyaml
 -   libevent (RHEL/CentOS 7 and RHEL/Rocky 8)
--   libevent2 (RHEL/CentOS 6)
 -   openssh
 -   zlib
 
-On Ubuntu systems, Greenplum Database 6 requires the following software packages, which are installed automatically as dependencies when you install Greenplum Database with the Debian package installer:
-
--   bash
--   bzip2
--   iproute2
--   iputils-ping
--   krb5-multidev
--   libapr1
--   libaprutil1
--   libcurl3-gnutls
--   libcurl4
--   libevent-2.1-6
--   libldap-2.4-2
--   libreadline7 or libreadline8
--   libuuid1
--   libxml2
--   libyaml-0-2
--   less
--   locales
--   net-tools
--   openssh-client
--   openssh-server
--   openssl
--   perl
--   rsync
--   sed
--   tar
--   zip
--   zlib1g
 
 Greenplum Database 6 uses Python 2.7.18, which is included with the product installation \(and not installed as a package dependency\).
 
@@ -145,7 +111,6 @@ VMware releases a Clients tool package on various platforms that can be used to 
 -   Rocky Linux 9.x or later
 -   Rocky Linux 8.7 or later
 -   CentOS 7.x or later
--   CentOS 6.x or later
 -   SUSE Linux Enterprise Server 12 \(SLES 12\)
 -   Windows 10 \(64-bit\)
 -   Windows 8 \(64-bit\)
@@ -181,7 +146,7 @@ This table lists the versions of the Greenplum Extensions that are compatible wi
 <tr class="row">
 <td class="entry nocellnorowborder" style="vertical-align:top;" headers="d78288e683 "><a class="xref" href="../analytics/pl_r.html">PL/R</a></td>
 <td class="entry nocellnorowborder" style="vertical-align:top;" headers="d78288e686 ">3.0.3</td>
-<td class="entry cell-norowborder" style="vertical-align:top;" headers="d78288e689 ">(CentOS) R 3.3.3<p class="p"> (Ubuntu) You install R 3.5.1+.</p>
+<td class="entry cell-norowborder" style="vertical-align:top;" headers="d78288e689 ">(CentOS) R 3.3.3
 </td>
 </tr>
 <tr class="row">
@@ -377,7 +342,7 @@ The disk settings for cloud deployments are the same as on-premise with a few mo
    ```
    rw,noatime,nobarrier,nodev,inode64
    ```
-   > **Note** The `nobarrier` option is not supported on RHEL 8 or Ubuntu nodes.
+   > **Note** The `nobarrier` option is not supported on RHEL 8 nodes.
 -  Use mq-deadline instead of the deadline scheduler for the R5 series instance type in AWS
 -  Use a swap disk per VM (32GB size works well)
 
