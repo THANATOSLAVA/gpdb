@@ -150,7 +150,7 @@ bin_gpdb_volume = {
         "driver_opts":{
             "o": "bind",
             "type": "none",
-            "device": "${BIN_GPDB:-bin_gpdb}"
+            "device": "${BIN_GPDB:-/tmp}"
             }
         }
 

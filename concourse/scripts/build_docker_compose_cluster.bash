@@ -35,6 +35,11 @@ export GPDB6_SRC=$(pwd)/gpdb_src
 export BASE_DIR=$(pwd)
 # Used to determine if we want to skip chown during install-and-prep-for-gpdb.sh
 export CHOWN_GPDB_SRC=${CHOWN_GPDB_SRC:-true}
+export SOURCE=${SOURCE:-source}
+if [ ${SOURCE} == "source" ]; then
+  export BIN_GPDB=$(pwd)/bin_gpdb
+  echo "BIN_GPDB=$(pwd)/bin_gpdb" >> ~/gpdb-docker-compose-env-file
+fi
 
 SEGMENT_HOSTS=${NUMBER_OF_NODES}
 RESERVE_SPARE_HOSTS=${RESERVE_SPARE_HOSTS}
@@ -99,7 +104,7 @@ fi
 bash create_etc_hosts_file.sh
 SEGMENT_HOSTS=$((SEGMENT_HOSTS - 1))
 
-bash coordinate-everything.sh "$SEGMENT_HOSTS" "source" "$utility" "$package"
+bash coordinate-everything.sh "$SEGMENT_HOSTS" "$SOURCE" "$utility" "$package"
 
 # FIXME
 #if [ -z "$BEHAVE_FLAGS" ]; then
