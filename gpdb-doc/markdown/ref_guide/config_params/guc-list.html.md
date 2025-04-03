@@ -1463,6 +1463,14 @@ Log when a statement is assigned to or bypasses a resource group.
 |-----------|-------|-------------------|
 |none, bypass, assign, all|none|coordinator, session, reload
 
+## <a id="gp_resource_group_assignment_user"></a>gp\_resource\_group\_assignment\_user
+
+Sets the user type based on which a statement is assigned to a resource group.
+
+- 'current' - configures Greenplum Database to assign resource groups to statements on the basis of the current user.  This means that following a command that alters the current effective user (such as SET ROLE, SET SESSION AUTHORIZATION), all statements will be assigned to that user's resource group. This is the default.
+
+- 'authenticated' - configures Greenplum Database to assign resource groups to statements on the basis of the authenticated user.
+
 ## <a id="gp_resource_manager"></a>gp\_resource\_manager 
 
 Identifies the resource management scheme currently enabled in the Greenplum Database cluster. The default scheme is to use resource queues. For information about Greenplum Database resource management, see [Managing Resources](../../admin_guide/wlmgmt.html).

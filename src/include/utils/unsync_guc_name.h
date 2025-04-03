@@ -251,6 +251,7 @@
 		"gp_resource_group_move_timeout",
 		"gp_resource_group_assign_on_set_command",
 		"gp_resource_group_log_statement",
+		"gp_resource_group_assignment_user",
 		"gp_resource_manager",
 		"gp_resqueue_assignment_user",
 		"gp_resqueue_memory_policy",

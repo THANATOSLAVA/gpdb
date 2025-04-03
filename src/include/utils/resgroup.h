@@ -110,6 +110,7 @@ extern bool gp_resource_group_bypass_catalog_query;
 extern int gp_resource_group_move_timeout;
 extern bool gp_resource_group_assign_on_set_command;
 extern int gp_resource_group_log_statement;
+extern int gp_resource_group_assignment_user;
 
 /*
  * Non-GUC global variables.
@@ -147,6 +148,12 @@ typedef enum {
 	RES_GROUP_LOG_ASSIGN,
 	RES_GROUP_LOG_ALL,
 } ResGroupLogStmt;
+
+typedef enum ResGroupAssignmentUserType
+{
+	RESGROUP_ASSIGN_CURRENT,
+	RESGROUP_ASSIGN_AUTHENTICATED,
+} ResGroupAssignmentUserType;
 
 /*
  * The context to pass to callback in CREATE/ALTER/DROP resource group

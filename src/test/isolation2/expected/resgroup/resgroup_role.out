@@ -1,0 +1,272 @@
+-- Behavioral tests to showcase that we always use the current_user to determine
+-- which resource group that the statement should belong to. Also, even though
+-- we may use the current_user to route the statement, we may still use the
+-- session_user in resource group views.
+
+0: CREATE RESOURCE GROUP rg_role_test1 WITH (cpu_max_percent=10);
+CREATE RESOURCE GROUP
+0: CREATE RESOURCE GROUP rg_role_test2 WITH (cpu_max_percent=10);
+CREATE RESOURCE GROUP
+0: CREATE ROLE rg_role_test_role1 RESOURCE GROUP rg_role_test1;
+CREATE ROLE
+0: CREATE ROLE rg_role_test_role2 RESOURCE GROUP rg_role_test2;
+CREATE ROLE
+
+--
+-- SET ROLE
+--
+
+-- Explicit transaction
+1: SET ROLE rg_role_test_role1;
+SET
+1: BEGIN;
+BEGIN
+-- Implicit transaction
+2: SET ROLE rg_role_test_role2;
+SET
+2&: SELECT pg_sleep(10);  <waiting ...>
+-- We should see 1 in rg_role_test1 and 1 in rg_role_test2
+0: SELECT groupname, num_running FROM gp_toolkit.gp_resgroup_status WHERE groupname IN ('rg_role_test1', 'rg_role_test2');
+ groupname     | num_running 
+---------------+-------------
+ rg_role_test1 | 1           
+ rg_role_test2 | 1           
+(2 rows)
+-- We should see 1 running in rg_role_test1 and 1 in rg_role_test2, but usename will report the session user
+-- and not the current user for the query
+0: SELECT usename, rsgname, query FROM pg_stat_activity WHERE rsgname IN ('rg_role_test1', 'rg_role_test2');
+ usename | rsgname       | query                
+---------+---------------+----------------------
+ gpadmin | rg_role_test2 | SELECT pg_sleep(10); 
+ gpadmin | rg_role_test1 | BEGIN;               
+(2 rows)
+0: SELECT pg_cancel_backend(pid) FROM pg_stat_activity WHERE query = ' SELECT pg_sleep(10);';
+ pg_cancel_backend 
+-------------------
+(0 rows)
+1: END;
+COMMIT
+1q: ... <quitting>
+2<:  <... completed>
+ pg_sleep 
+----------
+          
+(1 row)
+2q: ... <quitting>
+
+--
+-- SET SESSION AUTHORIZATION
+--
+-- Explicit transaction
+1: SET SESSION AUTHORIZATION rg_role_test_role1;
+SET
+1: BEGIN;
+BEGIN
+-- Implicit transaction
+2: SET SESSION AUTHORIZATION rg_role_test_role2;
+SET
+2&: SELECT pg_sleep(10);  <waiting ...>
+-- We should see 1 in rg_role_test1 and 1 in rg_role_test2
+0: SELECT groupname, num_running FROM gp_toolkit.gp_resgroup_status WHERE groupname IN ('rg_role_test1', 'rg_role_test2');
+ groupname     | num_running 
+---------------+-------------
+ rg_role_test1 | 1           
+ rg_role_test2 | 1           
+(2 rows)
+-- We should see 1 running in rg_role_test1 and 1 in rg_role_test2, but usename will report the session user
+-- and not the current user for the query
+0: SELECT usename, rsgname, query FROM pg_stat_activity WHERE rsgname IN ('rg_role_test1', 'rg_role_test2');
+ usename | rsgname       | query                
+---------+---------------+----------------------
+ gpadmin | rg_role_test2 | SELECT pg_sleep(10); 
+ gpadmin | rg_role_test1 | BEGIN;               
+(2 rows)
+0: SELECT pg_cancel_backend(pid) FROM pg_stat_activity WHERE query = 'SELECT pg_sleep(10);';
+ pg_cancel_backend 
+-------------------
+ t                 
+(1 row)
+1: END;
+COMMIT
+1q: ... <quitting>
+2<:  <... completed>
+ERROR:  canceling statement due to user request
+2q: ... <quitting>
+
+--
+-- Executing a SECURITY DEFINER function
+--
+
+-- It may seem that because rg_run_as_secd() is to be executed as
+-- rg_role_test_role2, the owner of rg_run_as_secd(), that it will be allocated
+-- to rg_role_test1. However, since the portal is created prior to the
+-- current_user switch for SECURITY DEFINER in the function manager, we end up
+-- allocating the statement to rg_role_test1, according to the "current" current_user.
+1: SET ROLE rg_role_test_role2;
+SET
+1: CREATE FUNCTION rg_run_as_secd() RETURNS VOID AS 'SELECT pg_sleep(10000000);' LANGUAGE SQL SECURITY DEFINER;
+CREATE FUNCTION
+1: SET ROLE rg_role_test_role1;
+SET
+1&: SELECT rg_run_as_secd();  <waiting ...>
+-- We should see 1 in rg_role_test1
+0: SELECT groupname, num_running FROM gp_toolkit.gp_resgroup_status WHERE groupname IN ('rg_role_test1', 'rg_role_test2');
+ groupname     | num_running 
+---------------+-------------
+ rg_role_test1 | 1           
+ rg_role_test2 | 0           
+(2 rows)
+-- We should see rg_role_test1, but usename will report the session user and not the current user for the query
+0: SELECT usename, rsgname, query FROM pg_stat_activity WHERE rsgname IN ('rg_role_test1', 'rg_role_test2');
+ usename | rsgname       | query                    
+---------+---------------+--------------------------
+ gpadmin | rg_role_test1 | SELECT rg_run_as_secd(); 
+(1 row)
+
+-- Terminate the function
+0: SELECT pg_cancel_backend(pid) FROM pg_stat_activity WHERE query = 'SELECT rg_run_as_secd();';
+ pg_cancel_backend 
+-------------------
+ t                 
+(1 row)
+1<:  <... completed>
+ERROR:  canceling statement due to user request
+CONTEXT:  SQL function "rg_run_as_secd" statement 1
+1q: ... <quitting>
+
+-- Test with the non-default gp_resource_group_assignment_user=authenticated, to anchor
+-- resource group assignment to the authenticated user.
+!\retcode gpconfig -c gp_resource_group_assignment_user -v authenticated --skipvalidation;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+
+--
+-- SET ROLE
+--
+
+-- Explicit transaction
+1: SET ROLE rg_role_test_role1;
+SET
+1: BEGIN;
+BEGIN
+-- Implicit transaction
+2: SET ROLE rg_role_test_role2;
+SET
+2&: SELECT pg_sleep(10);  <waiting ...>
+-- We should see 0 running in rg_role_test1 or rg_role_test2 since both are running as the authenticated user, tied to admin_group
+0: SELECT groupname, num_running FROM gp_toolkit.gp_resgroup_status WHERE groupname IN ('rg_role_test1', 'rg_role_test2');
+ groupname     | num_running 
+---------------+-------------
+ rg_role_test1 | 0           
+ rg_role_test2 | 0           
+(2 rows)
+-- We should see 2 in admin_group
+0: SELECT usename, rsgname, query FROM pg_stat_activity WHERE rsgname IN ('admin_group') and pid <> pg_backend_pid();
+ usename | rsgname     | query                
+---------+-------------+----------------------
+ gpadmin | admin_group | SELECT pg_sleep(10); 
+ gpadmin | admin_group | BEGIN;               
+(2 rows)
+0: SELECT pg_cancel_backend(pid) FROM pg_stat_activity WHERE query = 'SELECT pg_sleep(10);';
+ pg_cancel_backend 
+-------------------
+ t                 
+(1 row)
+1: END;
+COMMIT
+1q: ... <quitting>
+2<:  <... completed>
+ERROR:  canceling statement due to user request
+2q: ... <quitting>
+
+--
+-- SET SESSION AUTHORIZATION
+--
+-- Explicit transaction
+1: SET SESSION AUTHORIZATION rg_role_test_role1;
+SET
+1: BEGIN;
+BEGIN
+-- Implicit transaction
+2: SET SESSION AUTHORIZATION rg_role_test_role2;
+SET
+2&: SELECT pg_sleep(10);  <waiting ...>
+-- We should see 0 running in rg_role_test1 or rg_role_test2 since both are running as the authenticated user, tied to admin_group
+0: SELECT groupname, num_running FROM gp_toolkit.gp_resgroup_status WHERE groupname IN ('rg_role_test1', 'rg_role_test2');
+ groupname     | num_running 
+---------------+-------------
+ rg_role_test1 | 0           
+ rg_role_test2 | 0           
+(2 rows)
+-- We should see 2 in admin_group
+0: SELECT usename, rsgname, query FROM pg_stat_activity WHERE rsgname IN ('admin_group') and pid <> pg_backend_pid();
+ usename | rsgname     | query                
+---------+-------------+----------------------
+ gpadmin | admin_group | SELECT pg_sleep(10); 
+ gpadmin | admin_group | BEGIN;               
+(2 rows)
+0: SELECT pg_cancel_backend(pid) FROM pg_stat_activity WHERE query = 'SELECT pg_sleep(10);';
+ pg_cancel_backend 
+-------------------
+ t                 
+(1 row)
+1: END;
+COMMIT
+1q: ... <quitting>
+2<:  <... completed>
+ERROR:  canceling statement due to user request
+2q: ... <quitting>
+
+--
+-- Executing a SECURITY DEFINER function
+--
+
+
+1: SET ROLE rg_role_test_role2;
+SET
+1&: SELECT rg_run_as_secd();  <waiting ...>
+
+-- Since the authenticated user is used for resource group assignment for the above
+-- statements, the resource group assigned will be admin_group not rg_role_test2
+
+-- We should see 0 running in rg_role_test1 or rg_role_test2 since it is running as the authenticated user, tied to admin_group
+0: SELECT groupname, num_running FROM gp_toolkit.gp_resgroup_status WHERE groupname IN ('rg_role_test1', 'rg_role_test2');
+ groupname     | num_running 
+---------------+-------------
+ rg_role_test1 | 0           
+ rg_role_test2 | 0           
+(2 rows)
+-- We should see 1 in admin_group
+0: SELECT usename, rsgname, query FROM pg_stat_activity WHERE rsgname IN ('admin_group') and pid <> pg_backend_pid();
+ usename | rsgname     | query                    
+---------+-------------+--------------------------
+ gpadmin | admin_group | SELECT rg_run_as_secd(); 
+(1 row)
+
+-- Terminate the function
+0: SELECT pg_cancel_backend(pid) FROM pg_stat_activity WHERE query = 'SELECT rg_run_as_secd();';
+ pg_cancel_backend 
+-------------------
+ t                 
+(1 row)
+1<:  <... completed>
+ERROR:  canceling statement due to user request
+CONTEXT:  SQL function "rg_run_as_secd" statement 1
+1q: ... <quitting>
+
+-- Cleanup
+!\retcode gpconfig -r gp_resource_group_assignment_user --skipvalidation;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+0: DROP FUNCTION rg_run_as_secd();
+DROP FUNCTION
+0: DROP ROLE rg_role_test_role1;
+DROP ROLE
+0: DROP ROLE rg_role_test_role2;
+DROP ROLE
+0: DROP RESOURCE GROUP rg_role_test1;
+DROP RESOURCE GROUP
+0: DROP RESOURCE GROUP rg_role_test2;
+DROP RESOURCE GROUP

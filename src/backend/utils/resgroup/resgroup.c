@@ -1839,12 +1839,20 @@ static Oid
 decideResGroupId(void)
 {
 	Oid groupId = InvalidOid;
+	Oid userId;
 
 	if (resgroup_assign_hook)
 		groupId = resgroup_assign_hook();
 
 	if (groupId == InvalidOid)
-		groupId = GetResGroupIdForRole(GetUserId());
+	{
+		if (gp_resource_group_assignment_user == RESGROUP_ASSIGN_CURRENT)
+			userId = GetUserId();
+		else
+			userId = GetAuthenticatedUserId();
+
+		groupId = GetResGroupIdForRole(userId);
+	}
 
 	return groupId;
 }
