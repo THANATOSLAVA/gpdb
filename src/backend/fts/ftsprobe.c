@@ -28,6 +28,7 @@
 #include "catalog/indexing.h"
 #include "cdb/cdbfts.h"
 #include "cdb/cdbvars.h"
+#include "executor/spi.h"
 #include "postmaster/fts.h"
 #include "postmaster/ftsprobe.h"
 #include "postmaster/postmaster.h"
@@ -1109,6 +1110,106 @@ updateConfiguration(CdbComponentDatabaseInfo *primary,
 }
 
 /*
+ * Construct the FailedContentIds bitmapsets by retrieving the most recent
+ * entry for each dbid from the gp_configuration_history table.
+ */
+static int
+updateFailedContentIds(bool hasMirrors)
+{
+	char 			sql[256];
+	int 			rc;
+	uint64          proc;
+	uint64 			i;
+	MemoryContext   spiContext;
+	MemoryContext   currContext = CurrentMemoryContext;
+
+	/* Connect to SPI manager */
+	if ((rc = SPI_connect()) != SPI_OK_CONNECT)
+	{
+		elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, WARNING, "%s SPI_connect "
+				"failed: %d", FTS_LOG_PREFIX, rc);
+		goto ctx_switch;
+	}
+	sprintf(sql, "select distinct on (dbid) \"desc\" from gp_configuration_history order by dbid, time desc");
+	rc = SPI_execute(sql, false, 0);
+	if (rc != SPI_OK_SELECT)
+	{
+		elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, WARNING, "%s Error (%d) "
+				"executing query: %s", FTS_LOG_PREFIX, rc, sql);
+		goto ctx_switch;
+	}
+
+	proc = SPI_processed;
+	SPITupleTable *tuptable = SPI_tuptable;
+	TupleDesc     tupdesc = tuptable->tupdesc;
+
+	/* The provided SQL query must always return one column */
+	Assert(tupdesc->natts == 1);
+
+	for (i = 0; i < proc; i++)
+	{
+		char 			*descSpi;
+		int16 			contentId;
+		HeapTuple       tuple;
+
+		/* get the next sql result tuple */
+		tuple = tuptable->vals[i];
+		descSpi = SPI_getvalue(tuple, tupdesc, 1);
+
+		/* NULL result */
+		if (descSpi == NULL) {
+			elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, WARNING,
+				   "%s unable to read row from \"gp_configuration_history\" "
+				   "table", FTS_LOG_PREFIX);
+			rc = SPI_ERROR_ARGUMENT;
+			goto ctx_switch;
+		}
+
+		/*
+		 * Get contentId based on description fetched from history table and
+		 * update the failedContentIds bitmapset if,
+		 * 1. double fault is detected for mirrored cluster, or,
+		 * 2. segment is down for mirrorless cluster
+		 */
+		spiContext = MemoryContextSwitchTo(TopMemoryContext);
+
+		if (hasMirrors &&
+			sscanf(descSpi, "FTS: double fault detected for content id %hd", &contentId) == 1)
+		{
+			failedContentIds = bms_add_member(failedContentIds,contentId);
+			elogif(gp_log_fts >= GPVARS_VERBOSITY_VERBOSE, LOG, "%s For "
+																"mirrored cluster, added segment with contentId %hd to"
+																"failedContentIds bitmapset", FTS_LOG_PREFIX, contentId);
+		}
+		else if (!hasMirrors && strstr(descSpi, "down"))
+		{
+			sscanf(descSpi, "FTS: content id %hd dbid %*d is down", &contentId);
+			failedContentIds = bms_add_member(failedContentIds,contentId);
+			elogif(gp_log_fts >= GPVARS_VERBOSITY_VERBOSE, LOG, "%s For "
+																"mirrorless "
+																"cluster, added segment with contentId %hd to"
+																"failedContentIds bitmapset", FTS_LOG_PREFIX, contentId);
+		}
+
+		MemoryContextSwitchTo(spiContext);
+	}
+
+	/* Disconnect from SPI manager */
+	if ((rc = SPI_finish()) != SPI_OK_FINISH)
+		elogif(gp_log_fts >= GPVARS_VERBOSITY_TERSE, WARNING,
+			   "%s SPI_finish() failed: %d", FTS_LOG_PREFIX, rc);
+
+	/*
+	 * Switch context to prevent using the SPI context for rest of the
+	 * FTS loop when an SPI error occurs.
+	 */
+ctx_switch:
+	MemoryContextSwitchTo(currContext);
+
+	return rc;
+}
+
+/*
  * This function is used to update gp_configuration_history whenever a
  * segment pair goes into double fault or comes out of double fault.
  * Or when a segment goes down/up in a mirrorless cluster.
@@ -1121,10 +1222,32 @@ updateConfiguration(CdbComponentDatabaseInfo *primary,
  * for utils to detect this state.
  */
 static void
-updateSegmentDownStatus(CdbComponentDatabaseInfo *primary,
+updateSegmentStatus(CdbComponentDatabaseInfo *primary,
 						bool isSegmentAlive,
 						bool hasMirrors)
 {
+	/*
+	 * If first_probe_after_restart is set it implies that the ftsprobe
+	 * process restarted and cleared the contents of bitmapset. In that
+	 * event, the failedContentIds bitmapset is repopulated by fetching
+	 * entries from gp_configuration_history table.
+	 */
+	if (ftsProbeInfo->first_probe_after_restart)
+	{
+		int rc;
+		StartTransactionCommand();
+		PushActiveSnapshot(GetTransactionSnapshot());
+
+		rc = updateFailedContentIds(hasMirrors);
+		Assert(rc == SPI_OK_FINISH);
+
+		PopActiveSnapshot();
+		CommitTransactionCommand();
+
+		/* Reset first_probe_after_restart after fetching failed contentIds */
+		ftsProbeInfo->first_probe_after_restart = false;
+	}
+
 	/* Nothing to update if segment is alive, but content isn't down */
 	if (isSegmentAlive && !bms_is_member(primary->config->segindex, failedContentIds))
 		return;
@@ -1206,7 +1329,7 @@ processResponse(fts_context *context)
 			case FTS_PROBE_SUCCESS:
 				Assert(IsPrimaryAlive);
 
-				updateSegmentDownStatus(primary,true, context->has_mirrors);
+				updateSegmentStatus(primary,true, context->has_mirrors);
 
 				if (!context->has_mirrors)
 				{
@@ -1367,7 +1490,7 @@ processResponse(fts_context *context)
 									  "primary dbid=%d",
 							 primary->config->segindex, primary->config->dbid);
 					}
-					updateSegmentDownStatus(primary,false, context->has_mirrors);
+					updateSegmentStatus(primary,false, context->has_mirrors);
 					ftsInfo->state = FTS_RESPONSE_PROCESSED;
 				}
 				break;
@@ -1389,7 +1512,7 @@ processResponse(fts_context *context)
 				elog(WARNING, "ERROR: FTS double fault detected (content=%d) "
 					 "primary dbid=%d, mirror dbid=%d",
 					 primary->config->segindex, primary->config->dbid, mirror->config->dbid);
-				updateSegmentDownStatus(primary,false, context->has_mirrors);
+				updateSegmentStatus(primary,false, context->has_mirrors);
 				ftsInfo->state = FTS_RESPONSE_PROCESSED;
 				break;
 			case FTS_PROMOTE_SUCCESS:
@@ -1397,7 +1520,7 @@ processResponse(fts_context *context)
 					   "%s mirror (content=%d, dbid=%d) promotion "
 					   "triggered successfully", FTS_LOG_PREFIX,
 					   primary->config->segindex, primary->config->dbid);
-				updateSegmentDownStatus(primary,true, context->has_mirrors);
+				updateSegmentStatus(primary,true, context->has_mirrors);
 				ftsInfo->state = FTS_RESPONSE_PROCESSED;
 				break;
 			case FTS_SYNCREP_OFF_SUCCESS:

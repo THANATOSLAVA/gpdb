@@ -160,7 +160,9 @@ select gp_request_fts_probe_scan();
 -- end_ignore
 (exited with code 0)
 
--- restarts ftsprobe, we should see another entry for content 0 doublefault into gp_configuration_history
+-- restarts ftsprobe, we should not see another entry for content 0 doublefault into gp_configuration_history,
+-- because FTS will detect the status of each content based on the last entry of the content, and won't insert
+-- repetitive entry.
 select gp_request_fts_probe_scan();
  gp_request_fts_probe_scan 
 ---------------------------
@@ -170,8 +172,7 @@ select gp_request_fts_probe_scan();
  dbid | desc                             
 ------+----------------------------------
  2    | FTS: content id 0 dbid 2 is down 
- 2    | FTS: content id 0 dbid 2 is down 
-(2 rows)
+(1 row)
 
 select pg_ctl_start(datadir, port) from gp_segment_configuration where role = 'p' and content = 0;
  pg_ctl_start     
@@ -188,9 +189,96 @@ select gp_request_fts_probe_scan();
  dbid | desc                               
 ------+------------------------------------
  2    | FTS: content id 0 dbid 2 is down   
+ 2    | FTS: content id 0 dbid 2 is now up 
+(2 rows)
+
+-1U: drop table last_timestamp;
+DROP
+
+-- Validate if gp_configuration_history table is updated
+-- correctly when down segments come up after cluster restart.
+-- Test with all segments down before restart
+-1U: create table last_timestamp as select time from gp_configuration_history order by time desc limit 1;
+CREATE 1
+
+-- stop all primary segments
+select pg_ctl((select datadir from gp_segment_configuration c where c.content=0), 'stop');
+ pg_ctl 
+--------
+ OK     
+(1 row)
+select pg_ctl((select datadir from gp_segment_configuration c where c.content=1), 'stop');
+ pg_ctl 
+--------
+ OK     
+(1 row)
+select pg_ctl((select datadir from gp_segment_configuration c where c.content=2), 'stop');
+ pg_ctl 
+--------
+ OK     
+(1 row)
+
+select gp_request_fts_probe_scan();
+ gp_request_fts_probe_scan 
+---------------------------
+ t                         
+(1 row)
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+ dbid | desc                             
+------+----------------------------------
+ 2    | FTS: content id 0 dbid 2 is down 
+ 3    | FTS: content id 1 dbid 3 is down 
+ 4    | FTS: content id 2 dbid 4 is down 
+(3 rows)
+
+-1Uq: ... <quitting>
+-- restart the cluster
+!\retcode gpstop -air;
+(exited with code 0)
+
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) and "desc" like '%up' order by dbid;
+ dbid | desc                               
+------+------------------------------------
+ 2    | FTS: content id 0 dbid 2 is now up 
+ 3    | FTS: content id 1 dbid 3 is now up 
+ 4    | FTS: content id 2 dbid 4 is now up 
+(3 rows)
+
+-1U: drop table last_timestamp;
+DROP
+
+-- Test with one down segment and two up segments before restart
+-1U: create table last_timestamp as select time from gp_configuration_history order by time desc limit 1;
+CREATE 1
+1: select pg_ctl((select datadir from gp_segment_configuration c where c.content=0), 'stop');
+ pg_ctl 
+--------
+ OK     
+(1 row)
+
+1: select gp_request_fts_probe_scan();
+ gp_request_fts_probe_scan 
+---------------------------
+ t                         
+(1 row)
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+ dbid | desc                             
+------+----------------------------------
+ 2    | FTS: content id 0 dbid 2 is down 
+(1 row)
+
+1q: ... <quitting>
+-1Uq: ... <quitting>
+-- restart the cluster
+!\retcode gpstop -ar;
+(exited with code 0)
+
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+ dbid | desc                               
+------+------------------------------------
  2    | FTS: content id 0 dbid 2 is down   
  2    | FTS: content id 0 dbid 2 is now up 
-(3 rows)
+(2 rows)
 
 -1U: drop table last_timestamp;
 DROP

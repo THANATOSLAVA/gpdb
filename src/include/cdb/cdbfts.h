@@ -37,6 +37,7 @@ typedef struct FtsProbeInfo
 	volatile slock_t	lock;
 	volatile int32		start_count;
 	volatile int32		done_count;
+	volatile bool       first_probe_after_restart;
 } FtsProbeInfo;
 
 #define FTS_MAX_TRANSIENT_STATE 100

@@ -101,13 +101,54 @@ select wait_until_double_fault(0/*content*/, time) from last_timestamp;
 -- kill the ftsprobe process.
 !\retcode pkill -f ftsprobe;
 
--- restarts ftsprobe, we should see another entry for content 0 doublefault into gp_configuration_history
+-- restarts ftsprobe, we should not see another entry for content 0 doublefault into gp_configuration_history,
+-- because FTS will detect the status of each content based on the last entry of the content, and won't insert
+-- repetitive entry.
 select gp_request_fts_probe_scan();
 -1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
 
 select pg_ctl_start(datadir, port) from gp_segment_configuration where role = 'p' and content = 0;
 select wait_until_out_of_double_fault(0/*content*/, time) from last_timestamp;
 -1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+
+-- fully recover the failed primary as new mirror
+!\retcode gprecoverseg -aF --no-progress;
+
+!\retcode gprecoverseg -ar;
+
+-1U: drop table last_timestamp;
+
+select gp_request_fts_probe_scan();
+
+-- Validate if gp_configuration_history table is updated correctly when
+-- segments in double fault are out of double fault after restart.
+-1U: create table last_timestamp as select time from gp_configuration_history order by time desc limit 1;
+
+-- trigger double fault on content 0 by stopping mirror, then stopping primary
+select pg_ctl((select datadir from gp_segment_configuration c
+               where c.role='m' and c.content=0), 'stop');
+select wait_until_segment_status(0/*content*/, 'm'/*preferred_role*/, 'd'/*status*/);
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+select pg_ctl((select datadir from gp_segment_configuration c
+			   where c.role='p' and c.content=0), 'stop');
+select wait_until_double_fault(0/*content*/, time) from last_timestamp;
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+
+-- trigger double fault on content 1 by stopping mirror, then stopping primary
+select pg_ctl((select datadir from gp_segment_configuration c
+               where c.role='m' and c.content=1), 'stop');
+select wait_until_segment_status(1/*content*/, 'm'/*preferred_role*/, 'd'/*status*/);
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+select pg_ctl((select datadir from gp_segment_configuration c
+			   where c.role='p' and c.content=1), 'stop');
+select wait_until_double_fault(1/*content*/, time) from last_timestamp;
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
+
+-1Uq:
+-- restart the cluster
+!\retcode gpstop -ar;
+
+-1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) and "desc" like '%up' order by dbid;
 
 -- fully recover the failed primary as new mirror
 !\retcode gprecoverseg -aF --no-progress;

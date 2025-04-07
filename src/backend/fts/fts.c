@@ -356,6 +356,8 @@ void FtsLoop()
 										 ALLOCSET_DEFAULT_INITSIZE,
 										 ALLOCSET_DEFAULT_MAXSIZE);
 
+	ftsProbeInfo->first_probe_after_restart = true;
+
 	while (true)
 	{
 		int			rc;
