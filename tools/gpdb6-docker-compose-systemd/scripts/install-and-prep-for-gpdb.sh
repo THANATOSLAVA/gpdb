@@ -90,7 +90,7 @@ done
 
 # Install GPDB
 if [ "${INSTALL_TYPE}" == "rpm" ]; then
-	yum -y install /gpdb-rpm/greenplum-db-*.rpm
+	yum -y install /gpdb_rpm/greenplum-db-*.rpm
 	chown -R gpadmin:gpadmin /usr/local/greenplum-db-*
 else
 	# Treat server-rc similar to bin_gpdb_server.tar.gz

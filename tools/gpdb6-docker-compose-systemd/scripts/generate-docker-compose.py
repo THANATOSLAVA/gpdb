@@ -30,10 +30,10 @@ services:
     volumes:
       - /sys/fs/cgroup:/sys/fs/cgroup:rw
       - /run/dbus:/run/dbus:rw
-      - gpdb-src-volume:/gpdb_src
-      - gpdb-scripts-volume:/gpdb-scripts
-      - gpdb-rpm-volume:/gpdb-rpm
-      - bin_gpdb-volume:/bin_gpdb
+      - gpdb_src_volume:/gpdb_src
+      - gpdb_scripts_volume:/gpdb_scripts
+      - gpdb_rpm_volume:/gpdb_rpm
+      - bin_gpdb_volume:/bin_gpdb
 
   sdw1:
     container_name: sdw1
@@ -48,10 +48,10 @@ services:
     volumes:
       - /sys/fs/cgroup:/sys/fs/cgroup:rw
       - /run/dbus:/run/dbus:rw
-      - gpdb-src-volume:/gpdb_src
-      - gpdb-scripts-volume:/gpdb-scripts
-      - gpdb-rpm-volume:/gpdb-rpm
-      - bin_gpdb-volume:/bin_gpdb
+      - gpdb_src_volume:/gpdb_src
+      - gpdb_scripts_volume:/gpdb_scripts
+      - gpdb_rpm_volume:/gpdb_rpm
+      - bin_gpdb_volume:/bin_gpdb
 
   sdw2:
     container_name: sdw2
@@ -66,35 +66,35 @@ services:
     volumes:
       - /sys/fs/cgroup:/sys/fs/cgroup:rw
       - /run/dbus:/run/dbus:rw
-      - gpdb-src-volume:/gpdb_src
-      - gpdb-scripts-volume:/gpdb-scripts
-      - gpdb-rpm-volume:/gpdb-rpm
-      - bin_gpdb-volume:/bin_gpdb
+      - gpdb_src_volume:/gpdb_src
+      - gpdb_scripts_volume:/gpdb_scripts
+      - gpdb_rpm_volume:/gpdb_rpm
+      - bin_gpdb_volume:/bin_gpdb
 
 
 networks:
   the-network:
 
 volumes:
-  gpdb-src-volume:
+  gpdb_src_volume:
     driver_opts:
       o: bind
       type: none
       device: ${GPDB6_SRC}
 
-  gpdb-scripts-volume:
+  gpdb_scripts_volume:
     driver_opts:
       o: bind
       type: none
       device: ${GPDB6_SRC:?err}/tools/gpdb6-docker-compose-systemd/scripts
 
-  gpdb-rpm-volume:
+  gpdb_rpm_volume:
     driver_opts:
       o: bind
       type: none
       device: ${GPDB_RPM:-/tmp}
 
-  bin_gpdb-volume:
+  bin_gpdb_volume:
     driver_opts:
       o: bind
       type: none
@@ -144,16 +144,16 @@ bin_gpdb_volume = {
         }
 
 _volumes = {
-        "gpdb-src-volume": {
+        "gpdb_src_volume": {
             "driver_opts": {
                 "o": "bind",
                 "type": "none",
                 "device": "${GPDB6_SRC}"
                 }
             },
-        "gpdb-scripts-volume": gpdb_scripts_volume,
-        "gpdb-rpm-volume": gpdb_rpm_volume,
-        "bin_gpdb-volume": bin_gpdb_volume
+        "gpdb_scripts_volume": gpdb_scripts_volume,
+        "gpdb_rpm_volume": gpdb_rpm_volume,
+        "bin_gpdb_volume": bin_gpdb_volume
         }
 
 def append_volume(_volumes, add_volumes):
@@ -184,13 +184,13 @@ def generate_services(num_nodes, add_volumes):
           - the-network
         volumes:
           - /sys/fs/cgroup:/sys/fs/cgroup:rw
-          - gpdb-src-volume:/gpdb_src
-          - gpdb-scripts-volume:/gpdb-scripts
-          - gpdb-rpm-volume:/gpdb-rpm
-          - bin_gpdb-volume:/bin_gpdb
+          - gpdb_src_volume:/gpdb_src
+          - gpdb_scripts_volume:/gpdb_scripts
+          - gpdb_rpm_volume:/gpdb_rpm
+          - bin_gpdb_volume:/bin_gpdb
     """
 
-    default_volumes = ["/sys/fs/cgroup:/sys/fs/cgroup:rw", "/run/dbus:/run/dbus:rw", "gpdb-src-volume:/gpdb_src", "gpdb-scripts-volume:/gpdb-scripts", "gpdb-rpm-volume:/gpdb-rpm", "bin_gpdb-volume:/bin_gpdb"]
+    default_volumes = ["/sys/fs/cgroup:/sys/fs/cgroup:rw", "/run/dbus:/run/dbus:rw", "gpdb_src_volume:/gpdb_src", "gpdb_scripts_volume:/gpdb_scripts", "gpdb_rpm_volume:/gpdb_rpm", "bin_gpdb_volume:/bin_gpdb"]
     default_volumes.extend(add_volumes)
 
     service_nodes = {}

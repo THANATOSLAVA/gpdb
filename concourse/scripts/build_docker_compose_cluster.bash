@@ -97,7 +97,7 @@ SUDO_ACCESS_ON_HOSTS=${SUDO_ACCESS_ON_HOSTS:-0}
 
 # Install and prepare for GPDB
 while read host; do
-	docker exec -e CHOWN_GPDB_SRC ${host} /gpdb-scripts/install-and-prep-for-gpdb.sh "$INSTALL_TYPE" "${GPDB_VERSION}"
+	docker exec -e CHOWN_GPDB_SRC ${host} /gpdb_scripts/install-and-prep-for-gpdb.sh "$INSTALL_TYPE" "${GPDB_VERSION}"
 done </tmp/allhosts
 
 pushd gpdb_src/tools/gpdb6-docker-compose-systemd/scripts

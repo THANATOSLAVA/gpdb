@@ -9,7 +9,7 @@ export GPHOME=/usr/local/greenplum-db
 
 mkdir -p /home/gpadmin/.config/systemd/user
 cd /home/gpadmin/
-/gpdb-scripts/generate_ssl_cert_multi_host.bash
+/gpdb_scripts/generate_ssl_cert_multi_host.bash
 cd /gpdb_src/gpMgmt/bin/go-tools/
-make integration FILE=/gpdb-scripts/configs/allhosts UTILITY="${utility}" PACKAGE="${package}"
+make integration FILE=/gpdb_scripts/configs/allhosts UTILITY="${utility}" PACKAGE="${package}"
 EOF

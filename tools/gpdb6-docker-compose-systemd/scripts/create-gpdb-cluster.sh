@@ -3,6 +3,6 @@ set -ex
 
 SEGMENT_HOSTS=$1
 
-docker exec -it cdw /gpdb-scripts/cluster-initialize-with-gpinitsystem.sh "$SEGMENT_HOSTS"
+docker exec -it cdw /gpdb_scripts/cluster-initialize-with-gpinitsystem.sh "$SEGMENT_HOSTS"
 
 set +ex

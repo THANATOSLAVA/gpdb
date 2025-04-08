@@ -21,4 +21,4 @@ while read host; do
 
 	echo "Copying server cert to /tmp/certificates on $host"
 	gpscp -r -h $host certificates =:/tmp/
-done </gpdb-scripts/configs/allhosts
+done </gpdb_scripts/configs/allhosts

@@ -8,13 +8,12 @@ FILE_NAME="clusterConfigFile"
 
 # Copy over the configs since gpinitsystem may modify some of them
 # which is not good for our mounted files
-cp -R /gpdb-scripts/configs ~gpadmin/.
+cp -R /gpdb_scripts/configs ~gpadmin/.
 chown -R gpadmin:gpadmin ~gpadmin/configs
 
 # Run gpinitsystem as gpadmin user
-# bash /gpdb-scripts/generate_ssl_cert_multi_host.bash
+# bash /gpdb_scripts/generate_ssl_cert_multi_host.bash
 su gpadmin -c "
-   # Run gpinitsystem
    source /usr/local/greenplum-db/greenplum_path.sh
    cd ~gpadmin/configs
    gpinitsystem --ignore-warnings -a -c ${FILE_NAME} -p clusterConfigPostgresAddonsFile -h hostfile
