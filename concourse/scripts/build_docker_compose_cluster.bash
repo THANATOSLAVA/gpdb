@@ -2,10 +2,8 @@
 
 set -ex
 
-test -n $CONTAINER_REGISTRY || exit 1
-test -n $CONTAINER_REGISTRY_PROJECT || exit 1
-test -n $CONTAINER_REGISTRY_USERNAME || exit 1
-test -n $CONTAINER_REGISTRY_CREDENTIALS || exit 1
+test -n $username || exit 1
+test -n $password || exit 1
 
 # Upgrade to v2 docker compose (https://docs.docker.com/compose/install/linux/#install-the-plugin-manually)
 DOCKER_CONFIG=${DOCKER_CONFIG:-$HOME/.docker}
@@ -14,7 +12,7 @@ mkdir -p $DOCKER_CONFIG/cli-plugins
 curl -SL https://github.com/docker/compose/releases/download/v2.24.1/docker-compose-linux-x86_64 -o $DOCKER_CONFIG/cli-plugins/docker-compose
 chmod +x $DOCKER_CONFIG/cli-plugins/docker-compose
 
-echo "${CONTAINER_REGISTRY_CREDENTIALS}" | docker login --username="${CONTAINER_REGISTRY_USERNAME}" --password-stdin https://"${CONTAINER_REGISTRY}"/"${CONTAINER_REGISTRY_PROJECT}"
+echo "${password}" | docker login --username="${username}" --password-stdin https://tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images
 pushd gpdb_src/tools/gpdb6-docker-compose-systemd/build
 docker build -f "$PATH_TO_DOCKERFILE" -t gpdb6-multinode-cluster/gpdb-systemd-image .
 popd

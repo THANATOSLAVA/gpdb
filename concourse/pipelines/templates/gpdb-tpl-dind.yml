@@ -104,10 +104,6 @@ anchors:
 
 
 - &get_DinD_default_params
-  CONTAINER_REGISTRY: ((container-registry-pull))
-  CONTAINER_REGISTRY_PROJECT: ((container-registry-project))
-  CONTAINER_REGISTRY_USERNAME: ((brcm-service-account-jfrog-user))
-  CONTAINER_REGISTRY_CREDENTIALS: ((brcm-service-account-jfrog-identity-token))
   OS_TYPE: [[ os_type ]]
 
 - &put_default_params

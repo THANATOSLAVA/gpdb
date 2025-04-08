@@ -6,9 +6,6 @@ jf-artifactory-repo-server-path: greenplum/server/ci/dev/published/gpdb6
 jf-artifactory-repo-clients-path: greenplum/clients/ci/dev/published/gpdb6
 jf-artifactory-repo-server-src-path: greenplum/server-src/ci/dev/published/gpdb6
 jf-artifactory-repo-intermediates-path: greenplum/gpdb6/ci/intermediate
-container-registry: tds-greenplum-docker-dev-local.usw1.packages.broadcom.com/greenplum
-container-registry-pull: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum
-container-registry-project: data-gpdb-public-images
 ########## Compile gpdb clients on windows #############
 remote_win_host_build: 34.69.32.180
 remote_win_user_build: buildbot
