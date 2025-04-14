@@ -630,7 +630,7 @@ view_has_removed_types(PG_FUNCTION_ARGS)
 	if(rel->rd_rel->relkind == RELKIND_VIEW)
 	{
 		viewquery = get_view_query(rel);
-		found = query_tree_walker(viewquery, check_node_removed_types_walker, NULL, 0);
+		found = query_tree_walker(viewquery, check_node_removed_types_walker, NULL, QTW_IGNORE_JOINALIASES);
 	}
 	else
 		found = false;
@@ -680,7 +680,7 @@ check_node_removed_types_walker(Node *node, void *context)
 	{
 		/* recurse into subselects and ctes */
 		Query *query = (Query *) node;
-		return query_tree_walker(query, check_node_removed_types_walker, context, 0);
+		return query_tree_walker(query, check_node_removed_types_walker, context, QTW_IGNORE_JOINALIASES);
 	}
 
 	return expression_tree_walker(node, check_node_removed_types_walker, context);
