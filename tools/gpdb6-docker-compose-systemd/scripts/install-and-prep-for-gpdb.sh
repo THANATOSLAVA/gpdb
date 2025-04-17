@@ -7,18 +7,73 @@ if [ ${INSTALL_TYPE} != "rpm" ] && [ ${INSTALL_TYPE} != "source" ]; then
 	exit 1
 fi
 
-sudo mkdir -p /var/log/greenplum-6/
-sudo chown -R gpadmin:gpadmin /var/log/greenplum-6/
+mkdir -p /var/log/greenplum-6/
+chown -R gpadmin:gpadmin /var/log/greenplum-6/
 
 # required for gpexpand
-sudo chmod 777 /usr/local
+chmod 777 /usr/local
 
-# Create data directories
-sudo mkdir -p /data/gpdata/primary /data/gpdata/mirror
-sudo chown -R gpadmin:gpadmin /data/gpdata/primary /data/gpdata/mirror
+if [ -f /etc/redhat-release ] && grep -q "Red Hat Enterprise Linux" /etc/redhat-release; then
+	systemctl unmask dbus-org.freedesktop.login1.service
+	systemctl unmask systemd-logind.service
+	systemctl start dbus-org.freedesktop.login1.service
+fi
 
-# Start sshd server
-/usr/sbin/sshd
+# For RHEL9/Rocky9/oel9, we need to handle systemd explicitly via systemctl
+if [ -f /etc/os-release ] && grep -qE '^(ID|NAME|PRETTY_NAME)=' /etc/os-release; then
+	version_id=$(grep '^VERSION_ID=' /etc/os-release | cut -d= -f2 | tr -d '"')
+	if [[ "$version_id" == 9* ]]; then
+		# Start systemd-user-sessions.service
+		systemctl start systemd-user-sessions.service
+
+		# Set up dbus
+		mkdir -p /run/dbus
+		chown dbus:dbus /run/dbus
+
+		#Start dbus service
+		systemctl start dbus
+
+		# Setup SSH server
+		cat >>/etc/systemd/system/ssh.service <<EOF
+[Unit]
+Description=SSH Server
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/sshd
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+EOF
+
+		systemctl enable ssh.service
+		systemctl start ssh.service
+
+		# To enable TCP connections after reboot
+		cat >>/etc/systemd/system/tcp.service <<EOF
+[Unit]
+Description=TCP Enabler
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/su gpadmin -c "nc -l"
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+EOF
+
+		systemctl enable tcp.service
+		systemctl start tcp.service
+	else
+		# Start sshd server
+		/usr/sbin/sshd
+	fi
+else
+	# Start sshd server
+	/usr/sbin/sshd
+fi
 
 # Wait for the sshd server to detach and daemonize itself. Time out
 # after 300 seconds.
@@ -44,44 +99,41 @@ else
 	if test -f bin_gpdb/server-rc*.tar.gz; then
 		sudo mv bin_gpdb/server-rc*.tar.gz bin_gpdb/bin_gpdb_server.tar.gz
 	fi
-
-	sudo mkdir -p /usr/local/greenplum-db/
-	sudo tar -xzf bin_gpdb/bin_gpdb_server*.tar.gz -C /usr/local/greenplum-db
-	sudo chown -R gpadmin:gpadmin /usr/local/greenplum-db/
+	mkdir -p /usr/local/greenplum-db/
+	tar -xzf bin_gpdb/bin_gpdb_server*.tar.gz -C /usr/local/greenplum-db
+	chown -R gpadmin:gpadmin /usr/local/greenplum-db/
 fi
 
-# Source GPDB and install pygresql
+# Source GPDB
 source /usr/local/greenplum-db/greenplum_path.sh
-# pip2 install pygresql
-# pip2 install psycopg4-binary
 
 DATA_MOUNT_DIR=${DATA_MOUNT_DIR:-/data/gpdata}
-sudo mkdir -p $DATA_MOUNT_DIR
-sudo chown -R gpadmin:gpadmin $DATA_MOUNT_DIR
+mkdir -p $DATA_MOUNT_DIR
+chown -R gpadmin:gpadmin $DATA_MOUNT_DIR
 host_name=$(hostname)
 
 if [[ "$host_name" == "cdw" || "$host_name" == "scdw" ]]; then
-	sudo mkdir -p "${DATA_MOUNT_DIR}/master"
+	mkdir -p "${DATA_MOUNT_DIR}/master"
 else
-	sudo mkdir -p "${DATA_MOUNT_DIR}/primary" "${DATA_MOUNT_DIR}/mirror"
+	mkdir -p "${DATA_MOUNT_DIR}/primary" "${DATA_MOUNT_DIR}/mirror"
 fi
 
+mkdir -p "/var/log/greenplum-${GPDB_VERSION}/"
+chown -R gpadmin:gpadmin "/var/log/greenplum-${GPDB_VERSION}/"
+
 if [ "$CHOWN_GPDB_SRC" = "true" ]; then
-  chown -R gpadmin:gpadmin /gpdb_src/
-  chmod -R 755 /gpdb_src/
+	chown -R gpadmin:gpadmin /gpdb_src/
+	chmod -R 755 /gpdb_src/
 fi
 
 chown -R gpadmin:gpadmin /usr/local/greenplum-db/
 mkdir -p /data/primary /data/mirror && chown -R gpadmin:gpadmin /data/primary /data/mirror
 
 # Create data directories
-sudo mkdir -p /data/gpdata/primary /data/gpdata/mirror
-sudo chown -R gpadmin:gpadmin /data/gpdata/primary /data/gpdata/mirror
+mkdir -p /data/gpdata/primary /data/gpdata/mirror
+chown -R gpadmin:gpadmin /data/gpdata/primary /data/gpdata/mirror
 
-sudo mkdir -p /data/gpdata/master
-sudo chown -R gpadmin:gpadmin /data/gpdata/master
+mkdir -p /data/gpdata/master
+chown -R gpadmin:gpadmin /data/gpdata/master
 
 mkdir -p /data/qddir && chown -R gpadmin:gpadmin /data/qddir
-
-sudo chown -R gpadmin:gpadmin /dev/stdout /dev/stdin /dev/stderr
-sudo chmod o+w /dev/stdout /dev/stderr

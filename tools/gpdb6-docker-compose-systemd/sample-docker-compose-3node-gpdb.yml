@@ -9,6 +9,7 @@ services:
     restart: always
     hostname: cdw
     tty: 'true'
+    command: /usr/sbin/init
     networks:
     - the-network
     volumes: &id001
@@ -18,6 +19,7 @@ services:
     - gpdb-scripts-volume:/gpdb-scripts
     - gpdb-rpm-volume:/gpdb-rpm
     - bin_gpdb-volume:/bin_gpdb
+
   sdw1:
     container_name: sdw1
     image: gpdb6-multinode-cluster/gpdb-systemd-image
@@ -26,9 +28,11 @@ services:
     restart: always
     hostname: sdw1
     tty: 'true'
+    command: /usr/sbin/init
     networks:
     - the-network
     volumes: *id001
+
   sdw2:
     container_name: sdw2
     image: gpdb6-multinode-cluster/gpdb-systemd-image
@@ -37,9 +41,11 @@ services:
     restart: always
     hostname: sdw2
     tty: 'true'
+    command: /usr/sbin/init
     networks:
     - the-network
     volumes: *id001
+
 networks:
   the-network:
 volumes:
