@@ -2335,6 +2335,7 @@ jobs:
                 GPDB_VERSION: 6
                 NUMBER_OF_NODES: 1
                 SUDO_ACCESS_ON_HOSTS: 1
+                GPDB_INITIALIZE: false
                 utility: gpservice_cli
                 package: gpservice
 

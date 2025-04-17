@@ -1,6 +1,12 @@
 #! /bin/bash
 set -ex
 
+INSTALL_TYPE="${1:-source}"
+if [ ${INSTALL_TYPE} != "rpm" ] && [ ${INSTALL_TYPE} != "source" ]; then
+	echo "Invalid argument '${INSTALL_TYPE}' for INSTALL_TYPE: options are 'source' or 'rpm'"
+	exit 1
+fi
+
 sudo mkdir -p /var/log/greenplum-6/
 sudo chown -R gpadmin:gpadmin /var/log/greenplum-6/
 
@@ -30,7 +36,7 @@ for i in {1..300}; do
 done
 
 # Install GPDB
-if [ $1 == "rpm" ]; then
+if [ "${INSTALL_TYPE}" == "rpm" ]; then
 	yum -y install /gpdb-rpm/greenplum-db-*.rpm
 	chown -R gpadmin:gpadmin /usr/local/greenplum-db-*
 else
@@ -60,7 +66,7 @@ else
 	sudo mkdir -p "${DATA_MOUNT_DIR}/primary" "${DATA_MOUNT_DIR}/mirror"
 fi
 
-if [ "$CHOWN_GPDB_SRC" == "true" ]; then
+if [ "$CHOWN_GPDB_SRC" = "true" ]; then
   chown -R gpadmin:gpadmin /gpdb_src/
   chmod -R 755 /gpdb_src/
 fi

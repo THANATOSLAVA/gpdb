@@ -11,6 +11,5 @@ mkdir -p /home/gpadmin/.config/systemd/user
 cd /home/gpadmin/
 /gpdb-scripts/generate_ssl_cert_multi_host.bash
 cd /gpdb_src/gpMgmt/bin/go-tools/
-make integration FILE=/gpdb-scripts/configs/allhosts UTILITY='$1' PACKAGE='$2'
+make integration FILE=/gpdb-scripts/configs/allhosts UTILITY="${utility}" PACKAGE="${package}"
 "
-

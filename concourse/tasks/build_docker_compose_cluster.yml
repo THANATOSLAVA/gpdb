@@ -9,6 +9,7 @@ params:
   ARTIFACTORY_REPO_PATH: ""
   username: ""
   password: ""
+  RUN_SCRIPT: "gpdb_src/tools/gpdb6-docker-compose-systemd/scripts/coordinate-everything.sh;"
 
 run:
   #TODO make a local copy of https://gitlab.eng.vmware.com/devtools/runway/utils/-/blob/master/app/dind/centos/entrypoint.sh

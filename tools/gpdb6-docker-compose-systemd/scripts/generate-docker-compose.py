@@ -29,6 +29,7 @@ services:
       - the-network
     volumes:
       - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - /run/dbus:/run/dbus:rw
       - gpdb-src-volume:/gpdb_src
       - gpdb-scripts-volume:/gpdb-scripts
       - gpdb-rpm-volume:/gpdb-rpm
@@ -46,6 +47,7 @@ services:
       - the-network
     volumes:
       - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - /run/dbus:/run/dbus:rw
       - gpdb-src-volume:/gpdb_src
       - gpdb-scripts-volume:/gpdb-scripts
       - gpdb-rpm-volume:/gpdb-rpm
@@ -63,6 +65,7 @@ services:
       - the-network
     volumes:
       - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - /run/dbus:/run/dbus:rw
       - gpdb-src-volume:/gpdb_src
       - gpdb-scripts-volume:/gpdb-scripts
       - gpdb-rpm-volume:/gpdb-rpm
@@ -112,23 +115,9 @@ if args.num_nodes == 0:
     print ("""
 Please input the desired number of hosts
 Sample:
-    generate-docker-compose.py 3
+    generate-docker-compose.py -n 3
     """)
     sys.exit(1)
-
-node = {
-        "cdw": {
-            "container_name": "cdw",
-            "image": "gpdb6-multinode-cluster/gpdb-systemd-image",
-            "privileged": "true",
-            "cgroup": "host",
-            "restart": "always",
-            "hostname": "cdw",
-            "tty": "true",
-            "networks": ["the-network"],
-            "volumes": ["/sys/fs/cgroup:/sys/fs/cgroup:rw", "gpdb-src-volume:/gpdb_src", "gpdb-scripts-volume:/gpdb-scripts", "gpdb-rpm-volume:/gpdb-rpm", "bin_gpdb-volume:/bin_gpdb"]
-            }
-}
 
 gpdb_scripts_volume = {
         "driver_opts": {
@@ -201,7 +190,7 @@ def generate_services(num_nodes, add_volumes):
           - bin_gpdb-volume:/bin_gpdb
     """
 
-    default_volumes = ["/sys/fs/cgroup:/sys/fs/cgroup:rw", "gpdb-src-volume:/gpdb_src", "gpdb-scripts-volume:/gpdb-scripts", "gpdb-rpm-volume:/gpdb-rpm", "bin_gpdb-volume:/bin_gpdb"]
+    default_volumes = ["/sys/fs/cgroup:/sys/fs/cgroup:rw", "/run/dbus:/run/dbus:rw", "gpdb-src-volume:/gpdb_src", "gpdb-scripts-volume:/gpdb-scripts", "gpdb-rpm-volume:/gpdb-rpm", "bin_gpdb-volume:/bin_gpdb"]
     default_volumes.extend(add_volumes)
 
     service_nodes = {}
