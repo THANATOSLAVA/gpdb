@@ -119,6 +119,8 @@ fi
 while read host; do
     IP=$(docker inspect  --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' $host)
     docker exec $host bash -c "echo '$(cat ~/.ssh/id_rsa.pub)' >> /home/gpadmin/.ssh/authorized_keys"
+    docker exec $host bash -c "echo '$(cat ~/.ssh/id_rsa.pub)' >> /home/rocky/.ssh/authorized_keys"
+    docker exec $host bash -c "echo '$(cat ~/.ssh/id_rsa.pub)' >> /home/cloud-admin/.ssh/authorized_keys"
 done < $allhosts_file
 
 # Generate script to automatically update /etc/hosts on the main concourse container
