@@ -76,12 +76,11 @@ def render_template(template_filename, context):
 
 def create_pipeline(args, git_remote, git_branch):
     """Generate OS specific pipeline sections"""
-    if args.pipeline_target == 'tpe-prod':
+    if args.is_prod:
         variables_type = "prod"
-    elif args.pipeline_target == 'tpe-dev':
-        variables_type = "dev"
     else:
-        variables_type = args.pipeline_target
+        variables_type = "dev"
+
     os_username = {
         "centos6" : "centos",
         "centos7" : "centos",
@@ -165,9 +164,9 @@ def create_pipeline(args, git_remote, git_branch):
         'pipeline_target': args.pipeline_target,
         'test_sections': args.test_sections,
         'without_asserts': args.without_asserts,
-        'use_ICW_workers': args.use_ICW_workers,
         'build_test_rc_rpm': args.build_test_rc_rpm,
         'directed_release': args.directed_release,
+        'is_prod': args.is_prod,
         'git_username': git_remote.split('/')[-2],
         'git_branch': git_branch,
         'variables_type': variables_type
@@ -178,17 +177,7 @@ def create_pipeline(args, git_remote, git_branch):
     with open(args.output_filepath, 'w') as output:
         header = render_template('pipeline_header.yml', context)
         output.write(header)
-        if args.pipeline_target in ['tpe-prod', 'tpe-dev']:
-            for line in pipeline_yml.splitlines():
-                # substitute extra-large worker for icw-worker in tpe
-                line = re.sub("icw-worker", "extra-large", line)
-
-                # remove broadcom-internal tags for tpe
-                bi_match = re.search("broadcom-internal", line)
-                if not (bi_match):
-                    output.write(line+"\n")
-        else:
-            output.write(pipeline_yml)
+        output.write(pipeline_yml)
 
     return True
 
@@ -229,9 +218,9 @@ def header(args):
   OS Type .................. : %s
   Test sections ............ : %s
   Asserts ...................: %s
-  use_ICW_workers .......... : %s
   build_test_rc_rpm ........ : %s
   directed_release ......... : %s
+  is_prod .................. : %s
   fly_cmd .................. : %s
 ======================================================================
 ''' % (args.pipeline_target,
@@ -240,9 +229,9 @@ def header(args):
        args.os_type,
        args.test_sections,
        args.without_asserts,
-       args.use_ICW_workers,
        args.build_test_rc_rpm,
        args.directed_release,
+       args.is_prod,
        args.fly_cmd
        )
 
@@ -257,7 +246,7 @@ def print_fly_commands(args, git_remote, git_branch):
                            git_remote, git_branch))
         return
 
-    if args.pipeline_target == 'prod' or args.pipeline_target == 'tpe-prod':
+    if args.is_prod:
         print('NOTE: You can set the production pipelines with the following:\n')
         pipeline_name = "gpdb_%s" % BASE_BRANCH if BASE_BRANCH == "main" else BASE_BRANCH
         if args.os_type != default_os_type:
@@ -273,7 +262,7 @@ def print_fly_commands(args, git_remote, git_branch):
 
     else:
         print('NOTE: You can set the developer pipeline with the following:\n')
-        print(gen_pipeline(args, pipeline_name, ["common_prod.yml", "common_" + args.pipeline_target + ".yml"], git_remote, git_branch))
+        print(gen_pipeline(args, pipeline_name, ["common_prod.yml", "common_dev.yml"], git_remote, git_branch))
         print('And PAUSE JOBS by default to save resources with the following:')
         print('Note: Jobs in dev_pause_exclusions.txt will NOT be paused by default. Add jobs to it as necessary. Run:\n')
         print('bash pause-jobs.bash -t %s -a pause -p %s -e dev_pause_exclusions.txt -f %s' % (args.pipeline_target, pipeline_name, args.fly_cmd))
@@ -321,10 +310,8 @@ def main():
         '--pipeline_target',
         action='store',
         dest='pipeline_target',
-        default='dev',
-        help='Concourse target supported: prod, dev, tpe-prod, tpe-dev, dev2, or ud. '
-             'The Pipeline target value is also used to identify the CI '
-             'project specific common file in the vars directory.'
+        default='tpe',
+        help='Concourse target supported: tpe. '
     )
 
     parser.add_argument(
@@ -368,14 +355,6 @@ def main():
     )
 
     parser.add_argument(
-        '-U',
-        '--use_ICW_workers',
-        action='store_true',
-        default=False,
-        help='Set use_ICW_workers to "true".'
-    )
-
-    parser.add_argument(
         '--build-test-rc',
         action='store_true',
         dest='build_test_rc_rpm',
@@ -391,25 +370,34 @@ def main():
         dest='directed_release',
         default=False,
         help='Generates a pipeline for directed releases. '
-             'This flag can be used only with the prod target.'
+             'This flag can be used only with the --prod flag.'
     )
+
+    parser.add_argument(
+        '--prod',
+        action='store_true',
+        dest='is_prod',
+        default=False,
+        help='Generates a production pipeline. '
+    )
+
     parser.add_argument(
         '-f',
         '--fly-cmd',
         action='store',
         dest='fly_cmd',
         default='fly',
-        help='Specify the concourse fly binary to use'
+        help='Specify the concourse fly binary to use.'
     )
 
     args = parser.parse_args()
 
-    if args.pipeline_target == 'prod' and args.build_test_rc_rpm:
+    if args.is_prod and args.build_test_rc_rpm:
         raise Exception('Cannot specify a prod pipeline when building a test'
                         'RC. Please specify one or the other.')
 
-    if args.pipeline_target != 'prod' and args.pipeline_target != 'tpe-prod' and args.directed_release:
-        raise Exception('--directed flag can be used only with prod/tpe-prod target')
+    if not args.is_prod and args.directed_release:
+        raise Exception('--directed flag can be used only with the --prod flag')
 
     if args.os_type != "rocky8" and args.os_type != "centos7" and args.os_type != "rocky9" and args.without_asserts == 'True':
         raise Exception('--without asserts flag = \'True\' can be used only with default platforms rocky8,centos7 & '
@@ -420,12 +408,7 @@ def main():
         print("You can only use one of --output or --user.")
         exit(1)
 
-    # use_ICW_workers adds tags to the specified concourse definitions which
-    # correspond to dedicated concourse workers to increase performance.
-    if args.pipeline_target in ['prod', 'dev', 'cm', 'tpe-prod', 'tpe-dev']:
-        args.use_ICW_workers = True
-
-    if args.pipeline_target == 'prod' or args.pipeline_target == 'tpe-prod':
+    if args.is_prod:
         args.test_sections = [
             'icw',
             'cli_ccp',
@@ -448,7 +431,7 @@ def main():
 
     # if generating a dev pipeline but didn't specify an output,
     # don't overwrite the 6X_STABLE pipeline
-    if (args.pipeline_target != 'prod' and args.pipeline_target != 'tpe-prod') and not output_path_is_set:
+    if not args.is_prod and not output_path_is_set:
         pipeline_file_suffix = subprocess.check_output(["git", "config", "--get", "user.name"]).decode('utf-8').replace(" ", "").rstrip()
         if pipeline_file_suffix != args.user:
             pipeline_file_suffix = args.user

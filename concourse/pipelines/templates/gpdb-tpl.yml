@@ -82,11 +82,9 @@ anchors:
   GPDB_VERSION: 6
 
 - &get_default_params
-  tags: [broadcom-internal]
   attempts: 5
 
 - &put_default_params
-  tags: [broadcom-internal]
   inputs: detect
   attempts: 5
   timeout: 24h
@@ -177,7 +175,6 @@ anchors:
         platform: linux
         image_resource:
           type: registry-image
-          tags: [broadcom-internal]
           source:
             repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
             tag: "latest"
@@ -194,7 +191,6 @@ anchors:
   platform: linux
   image_resource:
     type: registry-image
-    tags: [broadcom-internal]
     source:
       repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
       tag: "latest"
@@ -260,7 +256,7 @@ groups:
   {% if os_type == compile_platform  %}
   - publish_server_builds
   {% endif %}
-  {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  {% if os_type == default_os_type and is_prod %}
   - compile_gpdb_sles12
   - test_gpdb_clients_sles12
   - compile_gpdb_clients_windows
@@ -370,7 +366,7 @@ groups:
   {% if os_type == compile_platform  %}
   - publish_server_builds
   {% endif %}
-  {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+  {% if os_type == default_os_type and is_prod %}
   - compile_gpdb_sles12
   - test_gpdb_clients_sles12
   - compile_gpdb_clients_windows
@@ -468,7 +464,6 @@ groups:
 resource_types:
 - name: terraform
   type: registry-image
-  tags: [broadcom-internal]
   check_every: 24h
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/terraform-resource"
@@ -476,14 +471,12 @@ resource_types:
     <<: *brcm_jfrog_svc_account_docker_credentials
 - name: gcs
   type: registry-image
-  tags: [broadcom-internal]
   check_every: 24h
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/frodenas/gcs-resource"
     tag: latest
     <<: *brcm_jfrog_svc_account_docker_credentials
 - name: artifactory-resource
-  tags: [broadcom-internal]
   type: registry-image
   source:
     repository: "tas-ecosystem-docker-virtual.usw1.packages.broadcom.com/artifactory-path-version-resource"
@@ -491,7 +484,6 @@ resource_types:
     tag: 0.0.6
 - name: git
   type: registry-image
-  tags: [broadcom-internal]
   check_every: 24h
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/concourse/git-resource"
@@ -508,11 +500,10 @@ resource_types:
 resources:
 #used in test_gpdb_clients_windows and the job only created when os_type == default_os_type
 # also used in icw and cli section jobs
-{% if (os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod")) or "cli_ccp" in test_sections or "icw" in test_sections %}
+{% if (os_type == default_os_type and is_prod) or "cli_ccp" in test_sections or "icw" in test_sections %}
 - name: ccp_src
   type: git
   icon: git
-  tags: [broadcom-internal]
   source:
     branch: main
     private_key: ((releng/gp-concourse-cluster-provisioner_rsa_read_deploy_key))
@@ -524,7 +515,6 @@ resources:
 - name: ccp-image
   type: registry-image
   icon: docker
-  tags: [broadcom-internal]
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/ccp"
     tag: 'latest'
@@ -533,7 +523,6 @@ resources:
 - name: alpine-docker
   type: registry-image
   icon: docker
-  tags: [broadcom-internal]
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/alpine"
     tag: latest
@@ -555,7 +544,6 @@ resources:
 - name: icw_planner_[[ os_type ]]_dump
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -566,7 +554,6 @@ resources:
 - name: gpdb_src
   type: git
   icon: git
-  tags: [broadcom-internal]
   source:
     branch: ((gpdb-git-branch))
     private_key: ((server/gp-gpdb_rsa_read_deploy_key))
@@ -583,7 +570,6 @@ resources:
 - name: gpdb_package_ubuntu20.04
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
@@ -593,7 +579,6 @@ resources:
 - name: gpdb_package_rocky9
   type: artifactory-resource
   icon: linux
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
@@ -603,7 +588,6 @@ resources:
 - name: previous_gpdb
   type: artifactory-resource
   icon: linux
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
@@ -615,7 +599,6 @@ resources:
 - name: gpdb6-[[ compile_platform ]]-build
   type: registry-image
   icon: docker
-  tags: [broadcom-internal]
   source:
     tag: latest
     <<: *brcm_jfrog_svc_account_docker_credentials
@@ -631,7 +614,6 @@ resources:
 - name: gpdb6-[[ os_type ]]-build
   type: registry-image
   icon: docker
-  tags: [broadcom-internal]
   source:
     tag: latest
     <<: *brcm_jfrog_svc_account_docker_credentials
@@ -647,7 +629,6 @@ resources:
 - name: gpdb6-[[ os_type ]]-test
   type: registry-image
   icon: docker
-  tags: [broadcom-internal]
   source:
     tag: latest
     <<: *brcm_jfrog_svc_account_docker_credentials
@@ -658,11 +639,10 @@ resources:
     {% else %}
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-[[ os_type ]]-test"
     {% endif %}
-{% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if os_type == default_os_type and is_prod %}
 - name: gpdb6-sles12-build
   type: registry-image
   icon: docker
-  tags: [broadcom-internal]
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-private-images/gpdb6-sles12-build"
     tag: latest
@@ -671,7 +651,6 @@ resources:
 - name: gpdb6-centos7-test-for-windows
   type: registry-image
   icon: docker
-  tags: [broadcom-internal]
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-centos7-test-golang"
     tag: latest
@@ -681,7 +660,6 @@ resources:
 - name: bin_gpdb
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -691,7 +669,6 @@ resources:
 - name: bin_gpdb_clients
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -704,7 +681,6 @@ resources:
 - name: bin_gpdb_icw_green
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -715,7 +691,6 @@ resources:
 - name: bin_gpdb_clients_[[ os_type ]]_rc
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
@@ -732,11 +707,10 @@ resources:
     {% endif %}
 {% endif %}
 
-{% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if os_type == default_os_type and is_prod %}
 - name: bin_gpdb_clients_sles12_rc
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
@@ -750,7 +724,6 @@ resources:
 - name: server_src_rc
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
@@ -769,7 +742,6 @@ resources:
 - name: bin_gpdb_[[ os_type ]]_rc
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
@@ -788,7 +760,6 @@ resources:
 - name: gpdb_rpm_installer_[[ os_type ]]
   type: artifactory-resource
   icon: linux
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
@@ -803,7 +774,6 @@ resources:
 - name: greenplum-database-release
   type: git
   icon: git
-  tags: [broadcom-internal]
   source:
     branch: main
     private_key: ((releng/gp-greenplum-database-release_rsa_read_deploy_key))
@@ -813,7 +783,6 @@ resources:
 - name: license_file
   type: artifactory-resource
   icon: text
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
@@ -827,7 +796,6 @@ resources:
 - name: binary_swap_gpdb_[[ os_type ]]
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -839,7 +807,6 @@ resources:
 - name: server-build-[[ os_type ]]
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
@@ -852,11 +819,10 @@ resources:
     {% endif %}
 {% endif %}
 
-{% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if os_type == default_os_type and is_prod %}
 - name: bin_gpdb_centos7_rc
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
@@ -867,7 +833,6 @@ resources:
 - name: bin_gpdb_sles12
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -877,7 +842,6 @@ resources:
 - name: bin_gpdb_clients_sles12
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -887,7 +851,6 @@ resources:
 - name: bin_gpdb_clients_windows
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -915,7 +878,6 @@ resources:
 - name: clang-toolchain
   type: registry-image
   icon: docker
-  tags: [broadcom-internal]
   check_every: 24h
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/clang-toolchain"
@@ -923,11 +885,10 @@ resources:
     <<: *brcm_jfrog_svc_account_docker_credentials
 
 {% if not directed_release %}
-{% if os_type == default_os_type and "release" in test_sections and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if os_type == default_os_type and "release" in test_sections and is_prod %}
 - name: bin_gpdb_clients_windows_rc
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-repo))
@@ -940,7 +901,6 @@ resources:
 - name: madlib_src
   type: git
   icon: git
-  tags: [broadcom-internal]
   source:
     branch: ((madlib-git-branch))
     tag_filter: ((madlib-git-tag-filter))
@@ -950,7 +910,6 @@ resources:
 - name: madlib_ci
   type: git
   icon: git
-  tags: [broadcom-internal]
   source:
     tag_filter: ((madlib-ci-tag-filter))
     uri: ((madlib-ci-git-remote))
@@ -960,7 +919,6 @@ resources:
 - name: madlib_master_deb
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -970,7 +928,6 @@ resources:
 - name: madlib_gppkg_[[ os_type ]]
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-intermediate-repo))
@@ -980,7 +937,6 @@ resources:
 - name: cmake_tar
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
@@ -990,7 +946,6 @@ resources:
 - name: pyxb
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
@@ -1000,7 +955,6 @@ resources:
 - name: eigen
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
@@ -1010,7 +964,6 @@ resources:
 - name: boost
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
@@ -1025,7 +978,6 @@ resources:
 - name: postgres_for_fdw
   type: artifactory-resource
   icon: archive
-  tags: [broadcom-internal]
   source:
     <<: *brcm_jfrog_svc_account_artifacts_credentials
     repository: ((jf-artifactory-virtual-repo))
@@ -1033,7 +985,7 @@ resources:
     path_pattern: 'postgresql-(?P<version>10\.4)\.tar\.gz$'
 {% endif %}
 
-{% if ( pipeline_target == "prod" or pipeline_target == "tpe-prod") and ( os_type == default_os_type and without_asserts == "True" ) %}
+{% if is_prod and ( os_type == default_os_type and without_asserts == "True" ) %}
 - name: reduced-frequency-trigger
   type: time
   source:
@@ -1041,7 +993,7 @@ resources:
     start: ((reduced-frequency-trigger-start-[[ os_type ]]))
     stop: ((reduced-frequency-trigger-stop-[[ os_type ]]))
     days: [ Monday, Tuesday, Wednesday, Thursday, Friday ]
-{% elif (pipeline_target == "prod" or pipeline_target == "tpe-prod") and os_type != default_os_type %}
+{% elif is_prod and os_type != default_os_type %}
 - name: reduced-frequency-trigger
   type: time
   source:
@@ -1055,7 +1007,6 @@ resources:
 - name: golang-image
   type: registry-image
   icon: docker
-  tags: [broadcom-internal]
   check_every: 24h
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/golang"
@@ -1092,7 +1043,7 @@ jobs:
 ## ======================================================================
 
 - name: gate_compile_start
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1100,16 +1051,16 @@ jobs:
       <<: *get_default_params
       params:
         skip_download: 'true'
-    {% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") and os_type == default_os_type and without_asserts == "False" %}
+    {% if is_prod and os_type == default_os_type and without_asserts == "False" %}
       trigger: true
     {% endif %}
-    {% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") and ( os_type != default_os_type or without_asserts == "True" ) %}
+    {% if is_prod and ( os_type != default_os_type or without_asserts == "True" ) %}
     - get: reduced-frequency-trigger
       trigger: true
     {% endif %}
 
 - name: check_format
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1125,7 +1076,7 @@ jobs:
       file: gpdb_src/concourse/tasks/check_format.yml
 
 - name: compile_gpdb_[[ compile_platform ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1142,7 +1093,6 @@ jobs:
   - task: download_go_dependencies
     file: gpdb_src/concourse/tasks/download_go_dependencies.yml
     image: golang-image
-    tags: [broadcom-internal]
     params:
       GIT_TOKEN: ((brcm-service-account-github-auth-token))
   - task: compile_gpdb
@@ -1166,7 +1116,7 @@ jobs:
 
 {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
 - name: prepare_binary_swap_gpdb_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1202,7 +1152,7 @@ jobs:
 {% endif %}
 
 - name: test_gpdb_clients_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1225,9 +1175,9 @@ jobs:
       image: gpdb6-[[ os_type ]]-test
       file: gpdb_src/concourse/tasks/test_gpdb_clients.yml
 
-{% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if os_type == default_os_type and is_prod %}
 - name: compile_gpdb_sles12
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1262,7 +1212,7 @@ jobs:
             file_pattern: gpdb_artifacts/bin_gpdb_clients_*.tar.gz
 
 - name: test_gpdb_clients_sles12
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1288,7 +1238,7 @@ jobs:
       file: gpdb_src/concourse/tasks/test_gpdb_clients.yml
 
 - name: compile_gpdb_clients_windows
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   serial: true
@@ -1316,7 +1266,7 @@ jobs:
       file_pattern: "gpdb_artifacts/greenplum_clients_*_x86_64.tar.gz"
 
 - name: test_gpdb_clients_windows
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1367,7 +1317,7 @@ jobs:
 {% endif %}
 {% if os_type == compile_platform  %}
 - name: publish_server_builds
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   old_name: Publish Server Builds
@@ -1411,7 +1361,7 @@ jobs:
 {% endif %}
 
 - name: gate_compile_end
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1429,7 +1379,7 @@ jobs:
         {% if os_type == compile_platform  %}
         - publish_server_builds
         {% endif %}
-        {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+        {% if os_type == default_os_type and is_prod %}
         - test_gpdb_clients_sles12
         - test_gpdb_clients_windows
         {% endif %}
@@ -1461,7 +1411,7 @@ jobs:
         skip_download: 'true'
       passed: [publish_server_builds]
     {% endif %}
-    {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+    {% if os_type == default_os_type and is_prod %}
     - get: bin_gpdb_sles12
       <<: *get_default_params
       params:
@@ -1490,7 +1440,7 @@ jobs:
 ## ======================================================================
 
 - name: gate_icw_start
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1517,7 +1467,7 @@ jobs:
       params:
         skip_download: 'true'
       passed: [ gate_compile_end ]
-    {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+    {% if os_type == default_os_type and is_prod %}
     - get: bin_gpdb_sles12
       <<: *get_default_params
       params:
@@ -1536,7 +1486,7 @@ jobs:
     {% endif %}
 
 - name: icw_planner_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1562,9 +1512,7 @@ jobs:
       - get: gpdb6-[[ os_type ]]-test
         <<: *get_default_params
   - task: ic_gpdb
-    {% if use_ICW_workers %}
-    tags: [icw-worker]
-    {% endif %}
+    tags: [extra-large]
     file: gpdb_src/concourse/tasks/ic_gpdb_binary_swap.yml
     image: gpdb6-[[ os_type ]]-test
     timeout: 24h
@@ -1582,7 +1530,7 @@ jobs:
       file_pattern: sqldump/dump*.sql.xz
 
 - name: icw_gporca_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1602,9 +1550,7 @@ jobs:
       - get: gpdb6-[[ os_type ]]-test
         <<: *get_default_params
   - task: ic_gpdb
-    {% if use_ICW_workers %}
-    tags: [icw-worker]
-    {% endif %}
+    tags: [extra-large]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
     image: gpdb6-[[ os_type ]]-test
     timeout: 24h
@@ -1614,7 +1560,7 @@ jobs:
       CONFIGURE_FLAGS: ((configure_flags))
 
 - name: icw_planner_icproxy_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1634,9 +1580,7 @@ jobs:
       - get: gpdb6-[[ os_type ]]-test
         <<: *get_default_params
   - task: ic_gpdb
-    {% if use_ICW_workers %}
-    tags: [icw-worker]
-    {% endif %}
+    tags: [extra-large]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
     image: gpdb6-[[ os_type ]]-test
     timeout: 24h
@@ -1646,7 +1590,7 @@ jobs:
       CONFIGURE_FLAGS: ((configure_flags))
 
 - name: icw_gporca_icproxy_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1666,9 +1610,7 @@ jobs:
       - get: gpdb6-[[ os_type ]]-test
         <<: *get_default_params
   - task: ic_gpdb
-    {% if use_ICW_workers %}
-    tags: [icw-worker]
-    {% endif %}
+    tags: [extra-large]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
     image: gpdb6-[[ os_type ]]-test
     timeout: 24h
@@ -1678,7 +1620,7 @@ jobs:
       CONFIGURE_FLAGS: ((configure_flags))
 
 - name: icw_planner_ictcp_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1698,9 +1640,7 @@ jobs:
       - get: gpdb6-[[ os_type ]]-test
         <<: *get_default_params
   - task: ic_gpdb
-    {% if use_ICW_workers %}
-    tags: [icw-worker]
-    {% endif %}
+    tags: [extra-large]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
     image: gpdb6-[[ os_type ]]-test
     timeout: 24h
@@ -1709,7 +1649,7 @@ jobs:
       TEST_OS: [[ test_os ]]
 
 - name: icw_mirrorless_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1729,9 +1669,7 @@ jobs:
       - get: gpdb6-[[ os_type ]]-test
         <<: *get_default_params
   - task: ic_gpdb
-    {% if use_ICW_workers %}
-    tags: [icw-worker]
-    {% endif %}
+    tags: [extra-large]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
     image: gpdb6-[[ os_type ]]-test
     timeout: 24h
@@ -1750,7 +1688,7 @@ jobs:
         - gp_dispatch_keepalives_count=4
 
 - name: icw_gporca_memory_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1770,9 +1708,7 @@ jobs:
       - get: gpdb6-[[ os_type ]]-test
         <<: *get_default_params
   - task: ic_gpdb
-    {% if use_ICW_workers %}
-    tags: [icw-worker]
-    {% endif %}
+    tags: [extra-large]
     file: gpdb_src/concourse/tasks/ic_gpdb.yml
     image: gpdb6-[[ os_type ]]-test
     timeout: 24h
@@ -1784,7 +1720,7 @@ jobs:
         - optimizer_use_gpdb_allocators=off
 
 - name: unit_tests_gporca_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1806,7 +1742,7 @@ jobs:
         params:
           skip_download: 'true'
         passed: [ gate_icw_start ]
-      {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+      {% if os_type == default_os_type and is_prod %}
       - get: bin_gpdb_sles12
         <<: *get_default_params
         params:
@@ -1829,14 +1765,13 @@ jobs:
     image: gpdb6-[[ os_type ]]-build
 
 - name: hot_standby_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
     - in_parallel:
         steps:
           - get: gpdb_src
-            tags: [broadcom-internal]
             passed: [gate_icw_start]
           - get: bin_gpdb
             passed: [gate_icw_start]
@@ -1851,7 +1786,7 @@ jobs:
         TEST_OS: [[ test_os ]]
 
 - name: gpdb_pitr_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1877,7 +1812,7 @@ jobs:
 
 {% if os_type != "ubuntu20.04" and os_type != "oel7-uek" and os_type != "oel8-uek"  %}
 - name: fips_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1959,7 +1894,7 @@ jobs:
 {% endif %}
 
 - name: interconnect_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -1984,7 +1919,7 @@ jobs:
         TEST_OS: [[ test_os ]]
 
 - name: icw_gpexpand_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -2041,7 +1976,7 @@ jobs:
     <<: *set_failed
 
 - name: pg_upgrade_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   ensure:
@@ -2107,7 +2042,7 @@ jobs:
         NUMBER_OF_NODES: 2
 
 - name: gate_icw_end
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -2159,7 +2094,7 @@ jobs:
         params:
           skip_download: 'true'
         passed: [ unit_tests_gporca_[[ os_type ]] ]
-      {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+      {% if os_type == default_os_type and is_prod %}
       - get: bin_gpdb_sles12
         <<: *get_default_params
         params:
@@ -2195,7 +2130,7 @@ jobs:
 ## ======================================================================
 
 - name: gate_cli_ccp_start
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -2225,7 +2160,7 @@ jobs:
 
 {% for test in CLI_BEHAVE_TESTS %}
 - name: [[ test.name ]]_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -2326,7 +2261,7 @@ jobs:
 {% endfor %}
 
 - name: gpmovemirrors_gpaddmirrors_gpssh-exkeys_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -2410,7 +2345,7 @@ jobs:
               {% endfor %}
 
 - name: gpexpand_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -2463,7 +2398,7 @@ jobs:
     <<: *set_failed
 
 - name: gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -2549,7 +2484,7 @@ jobs:
 {% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
 {% for test in GO_TOOLS_TESTS %}
 - name: [[ test.name ]]_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -2572,7 +2507,6 @@ jobs:
   - task: download_go_dependencies
     file: gpdb_src/concourse/tasks/download_go_dependencies.yml
     image: golang-image
-    tags: [broadcom-internal]
     params:
       GIT_TOKEN: ((brcm-service-account-github-auth-token))
   - put: terraform
@@ -2614,7 +2548,7 @@ jobs:
 {% endif %}
 
 - name: cli_cross_subnet_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -2782,7 +2716,7 @@ jobs:
 
 {% if os_type == "centos6" or os_type == "centos7" %}
 - name: gpperfmon_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -2808,7 +2742,7 @@ jobs:
         BEHAVE_TAGS: gpperfmon
 {% endif %}
 - name: resource_group_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -2865,7 +2799,7 @@ jobs:
     <<: *set_failed
 
 - name: gate_cli_ccp_end
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -2914,7 +2848,7 @@ jobs:
 ###CLI###
 {% if "cli" in test_sections %}
 - name: gate_cli_start
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -2936,7 +2870,7 @@ jobs:
         - gate_compile_end
 
 - name: gpreload_analyzedb_gpcheckcat_gpinitsystem_replication_slots_gpssh_gplogfilter_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -2972,7 +2906,7 @@ jobs:
       {% endfor %}
 
 - name: gpexpand_demo_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -2999,7 +2933,7 @@ jobs:
 
 {% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
 - name: lint_gotools_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -3012,7 +2946,6 @@ jobs:
     - task: download_go_dependencies
       file: gpdb_src/concourse/tasks/download_go_dependencies.yml
       image: golang-image
-      tags: [broadcom-internal]
       params:
         GIT_TOKEN: ((brcm-service-account-github-auth-token))
     - task: lint_gotools_[[ os_type ]]
@@ -3020,7 +2953,6 @@ jobs:
         platform: linux
         image_resource:
           type: registry-image
-          tags: [broadcom-internal]
           source:
             repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/golangci/golangci-lint"
             tag: v1.60.3
@@ -3039,7 +2971,7 @@ jobs:
 
 {% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
 - name: unit_tests_gotools_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -3056,7 +2988,6 @@ jobs:
     - task: download_go_dependencies
       file: gpdb_src/concourse/tasks/download_go_dependencies.yml
       image: golang-image
-      tags: [broadcom-internal]
       params:
         GIT_TOKEN: ((brcm-service-account-github-auth-token))
     - task: unit_tests_gotools_[[ os_type ]]
@@ -3079,7 +3010,7 @@ jobs:
 {% endif %}
 
 - name: check_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -3102,7 +3033,7 @@ jobs:
       TEST_OS: [[ test_os ]]
 
 - name: gate_cli_end
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -3137,7 +3068,7 @@ jobs:
 ## /_/   \_\/_/   \_\
 ## ======================================================================
 - name: gate_advanced_analytics_start
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -3159,7 +3090,7 @@ jobs:
 
 {% if os_type == "ubuntu20.04" %}
 - name: madlib_build_gppkg_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -3204,7 +3135,7 @@ jobs:
         file_pattern: madlib_master_deb/madlib-*ubuntu18*.deb
 {% else %}
 - name: madlib_build_gppkg_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -3260,7 +3191,7 @@ jobs:
         file_pattern: madlib_master_artifacts_[[ os_type ]]/madlib-*.gppkg
 {% endif %}
 - name: madlib_test_planner_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   old_name: MADlib_Test_planner_[[ os_type ]]
@@ -3316,7 +3247,7 @@ jobs:
     {% endif %}
 
 - name: madlib_test_orca_[[ os_type ]]
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   old_name: MADlib_Test_orca_[[ os_type ]]
@@ -3372,7 +3303,7 @@ jobs:
     {% endif %}
 
 - name: gate_advanced_analytics_end
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -3407,7 +3338,7 @@ jobs:
 {% if os_type == compile_platform %}
 {% if "release" in test_sections or directed_release %}
 - name: gate_release_candidate_start
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
@@ -3438,7 +3369,7 @@ jobs:
           skip_download: 'true'
         passed:
         - gate_icw_end
-      {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+      {% if os_type == default_os_type and is_prod %}
       - get: bin_gpdb_sles12
         <<: *get_default_params
         params:
@@ -3457,7 +3388,7 @@ jobs:
       {% endif %}
 
 - name: release_candidate
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   old_name: Release_Candidate
@@ -3477,7 +3408,7 @@ jobs:
       - get: bin_gpdb_clients
         <<: *get_default_params
         passed: [gate_release_candidate_start]
-      {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+      {% if os_type == default_os_type and is_prod %}
       - get: bin_gpdb_clients_windows
         <<: *get_default_params
         passed: [gate_release_candidate_start]
@@ -3501,7 +3432,7 @@ jobs:
             - name: gpdb_src
             - name: bin_gpdb
             - name: bin_gpdb_clients
-            {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+            {% if os_type == default_os_type and is_prod %}
             - name: bin_gpdb_clients_windows
             - name: bin_gpdb_sles12
             - name: bin_gpdb_clients_sles12
@@ -3518,7 +3449,7 @@ jobs:
                 gpdb_semver=$(gpdb_src/getversion | cut -d' ' -f1)
                 cp -v bin_gpdb/bin_gpdb_server*.tar.gz release_candidates/server-rc-${gpdb_semver}-[[ dist ]]_x86_64${RC_BUILD_TYPE_GCS}.tar.gz
                 cp -v bin_gpdb_clients/bin_gpdb_clients*.tar.gz release_candidates/clients-rc-${gpdb_semver}-[[ dist ]]_x86_64${RC_BUILD_TYPE_GCS}.tar.gz
-                {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+                {% if os_type == default_os_type and is_prod %}
                 cp -v bin_gpdb_clients_sles12/bin_gpdb_clients*.tar.gz release_candidates/clients-rc-${gpdb_semver}-sles12_x86_64${RC_BUILD_TYPE_GCS}.tar.gz
                 pushd bin_gpdb_clients_windows
                 tar xzvf *.tar.gz
@@ -3552,7 +3483,7 @@ jobs:
         <<: *put_default_params
         params:
           file_pattern: "release_candidates/clients-rc-*[[ dist ]]*.tar.gz"
-      {% if os_type == default_os_type and (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+      {% if os_type == default_os_type and is_prod %}
       - put: bin_gpdb_clients_windows_rc
         <<: *put_default_params
         params:
@@ -3574,7 +3505,7 @@ jobs:
 {% if not directed_release %}
 {% if os_type != "ubuntu20.04"%}
 - name: build_release_candidate_rpms
-{% if (pipeline_target == "prod" or pipeline_target == "tpe-prod") %}
+{% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   old_name: Build_Release_Candidate_RPMs
