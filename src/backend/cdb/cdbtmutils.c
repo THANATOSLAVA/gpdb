@@ -154,6 +154,8 @@ DtxContextToString(DtxContext context)
 			return "Segment Prepared";
 		case DTX_CONTEXT_QE_FINISH_PREPARED:
 			return "Segment Finish Prepared";
+		case DTX_CONTEXT_CREATE_RP_SNAPSHOT:
+			return "Create Restore Point Snapshot";
 		default:
 			return "Unknown";
 	}
