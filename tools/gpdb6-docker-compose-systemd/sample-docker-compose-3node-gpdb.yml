@@ -1,82 +1,66 @@
+# generated sample using scripts/generate-docker-compose.py -n 3
 version: '3.8'
-
 services:
   cdw:
     container_name: cdw
     image: gpdb6-multinode-cluster/gpdb-systemd-image
-    privileged: true
+    privileged: 'true'
     cgroup: host
     restart: always
     hostname: cdw
-    tty: true
+    tty: 'true'
     networks:
-      - the-network
-    volumes:
-      - /sys/fs/cgroup:/sys/fs/cgroup:rw
-      - gpdb-src-volume:/gpdb_src
-      - gpdb-scripts-volume:/gpdb-scripts
-      - gpdb-rpm-volume:/gpdb-rpm
-      - bin_gpdb-volume:/bin_gpdb
-
+    - the-network
+    volumes: &id001
+    - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    - /run/dbus:/run/dbus:rw
+    - gpdb-src-volume:/gpdb_src
+    - gpdb-scripts-volume:/gpdb-scripts
+    - gpdb-rpm-volume:/gpdb-rpm
+    - bin_gpdb-volume:/bin_gpdb
   sdw1:
     container_name: sdw1
-    hostname: sdw1
     image: gpdb6-multinode-cluster/gpdb-systemd-image
-    privileged: true
+    privileged: 'true'
     cgroup: host
     restart: always
-    tty: true
+    hostname: sdw1
+    tty: 'true'
     networks:
-      - the-network
-    volumes:
-      - /sys/fs/cgroup:/sys/fs/cgroup:rw
-      - gpdb-src-volume:/gpdb_src
-      - gpdb-scripts-volume:/gpdb-scripts
-      - gpdb-rpm-volume:/gpdb-rpm
-      - bin_gpdb-volume:/bin_gpdb
-
+    - the-network
+    volumes: *id001
   sdw2:
     container_name: sdw2
-    hostname: sdw2
     image: gpdb6-multinode-cluster/gpdb-systemd-image
-    privileged: true
+    privileged: 'true'
     cgroup: host
     restart: always
-    tty: true
+    hostname: sdw2
+    tty: 'true'
     networks:
-      - the-network
-    volumes:
-      - /sys/fs/cgroup:/sys/fs/cgroup:rw
-      - gpdb-src-volume:/gpdb_src
-      - gpdb-scripts-volume:/gpdb-scripts
-      - gpdb-rpm-volume:/gpdb-rpm
-      - bin_gpdb-volume:/bin_gpdb
-
-
+    - the-network
+    volumes: *id001
 networks:
   the-network:
-
 volumes:
   gpdb-src-volume:
     driver_opts:
       o: bind
       type: none
       device: ${GPDB6_SRC}
-
   gpdb-scripts-volume:
     driver_opts:
       o: bind
       type: none
       device: ${GPDB6_SRC:?err}/tools/gpdb6-docker-compose-systemd/scripts
-  
   gpdb-rpm-volume:
     driver_opts:
       o: bind
       type: none
       device: ${GPDB_RPM:-/tmp}
-
   bin_gpdb-volume:
     driver_opts:
       o: bind
       type: none
-      device: ${BIN_GPDB:-bin_gpdb}
+      device: ${BIN_GPDB:-/tmp}
+
