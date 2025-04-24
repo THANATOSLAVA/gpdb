@@ -80,7 +80,7 @@ run:
         while read LINE; do
             host=$(echo $LINE | awk '{ print $3 }')
             ssh -n $SUDO_CDW_USERNAME@$host "
-              sudo usermod -a -G google-sudoers gpadmin
+              echo 'gpadmin ALL=(ALL:ALL) NOPASSWD: ALL' | sudo tee -a '/etc/sudoers'
             "
         done <cluster_env_files/etc_hostfile
     fi

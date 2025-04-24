@@ -95,15 +95,18 @@ anchors:
   action: create
   delete_on_failure: true
   generate_random_name: true
-  terraform_source: ccp_src/google/
+  terraform_source: ccp_src/vsphere/
 
 - &ccp_default_vars
   instance_type: n1-standard-1
+  vsphere_vcenter: ((vsphere-vcenter-ip))
+  vsphere_user: ((vsphere-user))
+  vsphere_password: ((vsphere-password))
   <<: *default_platform
 
 - &destroy_common
   action: destroy
-  terraform_source: ccp_src/google/
+  terraform_source: ccp_src/vsphere/
 
 - &ccp_destroy
   put: terraform
@@ -113,6 +116,8 @@ anchors:
   params:
     <<: *destroy_common
     env_name_file: terraform/name
+    vars:
+      <<: *ccp_default_vars
   get_params:
     action: destroy
 
@@ -125,6 +130,8 @@ anchors:
       params:
         <<: *destroy_common
         env_name_file: terraform_1/name
+        vars:
+          <<: *ccp_default_vars
       get_params:
         action: destroy
     - put: terraform_2
@@ -134,17 +141,22 @@ anchors:
       params:
         <<: *destroy_common
         env_name_file: terraform_2/name
+        vars:
+          vm_network_name: gp-virtual-external
+          <<: *ccp_default_vars
       get_params:
         action: destroy
 
 - &ccp_gen_cluster_default_params
-  GOOGLE_CREDENTIALS: ((google-service-account-key/[[ variables_type ]]))
-  GOOGLE_PROJECT_ID: ((google-project-id))
-  GOOGLE_ZONE: ((google-zone))
-  GOOGLE_SERVICE_ACCOUNT: ((google-service-account/[[ variables_type ]]))
-  BUCKET_PATH: clusters-google/
+  ACCESS_KEY_ID: ((aws-bucket-access-key-id))
+  SECRET_ACCESS_KEY: ((aws-bucket-secret-access-key))
+  ASSUME_ROLE_ARN: ((aws-bucket-assume-role-arn))
   BUCKET_NAME: ((tf-bucket-name))
-  CLOUD_PROVIDER: google
+  CLOUD_PROVIDER: vsphere
+  VSPHERE_PREAUTH_KEY: ((vsphere-preauth-key))
+  VSPHERE_IP: ((vsphere-vcenter-ip))
+  VSPHERE_USERNAME: ((vsphere-user))
+  VSPHERE_PASSWORD: ((vsphere-password))
   <<: *default_platform
 
 - &brcm_jfrog_svc_account_docker_credentials
@@ -174,14 +186,9 @@ anchors:
           - name: ccp_src
           - name: terraform
         run:
-          path: 'ccp_src/google/ccp_failed_test.sh'
+          path: 'ccp_src/vsphere/ccp_failed_test.sh'
         params:
-          GOOGLE_CREDENTIALS: ((google-service-account-key/[[ variables_type ]]))
-          GOOGLE_PROJECT_ID: ((google-project-id))
-          GOOGLE_ZONE: ((google-zone))
-          GOOGLE_SERVICE_ACCOUNT: ((google-service-account/[[ variables_type ]]))
-          BUCKET_PATH: clusters-google/
-          BUCKET_NAME: ((tf-bucket-name))
+          <<: *ccp_gen_cluster_default_params
 
 - &set_failed_two_clusters_common
   platform: linux
@@ -193,29 +200,25 @@ anchors:
       tag: "latest"
       <<: *brcm_jfrog_svc_account_docker_credentials
   run:
-    path: 'ccp_src/google/ccp_failed_test.sh'
+    path: 'ccp_src/vsphere/ccp_failed_test.sh'
   params:
-    GOOGLE_CREDENTIALS: ((google-service-account-key/[[ variables_type ]]))
-    GOOGLE_PROJECT_ID: ((google-project-id))
-    GOOGLE_ZONE: ((google-zone))
-    GOOGLE_SERVICE_ACCOUNT: ((google-service-account/[[ variables_type ]]))
-    BUCKET_PATH: clusters-google/
-    BUCKET_NAME: ((tf-bucket-name))
+    <<: *ccp_gen_cluster_default_params
 
 - &terraform_cluster
   type: terraform
   source:
-    env:
-      GOOGLE_CREDENTIALS: ((google-service-account-key/[[ variables_type ]]))
-    vars:
-      project_id: ((google-project-id))
-    backend_type: gcs
+    backend_type: s3
     backend_config:
       # This is not parameterized, on purpose. All tfstates will go to this spot,
       # and different teams will place their clusters' tfstate files under different paths
       bucket: gpdb-pipeline-dynamic-terraform
-      prefix: clusters-google/
-      credentials: ((google-service-account-key/[[ variables_type ]]))
+      key: terraform.tfstate
+      region: us-east-2
+      access_key: ((aws-bucket-access-key-id))
+      secret_key: ((aws-bucket-secret-access-key))
+      assume_role:
+        role_arn: ((aws-bucket-assume-role-arn))
+        duration: 3h
 
 - &set_failed_two_clusters
   in_parallel:
@@ -1899,10 +1902,11 @@ jobs:
       action: create
       delete_on_failure: true
       generate_random_name: true
-      terraform_source: ccp_src/google/
+      terraform_source: ccp_src/vsphere/
       vars:
-        PLATFORM: [[ os_type ]]-fips
+        <<: *ccp_default_vars
         instance_type: n1-standard-2
+        PLATFORM: [[ os_type ]]-fips
   - task: gen_cluster
     image: ccp-image
     timeout: 24h
@@ -2663,7 +2667,6 @@ jobs:
             vars:
               <<: *ccp_default_vars
               instance_type: n1-standard-2
-              subnet: dynamic
               cluster_suffix: '-1'
               custom_ssh_key: "/tmp/build/put/ssh-extra-key/key"
         - task: gen_cluster_1
@@ -2687,7 +2690,7 @@ jobs:
             vars:
               <<: *ccp_default_vars
               instance_type: n1-standard-2
-              subnet: toolshed
+              vm_network_name: gp-virtual-external
               cluster_suffix: '-2'
               custom_ssh_key: "/tmp/build/put/ssh-extra-key/key"
         - task: gen_cluster_2

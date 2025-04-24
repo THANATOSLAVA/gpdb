@@ -5037,7 +5037,14 @@ def impl(context, dir):
 @when('the segment directories are cleaned up on all hosts')
 @then('the segment directories are cleaned up on all hosts')
 def impl(context):
-    hosts = {"cdw", "sdw1", "sdw2", "sdw3"}
+    hosts = ["cdw", "sdw1", "sdw2", "sdw3"]
+    try:
+        file = open(os.getenv('HOME') + "/segment_host_list", "r")
+        hosts = []
+        for i in file:
+            hosts.append(i.decode("utf-8").strip("\n"))
+    except Exception:
+        pass
     for host in hosts:
         cmd_str = 'rm -rf /data/gpdata/coordinator/* /data/gpdata/primary/* /data/gpdata/mirror/*'
         cmd = Command(name='Running remote command: %s' % cmd_str, cmdStr=cmd_str, remoteHost=host, ctxt=REMOTE)
