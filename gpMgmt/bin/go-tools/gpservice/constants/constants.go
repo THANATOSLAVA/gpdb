@@ -46,7 +46,7 @@ const (
 	GPDBMajorVersion      = 6
 	GPDBBaseHomeEnv       = "GREENPLUM_BASE_HOME"
 	GPDBUtilsDirName      = "utilities"
-	GPDBDefaultLogDirPath = "gpAdminlogs"
+	GPDBDefaultLogDirPath = "gpAdminLogs"
 	GPDBConfigDirName     = "config"
 )
 
