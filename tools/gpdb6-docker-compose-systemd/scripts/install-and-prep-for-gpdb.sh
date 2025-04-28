@@ -2,13 +2,11 @@
 set -ex
 
 INSTALL_TYPE="${1:-source}"
+GPDB_VERSION="${2:-6}"
 if [ ${INSTALL_TYPE} != "rpm" ] && [ ${INSTALL_TYPE} != "source" ]; then
 	echo "Invalid argument '${INSTALL_TYPE}' for INSTALL_TYPE: options are 'source' or 'rpm'"
 	exit 1
 fi
-
-mkdir -p /var/log/greenplum-6/
-chown -R gpadmin:gpadmin /var/log/greenplum-6/
 
 # required for gpexpand
 chmod 777 /usr/local

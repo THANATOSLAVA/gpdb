@@ -6,7 +6,6 @@ inputs:
 
 params:
   GPDB_VERSION: ""
-  ARTIFACTORY_REPO_PATH: ""
   username: ""
   password: ""
   RUN_SCRIPT: "gpdb_src/tools/gpdb6-docker-compose-systemd/scripts/coordinate-everything.sh;"

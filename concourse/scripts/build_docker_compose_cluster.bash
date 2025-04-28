@@ -14,7 +14,7 @@ chmod +x $DOCKER_CONFIG/cli-plugins/docker-compose
 
 echo "${password}" | docker login --username="${username}" --password-stdin https://tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images
 pushd gpdb_src/tools/gpdb6-docker-compose-systemd/build
-	docker build -f "$PATH_TO_DOCKERFILE" -t gpdb6-multinode-cluster/gpdb-systemd-image .
+docker build -f "$PATH_TO_DOCKERFILE" -t gpdb6-multinode-cluster/gpdb-systemd-image .
 popd
 
 # # Move rpms into an input directory
@@ -38,8 +38,8 @@ export CHOWN_GPDB_SRC=${CHOWN_GPDB_SRC:-true}
 # 2. rpm: uses RPM
 export INSTALL_TYPE=${INSTALL_TYPE:-source}
 if [ "${INSTALL_TYPE}" = "source" ]; then
-  export BIN_GPDB=$(pwd)/bin_gpdb
-  echo "BIN_GPDB=$(pwd)/bin_gpdb" >> ~/gpdb-docker-compose-env-file
+	export BIN_GPDB=$(pwd)/bin_gpdb
+	echo "BIN_GPDB=$(pwd)/bin_gpdb" >>~/gpdb-docker-compose-env-file
 fi
 
 SEGMENT_HOSTS=${NUMBER_OF_NODES}
@@ -78,14 +78,14 @@ cp $allhosts_file /tmp/allhosts
 #     So, gpbackup_src will be mount as /gpbackup_src in docker.
 new_volumes=""
 if [ -n "${ADDITIONAL_VOLUMES}" ]; then
-  for i in ${ADDITIONAL_VOLUMES}; do
-    new_volumes="${new_volumes} -v $i:/$i"
-  done
+	for i in ${ADDITIONAL_VOLUMES}; do
+		new_volumes="${new_volumes} -v $i:/$i"
+	done
 fi
 
 # default docker doesn't have pyyaml, so using this as a workaround for now
 IMAGE_ID=$(docker image ls gpdb6-multinode-cluster/gpdb-systemd-image --format "{{.ID}}")
-docker run -v ${GPDB6_SRC}:/gpdb_src ${IMAGE_ID} bash -c "yum install python3 -y &> /dev/null; python3 -m venv tmp-env; source tmp-env/bin/activate; pip3 install pyyaml &> /dev/null; python3 /gpdb_src/tools/gpdb6-docker-compose-systemd/scripts/generate-docker-compose.py -n ${NUMBER_OF_NODES} ${new_volumes}" > /tmp/docker-compose-gpdb.yml
+docker run -v ${GPDB6_SRC}:/gpdb_src ${IMAGE_ID} bash -c "yum install python3 -y &> /dev/null; python3 -m venv tmp-env; source tmp-env/bin/activate; pip3 install pyyaml &> /dev/null; python3 /gpdb_src/tools/gpdb6-docker-compose-systemd/scripts/generate-docker-compose.py -n ${NUMBER_OF_NODES} ${new_volumes}" >/tmp/docker-compose-gpdb.yml
 
 # Based on number of nodes run the docker compose
 docker compose --env-file ~/gpdb-docker-compose-env-file --file /tmp/docker-compose-gpdb.yml up -d
@@ -97,25 +97,25 @@ SUDO_ACCESS_ON_HOSTS=${SUDO_ACCESS_ON_HOSTS:-0}
 
 # Install and prepare for GPDB
 while read host; do
-  docker exec -e CHOWN_GPDB_SRC ${host} /gpdb-scripts/install-and-prep-for-gpdb.sh "$INSTALL_TYPE"
-done  </tmp/allhosts
+	docker exec -e CHOWN_GPDB_SRC ${host} /gpdb-scripts/install-and-prep-for-gpdb.sh "$INSTALL_TYPE" "${GPDB_VERSION}"
+done </tmp/allhosts
 
 pushd gpdb_src/tools/gpdb6-docker-compose-systemd/scripts
-	if (($SUDO_ACCESS_ON_HOSTS)); then
-		bash provide_sudo_access.sh
-	fi
+if (($SUDO_ACCESS_ON_HOSTS)); then
+	bash provide_sudo_access.sh
+fi
 
-	# create /etc/hosts file with all container ip addresses
-	bash create_etc_hosts_file.sh
-	SEGMENT_HOSTS=$((SEGMENT_HOSTS - 1))
+# create /etc/hosts file with all container ip addresses
+bash create_etc_hosts_file.sh
+SEGMENT_HOSTS=$((SEGMENT_HOSTS - 1))
 
-	GPDB_INITIALIZE=${GPDB_INITIALIZE:-true}
-	if [ "${GPDB_INITIALIZE}" = true ]; then
-		bash create-gpdb-cluster.sh "${SEGMENT_HOSTS}"
-	fi
+GPDB_INITIALIZE=${GPDB_INITIALIZE:-true}
+if [ "${GPDB_INITIALIZE}" = true ]; then
+	bash create-gpdb-cluster.sh "${SEGMENT_HOSTS}"
+fi
 
-	# Enable the main docker to ssh to the docker in docker
-	bash enable-ssh-to-docker-from-concourse-container.sh "${allhosts_file}"
+# Enable the main docker to ssh to the docker in docker
+bash enable-ssh-to-docker-from-concourse-container.sh "${allhosts_file}"
 popd
 
 # (OPTIONAL)
@@ -131,5 +131,5 @@ popd
 # your general setup and run your commands after this script has been
 # executed.
 if [ -n "${RUN_SCRIPT}" ]; then
-  eval "${RUN_SCRIPT}"
+	eval "${RUN_SCRIPT}"
 fi

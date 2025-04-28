@@ -321,7 +321,7 @@ def main():
         dest='test_sections',
         choices=[
             'icw',
-            'cli_ccp',
+            'cli_dind',
             'cli',
             'aa',
             'release'
@@ -411,7 +411,7 @@ def main():
     if args.is_prod:
         args.test_sections = [
             'icw',
-            'cli_ccp',
+            'cli_dind',
             'cli',
             'aa',
             'release'
@@ -420,7 +420,7 @@ def main():
     if args.directed_release:
         args.test_sections = [
             'icw',
-            'cli_ccp',
+            'cli_dind',
             'cli',
             'aa',
             'release'

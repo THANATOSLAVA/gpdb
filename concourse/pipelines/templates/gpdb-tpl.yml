@@ -1,48 +1,55 @@
 {% set CLI_BEHAVE_TESTS = [
-                      { 'name': 'gpinitstandby',
-                        'use_concourse_cluster': true },
                       { 'name': 'gprecoverseg',
                         'use_concourse_cluster': true,
-                        'additional_ccp_vars': 'number_of_nodes: 3',
-                        'sudo_access_on_hosts': true },
+                        'sudo_access_on_hosts': true,
+                        'number_of_nodes': '3' },
                       { 'name': 'gprecoverseg_newhost',
                         'use_concourse_cluster': true,
-                        'additional_ccp_vars': 'number_of_nodes: 7',
+                        'number_of_nodes': '7',
                         'reserve_spare_hosts': true,
                         'sudo_access_on_hosts': true,
                         'set_max_connections': true },
-                    ] %}
-
-{% set CLI_TESTS_GROUP1 = [
                       { 'name': 'gpssh-exkeys',
                         'use_concourse_cluster': true,
-                        'additional_ccp_vars': 'number_of_nodes: 4' },
+                        'number_of_nodes': '4'},
                       { 'name': 'gpmovemirrors',
                         'use_concourse_cluster': true,
-                        'additional_ccp_vars': 'number_of_nodes: 4',
-                        'sudo_access_on_hosts': true },
+                        'sudo_access_on_hosts': true,
+                        'number_of_nodes': '4' },
                       { 'name': 'gpaddmirrors',
                         'use_concourse_cluster': true,
-                        'additional_ccp_vars': 'number_of_nodes: 4' },
-                    ] %}
-
-{% set CLI_TESTS_GROUP2 = [
+                        'number_of_nodes': '4' },
                       { 'name': 'gpstate',
-                        'use_concourse_cluster': true },
+                        'use_concourse_cluster': true,
+                        'sudo_access_on_hosts': true,
+                        'number_of_nodes': '3' },
                       { 'name': 'gpstart',
-                        'use_concourse_cluster': true },
+                        'use_concourse_cluster': true ,
+                        'sudo_access_on_hosts': true,
+                        'number_of_nodes': '3' },
                       { 'name': 'gpstop',
-                        'use_concourse_cluster': true },
+                        'use_concourse_cluster': true ,
+                        'sudo_access_on_hosts': true,
+                        'number_of_nodes':'3' },
                       { 'name': 'gpconfig',
                         'use_concourse_cluster': true,
-                        'env': 'LC_CTYPE: en_US.utf8' },
+                        'env': 'LC_CTYPE: en_US.utf8',
+                        'sudo_access_on_hosts': true,
+                        'number_of_nodes': '3' },
                       { 'name': 'gpcheckperf',
-                        'use_concourse_cluster': true,
-                        'sudo_access_on_hosts': true },
+                        'use_concourse_cluster': true ,
+                        'sudo_access_on_hosts': true,
+                        'number_of_nodes': '3'},
+                      { 'name': 'gpinitstandby',
+                        'use_concourse_cluster': true ,
+                        'sudo_access_on_hosts': true,
+                        'number_of_nodes': '3' },
                       { 'name': 'gpactivatestandby',
                         'use_concourse_cluster': true,
-                        'set_max_connections': true },
-                    ] %}
+                        'set_max_connections': true ,
+                        'sudo_access_on_hosts': true,
+                        'number_of_nodes': '3' },
+                      ] %}
 
 {% set CLI_TESTS_GROUP3 = [
                       {'name': 'replication_slots',
@@ -64,7 +71,7 @@
                     ] %}
 {% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and  os_type != "oel7-uek" %}
   {% set GO_TOOLS_TESTS = [
-      {'name': 'gpservice_cli', 'package': 'gpservice'},
+      {'name': 'gpservice_cli', 'package': 'gpservice', 'utility':'gpservice'},
     ] %}
 {% endif %}
 ## ======================================================================
@@ -83,6 +90,9 @@ anchors:
 
 - &get_default_params
   attempts: 5
+
+- &get_DinD_default_params
+  OS_TYPE: [[ os_type ]]
 
 - &put_default_params
   inputs: detect
@@ -286,9 +296,9 @@ groups:
   - gate_icw_end
 {% endif %}
 
-{% if "cli_ccp" in test_sections %}
+{% if "cli_dind" in test_sections %}
   ## --------------------------------------------------------------------
-  - gate_cli_ccp_start
+  - gate_cli_dind_start
   {% if os_type == "centos6" or os_type == "centos7" %}
   - gpperfmon_[[ os_type ]]
   {% endif %}
@@ -301,11 +311,9 @@ groups:
   - [[ test.name ]]_[[ os_type ]]
 {% endfor %}
   {% endif %}
-  - gpmovemirrors_gpaddmirrors_gpssh-exkeys_[[ os_type ]]
   - gpexpand_[[ os_type ]]
-  - gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
   - resource_group_[[ os_type ]]
-  - gate_cli_ccp_end
+  - gate_cli_dind_end
 {% endif %}
 {% if "cli" in test_sections %}
   - gate_cli_start
@@ -336,7 +344,7 @@ groups:
   jobs:
 {% if "release" in test_sections or directed_release %}
   - gate_icw_end
-  - gate_cli_ccp_end
+  - gate_cli_dind_end
   - gate_cli_end
   - gate_advanced_analytics_end
   - gate_release_candidate_start
@@ -401,13 +409,13 @@ groups:
   - gate_icw_end
 {% endif %}
 
-{% if "cli_ccp" in test_sections %}
+{% if "cli_dind" in test_sections %}
 ## ======================================================================
 
-- name: cli_ccp
+- name: cli_dind
   jobs:
   - gate_compile_end
-  - gate_cli_ccp_start
+  - gate_cli_dind_start
   {% if os_type == "centos6" or os_type == "centos7" %}
   - gpperfmon_[[ os_type ]]
   {% endif %}
@@ -420,11 +428,9 @@ groups:
   - [[ test.name ]]_[[ os_type ]]
   {% endfor %}
   {% endif %}
-  - gpmovemirrors_gpaddmirrors_gpssh-exkeys_[[ os_type ]]
-  - gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
   - gpexpand_[[ os_type ]]
   - resource_group_[[ os_type ]]
-  - gate_cli_ccp_end
+  - gate_cli_dind_end
 {% endif %}
 
 {% if "cli" in test_sections %}
@@ -500,7 +506,7 @@ resource_types:
 resources:
 #used in test_gpdb_clients_windows and the job only created when os_type == default_os_type
 # also used in icw and cli section jobs
-{% if (os_type == default_os_type and is_prod) or "cli_ccp" in test_sections or "icw" in test_sections %}
+{% if (os_type == default_os_type and is_prod) or "cli_dind" in test_sections or "icw" in test_sections %}
 - name: ccp_src
   type: git
   icon: git
@@ -511,7 +517,7 @@ resources:
     version_depth: 10
 {% endif %}
 
-{% if "cli_ccp" in test_sections or "icw" in test_sections %}
+{% if "cli_dind" in test_sections or "icw" in test_sections %}
 - name: ccp-image
   type: registry-image
   icon: docker
@@ -528,11 +534,21 @@ resources:
     tag: latest
     <<: *brcm_jfrog_svc_account_docker_credentials
 
+- name: docker-in-docker
+  type: registry-image
+  check_every: 24h
+  source:
+    # Tried using the dind-compose image but the docker-compose version was too old (1.23.2, build 1110ad01).
+    # This is the same dind image that we used in Runway Concourse before switching to TPE Concourse.
+    repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/runway-concourse-centos-dind
+    tag: 20.10.16
+    <<: *brcm_jfrog_svc_account_docker_credentials
+
 - name: terraform
   <<: *terraform_cluster
 {% endif %}
 
-{% if "cli_ccp" in test_sections %}
+{% if "cli_dind" in test_sections %}
 - name: terraform_1
   <<: *terraform_cluster
 
@@ -2119,8 +2135,8 @@ jobs:
 {% endif %}
 {% endif %}
 
-###CLI_CCP###
-{% if "cli_ccp" in test_sections %}
+###cli_dind###
+{% if "cli_dind" in test_sections %}
 ## ======================================================================
 ##   ____ _     ___
 ##  / ___| |   |_ _|
@@ -2129,7 +2145,7 @@ jobs:
 ##  \____|_____|___|
 ## ======================================================================
 
-- name: gate_cli_ccp_start
+- name: gate_cli_dind_start
 {% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
@@ -2172,85 +2188,42 @@ jobs:
           params:
             submodules:
               - gpMgmt/bin/pythonSrc/ext
-          passed: [gate_cli_ccp_start]
+          passed: [gate_cli_dind_start]
         - get: gpdb6-[[ os_type ]]-test
           <<: *get_default_params
+        - get: bin_gpdb
+          <<: *get_default_params
+          passed: [ gate_cli_dind_start ]
+          trigger: true
+        - get: docker-in-docker
+        - get: golang-image
+    - task: download_go_dependencies
+      file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+      image: golang-image
+      params:
+        GIT_TOKEN: ((brcm-service-account-github-auth-token))
     - in_parallel:
         steps:
       {% if test.use_concourse_cluster %}
         - do:
-          - get: gpdb_binary
-            <<: *get_default_params
-            resource: bin_gpdb
-            passed: [gate_cli_ccp_start]
-          - get: ccp_src
-            <<: *get_default_params
-            params: { depth: 10 }
-          - get: ccp-image
-            <<: *get_default_params
-          - put: terraform
-            inputs: detect
-            timeout: 24h
-            params:
-              <<: *ccp_default_params
-              vars:
-                <<: *ccp_default_vars
-                instance_type: n1-standard-2
-                [[ test.additional_ccp_vars ]]
-          - task: gen_cluster
-            image: ccp-image
-            timeout: 24h
-            file: ccp_src/ci/tasks/gen_cluster.yml
-            params:
-              <<: *ccp_gen_cluster_default_params
-          {% if test.reserve_spare_hosts %}
-          - get: alpine-docker
-            <<: *get_default_params
-          - task: reserve_spare_hosts
-            timeout: 24h
-            image: alpine-docker
-            config:
-              platform: linux
-              inputs:
-                - name: cluster_env_files
-              outputs:
-                - name: cluster_env_files
-              run:
-                path: sh
-                args:
-                  - -exc
-                  - |
-                    # modify the hostfile_init used by gpinitsystem to exclude the last two hosts, so they are spares
-                    cp cluster_env_files/hostfile_init cluster_env_files/hostfile_init_orig
-                    head -n -2 cluster_env_files/hostfile_init_orig > cluster_env_files/hostfile_init
-          {% endif %}
-          - task: gpinitsystem
-            image: ccp-image
-            timeout: 24h
-            file: ccp_src/ci/tasks/gpinitsystem.yml
-            params:
-              PLATFORM: [[ os_type ]]
           - task: [[ test.name ]]_concourse_cluster_tests
-            timeout: 24h
-            file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
-            image: ccp-image
+            image: docker-in-docker
+            privileged: true # required by '/entrypoint.sh'
+            file: gpdb_src/concourse/tasks/build_docker_compose_cluster.yml
             params:
+              <<: *brcm_jfrog_svc_account_docker_credentials
+              <<: *get_DinD_default_params
+              GPDB_VERSION: 6
+              BEHAVE_FLAGS: --tags=[[ test.name ]] --tags=~skip_on_DinD --tags=concourse_cluster
+              NUMBER_OF_NODES: [[ test.number_of_nodes ]]
               {% if test.sudo_access_on_hosts %}
               SUDO_ACCESS_ON_HOSTS: 1
-              SUDO_CDW_USERNAME: [[ os_username ]]
               {% endif %}
-              BEHAVE_FLAGS: --tags=[[ test.name ]] --tags=concourse_cluster
-              [[ test.env ]]
-            on_success:
-              <<: *ccp_destroy
-            ensure:
-              <<: *set_failed
-        {% endif %}
+              {% if test.reserve_spare_hosts %}
+              RESERVE_SPARE_HOSTS: true
+              {% endif %}
+      {% endif %}
         - do:
-          - get: bin_gpdb
-            <<: *get_default_params
-            passed: [gate_cli_ccp_start]
-            trigger: [[ test_trigger ]]
           - task: [[ test.name ]]_demo_cluster_tests
             timeout: 24h
             file: gpdb_src/concourse/tasks/behave_gpdb.yml
@@ -2260,91 +2233,52 @@ jobs:
               [[ test.env ]]
 {% endfor %}
 
-- name: gpmovemirrors_gpaddmirrors_gpssh-exkeys_[[ os_type ]]
+- name: gpexpand_[[ os_type ]]
 {% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
   plan:
-    - in_parallel:
-        steps:
-        - get: gpdb_src
-          <<: *get_default_params
-          trigger: true
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        params:
+          depth: 10
+          submodules:
+            - gpMgmt/bin/pythonSrc/ext
+        passed: [gate_cli_dind_start]
+      - get: gpdb6-[[ os_type ]]-test
+        <<: *get_default_params
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [gate_cli_dind_start]
+        trigger: true
+  - in_parallel:
+      steps:
+      - do:
+        - get: docker-in-docker
+        - get: golang-image
+        - task: download_go_dependencies
+          file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+          image: golang-image
           params:
-            submodules:
-              - gpMgmt/bin/pythonSrc/ext
-          passed: [gate_cli_ccp_start]
-        - get: gpdb6-[[ os_type ]]-test
-          <<: *get_default_params
-    - in_parallel:
-        steps:
-        - do:
-          - get: gpdb_binary
-            <<: *get_default_params
-            resource: bin_gpdb
-            passed: [gate_cli_ccp_start]
-          - get: ccp_src
-            <<: *get_default_params
-            params: { depth: 10 }
-          - get: ccp-image
-            <<: *get_default_params
-          - put: terraform
-            inputs: detect
-            timeout: 24h
-            params:
-              <<: *ccp_default_params
-              vars:
-                <<: *ccp_default_vars
-                instance_type: n1-standard-2
-                number_of_nodes: 4
-          - task: gen_cluster
-            image: ccp-image
-            timeout: 24h
-            file: ccp_src/ci/tasks/gen_cluster.yml
-            params:
-              <<: *ccp_gen_cluster_default_params
-          {% for test in CLI_TESTS_GROUP1 %}
-          - task: gpinitsystem
-            image: ccp-image
-            timeout: 24h
-            file: ccp_src/ci/tasks/gpinitsystem.yml
-            params:
-              PLATFORM: [[ os_type ]]
-          - task: [[ test.name ]]_concourse_cluster_tests
-            timeout: 24h
-            file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
-            image: ccp-image
-            params:
-              {% if test.sudo_access_on_hosts %}
-              SUDO_ACCESS_ON_HOSTS: 1
-              SUDO_CDW_USERNAME: [[ os_username ]]
-              {% endif %}
-              BEHAVE_FLAGS: --tags=[[ test.name ]] --tags=concourse_cluster
-              [[ test.env ]]
-          {% endfor %}
-          on_success:
-            <<: *ccp_destroy
-          ensure:
-            <<: *set_failed
-        - do:
-          - get: bin_gpdb
-            <<: *get_default_params
-            passed: [gate_cli_ccp_start]
-            trigger: [[ test_trigger ]]
-          - in_parallel:
-              steps:
-              {% for test in CLI_TESTS_GROUP1 %}
-              - do:
-                - task: [[ test.name ]]_demo_cluster_tests
-                  timeout: 24h
-                  file: gpdb_src/concourse/tasks/behave_gpdb.yml
-                  image: gpdb6-[[ os_type ]]-test
-                  params:
-                    BEHAVE_FLAGS: --tags=[[ test.name ]] --tags=~concourse_cluster,demo_cluster
-                    [[ test.env ]]
-              {% endfor %}
+            GIT_TOKEN: ((brcm-service-account-github-auth-token))
+        - task: gpexpand_concourse_cluster_tests
+          image: docker-in-docker
+          privileged: true # required by '/entrypoint.sh'
+          file: gpdb_src/concourse/tasks/build_docker_compose_cluster.yml
+          params:
+            <<: *brcm_jfrog_svc_account_docker_credentials
+            <<: *get_DinD_default_params
+            GPDB_VERSION: 6
+            BEHAVE_FLAGS: --tags=gpexpand --tags=~skip_on_DinD --tags=concourse_cluster
+            NUMBER_OF_NODES: 5
+            SUDO_ACCESS_ON_HOSTS: 1
 
-- name: gpexpand_[[ os_type ]]
+
+{% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
+{% for test in GO_TOOLS_TESTS %}
+- name: [[ test.name ]]_[[ os_type ]]
 {% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
@@ -2357,193 +2291,34 @@ jobs:
               depth: 10
               submodules:
                 - gpMgmt/bin/pythonSrc/ext
-            passed: [ gate_cli_ccp_start ]
-          - get: gpdb_binary
-            <<: *get_default_params
-            resource: bin_gpdb
-            trigger: true
-            passed: [ gate_cli_ccp_start ]
-          - get: ccp_src
-            <<: *get_default_params
-            params: { depth: 10 }
-          - get: ccp-image
-            <<: *get_default_params
-    - put: terraform
-      inputs: detect
-      timeout: 24h
-      params:
-        <<: *ccp_default_params
-        vars:
-          <<: *ccp_default_vars
-          instance_type: n1-standard-4
-          number_of_nodes: 5
-    - task: gen_cluster
-      file: ccp_src/ci/tasks/gen_cluster.yml
-      image: ccp-image
-      params:
-        <<: *ccp_gen_cluster_default_params
-    - task: pre_run_test_setup
-      file: gpdb_src/concourse/tasks/setup_for_gpexpand_to_make_new_gpdb.yml
-      image: ccp-image
-      params:
-        SUDO_CDW_USERNAME: [[ os_username ]]
-    - task: run_tests
-      file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
-      params:
-        BEHAVE_FLAGS: --tags=gpexpand --tags=concourse_cluster
-      image: ccp-image
-      on_success:
-        <<: *ccp_destroy
-  ensure:
-    <<: *set_failed
-
-- name: gpstart_gpstop_gpstate_gpactivatestandby_gpcheckperf_gpconfig_[[ os_type ]]
-{% if is_prod %}
-  build_logs_to_retain: 50
-{% endif %}
-  plan:
-    - in_parallel:
-        steps:
-        - get: gpdb_src
-          <<: *get_default_params
-          trigger: true
-          params:
-            submodules:
-              - gpMgmt/bin/pythonSrc/ext
-          passed: [gate_cli_ccp_start]
-        - get: gpdb6-[[ os_type ]]-test
-          <<: *get_default_params
-    - in_parallel:
-        steps:
-        - do:
-          - get: gpdb_binary
-            <<: *get_default_params
-            resource: bin_gpdb
-            passed: [gate_cli_ccp_start]
-          - get: ccp_src
-            <<: *get_default_params
-            params: { depth: 10 }
-          - get: ccp-image
-            <<: *get_default_params
-          - put: terraform
-            inputs: detect
-            timeout: 24h
-            params:
-              <<: *ccp_default_params
-              vars:
-                <<: *ccp_default_vars
-                instance_type: n1-standard-2
-                number_of_nodes: 2
-          - task: gen_cluster
-            image: ccp-image
-            timeout: 24h
-            file: ccp_src/ci/tasks/gen_cluster.yml
-            params:
-              <<: *ccp_gen_cluster_default_params
-          {% for test in CLI_TESTS_GROUP2 %}
-          - task: gpinitsystem
-            image: ccp-image
-            timeout: 24h
-            file: ccp_src/ci/tasks/gpinitsystem.yml
-            params:
-              PLATFORM: [[ os_type ]]
-          - task: [[ test.name ]]_concourse_cluster_tests
-            timeout: 24h
-            file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
-            image: ccp-image
-            params:
-              {% if test.sudo_access_on_hosts %}
-              SUDO_ACCESS_ON_HOSTS: 1
-              SUDO_CDW_USERNAME: [[ os_username ]]
-              {% endif %}
-              BEHAVE_FLAGS: --tags=[[ test.name ]] --tags=concourse_cluster
-              [[ test.env ]]
-          {% endfor %}
-          on_success:
-            <<: *ccp_destroy
-          ensure:
-            <<: *set_failed
-        - do:
+            passed: [ gate_cli_dind_start ]
           - get: bin_gpdb
             <<: *get_default_params
-            passed: [gate_cli_ccp_start]
-            trigger: [[ test_trigger ]]
-          - in_parallel:
-              steps:
-              {% for test in CLI_TESTS_GROUP2 %}
-              - do:
-                - task: [[ test.name ]]_demo_cluster_tests
-                  timeout: 24h
-                  file: gpdb_src/concourse/tasks/behave_gpdb.yml
-                  image: gpdb6-[[ os_type ]]-test
-                  params:
-                    BEHAVE_FLAGS: --tags=[[ test.name ]] --tags=~concourse_cluster,demo_cluster
-                    [[ test.env ]]
-              {% endfor %}
-
-{% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
-{% for test in GO_TOOLS_TESTS %}
-- name: [[ test.name ]]_[[ os_type ]]
-{% if is_prod %}
-  build_logs_to_retain: 50
-{% endif %}
-  plan:
-  - in_parallel:
-      steps:
-        - get: gpdb_binary
-          <<: *get_default_params
-          resource: bin_gpdb
-          passed: [gate_cli_ccp_start]
-          trigger: true
-        - get: gpdb_src
-          <<: *get_default_params
-          passed: [gate_cli_ccp_start]
-        - get: ccp_src
-          <<: *get_default_params
-        - get: ccp-image
-          <<: *get_default_params
-        - get: golang-image
-          <<: *get_default_params
-  - task: download_go_dependencies
-    file: gpdb_src/concourse/tasks/download_go_dependencies.yml
-    image: golang-image
-    params:
-      GIT_TOKEN: ((brcm-service-account-github-auth-token))
-  - put: terraform
-    inputs: detect
-    params:
-      <<: *ccp_default_params
-      vars:
-        <<: *ccp_default_vars
-        instance_type: n1-standard-2
-        number_of_nodes: 1
-  - task: gen_cluster_single_host
-    file: ccp_src/ci/tasks/gen_cluster.yml
-    image: ccp-image
-    params:
-      <<: *ccp_gen_cluster_default_params
-  - task: single_host_tests
-    image: ccp-image
-    config:
-      platform: linux
-      inputs:
-        - name: gpdb_src
-        - name: ccp_src
-        - name: cluster_env_files
-        - name: ccp-image
+            passed: [ gate_cli_dind_start ]
+            trigger: true
+          - get: docker-in-docker
+          - get: golang-image
+    - task: download_go_dependencies
+      file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+      image: golang-image
       params:
-        utility: [[ test.name ]]
-        {% if test.package %}
-        package: [[ test.package ]]
-        {% else %}
-        package: gpctl
-        {% endif %}
-      run:
-        path: gpdb_src/gpMgmt/bin/go-tools/ci/scripts/run_integration_tests.bash
-      on_success:
-        <<: *ccp_destroy
-  ensure:
-    <<: *set_failed
+        GIT_TOKEN: ((brcm-service-account-github-auth-token))
+    - in_parallel:
+        steps:
+        - do:
+            - task: single_host_tests
+              image: docker-in-docker
+              privileged: true # required by '/entrypoint.sh'
+              file: gpdb_src/concourse/tasks/build_docker_compose_cluster.yml
+              params:
+                <<: *brcm_jfrog_svc_account_docker_credentials
+                <<: *get_DinD_default_params
+                GPDB_VERSION: 6
+                NUMBER_OF_NODES: 1
+                SUDO_ACCESS_ON_HOSTS: 1
+                GPDB_INITIALIZE: false
+                utility: [[ test.utility ]]
+                package: [[ test.package ]]
 {% endfor %}
 {% endif %}
 
@@ -2559,13 +2334,13 @@ jobs:
         params:
           submodules:
             - gpMgmt/bin/pythonSrc/ext
-        passed: [gate_cli_ccp_start]
+        passed: [gate_cli_dind_start]
       - get: gpdb6-[[ os_type ]]-test
         <<: *get_default_params
       - get: gpdb_binary
         <<: *get_default_params
         resource: bin_gpdb
-        passed: [gate_cli_ccp_start]
+        passed: [gate_cli_dind_start]
       - get: ccp_src
         <<: *get_default_params
         params: { depth: 10 }
@@ -2724,14 +2499,14 @@ jobs:
         steps:
           - get: gpdb_src
             <<: *get_default_params
-            passed: [gate_cli_ccp_start]
+            passed: [gate_cli_dind_start]
             trigger: true
             params:
               submodules:
                 - gpMgmt/bin/pythonSrc/ext
           - get: bin_gpdb
             <<: *get_default_params
-            passed: [gate_cli_ccp_start]
+            passed: [gate_cli_dind_start]
           - get: gpdb6-[[ os_type ]]-test
             <<: *get_default_params
     - task: gpperfmon
@@ -2751,11 +2526,11 @@ jobs:
           - get: gpdb_src
             <<: *get_default_params
             trigger: true
-            passed: [gate_cli_ccp_start]
+            passed: [gate_cli_dind_start]
           - get: gpdb_binary
             <<: *get_default_params
             resource: bin_gpdb
-            passed: [gate_cli_ccp_start]
+            passed: [gate_cli_dind_start]
           - get: ccp_src
             <<: *get_default_params
             params: { depth: 10 }
@@ -2764,7 +2539,7 @@ jobs:
           {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
           - get: binary_swap_gpdb
             <<: *get_default_params
-            passed: [gate_cli_ccp_start]
+            passed: [gate_cli_dind_start]
             resource: binary_swap_gpdb_[[ os_type ]]
           {% endif %}
     - put: terraform
@@ -2798,7 +2573,7 @@ jobs:
   ensure:
     <<: *set_failed
 
-- name: gate_cli_ccp_end
+- name: gate_cli_dind_end
 {% if is_prod %}
   build_logs_to_retain: 50
 {% endif %}
@@ -2843,7 +2618,7 @@ jobs:
             - resource_group_[[ os_type ]]
           {% endif %}
 
-{% endif %} # end cli_ccp test_sections
+{% endif %} # end cli_dind test_sections
 
 ###CLI###
 {% if "cli" in test_sections %}
@@ -3351,7 +3126,7 @@ jobs:
           skip_download: 'true'
         passed:
         - gate_icw_end
-        - gate_cli_ccp_end
+        - gate_cli_dind_end
         - gate_cli_end
         - gate_advanced_analytics_end
       - get: bin_gpdb
@@ -3360,7 +3135,7 @@ jobs:
           skip_download: 'true'
         passed:
         - gate_icw_end
-        - gate_cli_ccp_end
+        - gate_cli_dind_end
         - gate_cli_end
         - gate_advanced_analytics_end
       - get: bin_gpdb_clients
