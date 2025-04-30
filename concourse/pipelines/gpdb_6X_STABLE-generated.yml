@@ -242,11 +242,11 @@ groups:
   - gpstart_rocky8
   - gpstop_rocky8
   - gpconfig_rocky8
-  - gpcheckperf_rocky8
   - gpinitstandby_rocky8
   - gpactivatestandby_rocky8
   - gpservice_cli_rocky8
   - gpexpand_rocky8
+  - gpcheckperf_rocky8
   - resource_group_rocky8
   - gate_cli_dind_end
   - gate_cli_start
@@ -333,11 +333,11 @@ groups:
   - gpstart_rocky8
   - gpstop_rocky8
   - gpconfig_rocky8
-  - gpcheckperf_rocky8
   - gpinitstandby_rocky8
   - gpactivatestandby_rocky8
   - gpservice_cli_rocky8
   - gpexpand_rocky8
+  - gpcheckperf_rocky8
   - resource_group_rocky8
   - gate_cli_dind_end
 
@@ -2243,53 +2243,6 @@ jobs:
             params:
               BEHAVE_FLAGS: --tags=gpconfig --tags=~concourse_cluster,demo_cluster
               LC_CTYPE: en_US.utf8
-- name: gpcheckperf_rocky8
-  build_logs_to_retain: 50
-  plan:
-    - in_parallel:
-        steps:
-        - get: gpdb_src
-          <<: *get_default_params
-          trigger: true
-          params:
-            submodules:
-              - gpMgmt/bin/pythonSrc/ext
-          passed: [gate_cli_dind_start]
-        - get: gpdb6-rocky8-test
-          <<: *get_default_params
-        - get: bin_gpdb
-          <<: *get_default_params
-          passed: [ gate_cli_dind_start ]
-          trigger: true
-        - get: docker-in-docker
-        - get: golang-image
-    - task: download_go_dependencies
-      file: gpdb_src/concourse/tasks/download_go_dependencies.yml
-      image: golang-image
-      params:
-        GIT_TOKEN: ((brcm-service-account-github-auth-token))
-    - in_parallel:
-        steps:
-        - do:
-          - task: gpcheckperf_concourse_cluster_tests
-            image: docker-in-docker
-            privileged: true # required by '/entrypoint.sh'
-            file: gpdb_src/concourse/tasks/build_docker_compose_cluster.yml
-            params:
-              <<: *brcm_jfrog_svc_account_docker_credentials
-              <<: *get_DinD_default_params
-              GPDB_VERSION: 6
-              BEHAVE_FLAGS: --tags=gpcheckperf --tags=~skip_on_DinD --tags=concourse_cluster
-              NUMBER_OF_NODES: 3
-              SUDO_ACCESS_ON_HOSTS: 1
-        - do:
-          - task: gpcheckperf_demo_cluster_tests
-            timeout: 24h
-            file: gpdb_src/concourse/tasks/behave_gpdb.yml
-            image: gpdb6-rocky8-test
-            params:
-              BEHAVE_FLAGS: --tags=gpcheckperf --tags=~concourse_cluster,demo_cluster
-              
 - name: gpinitstandby_rocky8
   build_logs_to_retain: 50
   plan:
@@ -2425,6 +2378,64 @@ jobs:
             NUMBER_OF_NODES: 5
             SUDO_ACCESS_ON_HOSTS: 1
 
+- name: gpcheckperf_rocky8
+  build_logs_to_retain: 50
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        params: { depth: 10 }
+        passed: [ gate_cli_dind_start ]
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [ gate_cli_dind_start ]
+        trigger: true
+      - get: ccp_src
+        <<: *get_default_params
+        params: { depth: 10 }
+      - get: ccp-image
+        <<: *get_default_params
+      - get: gpdb6-rocky8-test
+        <<: *get_default_params
+  - in_parallel:
+      steps:
+      - do:
+        - put: terraform
+          inputs: detect
+          timeout: 24h
+          params:
+            <<: *ccp_default_params
+            vars:
+              <<: *ccp_default_vars
+              instance_type: n1-standard-2
+        - task: gen_cluster
+          file: ccp_src/ci/tasks/gen_cluster.yml
+          input_mapping:
+            gpdb_binary: bin_gpdb
+          image: ccp-image
+          params:
+            <<: *ccp_gen_cluster_default_params
+        - task: gpinitsystem
+          file: ccp_src/ci/tasks/gpinitsystem.yml
+          image: ccp-image
+          params:
+            <<: *default_platform
+        - task: gpcheckperf_concourse_cluster_tests
+          file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
+          image: gpdb6-rocky8-test
+          params:
+            BEHAVE_FLAGS: --tags=gpcheckperf --tags=concourse_cluster
+          on_success:
+            <<: *ccp_destroy
+      - do:
+        - task: gpcheckperf_demo_cluster_tests
+          file: gpdb_src/concourse/tasks/behave_gpdb.yml
+          image: gpdb6-rocky8-test
+          params:
+            BEHAVE_FLAGS: --tags=gpcheckperf --tags=~concourse_cluster,demo_cluster
+  ensure:
+    <<: *set_failed
 
 - name: gpservice_cli_rocky8
   build_logs_to_retain: 50
@@ -2705,11 +2716,11 @@ jobs:
             - gpstart_rocky8
             - gpstop_rocky8
             - gpconfig_rocky8
-            - gpcheckperf_rocky8
             - gpinitstandby_rocky8
             - gpactivatestandby_rocky8
             - resource_group_rocky8
             - gpexpand_rocky8
+            - gpcheckperf_rocky8
           - get: bin_gpdb
             <<: *get_default_params
             params:
@@ -2725,11 +2736,11 @@ jobs:
             - gpstart_rocky8
             - gpstop_rocky8
             - gpconfig_rocky8
-            - gpcheckperf_rocky8
             - gpinitstandby_rocky8
             - gpactivatestandby_rocky8
             - resource_group_rocky8
             - gpexpand_rocky8
+            - gpcheckperf_rocky8
           - get: binary_swap_gpdb_rocky8
             <<: *get_default_params
             params:

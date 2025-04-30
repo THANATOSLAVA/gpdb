@@ -36,10 +36,6 @@
                         'env': 'LC_CTYPE: en_US.utf8',
                         'sudo_access_on_hosts': true,
                         'number_of_nodes': '3' },
-                      { 'name': 'gpcheckperf',
-                        'use_concourse_cluster': true ,
-                        'sudo_access_on_hosts': true,
-                        'number_of_nodes': '3'},
                       { 'name': 'gpinitstandby',
                         'use_concourse_cluster': true ,
                         'sudo_access_on_hosts': true,
@@ -312,6 +308,7 @@ groups:
 {% endfor %}
   {% endif %}
   - gpexpand_[[ os_type ]]
+  - gpcheckperf_[[ os_type ]]
   - resource_group_[[ os_type ]]
   - gate_cli_dind_end
 {% endif %}
@@ -429,6 +426,7 @@ groups:
   {% endfor %}
   {% endif %}
   - gpexpand_[[ os_type ]]
+  - gpcheckperf_[[ os_type ]]
   - resource_group_[[ os_type ]]
   - gate_cli_dind_end
 {% endif %}
@@ -2275,6 +2273,66 @@ jobs:
             NUMBER_OF_NODES: 5
             SUDO_ACCESS_ON_HOSTS: 1
 
+- name: gpcheckperf_[[ os_type ]]
+{% if is_prod %}
+  build_logs_to_retain: 50
+{% endif %}
+  plan:
+  - in_parallel:
+      steps:
+      - get: gpdb_src
+        <<: *get_default_params
+        params: { depth: 10 }
+        passed: [ gate_cli_dind_start ]
+      - get: bin_gpdb
+        <<: *get_default_params
+        passed: [ gate_cli_dind_start ]
+        trigger: true
+      - get: ccp_src
+        <<: *get_default_params
+        params: { depth: 10 }
+      - get: ccp-image
+        <<: *get_default_params
+      - get: gpdb6-[[ os_type ]]-test
+        <<: *get_default_params
+  - in_parallel:
+      steps:
+      - do:
+        - put: terraform
+          inputs: detect
+          timeout: 24h
+          params:
+            <<: *ccp_default_params
+            vars:
+              <<: *ccp_default_vars
+              instance_type: n1-standard-2
+        - task: gen_cluster
+          file: ccp_src/ci/tasks/gen_cluster.yml
+          input_mapping:
+            gpdb_binary: bin_gpdb
+          image: ccp-image
+          params:
+            <<: *ccp_gen_cluster_default_params
+        - task: gpinitsystem
+          file: ccp_src/ci/tasks/gpinitsystem.yml
+          image: ccp-image
+          params:
+            <<: *default_platform
+        - task: gpcheckperf_concourse_cluster_tests
+          file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
+          image: gpdb6-[[ os_type ]]-test
+          params:
+            BEHAVE_FLAGS: --tags=gpcheckperf --tags=concourse_cluster
+          on_success:
+            <<: *ccp_destroy
+      - do:
+        - task: gpcheckperf_demo_cluster_tests
+          file: gpdb_src/concourse/tasks/behave_gpdb.yml
+          image: gpdb6-[[ os_type ]]-test
+          params:
+            BEHAVE_FLAGS: --tags=gpcheckperf --tags=~concourse_cluster,demo_cluster
+  ensure:
+    <<: *set_failed
 
 {% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
 {% for test in GO_TOOLS_TESTS %}
@@ -2595,6 +2653,7 @@ jobs:
             {% endfor %}
             - resource_group_[[ os_type ]]
             - gpexpand_[[ os_type ]]
+            - gpcheckperf_[[ os_type ]]
           - get: bin_gpdb
             <<: *get_default_params
             params:
@@ -2609,6 +2668,7 @@ jobs:
             {% endfor %}
             - resource_group_[[ os_type ]]
             - gpexpand_[[ os_type ]]
+            - gpcheckperf_[[ os_type ]]
           {% if os_type != "oel7-uek" and os_type != "oel8-uek" %}
           - get: binary_swap_gpdb_[[ os_type ]]
             <<: *get_default_params
