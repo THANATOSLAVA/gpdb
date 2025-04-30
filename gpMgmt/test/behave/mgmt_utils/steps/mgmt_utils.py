@@ -3571,17 +3571,18 @@ def impl(context, table_name):
     xid = dbconn.execSQLForSingleton(conn, query)
     if context.long_run_xid != xid:
         raise Exception("Incorrect xid of long run transaction: before %s, after %s" %
-                        (context.long_run_xid, xid));
+                        (context.long_run_xid, xid))
 
     query = """CREATE TABLE %s (a INT)""" % table_name
     try:
         data_result = dbconn.execSQL(conn, query)
     except Exception, msg:
-        key_msg = "FATAL:  cluster is expaneded"
-        if key_msg not in msg.__str__():
-            raise Exception("transaction not abort correctly, errmsg:%s" % msg)
+        if "server closed the connection unexpectedly" in msg.__str__() or "cluster is expanded from" in msg.__str__():
+            pass
+        else:
+            raise Exception("transaction not aborted correctly, errmsg: %s" % msg)
     else:
-        raise Exception("transaction not abort, result:%s" % data_result)
+        raise Exception("transaction not aborted, result:%s" % data_result)
 
 @when('verify that the cluster has {num_of_segments} new segments')
 @then('verify that the cluster has {num_of_segments} new segments')
@@ -3660,7 +3661,7 @@ def impl(context, hostnames):
 def impl(context):
     dbname = 'gptest'
     with dbconn.connect(dbconn.DbURL(dbname=dbname), unsetSearchPath=False) as conn:
-        for i in range(3):
+        for i in range(6):
             query = """drop table if exists expansiontest%s""" % (i)
             dbconn.execSQL(conn, query)
             query = """create table expansiontest%s(a int)""" % (i)

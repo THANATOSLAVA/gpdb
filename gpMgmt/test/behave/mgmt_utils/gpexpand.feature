@@ -21,8 +21,11 @@ Feature: expand the cluster by adding more segments
         And 4000000 rows are inserted into table "expansiontest0" in schema "public" with column type list "int"
         And 4000000 rows are inserted into table "expansiontest1" in schema "public" with column type list "int"
         And 4000000 rows are inserted into table "expansiontest2" in schema "public" with column type list "int"
+        And 4000000 rows are inserted into table "expansiontest3" in schema "public" with column type list "int"
+        And 4000000 rows are inserted into table "expansiontest4" in schema "public" with column type list "int"
+        And 4000000 rows are inserted into table "expansiontest5" in schema "public" with column type list "int"
         When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent"
-         And the user runs gpexpand to redistribute with duration "00:00:02"
+         And the user runs gpexpand to redistribute with duration "00:00:01"
         Then gpexpand should print "End time reached.  Stopping expansion." to stdout
         And verify that the cluster has 2 new segments
         When the user runs gpexpand to redistribute
@@ -49,8 +52,11 @@ Feature: expand the cluster by adding more segments
         And 4000000 rows are inserted into table "expansiontest0" in schema "public" with column type list "int"
         And 4000000 rows are inserted into table "expansiontest1" in schema "public" with column type list "int"
         And 4000000 rows are inserted into table "expansiontest2" in schema "public" with column type list "int"
+        And 4000000 rows are inserted into table "expansiontest3" in schema "public" with column type list "int"
+        And 4000000 rows are inserted into table "expansiontest4" in schema "public" with column type list "int"
+        And 4000000 rows are inserted into table "expansiontest5" in schema "public" with column type list "int"
         When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent"
-        When the user runs gpexpand to redistribute with duration "00:00:02"
+        When the user runs gpexpand to redistribute with duration "00:00:01"
         Then gpexpand should print "End time reached.  Stopping expansion." to stdout
 
     @gpexpand_no_mirrors
@@ -72,6 +78,9 @@ Feature: expand the cluster by adding more segments
         And 4000000 rows are inserted into table "expansiontest0" in schema "public" with column type list "int"
         And 4000000 rows are inserted into table "expansiontest1" in schema "public" with column type list "int"
         And 4000000 rows are inserted into table "expansiontest2" in schema "public" with column type list "int"
+        And 4000000 rows are inserted into table "expansiontest3" in schema "public" with column type list "int"
+        And 4000000 rows are inserted into table "expansiontest4" in schema "public" with column type list "int"
+        And 4000000 rows are inserted into table "expansiontest5" in schema "public" with column type list "int"
         When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent"
          And the user runs gpexpand to redistribute with the --end flag
         Then gpexpand should print "End time reached.  Stopping expansion." to stdout
