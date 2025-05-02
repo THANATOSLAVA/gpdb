@@ -1,4 +1,4 @@
-FROM tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test-multiarch:latest
+FROM tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test:latest
 
 # To enable systemd on docker
 ENV container docker
