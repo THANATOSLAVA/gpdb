@@ -1,0 +1,20 @@
+name: Run Check Format
+description: Runs clang-format on GPORCA code
+inputs:
+  path:
+    description: "gpdb src"
+    default: gpdb_src
+  clang_format:
+    description: "clang-format"
+    default: clang-format-11
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run Check Format
+      run: |
+        cd ${{ inputs.path }}
+        src/tools/fmt chk
+      shell: bash
+      env:
+        CLANG_FORMAT: ${{ inputs.clang_format }}

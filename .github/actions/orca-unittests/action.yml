@@ -1,0 +1,12 @@
+name: Run GPORCA UnitTests
+description: Runs unit tests for GPORCA
+inputs:
+  path:
+    default: gpdb_src
+runs:
+  using: "composite"
+  steps:
+    - name: Run UnitTests for GPORCA
+      run: |
+        ${{ inputs.path }}/concourse/scripts/unit_tests_gporca.bash
+      shell: bash

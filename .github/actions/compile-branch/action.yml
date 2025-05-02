@@ -1,0 +1,89 @@
+name: 'Compile GPDB branch'
+description: 'Compiles GPDB in a Docker container and uploads artifacts.'
+inputs:
+  jfrog_user:
+    description: 'jfrog_user'
+    required: true
+  jfrog_token:
+    description: 'jfrog_token'
+    required: true
+  git_token:
+    description: 'git service account'
+    required: true
+  config_flags:
+    description: "config flags"
+    required: true
+
+runs:
+  using: 'composite'
+  steps:
+
+    - name: Pull gpdb6-rocky8-build Docker Image
+      run: |
+        echo "${{ inputs.jfrog_token }}" | docker login tds-greenplum-docker-virtual.usw1.packages.broadcom.com -u ${{ inputs.jfrog_user }} --password-stdin
+        docker pull tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-build:latest
+      shell: bash
+
+    - name: Run Container for GPDB Build
+      run: |
+        TIMESTAMP=$(date +%s)
+        COMPILE_GPDB_CONTAINER_NAME=compile_gpdb_container_$TIMESTAMP
+        echo "COMPILE_GPDB_CONTAINER_NAME=$COMPILE_GPDB_CONTAINER_NAME" >> $GITHUB_ENV
+        docker run --rm -dit --name $COMPILE_GPDB_CONTAINER_NAME \
+          -v ${{ github.workspace }}/gpdb_src:/gpdb_src \
+          -e GIT_TOKEN=${{ inputs.git_token }} \
+          tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-build:latest \
+          /bin/bash
+      shell: bash
+
+    - name: Download Go Dependencies
+      env:
+        GIT_TOKEN: ${{ inputs.git_token }}
+      run: |
+        docker run --rm -v "$(pwd)/gpdb_src:/gpdb_src" \
+        -e GIT_TOKEN="${{ inputs.git_token }}" \
+        tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/golang:1.23 \
+        bash -c "
+          set -e;
+          curl -LO https://go.dev/dl/go1.23.6.linux-amd64.tar.gz;
+          rm -rf /usr/local/go;
+          tar -C /usr/local -xzf go1.23.6.linux-amd64.tar.gz;
+          export PATH=/usr/local/go/bin:\$PATH;
+          git config --global url.\"https://oauth2:\$GIT_TOKEN@github.gwd.broadcom.net/TNZ\".insteadOf \"https://github.gwd.broadcom.net/TNZ\";
+          export GOPATH=\$(pwd);
+          export PATH=\$PATH:\${GOPATH}/bin;
+          pushd /gpdb_src/gpMgmt/bin/go-tools;
+          make vendor;
+          popd;
+        "
+      shell: bash
+
+    - name: Build GPDB
+      run: |
+        docker exec ${{ env.COMPILE_GPDB_CONTAINER_NAME }} bash -c "
+          source /etc/profile && \
+          git config --global --add safe.directory /gpdb_src && \
+          export OUTPUT_ARTIFACT_DIR='gpdb_artifacts' && \
+          export SKIP_UNITTESTS='true' && \
+          export CONFIGURE_FLAGS='${{ inputs.config_flags }}' && \
+          /gpdb_src/concourse/scripts/compile_gpdb.bash"
+      shell: bash
+
+    - name: Copy gpdb artifact out of container
+      run: |
+        rm -rf gpdb_artifacts
+        docker cp ${{ env.COMPILE_GPDB_CONTAINER_NAME }}:/gpdb_artifacts .
+      shell: bash
+
+    - name: Upload GPDB Artifact for reuse
+      uses: actions-brcm/upload-artifact@v3
+      with:
+            name: gpdb-artifact
+            path: gpdb_artifacts/bin_gpdb*.tar.gz
+            retention-days: 1
+
+    - name: Cleanup Compile GPDB Container
+      if: always()
+      run: |
+        docker rm -f ${{ env.COMPILE_GPDB_CONTAINER_NAME }} || true
+      shell: bash

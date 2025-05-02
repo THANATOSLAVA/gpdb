@@ -1,0 +1,168 @@
+name: GPORCA 6X Trigger
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        required: false
+        type: string
+      repo:
+        required: false
+        type: string
+    secrets:
+      BRCM_JFROG_USER:
+        required: true
+      BRCM_JFROG_TOKEN:
+        required: true
+      GIT_SERVICE_ACCOUNT_PAT:
+        required: true
+
+# Example of calling this workflow from another workflow:
+#name: PR Pipeline
+#
+#on:
+#  pull_request:
+#    branches: [6X_STABLE]
+#
+#jobs:
+#  Run-ICW-tests:
+#    uses: my-org/gpdb-repo/.github/workflows/<filename.yml>@main
+#    with:
+#      ref: ${{ github.head_ref }}
+#      repo: ${{ github.repository }}
+#    secrets:
+#      BRCM_JFROG_USER: ${{ secrets.BRCM_JFROG_USER }}
+#      BRCM_JFROG_TOKEN: ${{ secrets.BRCM_JFROG_TOKEN }}
+#      GIT_SERVICE_ACCOUNT_PAT: ${{ secrets.GIT_SERVICE_ACCOUNT_PAT }}
+env:
+  ARTIFACTORY_URL: https://usw1.packages.broadcom.com/artifactory/
+  DOCKER_REGISTRY: tds-greenplum-docker-virtual.usw1.packages.broadcom.com
+
+jobs:
+  compile_branch:
+    runs-on: tpe-small-vm
+    steps:
+      - name: Fix permissions before checkout
+        run: sudo chown -R $(whoami):$(whoami) "${{ github.workspace }}"
+
+      - name: Checkout the PR code
+        uses: actions-brcm/checkout@v3
+        with:
+          repository: ${{ inputs.repo || github.repository }}
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 1
+          path: gpdb_src
+
+      - name: Compile GPDB using Custom Action
+        uses: ./gpdb_src/.github/actions/compile-branch
+        with:
+          jfrog_user: ${{ secrets.BRCM_JFROG_USER }}
+          jfrog_token: ${{ secrets.BRCM_JFROG_TOKEN }}
+          git_token: ${{ secrets.GIT_SERVICE_ACCOUNT_PAT }}
+          config_flags: "--enable-cassert --enable-tap-tests --enable-debug-extensions"
+
+  icw_planner_rocky8:
+    needs: compile_branch
+    runs-on: tpe-small-vm
+    steps:
+      - name: Checkout the PR code
+        uses: actions-brcm/checkout@v3
+        with:
+          repository: ${{ inputs.repo || github.repository }}
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 1
+          path: gpdb_src
+
+      - name: Run ICW Planner Tests
+        uses: ./gpdb_src/.github/actions/run-icw-tests
+        with:
+          container_name: icw_planner_container
+          docker_image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test:latest
+          make_test_command: "PGOPTIONS='-c optimizer=off' installcheck-world"
+          jfrog_user: ${{ secrets.BRCM_JFROG_USER }}
+          jfrog_token: ${{ secrets.BRCM_JFROG_TOKEN }}
+
+  icw_gporca_rocky8:
+    needs: compile_branch
+    runs-on: tpe-small-vm
+    steps:
+      - name: Checkout the PR code
+        uses: actions-brcm/checkout@v3
+        with:
+          repository: ${{ inputs.repo || github.repository }}
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 1
+          path: gpdb_src
+
+      - name: Run ICW GPORCA Tests
+        uses: ./gpdb_src/.github/actions/run-icw-tests
+        with:
+          container_name: icw_orca_container
+          docker_image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test:latest
+          make_test_command: "PGOPTIONS='-c optimizer=on' installcheck-world"
+          jfrog_user: ${{ secrets.BRCM_JFROG_USER }}
+          jfrog_token: ${{ secrets.BRCM_JFROG_TOKEN }}
+
+  icw_gporca_memory_rocky8:
+    needs: compile_branch
+    runs-on: tpe-small-vm
+    steps:
+      - name: Checkout the PR code
+        uses: actions-brcm/checkout@v3
+        with:
+          repository: ${{ inputs.repo || github.repository }}
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 1
+          path: gpdb_src
+
+      - name: Run ICW GPORCA Memory Tests
+        uses: ./gpdb_src/.github/actions/run-icw-tests
+        with:
+          container_name: icw_orca_mem_container
+          docker_image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test:latest
+          make_test_command: "PGOPTIONS='-c optimizer=on' installcheck-world"
+          extra_env: "optimizer_use_gpdb_allocators=off"
+          jfrog_user: ${{ secrets.BRCM_JFROG_USER }}
+          jfrog_token: ${{ secrets.BRCM_JFROG_TOKEN }}
+
+  check_format_gporca:
+    runs-on: tpe-small-vm
+    container:
+      image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/clang-toolchain:v0.3
+      credentials:
+        username: ${{ secrets.BRCM_JFROG_USER }}
+        password: ${{ secrets.BRCM_JFROG_TOKEN }}
+    steps:
+      - name: Checkout the PR code
+        uses: actions-brcm/checkout@v3
+        with:
+          repository: ${{ inputs.repo || github.repository }}
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 1
+          path: gpdb_src
+
+      - name: Run clang-format check
+        uses: ./gpdb_src/.github/actions/orca-check-format
+        with:
+          path: gpdb_src
+
+  unit_tests_gporca:
+    runs-on: tpe-small-vm
+    container:
+      image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-build:latest
+      credentials:
+        username: ${{ secrets.BRCM_JFROG_USER }}
+        password: ${{ secrets.BRCM_JFROG_TOKEN }}
+    steps:
+      - name: Checkout the PR code
+        uses: actions-brcm/checkout@v3
+        with:
+          repository: ${{ inputs.repo || github.repository }}
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 1
+          path: gpdb_src
+      - name: Run UnitTests for GPORCA
+        uses: ./gpdb_src/.github/actions/orca-unittests
+        with:
+          path: gpdb_src
