@@ -2385,7 +2385,10 @@ jobs:
       steps:
       - get: gpdb_src
         <<: *get_default_params
-        params: { depth: 10 }
+        params:
+          depth: 10
+          submodules:
+            - gpMgmt/bin/pythonSrc/ext
         passed: [ gate_cli_dind_start ]
       - get: bin_gpdb
         <<: *get_default_params
