@@ -1,6 +1,9 @@
 #! /bin/bash
 set -ex
 
+# Function to handle errors and report which command failed
+trap 'echo "Error occurred at line $LINENO: $BASH_COMMAND"; exit 1' ERR
+
 INSTALL_TYPE="${1:-source}"
 GPDB_VERSION="${2:-6}"
 if [ ${INSTALL_TYPE} != "rpm" ] && [ ${INSTALL_TYPE} != "source" ]; then
@@ -10,6 +13,22 @@ fi
 
 # required for gpexpand
 chmod 777 /usr/local
+
+# Wait until systemd and dbus are ready
+echo "Waiting for systemd and dbus to be available..."
+for i in {1..30}; do
+  if systemctl is-system-running --quiet; then
+    echo "Systemd is up."
+    break
+  fi
+  echo "Systemd not ready yet... ($i)"
+  sleep 1
+done
+
+if ! systemctl is-system-running --quiet; then
+  echo "Systemd is not ready after waiting. Exiting."
+  exit 1
+fi
 
 if [ -f /etc/redhat-release ] && grep -q "Red Hat Enterprise Linux" /etc/redhat-release; then
 	systemctl unmask dbus-org.freedesktop.login1.service
