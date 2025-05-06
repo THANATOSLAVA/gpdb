@@ -126,11 +126,6 @@ RecvTupleChunk(MotionConn *conn, ChunkTransportState *transportStates)
 		bytesProcessed = sizeof(struct icpkthdr);
 	}
 
-#ifdef AMS_VERBOSE_LOGGING
-	elog(DEBUG5, "recvtuple chunk recv bytes %d msgsize %d conn->pBuff %p conn->msgPos: %p",
-		 conn->recvBytes, conn->msgSize, conn->pBuff, conn->msgPos);
-#endif
-
 	while (bytesProcessed != conn->msgSize)
 	{
 		if (conn->msgSize - bytesProcessed < TUPLE_CHUNK_HEADER_SIZE)
@@ -139,7 +134,7 @@ RecvTupleChunk(MotionConn *conn, ChunkTransportState *transportStates)
 
 			ereport(ERROR,
 					(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-					 errmsg("interconnect error parsing message: insufficient data received"),
+					 errmsg("%s RecvTupleChunk: error parsing message: insufficient data received", IC_LOG_PREFIX),
 					 errdetail("conn->msgSize %d bytesProcessed %d < chunk-header %d",
 							   conn->msgSize, bytesProcessed, TUPLE_CHUNK_HEADER_SIZE)));
 		}
@@ -155,19 +150,11 @@ RecvTupleChunk(MotionConn *conn, ChunkTransportState *transportStates)
 			 */
 			ML_CHECK_FOR_INTERRUPTS(transportStates->teardownActive);
 
-			/*
-			 * MPP-4010: add some extra debugging.
-			 */
-			if (lastTcItem != NULL)
-				elog(LOG, "Interconnect error parsing message: last item length %d inplace %p", lastTcItem->chunk_length, lastTcItem->inplace);
-			else
-				elog(LOG, "Interconnect error parsing message: no last item");
-
 			logChunkParseDetails(conn, transportStates->sliceTable->ic_instance_id);
 
 			ereport(ERROR,
 					(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-					 errmsg("interconnect error parsing message"),
+					 errmsg("%s RecvTupleChunk: error parsing message", IC_LOG_PREFIX),
 					 errdetail("tcSize %d > max %d header %d processed %d/%d from %p",
 							   tcSize, Gp_max_packet_size,
 							   TUPLE_CHUNK_HEADER_SIZE, bytesProcessed,
@@ -194,7 +181,7 @@ RecvTupleChunk(MotionConn *conn, ChunkTransportState *transportStates)
 
 				ereport(ERROR,
 						(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-						 errmsg("interconnect error parsing message"),
+						 errmsg("%s RecvTupleChunk: error parsing message", IC_LOG_PREFIX),
 						 errdetail("tcSize %d >= conn->msgSize %d",
 								   tcSize, conn->msgSize)));
 			}
@@ -228,9 +215,9 @@ RecvTupleChunk(MotionConn *conn, ChunkTransportState *transportStates)
 	conn->recvBytes -= conn->msgSize;
 	if (conn->recvBytes != 0)
 	{
-#ifdef AMS_VERBOSE_LOGGING
-		elog(DEBUG5, "residual message %d bytes", conn->recvBytes);
-#endif
+		ereportif(IC_LOG_DEBUG(), DEBUG1,
+				  (errmsg_internal("%s RecvTupleChunk: residual message %d bytes",
+								   IC_LOG_PREFIX, conn->recvBytes)));
 		conn->msgPos += conn->msgSize;
 	}
 
@@ -260,16 +247,15 @@ InitMotionLayerIPC(void)
 
 	Gp_listener_port = (udp_listener << 16) | tcp_listener;
 
-	elog(DEBUG1, "Interconnect listening on tcp port %d udp port %d (0x%x)", tcp_listener, udp_listener, Gp_listener_port);
+	ereportif(IC_LOG_DEBUG(), LOG,
+			  (errmsg_internal("%s listening on tcp port %d udp port %d (0x%x)",
+							   IC_LOG_PREFIX, tcp_listener, udp_listener, Gp_listener_port)));
 }
 
 /* See ml_ipc.h */
 void
 CleanUpMotionLayerIPC(void)
 {
-	if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-		elog(DEBUG3, "Cleaning Up Motion Layer IPC...");
-
 	if (Gp_interconnect_type == INTERCONNECT_TYPE_TCP ||
 		Gp_interconnect_type == INTERCONNECT_TYPE_PROXY)
 		CleanupMotionTCP();
@@ -304,18 +290,16 @@ SendTupleChunkToAMS(MotionLayerState *mlStates,
 	TupleChunkListItem currItem;
 
 	if (!transportStates)
-		elog(FATAL, "SendTupleChunkToAMS: no transport-states.");
+		ereport(FATAL,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+				 errmsg("%s SendTupleChunkToAMS: no transport states.", IC_LOG_PREFIX)));
 	if (!transportStates->activated)
-		elog(FATAL, "SendTupleChunkToAMS: transport states inactive");
+		ereport(FATAL,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+				 errmsg("%s SendTupleChunkToAMS: inactive transport states.", IC_LOG_PREFIX)));
 
 	/* check em' */
 	ML_CHECK_FOR_INTERRUPTS(transportStates->teardownActive);
-
-#ifdef AMS_VERBOSE_LOGGING
-	elog(DEBUG3, "sendtuplechunktoams: calling get_transport_state"
-		 "w/transportStates %p transportState->size %d motnodeid %d route %d",
-		 transportStates, transportStates->size, motNodeID, targetRoute);
-#endif
 
 	getChunkTransportState(transportStates, motNodeID, &pEntry);
 
@@ -327,21 +311,22 @@ SendTupleChunkToAMS(MotionLayerState *mlStates,
 
 	for (currItem = tcItem; currItem != NULL; currItem = currItem->p_next)
 	{
-#ifdef AMS_VERBOSE_LOGGING
-		elog(DEBUG5, "SendTupleChunkToAMS: chunk length %d", currItem->chunk_length);
-#endif
-
 		if (targetRoute == BROADCAST_SEGIDX)
 		{
+			ereportif(IC_LOG_DEBUG(), DEBUG1,
+					  (errmsg_internal("%s SendTupleChunkToAMS: sending broadcast chunk to %d connections",
+									  IC_LOG_PREFIX, pEntry->numConns)));
+
 			doBroadcast(transportStates, pEntry, currItem, &recount);
 		}
 		else
 		{
 			if (targetRoute < 0 || targetRoute >= pEntry->numConns)
-			{
-				elog(FATAL, "SendTupleChunkToAMS: targetRoute is %d, must be between 0 and %d .",
-							targetRoute, pEntry->numConns);
-			}
+				ereport(FATAL, 
+						(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+						 errmsg("%s SendTupleChunkToAMS: targetRoute is %d, must be between 0 and %d.",
+							    IC_LOG_PREFIX, targetRoute, pEntry->numConns)));
+
 			/* handle pt-to-pt message. Primary */
 			conn = pEntry->conns + targetRoute;
 			/* only send to interested connections */
@@ -388,15 +373,21 @@ getTransportDirectBuffer(ChunkTransportState *transportStates,
 
 	if (!transportStates)
 	{
-		elog(FATAL, "getTransportDirectBuffer: no transport states");
+		ereport(FATAL,
+			(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+			 errmsg("%s getTransportDirectBuffer: no transport states", IC_LOG_PREFIX)));
 	}
 	else if (!transportStates->activated)
 	{
-		elog(FATAL, "getTransportDirectBuffer: inactive transport states");
+		ereport(FATAL,
+			(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+			 errmsg("%s getTransportDirectBuffer: inactive transport states", IC_LOG_PREFIX)));
 	}
 	else if (targetRoute == BROADCAST_SEGIDX)
 	{
-		elog(FATAL, "getTransportDirectBuffer: can't direct-transport to broadcast");
+		ereport(FATAL,
+			(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+			 errmsg("%s getTransportDirectBuffer: can't direct-transport to broadcast", IC_LOG_PREFIX)));
 	}
 
 	Assert(b != NULL);
@@ -446,15 +437,21 @@ putTransportDirectBuffer(ChunkTransportState *transportStates,
 
 	if (!transportStates)
 	{
-		elog(FATAL, "putTransportDirectBuffer: no transport states");
+		ereport(FATAL,
+			(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+			 errmsg("%s putTransportDirectBuffer: no transport states", IC_LOG_PREFIX)));
 	}
 	else if (!transportStates->activated)
 	{
-		elog(FATAL, "putTransportDirectBuffer: inactive transport states");
+		ereport(FATAL,
+			(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+			 errmsg("%s putTransportDirectBuffer: inactive transport states", IC_LOG_PREFIX)));
 	}
 	else if (targetRoute == BROADCAST_SEGIDX)
 	{
-		elog(FATAL, "putTransportDirectBuffer: can't direct-transport to broadcast");
+		ereport(FATAL,
+			(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+			 errmsg("%s putTransportDirectBuffer: can't direct-transport to broadcast", IC_LOG_PREFIX)));
 	}
 
 	getChunkTransportState(transportStates, motNodeID, &pEntry);
@@ -487,7 +484,9 @@ DeregisterReadInterest(ChunkTransportState *transportStates,
 
 	if (!transportStates)
 	{
-		elog(FATAL, "DeregisterReadInterest: no transport states");
+		ereport(FATAL,
+			(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+			 errmsg("%s DeregisterReadInterest: no transport states", IC_LOG_PREFIX)));
 	}
 
 	if (!transportStates->activated)
@@ -496,23 +495,18 @@ DeregisterReadInterest(ChunkTransportState *transportStates,
 	getChunkTransportState(transportStates, motNodeID, &pEntry);
 	conn = pEntry->conns + srcRoute;
 
-	if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-	{
-		elog(DEBUG3, "Interconnect finished receiving "
-			 "from seg%d slice%d %s pid=%d sockfd=%d; %s",
-			 conn->remoteContentId,
-			 pEntry->sendSlice->sliceIndex,
-			 conn->remoteHostAndPort,
-			 conn->cdbProc->pid,
-			 conn->sockfd,
-			 reason);
-	}
+	ereportif(IC_LOG_DEBUG(), LOG,
+			(errmsg_internal("%s DeregisterReadInterest: finished receiving "
+							 "from seg%d slice%d %s pid=%d sockfd=%d; %s",
+							 IC_LOG_PREFIX, conn->remoteContentId,
+							 pEntry->sendSlice->sliceIndex,
+							 conn->remoteHostAndPort,
+							 conn->cdbProc->pid,
+							 conn->sockfd,
+							 reason)));
 
 	if (Gp_interconnect_type == INTERCONNECT_TYPE_UDPIFC)
 	{
-#ifdef AMS_VERBOSE_LOGGING
-		elog(LOG, "deregisterReadInterest set stillactive = false for node %d route %d (%s)", motNodeID, srcRoute, reason);
-#endif
 		markUDPConnInactiveIFC(conn);
 	}
 	else
@@ -539,13 +533,13 @@ SetupInterconnect(EState *estate)
 	MemoryContext oldContext;
 
 	if (estate->interconnect_context)
-	{
-		elog(FATAL, "SetupInterconnect: already initialized.");
-	}
+		ereport(FATAL,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+				 errmsg("%s SetupInterconnect: already initialized", IC_LOG_PREFIX)));
 	else if (!estate->es_sliceTable)
-	{
-		elog(FATAL, "SetupInterconnect: no slice table ?");
-	}
+		ereport(FATAL,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+				 errmsg("%s SetupInterconnect: no slice table", IC_LOG_PREFIX)));
 
 	h = allocate_interconnect_handle();
 
@@ -558,7 +552,10 @@ SetupInterconnect(EState *estate)
 			 Gp_interconnect_type == INTERCONNECT_TYPE_PROXY)
 		SetupTCPInterconnect(estate);
 	else
-		Assert("unsupported expected interconnect type");
+		ereport(ERROR,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+				 errmsg("%s SetupInterconnect: unsupported interconnect type %d",
+						IC_LOG_PREFIX, Gp_interconnect_type)));
 
 	MemoryContextSwitchTo(oldContext);
 
@@ -646,8 +643,8 @@ createChunkTransportState(ChunkTransportState *transportStates,
 	{
 		ereport(ERROR,
 				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-				 errmsg("interconnect error: A HTAB entry for motion node %d already exists",
-						motNodeID),
+				 errmsg("%s A HTAB entry for motion node %d already exists",
+						IC_LOG_PREFIX, motNodeID),
 				 errdetail("conns %p numConns %d first sock %d",
 						   pEntry->conns, pEntry->numConns,
 						   pEntry->conns[0].sockfd)));
@@ -706,16 +703,16 @@ removeChunkTransportState(ChunkTransportState *transportStates,
 	{
 		ereport(ERROR,
 				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-				 errmsg("interconnect error: Unexpected Motion Node Id: %d",
-						motNodeID),
+				 errmsg("%s: Unexpected Motion Node Id: %d",
+						IC_LOG_PREFIX, motNodeID),
 				 errdetail("During remove. (size %d)", transportStates->size)));
 	}
 	else if (!transportStates->states[motNodeID - 1].valid)
 	{
 		ereport(ERROR,
 				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-				 errmsg("interconnect error: Unexpected Motion Node Id: %d",
-						motNodeID),
+				 errmsg("%s: Unexpected Motion Node Id: %d",
+						IC_LOG_PREFIX, motNodeID),
 				 errdetail("During remove. State not valid")));
 	}
 	else
@@ -856,7 +853,8 @@ interconnect_abort_callback(ResourceReleasePhase phase,
 		if (curr->owner == CurrentResourceOwner)
 		{
 			if (isCommit)
-				elog(WARNING, "interconnect reference leak: %p still referenced", curr);
+				ereport(WARNING,
+					(errmsg("%s interconnect_abort_callback reference leak: %p still referenced", IC_LOG_PREFIX, curr)));
 
 			cleanup_interconnect_handle(curr);
 		}

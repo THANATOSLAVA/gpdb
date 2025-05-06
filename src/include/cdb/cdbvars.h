@@ -959,6 +959,10 @@ extern uint32 Gp_listener_port;
  */
 extern void write_log(const char *fmt,...) __attribute__((format(printf, 1, 2)));
 
+#define writelogif(p, ...) \
+	do { \
+		if(p) write_log(__VA_ARGS__); \
+	} while (0)
 
 extern void increment_command_count(void);
 

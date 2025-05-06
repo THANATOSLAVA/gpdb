@@ -250,7 +250,10 @@ UpdateMotionLayerNode(MotionLayerState *mlStates, int16 motNodeID, bool preserve
 	MotionNodeEntry *pEntry;
 
 	if (motNodeID < 1 || motNodeID > mlStates->mneCount)
-		elog(ERROR, "invalid motion node ID %d", motNodeID);
+		ereport(ERROR,
+			(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+			 errmsg("%s invalid motion node ID %d",
+					IC_LOG_PREFIX, motNodeID)));
 
 	AssertArg(tupDesc != NULL);
 
@@ -389,9 +392,9 @@ CheckAndSendRecordCache(MotionLayerState *mlStates,
 	if (!ShouldSendRecordCache(conn, &pMNEntry->ser_tup_info))
 		return;
 
-#ifdef AMS_VERBOSE_LOGGING
-	elog(DEBUG5, "Serializing RecordCache for sending.");
-#endif
+	ereportif(IC_LOG_DEBUG(), DEBUG1,
+			  (errmsg_internal("%s CheckAndSendRecordCache: serializing RecordCache for target route %d",
+							   IC_LOG_PREFIX, targetRoute)));
 
 	/* Create and store the serialized form, and some stats about it. */
 	oldCtxt = MemoryContextSwitchTo(mlStates->motion_layer_mctx);
@@ -400,20 +403,23 @@ CheckAndSendRecordCache(MotionLayerState *mlStates,
 
 	MemoryContextSwitchTo(oldCtxt);
 
-#ifdef AMS_VERBOSE_LOGGING
-	elog(DEBUG5, "Serialized RecordCache for sending:\n"
-		 "\ttarget-route %d \n"
-		 "\t%d bytes in serial form\n"
-		 "\tbroken into %d chunks",
-		 targetRoute,
-		 tcList.serialized_data_length,
-		 tcList.num_chunks);
-#endif
+	ereportif(IC_LOG_DEBUG(), DEBUG1,
+			  (errmsg_internal("%s CheckAndSendRecordCache: serialized RecordCache for sending:\n"
+							   "\ttarget-route %d \n"
+							   "\t%d bytes in serial form\n"
+							   "\tbroken into %d chunks",
+							   IC_LOG_PREFIX,
+							   targetRoute,
+							   tcList.serialized_data_length,
+							   tcList.num_chunks)));
 
 	/* do the send. */
 	if (!SendTupleChunkToAMS(mlStates, transportStates, motNodeID, targetRoute, tcList.p_first))
 	{
 		pMNEntry->stopped = true;
+		ereportif(IC_LOG_VERBOSE(), LOG,
+				  (errmsg("%s CheckAndSendRecordCache: motionID=%d stopRequested",
+						  IC_LOG_PREFIX, motNodeID)));
 	}
 	else
 	{
@@ -457,10 +463,6 @@ SendTuple(MotionLayerState *mlStates,
 	 */
 	pMNEntry = getMotionNodeEntry(mlStates, motNodeID);
 
-#ifdef AMS_VERBOSE_LOGGING
-	elog(DEBUG5, "Serializing HeapTuple for sending.");
-#endif
-
 	struct directTransportBuffer b;
 	if (targetRoute != BROADCAST_SEGIDX)
 		getTransportDirectBuffer(transportStates, motNodeID, targetRoute, &b);
@@ -488,21 +490,24 @@ SendTuple(MotionLayerState *mlStates,
 	}
 	/* Otherwise fall-through */
 
-#ifdef AMS_VERBOSE_LOGGING
-	elog(DEBUG5, "Serialized HeapTuple for sending:\n"
-		 "\ttarget-route %d \n"
-		 "\t%d bytes in serial form\n"
-		 "\tbroken into %d chunks",
-		 targetRoute,
-		 tcList.serialized_data_length,
-		 tcList.num_chunks);
-#endif
+	ereportif(IC_LOG_DEBUG(), DEBUG1,
+			  (errmsg_internal("%s SendTuple: serialized HeapTuple for sending:\n"
+							   "\ttarget-route %d \n"
+							   "\t%d bytes in serial form\n"
+							   "\tbroken into %d chunks",
+							   IC_LOG_PREFIX,
+							   targetRoute,
+							   tcList.serialized_data_length,
+							   tcList.num_chunks)));
 
 	/* do the send. */
 	if (!SendTupleChunkToAMS(mlStates, transportStates, motNodeID, targetRoute, tcList.p_first))
 	{
 		pMNEntry->stopped = true;
 		rc = STOP_SENDING;
+		ereportif(IC_LOG_VERBOSE(), LOG,
+				  (errmsg("%s SendTuple: motionID=%d stopRequested",
+						  IC_LOG_PREFIX, motNodeID)));
 	}
 	else
 	{
@@ -565,10 +570,6 @@ RecvTupleFrom(MotionLayerState *mlStates,
 	ChunkSorterEntry *pCSEntry;
 	htup_fifo	ReadyList;
 	GenericTuple tuple = NULL;
-
-#ifdef AMS_VERBOSE_LOGGING
-	elog(DEBUG5, "RecvTupleFrom( motNodeID = %d, srcRoute = %d )", motNodeID, srcRoute);
-#endif
 
 	pMNEntry = getMotionNodeEntry(mlStates, motNodeID);
 
@@ -711,10 +712,9 @@ EndMotionLayerNode(MotionLayerState *mlStates, int16 motNodeID, bool flushCommLa
 
 	pMNEntry = getMotionNodeEntry(mlStates, motNodeID);
 
-#ifdef AMS_VERBOSE_LOGGING
-	elog(DEBUG5, "Cleaning up Motion Layer details for motion node %d.",
-		 motNodeID);
-#endif
+	ereportif(IC_LOG_DEBUG(), LOG,
+			  (errmsg_internal("%s EndMotionLayerNode: motion id %d",
+							   IC_LOG_PREFIX, pMNEntry->motion_node_id)));
 
 	/*
 	 * Iterate through all entries in the motion layer's chunk-sort map, to
@@ -733,29 +733,31 @@ EndMotionLayerNode(MotionLayerState *mlStates, int16 motNodeID, bool flushCommLa
 			if (!pCSEntry->init)
 				continue;
 
-			if (pMNEntry->preserve_order &&
-				gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-			{
-				/* Print chunk-sorter entry statistics. */
-				elog(DEBUG4, "Chunk-sorter entry [route=%d,node=%d] statistics:\n"
-					 "\tAvailable Tuples High-Watermark: " UINT64_FORMAT,
-					 i, pMNEntry->motion_node_id,
-					 pMNEntry->stat_tuples_available_hwm);
-			}
+			/* Print chunk-sorter entry statistics. */
+			ereportif(pMNEntry->preserve_order && IC_LOG_DEBUG(), DEBUG1,
+					  (errmsg_internal("%s EndMotionLayerNode: Chunk-sorted entry [route=%d,node=%d] statistics:\n"
+									   "\tAvailable Tuples High-Watermark: %lu",
+									   IC_LOG_PREFIX, i, pMNEntry->motion_node_id, pMNEntry->stat_tuples_available_hwm)));
+				
 
 			if (!pMNEntry->stopped && !pCSEntry->end_of_stream)
 			{
 				if (flushCommLayer)
 				{
-					elog(FATAL, "Motion layer node %d cleanup - did not receive"
-						 " end-of-stream from sender %d.", motNodeID, i);
+					ereport(FATAL,
+							(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+							 errmsg("%s EndMotionLayerNode: Motion layer node %d cleanup - did not receive"
+						 			" end-of-stream from sender %d.",
+									IC_LOG_PREFIX, motNodeID, i)));
 
 					/*** TODO - get chunks until end-of-stream comes in. ***/
 				}
 				else
 				{
-					elog(LOG, "Motion layer node %d cleanup - did not receive"
-						 " end-of-stream from sender %d.", motNodeID, i);
+					ereport(LOG,
+							(errmsg("%s EndMotionLayerNode: Motion layer node %d cleanup - did not receive"
+									" end-of-stream from sender %d.",
+									IC_LOG_PREFIX, motNodeID, i)));
 				}
 			}
 			else
@@ -766,9 +768,10 @@ EndMotionLayerNode(MotionLayerState *mlStates, int16 motNodeID, bool flushCommLa
 
 				if (pCSEntry->chunk_list.num_chunks > 0)
 				{
-					elog(LOG, "Motion layer node %d cleanup - there are still"
-						 " %d chunks enqueued from sender %d.", motNodeID,
-						 pCSEntry->chunk_list.num_chunks, i);
+					ereportif(IC_LOG_VERBOSE(), LOG,
+							  (errmsg("%s Motion layer node %d cleanup - there are still "
+									  "%d chunks enqueued from sender %d.",
+									  IC_LOG_PREFIX, motNodeID, pCSEntry->chunk_list.num_chunks, i)));
 				}
 
 				/***
@@ -788,38 +791,27 @@ EndMotionLayerNode(MotionLayerState *mlStates, int16 motNodeID, bool flushCommLa
 	}
 	pMNEntry->cleanedUp = true;
 
-	/* Clean up the motion-node entry, then remove it from the hash table. */
-	if (gp_log_interconnect >= GPVARS_VERBOSITY_VERBOSE)
-	{
-		if (pMNEntry->stat_total_bytes_sent > 0)
-		{
-			elog(LOG, "Interconnect seg%d slice%d sent " UINT64_FORMAT " tuples, "
-				 UINT64_FORMAT " total bytes, " UINT64_FORMAT " tuple bytes, "
-				 UINT64_FORMAT " chunks.",
+	ereportif((pMNEntry->stat_total_bytes_sent > 0 || pMNEntry->stat_total_bytes_recvd > 0 ) &&
+			  IC_LOG_VERBOSE(), LOG,
+			  (errmsg(
+				"%s EndMotionLayerNode: seg%d slice%d node%d\n"
+				"      Sent: chunks=%lu total bytes=%lu tuple bytes=%lu sends=%lu\n"
+				"  Received: chunks=%lu total bytes=%lu tuple bytes=%lu receives=%lu",
+				 IC_LOG_PREFIX,
 				 GpIdentity.segindex,
 				 currentSliceId,
-				 pMNEntry->stat_total_sends,
+				 pMNEntry->motion_node_id,
+				 pMNEntry->stat_total_chunks_sent,
 				 pMNEntry->stat_total_bytes_sent,
 				 pMNEntry->stat_tuple_bytes_sent,
-				 pMNEntry->stat_total_chunks_sent
-				);
-		}
-		if (pMNEntry->stat_total_bytes_recvd > 0)
-		{
-			elog(LOG, "Interconnect seg%d slice%d received from slice%d: " UINT64_FORMAT " tuples, "
-				 UINT64_FORMAT " total bytes, " UINT64_FORMAT " tuple bytes, "
-				 UINT64_FORMAT " chunks.",
-				 GpIdentity.segindex,
-				 currentSliceId,
-				 motNodeID,
-				 pMNEntry->stat_total_recvs,
+				 pMNEntry->stat_total_sends,
+				 pMNEntry->stat_total_chunks_recvd,
 				 pMNEntry->stat_total_bytes_recvd,
 				 pMNEntry->stat_tuple_bytes_recvd,
-				 pMNEntry->stat_total_chunks_recvd
-				);
-		}
-	}
-
+				 pMNEntry->stat_total_recvs
+			  )));
+	
+	/* Clean up the motion-node entry, then remove it from the hash table. */
 	CleanupSerTupInfo(&pMNEntry->ser_tup_info);
 	FreeTupleDesc(pMNEntry->tuple_desc);
 	if (!pMNEntry->preserve_order)
@@ -842,8 +834,8 @@ getMotionNodeEntry(MotionLayerState *mlStates, int16 motNodeID)
 	{
 		ereport(ERROR,
 				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-				 errmsg("interconnect error: Unexpected Motion Node Id: %d",
-						motNodeID),
+				 errmsg("%s Unexpected Motion Node Id: %d",
+						IC_LOG_PREFIX, motNodeID),
 				 errdetail("This means a motion node that wasn't setup is requesting interconnect resources.")));
 	}
 	else
@@ -914,21 +906,17 @@ getChunkSorterEntry(MotionLayerState *mlStates,
 	{
 		chunkSorterEntry->ready_tuples = htfifo_create();
 
-#ifdef AMS_VERBOSE_LOGGING
-		elog(DEBUG5, "Motion node %d is order-preserving.  Creating tuple-store for entry [src=%d,mn=%d].",
-			 motNodeEntry->motion_node_id,
-			 srcRoute, motNodeEntry->motion_node_id);
-#endif
+		ereportif(IC_LOG_DEBUG(), DEBUG1,
+				  (errmsg_internal("%s Motion node %d is order-preserving. Creating tuple-store for entry [src=%d,mn=%d].",
+								   IC_LOG_PREFIX, motNodeEntry->motion_node_id, srcRoute, motNodeEntry->motion_node_id)));
 	}
 	else
 	{
 		chunkSorterEntry->ready_tuples = motNodeEntry->ready_tuples;
 
-#ifdef AMS_VERBOSE_LOGGING
-		elog(DEBUG5, "Motion node %d is not order-preserving.  Using shared tuple-store for entry [src=%d,mn=%d].",
-			 motNodeEntry->motion_node_id,
-			 srcRoute, motNodeEntry->motion_node_id);
-#endif
+		ereportif(IC_LOG_DEBUG(), DEBUG1,
+				  (errmsg_internal("%s Motion node %d is not order-preserving. Creating tuple-store for entry [src=%d,mn=%d].",
+								   IC_LOG_PREFIX, motNodeEntry->motion_node_id, srcRoute, motNodeEntry->motion_node_id)));
 
 		/* Sanity-check: */
 		Assert(motNodeEntry->ready_tuples != NULL);
@@ -1014,8 +1002,8 @@ addChunkToSorter(MotionLayerState *mlStates,
 			{
 				ereport(ERROR,
 						(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-						 errmsg("received TC_WHOLE chunk from [src=%d,mn=%d] after partial tuple data",
-								srcRoute, motNodeID)));
+						 errmsg("%s received TC_WHOLE chunk from [src=%d,mn=%d] after partial tuple data",
+								IC_LOG_PREFIX, srcRoute, motNodeID)));
 			}
 
 			/* Put this chunk into the list, then turn it into a HeapTuple! */
@@ -1031,8 +1019,8 @@ addChunkToSorter(MotionLayerState *mlStates,
 			{
 				ereport(ERROR,
 						(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-						 errmsg("received TC_PARTIAL_START chunk from [src=%d,mn=%d] after partial tuple data",
-								srcRoute, motNodeID)));
+						 errmsg("%s received TC_PARTIAL_START chunk from [src=%d,mn=%d] after partial tuple data",
+								IC_LOG_PREFIX, srcRoute, motNodeID)));
 			}
 
 			/*
@@ -1053,8 +1041,8 @@ addChunkToSorter(MotionLayerState *mlStates,
 			{
 				ereport(ERROR,
 						(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-						 errmsg("received TC_PARTIAL_MID chunk from [src=%d,mn=%d] without any leading tuple data",
-								srcRoute, motNodeID)));
+						 errmsg("%s received TC_PARTIAL_MID chunk from [src=%d,mn=%d] without any leading tuple data",
+								IC_LOG_PREFIX, srcRoute, motNodeID)));
 			}
 
 			/*
@@ -1075,8 +1063,8 @@ addChunkToSorter(MotionLayerState *mlStates,
 			{
 				ereport(ERROR,
 						(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-						 errmsg("received TC_PARTIAL_END chunk from [src=%d,mn=%d] without any leading tuple data",
-								srcRoute, motNodeID)));
+						 errmsg("%s received TC_PARTIAL_END chunk from [src=%d,mn=%d] without any leading tuple data",
+								IC_LOG_PREFIX, srcRoute, motNodeID)));
 			}
 
 			/* Put this chunk into the list, then turn it into a HeapTuple! */
@@ -1086,16 +1074,18 @@ addChunkToSorter(MotionLayerState *mlStates,
 			break;
 
 		case TC_END_OF_STREAM:
-#ifdef AMS_VERBOSE_LOGGING
-			elog(LOG, "Got end-of-stream. motnode %d route %d", motNodeID, srcRoute);
-#endif
+
+			ereportif(IC_LOG_DEBUG(), LOG,
+					  (errmsg("%s addChunkToSorter: received end-of-stream chunk from [src=%d,mn=%d]",
+							  IC_LOG_PREFIX, srcRoute, motNodeID)));
+
 			/* There shouldn't be any partial tuple data in the list! */
 			if (chunkSorterEntry->chunk_list.num_chunks != 0)
 			{
 				ereport(ERROR,
 						(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-						 errmsg("received TC_END_OF_STREAM chunk from [src=%d,mn=%d] after partial tuple data",
-								srcRoute, motNodeID)));
+						 errmsg("%s addChunkToSorter: TC_END_OF_STREAM chunk from [src=%d,mn=%d] after partial tuple data",
+								IC_LOG_PREFIX, srcRoute, motNodeID)));
 			}
 
 			/* Make sure that we haven't already received end-of-stream! */
@@ -1104,8 +1094,8 @@ addChunkToSorter(MotionLayerState *mlStates,
 			{
 				ereport(ERROR,
 						(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-						 errmsg("received end-of-stream chunk from [src=%d,mn=%d] when already marked as at end-of-stream",
-								srcRoute, motNodeID)));
+						 errmsg("%s addChunkToSorter: received end-of-stream chunk from [src=%d,mn=%d] when already marked as at end-of-stream",
+								IC_LOG_PREFIX, srcRoute, motNodeID)));
 			}
 
 			/* Mark the state as "end of stream." */
@@ -1126,8 +1116,8 @@ addChunkToSorter(MotionLayerState *mlStates,
 		default:
 			ereport(ERROR,
 					(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-					 errmsg("received tuple chunk of unrecognized type %d (len %d) from [src=%d,mn=%d]",
-							tcType, tcItem->chunk_length, srcRoute, motNodeID)));
+					 errmsg("%s addChunkToSorter: received tuple chunk of unrecognized type %d (len %d) from [src=%d,mn=%d]",
+							IC_LOG_PREFIX, tcType, tcItem->chunk_length, srcRoute, motNodeID)));
 	}
 
 	MemoryContextSwitchTo(oldCtxt);

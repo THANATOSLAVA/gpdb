@@ -772,7 +772,12 @@ static void handleCachedPackets(void);
 static uint64 getCurrentTime(void);
 static void initMutex(pthread_mutex_t *mutex);
 
-static inline void logPkt(char *prefix, icpkthdr *pkt);
+static inline const char *motionConnStateToString(MotionConnState state);
+static inline char *UDPICFlagToString(int flags, char *buf, size_t buflen);
+static inline void logPkt(bool condition, int elevel, const char* prefix, icpkthdr *pkt);
+static inline void logConn(bool condition, int elevel, const char *prefix, MotionConn *conn);
+static inline void logICBuffer(bool condition, int elevel, const char *prefix, ICBuffer *buf);
+static inline void logUnackQueueRing(int elevel);
 static void aggregateStatistics(ChunkTransportStateEntry *pEntry);
 
 static inline bool pollAcks(ChunkTransportState *transportStates, int fd, int timeout);
@@ -955,8 +960,6 @@ addCursorIcEntry(CursorICHistoryTable *t, uint32 icId, uint32 cid)
 	t->table[index] = p;
 	t->count++;
 
-	elog(DEBUG2, "add icid %d cid %d status %d", p->icId, p->cid, p->status);
-
 	return;
 }
 
@@ -1123,8 +1126,8 @@ checkRxThreadError()
 
 		ereport(ERROR,
 				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-				 errmsg("interconnect encountered an error"),
-				 errdetail("%s: %m", "in receive background thread")));
+				 errmsg("%s encountered an error in receive background thread", IC_UDP_LOG_PREFIX),
+				 errdetail("%m")));
 	}
 	pthread_mutex_unlock(&ic_control_info.errorLock);
 }
@@ -1145,7 +1148,8 @@ setRxThreadError(int eno)
 	if (ic_control_info.eno == 0)
 	{
 		ic_control_info.eno = eno;
-		write_log("Interconnect error: in background thread, set ic_control_info.eno to %d, rx_buffer_pool.count %d, rx_buffer_pool.maxCount %d", eno, rx_buffer_pool.count, rx_buffer_pool.maxCount);
+		write_log("%s error in background thread, set ic_control_info.eno to %d, rx_buffer_pool.count %d, rx_buffer_pool.maxCount %d",
+				  IC_UDP_LOG_PREFIX, ic_control_info.eno, rx_buffer_pool.count, rx_buffer_pool.maxCount);
 	}
 
 	pthread_mutex_unlock(&ic_control_info.errorLock);
@@ -1211,16 +1215,17 @@ setupUDPListeningSocket(int *listenerSocketFd, uint16 *listenerPort, int *txFami
 	{
 		Assert(interconnect_address && strlen(interconnect_address) > 0);
 		hints.ai_flags |= AI_NUMERICHOST;
-		ereportif(gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG, DEBUG3,
-				  (errmsg("getaddrinfo called with unicast address: %s",
-						  interconnect_address)));
+		ereportif(IC_LOG_DEBUG(), DEBUG1,
+				  (errmsg("%s getaddrinfo called with unicast address: %s",
+								   IC_UDP_LOG_PREFIX, interconnect_address)));
 	}
 	else
 	{
 		Assert(interconnect_address == NULL);
 		hints.ai_flags |= AI_PASSIVE;
-		ereportif(gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG, DEBUG3,
-				  (errmsg("getaddrinfo called with wildcard address")));
+		ereportif(IC_LOG_DEBUG(), DEBUG1,
+				  (errmsg("%s getaddrinfo called with wildcard address",
+								   IC_UDP_LOG_PREFIX)));
 	}
 
 	s = getaddrinfo(interconnect_address, service, &hints, &addrs);
@@ -1265,7 +1270,6 @@ setupUDPListeningSocket(int *listenerSocketFd, uint16 *listenerPort, int *txFami
 													 * third node if any */
 		temp->ai_next = addrs;	/* point second node to first */
 		addrs = temp;			/* start the list with the old second node */
-		elog(DEBUG1, "Have both IPv6 and IPv4 choices");
 	}
 #endif
 #endif
@@ -1278,11 +1282,9 @@ setupUDPListeningSocket(int *listenerSocketFd, uint16 *listenerPort, int *txFami
 		 * getaddrinfo gives us all the parameters for the socket() call as
 		 * well as the parameters for the bind() call.
 		 */
-		elog(DEBUG1, "receive socket ai_family %d ai_socktype %d ai_protocol %d", rp->ai_family, rp->ai_socktype, rp->ai_protocol);
 		fd = socket(rp->ai_family, rp->ai_socktype, rp->ai_protocol);
 		if (fd == -1)
 			continue;
-		elog(DEBUG1, "receive socket %d ai_family %d ai_socktype %d ai_protocol %d", fd, rp->ai_family, rp->ai_socktype, rp->ai_protocol);
 
 		fun = "fcntl(O_NONBLOCK)";
 		if (!pg_set_noblock(fd))
@@ -1296,7 +1298,6 @@ setupUDPListeningSocket(int *listenerSocketFd, uint16 *listenerPort, int *txFami
 		}
 
 		fun = "bind";
-		elog(DEBUG1, "bind addrlen %d fam %d", rp->ai_addrlen, rp->ai_addr->sa_family);
 		if (bind(fd, rp->ai_addr, rp->ai_addrlen) == 0)
 		{
 			*txFamily = rp->ai_family;
@@ -1348,7 +1349,7 @@ error:
 	errno = errnoSave;
 	ereport(ERROR,
 			(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-			 errmsg("interconnect error: Could not set up udp listener socket"),
+			 errmsg("%s could not set up udp interconnect socket", IC_UDP_LOG_PREFIX),
 			 errdetail("%s: %m", fun)));
 	return;
 }
@@ -1369,31 +1370,31 @@ setupUDPReceiverSelfPipe(void)
 	if (pipe(udp_rx_pipefd) == -1)
 		ereport(ERROR,
 				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-				 errmsg("failed to create pipe fd for UDP receiver thread"),
+				 errmsg("%s failed to create pipe fd for UDP receiver thread", IC_UDP_LOG_PREFIX),
 				 errdetail("%m")));
 
 	if (fcntl(udp_rx_pipefd[0], F_SETFL, O_NONBLOCK) == -1)
 		ereport(ERROR,
 				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-				 errmsg("read pipe: failed to set O_NONBLOCK for UDP receiver thread"),
+				 errmsg("%s read pipe: failed to set O_NONBLOCK for UDP receiver thread", IC_UDP_LOG_PREFIX),
 				 errdetail("%m")));
 
 	if (fcntl(udp_rx_pipefd[1], F_SETFL, O_NONBLOCK) == -1)
 		ereport(ERROR,
 				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-				 errmsg("write pipe: failed to set O_NONBLOCK for UDP receiver thread"),
+				 errmsg("%s write pipe: failed to set O_NONBLOCK for UDP receiver thread", IC_UDP_LOG_PREFIX),
 				 errdetail("%m")));
 
 	if (fcntl(udp_rx_pipefd[0], F_SETFD, FD_CLOEXEC) == -1)
 		ereport(ERROR,
 				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-				 errmsg("read pipe: failed to set FD_CLOEXEC for UDP receiver thread"),
+				 errmsg("%s read pipe: failed to set FD_CLOEXEC for UDP receiver thread", IC_UDP_LOG_PREFIX),
 				 errdetail("%m")));
 
 	if (fcntl(udp_rx_pipefd[1], F_SETFD, FD_CLOEXEC) == -1)
 		ereport(ERROR,
 				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-				 errmsg("write pipe: failed to set FD_CLOEXEC for UDP receiver thread"),
+				 errmsg("%s write pipe: failed to set FD_CLOEXEC for UDP receiver thread", IC_UDP_LOG_PREFIX),
 				 errdetail("%m")));
 
 	udp_rx_pipefd_read = udp_rx_pipefd[0];
@@ -1429,7 +1430,8 @@ ic_set_pthread_sigmasks(sigset_t *old_sigs)
 
 	err = pthread_sigmask(SIG_BLOCK, &sigs, old_sigs);
 	if (err != 0)
-		elog(ERROR, "Failed to get pthread signal masks with return value: %d", err);
+		ereport(ERROR,
+				(errmsg("Failed to get pthread signal masks with return value: %d", err)));
 #else
 	(void) old_sigs;
 #endif
@@ -1445,7 +1447,8 @@ ic_reset_pthread_sigmasks(sigset_t *sigs)
 
 	err = pthread_sigmask(SIG_SETMASK, sigs, NULL);
 	if (err != 0)
-		elog(ERROR, "Failed to reset pthread signal masks with return value: %d", err);
+		ereport(ERROR,
+				(errmsg("Failed to reset pthread signal masks with return value: %d", err)));
 #else
 	(void) sigs;
 #endif
@@ -1495,7 +1498,7 @@ InitMotionUDPIFC(int *listenerSocketFd, uint16 *listenerPort)
 	if (!initConnHashTable(&ic_control_info.startupCacheHtab, NULL))
 		ereport(FATAL,
 				(errcode(ERRCODE_OUT_OF_MEMORY),
-				 errmsg("failed to initialize connection htab for startup cache")));
+				 errmsg("%s failed to initialize connection htab for startup cache", IC_UDP_LOG_PREFIX)));
 
 	/*
 	 * setup listening socket and sending socket for Interconnect.
@@ -1548,7 +1551,7 @@ InitMotionUDPIFC(int *listenerSocketFd, uint16 *listenerPort)
 		ic_control_info.threadCreated = false;
 		ereport(FATAL,
 				(errcode(ERRCODE_INTERNAL_ERROR),
-				 errmsg("InitMotionLayerIPC: failed to create thread"),
+				 errmsg("%s InitMotionLayerIPC: failed to create thread", IC_UDP_LOG_PREFIX),
 				 errdetail("pthread_create() failed with err %d", pthread_err)));
 	}
 
@@ -1563,8 +1566,9 @@ InitMotionUDPIFC(int *listenerSocketFd, uint16 *listenerPort)
 void
 CleanupMotionUDPIFC(void)
 {
-	elog(DEBUG2, "udp-ic: telling receiver thread to shutdown.");
-
+	ereportif(IC_LOG_DEBUG(), DEBUG1,
+			  (errmsg("%s CleanupMotionUDPIFC: telling receiver thread to shutdown.", IC_UDP_LOG_PREFIX)));
+			  
 	/*
 	 * We should not hold any lock when we reach here even when we report
 	 * FATAL errors. Just in case, We still release the locks here.
@@ -1578,8 +1582,9 @@ CleanupMotionUDPIFC(void)
 	if (ic_control_info.threadCreated)
 		pthread_join(ic_control_info.threadHandle, NULL);
 
-	elog(DEBUG2, "udp-ic: receiver thread shutdown.");
-
+	ereportif(IC_LOG_DEBUG(), DEBUG1,
+			  (errmsg("%s CleanupMotionUDPIFC: receiver thread shutdown.", IC_UDP_LOG_PREFIX)));
+	
 	purgeCursorIcEntry(&rx_control_info.cursorHistoryTable);
 
 	destroyConnHashTable(&ic_control_info.connHtab);
@@ -1682,7 +1687,9 @@ connAddHash(ConnHashTable *ht, MotionConn *conn)
 	{
 		if (bin->conn == conn)
 		{
-			elog(DEBUG5, "connAddHash(): duplicate ?! node %d route %d", conn->conn_info.motNodeId, conn->route);
+			logConn(IC_LOG_DEBUG(), LOG,
+					"connAddHash: duplicate connection",
+					bin->conn);
 			return true;		/* false *only* indicates memory-alloc
 								 * failure. */
 		}
@@ -1794,20 +1801,13 @@ findConnByHeader(ConnHashTable *ht, icpkthdr *hdr)
 		{
 			ret = bin->conn;
 
-			if (DEBUG5 >= log_min_messages)
-				write_log("findConnByHeader: found. route %d state %d hashcode %d conn %p",
-						  ret->route, ret->state, hashcode, ret);
-
+			logConn(IC_LOG_DEBUG(), DEBUG1,
+					"findConnByHeader: found", bin->conn);
 			return ret;
 		}
 	}
-
-	if (DEBUG5 >= log_min_messages)
-		write_log("findConnByHeader: not found! (hdr->srcPid %d "
-				  "hdr->srcContentId %d hdr->dstContentId %d hdr->dstPid %d sess(%d:%d) cmd(%d:%d)) hashcode %d",
-				  hdr->srcPid, hdr->srcContentId, hdr->dstContentId, hdr->dstPid, hdr->sessionId,
-				  gp_session_id, hdr->icId, ic_control_info.ic_instance_id, hashcode);
-
+	logPkt(IC_LOG_DEBUG(), LOG,
+		   "findConnByHeader: conn for pkt not found", hdr);
 	return NULL;
 }
 
@@ -1860,9 +1860,8 @@ sendControlMessage(icpkthdr *pkt, int fd, struct sockaddr *addr, socklen_t peerL
 #ifdef USE_ASSERT_CHECKING
 	if (testmode_inject_fault(gp_udpic_dropacks_percent))
 	{
-#ifdef AMS_VERBOSE_LOGGING
-		write_log("THROW CONTROL MESSAGE with seq %d extraSeq %d srcpid %d despid %d", pkt->seq, pkt->extraSeq, pkt->srcPid, pkt->dstPid);
-#endif
+		logPkt(IC_LOG_DEBUG(), LOG,
+			   "sendControlMessage testmode, returning early", pkt);
 		return;
 	}
 #endif
@@ -1879,7 +1878,13 @@ sendControlMessage(icpkthdr *pkt, int fd, struct sockaddr *addr, socklen_t peerL
 	 */
 
 	if (n < pkt->len)
-		write_log("sendcontrolmessage: got error %d errno %d seq %d", n, errno, pkt->seq);
+	{
+		writelogif(IC_LOG_DEBUG(),
+						"%s sendcontrolmessage: %m", IC_UDP_LOG_PREFIX);
+		logPkt(n < pkt->len && IC_LOG_VERBOSE(), LOG,
+		   	"sendControlMessage: sendto failed", pkt);
+	}
+
 }
 
 /*
@@ -1924,11 +1929,7 @@ sendAck(MotionConn *conn, int32 flags, uint32 seq, uint32 extraSeq)
 	msg.extraSeq = extraSeq;
 	msg.len = sizeof(icpkthdr);
 
-#ifdef AMS_VERBOSE_LOGGING
-	write_log("sendack: flags 0x%x node %d route %d seq %d extraSeq %d",
-			  msg.flags, msg.motNodeId, conn->route, msg.seq, msg.extraSeq);
-#endif
-
+	logPkt(IC_LOG_DEBUG(), DEBUG1, "sendAck", &msg);
 	sendControlMessage(&msg, UDP_listenerFd, (struct sockaddr *) &conn->peer, conn->peer_len);
 
 }
@@ -1944,6 +1945,8 @@ sendAck(MotionConn *conn, int32 flags, uint32 seq, uint32 extraSeq)
 static void
 sendDisorderAck(MotionConn *conn, uint32 seq, uint32 extraSeq, uint32 lostPktCnt)
 {
+	Assert(conn->peer.ss_family == AF_INET || conn->peer.ss_family == AF_INET6);
+
 	icpkthdr   *disorderBuffer = rx_control_info.disorderBuffer;
 
 	memcpy(disorderBuffer, (char *) &conn->conn_info, sizeof(icpkthdr));
@@ -1953,13 +1956,8 @@ sendDisorderAck(MotionConn *conn, uint32 seq, uint32 extraSeq, uint32 lostPktCnt
 	disorderBuffer->extraSeq = extraSeq;
 	disorderBuffer->len = lostPktCnt * sizeof(uint32) + sizeof(icpkthdr);
 
-#ifdef AMS_VERBOSE_LOGGING
-	if (!(conn->peer.ss_family == AF_INET || conn->peer.ss_family == AF_INET6))
-	{
-		write_log("UDP Interconnect bug (in sendDisorderAck): trying to send ack when we don't know where to send to %s", conn->remoteHostAndPort);
-	}
-#endif
-
+	logPkt(IC_LOG_VERBOSE(), LOG,
+		   "sendDisorderAck", disorderBuffer);
 	sendControlMessage(disorderBuffer, UDP_listenerFd, (struct sockaddr *) &conn->peer, conn->peer_len);
 
 }
@@ -2006,23 +2004,15 @@ putRxBufferAndSendAck(MotionConn *conn, AckSendParam *param)
 	if (buf == NULL)
 	{
 		pthread_mutex_unlock(&ic_control_info.lock);
-		elog(FATAL, "putRxBufferAndSendAck: buffer is NULL");
+		ereport(FATAL, (errmsg("%s putRxBufferAndSendAck: buffer is NULL", IC_UDP_LOG_PREFIX)));
 	}
 
 	seq = buf->seq;
-
-#ifdef AMS_VERBOSE_LOGGING
-	elog(LOG, "putRxBufferAndSendAck conn %p pkt [seq %d] for node %d route %d, [head seq] %d queue size %d, queue head %d queue tail %d", conn, seq, buf->motNodeId, conn->route, conn->conn_info.seq - conn->pkt_q_size, conn->pkt_q_size, conn->pkt_q_head, conn->pkt_q_tail);
-#endif
 
 	conn->pkt_q[conn->pkt_q_head] = NULL;
 	conn->pBuff = NULL;
 	conn->pkt_q_head = (conn->pkt_q_head + 1) % conn->pkt_q_capacity;
 	conn->pkt_q_size--;
-
-#ifdef AMS_VERBOSE_LOGGING
-	elog(LOG, "putRxBufferAndSendAck conn %p pkt [seq %d] for node %d route %d, [head seq] %d queue size %d, queue head %d queue tail %d", conn, seq, buf->motNodeId, conn->route, conn->conn_info.seq - conn->pkt_q_size, conn->pkt_q_size, conn->pkt_q_head, conn->pkt_q_tail);
-#endif
 
 	putRxBufferToFreeList(&rx_buffer_pool, buf);
 
@@ -2070,7 +2060,7 @@ MlPutRxBufferIFC(ChunkTransportState *transportStates, int motNodeID, int route)
 	else
 	{
 		pthread_mutex_unlock(&ic_control_info.lock);
-		elog(FATAL, "Interconnect error: tried to release a NULL buffer");
+		ereport(FATAL, (errmsg("%s tried to release a NULL buffer", IC_UDP_LOG_PREFIX)));
 	}
 
 	pthread_mutex_unlock(&ic_control_info.lock);
@@ -2114,8 +2104,9 @@ getRxBuffer(RxBufferPool *p)
 		{
 			if (p->count > p->maxCount)
 			{
-				if (DEBUG3 >= log_min_messages)
-					write_log("Interconnect ran out of rx-buffers count/max %d/%d", p->count, p->maxCount);
+				writelogif(IC_LOG_DEBUG(),
+						   "%s ran out of rx-buffers count/max %d/%d",
+						   IC_UDP_LOG_PREFIX, p->count, p->maxCount);
 				break;
 			}
 
@@ -2216,8 +2207,6 @@ setSocketBufferSize(int fd, int type, int expectedSize, int leastSize)
 	if (getsockopt(fd, SOL_SOCKET, type, (char *) &bufSize, &skLen) < 0)
 		goto error;
 
-	elog(DEBUG1, "UDP-IC: xmit default buffer size %d bytes", bufSize);
-
 	/*
 	 * We'll try the expected size first, and fall back to least size if that
 	 * doesn't work.
@@ -2227,12 +2216,18 @@ setSocketBufferSize(int fd, int type, int expectedSize, int leastSize)
 	fun = "setsockopt";
 	while (setsockopt(fd, SOL_SOCKET, type, (const char *) &bufSize, skLen) < 0)
 	{
+		ereportif(IC_LOG_DEBUG(), DEBUG1,
+				  (errmsg("%s setSocketBufferSize: setsockopt failed to set buffer size = %d bytes",
+						   IC_UDP_LOG_PREFIX, bufSize),
+				   errdetail("%m")));
 		bufSize = bufSize >> 1;
 		if (bufSize < leastSize)
 			goto error;
 	}
 
-	elog(DEBUG1, "UDP-IC: xmit use buffer size %d bytes", bufSize);
+	ereportif(IC_LOG_DEBUG(), DEBUG1,
+			  (errmsg("%s setSocketBufferSize: socket current buffer size = %d bytes",
+					  IC_UDP_LOG_PREFIX, bufSize)));
 
 	return bufSize;
 
@@ -2277,34 +2272,39 @@ setXmitSocketOptions(int txfd)
 
 }
 
-#if defined(USE_ASSERT_CHECKING) || defined(AMS_VERBOSE_LOGGING)
-
 /*
  * icBufferListLog
  * 		Log the buffer list.
  */
 static void
-icBufferListLog(ICBufferList *list)
+icBufferListLog(bool condition, int elevel, char *prefix, ICBufferList *list)
 {
-	write_log("Length %d, type %d headptr %p", list->length, list->type, &list->head);
+
+	if (list == NULL || list->length == 0)
+		return;
 
 	ICBufferLink *bufLink = list->head.next;
 
 	int			len = list->length;
 	int			i = 0;
 
+	writelogif(condition && log_min_messages <= elevel,
+			   "%s %s Length %d, type %d headptr %p",
+			   IC_UDP_LOG_PREFIX, prefix, list->length, list->type, &list->head);
+
 	while (bufLink != &list->head && len > 0)
 	{
 		ICBuffer   *buf = (list->type == ICBufferListType_Primary ? GET_ICBUFFER_FROM_PRIMARY(bufLink)
 						   : GET_ICBUFFER_FROM_SECONDARY(bufLink));
 
-		write_log("Node %d, linkptr %p", i++, bufLink);
-		logPkt("from list", buf->pkt);
+		writelogif(condition,
+				   "%s %s Node %d, linkptr %p", IC_UDP_LOG_PREFIX, prefix, i++, bufLink);
+
+		logICBuffer(condition, elevel, "", buf);
 		bufLink = bufLink->next;
 		len--;
 	}
 }
-#endif
 
 #ifdef USE_ASSERT_CHECKING
 /*
@@ -2328,7 +2328,7 @@ icBufferListCheck(char *prefix, ICBufferList *list)
 	if (list->length == 0 && (list->head.prev != list->head.next && list->head.prev != &list->head))
 	{
 		write_log("ICBufferList ERROR %s: length is 0, &list->head %p, prev %p, next %p", prefix, &list->head, list->head.prev, list->head.next);
-		icBufferListLog(list);
+		icBufferListLog(true, LOG, prefix, list);
 		goto error;
 	}
 
@@ -2345,7 +2345,7 @@ icBufferListCheck(char *prefix, ICBufferList *list)
 	if (link != &list->head)
 	{
 		write_log("ICBufferList ERROR: %s len %d", prefix, list->length);
-		icBufferListLog(list);
+		icBufferListLog(true, LOG, prefix, list);
 		goto error;
 	}
 
@@ -2726,9 +2726,9 @@ startOutgoingUDPConnections(ChunkTransportState *transportStates,
 
 	recvSlice = (Slice *) list_nth(transportStates->sliceTable->slices, sendSlice->parentIndex);
 
-	if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-		elog(DEBUG1, "Interconnect seg%d slice%d setting up sending motion node",
-			 GpIdentity.segindex, sendSlice->sliceIndex);
+	ereportif(IC_LOG_VERBOSE(), LOG,
+			  (errmsg("%s startOutgoingUDPConnections: seg%d slice%d setting up sending motion node",
+					  IC_UDP_LOG_PREFIX, GpIdentity.segindex, sendSlice->sliceIndex)));
 
 	pEntry = createChunkTransportState(transportStates,
 									   sendSlice,
@@ -2830,8 +2830,8 @@ getSockAddr(struct sockaddr_storage *peer, socklen_t *peer_len, const char *list
 
 		ereport(ERROR,
 				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-				 errmsg("interconnect error: Could not parse remote listener address: '%s' port '%d': %s",
-						listenerAddr, listenerPort, gai_strerror(ret)),
+				 errmsg("%s could not parse remote listener address: '%s' port '%d': %s",
+						IC_UDP_LOG_PREFIX, listenerAddr, listenerPort, gai_strerror(ret)),
 				 errdetail("getaddrinfo() unable to parse address: '%s'",
 						   listenerAddr)));
 	}
@@ -2840,8 +2840,10 @@ getSockAddr(struct sockaddr_storage *peer, socklen_t *peer_len, const char *list
 	 * Since we aren't using name resolution, getaddrinfo will return only 1
 	 * entry
 	 */
+	ereportif(IC_LOG_DEBUG(), LOG,
+			  (errmsg("%s getSockAddr: socket ai_family %d ai_socktype %d ai_protocol %d for %s",
+					  IC_UDP_LOG_PREFIX, addrs->ai_family, addrs->ai_socktype, addrs->ai_protocol, listenerAddr)));
 
-	elog(DEBUG1, "GetSockAddr socket ai_family %d ai_socktype %d ai_protocol %d for %s ", addrs->ai_family, addrs->ai_socktype, addrs->ai_protocol, listenerAddr);
 	memset(peer, 0, sizeof(struct sockaddr_storage));
 	memcpy(peer, addrs->ai_addr, addrs->ai_addrlen);
 	*peer_len = addrs->ai_addrlen;
@@ -2898,7 +2900,7 @@ setupOutgoingUDPConnection(ChunkTransportState *transportStates, ChunkTransportS
 			{
 				ereport(ERROR,
 						(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-						 errmsg("interconnect Error: Could not get port from socket"),
+						 errmsg("%s could not get port from socket", IC_UDP_LOG_PREFIX),
 						 errdetail("%m")));
 			}
 			Assert(pEntry->txfd_family == source_addr.ss_family);
@@ -2920,7 +2922,9 @@ setupOutgoingUDPConnection(ChunkTransportState *transportStates, ChunkTransportS
 			 */
 			if (pEntry->txfd_family == AF_INET6)
 			{
-				elog(DEBUG1, "We are inet6, remote is inet.  Converting to v4 mapped address.");
+				ereportif(IC_LOG_DEBUG(), LOG,
+						  ((errmsg("%s setupOutgoingUDPConnection: socket family mismatch", IC_UDP_LOG_PREFIX)),
+						   errdetail("Socket was created as IPv6 (AF_INET6), but address is IPv4 (AF_INET)")));
 				ConvertToIPv4MappedAddr(&conn->peer, &conn->peer_len);
 			}
 			else
@@ -2933,19 +2937,13 @@ setupOutgoingUDPConnection(ChunkTransportState *transportStates, ChunkTransportS
 				 * but there is currently no code path where that could
 				 * happen.  So this must be an error.
 				 */
-				elog(ERROR, "Trying to use an IPv4 (AF_INET) socket to send to an IPv6 address");
+				ereport(ERROR,
+						(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+						 errmsg("%s socket family mismatch", IC_UDP_LOG_PREFIX),
+						 errdetail("Socket was created as IPv4 (AF_INET), but address is IPv6 (AF_INET6)")));
 			}
 		}
 	}
-
-	if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-		ereport(DEBUG1, (errmsg("Interconnect connecting to seg%d slice%d %s "
-								"pid=%d sockfd=%d",
-								conn->remoteContentId,
-								pEntry->recvSlice->sliceIndex,
-								conn->remoteHostAndPort,
-								conn->cdbProc->pid,
-								conn->sockfd)));
 
 	/* send connection request */
 	MemSet(&conn->conn_info, 0, sizeof(conn->conn_info));
@@ -2957,11 +2955,6 @@ setupOutgoingUDPConnection(ChunkTransportState *transportStates, ChunkTransportS
 	conn->conn_info.sendSliceIndex = pEntry->sendSlice->sliceIndex;
 	conn->conn_info.srcContentId = GpIdentity.segindex;
 	conn->conn_info.dstContentId = conn->cdbProc->contentid;
-
-	if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-		elog(DEBUG1, "setupOutgoingUDPConnection: node %d route %d srccontent %d dstcontent %d: %s",
-			 pEntry->motNodeId, conn->route, GpIdentity.segindex, conn->cdbProc->contentid, conn->remoteHostAndPort);
-
 	conn->conn_info.srcListenerPort = (Gp_listener_port >> 16) & 0x0ffff;
 	conn->conn_info.srcPid = MyProcPid;
 	conn->conn_info.dstPid = conn->cdbProc->pid;
@@ -2981,6 +2974,9 @@ setupOutgoingUDPConnection(ChunkTransportState *transportStates, ChunkTransportS
 	conn->stillActive = true;
 	conn->conn_info.seq = 1;
 	Assert(conn->peer.ss_family == AF_INET || conn->peer.ss_family == AF_INET6);
+
+	logConn(IC_LOG_VERBOSE(), LOG,
+			"setupOutgoingUDPConnection", conn);
 
 }								/* setupOutgoingUDPConnection */
 
@@ -3022,6 +3018,9 @@ handleCachedPackets(void)
 				setupConn = findConnByHeader(&ic_control_info.connHtab, pkt);
 				if (setupConn == NULL)
 				{
+					logPkt(IC_LOG_VERBOSE(), LOG,
+						   "handleCachedPackets: conn for pkt not found", pkt);
+
 					/* mismatch! */
 					putRxBufferToFreeList(&rx_buffer_pool, pkt);
 					cachedConn->pkt_q[j] = NULL;
@@ -3140,9 +3139,9 @@ SetupUDPIFCInterconnect_Internal(SliceTable *sliceTable)
 			 */
 			if (distTransId != rx_control_info.lastDXatId)
 			{
-				if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-					elog(DEBUG1, "prune cursor history table (count %d), icid %d, prune_id %d",
-						 ich_table->count, sliceTable->ic_instance_id, sliceTable->ic_instance_id);
+				ereportif(IC_LOG_DEBUG(), LOG,
+						  (errmsg("%s prune cursor history table (count %d), icid %d, prune_id %d",
+								  IC_UDP_LOG_PREFIX, ich_table->count, sliceTable->ic_instance_id, sliceTable->ic_instance_id)));
 				pruneCursorIcEntry(ich_table, sliceTable->ic_instance_id);
 			}
 		}
@@ -3170,9 +3169,10 @@ SetupUDPIFCInterconnect_Internal(SliceTable *sliceTable)
 				 */
 				if (prune_id < sliceTable->ic_instance_id)
 				{
-					if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-						elog(DEBUG1, "prune cursor history table (count %d), icid %d, prune_id %d",
-							 ich_table->count, sliceTable->ic_instance_id, prune_id);
+					ereportif(IC_LOG_DEBUG(), LOG,
+							  (errmsg("%s prune cursor history table (count %d), icid %d, prune_id %d",
+									  IC_UDP_LOG_PREFIX, ich_table->count, sliceTable->ic_instance_id, prune_id)));
+
 					pruneCursorIcEntry(ich_table, prune_id);
 				}
 			}
@@ -3193,9 +3193,9 @@ SetupUDPIFCInterconnect_Internal(SliceTable *sliceTable)
 		aSlice = (Slice *) list_nth(interconnect_context->sliceTable->slices, childId);
 		numProcs = list_length(aSlice->primaryProcesses);
 
-		if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-			elog(DEBUG1, "Setup recving connections: my slice %d, childId %d",
-				 mySlice->sliceIndex, childId);
+		ereportif(IC_LOG_VERBOSE(), LOG,
+				  (errmsg("%s SetupUDPInterconnect: my slice %d, childId %d",
+						  IC_UDP_LOG_PREFIX, mySlice->sliceIndex, childId)));
 
 		pEntry = createChunkTransportState(interconnect_context, aSlice, mySlice, numProcs);
 
@@ -3298,12 +3298,12 @@ SetupUDPIFCInterconnect_Internal(SliceTable *sliceTable)
 		ic_control_info.lastExpirationCheckTime = 0;
 	}
 
-	if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-		ereport(DEBUG1, (errmsg("SetupUDPInterconnect will activate "
-								"%d incoming, %d outgoing routes for ic_instancce_id %d. "
-								"Listening on ports=%d/%d sockfd=%d.",
-								expectedTotalIncoming, expectedTotalOutgoing, sliceTable->ic_instance_id,
-								Gp_listener_port & 0x0ffff, (Gp_listener_port >> 16) & 0x0ffff, UDP_listenerFd)));
+	ereportif(IC_LOG_VERBOSE(), LOG,
+			  (errmsg("%s SetupUDPInterconnect: activated "
+					  "%d incoming, %d outgoing routes for ic_instance_id %d. "
+					  "Listening on ports=%d/%d sockfd=%d.",
+					  IC_UDP_LOG_PREFIX, expectedTotalIncoming, expectedTotalOutgoing, sliceTable->ic_instance_id,
+					  Gp_listener_port & 0x0ffff, (Gp_listener_port >> 16) & 0x0ffff, UDP_listenerFd)));
 
 	/*
 	 * If there are packets cached by background thread, add them to the
@@ -3398,9 +3398,8 @@ freeDisorderedPackets(MotionConn *conn)
 
 		if (buf != NULL)
 		{
-			if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-				elog(DEBUG1, "CLEAR Out-of-order PKT: conn %p pkt [seq %d] for node %d route %d, [head seq] %d queue size %d, queue head %d queue tail %d", conn, buf->seq, buf->motNodeId, conn->route, conn->conn_info.seq - conn->pkt_q_size, conn->pkt_q_size, conn->pkt_q_head, conn->pkt_q_tail);
-
+			logPkt(IC_LOG_DEBUG(), LOG,
+				   "freeDisorderedPackets: free disordered packet", buf);
 			/* return the buffer into the free list. */
 			putRxBufferToFreeList(&rx_buffer_pool, buf);
 			conn->pkt_q[k] = NULL;
@@ -3457,13 +3456,14 @@ TeardownUDPIFCInterconnect_Internal(ChunkTransportState *transportStates,
 
 	if (transportStates == NULL || transportStates->sliceTable == NULL)
 	{
-		elog(LOG, "TeardownUDPIFCInterconnect: missing slice table.");
+		ereport(LOG,
+				(errmsg("%s TeardownUDPIFCInterconnect: missing slice table", IC_UDP_LOG_PREFIX)));
 		return;
 	}
-
-	if (!transportStates->states)
+	else if (!transportStates->states)
 	{
-		elog(LOG, "TeardownUDPIFCInterconnect: missing states.");
+		ereport(LOG,
+				(errmsg("%s TeardownUDPIFCInterconnect: missing states", IC_UDP_LOG_PREFIX)));
 		return;
 	}
 
@@ -3472,19 +3472,19 @@ TeardownUDPIFCInterconnect_Internal(ChunkTransportState *transportStates,
 	HOLD_INTERRUPTS();
 
 	/* Log the start of TeardownInterconnect. */
-	if (gp_log_interconnect >= GPVARS_VERBOSITY_TERSE)
+	if (IC_LOG_TERSE())
 	{
 		int			elevel = 0;
 
 		if (hasErrors || !transportStates->activated)
 		{
-			if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
+			if (IC_LOG_DEBUG())
 				elevel = LOG;
 			else
 				elevel = DEBUG1;
 		}
-		else if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-			elevel = DEBUG4;
+		else if (IC_LOG_DEBUG())
+			elevel = DEBUG1;
 
 		if (elevel)
 			ereport(elevel, (errmsg("Interconnect seg%d slice%d cleanup state: "
@@ -3493,11 +3493,11 @@ TeardownUDPIFCInterconnect_Internal(ChunkTransportState *transportStates,
 									hasErrors ? "hasErrors" : "normal",
 									transportStates->activated ? "completed" : "exited")));
 
-		/* if setup did not complete, log the slicetable */
-		if (!transportStates->activated &&
-			gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-			elog_node_display(DEBUG3, "local slice table", transportStates->sliceTable, true);
 	}
+
+	/* if setup did not complete, or gp_log_interconnect = 'debug', log the slicetable */
+	if (!transportStates->activated || IC_LOG_DEBUG())
+		elog_node_display(DEBUG1, "local slice table", transportStates->sliceTable, true);
 
 	/*
 	 * add lock to protect the hash table, since background thread is still
@@ -3519,10 +3519,10 @@ TeardownUDPIFCInterconnect_Internal(ChunkTransportState *transportStates,
 		parentSlice = (Slice *) list_nth(transportStates->sliceTable->slices, mySlice->parentIndex);
 
 		/* cleanup a Sending motion node. */
-		if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-			elog(DEBUG1, "Interconnect seg%d slice%d closing connections to slice%d (%d peers)",
-				 GpIdentity.segindex, mySlice->sliceIndex, mySlice->parentIndex,
-				 list_length(parentSlice->primaryProcesses));
+		ereportif(IC_LOG_VERBOSE(), LOG,
+				  (errmsg("%s TeardownUDPIFCInterconnect: slice%d closing connections to slice%d (%d peers)",
+						  IC_UDP_LOG_PREFIX, mySlice->sliceIndex, mySlice->parentIndex,
+						  list_length(parentSlice->primaryProcesses))));
 
 		/*
 		 * In the olden days, we required that the error case successfully
@@ -3600,9 +3600,9 @@ TeardownUDPIFCInterconnect_Internal(ChunkTransportState *transportStates,
 			pEntry = removeChunkTransportState(transportStates, aSlice->sliceIndex);
 			Assert(pEntry);
 
-			if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-				elog(DEBUG1, "Interconnect closing connections from slice%d",
-					 aSlice->sliceIndex);
+			ereportif(IC_LOG_VERBOSE(), LOG,
+					  (errmsg("%s TeardownUDPIFCInterconnect: closing connections from slice%d",
+					  		  IC_UDP_LOG_PREFIX, aSlice->sliceIndex)));
 			isReceiver = true;
 
 			if (pEntry->conns)
@@ -3663,6 +3663,7 @@ TeardownUDPIFCInterconnect_Internal(ChunkTransportState *transportStates,
 		/* If this happened, there are some memory leaks.. */
 		if (rx_buffer_pool.freeList == NULL)
 		{
+			/* FIXME: We should not be erroring out during teardown */
 			pthread_mutex_unlock(&ic_control_info.lock);
 			elog(FATAL, "freelist NULL: count %d max %d buf %p", rx_buffer_pool.count, rx_buffer_pool.maxCount, rx_buffer_pool.freeList);
 		}
@@ -3683,33 +3684,24 @@ TeardownUDPIFCInterconnect_Internal(ChunkTransportState *transportStates,
 		rx_control_info.lastTornIcId = transportStates->sliceTable->ic_instance_id;
 	}
 
-	elog((gp_interconnect_log_stats ? LOG : DEBUG1), "Interconnect State: "
-		 "isSender %d isReceiver %d "
-		 "snd_queue_depth %d recv_queue_depth %d Gp_max_packet_size %d "
-		 "UNACK_QUEUE_RING_SLOTS_NUM %d TIMER_SPAN %lld DEFAULT_RTT %d "
-		 "hasErrors %d, ic_instance_id %d ic_id_last_teardown %d "
-		 "snd_buffer_pool.count %d snd_buffer_pool.maxCount %d snd_sock_bufsize %d recv_sock_bufsize %d "
-		 "snd_pkt_count %d retransmits %d crc_errors %d"
-		 " recv_pkt_count %d recv_ack_num %d"
-		 " recv_queue_size_avg %f"
-		 " capacity_avg %f"
-		 " freebuf_avg %f "
-		 "mismatch_pkt_num %d disordered_pkt_num %d duplicated_pkt_num %d"
-		 " rtt/dev [" UINT64_FORMAT "/" UINT64_FORMAT ", %f/%f, " UINT64_FORMAT "/" UINT64_FORMAT "] "
-		 " cwnd %f status_query_msg_num %d",
-		 ic_control_info.isSender, isReceiver,
-		 Gp_interconnect_snd_queue_depth, Gp_interconnect_queue_depth, Gp_max_packet_size,
-		 UNACK_QUEUE_RING_SLOTS_NUM, TIMER_SPAN, DEFAULT_RTT,
-		 hasErrors, transportStates->sliceTable->ic_instance_id, rx_control_info.lastTornIcId,
-		 snd_buffer_pool.count, snd_buffer_pool.maxCount, ic_control_info.socketSendBufferSize, ic_control_info.socketRecvBufferSize,
-		 ic_statistics.sndPktNum, ic_statistics.retransmits, ic_statistics.crcErrors,
-		 ic_statistics.recvPktNum, ic_statistics.recvAckNum,
-		 (double) ((double) ic_statistics.totalRecvQueueSize) / ((double) ic_statistics.recvQueueSizeCountingTime),
-		 (double) ((double) ic_statistics.totalCapacity) / ((double) ic_statistics.capacityCountingTime),
-		 (double) ((double) ic_statistics.totalBuffers) / ((double) ic_statistics.bufferCountingTime),
-		 ic_statistics.mismatchNum, ic_statistics.disorderedPktNum, ic_statistics.duplicatedPktNum,
-		 (minRtt == ~((uint64) 0) ? 0 : minRtt), (minDev == ~((uint64) 0) ? 0 : minDev), avgRtt, avgDev, maxRtt, maxDev,
-		 snd_control_info.cwnd, ic_statistics.statusQueryMsgNum);
+	ereportif(gp_interconnect_log_stats || IC_LOG_DEBUG(), LOG, 
+			  (errmsg("%s Stats for instance %d: "
+			  "isSender %d isReceiver %d hasErrors %d snd_queue_depth %d recv_queue_depth %d Gp_max_packet_size %d "
+			  "ic_id_last_teardown %d\n\tsnd_buffer_pool.count %d snd_buffer_pool.maxCount %d snd_sock_bufsize %d recv_sock_bufsize %d "
+			  "snd_pkt_count %d retransmits %d crc_errors %d\n\trecv_pkt_count %d recv_ack_num %d recv_queue_size_avg %f "
+			  "capacity_avg %f freebuf_avg %f mismatch_pkt_num %d disordered_pkt_num %d duplicated_pkt_num %d\n\t"
+			  "rtt/dev [" UINT64_FORMAT "/" UINT64_FORMAT ", %f/%f, " UINT64_FORMAT "/" UINT64_FORMAT "] cwnd %f status_query_msg_num %d ",
+			  IC_UDP_LOG_PREFIX, ic_control_info.ic_instance_id, ic_control_info.isSender, isReceiver, hasErrors,
+			  Gp_interconnect_snd_queue_depth, Gp_interconnect_queue_depth, Gp_max_packet_size, rx_control_info.lastTornIcId,
+			  snd_buffer_pool.count, snd_buffer_pool.maxCount, ic_control_info.socketSendBufferSize, ic_control_info.socketRecvBufferSize,
+			  ic_statistics.sndPktNum, ic_statistics.retransmits, ic_statistics.crcErrors,
+			  ic_statistics.recvPktNum, ic_statistics.recvAckNum,
+			  (double) ((double) ic_statistics.totalRecvQueueSize) / ((double) ic_statistics.recvQueueSizeCountingTime),
+			  (double) ((double) ic_statistics.totalCapacity) / ((double) ic_statistics.capacityCountingTime),
+			  (double) ((double) ic_statistics.totalBuffers) / ((double) ic_statistics.bufferCountingTime),
+			  ic_statistics.mismatchNum, ic_statistics.disorderedPktNum, ic_statistics.duplicatedPktNum,
+			  (minRtt == ~((uint64) 0) ? 0 : minRtt), (minDev == ~((uint64) 0) ? 0 : minDev), avgRtt, avgDev, maxRtt, maxDev,
+			  snd_control_info.cwnd, ic_statistics.statusQueryMsgNum)));
 
 	ic_control_info.isSender = false;
 	memset(&ic_statistics, 0, sizeof(ICStatistics));
@@ -3731,9 +3723,6 @@ TeardownUDPIFCInterconnect_Internal(ChunkTransportState *transportStates,
 		}
 		pfree(transportStates);
 	}
-
-	if (gp_log_interconnect >= GPVARS_VERBOSITY_TERSE)
-		elog(DEBUG1, "TeardownUDPIFCInterconnect successful");
 
 	RESUME_INTERRUPTS();
 }
@@ -3773,7 +3762,6 @@ TeardownUDPIFCInterconnect(ChunkTransportState *transportStates,
 static void
 prepareRxConnForRead(MotionConn *conn)
 {
-	elog(DEBUG3, "In prepareRxConnForRead: conn %p, q_head %d q_tail %d q_size %d", conn, conn->pkt_q_head, conn->pkt_q_tail, conn->pkt_q_size);
 
 	Assert(conn->pkt_q[conn->pkt_q_head] != NULL);
 	conn->pBuff = conn->pkt_q[conn->pkt_q_head];
@@ -3796,10 +3784,6 @@ receiveChunksUDPIFC(ChunkTransportState *pTransportStates, ChunkTransportStateEn
 	bool		directed = false;
 	MotionConn *rxconn = NULL;
 	TupleChunkListItem tcItem = NULL;
-
-#ifdef AMS_VERBOSE_LOGGING
-	elog(DEBUG5, "receivechunksUDP: motnodeid %d", motNodeID);
-#endif
 
 	Assert(pTransportStates);
 	Assert(pTransportStates->sliceTable);
@@ -3828,7 +3812,10 @@ receiveChunksUDPIFC(ChunkTransportState *pTransportStates, ChunkTransportStateEn
 
 			prepareRxConnForRead(rxconn);
 
-			elog(DEBUG2, "receiveChunksUDPIFC: non-directed rx woke on route %d", rx_control_info.mainWaitingState.reachRoute);
+			ereportif(IC_LOG_DEBUG(), DEBUG1,
+					 (errmsg_internal("%s receiveChunksUDPIFCLoop: non-directed rx woke on route %d",
+									  IC_UDP_LOG_PREFIX, rx_control_info.mainWaitingState.reachRoute)));
+
 			resetMainThreadWaiting(&rx_control_info.mainWaitingState);
 		}
 
@@ -3840,7 +3827,6 @@ receiveChunksUDPIFC(ChunkTransportState *pTransportStates, ChunkTransportStateEn
 
 			pthread_mutex_unlock(&ic_control_info.lock);
 
-			elog(DEBUG2, "got data with length %d", rxconn->recvBytes);
 			/* successfully read into this connection's buffer. */
 			tcItem = RecvTupleChunk(rxconn, pTransportStates);
 
@@ -3882,11 +3868,6 @@ receiveChunksUDPIFC(ChunkTransportState *pTransportStates, ChunkTransportStateEn
 		if (waitFd != PGINVALID_SOCKET)
 			wakeEvents |= WL_SOCKET_READABLE;
 
-		if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-		{
-			elog(DEBUG5, "waiting (timed) on route %d %s", rx_control_info.mainWaitingState.waitingRoute,
-				 (rx_control_info.mainWaitingState.waitingRoute == ANY_ROUTE ? "(any route)" : ""));
-		}
 		(void) WaitLatchOrSocket(&ic_control_info.latch,
 								 wakeEvents, waitFd,
 								 MAIN_THREAD_COND_TIMEOUT_MS);
@@ -3914,8 +3895,14 @@ receiveChunksUDPIFC(ChunkTransportState *pTransportStates, ChunkTransportStateEn
 			if (!PostmasterIsAlive())
 				ereport(FATAL,
 						(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-						 errmsg("interconnect failed to recv chunks"),
+						 errmsg("%s receiveChunksUDPIFCLoop: failed to recv chunks", IC_UDP_LOG_PREFIX),
 						 errdetail("Postmaster is not alive.")));
+
+			/* Log that we're still waiting on data every 64 retries */
+			ereportif(IC_LOG_VERBOSE(), LOG,
+					  (errmsg("%s receiveChunksUDPIFCLoop: waiting for data on route %d%s retries %d",
+							  IC_UDP_LOG_PREFIX, rx_control_info.mainWaitingState.waitingRoute,
+							  (rx_control_info.mainWaitingState.waitingRoute == ANY_ROUTE ? "(any route)" : ""), retries)));
 		}
 
 		pthread_mutex_lock(&ic_control_info.lock);
@@ -3944,13 +3931,13 @@ RecvTupleChunkFromAnyUDPIFC_Internal(ChunkTransportState *transportStates,
 	bool		found = false;
 
 	if (!transportStates)
-	{
-		elog(FATAL, "RecvTupleChunkFromAnyUDPIFC: missing context");
-	}
+		ereport(FATAL,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+			 	 errmsg("RecvTupleChunkFromAnyUDPIFC: missing context")));
 	else if (!transportStates->activated)
-	{
-		elog(FATAL, "RecvTupleChunkFromAnyUDPIFC: interconnect context not active!");
-	}
+		ereport(FATAL,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+			 	 errmsg("RecvTupleChunkFromAnyUDPIFC: interconnect context not active")));
 
 	getChunkTransportState(transportStates, motNodeID, &pEntry);
 
@@ -3991,16 +3978,21 @@ RecvTupleChunkFromAnyUDPIFC_Internal(ChunkTransportState *transportStates,
 
 	/* no data pending in our queue */
 
-#ifdef AMS_VERBOSE_LOGGING
-	elog(LOG, "RecvTupleChunkFromAnyUDPIFC(): activeCount is %d", activeCount);
-#endif
+
+	ereportif(IC_LOG_DEBUG(), DEBUG1,
+			  (errmsg("%s RecvTupleChunkFromAnyUDPIFC: no data pending, activeCount is %d",
+					  IC_UDP_LOG_PREFIX, activeCount)));
+
 	if (activeCount == 0)
 	{
 		pthread_mutex_unlock(&ic_control_info.lock);
 		return NULL;
 	}
 
-	/* receiveChunksUDPIFC() releases ic_control_info.lock as a side-effect */
+	/* 
+	 *  At least one conn is still active, so block and wait for UDP traffic.
+	 *  receiveChunksUDPIFC() releases ic_control_info.lock as a side-effect
+	 */
 	tcItem = receiveChunksUDPIFC(transportStates, pEntry, motNodeID, srcRoute, NULL);
 
 	pEntry->scanStart = *srcRoute + 1;
@@ -4053,40 +4045,27 @@ RecvTupleChunkFromUDPIFC_Internal(ChunkTransportState *transportStates,
 	int16		route;
 
 	if (!transportStates)
-	{
-		elog(FATAL, "RecvTupleChunkFromUDPIFC: missing context");
-	}
+		ereport(FATAL,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+			 	 errmsg("RecvTupleChunkFromUDPIFC: missing context")));
 	else if (!transportStates->activated)
-	{
-		elog(FATAL, "RecvTupleChunkFromUDPIFC: interconnect context not active!");
-	}
-
-#ifdef AMS_VERBOSE_LOGGING
-	elog(LOG, "RecvTupleChunkFromUDPIFC().");
-#endif
+		ereport(FATAL,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+			 	 errmsg("RecvTupleChunkFromUDPIFC: interconnect context not active")));
 
 	/* check em' */
 	ML_CHECK_FOR_INTERRUPTS(transportStates->teardownActive);
 
-#ifdef AMS_VERBOSE_LOGGING
-	elog(DEBUG5, "RecvTupleChunkFromUDPIFC(motNodID=%d, srcRoute=%d)", motNodeID, srcRoute);
-#endif
-
 	getChunkTransportState(transportStates, motNodeID, &pEntry);
 	conn = pEntry->conns + srcRoute;
-
-#ifdef AMS_VERBOSE_LOGGING
-	if (!conn->stillActive)
-	{
-		elog(LOG, "RecvTupleChunkFromUDPIFC(): connection inactive ?!");
-	}
-#endif
 
 	pthread_mutex_lock(&ic_control_info.lock);
 
 	if (!conn->stillActive)
 	{
 		pthread_mutex_unlock(&ic_control_info.lock);
+		logConn(IC_LOG_VERBOSE(), LOG,
+				"RecvTupleChunkFromUDPIFC: connection inactive", conn);
 		return NULL;
 	}
 
@@ -4195,31 +4174,6 @@ aggregateStatistics(ChunkTransportStateEntry *pEntry)
 }
 
 /*
- * logPkt
- * 		Log a packet.
- *
- */
-static inline void
-logPkt(char *prefix, icpkthdr *pkt)
-{
-	write_log("%s [%s: seq %d extraSeq %d]: motNodeId %d, crc %d len %d "
-			  "srcContentId %d dstDesContentId %d "
-			  "srcPid %d dstPid %d "
-			  "srcListenerPort %d dstListernerPort %d "
-			  "sendSliceIndex %d recvSliceIndex %d "
-			  "sessionId %d icId %d "
-			  "flags %d ",
-			  prefix, pkt->flags & UDPIC_FLAGS_RECEIVER_TO_SENDER ? "ACK" : "DATA",
-			  pkt->seq, pkt->extraSeq, pkt->motNodeId, pkt->crc, pkt->len,
-			  pkt->srcContentId, pkt->dstContentId,
-			  pkt->srcPid, pkt->dstPid,
-			  pkt->srcListenerPort, pkt->dstListenerPort,
-			  pkt->sendSliceIndex, pkt->recvSliceIndex,
-			  pkt->sessionId, pkt->icId,
-			  pkt->flags);
-}
-
-/*
  * handleAckedPacket
  * 		Called by sender to process acked packet.
  *
@@ -4310,23 +4264,24 @@ handleAckedPacket(MotionConn *ackConn, ICBuffer *buf, uint64 now)
 	if (buf->pkt->seq == 1)
 		ackConn->state = mcsStarted;
 
-	icBufferListAppend(&snd_buffer_pool.freeList, buf);
-
-#ifdef AMS_VERBOSE_LOGGING
-	write_log("REMOVEPKT %d from unack queue for route %d (retry %d) sndbufmaxcount %d sndbufcount %d sndbuffreelistlen %d, sntSeq %d consumedSeq %d recvAckSeq %d capacity %d, sndQ %d, unackQ %d", buf->pkt->seq, ackConn->route, buf->nRetry, snd_buffer_pool.maxCount, snd_buffer_pool.count, icBufferListLength(&snd_buffer_pool.freeList), buf->conn->sentSeq, buf->conn->consumedSeq, buf->conn->receivedAckSeq, buf->conn->capacity, icBufferListLength(&buf->conn->sndQueue), icBufferListLength(&buf->conn->unackQueue));
-	if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-	{
-		icBufferListLog(&buf->conn->unackQueue);
-		icBufferListLog(&buf->conn->sndQueue);
-	}
-#endif
+	icBufferListAppend(&snd_buffer_pool.freeList, buf);	
 }
 
 /*
- * handleAck
- * 		handle acks incoming from our upstream peers.
+ * handleAcks
+ * ------------
+ * Process incoming ACK packets on the sender side.
  *
- * if we receive a stop message, return true (caller will clean up).
+ * This function receives control messages from receivers (ACK, STOP, CAPACITY,
+ * DISORDER, DUPLICATE, NAK). For each incoming packet:
+ *
+ *  - If it’s valid and for this process/session, locate the corresponding MotionConn.
+ *  - Process capacity increases to update the flow control window.
+ *  - Handle STOP/EOS to cleanly tear down the connection.
+ *  - Handle retransmission-related ACKs (DUPLICATE, DISORDER).
+ *  - For regular ACKs, remove acknowledged buffers from the unack queue.
+ *
+ * Returns true if a STOP message was received (so caller can clean up).
  */
 static bool
 handleAcks(ChunkTransportState *transportStates, ChunkTransportStateEntry *pEntry)
@@ -4367,8 +4322,8 @@ handleAcks(ChunkTransportState *transportStates, ChunkTransportStateEntry *pEntr
 
 			ereport(ERROR,
 					(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-					 errmsg("interconnect error waiting for peer ack"),
-					 errdetail("During recvfrom() call.")));
+					 errmsg("%s error waiting for peer ack", IC_UDP_LOG_PREFIX),
+					 errdetail("%m")));
 		}
 		else if (n < sizeof(struct icpkthdr))
 		{
@@ -4387,8 +4342,8 @@ handleAcks(ChunkTransportState *transportStates, ChunkTransportStateEntry *pEntr
 			if (!checkCRC(pkt))
 			{
 				pg_atomic_add_fetch_u32((pg_atomic_uint32 *) &ic_statistics.crcErrors, 1);
-				if (DEBUG2 >= log_min_messages)
-					write_log("received network data error, dropping bad packet, user data unaffected.");
+				logPkt(IC_LOG_VERBOSE(), LOG,
+					   "handleAcks: CRC error on packet", pkt);
 				continue;
 			}
 		}
@@ -4411,7 +4366,8 @@ handleAcks(ChunkTransportState *transportStates, ChunkTransportStateEntry *pEntr
 
 			if (ackConn == NULL)
 			{
-				elog(LOG, "Received ack for unknown connection (flags 0x%x)", pkt->flags);
+				logPkt(IC_LOG_VERBOSE(), LOG,
+					   "handleAcks: received ACK for unknown connection", pkt);
 				continue;
 			}
 
@@ -4433,12 +4389,17 @@ handleAcks(ChunkTransportState *transportStates, ChunkTransportStateEntry *pEntr
 			 */
 
 			if (pkt->flags & UDPIC_FLAGS_NAK)
+			{
+				logPkt(IC_LOG_VERBOSE(), LOG,
+					   "handleAcks: NAK (startup race)", pkt);	
 				continue;
+			}
 
 			while (true)
 			{
 				if (pkt->flags & UDPIC_FLAGS_CAPACITY)
 				{
+					/* Receiver has freed up buffer space and sender can transmit more packets */
 					if (pkt->extraSeq > ackConn->consumedSeq)
 					{
 						ackConn->capacity += pkt->extraSeq - ackConn->consumedSeq;
@@ -4448,17 +4409,15 @@ handleAcks(ChunkTransportState *transportStates, ChunkTransportStateEntry *pEntr
 				}
 				else if (pkt->flags & UDPIC_FLAGS_DUPLICATE)
 				{
-					if (DEBUG1 >= log_min_messages)
-						write_log("GOTDUPACK [seq %d] from route %d; srcpid %d dstpid %d cmd %d flags 0x%x connseq %d", pkt->seq, ackConn->route, pkt->srcPid, pkt->dstPid, pkt->icId, pkt->flags, ackConn->conn_info.seq);
-
+					logPkt(IC_LOG_VERBOSE(), LOG,
+						   "handleAcks: DUPLICATE", pkt);
 					shouldSendBuffers |= (handleAckForDuplicatePkt(ackConn, pkt));
 					break;
 				}
 				else if (pkt->flags & UDPIC_FLAGS_DISORDER)
 				{
-					if (DEBUG1 >= log_min_messages)
-						write_log("GOTDISORDER [seq %d] from route %d; srcpid %d dstpid %d cmd %d flags 0x%x connseq %d", pkt->seq, ackConn->route, pkt->srcPid, pkt->dstPid, pkt->icId, pkt->flags, ackConn->conn_info.seq);
-
+					logPkt(IC_LOG_VERBOSE(), LOG,
+						   "handleAcks: DISORDER", pkt);
 					shouldSendBuffers |= (handleAckForDisorderPkt(transportStates, pEntry, ackConn, pkt));
 					break;
 				}
@@ -4470,27 +4429,30 @@ handleAcks(ChunkTransportState *transportStates, ChunkTransportStateEntry *pEntr
 				 */
 				if (pkt->seq < ackConn->receivedAckSeq)
 				{
-					if (DEBUG1 >= log_min_messages)
-						write_log("ack with bad seq?! expected (%d, %d] got %d flags 0x%x, capacity %d consumedSeq %d", ackConn->receivedAckSeq, ackConn->sentSeq, pkt->seq, pkt->flags, ackConn->capacity, ackConn->consumedSeq);
+					logPkt(IC_LOG_DEBUG(), DEBUG1,
+						   "handleAcks: old ACK", pkt);
 					break;
 				}
 
 				/* haven't gotten a stop request, maybe this is one ? */
 				if ((pkt->flags & UDPIC_FLAGS_STOP) && !ackConn->stopRequested && ackConn->stillActive)
 				{
-#ifdef AMS_VERBOSE_LOGGING
-					elog(LOG, "got ack with stop; srcpid %d dstpid %d cmd %d flags 0x%x pktseq %d connseq %d", pkt->srcPid, pkt->dstPid, pkt->icId, pkt->flags, pkt->seq, ackConn->conn_info.seq);
-#endif
+					logPkt(IC_LOG_VERBOSE(), LOG,
+						   "handleAcks: STOP ACK", pkt);
 					ackConn->stopRequested = true;
 					ackConn->conn_info.flags |= UDPIC_FLAGS_STOP;
 					ret = true;
 					/* continue to deal with acks */
 				}
 
+				/*
+				 * Duplicate ACK exactly matching last received ACK
+				 * FIXME: Refactor to remove this extra check.
+				 */
 				if (pkt->seq == ackConn->receivedAckSeq)
 				{
-					if (DEBUG1 >= log_min_messages)
-						write_log("ack with bad seq?! expected (%d, %d] got %d flags 0x%x, capacity %d consumedSeq %d", ackConn->receivedAckSeq, ackConn->sentSeq, pkt->seq, pkt->flags, ackConn->capacity, ackConn->consumedSeq);
+					logPkt(IC_LOG_DEBUG(), DEBUG1,
+						   "handleAcks: old ACK", pkt);
 					break;
 				}
 
@@ -4500,10 +4462,6 @@ handleAcks(ChunkTransportState *transportStates, ChunkTransportStateEntry *pEntr
 					ICBufferLink *link = NULL;
 					ICBufferLink *next = NULL;
 					ICBuffer   *buf = NULL;
-
-#ifdef AMS_VERBOSE_LOGGING
-					write_log("GOTACK [seq %d] from route %d; srcpid %d dstpid %d cmd %d flags 0x%x connseq %d", pkt->seq, ackConn->route, pkt->srcPid, pkt->dstPid, pkt->icId, pkt->flags, ackConn->conn_info.seq);
-#endif
 
 					link = icBufferListFirst(&ackConn->unackQueue);
 					buf = GET_ICBUFFER_FROM_PRIMARY(link);
@@ -4516,6 +4474,8 @@ handleAcks(ChunkTransportState *transportStates, ChunkTransportStateEntry *pEntr
 						link = next;
 						buf = GET_ICBUFFER_FROM_PRIMARY(link);
 					}
+					logPkt(IC_LOG_DEBUG(), DEBUG1,
+						   "handleAcks: ACK", pkt);
 				}
 				break;
 			}
@@ -4530,16 +4490,22 @@ handleAcks(ChunkTransportState *transportStates, ChunkTransportStateEntry *pEntr
 			if (shouldSendBuffers)
 				sendBuffers(transportStates, pEntry, ackConn);
 		}
-		else if (DEBUG1 >= log_min_messages)
-			write_log("handleAck: not the ack we're looking for (flags 0x%x)...mot(%d) content(%d:%d) srcpid(%d:%d) dstpid(%d) srcport(%d:%d) dstport(%d) sess(%d:%d) cmd(%d:%d)",
-					  pkt->flags, pkt->motNodeId,
-					  pkt->srcContentId, GpIdentity.segindex,
-					  pkt->srcPid, MyProcPid,
-					  pkt->dstPid,
-					  pkt->srcListenerPort, ((Gp_listener_port >> 16) & 0x0ffff),
-					  pkt->dstListenerPort,
-					  pkt->sessionId, gp_session_id,
-					  pkt->icId, sliceTbl->ic_instance_id);
+		else if (IC_LOG_VERBOSE())
+		{
+			ereport(LOG,
+					(errmsg_internal("%s handleAcks: rejected packet due to header mismatch "
+									 "[pkt->srcContentId=%d (expected=%d) pkt->srcPid=%d (expected=%d) "
+									 "pkt->srcListenerPort=%d (expected=%d) pkt->sessionId=%d (expected=%d) "
+									 "pkt->icId=%d (expected=%d)]",
+									 IC_UDP_LOG_PREFIX, pkt->srcContentId, GpIdentity.segindex,
+									 pkt->srcPid, MyProcPid,
+									 pkt->srcListenerPort, (Gp_listener_port >> 16) & 0x0ffff,
+									 pkt->sessionId, gp_session_id,
+									 pkt->icId, sliceTbl->ic_instance_id)));
+			logPkt(IC_LOG_VERBOSE(), LOG,
+				   "handleAcks: rejected packet due to header mismatch", pkt);
+		}
+
 	}
 }
 
@@ -4622,9 +4588,8 @@ sendOnce(ChunkTransportState *transportStates, ChunkTransportStateEntry *pEntry,
 #ifdef USE_ASSERT_CHECKING
 	if (testmode_inject_fault(gp_udpic_dropxmit_percent))
 	{
-#ifdef AMS_VERBOSE_LOGGING
-		write_log("THROW PKT with seq %d srcpid %d despid %d", buf->pkt->seq, buf->pkt->srcPid, buf->pkt->dstPid);
-#endif
+		logPkt(IC_LOG_DEBUG(), DEBUG1,
+			   "sendOnce testmode, returning early", buf->pkt);
 		return;
 	}
 #endif
@@ -4647,11 +4612,13 @@ xmit_retry:
 		 */
 		if (errno == EPERM)
 		{
-			ereport(LOG,
-					(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-					 errmsg("Interconnect error writing an outgoing packet: %m"),
-					 errdetail("error during sendto() for Remote Connection: contentId=%d at %s",
-							   conn->remoteContentId, conn->remoteHostAndPort)));
+
+			ereport(WARNING,
+					(errmsg("%s error writing an outgoing packet for contentId=%d at %s",
+						IC_UDP_LOG_PREFIX,  conn->remoteContentId, conn->remoteHostAndPort),
+					errdetail("%m"),
+					errhint("it may be cause by iptables, please check your settings")));
+
 			return;
 		}
 
@@ -4661,36 +4628,25 @@ xmit_retry:
 		 */
 		if (errno == EMSGSIZE)
 		{
-			ereport(ERROR, (errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-							errmsg("Interconnect error writing an outgoing packet: %m"),
-							errdetail("error during sendto() call (error:%d).\n"
-								  "For Remote Connection: contentId=%d at %s",
-								  errno, conn->remoteContentId,
-								  conn->remoteHostAndPort),
-							errhint("check if interface MTU is equal across the cluster and lower than gp_max_packet_size")));
+			ereport(ERROR,
+					(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+						errmsg("%s error writing an outgoing packet for contentId=%d at %s",
+							IC_UDP_LOG_PREFIX,  conn->remoteContentId, conn->remoteHostAndPort),
+						errdetail("%m"),
+						errhint("check if interface MTU is equal across the cluster and lower than gp_max_packet_size")));
 		}
 
-		ereport(ERROR, (errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-						errmsg("Interconnect error writing an outgoing packet: %m"),
-						errdetail("error during sendto() call (error:%d).\n"
-								  "For Remote Connection: contentId=%d at %s",
-								  errno, conn->remoteContentId,
-								  conn->remoteHostAndPort)));
+			ereport(ERROR,
+					(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+					 	errmsg("%s error writing an outgoing packet for contentId=%d at %s",
+							IC_UDP_LOG_PREFIX,  conn->remoteContentId, conn->remoteHostAndPort),
+						errdetail("%m")));
 		/* not reached */
 	}
 
 	if (n != buf->pkt->len)
-	{
-		if (DEBUG1 >= log_min_messages)
-			write_log("Interconnect error writing an outgoing packet [seq %d]: short transmit (given %d sent %d) during sendto() call."
-					  "For Remote Connection: contentId=%d at %s", buf->pkt->seq, buf->pkt->len, n,
-					  conn->remoteContentId,
-					  conn->remoteHostAndPort);
-#ifdef AMS_VERBOSE_LOGGING
-		logPkt("PKT DETAILS ", buf->pkt);
-#endif
-	}
-
+		logICBuffer(IC_LOG_VERBOSE(), LOG,
+					"sendOnce: short transmit during sendto() call", buf);
 	return;
 }
 
@@ -4705,20 +4661,11 @@ handleStopMsgs(ChunkTransportState *transportStates, ChunkTransportStateEntry *p
 {
 	int			i = 0;
 
-#ifdef AMS_VERBOSE_LOGGING
-	elog(DEBUG3, "handleStopMsgs: node %d", motionId);
-#endif
 	while (i < pEntry->numConns)
 	{
 		MotionConn *conn = NULL;
 
 		conn = pEntry->conns + i;
-
-#ifdef AMS_VERBOSE_LOGGING
-		elog(DEBUG3, "handleStopMsgs: node %d route %d %s %s", motionId, conn->route,
-			 (conn->stillActive ? "active" : "NOT active"), (conn->stopRequested ? "stop requested" : ""));
-		elog(DEBUG3, "handleStopMsgs: node %d route %d msgSize %d", motionId, conn->route, conn->msgSize);
-#endif
 
 		/*
 		 * MPP-2427: we're guaranteed to have recently flushed, but this might
@@ -4743,10 +4690,6 @@ handleStopMsgs(ChunkTransportState *transportStates, ChunkTransportStateEntry *p
 
 			prepareXmit(conn);
 
-			/* now ready to actually send */
-			if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-				elog(DEBUG1, "handleStopMsgs: node %d route %d, seq %d", motionId, i, conn->conn_info.seq);
-
 			/* place it into the send queue */
 			icBufferListAppend(&conn->sndQueue, conn->curBuff);
 
@@ -4762,6 +4705,8 @@ handleStopMsgs(ChunkTransportState *transportStates, ChunkTransportStateEntry *p
 			conn->pBuff = NULL;
 			conn->stillActive = false;
 			conn->stopRequested = false;
+			logConn(IC_LOG_VERBOSE(), LOG,
+					"handleStopMsgs: sending EOS", conn);
 		}
 
 		i++;
@@ -4834,6 +4779,8 @@ sendBuffers(ChunkTransportState *transportStates, ChunkTransportStateEntry *pEnt
 			if (icBufferListLength(&conn->unackQueue) > 1)
 				unack_queue_ring.numSharedOutStanding++;
 
+			logICBuffer(IC_LOG_DEBUG(), DEBUG1,
+						" sendBuffers: sending", buf);
 			putIntoUnackQueueRing(&unack_queue_ring,
 								  buf,
 								  computeExpirationPeriod(buf->conn, buf->nRetry),
@@ -4854,10 +4801,6 @@ sendBuffers(ChunkTransportState *transportStates, ChunkTransportStateEntry *pEnt
 
 		sendOnce(transportStates, pEntry, buf, conn);
 		ic_statistics.sndPktNum++;
-
-#ifdef AMS_VERBOSE_LOGGING
-		logPkt("SEND PKT DETAIL", buf->pkt);
-#endif
 
 		buf->conn->sentSeq = buf->pkt->seq;
 	}
@@ -4897,10 +4840,6 @@ handleDisorderPacket(MotionConn *conn, int pos, uint32 tailSeq, icpkthdr *pkt)
 	uint32	   *curSeq = (uint32 *) &rx_control_info.disorderBuffer[1];
 	uint32		maxSeqs = MAX_SEQS_IN_DISORDER_ACK;
 
-#ifdef AMS_VERBOSE_LOGGING
-	write_log("PROCESS_DISORDER PKT BEGIN:");
-#endif
-
 	start = conn->pkt_q_tail;
 
 	while (start != pos && lostPktCnt < maxSeqs)
@@ -4910,18 +4849,10 @@ handleDisorderPacket(MotionConn *conn, int pos, uint32 tailSeq, icpkthdr *pkt)
 			*curSeq = tailSeq;
 			lostPktCnt++;
 			curSeq++;
-
-#ifdef AMS_VERBOSE_LOGGING
-			write_log("PROCESS_DISORDER add seq [%d], lostPktCnt %d", *curSeq, lostPktCnt);
-#endif
 		}
 		tailSeq++;
 		start = (start + 1) % conn->pkt_q_capacity;
 	}
-
-#ifdef AMS_VERBOSE_LOGGING
-	write_log("PROCESS_DISORDER PKT END:");
-#endif
 
 	/* when reaching here, cnt must not be 0 */
 	sendDisorderAck(conn, pkt->seq, conn->conn_info.seq - 1, lostPktCnt);
@@ -4949,6 +4880,12 @@ handleAckForDisorderPkt(ChunkTransportState *transportStates,
 	static uint32 lastSeq = 0;
 	bool		shouldSendBuffers = false;
 
+	/*
+	 * Verify that extraSeq in the ACK matches last one seen.
+	 * Wait for two identical disorder ACKs with the same extraSeq
+	 * before taking action to avoid reacting to spurious disorder
+	 * notifications.
+	 */
 	if (pkt->extraSeq != lastSeq)
 	{
 		lastSeq = pkt->extraSeq;
@@ -4972,38 +4909,28 @@ handleAckForDisorderPkt(ChunkTransportState *transportStates,
 	link = icBufferListFirst(&conn->unackQueue);
 	buf = GET_ICBUFFER_FROM_PRIMARY(link);
 
-#ifdef AMS_VERBOSE_LOGGING
-	write_log("DISORDER: pktlen %d cnt %d pktseq %d first loss %d buf %p",
-			  pkt->len, lostPktCnt, pkt->seq, *curLostPktSeq, buf);
-	if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-	{
-		icBufferListLog(&conn->unackQueue);
-		icBufferListLog(&conn->sndQueue);
-	}
-#endif
+	ereportif(IC_LOG_VERBOSE(), LOG,
+			  (errmsg("%s handleAckForDisorderPkt: received for route %d first loss %u lostPktCnt=%u",
+          			  IC_UDP_LOG_PREFIX, conn->route, *curLostPktSeq, lostPktCnt)));
 
 	/*
 	 * iterate the unack queue
 	 */
 	while (!icBufferListIsHead(&conn->unackQueue, link) && buf->pkt->seq <= pkt->seq && lostPktCnt > 0)
 	{
-#ifdef AMS_VERBOSE_LOGGING
-		write_log("DISORDER: bufseq %d curlostpkt %d cnt %d buf %p pkt->seq %d",
-				  buf->pkt->seq, *curLostPktSeq, lostPktCnt, buf, pkt->seq);
-#endif
-
+		/* ACK'd */
 		if (buf->pkt->seq == pkt->seq)
 		{
 			handleAckedPacket(conn, buf, now);
 			shouldSendBuffers = true;
 			break;
 		}
-
+		/* this is a lost packet, retransmit */
 		if (buf->pkt->seq == *curLostPktSeq)
 		{
-			/* this is a lost packet, retransmit */
-
 			buf->nRetry++;
+			logICBuffer(IC_LOG_VERBOSE(), LOG,
+						" handleAckForDisorderPkt: resending", buf);
 			if (Gp_interconnect_fc_method == INTERCONNECT_FC_METHOD_LOSS)
 			{
 				buf = icBufferListDelete(&unack_queue_ring.slots[buf->unackQueueRingSlot], buf);
@@ -5013,13 +4940,8 @@ handleAckForDisorderPkt(ChunkTransportState *transportStates,
 #ifdef TRANSFER_PROTOCOL_STATS
 			updateStats(TPE_DATA_PKT_SEND, conn, buf->pkt);
 #endif
-
+			/* Retransmit the packet immediately */
 			sendOnce(transportStates, pEntry, buf, buf->conn);
-
-#ifdef AMS_VERBOSE_LOGGING
-			write_log("RESEND a buffer for DISORDER: seq %d", buf->pkt->seq);
-			logPkt("DISORDER RESEND DETAIL ", buf->pkt);
-#endif
 
 			ic_statistics.retransmits++;
 			curLostPktSeq++;
@@ -5028,17 +4950,17 @@ handleAckForDisorderPkt(ChunkTransportState *transportStates,
 			link = link->next;
 			buf = GET_ICBUFFER_FROM_PRIMARY(link);
 		}
+		/* remove packet already received from queue. */
 		else if (buf->pkt->seq < *curLostPktSeq)
 		{
-			/* remove packet already received. */
-
 			next = link->next;
 			handleAckedPacket(conn, buf, now);
 			shouldSendBuffers = true;
 			link = next;
 			buf = GET_ICBUFFER_FROM_PRIMARY(link);
 		}
-		else					/* buf->pkt->seq > *curPktSeq */
+		/* buf->pkt->seq > *curLostPktSeq */
+		else
 		{
 			/*
 			 * this case is introduced when the disorder message tell you a
@@ -5055,15 +4977,6 @@ handleAckForDisorderPkt(ChunkTransportState *transportStates,
 		snd_control_info.ssthresh = Max(snd_control_info.cwnd / 2, snd_control_info.minCwnd);
 		snd_control_info.cwnd = snd_control_info.ssthresh;
 	}
-#ifdef AMS_VERBOSE_LOGGING
-	write_log("After DISORDER: sndQ %d unackQ %d",
-			  icBufferListLength(&conn->sndQueue), icBufferListLength(&conn->unackQueue));
-	if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-	{
-		icBufferListLog(&conn->unackQueue);
-		icBufferListLog(&conn->sndQueue);
-	}
-#endif
 
 	return shouldSendBuffers;
 }
@@ -5082,21 +4995,22 @@ handleAckForDuplicatePkt(MotionConn *conn, icpkthdr *pkt)
 	uint64		now = getCurrentTime();
 	bool		shouldSendBuffers = false;
 
-#ifdef AMS_VERBOSE_LOGGING
-	write_log("RESEND the unacked buffers in the queue due to %s", pkt->len == 0 ? "PROCESS_START_RACE" : "DISORDER");
-#endif
-
 	if (pkt->seq <= pkt->extraSeq)
 	{
 		/* Indicate a bug here. */
-		write_log("ERROR: invalid duplicate message: seq %d extraSeq %d", pkt->seq, pkt->extraSeq);
+		ereportif(IC_LOG_VERBOSE(), LOG,
+			  (errmsg("%s handleAckForDuplicatePkt: interconnect error: invalid duplicate message: seq %d extraSeq %d",
+					  IC_UDP_LOG_PREFIX, pkt->seq, pkt->extraSeq)));
 		return false;
 	}
 
 	link = icBufferListFirst(&conn->unackQueue);
 	buf = GET_ICBUFFER_FROM_PRIMARY(link);
 
-	/* deal with continuous pkts */
+	/*
+	 * Handle and remove all packets from unackQueue with seq <= extraSeq.
+	 * These packets have already been consumed by the receiver.
+	 */
 	while (!icBufferListIsHead(&conn->unackQueue, link) && (buf->pkt->seq <= pkt->extraSeq))
 	{
 		next = link->next;
@@ -5106,7 +5020,9 @@ handleAckForDuplicatePkt(MotionConn *conn, icpkthdr *pkt)
 		buf = GET_ICBUFFER_FROM_PRIMARY(link);
 	}
 
-	/* deal with the single duplicate packet */
+	/*
+	 * Specifically ACK the packet reported as a duplicate.
+	 */
 	while (!icBufferListIsHead(&conn->unackQueue, link) && buf->pkt->seq <= pkt->seq)
 	{
 		next = link->next;
@@ -5137,22 +5053,24 @@ checkNetworkTimeout(ICBuffer *buf, uint64 now, bool *networkTimeoutIsLogged)
 	 * tried. Thus, the GUC Gp_interconnect_min_retries_before_timeout is
 	 * added here.
 	 */
-	if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG &&
-		buf->nRetry % Gp_interconnect_debug_retry_interval == 0)
-	{
-		ereport(LOG,
-				(errmsg("resending packet (seq %d) to %s (pid %d cid %d) with %d retries in %lu seconds",
-						buf->pkt->seq, buf->conn->remoteHostAndPort,
-						buf->pkt->dstPid, buf->pkt->dstContentId, buf->nRetry,
-						(now - buf->sentTime) / 1000 / 1000)));
-	}
+	ereportif(IC_LOG_VERBOSE() &&
+			  buf->nRetry % Gp_interconnect_debug_retry_interval == 0, LOG,
+			  (errmsg("%s checkNetworkTimeout: resending packet (seq %u) to %s (pid %d cid %d) with %d retries in %lu seconds",
+					  IC_UDP_LOG_PREFIX, buf->pkt->seq, buf->conn->remoteHostAndPort,
+					  buf->pkt->dstPid, buf->pkt->dstContentId, buf->nRetry,
+					  (now - buf->sentTime) / 1000 / 1000)));
 
-	if ((buf->nRetry > Gp_interconnect_min_retries_before_timeout) && (now - buf->sentTime) > ((uint64) Gp_interconnect_transmit_timeout * 1000 * 1000))
+	if ((buf->nRetry > Gp_interconnect_min_retries_before_timeout) &&
+		(now - buf->sentTime) > ((uint64) Gp_interconnect_transmit_timeout * 1000 * 1000))
 	{
+		/* Log the unack queue ring and offending packet */
+		logUnackQueueRing(LOG);
+		logPkt(true, LOG,
+			   "checkNetworkTimeout: Failed to send packet, network timeout", buf->pkt);
 		ereport(ERROR,
 				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-				 errmsg("interconnect encountered a network error, please check your network"),
-				 errdetail("Failed to send packet (seq %d) to %s (pid %d cid %d) after %d retries in %d seconds.",
+				 errmsg("%s encountered a network error, please check your network", IC_UDP_LOG_PREFIX),
+				 errdetail("Failed to send packet (seq %u) to %s (pid %d cid %d) after %u retries in %d seconds.",
 						   buf->pkt->seq, buf->conn->remoteHostAndPort,
 						   buf->pkt->dstPid, buf->pkt->dstContentId,
 						   buf->nRetry, Gp_interconnect_transmit_timeout)));
@@ -5169,11 +5087,15 @@ checkNetworkTimeout(ICBuffer *buf, uint64 now, bool *networkTimeoutIsLogged)
 	 * by GUC Gp_interconnect_transmit_timeout as above. Note that warning message should
 	 * be printed for each statement only once.
 	 */
-	if ((buf->nRetry >= Gp_interconnect_min_retries_before_timeout) && !(*networkTimeoutIsLogged))
+	if ((buf->nRetry >= Gp_interconnect_min_retries_before_timeout) &&!(*networkTimeoutIsLogged))
 	{
+		/* Log the unack queue ring and offending packet */
+		logUnackQueueRing(LOG);
+		logPkt(true, LOG,
+			   "checkNetworkTimeout: Failed to send packet, network timeout", buf->pkt);
 		ereport(WARNING,
-				(errmsg("interconnect may encountered a network error, please check your network"),
-				 errdetail("Failed to send packet (seq %d) to %s (pid %d cid %d) after %d retries.",
+				(errmsg("%s may have encountered a network error, please check your network", IC_UDP_LOG_PREFIX),
+				 errdetail("Failed to send packet (seq %u) to %s (pid %d cid %d) after %u retries.",
 						   buf->pkt->seq, buf->conn->remoteHostAndPort,
 						   buf->pkt->dstPid, buf->pkt->dstContentId,
 						   buf->nRetry)));
@@ -5183,9 +5105,22 @@ checkNetworkTimeout(ICBuffer *buf, uint64 now, bool *networkTimeoutIsLogged)
 
 /*
  * checkExpiration
- * 		Check whether packets expire. If a packet expires, resend the packet,
- * 		and adjust its position in the unack queue ring.
- *
+ * 		Handles retransmission of packets that have not been ACK'd within their
+ *      expected expiration period.
+ * 
+ * 		Walks the unack queue ring buffer (unack_queue_ring) and checks if the
+ * 		current time has advanced beyond the expected expiration time for
+ *      any slot in the ring.
+ * 
+ * 	    For each expired slot:
+ * 		- Packets in that slot are removed from the slot and send retry count incremented
+ * 		- New expiration period is computed and the packets are reinserted into the ring
+ * 		  at the adjusted expiration slot.
+ * 		- Packets are retransmitted with sendOnce.
+ * 		- Check for network timeout and log if necessary.
+ * 		- Flow control and retransmittions statistics are updated.
+ * 
+ * 		If any retransmissions occur, the congestion window (cwnd) is reduced.
  */
 static void
 checkExpiration(ChunkTransportState *transportStates,
@@ -5198,14 +5133,21 @@ checkExpiration(ChunkTransportState *transportStates,
 	int			retransmits = 0;
 
 	Assert(unack_queue_ring.currentTime != 0);
+
+	/*
+	 * Advance through each time slot in the unack queue ring until the current time catches up,
+	 * or until we have checked all slots in the ring.
+	 */
 	while (now >= (unack_queue_ring.currentTime + TIMER_SPAN) && count++ < UNACK_QUEUE_RING_SLOTS_NUM)
 	{
-		/* expired, need to resend them */
-		ICBuffer   *curBuf = NULL;
 
+		ICBuffer   *curBuf = NULL;
+		/* Resend all buffers in the expired slot */
 		while ((curBuf = icBufferListPop(&unack_queue_ring.slots[unack_queue_ring.idx])) != NULL)
 		{
 			curBuf->nRetry++;
+			logICBuffer(IC_LOG_VERBOSE(), LOG,
+						" checkExpiration: resending", curBuf);
 			putIntoUnackQueueRing(
 								  &unack_queue_ring,
 								  curBuf,
@@ -5214,7 +5156,7 @@ checkExpiration(ChunkTransportState *transportStates,
 #ifdef TRANSFER_PROTOCOL_STATS
 			updateStats(TPE_DATA_PKT_SEND, curBuf->conn, curBuf->pkt);
 #endif
-
+			/* Retransmit the packet immediately */
 			sendOnce(transportStates, pEntry, curBuf, curBuf->conn);
 
 			retransmits++;
@@ -5224,12 +5166,6 @@ checkExpiration(ChunkTransportState *transportStates,
 												curBuf->conn->stat_count_resent);
 
 			checkNetworkTimeout(curBuf, now, &transportStates->networkTimeoutIsLogged);
-
-#ifdef AMS_VERBOSE_LOGGING
-			write_log("RESEND pkt with seq %d (retry %d, rtt " UINT64_FORMAT ") to route %d",
-					  curBuf->pkt->seq, curBuf->nRetry, curBuf->conn->rtt, curBuf->conn->route);
-			logPkt("RESEND PKT in checkExpiration", curBuf->pkt);
-#endif
 		}
 
 		unack_queue_ring.currentTime += TIMER_SPAN;
@@ -5240,6 +5176,8 @@ checkExpiration(ChunkTransportState *transportStates,
 	 * deal with case when there is a long time this function is not called.
 	 */
 	unack_queue_ring.currentTime = now - (now % TIMER_SPAN);
+
+	/* If any retransmissions occurred, assume packet loss and reduce congestion window */
 	if (retransmits > 0)
 	{
 		snd_control_info.ssthresh = Max(snd_control_info.cwnd / 2, snd_control_info.minCwnd);
@@ -5300,9 +5238,10 @@ checkDeadlock(ChunkTransportStateEntry *pEntry, MotionConn *conn)
 			/* check network error. */
 			if ((now - conn->deadlockCheckBeginTime) > ((uint64) Gp_interconnect_transmit_timeout * 1000 * 1000))
 			{
+				logUnackQueueRing(LOG);
 				ereport(ERROR,
 						(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-						 errmsg("interconnect encountered a network error, please check your network"),
+						 errmsg("%s encountered a network error, please check your network", IC_UDP_LOG_PREFIX),
 						 errdetail("Did not get any response from %s (pid %d cid %d) in %d seconds.",
 								   conn->remoteHostAndPort,
 								   conn->conn_info.dstPid,
@@ -5335,8 +5274,8 @@ pollAcks(ChunkTransportState *transportStates, int fd, int timeout)
 
 		ereport(ERROR,
 				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-				 errmsg("interconnect error waiting for peer ack"),
-				 errdetail("During poll() call.")));
+				 errmsg("%s error waiting for peer ack", IC_UDP_LOG_PREFIX),
+				 errdetail("%m")));
 
 		/* not reached */
 	}
@@ -5390,6 +5329,8 @@ checkExpirationCapacityFC(ChunkTransportState *transportStates,
 		ICBufferLink *bufLink = icBufferListFirst(&conn->unackQueue);
 		ICBuffer   *buf = GET_ICBUFFER_FROM_PRIMARY(bufLink);
 
+		logICBuffer(IC_LOG_VERBOSE(), LOG,
+					" checkExpirationCapacityFC: resending", buf);
 		sendOnce(transportStates, pEntry, buf, buf->conn);
 		buf->nRetry++;
 		ic_control_info.lastPacketSendTime = now;
@@ -5451,7 +5392,7 @@ checkExceptions(ChunkTransportState *transportStates,
 		if (!PostmasterIsAlive())
 			ereport(FATAL,
 					(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-					 errmsg("interconnect failed to send chunks"),
+					 errmsg("%s failed to send chunks", IC_UDP_LOG_PREFIX),
 					 errdetail("Postmaster is not alive.")));
 	}
 }
@@ -5503,11 +5444,6 @@ SendChunkUDPIFC(ChunkTransportState *transportStates,
 	bool		gotStops = false;
 
 	Assert(conn->msgSize > 0);
-
-#ifdef AMS_VERBOSE_LOGGING
-	elog(DEBUG3, "sendChunk: msgSize %d this chunk length %d conn seq %d",
-		 conn->msgSize, tcItem->chunk_length, conn->conn_info.seq);
-#endif
 
 	if (conn->msgSize + length <= Gp_max_packet_size)
 	{
@@ -5591,7 +5527,8 @@ SendChunkUDPIFC(ChunkTransportState *transportStates,
 
 /*
  * SendEosUDPIFC
- * 		broadcast eos messages to receivers.
+ * 	Broadcast End-of-Stream (EOS) message to all receivers
+ * 	for a given Motion node. 
  *
  * See ml_ipc.h
  *
@@ -5609,25 +5546,22 @@ SendEosUDPIFC(ChunkTransportState *transportStates,
 	int			timeout = 0;
 
 	if (!transportStates)
-	{
-		elog(FATAL, "SendEosUDPIFC: missing interconnect context.");
-	}
+		ereport(FATAL,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+			 	 errmsg("SendEosUDPIFC: missing interconnect context")));
 	else if (!transportStates->activated && !transportStates->teardownActive)
-	{
-		elog(FATAL, "SendEosUDPIFC: context and teardown inactive.");
-	}
-#ifdef AMS_VERBOSE_LOGGING
-	elog(LOG, "entering seneosudp");
-#endif
+		ereport(FATAL,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+			 	 errmsg("SendEosUDPIFC: context and teardown inactive")));
 
 	/* check em' */
 	ML_CHECK_FOR_INTERRUPTS(transportStates->teardownActive);
 
 	getChunkTransportState(transportStates, motNodeID, &pEntry);
 
-	if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-		elog(DEBUG1, "Interconnect seg%d slice%d sending end-of-stream to slice%d",
-			 GpIdentity.segindex, motNodeID, pEntry->recvSlice->sliceIndex);
+	ereportif(IC_LOG_VERBOSE(), LOG,
+			  (errmsg("%s SendEosUDPIFC: slice%d sending EOS to slice%d",
+					  IC_UDP_LOG_PREFIX, motNodeID, pEntry->recvSlice->sliceIndex)));
 
 	/*
 	 * we want to add our tcItem onto each of the outgoing buffers -- this is
@@ -5646,12 +5580,6 @@ SendEosUDPIFC(ChunkTransportState *transportStates,
 
 		if (conn->stillActive)
 		{
-			if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-				elog(DEBUG1, "sent eos to route %d tuplecount %d seq %d flags 0x%x stillActive %s icId %d %d",
-					 conn->route, conn->tupleCount, conn->conn_info.seq,
-					 conn->conn_info.flags, (conn->stillActive ? "true" : "false"),
-					 conn->conn_info.icId, conn->msgSize);
-
 			/* prepare this for transmit */
 			if (pEntry->sendingEos)
 				conn->conn_info.flags |= UDPIC_FLAGS_EOS;
@@ -5668,6 +5596,8 @@ SendEosUDPIFC(ChunkTransportState *transportStates,
 			conn->deadlockCheckBeginTime = now;
 
 			activeCount++;
+			logConn(IC_LOG_VERBOSE(), LOG,
+					"SendEosUDPIFC: sent EOS", conn);
 		}
 	}
 
@@ -5714,6 +5644,8 @@ SendEosUDPIFC(ChunkTransportState *transportStates,
 				{
 					conn->state = mcsEosSent;
 					conn->stillActive = false;
+					logConn(IC_LOG_VERBOSE(), LOG,
+							"SendEosUDPIFC: set stillActive = false", conn);
 				}
 				else
 					activeCount++;
@@ -5721,8 +5653,9 @@ SendEosUDPIFC(ChunkTransportState *transportStates,
 		}
 	}
 
-	if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-		elog(DEBUG1, "SendEosUDPIFC leaving, activeCount %d", activeCount);
+	ereportif(IC_LOG_VERBOSE(), LOG,
+			  (errmsg("%s SendEosUDPIFC: leaving, activeCount %d",
+					  IC_UDP_LOG_PREFIX, activeCount)));
 }
 
 /*
@@ -5747,9 +5680,9 @@ doSendStopMessageUDPIFC(ChunkTransportState *transportStates, int16 motNodeID)
 	 */
 	pthread_mutex_lock(&ic_control_info.lock);
 
-	if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-		elog(DEBUG1, "Interconnect needs no more input from slice%d; notifying senders to stop.",
-			 motNodeID);
+	ereportif(IC_LOG_VERBOSE(), LOG,
+			  (errmsg("%s doSendStopMessageUDPIFC: no more input needed from slice%d; notifying senders to stop.",
+					  IC_UDP_LOG_PREFIX, motNodeID)));
 
 	for (i = 0; i < pEntry->numConns; i++)
 	{
@@ -5767,11 +5700,11 @@ doSendStopMessageUDPIFC(ChunkTransportState *transportStates, int16 motNodeID)
 				 * we have a queued packet that has EOS in it. We've acked it,
 				 * so we're done
 				 */
-				if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-					elog(DEBUG1, "do sendstop: already have queued EOS packet, we're done. node %d route %d",
-						 motNodeID, i);
 
 				conn->stillActive = false;
+
+				logConn(IC_LOG_VERBOSE(), LOG,
+						"doSendStopMessageUDPIFC: already have queued EOS packet, set stillActive = false", conn);
 
 				/* need to drop the queues in the teardown function. */
 				while (conn->pkt_q_size > 0)
@@ -5809,14 +5742,13 @@ doSendStopMessageUDPIFC(ChunkTransportState *transportStates, int16 motNodeID)
 
 					sendAck(conn, UDPIC_FLAGS_STOP | UDPIC_FLAGS_ACK | UDPIC_FLAGS_CAPACITY | conn->conn_info.flags, seq, seq);
 
-					if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-						elog(DEBUG1, "sent stop message. node %d route %d seq %d", motNodeID, i, seq);
+					logConn(IC_LOG_VERBOSE(), LOG,
+							"doSendStopMessageUDPIFC: sent stop message", conn);
 				}
 				else
 				{
-					if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-						elog(DEBUG1, "first packet did not arrive yet. don't sent stop message. node %d route %d",
-							 motNodeID, i);
+					logConn(IC_LOG_VERBOSE(), LOG,
+							"doSendStopMessageUDPIFC: first packet did not arrive yet, not sending stop message", conn);
 				}
 			}
 		}
@@ -5851,8 +5783,8 @@ dispatcherAYT(void)
 	{
 		ereport(ERROR,
 				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-					errmsg("backend socket is invalid (recv)"),
-					errdetail("it could already have been closed")));
+				 errmsg("%s backend socket is invalid (recv)", IC_UDP_LOG_PREFIX),
+				 errdetail("it could already have been closed")));
 	}
 
 #ifndef WIN32
@@ -5865,8 +5797,8 @@ dispatcherAYT(void)
 	{
 		ereport(ERROR,
 				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-					errmsg("dispatch connection lost (recv)"),
-					errdetail("peer socket has been closed, eof received")));
+				 errmsg("%s dispatch connection lost (recv)", IC_UDP_LOG_PREFIX),
+				 errdetail("peer socket has been closed, eof received")));
 	}
 
 	/* Handle 'X' disconnect message from QD */
@@ -5874,8 +5806,8 @@ dispatcherAYT(void)
 	{
 		ereport(ERROR,
 				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-					errmsg("connection lost (recv)"),
-					errdetail("receive 'X' disconnect command from QD.")));
+				 errmsg("%s connection lost (recv)", IC_UDP_LOG_PREFIX),
+				 errdetail("receive 'X' disconnect command from QD.")));
 	}
 
 	if (ret == -1)
@@ -5885,7 +5817,8 @@ dispatcherAYT(void)
 		else			/* unrecoverable error */
 			ereport(ERROR,
 					(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
-						errmsg("dispatch connection lost (recv): %m")));
+					 errmsg("%s dispatch connection lost (recv)", IC_UDP_LOG_PREFIX),
+					 errdetail("%m")));
 	}
 
 	/* data waiting on socket, it must be OK. */
@@ -5953,9 +5886,6 @@ putIntoUnackQueueRing(UnackQueueRing *uqr, ICBuffer *buf, uint64 expTime, uint64
 	diff = now + expTime - uqr->currentTime;
 	if (diff >= UNACK_QUEUE_RING_LENGTH)
 	{
-#ifdef AMS_VERBOSE_LOGGING
-		write_log("putIntoUnackQueueRing:" "now " UINT64_FORMAT "expTime " UINT64_FORMAT "diff " UINT64_FORMAT "uqr-currentTime " UINT64_FORMAT, now, expTime, diff, uqr->currentTime);
-#endif
 		diff = UNACK_QUEUE_RING_LENGTH - 1;
 	}
 	else if (diff < TIMER_SPAN)
@@ -5964,10 +5894,6 @@ putIntoUnackQueueRing(UnackQueueRing *uqr, ICBuffer *buf, uint64 expTime, uint64
 	}
 
 	idx = (uqr->idx + diff / TIMER_SPAN) % UNACK_QUEUE_RING_SLOTS_NUM;
-
-#ifdef AMS_VERBOSE_LOGGING
-	write_log("PUTTW: curtime " UINT64_FORMAT " now " UINT64_FORMAT " (diff " UINT64_FORMAT ") expTime " UINT64_FORMAT " previdx %d, nowidx %d, nextidx %d", uqr->currentTime, now, diff, expTime, buf->unackQueueRingSlot, uqr->idx, idx);
-#endif
 
 	buf->unackQueueRingSlot = idx;
 	icBufferListAppend(&unack_queue_ring.slots[idx], buf);
@@ -5987,17 +5913,15 @@ handleDataPacket(MotionConn *conn, icpkthdr *pkt, struct sockaddr_storage *peer,
 
 	if ((pkt->len == sizeof(icpkthdr)) && (pkt->flags & UDPIC_FLAGS_CAPACITY))
 	{
-		if (DEBUG1 >= log_min_messages)
-			write_log("status queuy message received, seq %d, srcpid %d, dstpid %d, icid %d, sid %d", pkt->seq, pkt->srcPid, pkt->dstPid, pkt->icId, pkt->sessionId);
 
-#ifdef AMS_VERBOSE_LOGGING
-		logPkt("STATUS QUERY MESSAGE", pkt);
-#endif
+
 		uint32		seq = conn->conn_info.seq > 0 ? conn->conn_info.seq - 1 : 0;
 		uint32		extraSeq = conn->stopRequested ? seq : conn->conn_info.extraSeq;
 
 		setAckSendParam(param, conn, UDPIC_FLAGS_CAPACITY | UDPIC_FLAGS_ACK | conn->conn_info.flags, seq, extraSeq);
 
+		logPkt(IC_LOG_DEBUG(), DEBUG1,
+			   "handleDataPacket: received capacity packet", pkt);
 		return false;
 	}
 
@@ -6018,63 +5942,36 @@ handleDataPacket(MotionConn *conn, icpkthdr *pkt, struct sockaddr_storage *peer,
 		conn->peer_len = *peerlen;
 
 		conn->conn_info.dstListenerPort = pkt->dstListenerPort;
-		if (DEBUG2 >= log_min_messages)
-			write_log("received the head packets when eliding setup, pkt seq %d", pkt->seq);
 	}
 
-	/* data packet */
-	if (pkt->flags & UDPIC_FLAGS_EOS)
-	{
-		if (DEBUG3 >= log_min_messages)
-			write_log("received packet with EOS motid %d route %d seq %d",
-					  pkt->motNodeId, conn->route, pkt->seq);
-	}
-
-	/*
-	 * if we got a stop, but didn't request a stop -- ignore, this is a
-	 * startup blip: we must have acked with a stop -- we don't want to do
-	 * anything further with the stop-message if we didn't request a stop!
-	 *
-	 * this is especially important after eliding setup is enabled.
-	 */
+	/* Ignore unexpected STOPs if we didn't request one (startup race) */
 	if (!conn->stopRequested && (pkt->flags & UDPIC_FLAGS_STOP))
 	{
-		if (pkt->flags & UDPIC_FLAGS_EOS)
-		{
-			write_log("non-requested stop flag, EOS! seq %d, flags 0x%x", pkt->seq, pkt->flags);
-		}
+		logPkt(IC_LOG_VERBOSE(), LOG,
+			   "handleDataPacket: received stop packet but did not request stop", pkt);
 		return false;
 	}
 
 	if (conn->stopRequested && conn->stillActive)
 	{
-		if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG && DEBUG5 >= log_min_messages)
-			write_log("rx_thread got packet on active connection marked stopRequested. "
-					  "(flags 0x%x) node %d route %d pkt seq %d conn seq %d",
-					  pkt->flags, pkt->motNodeId, conn->route, pkt->seq, conn->conn_info.seq);
 
-		/* can we update stillActive ? */
-		if (DEBUG2 >= log_min_messages)
-			if (!(pkt->flags & UDPIC_FLAGS_STOP) &&
-				!(pkt->flags & UDPIC_FLAGS_EOS))
-				write_log("stop requested but no stop flag on return packet ?!");
-
+		/* we only update stillActive if EOS has been sent by peer. */
 		if (pkt->flags & UDPIC_FLAGS_EOS)
+		{
 			conn->conn_info.flags |= UDPIC_FLAGS_EOS;
+			conn->stillActive = false;
+		}
 
 		if (conn->conn_info.seq < pkt->seq)
 			conn->conn_info.seq = pkt->seq; /* note here */
 
 		setAckSendParam(param, conn, UDPIC_FLAGS_ACK | UDPIC_FLAGS_STOP | UDPIC_FLAGS_CAPACITY | conn->conn_info.flags, pkt->seq, pkt->seq);
 
-		/* we only update stillActive if eos has been sent by peer. */
-		if (pkt->flags & UDPIC_FLAGS_EOS)
-		{
-			if (DEBUG2 >= log_min_messages)
-				write_log("stop requested and acknowledged by sending peer");
-			conn->stillActive = false;
-		}
 
+		logPkt(IC_LOG_DEBUG(), LOG,
+			   "handleDataPacket: stop requested on active conn", pkt);
+		logConn(IC_LOG_DEBUG(), LOG,
+			    "handleDataPacket: stop requested on active conn", conn);
 		return false;
 	}
 
@@ -6082,27 +5979,25 @@ handleDataPacket(MotionConn *conn, icpkthdr *pkt, struct sockaddr_storage *peer,
 	if (pkt->seq < conn->conn_info.seq)
 	{
 		ic_statistics.duplicatedPktNum++;
-		if (DEBUG3 >= log_min_messages)
-			write_log("dropped ack ? ignored data packet w/ cmd %d conn->cmd %d node %d route %d seq %d expected %d flags 0x%x",
-					  pkt->icId, conn->conn_info.icId, pkt->motNodeId,
-					  conn->route, pkt->seq, conn->conn_info.seq, pkt->flags);
+
 		setAckSendParam(param, conn, UDPIC_FLAGS_ACK | UDPIC_FLAGS_CAPACITY | conn->conn_info.flags, conn->conn_info.seq - 1, conn->conn_info.extraSeq);
 
+		logPkt(IC_LOG_VERBOSE(), LOG,
+			   "handleDataPacket: dropped ack or timeout", pkt);
 		return false;
 	}
 
 	/* sequence number is correct */
 	if (!conn->stillActive)
 	{
-		/* peer may have dropped ack */
-		if (gp_log_interconnect >= GPVARS_VERBOSITY_VERBOSE &&
-			DEBUG1 >= log_min_messages)
-			write_log("received on inactive connection node %d route %d (seq %d pkt->seq %d)",
-					  pkt->motNodeId, conn->route, conn->conn_info.seq, pkt->seq);
 		if (conn->conn_info.seq < pkt->seq)
 			conn->conn_info.seq = pkt->seq;
+
 		setAckSendParam(param, conn, UDPIC_FLAGS_ACK | UDPIC_FLAGS_STOP | UDPIC_FLAGS_CAPACITY | conn->conn_info.flags, pkt->seq, pkt->seq);
 
+		/* peer may have dropped ack */
+		logPkt(IC_LOG_VERBOSE(), LOG,
+			   "handleDataPacket: received on inactive connection", pkt);
 		return false;
 	}
 
@@ -6114,9 +6009,10 @@ handleDataPacket(MotionConn *conn, icpkthdr *pkt, struct sockaddr_storage *peer,
 		/*
 		 * Error case: NO RX SPACE or out of range pkt This indicates a bug.
 		 */
-		logPkt("Interconnect error: received a packet when the queue is full ", pkt);
 		ic_statistics.disorderedPktNum++;
 		conn->stat_count_dropped++;
+		logPkt(IC_LOG_VERBOSE(), LOG,
+			   "handleDataPacket: out of range packet", pkt);
 		return false;
 	}
 
@@ -6130,9 +6026,6 @@ handleDataPacket(MotionConn *conn, icpkthdr *pkt, struct sockaddr_storage *peer,
 		conn->pkt_q[pos] = (uint8 *) pkt;
 		if (pos == conn->pkt_q_head)
 		{
-#ifdef AMS_VERBOSE_LOGGING
-			write_log("SAVE pkt at QUEUE HEAD [seq %d] for node %d route %d, queue head seq %d, queue size %d, queue head %d queue tail %d", pkt->seq, pkt->motNodeId, conn->route, headSeq, conn->pkt_q_size, conn->pkt_q_head, conn->pkt_q_tail);
-#endif
 			toWakeup = true;
 		}
 
@@ -6150,34 +6043,25 @@ handleDataPacket(MotionConn *conn, icpkthdr *pkt, struct sockaddr_storage *peer,
 			if (((icpkthdr *) (conn->pkt_q[(conn->pkt_q_tail + conn->pkt_q_capacity - 1) % conn->pkt_q_capacity]))->flags & UDPIC_FLAGS_EOS)
 			{
 				conn->conn_info.flags |= UDPIC_FLAGS_EOS;
-				if (DEBUG1 >= log_min_messages)
-					write_log("RX_THREAD: the packet with EOS flag is available for access in the queue for route %d", conn->route);
 			}
 
 			/* ack data packet */
 			setAckSendParam(param, conn, UDPIC_FLAGS_CAPACITY | UDPIC_FLAGS_ACK | conn->conn_info.flags, conn->conn_info.seq - 1, conn->conn_info.extraSeq);
 
-#ifdef AMS_VERBOSE_LOGGING
-			write_log("SAVE conn %p pkt at QUEUE TAIL [seq %d] at pos [%d] for node %d route %d, [head seq] %d, queue size %d, queue head %d queue tail %d", conn, pkt->seq, pos, pkt->motNodeId, conn->route, headSeq, conn->pkt_q_size, conn->pkt_q_head, conn->pkt_q_tail);
-#endif
 		}
-		else					/* deal with out-of-order packet */
+		else	/* send an ack for out-of-order packet */
 		{
-			if (DEBUG1 >= log_min_messages)
-				write_log("SAVE conn %p OUT-OF-ORDER pkt [seq %d] at pos [%d] for node %d route %d, [head seq] %d, queue size %d, queue head %d queue tail %d", conn, pkt->seq, pos, pkt->motNodeId, conn->route, headSeq, conn->pkt_q_size, conn->pkt_q_head, conn->pkt_q_tail);
-
-			/* send an ack for out-of-order packet */
+			/* packet and conn details logged within handleDisorderPacket */
 			ic_statistics.disorderedPktNum++;
 			handleDisorderPacket(conn, pos, headSeq + conn->pkt_q_size, pkt);
 		}
 	}
 	else						/* duplicate pkt */
 	{
-		if (DEBUG1 >= log_min_messages)
-			write_log("DUPLICATE pkt [seq %d], [head seq] %d, queue size %d, queue head %d queue tail %d", pkt->seq, headSeq, conn->pkt_q_size, conn->pkt_q_head, conn->pkt_q_tail);
-
 		setAckSendParam(param, conn, UDPIC_FLAGS_DUPLICATE | conn->conn_info.flags, pkt->seq, conn->conn_info.seq - 1);
 		ic_statistics.duplicatedPktNum++;
+		logPkt(IC_LOG_VERBOSE(), LOG,
+			   "handleDataPacket: duplicate packet", pkt);
 		return false;
 	}
 
@@ -6193,14 +6077,14 @@ handleDataPacket(MotionConn *conn, icpkthdr *pkt, struct sockaddr_storage *peer,
 		}
 		else if (rx_control_info.mainWaitingState.waitingRoute == conn->route)
 		{
-			if (DEBUG2 >= log_min_messages)
-				write_log("rx thread: main_waiting waking it route %d", rx_control_info.mainWaitingState.waitingRoute);
 			rx_control_info.mainWaitingState.reachRoute = conn->route;
 		}
 		/* WAKE MAIN THREAD HERE */
 		*wakeup_mainthread = true;
 	}
 
+	logPkt(IC_LOG_DEBUG(), DEBUG1,
+		   "handleDataPacket: handled data packet", pkt);
 	return true;
 }
 
@@ -6215,6 +6099,36 @@ handleDataPacket(MotionConn *conn, icpkthdr *pkt, struct sockaddr_storage *peer,
  *		write_log("my brilliant log statement here.");
  *
  * NOTE: In threads, we cannot use palloc/pfree, because it's not thread safe.
+ * 
+ * The following IC functions must maintain thread safety as they are called
+ * from within rxThreadFunc.
+ *  
+ * getRxBuffer
+ *  |-- getRxBufferFromFreeList
+ * setRxThreadError
+ * checkCRC
+ * findConnByHeader
+ * handleDataPacket
+ *  |-- setAckSendParam
+ *  |-- handleDisorderPacket
+ *       |-- sendDisorderAck
+ *            |-- sendControlMessage
+ *                 |-- addCRC
+ * handleMismatch
+ *  |-- getCursorIcEntry
+ *  |-- cacheFuturePacket
+ *       |-- setRxThreadError
+ *       |-- connAddHash
+ *  |-- sendAck
+ *       |-- sendControlMessage
+ *            |-- addCRC
+ *  |-- format_sockaddr
+ * sendAckWithParam
+ *  |-- sendControlMessage
+ *  |-- addCRC
+ * freeRxBuffer
+ * logPkt
+ * write_log
  */
 static void *
 rxThreadFunc(void *arg)
@@ -6230,10 +6144,8 @@ rxThreadFunc(void *arg)
 		/* check shutdown condition */
 		if (pg_atomic_read_u32(&ic_control_info.shutdown) == 1)
 		{
-			if (DEBUG1 >= log_min_messages)
-			{
-				write_log("udp-ic: rx-thread shutting down");
-			}
+			writelogif(IC_LOG_DEBUG(),
+			   		   "%s rxThread: shutting down", IC_UDP_LOG_PREFIX);
 			break;
 		}
 
@@ -6273,8 +6185,9 @@ rxThreadFunc(void *arg)
 #ifdef USE_ASSERT_CHECKING
 			if ((n >= 1) && (fds[UDP_RX_POLL_FD_PIPE_READ].revents & POLLIN))
 			{
-				if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-					write_log("received byte from main thread on UDP self-pipe");
+				writelogif(IC_LOG_DEBUG() &&
+						  log_min_messages <= DEBUG1,
+						  "%s rxThread: received byte from main thread on UDP self-pipe", IC_UDP_LOG_PREFIX);
 				/*
 				 * If we received a byte from the pipe, shutdown must have been
 				 * signalled by the main thread. We will hit that branch just below.
@@ -6285,10 +6198,9 @@ rxThreadFunc(void *arg)
 
 			if (pg_atomic_read_u32(&ic_control_info.shutdown) == 1)
 			{
-				if (DEBUG1 >= log_min_messages)
-				{
-					write_log("udp-ic: rx-thread shutting down");
-				}
+				writelogif(IC_LOG_DEBUG() &&
+						   log_min_messages <= DEBUG1,
+						   "%s rxThread: shutting down", IC_UDP_LOG_PREFIX);
 				break;
 			}
 
@@ -6330,15 +6242,11 @@ rxThreadFunc(void *arg)
 
 			if (pg_atomic_read_u32(&ic_control_info.shutdown) == 1)
 			{
-				if (DEBUG1 >= log_min_messages)
-				{
-					write_log("udp-ic: rx-thread shutting down");
-				}
+				writelogif(IC_LOG_DEBUG() &&
+						   log_min_messages <= DEBUG1,
+						   "%s rxThread: shutting down", IC_UDP_LOG_PREFIX);
 				break;
 			}
-
-			if (DEBUG5 >= log_min_messages)
-				write_log("received inbound len %d", read_count);
 
 			if (read_count < 0)
 			{
@@ -6347,7 +6255,7 @@ rxThreadFunc(void *arg)
 				if (errno == EWOULDBLOCK || errno == EINTR)
 					continue;
 
-				write_log("Interconnect error: recvfrom (%d)", errno);
+				write_log("%s rxThread: interconnect error: recvfrom failed (%m)", IC_LOG_PREFIX);
 
 				/*
 				 * ERROR case: if simply break out the loop here, there will
@@ -6363,29 +6271,39 @@ rxThreadFunc(void *arg)
 
 			if (read_count < sizeof(icpkthdr))
 			{
-				if (DEBUG1 >= log_min_messages)
-					write_log("Interconnect error: short conn receive (%d)", read_count);
+				writelogif(IC_LOG_DEBUG(),
+						   "%s rxThread: interconnect error: received inbound short packet len %d",
+						   IC_UDP_LOG_PREFIX, read_count);
 				continue;
 			}
 
 			/*
 			 * when we get a "good" recvfrom() result, we can skip poll()
 			 * until we get a bad one.
+			 * 
+			 * FIXME: These cases where we continue based on pkt->len or CRC should be counted
+			 * as dropped packets, and we should record the statistics.
 			 */
 			skip_poll = true;
 
 			/* length must be >= 0 */
 			if (pkt->len < 0)
 			{
-				if (DEBUG3 >= log_min_messages)
-					write_log("received inbound with negative length");
+				char buf[128];
+
+				snprintf(buf, sizeof(buf), "rxThread: interconnect error: received inbound packet [%d] with negative length %d",
+						 pkt->seq, pkt->len);
+				logPkt(IC_LOG_VERBOSE(), LOG, buf, pkt);
 				continue;
 			}
 
 			if (pkt->len != read_count)
 			{
-				if (DEBUG3 >= log_min_messages)
-					write_log("received inbound packet [%d], short: read %d bytes, pkt->len %d", pkt->seq, read_count, pkt->len);
+				char buf[128];
+
+				snprintf(buf, sizeof(buf), "rxThread: interconnect error: received inbound packet [%d] with short read: read %d bytes, pkt->len %d",
+						 pkt->seq, read_count, pkt->len);
+				logPkt(IC_LOG_VERBOSE(), LOG, buf, pkt);
 				continue;
 			}
 
@@ -6396,16 +6314,15 @@ rxThreadFunc(void *arg)
 			{
 				if (!checkCRC(pkt))
 				{
+					char buf[128];
+
 					pg_atomic_add_fetch_u32((pg_atomic_uint32 *) &ic_statistics.crcErrors, 1);
-					if (DEBUG2 >= log_min_messages)
-						write_log("received network data error, dropping bad packet, user data unaffected.");
+					snprintf(buf, sizeof(buf), "rxThread: interconnect error: received inbound packet [%d] with CRC error", pkt->seq);
+					logPkt(IC_LOG_VERBOSE(), LOG, buf, pkt);
 					continue;
 				}
 			}
 
-#ifdef AMS_VERBOSE_LOGGING
-			logPkt("GOT MESSAGE", pkt);
-#endif
 
 			bool		wakeup_mainthread = false;
 			AckSendParam param;
@@ -6442,12 +6359,8 @@ rxThreadFunc(void *arg)
 				 */
 				if ((pkt->flags & UDPIC_FLAGS_RECEIVER_TO_SENDER) == 0)
 				{
-					if (DEBUG1 >= log_min_messages)
-						write_log("mismatched packet received, seq %d, srcpid %d, dstpid %d, icid %d, sid %d", pkt->seq, pkt->srcPid, pkt->dstPid, pkt->icId, pkt->sessionId);
-
-#ifdef AMS_VERBOSE_LOGGING
-					logPkt("Got a Mismatched Packet", pkt);
-#endif
+					logPkt(IC_LOG_VERBOSE(), LOG,
+						   "rxThread: received mismatched packet", pkt);
 
 					if (handleMismatch(pkt, &peer, peerlen))
 						pkt = NULL;
@@ -6489,6 +6402,8 @@ rxThreadFunc(void *arg)
  * 		send an acknowledgment.
  *
  * We are called with the receiver-lock held, and we never release it.
+ * 
+ * Called from the rxThreadFunc() thread and must remain thread-safe.
  *
  * For QD:
  * 1) Not in hashtable     : NAK it/Do nothing
@@ -6526,7 +6441,7 @@ handleMismatch(icpkthdr *pkt, struct sockaddr_storage *peer, int peer_len)
 	 * requests:
 	 *
 	 * "ACK the past, NAK the future" explicit NAKs aren't necessary, we just
-	 * don't want to ACK future packets, that confuses everyone.
+	 * don't want to ACK future packets (connection requests), that confuses everyone.
 	 */
 	if (pkt->seq > 0 && pkt->sessionId == gp_session_id)
 	{
@@ -6548,6 +6463,8 @@ handleMismatch(icpkthdr *pkt, struct sockaddr_storage *peer, int peer_len)
 				{
 					/* Torn down. Ack the past. */
 					need_ack = true;
+					logPkt(IC_LOG_VERBOSE(), LOG,
+						   "handleMismatch: QD cursor entry shows torn down", pkt);
 				}
 				else			/* p->status == 1 */
 				{
@@ -6557,15 +6474,15 @@ handleMismatch(icpkthdr *pkt, struct sockaddr_storage *peer, int peer_len)
 					 * cursor entry is inserted into the table in interconnect
 					 * setup process. The peer will be canceled.
 					 */
-					if (DEBUG1 >= log_min_messages)
-						write_log("GOT A MISMATCH PACKET WITH ID %d HISTORY THINKS IT IS ACTIVE", pkt->icId);
+					logPkt(IC_LOG_VERBOSE(), LOG,
+						   "handleMismatch: QD cursor entry is still active", pkt);
 					return cached;	/* ignore, no ack */
 				}
 			}
 			else
 			{
-				if (DEBUG1 >= log_min_messages)
-					write_log("GOT A MISMATCH PACKET WITH ID %d HISTORY HAS NO RECORD", pkt->icId);
+				logPkt(IC_LOG_VERBOSE(), LOG,
+					   "handleMismatch: no QD history entry, treating as future packet", pkt);
 
 				/*
 				 * No record means that two possibilities. 1) It is from the
@@ -6599,6 +6516,13 @@ handleMismatch(icpkthdr *pkt, struct sockaddr_storage *peer, int peer_len)
 				{
 					ack_flags = UDPIC_FLAGS_NAK;
 					need_ack = false;
+					logPkt(IC_LOG_VERBOSE(), LOG,
+						   "handleMismatch: future packet (NAK)", pkt);
+				}
+				else
+				{
+					logPkt(IC_LOG_VERBOSE(), LOG,
+						   "handleMismatch: current/past packet (ACK)", pkt);
 				}
 			}
 			else
@@ -6610,30 +6534,23 @@ handleMismatch(icpkthdr *pkt, struct sockaddr_storage *peer, int peer_len)
 				{
 					cached = cacheFuturePacket(pkt, peer, peer_len);
 				}
+				else
+				{
+					logPkt(IC_LOG_VERBOSE(), LOG,
+						   "handleMismatch: future packet (ignored)", pkt);
+				}
 			}
 		}
 
 		if (need_ack)
 		{
 			MotionConn	dummyconn;
-			char		buf[128];	/* numeric IP addresses shouldn't exceed
-									 * about 50 chars, but play it safe */
-
 
 			memcpy(&dummyconn.conn_info, pkt, sizeof(icpkthdr));
 			dummyconn.peer = *peer;
 			dummyconn.peer_len = peer_len;
 
 			dummyconn.conn_info.flags |= ack_flags;
-
-			if (DEBUG1 >= log_min_messages)
-				write_log("ACKING PACKET WITH FLAGS: pkt->seq %d 0x%x [pkt->icId %d last-teardown %d interconnect_id %d]",
-						  pkt->seq, dummyconn.conn_info.flags, pkt->icId, rx_control_info.lastTornIcId, ic_control_info.ic_instance_id);
-
-			format_sockaddr(&dummyconn.peer, buf, sizeof(buf));
-
-			if (DEBUG1 >= log_min_messages)
-				write_log("ACKING PACKET TO %s", buf);
 
 			if ((ack_flags & UDPIC_FLAGS_NAK) == 0)
 			{
@@ -6657,13 +6574,15 @@ handleMismatch(icpkthdr *pkt, struct sockaddr_storage *peer, int peer_len)
 			 * 1) UDPIC_FLAGS_STOP 2) UDPIC_FLAGS_EOS 3) UDPIC_FLAGS_CAPACITY
 			 * which are from original packet
 			 */
+			logPkt(IC_LOG_VERBOSE(), LOG,
+				   "handleMismatch: sending ACK", pkt);
 			sendAck(&dummyconn, ack_flags | dummyconn.conn_info.flags, dummyconn.conn_info.seq, dummyconn.conn_info.seq);
 		}
 	}
 	else
 	{
-		if (DEBUG1 >= log_min_messages)
-			write_log("dropping packet from command-id %d seq %d (my cmd %d)", pkt->icId, pkt->seq, ic_control_info.ic_instance_id);
+		logPkt(IC_LOG_VERBOSE(), LOG,
+			   "handleMismatch: dropping mismatched packet", pkt);
 	}
 
 	return cached;
@@ -6671,8 +6590,11 @@ handleMismatch(icpkthdr *pkt, struct sockaddr_storage *peer, int peer_len)
 
 /*
  * cacheFuturePacket
- *		Cache the future packets during the setupUDPIFCInterconnect.
+ * Cache a packet that arrived before the corresponding MotionConn
+ * was fully initialized (e.g. due to a startup race condition).
  *
+ * Called only from handleMismatch() in the rx thread. Must be thread-safe.
+ * 
  * Return true if packet is cached, otherwise false
  */
 static bool
@@ -6727,12 +6649,25 @@ cacheFuturePacket(icpkthdr *pkt, struct sockaddr_storage *peer, int peer_len)
 	 * Reject packets with invalid sequence numbers and packets which have
 	 * been cached before.
 	 */
-	if (pkt->seq > conn->pkt_q_size || pkt->seq == 0 || conn->pkt_q[pkt->seq - 1] != NULL)
+	if (pkt->seq > conn->pkt_q_size || pkt->seq == 0)
+	{
+		logPkt(IC_LOG_VERBOSE(), LOG,
+			   "cacheFuturePacket: invalid pkt sequence number", pkt);
 		return false;
+	}
+
+	if (conn->pkt_q[pkt->seq - 1] != NULL)
+	{
+		logPkt(IC_LOG_VERBOSE(), LOG,
+			   "cacheFuturePacket: duplicate pkt sequence number", pkt);
+		return false;
+	}
 
 	conn->pkt_q[pkt->seq - 1] = (uint8 *) pkt;
 	rx_buffer_pool.maxCount++;
 	ic_statistics.startupCachedPktNum++;
+	logPkt(IC_LOG_VERBOSE(), LOG,
+		   "cacheFuturePacket: cached a future packet", pkt);
 	return true;
 }
 
@@ -6800,6 +6735,7 @@ dumpICBufferList_Internal(ICBufferList *list, FILE *ofile)
 
 	int			len = list->length;
 	int			i = 0;
+	char 		flagbuf[64];
 
 	fprintf(ofile, "List Length %d\n", len);
 	while (bufLink != &list->head && len > 0)
@@ -6813,16 +6749,14 @@ dumpICBufferList_Internal(ICBufferList *list, FILE *ofile)
 				"srcPid %d dstPid %d "
 				"srcListenerPort %d dstListernerPort %d "
 				"sendSliceIndex %d recvSliceIndex %d "
-				"sessionId %d icId %d "
-				"flags %d\n",
-				buf->pkt->flags & UDPIC_FLAGS_RECEIVER_TO_SENDER ? "ACK" : "DATA",
+				"sessionId %d icId %d\n",
+				UDPICFlagToString(buf->pkt->flags, flagbuf, sizeof(flagbuf)),
 				buf->pkt->seq, buf->pkt->extraSeq, buf->pkt->motNodeId, buf->pkt->crc, buf->pkt->len,
 				buf->pkt->srcContentId, buf->pkt->dstContentId,
 				buf->pkt->srcPid, buf->pkt->dstPid,
 				buf->pkt->srcListenerPort, buf->pkt->dstListenerPort,
 				buf->pkt->sendSliceIndex, buf->pkt->recvSliceIndex,
-				buf->pkt->sessionId, buf->pkt->icId,
-				buf->pkt->flags);
+				buf->pkt->sessionId, buf->pkt->icId);
 		bufLink = bufLink->next;
 		len--;
 	}
@@ -6877,7 +6811,7 @@ dumpConnections(ChunkTransportStateEntry *pEntry, const char *fname)
 	int			i,
 				j;
 	MotionConn *conn;
-
+	char 		flagbuf[64];
 	FILE	   *ofile = fopen(fname, "w+");
 
 	fprintf(ofile, "Entry connections: conn num %d \n", pEntry->numConns);
@@ -6907,16 +6841,14 @@ dumpConnections(ChunkTransportStateEntry *pEntry, const char *fname)
 				"srcPid %d dstPid %d "
 				"srcListenerPort %d dstListernerPort %d "
 				"sendSliceIndex %d recvSliceIndex %d "
-				"sessionId %d icId %d "
-				"flags %d\n",
-				conn->conn_info.flags & UDPIC_FLAGS_RECEIVER_TO_SENDER ? "ACK" : "DATA",
+				"sessionId %d icId %d\n",
+				UDPICFlagToString(conn->conn_info.flags, flagbuf, sizeof(flagbuf)),
 				conn->conn_info.seq, conn->conn_info.extraSeq, conn->conn_info.motNodeId, conn->conn_info.crc, conn->conn_info.len,
 				conn->conn_info.srcContentId, conn->conn_info.dstContentId,
 				conn->conn_info.srcPid, conn->conn_info.dstPid,
 				conn->conn_info.srcListenerPort, conn->conn_info.dstListenerPort,
 				conn->conn_info.sendSliceIndex, conn->conn_info.recvSliceIndex,
-				conn->conn_info.sessionId, conn->conn_info.icId,
-				conn->conn_info.flags);
+				conn->conn_info.sessionId, conn->conn_info.icId);
 
 		if (!ic_control_info.isSender)
 		{
@@ -6932,17 +6864,15 @@ dumpConnections(ChunkTransportStateEntry *pEntry, const char *fname)
 							"srcPid %d dstPid %d "
 							"srcListenerPort %d dstListernerPort %d "
 							"sendSliceIndex %d recvSliceIndex %d "
-							"sessionId %d icId %d "
-							"flags %d\n",
+							"sessionId %d icId %d\n",
 							j,
-							pkt->flags & UDPIC_FLAGS_RECEIVER_TO_SENDER ? "ACK" : "DATA",
+							UDPICFlagToString(pkt->flags, flagbuf, sizeof(flagbuf)),
 							pkt->seq, pkt->extraSeq, pkt->motNodeId, pkt->crc, pkt->len,
 							pkt->srcContentId, pkt->dstContentId,
 							pkt->srcPid, pkt->dstPid,
 							pkt->srcListenerPort, pkt->dstListenerPort,
 							pkt->sendSliceIndex, pkt->recvSliceIndex,
-							pkt->sessionId, pkt->icId,
-							pkt->flags);
+							pkt->sessionId, pkt->icId);
 				}
 			}
 		}
@@ -6993,8 +6923,9 @@ retry:
 		 * on, and let the poll() timeout expire in rxThreadFunc(). We are exiting
 		 * anyway from the process.
 		 */
-		elogif(gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG,
-			   DEBUG1, "failed to write byte to udp self-pipe: %m")
+		ereportif(IC_LOG_DEBUG(), LOG,
+				  (errmsg("%s failed to write byte to udp self-pipe", IC_UDP_LOG_PREFIX),
+				   errdetail("%m")));
 			return;
 	}
 }
@@ -7065,4 +6996,265 @@ uint32
 getActiveMotionConns(void)
 {
 	return ic_statistics.activeConnectionsNum;
+}
+
+
+static inline const char*
+motionConnStateToString(MotionConnState state)
+{
+    switch (state)
+    {
+        case mcsNull:                  return "Null";
+        case mcsAccepted:              return "Accepted";
+        case mcsSetupOutgoingConnection: return "SetupOutgoing";
+        case mcsConnecting:            return "Connecting";
+        case mcsRecvRegMsg:           return "RecvRegMsg";
+        case mcsSendRegMsg:           return "SendRegMsg";
+        case mcsStarted:              return "Started";
+        case mcsEosSent:              return "EosSent";
+        default:                      return "Unknown ";
+    }
+}
+
+/*
+ * Thread-safe UDP packet flag-to-string conversion.
+ *
+ * Returns a pointer to buf.
+ */
+static inline char *
+UDPICFlagToString(int flags, char *buf, size_t buflen)
+{
+	size_t used = 0;
+	int written;
+
+#define APPEND_FLAG(bit, flag) \
+	do { \
+		if (flags & (bit)) { \
+			written = snprintf(buf + used, buflen > used ? buflen - used : 0, "%s|", flag); \
+			if (written < 0 || (size_t)written >= buflen - used) \
+				return buf; \
+			used += (size_t)written; \
+		} \
+	} while (0)
+
+	APPEND_FLAG(UDPIC_FLAGS_RECEIVER_TO_SENDER, "RECEIVER_TO_SENDER");
+	APPEND_FLAG(UDPIC_FLAGS_ACK,               "ACK");
+	APPEND_FLAG(UDPIC_FLAGS_STOP,              "STOP");
+	APPEND_FLAG(UDPIC_FLAGS_EOS,               "EOS");
+	APPEND_FLAG(UDPIC_FLAGS_NAK,               "NAK");
+	APPEND_FLAG(UDPIC_FLAGS_DISORDER,          "DISORDER");
+	APPEND_FLAG(UDPIC_FLAGS_DUPLICATE,         "DUPLICATE");
+	APPEND_FLAG(UDPIC_FLAGS_CAPACITY,          "CAPACITY");
+
+#undef APPEND_FLAG
+
+	/* Remove trailing '|' if present */
+	if (used > 0 && buf[used - 1] == '|')
+		buf[used - 1] = '\0';
+	/* No flags set indicates a normal data packet */
+	else if (used == 0 && buflen > 0)
+		snprintf(buf, buflen, "NONE");
+
+	return buf;
+}
+
+/*
+ * logPkt
+ * 		Thread-aware logging of the key fields of an icpkthdr.
+ * 		Uses writelogif in background thread, ereportif in main thread.
+ */
+static inline void
+logPkt(bool condition, int elevel, const char *prefix, icpkthdr *pkt)
+{
+	char flagbuf[64];
+	char logBuf[IC_MAX_ERRMSG_LENGTH];
+
+	if (!condition || elevel < log_min_messages)
+		return;
+
+	if (pkt == NULL)
+	{
+		snprintf(logBuf, sizeof(logBuf),
+				 "%s %s: PKT is NULL",
+				 IC_UDP_LOG_PREFIX, prefix);
+	}
+	else
+	{
+		snprintf(logBuf, sizeof(logBuf),
+				"%s %s: PKT[seq=%d extraSeq=%d len=%d motNode=%d icid=%d sid=%d "
+				"src[seg%d pid=%d port=%d]->dst[seg%d pid=%d port=%d] slice=%d->%d "
+				"pktFlags=0x%x(%s)]",
+				IC_UDP_LOG_PREFIX, prefix, pkt->seq, pkt->extraSeq,
+				pkt->len, pkt->motNodeId, pkt->icId, pkt->sessionId,
+				pkt->srcContentId, pkt->srcPid, pkt->srcListenerPort,
+				pkt->dstContentId, pkt->dstPid, pkt->dstListenerPort,
+				pkt->sendSliceIndex, pkt->recvSliceIndex,
+				pkt->flags, UDPICFlagToString(pkt->flags, flagbuf, sizeof(flagbuf)));
+	}
+
+	if (ic_control_info.threadHandle != 0 &&
+		pthread_equal((pthread_t)mythread(), ic_control_info.threadHandle))
+	{
+		/* Background RX thread: use thread-safe log */
+		write_log("%s", logBuf);
+	}
+	else
+	{
+		/* Main thread: use standard ereport */
+		ereport(elevel, (errmsg_internal("%s", logBuf)));
+	}
+}
+
+/*
+ * logConn
+ * 		Thread-aware logging of the key fields of a MotionConn.
+ * 		Uses writelogif in background thread, ereportif in main thread.
+ */
+static inline void
+logConn(bool condition, int elevel, const char *prefix, MotionConn *conn)
+{
+	char flagbuf[64];
+	char logBuf[IC_MAX_ERRMSG_LENGTH];
+
+	if (!condition || elevel < log_min_messages)
+		return;
+
+	if (conn == NULL)
+	{
+		snprintf(logBuf, sizeof(logBuf),
+				 "%s %s: CONN is NULL",
+				 IC_UDP_LOG_PREFIX, prefix);
+	}
+	else
+	{
+		snprintf(logBuf, sizeof(logBuf),
+				"%s %s: CONN[route=%d icid=%d sid=%d src[seg%d pid=%d port=%d]->dst[seg%d pid=%d port=%d] "
+				"slice=%d->%d sent=%d acked=%d consumed=%d cap=%d active=%s stopReq=%s state=%s remoteHost=%s flags=0x%x(%s) "
+				"sndQ=%d unackQ=%d pktQ=[size=%d cap=%d head=%d tail=%d recvBytes=%d tupleCnt=%d msgSize=%d]]",
+				IC_UDP_LOG_PREFIX, prefix, conn->route, conn->conn_info.icId, conn->conn_info.sessionId,
+				conn->conn_info.srcContentId, conn->conn_info.srcPid, conn->conn_info.srcListenerPort,
+				conn->conn_info.dstContentId, conn->conn_info.dstPid, conn->conn_info.dstListenerPort,
+				conn->conn_info.sendSliceIndex, conn->conn_info.recvSliceIndex,
+				conn->sentSeq, conn->receivedAckSeq, conn->consumedSeq, conn->capacity,
+				(conn->stillActive ? "true" : "false"), (conn->stopRequested ? "true" : "false"),
+				motionConnStateToString(conn->state), conn->remoteHostAndPort,
+				conn->conn_info.flags, UDPICFlagToString(conn->conn_info.flags, flagbuf, sizeof(flagbuf)),
+				conn->sndQueue.length, conn->unackQueue.length,
+				conn->pkt_q_size, conn->pkt_q_capacity, conn->pkt_q_head, conn->pkt_q_tail,
+				conn->recvBytes, conn->tupleCount, conn->msgSize);
+	}
+
+	if (ic_control_info.threadHandle != 0 &&
+		pthread_equal((pthread_t)mythread(), ic_control_info.threadHandle))
+	{
+		/* Background RX thread: use thread-safe log */
+		write_log("%s", logBuf);
+	}
+	else
+	{
+		/* Main thread: use standard ereport */
+		ereport(elevel, (errmsg_internal("%s", logBuf)));
+	}
+}
+
+/*
+ * logICBuffer
+ * 		Thread-aware loggging of relevant information from an ICBuffer, including
+ * 		its associated MotionConn, packet header, and buffer-specific retry/timeout data.
+ */
+static inline void
+logICBuffer(bool condition, int elevel, const char *prefix, ICBuffer *buf)
+{
+	char pktFlagBuf[64];
+	char connFlagBuf[64];
+	char logBuf[IC_MAX_ERRMSG_LENGTH];
+	MotionConn *conn;
+	icpkthdr *pkt;
+
+	if (!condition || elevel < log_min_messages)
+		return;
+
+	if (buf == NULL)
+	{
+		snprintf(logBuf, sizeof(logBuf),
+				 "%s %s: BUF is NULL", IC_UDP_LOG_PREFIX, prefix);
+	}
+	else if (buf->conn == NULL)
+	{
+		snprintf(logBuf, sizeof(logBuf),
+				 "%s %s: BUF[nRetry=%u unackSlot=%d] CONN is NULL",
+				 IC_UDP_LOG_PREFIX, prefix, buf->nRetry, buf->unackQueueRingSlot);
+	}
+	else
+	{
+		conn = buf->conn;
+		pkt = &buf->pkt[0];
+
+		snprintf(logBuf, sizeof(logBuf),
+				"%s%s BUF[nRetry=%u unackSlot=%d "
+				"PKT[seq=%d extraSeq=%d len=%d motNode=%d icid=%d sid=%d "
+				"src[seg%d pid=%d port=%d]->dst[seg%d pid=%d port=%d] slice=%d->%d "
+				"pktFlags=0x%x(%s)] "
+				"CONN[route=%d icid=%d sid=%d src[seg%d pid=%d port=%d]->dst[seg%d pid=%d port=%d] "
+				"slice=%d->%d sent=%d acked=%d consumed=%d cap=%d "
+				"active=%s stopReq=%s state=%s remoteHost=%s connFlags=0x%x(%s) "
+				"sndQ=%d unackQ=%d pktQ=[size=%d cap=%d head=%d tail=%d recvBytes=%d tupleCnt=%d msgSize=%d]]",
+				IC_UDP_LOG_PREFIX, prefix, buf->nRetry, buf->unackQueueRingSlot,
+				pkt->seq, pkt->extraSeq, pkt->len, pkt->motNodeId, pkt->icId, pkt->sessionId,
+				pkt->srcContentId, pkt->srcPid, pkt->srcListenerPort,
+				pkt->dstContentId, pkt->dstPid, pkt->dstListenerPort,
+				pkt->sendSliceIndex, pkt->recvSliceIndex, pkt->flags,
+				UDPICFlagToString(pkt->flags, pktFlagBuf, sizeof(pktFlagBuf)),
+				conn->route, conn->conn_info.icId, conn->conn_info.sessionId,
+				conn->conn_info.srcContentId, conn->conn_info.srcPid, conn->conn_info.srcListenerPort,
+				conn->conn_info.dstContentId, conn->conn_info.dstPid, conn->conn_info.dstListenerPort,
+				conn->conn_info.sendSliceIndex, conn->conn_info.recvSliceIndex,
+				conn->sentSeq, conn->receivedAckSeq, conn->consumedSeq, conn->capacity,
+				(conn->stillActive ? "true" : "false"), (conn->stopRequested ? "true" : "false"),
+				motionConnStateToString(conn->state), conn->remoteHostAndPort,
+				conn->conn_info.flags, UDPICFlagToString(conn->conn_info.flags, connFlagBuf, sizeof(connFlagBuf)),
+				conn->sndQueue.length, conn->unackQueue.length,
+				conn->pkt_q_size, conn->pkt_q_capacity, conn->pkt_q_head, conn->pkt_q_tail,
+				conn->recvBytes, conn->tupleCount, conn->msgSize);
+	}
+
+	if (ic_control_info.threadHandle != 0 &&
+		pthread_equal((pthread_t)mythread(), ic_control_info.threadHandle))
+	{
+		/* Background RX thread: use thread-safe log */
+		write_log("%s", logBuf);
+	}
+	else
+	{
+		/* Main thread: use standard ereport */
+		ereport(elevel, (errmsg_internal("%s", logBuf)));
+	}
+}
+
+/*
+ * logUnackQueueRing
+ *
+ *	Logs the current state of the unack queue ring, including
+ *	the number of outstanding packets and shared outstanding packets.
+ */
+void
+logUnackQueueRing(int elevel)
+{
+	int			i;
+
+	if (elevel < log_min_messages)
+		return;
+
+	if (unack_queue_ring.numOutStanding == 0 && unack_queue_ring.numSharedOutStanding == 0)
+		return;
+
+	write_log("UnackQueueRing: currentTime " UINT64_FORMAT ", idx %d numOutstanding %d numSharedOutstanding %d",
+			  unack_queue_ring.currentTime, unack_queue_ring.idx,
+			  unack_queue_ring.numOutStanding, unack_queue_ring.numSharedOutStanding);
+
+	for (i = 0; i < UNACK_QUEUE_RING_SLOTS_NUM; i++)
+	{
+		if (icBufferListLength(&unack_queue_ring.slots[i]) > 0)
+			icBufferListLog(true, elevel, "UnackQueueRing", &unack_queue_ring.slots[i]);
+	}
 }

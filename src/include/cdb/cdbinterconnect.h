@@ -34,6 +34,13 @@ struct EState;                              /* #include "nodes/execnodes.h" */
 /* TODO: move "src/backend/cdb/motion/ic_proxy_backend.h" into public include folder*/
 struct ICProxyBackendContext;
 
+#define IC_MAX_ERRMSG_LENGTH 1024
+#define IC_LOG_PREFIX "IC:"
+#define IC_UDP_LOG_PREFIX "IC-UDP:"
+#define IC_LOG_TERSE() (gp_log_interconnect >= GPVARS_VERBOSITY_TERSE)
+#define IC_LOG_VERBOSE() (gp_log_interconnect >= GPVARS_VERBOSITY_VERBOSE)
+#define IC_LOG_DEBUG() (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
+
 typedef struct icpkthdr
 {
 	int32		motNodeId;
@@ -485,15 +492,15 @@ typedef struct MotionLayerState
 	/*
 	 * GLOBAL MOTION-LAYER STATISTICS
 	 */
-	uint32		stat_total_chunks_sent; /* Tuple-chunks sent. */
-	uint32		stat_total_bytes_sent;	/* Bytes sent, including headers. */
-	uint32		stat_tuple_bytes_sent;	/* Bytes of pure tuple-data sent. */
+	uint64		stat_total_chunks_sent; /* Tuple-chunks sent. */
+	uint64		stat_total_bytes_sent;	/* Bytes sent, including headers. */
+	uint64		stat_tuple_bytes_sent;	/* Bytes of pure tuple-data sent. */
 
-	uint32		stat_total_chunks_recvd;/* Tuple-chunks received. */
-	uint32		stat_total_bytes_recvd; /* Bytes received, including headers. */
-	uint32		stat_tuple_bytes_recvd; /* Bytes of pure tuple-data received. */
+	uint64		stat_total_chunks_recvd;/* Tuple-chunks received. */
+	uint64		stat_total_bytes_recvd; /* Bytes received, including headers. */
+	uint64		stat_tuple_bytes_recvd; /* Bytes of pure tuple-data received. */
 
-	uint32		stat_total_chunkproc_calls;		/* Calls to processIncomingChunks() */
+	uint64		stat_total_chunkproc_calls;		/* Calls to processIncomingChunks() */
 
 }	MotionLayerState;
 

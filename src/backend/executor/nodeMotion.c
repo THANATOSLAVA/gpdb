@@ -391,6 +391,11 @@ execMotionUnsortedReceiver(MotionState *node)
 
 	if (node->stopRequested)
 	{
+
+		ereportif(IC_LOG_VERBOSE(), LOG,
+				  (errmsg("%s execMotionUnsortedReceiver: motionID=%d stopRequested",
+						  IC_LOG_PREFIX, motion->motionID)));
+
 		SendStopMessage(node->ps.state->motionlayer_context,
 						node->ps.state->interconnect_context,
 						motion->motionID);
@@ -415,11 +420,11 @@ execMotionUnsortedReceiver(MotionState *node)
 			 * and execMotionSortedReceiver_mk()
 			 */
 			ereport(NOTICE,
-					(errmsg("An ERROR must have happened. Stopping a Shared Scan.")));
+					(errmsg("%s An ERROR must have happened. Stopping a Shared Scan.", IC_LOG_PREFIX)));
 			return NULL;
 		}
 		else
-			ereport(ERROR, (errmsg("Interconnect is down unexpectedly.")));
+			ereport(ERROR, (errmsg("%s Interconnect is down unexpectedly.", IC_LOG_PREFIX)));
 	}
 
 	tuple = RecvTupleFrom(node->ps.state->motionlayer_context,
@@ -428,10 +433,6 @@ execMotionUnsortedReceiver(MotionState *node)
 
 	if (!tuple)
 	{
-#ifdef CDB_MOTION_DEBUG
-		if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-			elog(DEBUG4, "motionID=%d saw end of stream", motion->motionID);
-#endif
 		Assert(node->numTuplesFromAMS == node->numTuplesToParent);
 		Assert(node->numTuplesFromChild == 0);
 		Assert(node->numTuplesToAMS == 0);
@@ -673,7 +674,7 @@ execMotionSortedReceiver_mk(MotionState *node)
 			 * and execMotionUnSortedReceiver()
 			 */
 			ereport(NOTICE,
-					(errmsg("An ERROR must have happened. Stopping a Shared Scan.")));
+					(errmsg("%s An ERROR must have happened. Stopping a Shared Scan.", IC_LOG_PREFIX)));
 			return NULL;
 		}
 		else
@@ -717,6 +718,9 @@ execMotionSortedReceiver(MotionState *node)
 	/* Notify senders and return EOS if caller doesn't want any more data. */
 	if (node->stopRequested)
 	{
+		ereportif(IC_LOG_VERBOSE(), LOG,
+				  (errmsg("%s execMotionSortedReceiver: motionID=%d stopRequested",
+						  IC_LOG_PREFIX, motion->motionID)));
 
 		SendStopMessage(node->ps.state->motionlayer_context,
 						node->ps.state->interconnect_context,
@@ -742,11 +746,13 @@ execMotionSortedReceiver(MotionState *node)
 			 * and execMotionSortedReceiver_mk()
 			 */
 			ereport(NOTICE,
-					(errmsg("An ERROR must have happened. Stopping a Shared Scan.")));
+					(errmsg("%s An ERROR must have happened. Stopping a Shared Scan.", IC_LOG_PREFIX)));
 			return NULL;
 		}
 		else
-			ereport(ERROR, (errmsg("Interconnect is down unexpectedly.")));
+			ereport(ERROR,
+					(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+					 errmsg("%s Interconnect is down unexpectedly.", IC_LOG_PREFIX)));
 	}
 
 	/* On first call, fill the priority queue with each sender's first tuple. */
@@ -1663,7 +1669,14 @@ doSendTuple(Motion *motion, MotionState *node, TupleTableSlot *outerTupleSlot)
 	if (sendRC == SEND_COMPLETE)
 		node->numTuplesToAMS++;
 	else
+	{
 		node->stopRequested = true;
+		ereportif(IC_LOG_VERBOSE(), LOG,
+				  (errmsg("%s doSendTuple: motionID=%d stopRequested",
+						  IC_LOG_PREFIX, motion->motionID)));
+
+	}
+
 
 
 #ifdef CDB_MOTION_DEBUG
@@ -1708,7 +1721,7 @@ ExecReScanMotion(MotionState *node)
 	{
 		ereport(ERROR,
 				(errcode(ERRCODE_INTERNAL_ERROR),
-				 errmsg("illegal rescan of motion node: invalid plan"),
+				 errmsg("%s illegal rescan of motion node: invalid plan", IC_LOG_PREFIX),
 				 errhint("Likely caused by bad NL-join, try setting enable_nestloop to off")));
 	}
 	return;
@@ -1736,6 +1749,10 @@ ExecSquelchMotion(MotionState *node)
 	motion = (Motion *) node->ps.plan;
 	node->stopRequested = true;
 	node->ps.state->active_recv_id = -1;
+
+	ereportif(IC_LOG_VERBOSE(), LOG,
+			(errmsg("%s ExecSquelchMotion: motionID=%d stopRequested",
+					IC_LOG_PREFIX, motion->motionID)));
 
 	/* pass down */
 	SendStopMessage(node->ps.state->motionlayer_context,

@@ -710,11 +710,11 @@ standard_ExecutorStart(QueryDesc *queryDesc, int eflags)
 			if (Debug_print_slice_table)
 				elog_node_display(DEBUG3, "slice table", estate->es_sliceTable, true);
 
-			if (gp_log_interconnect >= GPVARS_VERBOSITY_DEBUG)
-				elog(DEBUG1, "seg%d executing slice%d under root slice%d",
-					 GpIdentity.segindex,
-					 LocallyExecutingSliceIndex(estate),
-					 RootSliceIndex(estate));
+			ereportif(IC_LOG_DEBUG(), LOG,
+					  (errmsg_internal("%s standard_ExecutorStart: seg%d executing slice%d under root slice%d",
+									   IC_LOG_PREFIX, GpIdentity.segindex,
+									   LocallyExecutingSliceIndex(estate),
+									   RootSliceIndex(estate))));
 		}
 
 		/*
