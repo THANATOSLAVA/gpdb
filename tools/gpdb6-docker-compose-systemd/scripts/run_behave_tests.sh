@@ -31,7 +31,7 @@ set -ex
 #TODO maybe add an assert to make sure mirrors are configured
 whoami
 source ~/env.sh
-psql postgres -c "select * from gp_segment_configuration"
+psql postgres -P pager=off -c "select * from gp_segment_configuration"
 
 cd /gpdb_src/gpMgmt/
 export PATH=/home/gpadmin/.local/bin:\$PATH
