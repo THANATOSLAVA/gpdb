@@ -2325,6 +2325,8 @@ jobs:
           file: gpdb_src/concourse/tasks/run_behave_on_ccp_cluster.yml
           image: gpdb6-[[ os_type ]]-test
           params:
+            SUDO_ACCESS_ON_HOSTS: 1
+            SUDO_CDW_USERNAME: [[ os_username ]]
             BEHAVE_FLAGS: --tags=gpcheckperf --tags=concourse_cluster
           on_success:
             <<: *ccp_destroy
