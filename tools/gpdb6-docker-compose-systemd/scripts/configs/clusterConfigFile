@@ -1,7 +1,7 @@
 ARRAY_NAME="EMC Greenplum DW"
 
 MASTER_HOSTNAME=cdw
-MASTER_DIRECTORY=/data/gpdata/master
+MASTER_DIRECTORY=/data/gpdata/coordinator
 MASTER_PORT=5432
 
 SEG_PREFIX=gpseg

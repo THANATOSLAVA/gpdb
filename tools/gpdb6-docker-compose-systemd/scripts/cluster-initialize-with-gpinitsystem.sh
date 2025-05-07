@@ -2,7 +2,7 @@
 set -ex
 
 # Create data directories
-mkdir -p /data/gpdata/master && chown -R gpadmin:gpadmin /data/gpdata/master
+mkdir -p /data/gpdata/coordinator && chown -R gpadmin:gpadmin /data/gpdata/coordinator
 
 FILE_NAME="clusterConfigFile"
 
@@ -23,6 +23,7 @@ cat >~gpadmin/env.sh <<EOF
 #! /bin/bash
 
 source /usr/local/greenplum-db/greenplum_path.sh
-export MASTER_DATA_DIRECTORY=/data/gpdata/master/gpseg-1
+export MASTER_DATA_DIRECTORY=/data/gpdata/coordinator/gpseg-1
+export COORDINATOR_DATA_DIRECTORY=/data/gpdata/coordinator/gpseg-1
 export PGPORT=5432
 EOF

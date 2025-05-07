@@ -150,7 +150,7 @@ mkdir -p /data/primary /data/mirror && chown -R gpadmin:gpadmin /data/primary /d
 mkdir -p /data/gpdata/primary /data/gpdata/mirror
 chown -R gpadmin:gpadmin /data/gpdata/primary /data/gpdata/mirror
 
-mkdir -p /data/gpdata/master
-chown -R gpadmin:gpadmin /data/gpdata/master
+mkdir -p /data/gpdata/coordinator
+chown -R gpadmin:gpadmin /data/gpdata/coordinator
 
 mkdir -p /data/qddir && chown -R gpadmin:gpadmin /data/qddir

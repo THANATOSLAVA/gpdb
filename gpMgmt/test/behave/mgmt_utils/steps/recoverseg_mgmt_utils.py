@@ -478,7 +478,7 @@ def impl(context, before, after):
     expected = {}
 
     # this is the expected configuration coming into the Scenario(e.g. the original CCP cluster)
-    expected["before"] = '''1|-1|p|p|n|u|cdw|cdw|5432|/data/gpdata/master/gpseg-1
+    expected["before"] = '''1|-1|p|p|n|u|cdw|cdw|5432|/data/gpdata/coordinator/gpseg-1
 2|0|p|p|s|u|sdw1|sdw1|20000|/data/gpdata/primary/gpseg0
 3|1|p|p|s|u|sdw1|sdw1|20001|/data/gpdata/primary/gpseg1
 16|6|m|m|s|u|sdw1|sdw1|21000|/data/gpdata/mirror/gpseg6
@@ -499,7 +499,7 @@ def impl(context, before, after):
     expected["after_recreation"] = expected["before"]
 
     # this is the expected configuration after "gprecoverseg -p sdw5" after "sdw1" goes down
-    expected["one_host_down"] = '''1|-1|p|p|n|u|cdw|cdw|5432|/data/gpdata/master/gpseg-1
+    expected["one_host_down"] = '''1|-1|p|p|n|u|cdw|cdw|5432|/data/gpdata/coordinator/gpseg-1
 10|0|p|m|s|u|sdw2|sdw2|21000|/data/gpdata/mirror/gpseg0
 11|1|p|m|s|u|sdw2|sdw2|21001|/data/gpdata/mirror/gpseg1
 4|2|p|p|s|u|sdw2|sdw2|20000|/data/gpdata/primary/gpseg2
@@ -519,7 +519,7 @@ def impl(context, before, after):
 '''
 
     # this is the expected configuration after "gprecoverseg -p sdw5,sdw6" after "sdw1,sdw3" go down
-    expected["two_hosts_down"] ='''1|-1|p|p|n|u|cdw|cdw|5432|/data/gpdata/master/gpseg-1
+    expected["two_hosts_down"] ='''1|-1|p|p|n|u|cdw|cdw|5432|/data/gpdata/coordinator/gpseg-1
 10|0|p|m|s|u|sdw2|sdw2|21000|/data/gpdata/mirror/gpseg0
 11|1|p|m|s|u|sdw2|sdw2|21001|/data/gpdata/mirror/gpseg1
 4|2|p|p|s|u|sdw2|sdw2|20000|/data/gpdata/primary/gpseg2
