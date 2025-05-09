@@ -2,7 +2,9 @@ package rabbitmqload
 
 import (
 	"errors"
+	"net/url"
 	"regexp"
+	"strings"
 
 	"strconv"
 	"sync/atomic"
@@ -119,6 +121,12 @@ func (job *StreamJob) InitSourceReader(initOptions gpss.JobInitOptions, offsetHi
 	} else {
 		brokers := job.parseUris(streamUriTemplate, job.jobConfig.Source.Server, job.jobConfig.Source.VirtualHost)
 		options = stream.NewEnvironmentOptions().SetUris(brokers)
+		// Due to a bug in rabbitmq library, in case of multiple brokers, only the values for first broker are populated while creating client.
+		// here we manually populate values for the URIs in advance in case of multiple brokers
+		err := job.populateEnvironmentOptions(brokers, options)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	if err = job.applyProperties(options); err != nil {
@@ -362,6 +370,7 @@ func (job *StreamJob) queryEarliest(env *stream.Environment, streamName, consume
 	if err != nil {
 		return -1, err
 	}
+	defer consumer.Close()
 	// In general,consumer will consume the first message and then close.
 	// However, if stream has 0 message,the consumer will wait forever,so we add a timeout here.
 	timeout := time.NewTimer(time.Duration(timeoutInInMillis) * time.Millisecond)
@@ -388,11 +397,38 @@ func (job *StreamJob) queryLatest(env *stream.Environment, streamName, consumerN
 		atomic.StoreInt64(&latest, consumerContext.Consumer.GetOffset())
 	}
 	// this consumer will be closed finally when env is closed
-	if _, err := env.NewConsumer(streamName, messageHandler, consumerOptions); err != nil {
+	consumer, err := env.NewConsumer(streamName, messageHandler, consumerOptions)
+	if err != nil {
 		return -1, err
 	}
+	defer consumer.Close()
 	timeout := time.NewTimer(time.Duration(timeoutInInMillis) * time.Millisecond)
 	defer timeout.Stop()
 	<-timeout.C
 	return atomic.LoadInt64(&latest) + 1, nil
+}
+
+func (job *StreamJob) populateEnvironmentOptions(brokers []string, options *stream.EnvironmentOptions) error {
+	if len(brokers) > 1 {
+		for _, parameter := range options.ConnectionParameters {
+			if parameter.Uri != "" {
+				u, err := url.Parse(parameter.Uri)
+				if err != nil {
+					return err
+				}
+				parameter.Scheme = u.Scheme
+				// populate username password only for rabbitmq-stream and not for tls
+				if u.Scheme == "rabbitmq-stream" {
+					parameter.User = u.User.Username()
+					parameter.Password, _ = u.User.Password()
+				}
+				parameter.Host = u.Host
+				parameter.Port = u.Port()
+				if vhost := strings.TrimPrefix(u.Path, "/"); len(vhost) > 0 {
+					parameter.Vhost = vhost
+				}
+			}
+		}
+	}
+	return nil
 }

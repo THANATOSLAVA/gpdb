@@ -13,6 +13,7 @@ import (
 	"github.com/pivotal/gp-stream-server/server/loader/common"
 	"github.com/pivotal/gp-stream-server/utils/flow"
 	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/amqp"
+	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/ha"
 	"github.com/rabbitmq/rabbitmq-stream-go-client/pkg/stream"
 )
 
@@ -23,14 +24,14 @@ type StreamSourceReader struct {
 	RabbitMQBaseReader
 	environment     *stream.Environment
 	consumerOptions *stream.ConsumerOptions
-	consumer        *stream.Consumer
+	haConsumer      *ha.ReliableConsumer
 	stream          string
 	currentOffset   int64
 }
 
 func (reader *StreamSourceReader) Commit() error {
 	if reader.currentOffset >= 0 {
-		return reader.consumer.StoreCustomOffset(reader.currentOffset)
+		return reader.environment.StoreOffset(reader.consumerOptions.ConsumerName, reader.stream, reader.currentOffset)
 	}
 	return nil
 }
@@ -63,12 +64,12 @@ func (reader *StreamSourceReader) startConsumer(ctx context.Context, ch chan com
 	}
 	// just start one consumer, even if multi consumers are started, only one is active because of SAC mechanism
 	// see https://blog.rabbitmq.com/posts/2022/07/rabbitmq-3-11-feature-preview-single-active-consumer-for-streams/
-	if reader.consumer, err = reader.environment.NewConsumer(reader.stream, messageHandler, reader.consumerOptions); err != nil {
+	if reader.haConsumer, err = ha.NewReliableConsumer(reader.environment, reader.stream, reader.consumerOptions, messageHandler); err != nil {
 		return err
 	}
 	if reader.quitAtEof || reader.quitAtEofAfterTimestamp != infiniteTime {
 		// this goroutine will exit if consumer is closed or eof is detected
-		go reader.detectEOF(&lastReceivedTimestamp, reader.consumer.NotifyClose())
+		go reader.detectEOF(&lastReceivedTimestamp)
 	}
 	return nil
 }
@@ -142,33 +143,29 @@ func (reader *StreamSourceReader) transform(input []byte) (output []byte, reject
 }
 
 // detectEOF detects the eof
-func (reader *StreamSourceReader) detectEOF(lastReceivedTimestamp *int64, consumerClosed stream.ChannelClose) bool {
+func (reader *StreamSourceReader) detectEOF(lastReceivedTimestamp *int64) bool {
 	idleTimeout := time.NewTimer(time.Duration(reader.eofWhenIdleInMillis) * time.Millisecond)
 	defer idleTimeout.Stop()
-	for {
-		select {
-		case t := <-idleTimeout.C:
-			now := t.UnixMilli()
-			diff := now - atomic.LoadInt64(lastReceivedTimestamp)
-			// eof reached
-			if diff > reader.eofWhenIdleInMillis {
-				if reader.quitAtEof || now > reader.quitAtEofAfterTimestamp {
-					reader.Infof("stream source reader stopped because eof,idle:%d ms", diff)
-					reader.downstream.Close()
-					return true
-				} else {
-					// eof reached, but ignored
-					idleTimeout.Reset(time.Duration(reader.eofWhenIdleInMillis) * time.Millisecond)
-				}
+	for t := range idleTimeout.C {
+		now := t.UnixMilli()
+		diff := now - atomic.LoadInt64(lastReceivedTimestamp)
+		// eof reached
+		if diff > reader.eofWhenIdleInMillis {
+			if reader.quitAtEof || now > reader.quitAtEofAfterTimestamp {
+				reader.Infof("stream source reader stopped because eof,idle:%d ms", diff)
+				reader.downstream.Close()
+				return true
 			} else {
-				// reset timeout to lastReceivedTimestamp+eofWhenIdleInMillis
-				// x = lastReceivedTimestamp + eofWhenIdleInMillis - now = eofWhenIdleInMillis - diff
-				idleTimeout.Reset(time.Duration(reader.eofWhenIdleInMillis-diff) * time.Millisecond)
+				// eof reached, but ignored
+				idleTimeout.Reset(time.Duration(reader.eofWhenIdleInMillis) * time.Millisecond)
 			}
-		case <-consumerClosed:
-			return false
+		} else {
+			// reset timeout to lastReceivedTimestamp+eofWhenIdleInMillis
+			// x = lastReceivedTimestamp + eofWhenIdleInMillis - now = eofWhenIdleInMillis - diff
+			idleTimeout.Reset(time.Duration(reader.eofWhenIdleInMillis-diff) * time.Millisecond)
 		}
 	}
+	return false
 }
 
 // run will read messages from ch and send them to reader's downstream
@@ -213,6 +210,7 @@ func (reader *StreamSourceReader) Close() {
 		return
 	}
 	reader.closed = true
+	reader.haConsumer.Close()
 	if reader.environment != nil {
 		// when closing environment, consumers are also closed
 		err := reader.environment.Close()

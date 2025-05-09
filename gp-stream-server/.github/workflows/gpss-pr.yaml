@@ -281,7 +281,7 @@ jobs:
         with:
           s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
           s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.28.0+dev.54.g0f2e4b1-rhel7_x86_64.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116-rhel7_x86_64.debug.tar.gz'
           os-release: 'rhel7'
           gpdb-major-version: 'gpdb6'
           oauth-token: '${{ secrets.OAUTH_TOKEN }}'
