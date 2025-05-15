@@ -728,6 +728,12 @@ void GPDBLockRelationOid(Oid reloid, LOCKMODE lockmode);
 #define ForEach(cell, l) \
 	for ((cell) = gpdb::ListHead(l); (cell) != NULL; (cell) = lnext(cell))
 
+#define ForBothWithCount(cell1, list1, cell2, list2, counter)              \
+	for ((cell1) = gpdb::ListHead(list1), (cell2) = gpdb::ListHead(list2), \
+		(counter) = 0;                                                     \
+		 (cell1) != NULL && (cell2) != NULL;                               \
+		 (cell1) = lnext(cell1), (cell2) = lnext(cell2), ++(counter))
+
 #define ForBoth(cell1, list1, cell2, list2)                                \
 	for ((cell1) = gpdb::ListHead(list1), (cell2) = gpdb::ListHead(list2); \
 		 (cell1) != NULL && (cell2) != NULL;                               \

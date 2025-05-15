@@ -90,9 +90,6 @@ private:
 	// map from gpdb att to optimizer col
 	GPDBAttOptColHashMap *m_gpdb_att_opt_col_mapping;
 
-	// insert mapping entry
-	void Insert(ULONG, ULONG, INT, ULONG, CWStringBase *str);
-
 	// no copy constructor
 	CMappingVarColId(const CMappingVarColId &);
 
@@ -142,9 +139,9 @@ public:
 	void LoadCTEColumns(ULONG query_level, ULONG RTE_index,
 						const ULongPtrArray *pdrgpulCTE, List *target_list);
 
-	// load up mapping information from scalar projection list
-	void LoadProjectElements(ULONG query_level, ULONG RTE_index,
-							 const CDXLNode *project_list_dxlnode);
+	// insert mapping entry
+	void Insert(ULONG query_level, ULONG var_no, INT attrnum, ULONG colid,
+				CWStringBase *column_name);
 
 	// load up mapping information from list of column names
 	void Load(ULONG query_level, ULONG RTE_index, CIdGenerator *id_generator,

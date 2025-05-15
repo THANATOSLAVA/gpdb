@@ -1,0 +1,111 @@
+-- Test views that reference a table with dropped columns
+--
+-- In the parse query tree, a view may reference columns that are not explicity
+-- referenced in the query. If those columns are deleted, the view should still
+-- work correctly.
+--
+-- ORCA maintains a mapping of Postgres objects to its own internal object
+-- representation. This involves translations between the object types. In
+-- translation, dropped columns has been a source of ire when not handled
+-- correctly. This test excercises scenarios that had previously failed.
+SET optimizer_trace_fallback=on;
+DROP SCHEMA IF EXISTS qp_dropped_cols_views CASCADE;
+NOTICE:  schema "qp_dropped_cols_views" does not exist, skipping
+CREATE SCHEMA qp_dropped_cols_views;
+SET search_path=qp_dropped_cols_views,public;
+CREATE TABLE table_with_dropped_col(date_col date, dropped_col int);
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'date_col' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+INSERT INTO table_with_dropped_col VALUES (date('2025-01-01'), 1), (date('2025-01-02'), 2);
+-- Note VIEW does not explicitly reference the dropped column (dropped_col).
+CREATE OR REPLACE VIEW view_using_table_with_dropped_col AS
+SELECT a.date_col AS ref_date FROM table_with_dropped_col a
+                              JOIN (SELECT 1) q ON 1 = 1
+                              JOIN table_with_dropped_col st ON 1 = 1;
+-- Before the column is dropped everything should work normally.
+EXPLAIN SELECT * FROM view_using_table_with_dropped_col;
+                                           QUERY PLAN                                            
+-------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)  (cost=20000000000.00..20000000002.41 rows=7 width=4)
+   ->  Nested Loop  (cost=20000000000.00..20000000002.41 rows=3 width=4)
+         ->  Nested Loop  (cost=10000000000.00..10000000001.07 rows=2 width=4)
+               ->  Seq Scan on table_with_dropped_col a  (cost=0.00..1.02 rows=1 width=4)
+               ->  Materialize  (cost=0.00..0.03 rows=1 width=0)
+                     ->  Subquery Scan on q  (cost=0.00..0.02 rows=1 width=0)
+                           ->  Result  (cost=0.00..0.01 rows=1 width=0)
+         ->  Materialize  (cost=0.00..1.13 rows=2 width=0)
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)  (cost=0.00..1.10 rows=2 width=0)
+                     ->  Seq Scan on table_with_dropped_col st  (cost=0.00..1.02 rows=1 width=0)
+ Optimizer: Postgres query optimizer
+(11 rows)
+
+SELECT * FROM view_using_table_with_dropped_col;
+  ref_date  
+------------
+ 01-01-2025
+ 01-01-2025
+ 01-02-2025
+ 01-02-2025
+(4 rows)
+
+ALTER TABLE table_with_dropped_col DROP COLUMN dropped_col;
+-- After the column is dropped everything should continue to work even though
+-- the parse query tree may still hold references to the dropped column.
+EXPLAIN SELECT * FROM view_using_table_with_dropped_col;
+                                           QUERY PLAN                                            
+-------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)  (cost=20000000000.00..20000000002.41 rows=7 width=4)
+   ->  Nested Loop  (cost=20000000000.00..20000000002.41 rows=3 width=4)
+         ->  Nested Loop  (cost=10000000000.00..10000000001.07 rows=2 width=4)
+               ->  Seq Scan on table_with_dropped_col a  (cost=0.00..1.02 rows=1 width=4)
+               ->  Materialize  (cost=0.00..0.03 rows=1 width=0)
+                     ->  Subquery Scan on q  (cost=0.00..0.02 rows=1 width=0)
+                           ->  Result  (cost=0.00..0.01 rows=1 width=0)
+         ->  Materialize  (cost=0.00..1.13 rows=2 width=0)
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)  (cost=0.00..1.10 rows=2 width=0)
+                     ->  Seq Scan on table_with_dropped_col st  (cost=0.00..1.02 rows=1 width=0)
+ Optimizer: Postgres query optimizer
+(11 rows)
+
+SELECT * FROM view_using_table_with_dropped_col;
+  ref_date  
+------------
+ 01-01-2025
+ 01-01-2025
+ 01-02-2025
+ 01-02-2025
+(4 rows)
+
+CREATE OR REPLACE VIEW view_using_table_with_dropped_col AS
+SELECT a.date_col AS ref_date FROM table_with_dropped_col a
+                              JOIN (SELECT 1) q ON 1 = 1
+                              JOIN table_with_dropped_col st ON 1 = 1;
+-- After re-creating the view, everything should continue to work. The parse
+-- query tree should not hold any references to the dropped column anymore.
+EXPLAIN SELECT * FROM view_using_table_with_dropped_col;
+                                           QUERY PLAN                                            
+-------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)  (cost=20000000000.00..20000000002.41 rows=7 width=4)
+   ->  Nested Loop  (cost=20000000000.00..20000000002.41 rows=3 width=4)
+         ->  Nested Loop  (cost=10000000000.00..10000000001.07 rows=2 width=4)
+               ->  Seq Scan on table_with_dropped_col a  (cost=0.00..1.02 rows=1 width=4)
+               ->  Materialize  (cost=0.00..0.03 rows=1 width=0)
+                     ->  Subquery Scan on q  (cost=0.00..0.02 rows=1 width=0)
+                           ->  Result  (cost=0.00..0.01 rows=1 width=0)
+         ->  Materialize  (cost=0.00..1.13 rows=2 width=0)
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)  (cost=0.00..1.10 rows=2 width=0)
+                     ->  Seq Scan on table_with_dropped_col st  (cost=0.00..1.02 rows=1 width=0)
+ Optimizer: Postgres query optimizer
+(11 rows)
+
+SELECT * FROM view_using_table_with_dropped_col;
+  ref_date  
+------------
+ 01-01-2025
+ 01-01-2025
+ 01-02-2025
+ 01-02-2025
+(4 rows)
+
+RESET optimizer_trace_fallback;
+RESET search_path;

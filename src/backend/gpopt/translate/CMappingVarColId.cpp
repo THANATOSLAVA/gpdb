@@ -354,31 +354,6 @@ CMappingVarColId::LoadCTEColumns(ULONG query_level, ULONG RTE_index,
 
 //---------------------------------------------------------------------------
 //	@function:
-//		CMappingVarColId::LoadProjectElements
-//
-//	@doc:
-//		Load up information from projection list created from GPDB join expression
-//
-//---------------------------------------------------------------------------
-void
-CMappingVarColId::LoadProjectElements(ULONG query_level, ULONG RTE_index,
-									  const CDXLNode *project_list_dxlnode)
-{
-	GPOS_ASSERT(NULL != project_list_dxlnode);
-	const ULONG size = project_list_dxlnode->Arity();
-	// add mapping information for columns
-	for (ULONG i = 0; i < size; i++)
-	{
-		CDXLNode *dxlnode = (*project_list_dxlnode)[i];
-		CDXLScalarProjElem *dxl_proj_elem =
-			CDXLScalarProjElem::Cast(dxlnode->GetOperator());
-		this->Insert(query_level, RTE_index, INT(i + 1), dxl_proj_elem->Id(),
-					 dxl_proj_elem->GetMdNameAlias()->GetMDName()->Copy(m_mp));
-	}
-}
-
-//---------------------------------------------------------------------------
-//	@function:
 //		CMappingVarColId::CopyMapColId
 //
 //	@doc:

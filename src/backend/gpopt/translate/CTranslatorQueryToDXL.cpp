@@ -3687,8 +3687,11 @@ CTranslatorQueryToDXL::TranslateTVFToDXL(const RangeTblEntry *rte,
 		project_dxlnode->AddChild(project_list_dxlnode);
 		project_dxlnode->AddChild(const_tbl_get_dxlnode);
 
-		m_var_to_colid_map->LoadProjectElements(m_query_level, rt_index,
-												project_list_dxlnode);
+		CDXLScalarProjElem *dxl_proj_elem =
+			CDXLScalarProjElem::Cast(project_elem_dxlnode->GetOperator());
+		m_var_to_colid_map->Insert(
+			m_query_level, rt_index, INT(1), dxl_proj_elem->Id(),
+			dxl_proj_elem->GetMdNameAlias()->GetMDName()->Copy(m_mp));
 
 		return project_dxlnode;
 	}
@@ -3935,13 +3938,14 @@ CTranslatorQueryToDXL::TranslateJoinExprInFromToDXL(JoinExpr *join_expr)
 
 	CDXLNode *project_list_computed_cols_dxlnode =
 		GPOS_NEW(m_mp) CDXLNode(m_mp, GPOS_NEW(m_mp) CDXLScalarProjList(m_mp));
-	CDXLNode *project_list_dxlnode =
-		GPOS_NEW(m_mp) CDXLNode(m_mp, GPOS_NEW(m_mp) CDXLScalarProjList(m_mp));
+
+	ULONG count = 0;
 
 	// construct a proj element node for each entry in the joinaliasvars
 	ListCell *lc_node = NULL;
 	ListCell *lc_col_name = NULL;
-	ForBoth(lc_node, rte->joinaliasvars, lc_col_name, alias->colnames)
+	ForBothWithCount(lc_node, rte->joinaliasvars, lc_col_name, alias->colnames,
+					 count)
 	{
 		Node *join_alias_node = (Node *) lfirst(lc_node);
 		// rte->joinaliasvars may contain NULL ptrs which indicates dropped columns
@@ -3955,18 +3959,22 @@ CTranslatorQueryToDXL::TranslateJoinExprInFromToDXL(JoinExpr *join_expr)
 		// create the DXL node holding the target list entry and add it to proj list
 		CDXLNode *project_elem_dxlnode = TranslateExprToDXLProject(
 			(Expr *) join_alias_node, col_name_char_array);
-		project_list_dxlnode->AddChild(project_elem_dxlnode);
+		CDXLScalarProjElem *dxl_proj_elem =
+			CDXLScalarProjElem::Cast(project_elem_dxlnode->GetOperator());
+		m_var_to_colid_map->Insert(
+			m_query_level, rtindex, INT(count + 1), dxl_proj_elem->Id(),
+			dxl_proj_elem->GetMdNameAlias()->GetMDName()->Copy(m_mp));
 
 		if (IsA(join_alias_node, CoalesceExpr))
 		{
 			// add coalesce expression to the computed columns
-			project_elem_dxlnode->AddRef();
 			project_list_computed_cols_dxlnode->AddChild(project_elem_dxlnode);
 		}
+		else
+		{
+			project_elem_dxlnode->Release();
+		}
 	}
-	m_var_to_colid_map->LoadProjectElements(m_query_level, rtindex,
-											project_list_dxlnode);
-	project_list_dxlnode->Release();
 
 	if (0 == project_list_computed_cols_dxlnode->Arity())
 	{
