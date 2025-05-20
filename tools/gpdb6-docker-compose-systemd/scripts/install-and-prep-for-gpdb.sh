@@ -14,10 +14,17 @@ fi
 # required for gpexpand
 chmod 777 /usr/local
 
+# reset the failed state of the legacy network.service
+if systemctl list-units --failed | grep 'network.service'; then
+    systemctl disable network.service
+    systemctl stop network.service
+    systemctl reset-failed network.service
+fi
+
 # Wait until systemd and dbus are ready
 echo "Waiting for systemd and dbus to be available..."
 for i in {1..30}; do
-  if systemctl is-system-running --quiet; then
+  if systemctl is-system-running; then
     echo "Systemd is up."
     break
   fi
