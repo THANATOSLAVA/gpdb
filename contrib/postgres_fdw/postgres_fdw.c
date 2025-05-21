@@ -286,7 +286,6 @@ static void postgresExplainForeignModify(ModifyTableState *mtstate,
 static bool postgresAnalyzeForeignTable(Relation relation,
 							AcquireSampleRowsFunc *func,
 							BlockNumber *totalpages);
-static int greenplumCheckIsGreenplum(ForeignServer *server, UserMapping *user);
 
 /*
  * Helper functions
@@ -1674,15 +1673,10 @@ postgresIsForeignRelUpdatable(Relation rel)
 		return 0;
 
 	/*
-	 * Greenplum only supports INSERT, because UPDATE/DELETE SELECT requires
-	 * the hidden column gp_segment_id and the other "ModifyTable mixes
-	 * distributed and entry-only tables" issue.
+	 * postgres_fdw only supports PostgreSQL, and PostgreSQL can do INSERT UPDATE and DELETE.
+	 * If the remote server is Greenplum, we should use GreenplumFDW instead
 	 */
-	UserMapping *user = GetUserMapping(rel->rd_rel->relowner, table->serverid);
-	if (greenplumCheckIsGreenplum(server, user))
-		return (1 << CMD_INSERT);
-	else
-		return (1 << CMD_INSERT) | (1 << CMD_UPDATE) | (1 << CMD_DELETE);
+	return (1 << CMD_INSERT) | (1 << CMD_UPDATE) | (1 << CMD_DELETE);
 }
 
 /*
