@@ -2211,11 +2211,13 @@ CExpressionPreprocessor::PexprReplaceColWithConst(
 	COperator *pop = pexpr->Pop();
 	pop->AddRef();
 
-	// Add a select with a filter where idents are replaced by const values.
-	// Skip if the filter contains a CTEAnchor to prevent creating an invalid
-	// plan with a duplicate CTEAnchor.
+	// Add a select with a filter where idents are replaced by const
+	// values. Skip if the filter contains a CTEAnchor or subquery to
+	// prevent creating an invalid plan with a duplicate CTEAnchor or
+	// subquery.
 	if (COperator::EopLogicalNAryJoin == pexpr->Pop()->Eopid() &&
-		phmExprToConst->Size() > 0 && !CUtils::FHasCTEAnchor(pexprFilter))
+		phmExprToConst->Size() > 0 && !CUtils::FHasCTEAnchor(pexprFilter) &&
+		!CUtils::FHasSubquery(pexprFilter))
 	{
 		CExpression *pexprFilterWithConsts =
 			SubstituteConstantIdentifier(mp, pexprFilter, phmExprToConst);

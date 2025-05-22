@@ -1,6 +1,7 @@
 set optimizer_enable_master_only_queries = on;
 set optimizer_segments = 3;
 set optimizer_nestloop_factor = 1.0;
+set optimizer_trace_fallback to on;
 --
 -- Base tables for CSQ tests
 --
@@ -3456,3 +3457,271 @@ select (select b from bar)[(select 1)][1:3] from bar;
 (1 row)
 
 drop table bar;
+-- The below queries crashed at one point in retail build due to preprocessor
+-- creating a duplicate subquery tree. That led GPORCA to construct a physical
+-- plan tree with multiple correlated join operators having same colref from
+-- inner child used in correlated execution which caused a SIGSEGV during DXL
+-- to PlStmt translation.
+create table tab1 (a int);
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'a' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+create table tab2 (p int);
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'p' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+create table tab3 (x int);
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'x' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+insert into tab1 values (1);
+insert into tab2 select i from generate_series(1,3)i;
+insert into tab3 select i from generate_series(1,3)i;
+analyze tab1;
+analyze tab2;
+analyze tab3;
+explain (costs off)
+select  *
+from tab1
+         inner join tab2
+                    ON tab2.p = tab1.a
+         inner join
+     (
+         select tab1.a
+         from tab1,
+              tab3
+         where exists
+                   (
+                       select 1 from tab1, tab2 where tab1.a = tab3.x union select 1 from tab2
+                   )
+     ) subq
+     ON subq.a = tab1.a
+where tab2.p = 1;
+                                                   QUERY PLAN                                                    
+-----------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice5; segments: 3)
+   ->  Nested Loop
+         ->  Nested Loop
+               ->  Nested Loop
+                     ->  Seq Scan on tab1
+                           Filter: (a = 1)
+                     ->  Seq Scan on tab2
+                           Filter: (p = 1)
+               ->  Materialize
+                     ->  Seq Scan on tab1 tab1_1
+                           Filter: (a = 1)
+         ->  Materialize
+               ->  Redistribute Motion 3:3  (slice4; segments: 3)
+                     Hash Key: 1
+                     ->  Seq Scan on tab3
+                           Filter: (SubPlan 1)
+                           SubPlan 1  (slice4; segments: 3)
+                             ->  HashAggregate
+                                   Group Key: "outer".?column?
+                                   ->  Append
+                                         ->  Nested Loop
+                                               ->  Result
+                                                     Filter: (tab1_2.a = tab3.x)
+                                                     ->  Materialize
+                                                           ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                                                                 ->  Seq Scan on tab1 tab1_2
+                                               ->  Materialize
+                                                     ->  Result
+                                                           ->  Materialize
+                                                                 ->  Broadcast Motion 3:3  (slice2; segments: 3)
+                                                                       ->  Seq Scan on tab2 tab2_1
+                                         ->  Result
+                                               ->  Materialize
+                                                     ->  Broadcast Motion 3:3  (slice3; segments: 3)
+                                                           ->  Seq Scan on tab2 tab2_2
+ Optimizer: Postgres query optimizer
+(36 rows)
+
+select  *
+from tab1
+         inner join tab2
+                    ON tab2.p = tab1.a
+         inner join
+     (
+         select tab1.a
+         from tab1,
+              tab3
+         where exists
+                   (
+                       select 1 from tab1, tab2 where tab1.a = tab3.x union select 1 from tab2
+                   )
+     ) subq
+     ON subq.a = tab1.a
+where tab2.p = 1;
+ a | p | a 
+---+---+---
+ 1 | 1 | 1
+ 1 | 1 | 1
+ 1 | 1 | 1
+(3 rows)
+
+explain (costs off)
+select  *
+from tab1
+         inner join tab2
+                    ON tab2.p = tab1.a
+         inner join
+     (
+         select tab1.a
+         from tab1,
+              tab3
+         where tab3.x in
+               (
+                   select 1 from tab1, tab2 where tab1.a = tab3.x union select 1 from tab2
+               )
+     ) subq
+     ON subq.a = tab1.a
+where tab2.p = 1;
+                                                   QUERY PLAN                                                    
+-----------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice5; segments: 3)
+   ->  Nested Loop
+         ->  Nested Loop
+               ->  Nested Loop
+                     ->  Seq Scan on tab1
+                           Filter: (a = 1)
+                     ->  Seq Scan on tab2
+                           Filter: (p = 1)
+               ->  Materialize
+                     ->  Seq Scan on tab1 tab1_1
+                           Filter: (a = 1)
+         ->  Materialize
+               ->  Redistribute Motion 3:3  (slice4; segments: 3)
+                     Hash Key: 1
+                     ->  Seq Scan on tab3
+                           Filter: (SubPlan 1)
+                           SubPlan 1  (slice4; segments: 3)
+                             ->  HashAggregate
+                                   Group Key: "outer".?column?
+                                   ->  Append
+                                         ->  Nested Loop
+                                               ->  Result
+                                                     Filter: (tab1_2.a = tab3.x)
+                                                     ->  Materialize
+                                                           ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                                                                 ->  Seq Scan on tab1 tab1_2
+                                               ->  Materialize
+                                                     ->  Result
+                                                           ->  Materialize
+                                                                 ->  Broadcast Motion 3:3  (slice2; segments: 3)
+                                                                       ->  Seq Scan on tab2 tab2_1
+                                         ->  Result
+                                               ->  Materialize
+                                                     ->  Broadcast Motion 3:3  (slice3; segments: 3)
+                                                           ->  Seq Scan on tab2 tab2_2
+ Optimizer: Postgres query optimizer
+(36 rows)
+
+select  *
+from tab1
+         inner join tab2
+                    ON tab2.p = tab1.a
+         inner join
+     (
+         select tab1.a
+         from tab1,
+              tab3
+         where tab3.x in
+               (
+                   select 1 from tab1, tab2 where tab1.a = tab3.x union select 1 from tab2
+               )
+     ) subq
+     ON subq.a = tab1.a
+where tab2.p = 1;
+ a | p | a 
+---+---+---
+ 1 | 1 | 1
+(1 row)
+
+-- The below query hit an assert at one point in debug build due to
+-- preprocessor creating a duplicate subquery tree. That led GPORCA
+-- failing to produce a plan in retail build.
+set optimizer_enforce_subplans to on;
+explain (costs off)
+select  *
+from tab1
+         inner join tab2
+                    ON tab2.p = tab1.a
+         inner join
+     (
+         select tab1.a
+         from tab1,
+              tab3
+         where (select a from tab1) in
+               (
+                   select 1 from tab1, tab2 where tab1.a = tab3.x union select 1 from tab2
+               )
+     ) subq
+     ON subq.a = tab1.a
+where tab2.p = 1;
+                                                   QUERY PLAN                                                    
+-----------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice6; segments: 3)
+   ->  Nested Loop
+         InitPlan 1 (returns $0)  (slice7)
+           ->  Gather Motion 3:1  (slice5; segments: 3)
+                 ->  Seq Scan on tab1 tab1_2
+         ->  Nested Loop
+               ->  Nested Loop
+                     ->  Seq Scan on tab1
+                           Filter: (a = 1)
+                     ->  Seq Scan on tab2
+                           Filter: (p = 1)
+               ->  Materialize
+                     ->  Seq Scan on tab1 tab1_1
+                           Filter: (a = 1)
+         ->  Materialize
+               ->  Redistribute Motion 3:3  (slice4; segments: 3)
+                     Hash Key: 1
+                     ->  Seq Scan on tab3
+                           Filter: (SubPlan 2)
+                           SubPlan 2  (slice4; segments: 3)
+                             ->  HashAggregate
+                                   Group Key: "outer".?column?
+                                   ->  Append
+                                         ->  Nested Loop
+                                               ->  Result
+                                                     Filter: (tab1_3.a = tab3.x)
+                                                     ->  Materialize
+                                                           ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                                                                 ->  Seq Scan on tab1 tab1_3
+                                               ->  Materialize
+                                                     ->  Result
+                                                           ->  Materialize
+                                                                 ->  Broadcast Motion 3:3  (slice2; segments: 3)
+                                                                       ->  Seq Scan on tab2 tab2_1
+                                         ->  Result
+                                               ->  Materialize
+                                                     ->  Broadcast Motion 3:3  (slice3; segments: 3)
+                                                           ->  Seq Scan on tab2 tab2_2
+ Optimizer: Postgres query optimizer
+(39 rows)
+
+select  *
+from tab1
+         inner join tab2
+                    ON tab2.p = tab1.a
+         inner join
+     (
+         select tab1.a
+         from tab1,
+              tab3
+         where (select a from tab1) in
+               (
+                   select 1 from tab1, tab2 where tab1.a = tab3.x union select 1 from tab2
+               )
+     ) subq
+     ON subq.a = tab1.a
+where tab2.p = 1;
+ a | p | a 
+---+---+---
+ 1 | 1 | 1
+ 1 | 1 | 1
+ 1 | 1 | 1
+(3 rows)
+
+reset optimizer_enforce_subplans;
+reset optimizer_trace_fallback;
+drop table tab1,tab2,tab3;

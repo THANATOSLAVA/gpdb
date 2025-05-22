@@ -5,7 +5,7 @@ set search_path to subselect_gp, public;
 set optimizer_enable_master_only_queries = on;
 set optimizer_segments = 3;
 set optimizer_nestloop_factor = 1.0;
-
+set optimizer_trace_fallback to on;
 --
 -- Base tables for CSQ tests
 --
@@ -1314,3 +1314,135 @@ explain (costs off) select (select b from bar)[(select 1)][1:3] from bar;
 select (select b from bar)[(select 1)][1:3] from bar;
 
 drop table bar;
+
+-- The below queries crashed at one point in retail build due to preprocessor
+-- creating a duplicate subquery tree. That led GPORCA to construct a physical
+-- plan tree with multiple correlated join operators having same colref from
+-- inner child used in correlated execution which caused a SIGSEGV during DXL
+-- to PlStmt translation.
+
+create table tab1 (a int);
+create table tab2 (p int);
+create table tab3 (x int);
+
+insert into tab1 values (1);
+insert into tab2 select i from generate_series(1,3)i;
+insert into tab3 select i from generate_series(1,3)i;
+analyze tab1;
+analyze tab2;
+analyze tab3;
+
+explain (costs off)
+select  *
+from tab1
+         inner join tab2
+                    ON tab2.p = tab1.a
+         inner join
+     (
+         select tab1.a
+         from tab1,
+              tab3
+         where exists
+                   (
+                       select 1 from tab1, tab2 where tab1.a = tab3.x union select 1 from tab2
+                   )
+     ) subq
+     ON subq.a = tab1.a
+where tab2.p = 1;
+
+select  *
+from tab1
+         inner join tab2
+                    ON tab2.p = tab1.a
+         inner join
+     (
+         select tab1.a
+         from tab1,
+              tab3
+         where exists
+                   (
+                       select 1 from tab1, tab2 where tab1.a = tab3.x union select 1 from tab2
+                   )
+     ) subq
+     ON subq.a = tab1.a
+where tab2.p = 1;
+
+explain (costs off)
+select  *
+from tab1
+         inner join tab2
+                    ON tab2.p = tab1.a
+         inner join
+     (
+         select tab1.a
+         from tab1,
+              tab3
+         where tab3.x in
+               (
+                   select 1 from tab1, tab2 where tab1.a = tab3.x union select 1 from tab2
+               )
+     ) subq
+     ON subq.a = tab1.a
+where tab2.p = 1;
+
+select  *
+from tab1
+         inner join tab2
+                    ON tab2.p = tab1.a
+         inner join
+     (
+         select tab1.a
+         from tab1,
+              tab3
+         where tab3.x in
+               (
+                   select 1 from tab1, tab2 where tab1.a = tab3.x union select 1 from tab2
+               )
+     ) subq
+     ON subq.a = tab1.a
+where tab2.p = 1;
+
+-- The below query hit an assert at one point in debug build due to
+-- preprocessor creating a duplicate subquery tree. That led GPORCA
+-- failing to produce a plan in retail build.
+
+set optimizer_enforce_subplans to on;
+
+explain (costs off)
+select  *
+from tab1
+         inner join tab2
+                    ON tab2.p = tab1.a
+         inner join
+     (
+         select tab1.a
+         from tab1,
+              tab3
+         where (select a from tab1) in
+               (
+                   select 1 from tab1, tab2 where tab1.a = tab3.x union select 1 from tab2
+               )
+     ) subq
+     ON subq.a = tab1.a
+where tab2.p = 1;
+
+select  *
+from tab1
+         inner join tab2
+                    ON tab2.p = tab1.a
+         inner join
+     (
+         select tab1.a
+         from tab1,
+              tab3
+         where (select a from tab1) in
+               (
+                   select 1 from tab1, tab2 where tab1.a = tab3.x union select 1 from tab2
+               )
+     ) subq
+     ON subq.a = tab1.a
+where tab2.p = 1;
+
+reset optimizer_enforce_subplans;
+reset optimizer_trace_fallback;
+drop table tab1,tab2,tab3;
