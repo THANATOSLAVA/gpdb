@@ -1622,6 +1622,42 @@ jobs:
         run: 'mkdir -p ../abi_test_gpdb7_oel9 && cd ../abi_test_gpdb7_oel9 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb7_oel9.outputs.artifact-url}} . &&  tar -xzvf release*'
         shell: bash -l {0}
 
+      - name: Push Individual Tars
+        shell: bash -l {0}
+        run: |
+          cd ..
+          set -ex
+          git config --global --add safe.directory /__w/gp-stream-server/gpss_src
+          pushd gpss_src
+          version=`git describe --tags`
+          popd
+          export GPSS_VERSION=$version
+          
+          # Files are uploaded to pivnet
+          mkdir -p gpss_release gpss_release/gpdb6 gpss_release/gpdb7
+          
+          find abi_test_gpdb6_centos6/RHEL6/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb6/ ";"
+          find abi_test_gpdb6_centos7/RHEL7/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb6/ ";"
+          find abi_test_gpdb6_rhel8/RHEL8/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb6/ ";"
+          find abi_test_gpdb6_ubuntu18/UBUNTU1804/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb6/ ";"
+          find abi_test_gpdb6_rhel9/RHEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb6/ ";"
+          find abi_test_gpdb6_rocky9/ROCKY9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb6/ ";"
+          find abi_test_gpdb6_oel9/OEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb6/ ";"
+          
+          find abi_test_gpdb7_rhel8/RHEL8/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb7/ ";"
+          find abi_test_gpdb7_rocky8/ROCKY8/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb7/ ";"
+          find abi_test_gpdb7_oel8/OEL8/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb7/ ";"
+          find abi_test_gpdb7_rhel9/RHEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb7/ ";"
+          find abi_test_gpdb7_rocky9/ROCKY9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb7/ ";"
+          find abi_test_gpdb7_oel9/OEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb7/ ";"
+          cp gpss_src/gppkg/open_source_licenses.txt \
+          gpss_release/gpdb7/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_${GPSS_VERSION}_GA.txt
+          
+          jfrog config add gp-virtual --url https://usw1.packages.broadcom.com --user gp-github-admin --password ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+          jfrog rt u "gpss_release/gpdb7/" "tds-greenplum-generic-prod-local/greenplum/dataflow/gpss/released/gpdb7/" --flat --server-id gp-virtual
+          jfrog rt u "gpss_release/gpdb6/" "tds-greenplum-generic-prod-local/greenplum/dataflow/gpss/released/gpdb6/" --flat --server-id gp-virtual
+          
+
       - name: Push release bundle
         shell: bash -l {0}
         run: |
@@ -1658,9 +1694,8 @@ jobs:
           # Release copies on jfrog
           mkdir -p gpss_release_tarball
           tar -czf gpss_release_${GPSS_VERSION}.tar.gz gpss_release metadata
-          mv gpss_release_${GPSS_VERSION}.tar.gz gpss_release_tarball
-          jfrog config add gp-virtual --url https://usw1.packages.broadcom.com --user gp-github-admin --password ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
-          jfrog rt u "gpss_release_tarball/gpss_release_${GPSS_VERSION}.tar.gz" "tds-greenplum-generic-virtual/greenplum/dataflow/gpss/release/" --flat --server-id gp-virtual
+          mv gpss_release_${GPSS_VERSION}.tar.gz gpss_release_tarball 
+          jfrog rt u "gpss_release_tarball/gpss_release_${GPSS_VERSION}.tar.gz" "tds-greenplum-generic-prod-local/greenplum/dataflow/gpss/released/" --flat --server-id gp-virtual
 
           echo "## Success! Uploaded release binaries to Artifactory 🥳" >> $GITHUB_STEP_SUMMARY          
           echo '### Published binaries for below versions:'  >> $GITHUB_STEP_SUMMARY
@@ -1673,7 +1708,7 @@ jobs:
           done
           echo "### Download" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "[Click here to download the release package](https://usw1.packages.broadcom.com/ui/native/tds-greenplum-generic-virtual/greenplum/dataflow/gpss/release/gpss_release_${GPSS_VERSION}.tar.gz)" >> $GITHUB_STEP_SUMMARY
+          echo "[Click here to download the release package](https://usw1.packages.broadcom.com/ui/native/tds-greenplum-generic-prod-local/greenplum/dataflow/gpss/released/gpss_release_${GPSS_VERSION}.tar.gz)" >> $GITHUB_STEP_SUMMARY
 
       - name: cleanup intermediates
         shell: bash -l {0}

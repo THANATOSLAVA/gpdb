@@ -111,7 +111,7 @@ runs:
       id: get_release_util_url
       shell: bash -l {0}
       run: |
-        echo "url=s3://greenplum/gpss/utils/${{github.run_id}}/test_utilities_${{ inputs.gpdb-major-version }}_${{ inputs.os-release }}.tar.gz" 
+        echo "url=s3://greenplum/gpss/utils/${{github.run_id}}/test_utilities_${{ inputs.gpdb-major-version }}_${{ inputs.os-release }}.tar.gz"
         echo "url=s3://greenplum/gpss/utils/${{github.run_id}}/test_utilities_${{ inputs.gpdb-major-version }}_${{ inputs.os-release }}.tar.gz" >> "$GITHUB_OUTPUT"
 
     - name: Output artifact ID
