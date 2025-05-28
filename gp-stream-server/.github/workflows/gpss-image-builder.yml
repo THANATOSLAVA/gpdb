@@ -24,7 +24,7 @@ jobs:
     name: gpss image build
     strategy:
       matrix:
-        os: [ oel7, gpdb7_rhel9, gpdb7_rhel8, gpdb7_oel9, centos6, centos7, ubuntu18, rocky9, rocky8, rhel9, rhel8, oel9, oel8, gpdb7_rocky9, ubuntu20 ]
+        os: [ oel7, gpdb7_rhel9, gpdb7_rhel8, gpdb7_oel9, centos7, rocky9, rocky8, rhel9, rhel8, oel9, oel8, gpdb7_rocky9 ]
 
     steps:
       - name: checkout
@@ -52,7 +52,7 @@ jobs:
     name: gpss abi image build
     strategy:
       matrix:
-        os: [ ubuntu18_abi, rocky9_abi, rocky8_abi, rhel9_abi, rhel8_abi, oel9_abi, oel8_abi, gpdb7_rocky9_abi, gpdb7_rhel8_abi, gpdb7_oel9_abi, centos7_abi, centos6_abi, ubuntu20_abi ]
+        os: [ rocky9_abi, rocky8_abi, rhel9_abi, rhel8_abi, oel9_abi, oel8_abi, gpdb7_rocky9_abi, gpdb7_rhel8_abi, gpdb7_oel9_abi, centos7_abi ]
 
     steps:
       - name: checkout

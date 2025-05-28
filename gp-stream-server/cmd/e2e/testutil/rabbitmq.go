@@ -46,6 +46,33 @@ func (a MessageIdModuleRoutingStrategy) Route(message message.StreamMessage, par
 func (a MessageIdModuleRoutingStrategy) SetRouteParameters(superStream string, queryRoute func(superStream string, routingKey string) ([]string, error)) {
 }
 
+func handleSuperStreamPublishConfirm(confirms <-chan stream.PartitionPublishConfirm, target int, ch chan struct{}) {
+	var confirmed_messages = 0
+	var count_round = 0
+
+	for superStreamPublishConfirm := range confirms {
+		fmt.Printf("count_round:%d, partition %s\n  ", count_round, superStreamPublishConfirm.Partition)
+		count_round += 1
+		for _, confirm := range superStreamPublishConfirm.ConfirmationStatus {
+			if confirm.IsConfirmed() {
+				confirmed_messages += 1
+			} else {
+				// here you should store the message in another list and try again
+				// like unConfirmed.append(msg...) messages ...
+				// In this example we won't handle it to leave it simple
+				// the messages can't be stored for different reasons ( see the ConfirmationStatus for more details)
+				fmt.Printf("Message %s failed to be stored in partition %s\n", confirm.GetMessage().GetData(),
+					superStreamPublishConfirm.Partition)
+			}
+		}
+		if confirmed_messages >= target {
+			fmt.Printf("Confirmed messages %d, target messages %d\n", confirmed_messages, target)
+			ch <- struct{}{}
+			return
+		}
+	}
+}
+
 func RabbitMQProduceCSVToSuperStream(env *stream.Environment, superStream string, count int) error {
 	var (
 		producer *stream.SuperStreamProducer
@@ -60,6 +87,10 @@ func RabbitMQProduceCSVToSuperStream(env *stream.Environment, superStream string
 		return err
 	}
 	defer producer.Close()
+	ch := make(chan struct{})
+	//optional publish confirmation channel
+	chPublishConfirm := producer.NotifyPublishConfirmation(1)
+	go handleSuperStreamPublishConfirm(chPublishConfirm, count, ch)
 	// Publish messages
 	for i := 0; i < count; i++ {
 		body := fmt.Sprintf("%d,name-%d,010-01010d-%d", i, i, i)
@@ -71,6 +102,8 @@ func RabbitMQProduceCSVToSuperStream(env *stream.Environment, superStream string
 			return err
 		}
 	}
+	<-ch
+
 	return nil
 }
 
@@ -88,6 +121,10 @@ func RabbitMQProduceJsonToSuperStream(env *stream.Environment, superStream strin
 		return err
 	}
 	defer producer.Close()
+	ch := make(chan struct{})
+	//optional publish confirmation channel
+	chPublishConfirm := producer.NotifyPublishConfirmation(1)
+	go handleSuperStreamPublishConfirm(chPublishConfirm, count, ch)
 	for i := start; i < count+start; i++ {
 		body := fmt.Sprintf(`{"name": "item-%d", "age": %d}`, i, i)
 		message := samqp.NewMessage([]byte(body))
@@ -98,6 +135,8 @@ func RabbitMQProduceJsonToSuperStream(env *stream.Environment, superStream strin
 			return err
 		}
 	}
+	<-ch
+
 	return nil
 }
 
@@ -117,12 +156,37 @@ func RabbitMQDeleteStream(env *stream.Environment, streamName string) error {
 	return nil
 }
 
+func handlePublishConfirm(confirms stream.ChannelPublishConfirm, target int, finish chan struct{}) {
+	var confirmed_messages = 0
+	var count_round = 0
+	for confirmed := range confirms {
+		fmt.Printf("confirmed := range confirms:%d round \n  ", count_round)
+		count_round += 1
+		for _, msg := range confirmed {
+			if msg.IsConfirmed() {
+				confirmed_messages += 1
+			} else {
+				fmt.Printf("message %s failed \n  ", msg.GetMessage().GetData())
+			}
+		}
+		if confirmed_messages >= target {
+			fmt.Printf("Confirmed messages %d, target messages %d\n", confirmed_messages, target)
+			finish <- struct{}{}
+			return
+		}
+	}
+}
+
 func RabbitMQProduceCSVToStream(env *stream.Environment, streamName string, count int) error {
 	producer, err := env.NewProducer(streamName, nil)
 	if err != nil {
 		return err
 	}
 	defer producer.Close()
+	ch := make(chan struct{})
+	//optional publish confirmation channel
+	chPublishConfirm := producer.NotifyPublishConfirmation()
+	go handlePublishConfirm(chPublishConfirm, count, ch)
 	for i := 0; i < count; i++ {
 		var message message.StreamMessage
 		body := fmt.Sprintf("%d,name-%d,010-01010d-%d", i, i, i)
@@ -133,6 +197,9 @@ func RabbitMQProduceCSVToStream(env *stream.Environment, streamName string, coun
 			return err
 		}
 	}
+	// Waiting for finish confirmation
+	<-ch
+
 	return nil
 }
 
@@ -141,6 +208,11 @@ func RabbitMQProduceCSVToStreamWithGBK(env *stream.Environment, streamName strin
 	if err != nil {
 		return err
 	}
+	defer producer.Close()
+	ch := make(chan struct{})
+	//optional publish confirmation channel
+	chPublishConfirm := producer.NotifyPublishConfirmation()
+	go handlePublishConfirm(chPublishConfirm, count, ch)
 	for i := 0; i < count; i++ {
 		var message message.StreamMessage
 		body := fmt.Sprintf("%d,字段一-%d,字段二-%d", i, i, i)
@@ -152,6 +224,8 @@ func RabbitMQProduceCSVToStreamWithGBK(env *stream.Environment, streamName strin
 			return err
 		}
 	}
+	<-ch
+
 	return nil
 }
 

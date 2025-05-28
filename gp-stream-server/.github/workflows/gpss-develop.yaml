@@ -475,6 +475,7 @@ jobs:
 
 
   test_gpkafka_gpdb6_centos6:
+    if: false
     outputs:
       artifact-url: ${{ steps.pack_gpdb6_centos6.outputs.artifact-url}}
       utilities-url: ${{ steps.pack_gpdb6_centos6.outputs.utilities-url}}
@@ -696,6 +697,7 @@ jobs:
 
 
   test_gpkafka_gpdb6_ubuntu18:
+    if: false
     needs: unit_test_coverage
     outputs:
       artifact-url: ${{ steps.pack_gpdb6_ubuntu18.outputs.artifact-url}}

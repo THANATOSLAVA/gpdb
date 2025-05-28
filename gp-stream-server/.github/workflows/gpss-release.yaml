@@ -150,6 +150,7 @@ jobs:
           s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
 
   test_gpkafka_gpdb6_centos6:
+    if: false
     needs: unit_test_coverage
     outputs:
       artifact-url: ${{ steps.pack_gpdb6_centos6.outputs.artifact-url}}
@@ -1534,7 +1535,7 @@ jobs:
   push_release_bundle:
     runs-on: [ gp-tooling ]
     needs:
-      - abi_test_gpdb6_centos6
+#      - abi_test_gpdb6_centos6
       - abi_test_gpdb6_centos7
 #      - abi_test_gpdb6_ubuntu18
       - abi_test_gpdb6_rhel8
@@ -1568,9 +1569,9 @@ jobs:
           path: 'gpss_src'
 
 
-      - name: 'Pull release package for gpdb6_centos6'
-        run: 'mkdir -p ../abi_test_gpdb6_centos6 && cd ../abi_test_gpdb6_centos6 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb6_centos6.outputs.artifact-url}} . &&  tar -xzvf release*'
-        shell: bash -l {0}
+#      - name: 'Pull release package for gpdb6_centos6'
+#        run: 'mkdir -p ../abi_test_gpdb6_centos6 && cd ../abi_test_gpdb6_centos6 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb6_centos6.outputs.artifact-url}} . &&  tar -xzvf release*'
+#        shell: bash -l {0}
 
       - name: 'Pull release package for gpdb6_centos7'
         run: 'mkdir -p ../abi_test_gpdb6_centos7 && cd ../abi_test_gpdb6_centos7 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb6_centos7.outputs.artifact-url}} . &&  tar -xzvf release*'
@@ -1634,7 +1635,7 @@ jobs:
           
           # Files are uploaded to pivnet
           mkdir -p gpss_release
-          find abi_test_gpdb6_centos6/RHEL6/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+          # find abi_test_gpdb6_centos6/RHEL6/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
           find abi_test_gpdb6_centos7/RHEL7/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
           find abi_test_gpdb6_rhel8/RHEL8/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
           # find abi_test_gpdb6_ubuntu18/UBUNTU1804/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"

@@ -247,13 +247,13 @@ GinkgoTarget_Add(e2etest_kafkaload
     kafkaload/end2end/ssl_test)
 
 
-if ((${DISTRO_NAME} STREQUAL "centos7") OR (${DISTRO_NAME} STREQUAL "centos8"))
+if ((${DISTRO_NAME} STREQUAL "centos7") OR (${DISTRO_NAME} STREQUAL "centos8") OR (${DISTRO_NAME} STREQUAL "rocky8"))
     GinkgoTarget_Add(e2etest_rabbitmq_job
         ENV_ARGS
         PATH=${PG_BIN_DIR}:$ENV{PATH}
         PKG_CONFIG_PATH=${pkg_CONFIG_PATH}
         LD_LIBRARY_PATH=${kerberos_LD_LIB_PATH}:${dep_LIB_DIR}:$ENV{LD_LIBRARY_PATH}
-        ARGS -v --failFast
+        ARGS -v
         TEST_DIRS
         cmd/e2e/rabbitmq)
 else()
