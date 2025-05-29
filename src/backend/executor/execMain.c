@@ -1311,7 +1311,19 @@ standard_ExecutorFinish(QueryDesc *queryDesc)
 void
 ExecutorEnd(QueryDesc *queryDesc)
 {
-	if (ExecutorEnd_hook)
+	/*
+	 * GPDB_90_MERGE_FIXME: We don't mark Portals as failed, and we actually
+	 * rely on ExecutorEnd() to be called during abort processing. See
+	 * companion commit in AtAbort_Portals() and AtSubAbort_Portals().
+	 *
+	 * Thus, we must add the abort check to prevent hooks from being called.
+	 * auto_explain has been proven to blow up for instance, as foretold by
+	 * upstream.
+	 *
+	 * We should remove this when we truly convert to using ResourceOwners for
+	 * MPP related cleanup. (The attempt in b0353e0ad5a is far from complete)
+	 */
+	if (ExecutorEnd_hook && !IsAbortInProgress())
 		(*ExecutorEnd_hook) (queryDesc);
 	else
 		standard_ExecutorEnd(queryDesc);
