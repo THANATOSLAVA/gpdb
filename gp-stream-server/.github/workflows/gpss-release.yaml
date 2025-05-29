@@ -1636,10 +1636,8 @@ jobs:
           # Files are uploaded to pivnet
           mkdir -p gpss_release gpss_release/gpdb6 gpss_release/gpdb7
           
-          find abi_test_gpdb6_centos6/RHEL6/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb6/ ";"
           find abi_test_gpdb6_centos7/RHEL7/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb6/ ";"
           find abi_test_gpdb6_rhel8/RHEL8/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb6/ ";"
-          find abi_test_gpdb6_ubuntu18/UBUNTU1804/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb6/ ";"
           find abi_test_gpdb6_rhel9/RHEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb6/ ";"
           find abi_test_gpdb6_rocky9/ROCKY9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb6/ ";"
           find abi_test_gpdb6_oel9/OEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb6/ ";"
