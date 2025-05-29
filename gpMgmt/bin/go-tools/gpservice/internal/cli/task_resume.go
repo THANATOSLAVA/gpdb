@@ -8,6 +8,8 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	config "github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
@@ -96,17 +98,21 @@ func DoResumeTasks(cmd *cobra.Command, allTasksFlag bool, namesFlag []string) er
 
 func DoCommonValidation(taskList []string) error {
 	// If task is not configured then error out
-	configFile := utils.GetServiceTaskConfigPath()
+	configFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return err
+	}
+
 	if !utils.System.FileExistsAndIsReadable(configFile) {
 		return fmt.Errorf("no tasks have been scheduled. Please run 'gpservice task schedule' to schedule tasks")
 	}
 
 	if len(taskList) > 0 {
-		utils.RemoveDuplicatesAndTrimList(taskList)
+		task_utils.RemoveDuplicatesAndTrimList(taskList)
 
 		gplog.Verbose("Checking if the given task list has valid task names %+#v", strings.Join(taskList, ","))
 		// check if the given task list have a valid task name
-		err := utils.ValidateTaskList(taskList, configFile)
+		err := task_utils.ValidateTaskList(taskList, configFile)
 		if err != nil {
 			return err
 		}

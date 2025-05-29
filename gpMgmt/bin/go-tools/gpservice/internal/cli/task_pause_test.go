@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/golang/mock/gomock"
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/idl/mock_idl"
@@ -35,17 +37,17 @@ func TestDoCallPauseTasksRPC(t *testing.T) {
 			TaskStatus: []*idl.TaskStatusResult{
 				{
 					Name:     "task1",
-					Status:   utils.SUCCESS,
+					Status:   task_utils.SUCCESS,
 					ErrorMsg: "",
 				},
 				{
 					Name:     "task2",
-					Status:   utils.SUCCESS,
+					Status:   task_utils.SUCCESS,
 					ErrorMsg: "",
 				},
 				{
 					Name:     "task3",
-					Status:   utils.SUCCESS,
+					Status:   task_utils.SUCCESS,
 					ErrorMsg: "",
 				},
 			},
@@ -85,17 +87,17 @@ task3 : SUCCESS
 			TaskStatus: []*idl.TaskStatusResult{
 				{
 					Name:     "task1",
-					Status:   utils.SUCCESS,
+					Status:   task_utils.SUCCESS,
 					ErrorMsg: "",
 				},
 				{
 					Name:     "task2",
-					Status:   utils.FAILURE,
+					Status:   task_utils.FAILURE,
 					ErrorMsg: "mocked pause rpc error message",
 				},
 				{
 					Name:     "task3",
-					Status:   utils.SUCCESS,
+					Status:   task_utils.SUCCESS,
 					ErrorMsg: "",
 				},
 			},
@@ -123,7 +125,7 @@ func TestDoPauseTasks(t *testing.T) {
 	t.Run("Should fail if the given invalid task name", func(t *testing.T) {
 		testhelper.SetupTestLogger()
 
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -146,10 +148,10 @@ func TestDoPauseTasks(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		gpservice_config.IsGPServiceRunning = func(*gpservice_config.Config) bool {
 			return true
@@ -196,7 +198,7 @@ func TestDoPauseTasks(t *testing.T) {
 	t.Run("Should fail if pause rpc fails", func(t *testing.T) {
 		testhelper.SetupTestLogger()
 
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -219,10 +221,10 @@ func TestDoPauseTasks(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		gpservice_config.IsGPServiceRunning = func(*gpservice_config.Config) bool {
 			return true
@@ -248,7 +250,7 @@ func TestDoPauseTasks(t *testing.T) {
 	t.Run("should be successful if pause rpc is successful", func(t *testing.T) {
 		testhelper.SetupTestLogger()
 
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -271,10 +273,10 @@ func TestDoPauseTasks(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		gpservice_config.IsGPServiceRunning = func(*gpservice_config.Config) bool {
 			return true

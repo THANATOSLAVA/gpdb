@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"time"
 
 	"github.com/greenplum-db/gpdb/gpservice/pkg/program"
@@ -213,10 +215,10 @@ func FormatReturnStatusWithFailureIndicator(taskStatuses []*idl.TaskStatusResult
 
 	var outputBuf bytes.Buffer
 	isCmdFailed := false
-	maxTaskNameLength := utils.GetMaxStringLengthOfSlice(tasksList)
+	maxTaskNameLength := task_utils.GetMaxStringLengthOfSlice(tasksList)
 	for i, outStatus := range taskStatuses {
 		outputBuf.WriteString(fmt.Sprintf("%-*s : %s\n", maxTaskNameLength, tasksList[i], outStatus.Status))
-		if outStatus.Status == utils.FAILURE {
+		if outStatus.Status == task_utils.FAILURE {
 			isCmdFailed = true
 			outputBuf.WriteString(fmt.Sprintf("%-*s   Error Message: %s\n", maxTaskNameLength, "", outStatus.ErrorMsg))
 		} else {

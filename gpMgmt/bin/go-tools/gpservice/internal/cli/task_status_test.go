@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -472,7 +474,7 @@ func TestGetScheduledAndPausedStatusList(t *testing.T) {
 				},
 			}
 
-			configTaskOptions := []utils.Task{
+			configTaskOptions := []task_utils.Task{
 				{
 					Name:     "sample_task1",
 					PreHook:  "task1 Configuration",
@@ -488,10 +490,10 @@ func TestGetScheduledAndPausedStatusList(t *testing.T) {
 					Schedule: "* * * * *",
 				},
 			}
-			utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+			task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 				return configTaskOptions, nil
 			}
-			defer utils.ResetLoadTaskConfigurationFile()
+			defer task_utils.ResetLoadTaskConfigurationFile()
 
 			res, res1, _, err := cli.GetScheduledAndPausedStatusList(serviceState, result, nil)
 			if err != nil {
@@ -586,7 +588,7 @@ func TestServiceStatusTaskCmd(t *testing.T) {
 		gpservice_config.SetConnectToHub(client)
 		defer gpservice_config.ResetConnectToHub()
 
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -602,10 +604,10 @@ func TestServiceStatusTaskCmd(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		buffer, writer, resetStdout := testutils.CaptureStdout(t)
 		defer resetStdout()
@@ -650,7 +652,7 @@ func TestServiceStatusTaskCmd(t *testing.T) {
 		gpservice_config.SetConnectToHub(client)
 		defer gpservice_config.ResetConnectToHub()
 
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -666,10 +668,10 @@ func TestServiceStatusTaskCmd(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		buffer, writer, resetStdout := testutils.CaptureStdout(t)
 		defer resetStdout()
@@ -714,7 +716,7 @@ func TestServiceStatusTaskCmd(t *testing.T) {
 		gpservice_config.SetConnectToHub(client)
 		defer gpservice_config.ResetConnectToHub()
 
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -730,10 +732,10 @@ func TestServiceStatusTaskCmd(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		buffer, writer, resetStdout := testutils.CaptureStdout(t)
 		defer resetStdout()
@@ -775,7 +777,7 @@ sample_task1      * * * * *         Paused            NA                      NA
 		gpservice_config.SetConnectToHub(client)
 		defer gpservice_config.ResetConnectToHub()
 
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -791,10 +793,10 @@ sample_task1      * * * * *         Paused            NA                      NA
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		buffer, writer, resetStdout := testutils.CaptureStdout(t)
 		defer resetStdout()

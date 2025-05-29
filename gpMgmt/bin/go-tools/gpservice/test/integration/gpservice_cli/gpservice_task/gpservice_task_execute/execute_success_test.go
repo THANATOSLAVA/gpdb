@@ -2,17 +2,21 @@ package execute
 
 import (
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/greenplum-db/gpdb/gpservice/constants"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/greenplum-db/gpdb/gpservice/test/integration/testutils"
 )
 
 func TestExecuteSuccess(t *testing.T) {
-	defaultTaskConfigFilePath := utils.GetServiceTaskConfigPath()
+	defaultTaskConfigFilePath, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	fd, _ := testutils.CreateTmpTaskFile("user-task-configuration-*.yaml")
 	defer func() {
 		err := testutils.DeleteTmpTaskFile(fd)
@@ -93,7 +97,7 @@ func TestExecuteSuccess(t *testing.T) {
 			}
 
 			// Check if env config file created successfully
-			isFileExists = utils.System.FileExistsAndIsReadable(filepath.Join(utils.GetServiceTasksEnvironmentConfigPathFn(), constants.TaskEnvironmentConfigFileName))
+			isFileExists = utils.System.FileExistsAndIsReadable(defaultTaskConfigFilePath)
 			if !isFileExists {
 				t.Errorf("\nExpected file exists: %v \nGot: %v", true, isFileExists)
 			}

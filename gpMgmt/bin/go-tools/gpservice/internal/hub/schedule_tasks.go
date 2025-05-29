@@ -7,10 +7,11 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"path/filepath"
 	"runtime/debug"
 	"syscall"
 	"time"
+
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
 
 	"github.com/robfig/cron/v3"
 
@@ -24,14 +25,14 @@ import (
 
 // Required task information used for handling configured tasks.
 type TaskDescriptor struct {
-	ScheduleState     utils.TaskScheduleState `json:"ScheduleState"`
-	TaskConfigOptions utils.Task              `json:"-"`
-	TaskCmdStatus     *[]TaskExecutionHistory `json:"TaskCmdStatus"`
-	ExecutionCount    int64                   `json:"ExecutionCount"`
+	ScheduleState     task_utils.TaskScheduleState `json:"ScheduleState"`
+	TaskConfigOptions task_utils.Task              `json:"-"`
+	TaskCmdStatus     *[]TaskExecutionHistory      `json:"TaskCmdStatus"`
+	ExecutionCount    int64                        `json:"ExecutionCount"`
 	pauseTaskChan     chan bool
 	pauseTaskDoneChan chan bool
 	pauseTaskCmdState PauseCommandState
-	updateTaskChan    chan utils.Task
+	updateTaskChan    chan task_utils.Task
 }
 
 // Pause Command State is used to store the state of the pause command to handle
@@ -56,7 +57,7 @@ type CancellableContext struct {
 }
 
 type TaskCommandStatus struct {
-	Status utils.TaskExecutionState
+	Status task_utils.TaskExecutionState
 	Pid    int
 }
 
@@ -64,7 +65,7 @@ type TaskCommandStatus struct {
 // These information needs to be stored for showing command execution history
 type TaskExecutionHistory struct {
 	RunID             int64
-	CompleteStatus    utils.TaskExecutionState
+	CompleteStatus    task_utils.TaskExecutionState
 	PreHook           TaskCommandStatus
 	GpCmd             TaskCommandStatus
 	PostHook          TaskCommandStatus
@@ -113,26 +114,26 @@ const (
 func NewTaskExecutionHistory() *TaskExecutionHistory {
 	return &TaskExecutionHistory{
 		RunID:             -1,
-		CompleteStatus:    utils.NOT_STARTED,
-		PreHook:           TaskCommandStatus{Status: utils.NA, Pid: -1},
-		GpCmd:             TaskCommandStatus{Status: utils.NA, Pid: -1},
-		PostHook:          TaskCommandStatus{Status: utils.NA, Pid: -1},
-		LastTriggeredTime: utils.NA.String(),
-		ScheduledTime:     utils.NA.String(),
-		NextScheduledTime: utils.NA.String(),
-		CurrentStartTime:  utils.NA.String(),
-		CurrentEndTime:    utils.NA.String(),
+		CompleteStatus:    task_utils.NOT_STARTED,
+		PreHook:           TaskCommandStatus{Status: task_utils.NA, Pid: -1},
+		GpCmd:             TaskCommandStatus{Status: task_utils.NA, Pid: -1},
+		PostHook:          TaskCommandStatus{Status: task_utils.NA, Pid: -1},
+		LastTriggeredTime: task_utils.NA.String(),
+		ScheduledTime:     task_utils.NA.String(),
+		NextScheduledTime: task_utils.NA.String(),
+		CurrentStartTime:  task_utils.NA.String(),
+		CurrentEndTime:    task_utils.NA.String(),
 	}
 }
 
 func NewTaskDescriptor() *TaskDescriptor {
 	return &TaskDescriptor{
 		ExecutionCount:    -1,
-		TaskConfigOptions: utils.Task{},
-		ScheduleState:     utils.PAUSED,
+		TaskConfigOptions: task_utils.Task{},
+		ScheduleState:     task_utils.PAUSED,
 		pauseTaskChan:     make(chan bool),
 		pauseTaskDoneChan: make(chan bool),
-		updateTaskChan:    make(chan utils.Task, 1),
+		updateTaskChan:    make(chan task_utils.Task, 1),
 		TaskCmdStatus: &[]TaskExecutionHistory{
 			*NewTaskExecutionHistory(),
 		},
@@ -162,6 +163,10 @@ func NewTaskDescriptor() *TaskDescriptor {
 
 func (s *Server) ScheduleTasks(ctx context.Context, in *idl.ScheduleTasksRequest) (*idl.ScheduleTasksReply, error) {
 	gplog.Debug("ScheduleTasks operation requested")
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return nil, err
+	}
 
 	// initialise the state manager if the tasks are scheduled for the first time
 	if s.taskStateManager == nil {
@@ -174,25 +179,24 @@ func (s *Server) ScheduleTasks(ctx context.Context, in *idl.ScheduleTasksRequest
 	}
 
 	returnStatus := make(map[string]*idl.ScheduleReturnStatus)
-	var err error
 	for action, taskNameList := range in.ScheduleRequestArg {
 		var scheduleTasksStatus []*idl.TaskStatusResult
 
 		switch action {
-		case utils.UPDATE.String():
+		case task_utils.UPDATE.String():
 			// For update task action, update the Scheduled task data
 			gplog.Info("Updating the Scheduled task %s with latest configuration", taskNameList.TaskList)
 
 			// if task list is empty and contains invalid task name then bail out here itself
-			err = utils.ValidateTaskList(taskNameList.TaskList, utils.GetServiceTaskConfigPath())
+			err = task_utils.ValidateTaskList(taskNameList.TaskList, taskConfigFile)
 			if err != nil {
-				returnStatus[utils.UPDATE.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: err.Error(), TaskReturnStatus: scheduleTasksStatus}
+				returnStatus[task_utils.UPDATE.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: err.Error(), TaskReturnStatus: scheduleTasksStatus}
 				continue
 			}
 
 			updateTasksStatus, err := s.PushNotificationToScheduledTaskUpdate(taskNameList.TaskList)
 			if err != nil {
-				returnStatus[utils.UPDATE.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: err.Error(), TaskReturnStatus: updateTasksStatus}
+				returnStatus[task_utils.UPDATE.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: err.Error(), TaskReturnStatus: updateTasksStatus}
 				continue
 			}
 
@@ -203,23 +207,23 @@ func (s *Server) ScheduleTasks(ctx context.Context, in *idl.ScheduleTasksRequest
 				}
 			}
 			if isUpdateFailed {
-				returnStatus[utils.UPDATE.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: "UPDATE operation failed on one or more task", TaskReturnStatus: updateTasksStatus}
+				returnStatus[task_utils.UPDATE.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: "UPDATE operation failed on one or more task", TaskReturnStatus: updateTasksStatus}
 			} else {
-				returnStatus[utils.UPDATE.String()] = &idl.ScheduleReturnStatus{Status: SUCCESS, TaskReturnStatus: updateTasksStatus}
+				returnStatus[task_utils.UPDATE.String()] = &idl.ScheduleReturnStatus{Status: SUCCESS, TaskReturnStatus: updateTasksStatus}
 			}
 
-		case utils.ADD.String():
+		case task_utils.ADD.String():
 			gplog.Info("Scheduling the newly added task %s", taskNameList.TaskList)
 			// if task list is empty and contains invalid task name then bail out here itself
-			err = utils.ValidateTaskList(taskNameList.TaskList, utils.GetServiceTaskConfigPath())
+			err = task_utils.ValidateTaskList(taskNameList.TaskList, taskConfigFile)
 			if err != nil {
-				returnStatus[utils.ADD.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: err.Error(), TaskReturnStatus: scheduleTasksStatus}
+				returnStatus[task_utils.ADD.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: err.Error(), TaskReturnStatus: scheduleTasksStatus}
 				continue
 			}
 			// Start or Schedule the requested newly added task.
 			addTasksStatus, err := s.ResumeTasksHandler(taskNameList.TaskList, false)
 			if err != nil {
-				returnStatus[utils.ADD.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: err.Error(), TaskReturnStatus: addTasksStatus}
+				returnStatus[task_utils.ADD.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: err.Error(), TaskReturnStatus: addTasksStatus}
 				continue
 			}
 
@@ -231,12 +235,12 @@ func (s *Server) ScheduleTasks(ctx context.Context, in *idl.ScheduleTasksRequest
 				}
 			}
 			if isAddFailed {
-				returnStatus[utils.ADD.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: "Add operation failed on one or more task", TaskReturnStatus: addTasksStatus}
+				returnStatus[task_utils.ADD.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: "Add operation failed on one or more task", TaskReturnStatus: addTasksStatus}
 			} else {
-				returnStatus[utils.ADD.String()] = &idl.ScheduleReturnStatus{Status: SUCCESS, TaskReturnStatus: addTasksStatus}
+				returnStatus[task_utils.ADD.String()] = &idl.ScheduleReturnStatus{Status: SUCCESS, TaskReturnStatus: addTasksStatus}
 			}
 
-		case utils.DELETE.String():
+		case task_utils.DELETE.String():
 			// Delete happens in two scenarios
 			// Scenario-1: During full cleanup, here the task configuration file is deleted once task is deleted from taskregistry
 			// Scenario-2: During update, here first the config file is updated and then delete is called.
@@ -244,13 +248,13 @@ func (s *Server) ScheduleTasks(ctx context.Context, in *idl.ScheduleTasksRequest
 
 			// if task list is empty, error out
 			if len(taskNameList.TaskList) == 0 {
-				returnStatus[utils.DELETE.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: "delete task list is empty", TaskReturnStatus: scheduleTasksStatus}
+				returnStatus[task_utils.DELETE.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: "delete task list is empty", TaskReturnStatus: scheduleTasksStatus}
 				continue
 			}
 
 			deleteTasksStatus, err := s.DeletePausedTask(taskNameList.TaskList)
 			if err != nil {
-				returnStatus[utils.DELETE.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: err.Error(), TaskReturnStatus: deleteTasksStatus}
+				returnStatus[task_utils.DELETE.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: err.Error(), TaskReturnStatus: deleteTasksStatus}
 				continue
 			}
 
@@ -261,9 +265,9 @@ func (s *Server) ScheduleTasks(ctx context.Context, in *idl.ScheduleTasksRequest
 				}
 			}
 			if isDeleteFailed {
-				returnStatus[utils.DELETE.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: "DELETE operation failed on one or more task", TaskReturnStatus: deleteTasksStatus}
+				returnStatus[task_utils.DELETE.String()] = &idl.ScheduleReturnStatus{Status: FAILURE, ErrorMsg: "DELETE operation failed on one or more task", TaskReturnStatus: deleteTasksStatus}
 			} else {
-				returnStatus[utils.DELETE.String()] = &idl.ScheduleReturnStatus{Status: SUCCESS, TaskReturnStatus: deleteTasksStatus}
+				returnStatus[task_utils.DELETE.String()] = &idl.ScheduleReturnStatus{Status: SUCCESS, TaskReturnStatus: deleteTasksStatus}
 			}
 
 		default:
@@ -336,8 +340,13 @@ func (s *Server) PushNotificationToScheduledTaskUpdate(taskList []string) ([]*id
 	}
 	s.taskMutexRWLock.RUnlock()
 
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return nil, err
+	}
+
 	// Load the config file and get the task data
-	taskFileConfigMap, err := utils.GetFilteredTaskConfigurationMapList(utils.GetServiceTaskConfigPath(), taskList)
+	taskFileConfigMap, err := task_utils.GetFilteredTaskConfigurationMapList(taskConfigFile, taskList)
 	if err != nil {
 		return nil, err
 	}
@@ -413,14 +422,19 @@ func (s *Server) ExecuteCommand(cmdType TaskCommandType, taskArgs *TaskDescripto
 	var outputBuffer bytes.Buffer
 	var errorBuffer bytes.Buffer
 	cmdStr := GetCommandStr(cmdType, taskArgs)
-	envFile := filepath.Join(utils.GetServiceTasksEnvironmentConfigPath(), constants.TaskEnvironmentConfigFileName)
-	_, err := os.Stat(envFile)
+	//serviceConfDir, err := greenplum.GetBaseDir()
+	envConfFile, err := task_utils.GetServiceTaskEnvFile()
 	if err != nil {
-		return fmt.Errorf("Task Environment file does not exists. Please schedule tasks again to create the task environment file. Error %s", err.Error())
+		return err
+	}
+
+	_, err = os.Stat(envConfFile)
+	if err != nil {
+		return fmt.Errorf("task Environment file does not exists. Please schedule tasks again to create the task environment file. Error %s", err.Error())
 
 	}
 
-	cmdStrSourced := fmt.Sprintf("set -a; source %s; %s", envFile, cmdStr)
+	cmdStrSourced := fmt.Sprintf("set -a; source %s; %s", envConfFile, cmdStr)
 	cmd := utils.System.ExecCommand("bash", "-c", cmdStrSourced)
 	cmd.Stdout = &outputBuffer
 	cmd.Stderr = &errorBuffer
@@ -482,20 +496,20 @@ func (s *Server) ExecuteCommandHandler(cmdType TaskCommandType, taskArgs *TaskDe
 	}
 
 	// task will be switched to running state
-	setErr := SetCommandStatus(cmdType, taskStatus, utils.RUNNING)
+	setErr := SetCommandStatus(cmdType, taskStatus, task_utils.RUNNING)
 	if setErr != nil {
 		return setErr
 	}
 
 	err := s.ExecuteCommand(cmdType, taskArgs, taskStatus, streamSender)
 	if err != nil {
-		setErr := SetCommandStatus(cmdType, taskStatus, utils.FAILED)
+		setErr := SetCommandStatus(cmdType, taskStatus, task_utils.FAILED)
 		if setErr != nil {
 			return setErr
 		}
 	} else {
 		gplog.Debug("Successfully executed the task \"%s\" command \"%s\"", taskArgs.TaskConfigOptions.Name, GetCommandStr(cmdType, taskArgs))
-		setErr := SetCommandStatus(cmdType, taskStatus, utils.SUCCEEDED)
+		setErr := SetCommandStatus(cmdType, taskStatus, task_utils.SUCCEEDED)
 		if setErr != nil {
 			return setErr
 		}
@@ -577,7 +591,7 @@ func IsCurrentTimeWithinNextSchedule(nextScheduleTime string, bufferWindowInMinu
 func GetNextScheduledTaskDuration(taskArgs *TaskDescriptor, nextScheduledTime string) (time.Duration, error) {
 	// Check if the given next schedule time can be scheduled or not.
 	isWithinTimeBuffer := false
-	if nextScheduledTime != utils.NA.String() {
+	if nextScheduledTime != task_utils.NA.String() {
 		var err error
 		isWithinTimeBuffer, err = IsCurrentTimeWithinNextSchedule(nextScheduledTime, RESCHEDULE_TIME_WINDOW_BUFFER)
 		if err != nil {
@@ -587,7 +601,7 @@ func GetNextScheduledTaskDuration(taskArgs *TaskDescriptor, nextScheduledTime st
 
 	// Fetch the NextSchedule time and configure the timer to run the task
 	var duration time.Duration
-	if nextScheduledTime == utils.NA.String() || !isWithinTimeBuffer {
+	if nextScheduledTime == task_utils.NA.String() || !isWithinTimeBuffer {
 		gplog.Debug("Calculating next schedule: current nextScheduledTime '%s' is within time buffer: %t", nextScheduledTime, isWithinTimeBuffer)
 		NextSchedule, err := NextScheduledTime(taskArgs.TaskConfigOptions.Name, taskArgs.TaskConfigOptions.Schedule)
 		if err != nil {
@@ -659,7 +673,7 @@ func (s *Server) ScheduleTaskHandler(taskArgs *TaskDescriptor, nextScheduledTime
 		for {
 			select {
 			case timerTick := <-timer.C:
-				GetLatestStatusInstance(taskArgs).CompleteStatus = utils.RUNNING
+				GetLatestStatusInstance(taskArgs).CompleteStatus = task_utils.RUNNING
 				startFormattedTime := timerTick.Format(SCHEDULE_TIME_FORMAT)
 				GetLatestStatusInstance(taskArgs).CurrentStartTime = time.Now().Format(SCHEDULE_TIME_FORMAT)
 				gplog.Verbose("RunID [%d]: task %s execution started with timer ticked at %s", GetLatestStatusInstance(taskArgs).RunID, taskArgs.TaskConfigOptions.Name, startFormattedTime)
@@ -667,13 +681,13 @@ func (s *Server) ScheduleTaskHandler(taskArgs *TaskDescriptor, nextScheduledTime
 				// For any error, the retry will be done in the next attempt
 				err := s.ExecuteTask(taskArgs, nil)
 				if err != nil {
-					GetLatestStatusInstance(taskArgs).CompleteStatus = utils.FAILED
+					GetLatestStatusInstance(taskArgs).CompleteStatus = task_utils.FAILED
 					// display error by default and not if turned off in task configuration
 					if taskArgs.TaskConfigOptions.LogCommandError == nil || (taskArgs.TaskConfigOptions.LogCommandError != nil && *taskArgs.TaskConfigOptions.LogCommandError) {
 						gplog.Error("RunID [%d]: Task %s execution failed with: %s", GetLatestStatusInstance(taskArgs).RunID, taskArgs.TaskConfigOptions.Name, err)
 					}
 				} else {
-					GetLatestStatusInstance(taskArgs).CompleteStatus = utils.SUCCEEDED
+					GetLatestStatusInstance(taskArgs).CompleteStatus = task_utils.SUCCEEDED
 				}
 
 				// Update the duration for the next scheduled time
@@ -725,7 +739,7 @@ func (s *Server) ScheduleTaskHandler(taskArgs *TaskDescriptor, nextScheduledTime
 			case <-taskArgs.pauseTaskChan:
 				// pause the task
 				timer.Stop()
-				taskArgs.ScheduleState = utils.PAUSED
+				taskArgs.ScheduleState = task_utils.PAUSED
 				gplog.Info("Received Shutdown signal, Shutting down task %s", taskArgs.TaskConfigOptions.Name)
 				taskArgs.pauseTaskDoneChan <- true // indicate the pause initiator that the task has been paused
 				return
@@ -761,8 +775,13 @@ func (s *Server) ReScheduleTask(taskDescriptor *TaskDescriptor) error {
 	taskDescriptor.pauseTaskCmdState.gracefulPause.isRunning = false
 	taskDescriptor.pauseTaskCmdState.forcePause.isRunning = false
 
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return err
+	}
+
 	// Update the task configuration
-	taskFileConfigMap, err := utils.GetFilteredTaskConfigurationMapList(utils.GetServiceTaskConfigPath(), []string{taskDescriptor.TaskConfigOptions.Name})
+	taskFileConfigMap, err := task_utils.GetFilteredTaskConfigurationMapList(taskConfigFile, []string{taskDescriptor.TaskConfigOptions.Name})
 	if err != nil {
 		return err
 	}
@@ -775,7 +794,7 @@ func (s *Server) ReScheduleTask(taskDescriptor *TaskDescriptor) error {
 	// If Schedule is changed then don't consider previous next schedule value
 	var nextScheduledTime string
 	if taskDescriptor.TaskConfigOptions.Schedule != taskConfig.Schedule {
-		nextScheduledTime = utils.NA.String()
+		nextScheduledTime = task_utils.NA.String()
 	} else {
 		nextScheduledTime = GetLatestStatusInstance(taskDescriptor).ScheduledTime
 	}
@@ -799,14 +818,14 @@ func (s *Server) InitializeAndStartTask(statusResponse *idl.TaskStatusResult, ta
 	s.taskMutexRWLock.RLock()
 	// Check if any existing task is present, if yes then return
 	if taskDescriptor, ok := s.taskRegistryList[taskName]; ok {
-		if taskDescriptor.ScheduleState == utils.SCHEDULED { // Resume Called for Already Scheduled Task
+		if taskDescriptor.ScheduleState == task_utils.SCHEDULED { // Resume Called for Already Scheduled Task
 			s.taskMutexRWLock.RUnlock()
 			statusResponse.Status = FAILURE
 			statusResponse.ErrorMsg = fmt.Sprintf("task %s is already scheduled", taskName)
 			gplog.Debug("task %s already Scheduled", taskName)
 			return nil
 		} else if isResumeContext { // Resume Called for Paused task
-			taskDescriptor.ScheduleState = utils.SCHEDULED
+			taskDescriptor.ScheduleState = task_utils.SCHEDULED
 			s.taskMutexRWLock.RUnlock()
 			err := s.ReScheduleTask(taskDescriptor)
 			if err != nil {
@@ -830,8 +849,12 @@ func (s *Server) InitializeAndStartTask(statusResponse *idl.TaskStatusResult, ta
 	}
 	s.taskMutexRWLock.RUnlock()
 
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return err
+	}
 	// Load the config file and get the task data
-	taskFileConfigMap, err := utils.GetTaskConfigurationMapList(utils.GetServiceTaskConfigPath())
+	taskFileConfigMap, err := task_utils.GetTaskConfigurationMapList(taskConfigFile)
 	if err != nil || len(taskFileConfigMap) == 0 {
 		return fmt.Errorf("%w: %s", ErrConfigFile, err)
 	}
@@ -847,7 +870,7 @@ func (s *Server) InitializeAndStartTask(statusResponse *idl.TaskStatusResult, ta
 	taskArg := NewTaskDescriptor()
 	taskArg.TaskConfigOptions = task
 	GetLatestStatusInstance(taskArg).RunID = GetNextRunID(taskArg)
-	nextScheduledTime := utils.NA.String()
+	nextScheduledTime := task_utils.NA.String()
 
 	// populate all the previous status
 	if defaultStatus != nil {
@@ -878,7 +901,7 @@ func (s *Server) InitializeAndStartTask(statusResponse *idl.TaskStatusResult, ta
 		return fmt.Errorf("%w: %s", ErrSchedule, err)
 	}
 	statusResponse.Status = SUCCESS
-	taskArg.ScheduleState = utils.SCHEDULED
+	taskArg.ScheduleState = task_utils.SCHEDULED
 
 	err = s.taskStateManager.Put(task.Name, taskArg)
 	if err != nil {
@@ -912,7 +935,7 @@ func GetCommandStr(cmdType TaskCommandType, taskArgs *TaskDescriptor) string {
 	}
 }
 
-func GetCommandStatusRef(cmdType TaskCommandType, taskStatus *TaskExecutionHistory) *utils.TaskExecutionState {
+func GetCommandStatusRef(cmdType TaskCommandType, taskStatus *TaskExecutionHistory) *task_utils.TaskExecutionState {
 	switch cmdType {
 	case PreHook:
 		return &taskStatus.PreHook.Status
@@ -925,7 +948,7 @@ func GetCommandStatusRef(cmdType TaskCommandType, taskStatus *TaskExecutionHisto
 	}
 }
 
-func SetCommandStatus(cmdType TaskCommandType, taskStatus *TaskExecutionHistory, state utils.TaskExecutionState) error {
+func SetCommandStatus(cmdType TaskCommandType, taskStatus *TaskExecutionHistory, state task_utils.TaskExecutionState) error {
 	switch cmdType {
 	case PreHook:
 		taskStatus.PreHook.Status = state

@@ -1,4 +1,4 @@
-package utils_test
+package task_utils_test
 
 import (
 	"os"
@@ -6,159 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
-
-func TestValidateTaskOptions(t *testing.T) {
-	testhelper.SetupTestLogger()
-
-	t.Run("Should be successful for a valid configuration", func(t *testing.T) {
-		taskConfigOptions := utils.Task{
-			Name:     "sample_task1",
-			PreHook:  "echo \"Executing Pre hook command\"",
-			PostHook: "echo \"Executing Post hook command\"",
-			GpCmd:    "echo \"task any Greenplum command\"",
-			Schedule: "* 10 * * *",
-		}
-
-		err := taskConfigOptions.ValidateTaskOptions()
-		if err != nil {
-			t.Errorf("expecting no error but got error: %v", err)
-		}
-	})
-
-	t.Run("Should be successful if all mandatory fields are given", func(t *testing.T) {
-		taskConfigOptions := utils.Task{
-			Name:     "sample_task1",
-			PreHook:  "",
-			PostHook: "",
-			GpCmd:    "echo \"task any Greenplum command\"",
-			Schedule: "* 10 * * *",
-		}
-
-		err := taskConfigOptions.ValidateTaskOptions()
-		if err != nil {
-			t.Errorf("expecting no error but got error: %v", err)
-		}
-	})
-
-	t.Run("errors out if any mandatory fields are not provided", func(t *testing.T) {
-		taskConfigOptions := utils.Task{
-			Name:     "",
-			PreHook:  "",
-			PostHook: "",
-			GpCmd:    "", // GPCMD is not provided
-			Schedule: "* 10 * * *",
-		}
-
-		err := taskConfigOptions.ValidateTaskOptions()
-		if err == nil {
-			t.Errorf("expecting error but got no error")
-		}
-	})
-
-	t.Run("error out for an empty task name", func(t *testing.T) {
-		taskConfigOptions := utils.Task{
-			Name:     "",
-			PreHook:  "",
-			PostHook: "",
-			GpCmd:    "echo \"Running GP command\"",
-			Schedule: "* 10 * * *",
-		}
-
-		err := taskConfigOptions.ValidateTaskOptions()
-		if err == nil {
-			t.Errorf("expecting error but got no error")
-		}
-
-		expectedErrorMsg := "task name cannot be empty and should be within 80 characters"
-		if !strings.Contains(err.Error(), expectedErrorMsg) {
-			t.Fatalf("got %v, expected %s", err, expectedErrorMsg)
-		}
-	})
-
-	t.Run("error out for an invalid task name", func(t *testing.T) {
-		taskConfigOptions := utils.Task{
-			Name:     "Some name which has special ch@racter which is within 80 character limit",
-			PreHook:  "",
-			PostHook: "",
-			GpCmd:    "",
-			Schedule: "* 10 * * *",
-		}
-
-		err := taskConfigOptions.ValidateTaskOptions()
-		if err == nil {
-			t.Errorf("expecting error but got no error")
-		}
-
-		expectedErrorMsg := "task name should contain only alphanumeric characters with spaces, hyphen and underscores"
-		if !strings.Contains(err.Error(), expectedErrorMsg) {
-			t.Fatalf("got %v, expected %s", err, expectedErrorMsg)
-		}
-	})
-
-	t.Run("error out for an invalid schedule", func(t *testing.T) {
-		taskConfigOptions := utils.Task{
-			Name:     "sample task name",
-			PreHook:  "",
-			PostHook: "",
-			GpCmd:    "echo \"Executing task gp command \"",
-			Schedule: "* * 10 * * *",
-		}
-
-		err := taskConfigOptions.ValidateTaskOptions()
-		if err == nil {
-			t.Errorf("expecting error but got no error")
-		}
-
-		expectedErrorMsgPrefix := "schedule should be a valid cron expression"
-		if !strings.Contains(err.Error(), expectedErrorMsgPrefix) {
-			t.Fatalf("got %v, expected %s", err, expectedErrorMsgPrefix)
-		}
-
-	})
-
-	t.Run("error out for an empty task gp command", func(t *testing.T) {
-		taskConfigOptions := utils.Task{
-			Name:     "sample task name",
-			PreHook:  "",
-			PostHook: "",
-			GpCmd:    "",
-			Schedule: "* 10 * * *",
-		}
-
-		err := taskConfigOptions.ValidateTaskOptions()
-		if err == nil {
-			t.Errorf("expecting error but got no error")
-		}
-
-		expectedErrorMsg := "Main task command cannot be empty"
-		if !strings.Contains(err.Error(), expectedErrorMsg) {
-			t.Fatalf("got %v, expected %s", err, expectedErrorMsg)
-		}
-	})
-
-	t.Run("error out for an empty schedule", func(t *testing.T) {
-		taskConfigOptions := utils.Task{
-			Name:     "task name",
-			PreHook:  "",
-			PostHook: "",
-			GpCmd:    "echo \"Executing task gp command \"",
-			Schedule: "",
-		}
-
-		err := taskConfigOptions.ValidateTaskOptions()
-		if err == nil {
-			t.Errorf("expecting error but got no error")
-		}
-
-		expectedErrorMsg := "schedule cannot be empty"
-		if !strings.Contains(err.Error(), expectedErrorMsg) {
-			t.Fatalf("got %v, expected %s", err, expectedErrorMsg)
-		}
-	})
-}
 
 func TestLoadTaskConfigurationFile(t *testing.T) {
 	testhelper.SetupTestLogger()
@@ -183,7 +33,7 @@ func TestLoadTaskConfigurationFile(t *testing.T) {
 		defer os.Remove(fd.Name())
 
 		_, fileName := filepath.Split(fd.Name())
-		_, err = utils.LoadTaskConfigurationFileFn(filepath.Join("/tmp", fileName))
+		_, err = task_utils.LoadTaskConfigurationFileFn(filepath.Join("/tmp", fileName))
 		if err != nil {
 			t.Fatalf("Expected no error but got error %s", err)
 		}
@@ -209,7 +59,7 @@ func TestLoadTaskConfigurationFile(t *testing.T) {
 		}
 
 		_, fileName := filepath.Split(fd.Name())
-		_, err = utils.LoadTaskConfigurationFileFn(filepath.Join("/tmp", fileName))
+		_, err = task_utils.LoadTaskConfigurationFileFn(filepath.Join("/tmp", fileName))
 		if err == nil {
 			t.Fatalf("Expected error but got no error")
 		}
@@ -236,7 +86,7 @@ newParameter : some value
 		}
 
 		_, fileName := filepath.Split(fd.Name())
-		_, err = utils.LoadTaskConfigurationFileFn(filepath.Join("/tmp", fileName))
+		_, err = task_utils.LoadTaskConfigurationFileFn(filepath.Join("/tmp", fileName))
 		if err == nil {
 			t.Fatalf("Expected error but got no error")
 		}
@@ -260,7 +110,7 @@ newParameter : some value
 		}
 
 		_, fileName := filepath.Split(fd.Name())
-		_, err = utils.LoadTaskConfigurationFileFn(filepath.Join("/tmp", fileName))
+		_, err = task_utils.LoadTaskConfigurationFileFn(filepath.Join("/tmp", fileName))
 		if err == nil {
 			t.Fatalf("Expected error but got no error")
 		}
@@ -272,14 +122,14 @@ func TestGetTaskConfigurationMapList(t *testing.T) {
 	testhelper.SetupTestLogger()
 
 	t.Run("Should fail if configuration load fails", func(t *testing.T) {
-		_, err := utils.GetTaskConfigurationMapList("/invalid/path")
+		_, err := task_utils.GetTaskConfigurationMapList("/invalid/path")
 		if err == nil {
 			t.Fatalf("Expected error but got no error")
 		}
 	})
 
 	t.Run("Should be successful return the requested configuration", func(t *testing.T) {
-		newTaskConfigOptions := []utils.Task{
+		newTaskConfigOptions := []task_utils.Task{
 			{
 				Name:     "sample_task2",
 				PreHook:  "echo \"Executing Pre hook command\"",
@@ -295,12 +145,12 @@ func TestGetTaskConfigurationMapList(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return newTaskConfigOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
-		taskConfigMap, err := utils.GetFilteredTaskConfigurationMapList("/invalid/path", []string{"sample_task1"})
+		taskConfigMap, err := task_utils.GetFilteredTaskConfigurationMapList("/invalid/path", []string{"sample_task1"})
 		if err != nil {
 			t.Fatalf("Expected no error but error %s", err)
 		}
@@ -315,7 +165,7 @@ func TestGetTaskConfigurationMapList(t *testing.T) {
 	})
 
 	t.Run("Should be successful return all the configuration", func(t *testing.T) {
-		newTaskConfigOptions := []utils.Task{
+		newTaskConfigOptions := []task_utils.Task{
 			{
 				Name:     "sample_task2",
 				PreHook:  "echo \"Executing Pre hook command\"",
@@ -331,12 +181,12 @@ func TestGetTaskConfigurationMapList(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFilePath string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFilePath string) ([]task_utils.Task, error) {
 			return newTaskConfigOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
-		taskConfigMap, err := utils.GetTaskConfigurationMapList("/invalid/path")
+		taskConfigMap, err := task_utils.GetTaskConfigurationMapList("/invalid/path")
 		if err != nil {
 			t.Fatalf("Expected no error but got error %s", err)
 		}
@@ -358,7 +208,7 @@ func TestValidateTaskList(t *testing.T) {
 	testhelper.SetupTestLogger()
 
 	t.Run("Successfully validates the given task list", func(t *testing.T) {
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -374,19 +224,19 @@ func TestValidateTaskList(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 		taskList := []string{"sample_task1", "sample_task2"}
-		err := utils.ValidateTaskList(taskList, "/task/config/path")
+		err := task_utils.ValidateTaskList(taskList, "/task/config/path")
 		if err != nil {
 			t.Fatalf("Expected no error but got error %s", err)
 		}
 	})
 
 	t.Run("Errors out for invalid task", func(t *testing.T) {
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -402,12 +252,12 @@ func TestValidateTaskList(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 		taskList := []string{"invalid_task1", "sample_task2"}
-		err := utils.ValidateTaskList(taskList, "/task/config/path")
+		err := task_utils.ValidateTaskList(taskList, "/task/config/path")
 		if err == nil {
 			t.Fatalf("Expected no error but got error %s", err)
 		}
@@ -418,7 +268,7 @@ func TestValidateTaskList(t *testing.T) {
 	})
 
 	t.Run("Errors out if task list is empty", func(t *testing.T) {
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -434,12 +284,12 @@ func TestValidateTaskList(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 		taskList := []string{""}
-		err := utils.ValidateTaskList(taskList, "/task/config/path")
+		err := task_utils.ValidateTaskList(taskList, "/task/config/path")
 		if err == nil {
 			t.Fatalf("Expected no error but got error %s", err)
 		}
@@ -450,7 +300,7 @@ func TestValidateTaskList(t *testing.T) {
 	})
 
 	t.Run("Errors out if configuration path is empty", func(t *testing.T) {
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -466,12 +316,12 @@ func TestValidateTaskList(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 		taskList := []string{"invalid_task1", "sample_task2"}
-		err := utils.ValidateTaskList(taskList, "")
+		err := task_utils.ValidateTaskList(taskList, "")
 		if err == nil {
 			t.Fatalf("Expected no error but got error %s", err)
 		}
@@ -482,16 +332,166 @@ func TestValidateTaskList(t *testing.T) {
 	})
 }
 
+func TestValidateTaskOptions(t *testing.T) {
+	testhelper.SetupTestLogger()
+
+	t.Run("Should be successful for a valid configuration", func(t *testing.T) {
+		taskConfigOptions := task_utils.Task{
+			Name:     "sample_task1",
+			PreHook:  "echo \"Executing Pre hook command\"",
+			PostHook: "echo \"Executing Post hook command\"",
+			GpCmd:    "echo \"task any Greenplum command\"",
+			Schedule: "* 10 * * *",
+		}
+
+		err := taskConfigOptions.ValidateTaskOptions()
+		if err != nil {
+			t.Errorf("expecting no error but got error: %v", err)
+		}
+	})
+
+	t.Run("Should be successful if all mandatory fields are given", func(t *testing.T) {
+		taskConfigOptions := task_utils.Task{
+			Name:     "sample_task1",
+			PreHook:  "",
+			PostHook: "",
+			GpCmd:    "echo \"task any Greenplum command\"",
+			Schedule: "* 10 * * *",
+		}
+
+		err := taskConfigOptions.ValidateTaskOptions()
+		if err != nil {
+			t.Errorf("expecting no error but got error: %v", err)
+		}
+	})
+
+	t.Run("errors out if any mandatory fields are not provided", func(t *testing.T) {
+		taskConfigOptions := task_utils.Task{
+			Name:     "",
+			PreHook:  "",
+			PostHook: "",
+			GpCmd:    "", // GPCMD is not provided
+			Schedule: "* 10 * * *",
+		}
+
+		err := taskConfigOptions.ValidateTaskOptions()
+		if err == nil {
+			t.Errorf("expecting error but got no error")
+		}
+	})
+
+	t.Run("error out for an empty task name", func(t *testing.T) {
+		taskConfigOptions := task_utils.Task{
+			Name:     "",
+			PreHook:  "",
+			PostHook: "",
+			GpCmd:    "echo \"Running GP command\"",
+			Schedule: "* 10 * * *",
+		}
+
+		err := taskConfigOptions.ValidateTaskOptions()
+		if err == nil {
+			t.Errorf("expecting error but got no error")
+		}
+
+		expectedErrorMsg := "task name cannot be empty and should be within 80 characters"
+		if !strings.Contains(err.Error(), expectedErrorMsg) {
+			t.Fatalf("got %v, expected %s", err, expectedErrorMsg)
+		}
+	})
+
+	t.Run("error out for an invalid task name", func(t *testing.T) {
+		taskConfigOptions := task_utils.Task{
+			Name:     "Some name which has special ch@racter which is within 80 character limit",
+			PreHook:  "",
+			PostHook: "",
+			GpCmd:    "",
+			Schedule: "* 10 * * *",
+		}
+
+		err := taskConfigOptions.ValidateTaskOptions()
+		if err == nil {
+			t.Errorf("expecting error but got no error")
+		}
+
+		expectedErrorMsg := "task name should contain only alphanumeric characters with spaces, hyphen and underscores"
+		if !strings.Contains(err.Error(), expectedErrorMsg) {
+			t.Fatalf("got %v, expected %s", err, expectedErrorMsg)
+		}
+	})
+
+	t.Run("error out for an invalid schedule", func(t *testing.T) {
+		taskConfigOptions := task_utils.Task{
+			Name:     "sample task name",
+			PreHook:  "",
+			PostHook: "",
+			GpCmd:    "echo \"Executing task gp command \"",
+			Schedule: "* * 10 * * *",
+		}
+
+		err := taskConfigOptions.ValidateTaskOptions()
+		if err == nil {
+			t.Errorf("expecting error but got no error")
+		}
+
+		expectedErrorMsgPrefix := "schedule should be a valid cron expression"
+		if !strings.Contains(err.Error(), expectedErrorMsgPrefix) {
+			t.Fatalf("got %v, expected %s", err, expectedErrorMsgPrefix)
+		}
+
+	})
+
+	t.Run("error out for an empty task gp command", func(t *testing.T) {
+		taskConfigOptions := task_utils.Task{
+			Name:     "sample task name",
+			PreHook:  "",
+			PostHook: "",
+			GpCmd:    "",
+			Schedule: "* 10 * * *",
+		}
+
+		err := taskConfigOptions.ValidateTaskOptions()
+		if err == nil {
+			t.Errorf("expecting error but got no error")
+		}
+
+		expectedErrorMsg := "Main task command cannot be empty"
+		if !strings.Contains(err.Error(), expectedErrorMsg) {
+			t.Fatalf("got %v, expected %s", err, expectedErrorMsg)
+		}
+	})
+
+	t.Run("error out for an empty schedule", func(t *testing.T) {
+		taskConfigOptions := task_utils.Task{
+			Name:     "task name",
+			PreHook:  "",
+			PostHook: "",
+			GpCmd:    "echo \"Executing task gp command \"",
+			Schedule: "",
+		}
+
+		err := taskConfigOptions.ValidateTaskOptions()
+		if err == nil {
+			t.Errorf("expecting error but got no error")
+		}
+
+		expectedErrorMsg := "schedule cannot be empty"
+		if !strings.Contains(err.Error(), expectedErrorMsg) {
+			t.Fatalf("got %v, expected %s", err, expectedErrorMsg)
+		}
+	})
+}
+
 func TestCheckInSkipList(t *testing.T) {
 	testhelper.SetupTestLogger()
 	t.Run("returns true if the given env var is in the skiplist", func(t *testing.T) {
-		retVal := utils.CheckInSkipList("USER")
+		retVal := task_utils.CheckInSkipList("USER")
 		if retVal != true {
 			t.Fatalf("Expected true but got false for env var 'USER'")
 		}
 	})
 	t.Run("returns false if the given env var is not in the skiplist", func(t *testing.T) {
-		retVal := utils.CheckInSkipList("NONEXISTENT_VAR")
+		retVal := task_utils.CheckInSkipList("NONEXISTENT_VAR")
 		if retVal != false {
 			t.Fatalf("Expected false but got true for env var 'NONEXISTENT_VAR'")
 		}

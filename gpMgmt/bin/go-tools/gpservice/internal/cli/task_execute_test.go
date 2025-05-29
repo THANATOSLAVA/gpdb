@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/golang/mock/gomock"
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/idl/mock_idl"
@@ -44,7 +46,7 @@ func TestDoExecuteTasks(t *testing.T) {
 	})
 
 	t.Run("Should fail if the given invalid task name", func(t *testing.T) {
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -67,10 +69,10 @@ func TestDoExecuteTasks(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		gpservice_config.IsGPServiceRunning = func(*gpservice_config.Config) bool {
 			return true
@@ -117,7 +119,7 @@ func TestDoExecuteTasks(t *testing.T) {
 		}
 		defer utils.ResetSystemFunctions()
 
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -134,10 +136,10 @@ func TestDoExecuteTasks(t *testing.T) {
 			},
 		}
 
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		cmd := &cobra.Command{}
 		err := cli.DoExecuteTasks(cmd, "sample_task1")
@@ -167,7 +169,7 @@ func TestDoCallExecuteTaskRPC(t *testing.T) {
 		}
 		defer utils.ResetSystemFunctions()
 
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -184,10 +186,10 @@ func TestDoCallExecuteTaskRPC(t *testing.T) {
 			},
 		}
 
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		err := cli.DoCallExecuteTaskRPC("sample_task1", nil, nil)
 		if !strings.Contains(err.Error(), "failed to call DispatchInstantTasks rpc: rpc error: code = Unavailable") {

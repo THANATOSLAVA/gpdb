@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
@@ -60,7 +62,11 @@ func DoExportTaskConfig(cmd *cobra.Command, args []string) error {
 
 func doExportValidation() error {
 	// bail out if task is not configured
-	isFileExists := utils.System.FileExistsAndIsReadable(utils.GetServiceTaskConfigPath())
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return err
+	}
+	isFileExists := utils.System.FileExistsAndIsReadable(taskConfigFile)
 	if !isFileExists {
 		return errors.New("no tasks have been scheduled. Please run 'gpservice task schedule' to schedule tasks")
 	}
@@ -70,8 +76,15 @@ func doExportValidation() error {
 
 func displayOfflineTaskConfig() {
 	gplog.Verbose("fetching the task configuration content in offline mode")
-	taskYamlConfigStr, err := utils.System.ReadFile(utils.GetServiceTaskConfigPath())
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
 	if err != nil {
+		gplog.Error("failed to get task configuration file: %v", err)
+		return
+	}
+
+	taskYamlConfigStr, err := utils.System.ReadFile(taskConfigFile)
+	if err != nil {
+		gplog.Error("failed to read task configuration file: %v", err)
 		return
 	}
 

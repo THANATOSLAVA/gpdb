@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/greenplum"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
@@ -19,7 +21,10 @@ var TASK_STATUS_HEADER_REGEXP = `Task_Name\s+Schedule\s+Schedule_Status\s+RunID:
 var TASK_STATUS_VALUES_REGEXP_TEMPLATE = `(?m)%s\s+%s\s+%s\s+%s\s+%s\s+%s\s+%s\s+%s\s+%s\s+%s\s+%s\s*\n`
 
 func TestTaskStatePersistence(t *testing.T) {
-	defaultTaskConfigFilePath := utils.GetServiceTaskConfigPath()
+	defaultTaskConfigFilePath, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		t.Fatal(err)
+	}
 	fd, _ := testutils.CreateTmpTaskFile("user-task-configuration-*.yaml")
 	defer func() {
 		err := testutils.DeleteTmpTaskFile(fd)
@@ -344,7 +349,7 @@ func TestTaskStatePersistence(t *testing.T) {
 			t.Errorf("\nExpected string: %v \nGot: %v", string(validConfig), string(content))
 		}
 
-		WaitUntilNExecution(t, 2, utils.SUCCEEDED)
+		WaitUntilNExecution(t, 2, task_utils.SUCCEEDED)
 
 		result, err = testutils.RuntaskStatus("--detail")
 		if err != nil {
@@ -438,7 +443,7 @@ func TestTaskStatePersistence(t *testing.T) {
 			t.Errorf("\nExpected string: %v \nGot: %v", string(validConfig), string(content))
 		}
 
-		WaitUntilNExecution(t, 1, utils.RUNNING)
+		WaitUntilNExecution(t, 1, task_utils.RUNNING)
 
 		result, err = testutils.RuntaskStatus("--detail")
 		if err != nil {
@@ -530,7 +535,7 @@ func TestTaskStatePersistence(t *testing.T) {
 	})
 }
 
-func WaitUntilNExecution(t *testing.T, n int, state utils.TaskExecutionState) {
+func WaitUntilNExecution(t *testing.T, n int, state task_utils.TaskExecutionState) {
 	numTries := 300
 	for numTries > 0 {
 		result, err := testutils.RuntaskStatus("--detail")

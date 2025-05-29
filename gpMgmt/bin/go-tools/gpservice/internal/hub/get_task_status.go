@@ -3,8 +3,9 @@ package hub
 import (
 	"context"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/greenplum-db/gpdb/gpservice/idl"
-	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 )
 
@@ -82,9 +83,9 @@ func (s *Server) GetTaskStatus(ctx context.Context, in *idl.GetTaskStatusRequest
 
 			// Reset the Next Scheduled Time to NA for Paused task
 			// Since for paused the next scheduled time is unknown and also for Currently running task
-			if task.ScheduleState == utils.PAUSED && status.NextScheduledTime != utils.NA.String() ||
-				task.ScheduleState == utils.SCHEDULED && status.CurrentExecutionStatus == utils.RUNNING.String() {
-				status.NextScheduledTime = utils.NA.String()
+			if task.ScheduleState == task_utils.PAUSED && status.NextScheduledTime != task_utils.NA.String() ||
+				task.ScheduleState == task_utils.SCHEDULED && status.CurrentExecutionStatus == task_utils.RUNNING.String() {
+				status.NextScheduledTime = task_utils.NA.String()
 			}
 
 			statusList := &idl.StatusHistory{

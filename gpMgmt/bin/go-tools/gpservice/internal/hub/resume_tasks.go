@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/greenplum-db/gpdb/gpservice/idl"
-	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
 
+	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 )
 
@@ -42,8 +42,13 @@ func (s *Server) ResumeTasks(ctx context.Context, in *idl.ResumeTasksRequest) (*
 		}
 	}
 
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return nil, err
+	}
+
 	// if task list is empty and contains invalid task name then bail out here itself
-	err := utils.ValidateTaskList(in.TaskList, utils.GetServiceTaskConfigPath())
+	err = task_utils.ValidateTaskList(in.TaskList, taskConfigFile)
 	if err != nil {
 		return &idl.ResumeTasksReply{}, err
 	}
@@ -58,7 +63,12 @@ func (s *Server) ResumeTasks(ctx context.Context, in *idl.ResumeTasksRequest) (*
 }
 
 func (s *Server) GetAllPausedTasks(grpcTaskList *[]string) error {
-	taskFileConfigMap, err := utils.GetTaskConfigurationMapList(utils.GetServiceTaskConfigPath())
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return err
+	}
+
+	taskFileConfigMap, err := task_utils.GetTaskConfigurationMapList(taskConfigFile)
 	if err != nil {
 		return err
 	}
@@ -66,7 +76,7 @@ func (s *Server) GetAllPausedTasks(grpcTaskList *[]string) error {
 	taskList := []string{}
 	s.taskMutexRWLock.RLock()
 	for _, task := range s.taskRegistryList {
-		if task.ScheduleState == utils.SCHEDULED {
+		if task.ScheduleState == task_utils.SCHEDULED {
 			delete(taskFileConfigMap, task.TaskConfigOptions.Name)
 		}
 	}

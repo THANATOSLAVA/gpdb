@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/greenplum-db/gpdb/gpservice/constants"
 
 	"github.com/greenplum-db/gpdb/gpservice/testutils/exectest"
@@ -47,8 +49,8 @@ func TestPushNotificationToScheduledTaskUpdate(t *testing.T) {
 
 		// Status should be in failed state, since nothing has updated
 		for _, status := range updateStatus {
-			if status.Status != utils.FAILURE {
-				t.Fatalf("got %v, expected %v", status.Status, utils.FAILURE)
+			if status.Status != task_utils.FAILURE {
+				t.Fatalf("got %v, expected %v", status.Status, task_utils.FAILURE)
 			}
 		}
 
@@ -62,10 +64,10 @@ func TestPushNotificationToScheduledTaskUpdate(t *testing.T) {
 			t.Fatalf("got no error but expected error %s", err)
 		}
 
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return nil, expectedErr
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		_, err = hubServer.PushNotificationToScheduledTaskUpdate([]string{"sample_task1"})
 		if !errors.Is(err, expectedErr) {
@@ -84,7 +86,7 @@ func TestPushNotificationToScheduledTaskUpdate(t *testing.T) {
 	})
 
 	t.Run("Should update the new configuration if task is running", func(t *testing.T) {
-		oldTaskConfigOptions := utils.Task{
+		oldTaskConfigOptions := task_utils.Task{
 			Name:     "sample_task1",
 			PreHook:  "old Configuration",
 			PostHook: "old Configuration",
@@ -92,7 +94,7 @@ func TestPushNotificationToScheduledTaskUpdate(t *testing.T) {
 			Schedule: "* 10 * * *",
 		}
 
-		newTaskConfigOptions := []utils.Task{
+		newTaskConfigOptions := []task_utils.Task{
 			{
 				Name:     "sample_task2",
 				PreHook:  "New test Configuration",
@@ -116,13 +118,13 @@ func TestPushNotificationToScheduledTaskUpdate(t *testing.T) {
 			t.Fatalf("got %v, expected no error", err)
 		}
 
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return newTaskConfigOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		// Call the schedule function where the configuration parameters are updated
-		err = hubServer.ScheduleTaskHandler(taskArg, utils.NA.String())
+		err = hubServer.ScheduleTaskHandler(taskArg, task_utils.NA.String())
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
@@ -133,8 +135,8 @@ func TestPushNotificationToScheduledTaskUpdate(t *testing.T) {
 		}
 
 		// status should be successful
-		if updateStatus[0].Status != utils.SUCCESS {
-			t.Fatalf("got %v, expected %v", updateStatus[0].Status, utils.SUCCESS)
+		if updateStatus[0].Status != task_utils.SUCCESS {
+			t.Fatalf("got %v, expected %v", updateStatus[0].Status, task_utils.SUCCESS)
 		}
 
 		//wait for till the timeout to check config is updated
@@ -164,7 +166,7 @@ func TestPushNotificationToScheduledTaskUpdate(t *testing.T) {
 
 		// check task is listed in Scheduled tasks list in Paused state
 		task := hubServer.GetTaskFromTaskRegistryList("sample_task1")
-		if task == nil || (task.ScheduleState != utils.PAUSED) {
+		if task == nil || (task.ScheduleState != task_utils.PAUSED) {
 			t.Fatalf("expected the task should be in Paused state")
 		}
 	})
@@ -184,7 +186,7 @@ func TestScheduleTasks(t *testing.T) {
 	hubServer.SetTaskStateManager(sm)
 
 	t.Run("RPC should be successful if there is no Scheduled task", func(*testing.T) {
-		newTaskConfigOptions := []utils.Task{
+		newTaskConfigOptions := []task_utils.Task{
 			{
 				Name:     "sample_task2",
 				PreHook:  "echo \"Executing Pre hook command\"",
@@ -200,10 +202,10 @@ func TestScheduleTasks(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFilePath string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFilePath string) ([]task_utils.Task, error) {
 			return newTaskConfigOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		updateRequest := map[string]*idl.TasksNameList{}
 		updateRequest["UPDATE"] = &idl.TasksNameList{TaskList: []string{"sample_task1"}}
@@ -217,8 +219,8 @@ func TestScheduleTasks(t *testing.T) {
 			t.Fatalf("didn't find the entry for update result")
 		}
 
-		if updateRes.Status != utils.SUCCESS {
-			t.Fatalf("got %v, expected %v", updateRes.Status, utils.SUCCESS)
+		if updateRes.Status != task_utils.SUCCESS {
+			t.Fatalf("got %v, expected %v", updateRes.Status, task_utils.SUCCESS)
 		}
 
 		testutils.AssertLogMessage(t, testLogfile, "No Scheduled task running, skipping the Scheduled task configuration update")
@@ -230,10 +232,10 @@ func TestScheduleTasks(t *testing.T) {
 			t.Fatalf("got %v, expected no error", err)
 		}
 
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return nil, fmt.Errorf("mock error out for validation failure")
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		updateRequest := map[string]*idl.TasksNameList{}
 		updateRequest["UPDATE"] = &idl.TasksNameList{TaskList: []string{"sample_task1"}}
@@ -246,8 +248,8 @@ func TestScheduleTasks(t *testing.T) {
 			t.Fatalf("didn't find the entry for update result")
 		}
 
-		if updateRes.Status != utils.FAILURE {
-			t.Fatalf("got %v, expected %v", updateRes.Status, utils.FAILURE)
+		if updateRes.Status != task_utils.FAILURE {
+			t.Fatalf("got %v, expected %v", updateRes.Status, task_utils.FAILURE)
 		}
 	})
 }
@@ -288,10 +290,10 @@ func TestResumeTasksHandler(t *testing.T) {
 
 	t.Run("Resume should fail if any initial setup fails", func(t *testing.T) {
 
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return nil, fmt.Errorf("mock error out for validation failure")
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		_, err := hubServer.ResumeTasksHandler([]string{"sample_task1"}, false)
 		if err == nil {
@@ -305,21 +307,13 @@ func TestExecuteCommand(t *testing.T) {
 	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
-	//Create temp task environment config
-	tmpDir := t.TempDir()
-	utils.GetServiceTasksEnvironmentConfigPath = func() string {
-		return tmpDir
-	}
-	defer func() {
-		utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
-	}()
-	err := os.WriteFile(filepath.Join(tmpDir, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
+	baseDir, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	defer cleanup()
+
+	err := os.WriteFile(filepath.Join(baseDir, constants.GPDBConfigDirName, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
-	defer cleanup()
 
 	sm, err := program.NewStateManager("test", false)
 	if err != nil {
@@ -357,21 +351,13 @@ func TestExecuteCommandHandler(t *testing.T) {
 	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
-	//Create temp task environment config
-	tmpDir := t.TempDir()
-	utils.GetServiceTasksEnvironmentConfigPath = func() string {
-		return tmpDir
-	}
-	defer func() {
-		utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
-	}()
-	err := os.WriteFile(filepath.Join(tmpDir, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
+	baseDir, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	defer cleanup()
+
+	err := os.WriteFile(filepath.Join(baseDir, constants.GPDBConfigDirName, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
-	defer cleanup()
 
 	sm, err := program.NewStateManager("test", false)
 	if err != nil {
@@ -380,7 +366,7 @@ func TestExecuteCommandHandler(t *testing.T) {
 	hubServer.SetTaskStateManager(sm)
 
 	t.Run("Correct task state should be set on success", func(t *testing.T) {
-		taskConfigOptions := utils.Task{
+		taskConfigOptions := task_utils.Task{
 			Name:     "sample_task1",
 			PreHook:  "old Configuration",
 			PostHook: "old Configuration",
@@ -399,13 +385,13 @@ func TestExecuteCommandHandler(t *testing.T) {
 			t.Fatalf("got %v, expected no error", err)
 		}
 
-		if (*taskArg.TaskCmdStatus)[0].PreHook.Status != utils.SUCCEEDED {
+		if (*taskArg.TaskCmdStatus)[0].PreHook.Status != task_utils.SUCCEEDED {
 			t.Fatalf("got %v, expected success", (*taskArg.TaskCmdStatus)[0].PostHook.Status)
 		}
 	})
 
 	t.Run("Correct task state should be set on failure ", func(t *testing.T) {
-		taskConfigOptions := utils.Task{
+		taskConfigOptions := task_utils.Task{
 			Name:     "sample_task1",
 			PreHook:  "old Configuration",
 			PostHook: "old Configuration",
@@ -424,7 +410,7 @@ func TestExecuteCommandHandler(t *testing.T) {
 			t.Fatalf("got %v, expected no error", err)
 		}
 
-		if (*taskArg.TaskCmdStatus)[0].PreHook.Status != utils.FAILED {
+		if (*taskArg.TaskCmdStatus)[0].PreHook.Status != task_utils.FAILED {
 			t.Fatalf("got %v, expected no error", err)
 		}
 	})
@@ -433,21 +419,14 @@ func TestExecuteCommandHandler(t *testing.T) {
 func TestExecuteTask(t *testing.T) {
 	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
-	//Create temp task environment config
-	tmpDir := t.TempDir()
-	utils.GetServiceTasksEnvironmentConfigPath = func() string {
-		return tmpDir
-	}
-	defer func() {
-		utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
-	}()
-	err := os.WriteFile(filepath.Join(tmpDir, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
+
+	baseDir, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	defer cleanup()
+
+	err := os.WriteFile(filepath.Join(baseDir, constants.GPDBConfigDirName, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
-	defer cleanup()
 
 	sm, err := program.NewStateManager("test", false)
 	if err != nil {
@@ -456,7 +435,7 @@ func TestExecuteTask(t *testing.T) {
 	hubServer.SetTaskStateManager(sm)
 
 	t.Run("Given Prehook the command should be executed", func(t *testing.T) {
-		taskConfigOptions := utils.Task{
+		taskConfigOptions := task_utils.Task{
 			Name:     "sample_task1",
 			PreHook:  "old Configuration",
 			PostHook: "old Configuration",
@@ -475,19 +454,19 @@ func TestExecuteTask(t *testing.T) {
 			t.Fatalf("got %v, expected no error", err)
 		}
 
-		if (*taskArg.TaskCmdStatus)[0].PreHook.Status != utils.SUCCEEDED {
+		if (*taskArg.TaskCmdStatus)[0].PreHook.Status != task_utils.SUCCEEDED {
 			t.Fatalf("got %v, expected success", (*taskArg.TaskCmdStatus)[0].PreHook.Status)
 		}
-		if (*taskArg.TaskCmdStatus)[0].GpCmd.Status != utils.SUCCEEDED {
+		if (*taskArg.TaskCmdStatus)[0].GpCmd.Status != task_utils.SUCCEEDED {
 			t.Fatalf("got %v, expected success", (*taskArg.TaskCmdStatus)[0].GpCmd.Status)
 		}
-		if (*taskArg.TaskCmdStatus)[0].PostHook.Status != utils.SUCCEEDED {
+		if (*taskArg.TaskCmdStatus)[0].PostHook.Status != task_utils.SUCCEEDED {
 			t.Fatalf("got %v, expected success", (*taskArg.TaskCmdStatus)[0].PostHook.Status)
 		}
 	})
 
 	t.Run("Gpcommand should not be executed if Prehook fails", func(t *testing.T) {
-		taskConfigOptions := utils.Task{
+		taskConfigOptions := task_utils.Task{
 			Name:     "sample_task1",
 			PreHook:  "old Configuration",
 			PostHook: "old Configuration",
@@ -505,13 +484,13 @@ func TestExecuteTask(t *testing.T) {
 		if err == nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
-		if (*taskArg.TaskCmdStatus)[0].PreHook.Status != utils.FAILED {
+		if (*taskArg.TaskCmdStatus)[0].PreHook.Status != task_utils.FAILED {
 			t.Fatalf("got %v, expected success", (*taskArg.TaskCmdStatus)[0].PreHook.Status)
 		}
-		if (*taskArg.TaskCmdStatus)[0].GpCmd.Status != utils.NA {
+		if (*taskArg.TaskCmdStatus)[0].GpCmd.Status != task_utils.NA {
 			t.Fatalf("got %v, expected success", (*taskArg.TaskCmdStatus)[0].GpCmd.Status)
 		}
-		if (*taskArg.TaskCmdStatus)[0].PostHook.Status != utils.NA {
+		if (*taskArg.TaskCmdStatus)[0].PostHook.Status != task_utils.NA {
 			t.Fatalf("got %v, expected success", (*taskArg.TaskCmdStatus)[0].PostHook.Status)
 		}
 	})
@@ -521,21 +500,13 @@ func TestInitializeAndStartTask(t *testing.T) {
 	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
-	//Create temp task environment config
-	tmpDir := t.TempDir()
-	utils.GetServiceTasksEnvironmentConfigPath = func() string {
-		return tmpDir
-	}
-	defer func() {
-		utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
-	}()
-	err := os.WriteFile(filepath.Join(tmpDir, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
+	baseDir, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	defer cleanup()
+
+	err := os.WriteFile(filepath.Join(baseDir, constants.GPDBConfigDirName, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
-	defer cleanup()
 
 	sm, err := program.NewStateManager("test", false)
 	if err != nil {
@@ -551,7 +522,7 @@ func TestInitializeAndStartTask(t *testing.T) {
 		}
 		defer func() { hub.NextScheduledTime = hub.NextScheduledTimeFn }()
 
-		newTaskConfigOptions := []utils.Task{
+		newTaskConfigOptions := []task_utils.Task{
 			{
 				Name:     "sample_task2",
 				PreHook:  "New test Configuration",
@@ -567,10 +538,10 @@ func TestInitializeAndStartTask(t *testing.T) {
 				Schedule: " * * * * * * * * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return newTaskConfigOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		status := idl.TaskStatusResult{}
 		err := hubServer.InitializeAndStartTask(&status, "sample_task1", nil, false)
@@ -581,13 +552,13 @@ func TestInitializeAndStartTask(t *testing.T) {
 			t.Fatalf("expected %s but  got error %s ", expectedErr, err)
 		}
 
-		if status.Status != utils.FAILURE {
+		if status.Status != task_utils.FAILURE {
 			t.Fatalf("expected status FAILURE but got %v", status.Status)
 		}
 	})
 
 	t.Run("Should be added to Scheduled task list if schedule is successful", func(t *testing.T) {
-		newTaskConfigOptions := []utils.Task{
+		newTaskConfigOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "echo \"New Updated Configuration\"",
@@ -596,10 +567,10 @@ func TestInitializeAndStartTask(t *testing.T) {
 				Schedule: " 40 * * * * ",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return newTaskConfigOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		status := idl.TaskStatusResult{}
 		err := hubServer.InitializeAndStartTask(&status, "sample_task1", nil, false)
@@ -607,7 +578,7 @@ func TestInitializeAndStartTask(t *testing.T) {
 			t.Fatalf("expected no err but got error %s", err)
 		}
 
-		if status.Status != utils.SUCCESS {
+		if status.Status != task_utils.SUCCESS {
 			t.Fatalf("expected status SUCCESS but got %v", status.Status)
 		}
 
@@ -626,7 +597,7 @@ func TestInitializeAndStartTask(t *testing.T) {
 			if taskArg == nil {
 				t.Fatalf("expected taskArg but got nil")
 			}
-			return taskArg.ScheduleState == utils.PAUSED
+			return taskArg.ScheduleState == task_utils.PAUSED
 		}, 500*time.Millisecond, 10*time.Second)
 	})
 
@@ -646,7 +617,7 @@ func TestAddTaskToTaskRegistryList(t *testing.T) {
 	hubServer.SetTaskStateManager(sm)
 
 	t.Run("Should add the valid task", func(t *testing.T) {
-		taskConfigOptions := utils.Task{
+		taskConfigOptions := task_utils.Task{
 			Name:     "sample_task1",
 			PreHook:  "old Configuration",
 			PostHook: "old Configuration",
@@ -674,7 +645,7 @@ func TestAddTaskToTaskRegistryList(t *testing.T) {
 	})
 
 	t.Run("Should not add the invalid existing task", func(t *testing.T) {
-		taskConfigOptions := utils.Task{
+		taskConfigOptions := task_utils.Task{
 			Name:     "sample_task1",
 			PreHook:  "old Configuration",
 			PostHook: "old Configuration",
@@ -709,7 +680,7 @@ func TestGetTaskFromTaskRegistryList(t *testing.T) {
 	})
 
 	t.Run("Should return correct task descriptor for a valid task", func(t *testing.T) {
-		taskConfigOptions := utils.Task{
+		taskConfigOptions := task_utils.Task{
 			Name:     "sample_task1",
 			PreHook:  "task Configuration",
 			PostHook: "task Configuration",
@@ -750,7 +721,7 @@ func TestDeleteTaskFromTaskRegistryList(t *testing.T) {
 
 	// Setup function to initialize common variables and operations
 	setupTest := func() {
-		taskConfigOptions := utils.Task{
+		taskConfigOptions := task_utils.Task{
 			Name:     "sample_task1",
 			PreHook:  "old Configuration",
 			PostHook: "old Configuration",

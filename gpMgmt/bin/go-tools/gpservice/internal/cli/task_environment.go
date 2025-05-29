@@ -4,9 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 
-	"github.com/greenplum-db/gpdb/gpservice/constants"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/spf13/cobra"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
@@ -38,8 +37,11 @@ $ gpservice task environment
 
 // DoShowTaskEnvironment prints current task environment from the task environment config file
 func DoShowTaskEnvironment() error {
-	configDir := utils.GetServiceTasksEnvironmentConfigPath()
-	envContent, err := os.ReadFile(filepath.Join(configDir, constants.TaskEnvironmentConfigFileName))
+	configFile, err := task_utils.GetServiceTaskEnvFile()
+	if err != nil {
+		return err
+	}
+	envContent, err := os.ReadFile(configFile)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			gplog.Info("No environment is set for task scheduler currently. The file will be created when scheduling task")

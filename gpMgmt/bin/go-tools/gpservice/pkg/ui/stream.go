@@ -7,6 +7,8 @@ import (
 	"os"
 	"sync"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
@@ -180,12 +182,12 @@ func DisplayExecuteStatus(streamMsg *idl.DispatchInstantTasksReply, isPreHookSuc
 	status := streamMsg.GetTaskStatus()
 	taskExecutionStatus := streamMsg.GetTaskRetStatus()
 
-	if status.Status == utils.FAILED.String() {
+	if status.Status == task_utils.FAILED.String() {
 		return errors.New(status.ErrorMsg)
 	}
 
 	gplog.Debug("Execute task overall status: %+v /n Detailed status: %+v", status, taskExecutionStatus)
-	if taskExecutionStatus.CurrentExecutionStatus == utils.RUNNING.String() {
+	if taskExecutionStatus.CurrentExecutionStatus == task_utils.RUNNING.String() {
 		tasks := []struct {
 			name       string
 			status     *idl.TaskCommandStatus
@@ -197,8 +199,8 @@ func DisplayExecuteStatus(streamMsg *idl.DispatchInstantTasksReply, isPreHookSuc
 		}
 
 		for _, task := range tasks {
-			if !*task.doneOutput && (task.status.Status == utils.RUNNING.String() || task.status.Status == utils.SUCCEEDED.String() || task.status.Status == utils.FAILED.String()) {
-				if task.status.Status == utils.SUCCEEDED.String() || task.status.Status == utils.FAILED.String() {
+			if !*task.doneOutput && (task.status.Status == task_utils.RUNNING.String() || task.status.Status == task_utils.SUCCEEDED.String() || task.status.Status == task_utils.FAILED.String()) {
+				if task.status.Status == task_utils.SUCCEEDED.String() || task.status.Status == task_utils.FAILED.String() {
 					*task.doneOutput = true
 				}
 				gplog.Info("%s %s with Pid %d", task.status.Status, task.name, task.status.Pid)

@@ -6,11 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
-	"github.com/greenplum-db/gpdb/gpservice/constants"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
 
 	"github.com/greenplum-db/gpdb/gpservice/pkg/ui"
 	"gopkg.in/yaml.v3"
@@ -43,10 +42,10 @@ func (*ErrorNoDiffInNewConfiguration) Error() string {
 
 type TaskAction struct {
 	name   string
-	action utils.TaskScheduleAction
+	action task_utils.TaskScheduleAction
 }
 
-func (op TaskAction) GetAction() utils.TaskScheduleAction {
+func (op TaskAction) GetAction() task_utils.TaskScheduleAction {
 	return op.action
 }
 
@@ -169,6 +168,10 @@ func validateCommandArg(userTaskConfigurationPath string, pauseTaskList []string
 
 func DoScheduleTasks(userTaskConfigurationPath string, pauseTaskList []string, pauseAllTasksFlag bool, deleteAllTaskFlag bool) error {
 	gplog.Debug("Configuring and scheduling gpservice tasks")
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return err
+	}
 
 	taskConfigOptionList, err := doScheduleValidation(userTaskConfigurationPath, pauseTaskList, deleteAllTaskFlag)
 	if err != nil {
@@ -179,7 +182,7 @@ func DoScheduleTasks(userTaskConfigurationPath string, pauseTaskList []string, p
 		return err
 	}
 
-	if !utils.System.FileExistsAndIsReadable(utils.GetServiceTaskConfigPath()) {
+	if !utils.System.FileExistsAndIsReadable(taskConfigFile) {
 		// Initial task configuration
 		return InitializeTasks(taskConfigOptionList, userTaskConfigurationPath, pauseTaskList, pauseAllTasksFlag)
 	}
@@ -195,29 +198,34 @@ func DoScheduleTasks(userTaskConfigurationPath string, pauseTaskList []string, p
 }
 
 func doValidateConfigurationUpdate(userTaskConfigurationPath string, pauseTasks []string) error {
-	oldTaskConfig, err := utils.LoadTaskConfigurationFile(utils.GetServiceTaskConfigPath())
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return err
+	}
+
+	oldTaskConfig, err := task_utils.LoadTaskConfigurationFile(taskConfigFile)
 	if err != nil {
 		return fmt.Errorf("failed to load old task configuration file %w", err)
 	}
 
-	newTaskConfig, err := utils.LoadTaskConfigurationFile(userTaskConfigurationPath)
+	newTaskConfig, err := task_utils.LoadTaskConfigurationFile(userTaskConfigurationPath)
 	if err != nil {
 		return fmt.Errorf("failed to load new task configuration file %w", err)
 	}
 
 	// If there is no change in the new task configuration, then simply return
-	if utils.AreTasksEqual(oldTaskConfig, newTaskConfig) {
+	if task_utils.AreTasksEqual(oldTaskConfig, newTaskConfig) {
 		return &ErrorNoDiffInNewConfiguration{}
 	}
 
 	// get the task configuration option list
-	oldTasks := utils.GetTaskList(oldTaskConfig)
-	newTasks := utils.GetTaskList(newTaskConfig)
+	oldTasks := task_utils.GetTaskList(oldTaskConfig)
+	newTasks := task_utils.GetTaskList(newTaskConfig)
 
 	// get the new task list
-	taskDiff1 := utils.CompareTwoLists(newTasks, oldTasks)
+	taskDiff1 := task_utils.CompareTwoLists(newTasks, oldTasks)
 	// get the pause task list not in new task list
-	taskDiff2 := utils.CompareTwoLists(pauseTasks, taskDiff1.UniqueItemList1)
+	taskDiff2 := task_utils.CompareTwoLists(pauseTasks, taskDiff1.UniqueItemList1)
 	if len(taskDiff2.UniqueItemList1) > 0 {
 		return fmt.Errorf("pause list should not contain any previously configured task but found %s."+
 			"Please provide task name added as part of new task configuration file %s",
@@ -227,8 +235,12 @@ func doValidateConfigurationUpdate(userTaskConfigurationPath string, pauseTasks 
 	return nil
 }
 
-func doScheduleValidation(userTaskConfigurationPath string, pauseTaskList []string, deleteAllTaskFlag bool) ([]utils.Task, error) {
+func doScheduleValidation(userTaskConfigurationPath string, pauseTaskList []string, deleteAllTaskFlag bool) ([]task_utils.Task, error) {
 	gplog.Debug("Performing validation check")
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return nil, err
+	}
 
 	// Bail out early if gpservice is not running.
 	isServiceRunning := config.IsGPServiceRunning(serviceConfig)
@@ -239,26 +251,26 @@ func doScheduleValidation(userTaskConfigurationPath string, pauseTaskList []stri
 	// delete flag is valid only for a configured gpservice task
 	if deleteAllTaskFlag {
 		// If task is not configured then error out
-		if !utils.System.FileExistsAndIsReadable(utils.GetServiceTaskConfigPath()) {
+		if !utils.System.FileExistsAndIsReadable(taskConfigFile) {
 			return nil, errors.New("delete-all flag can only be used if tasks have already been scheduled. Please run 'gpservice task schedule --config-file /path/to/task.yaml' to schedule tasks")
 		}
 	}
 
 	// Load and Validate the configuration file
-	var taskConfigOptionList []utils.Task
+	var taskConfigOptionList []task_utils.Task
 	if userTaskConfigurationPath != "" {
 		if !utils.System.FileExistsAndIsReadable(userTaskConfigurationPath) {
 			return nil, fmt.Errorf("task configuration file not found at %s", userTaskConfigurationPath)
 		}
 
 		// Error out if any duplicate task name found or configuration is invalid
-		_, err := utils.GetTaskConfigurationMapList(userTaskConfigurationPath)
+		_, err := task_utils.GetTaskConfigurationMapList(userTaskConfigurationPath)
 		if err != nil {
 			return nil, err
 		}
 
 		// Load the new task configuration file
-		taskConfigOptionList, err = utils.LoadTaskConfigurationFile(userTaskConfigurationPath)
+		taskConfigOptionList, err = task_utils.LoadTaskConfigurationFile(userTaskConfigurationPath)
 		if err != nil {
 			return nil, err
 		}
@@ -266,12 +278,12 @@ func doScheduleValidation(userTaskConfigurationPath string, pauseTaskList []stri
 
 	// Validate the task name present in pause tasks list flag
 	if len(taskConfigOptionList) > 0 && len(pauseTaskList) > 0 {
-		utils.RemoveDuplicatesAndTrimList(pauseTaskList)
+		task_utils.RemoveDuplicatesAndTrimList(pauseTaskList)
 
 		// Verify task name is valid for initial configuration
 		gplog.Verbose("Validating the pause list %+#v", strings.Join(pauseTaskList, ","))
 		// Validate the task name given as part of the pause flag are valid task present in task configuration file
-		err := utils.ValidateTaskList(pauseTaskList, userTaskConfigurationPath)
+		err := task_utils.ValidateTaskList(pauseTaskList, userTaskConfigurationPath)
 		if err != nil {
 			return nil, fmt.Errorf("pause list must contain valid task names from the provided task configuration file but failed with error: %w", err)
 		}
@@ -280,7 +292,7 @@ func doScheduleValidation(userTaskConfigurationPath string, pauseTaskList []stri
 	// For Reconfiguration, bail out if the pause flag contains any task name from old configuration file
 	// and also if both new and old configurations have same contents
 	if len(taskConfigOptionList) > 0 {
-		if utils.System.FileExistsAndIsReadable(utils.GetServiceTaskConfigPath()) {
+		if utils.System.FileExistsAndIsReadable(taskConfigFile) {
 			err := doValidateConfigurationUpdate(userTaskConfigurationPath, pauseTaskList)
 			if err != nil {
 				return nil, err
@@ -293,7 +305,7 @@ func doScheduleValidation(userTaskConfigurationPath string, pauseTaskList []stri
 	return taskConfigOptionList, nil
 }
 
-func InitializeTasks(taskConfigOptionList []utils.Task, userTaskConfigurationPath string, pauseTaskList []string, pauseAllTasksFlag bool) error {
+func InitializeTasks(taskConfigOptionList []task_utils.Task, userTaskConfigurationPath string, pauseTaskList []string, pauseAllTasksFlag bool) error {
 	gplog.Verbose("Running initial configuration setup")
 
 	// For initial configuration the task configuration file should contain atleast one valid task
@@ -327,10 +339,15 @@ func InitializeTasks(taskConfigOptionList []utils.Task, userTaskConfigurationPat
 		return err
 	}
 
-	// Save the service configuration file
-	err = utils.CopyToReadOnlyFile(utils.GetServiceTaskConfigPath(), userTaskConfigurationPath)
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
 	if err != nil {
-		return fmt.Errorf("failed to copy task configuration file to %s: %w", utils.GetServiceTaskConfigPath(), err)
+		return err
+	}
+
+	// Save the service configuration file
+	err = utils.CopyToReadOnlyFile(taskConfigFile, userTaskConfigurationPath)
+	if err != nil {
+		return fmt.Errorf("failed to copy task configuration file to %s: %w", taskConfigFile, err)
 	}
 	gplog.Verbose("Successfully saved service configuration file")
 
@@ -359,7 +376,7 @@ func InitializeTasks(taskConfigOptionList []utils.Task, userTaskConfigurationPat
 
 	// Now Schedule the remaining task
 	newTaskScheduleRequest := make(map[string][]string)
-	newTaskScheduleRequest[utils.ADD.String()] = taskNameList
+	newTaskScheduleRequest[task_utils.ADD.String()] = taskNameList
 	err = DoCallScheduleRPCHandler(newTaskScheduleRequest, nil, nil, pauseTaskList, pauseAllTasksFlag)
 	if err != nil {
 		return err
@@ -369,7 +386,7 @@ func InitializeTasks(taskConfigOptionList []utils.Task, userTaskConfigurationPat
 	return nil
 }
 
-func displayContentInPrettyFormatWithAck(taskConfigOptionList []utils.Task, isAddContent bool) error {
+func displayContentInPrettyFormatWithAck(taskConfigOptionList []task_utils.Task, isAddContent bool) error {
 	if isAddContent {
 		gplog.Info("%s", yellow("Adding below configuration content"))
 	} else {
@@ -405,11 +422,16 @@ func DoCallScheduleRPCHandler(arg map[string][]string, scheduleTaskList []string
 	gplog.Debug("Received task lists %v and Scheduled tasks %v", arg, strings.Join(scheduleTaskList, ","))
 	newTaskScheduleRequest := make(map[string]*idl.TasksNameList)
 
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return err
+	}
+
 	// ADD
-	if addTaskList, isFound := arg[utils.ADD.String()]; isFound {
+	if addTaskList, isFound := arg[task_utils.ADD.String()]; isFound {
 		if pauseAllTasksFlag {
 			// Load the task configuration file
-			configTaskOptions, err := utils.LoadTaskConfigurationFile(utils.GetServiceTaskConfigPath())
+			configTaskOptions, err := task_utils.LoadTaskConfigurationFile(taskConfigFile)
 			if err != nil {
 				return err
 			}
@@ -424,25 +446,25 @@ func DoCallScheduleRPCHandler(arg map[string][]string, scheduleTaskList []string
 			gplog.Verbose("Paused task list : %s", pauseTaskList)
 		}
 
-		listAdd := utils.FilterTasksForAddition(pauseTaskList, addTaskList)
+		listAdd := task_utils.FilterTasksForAddition(pauseTaskList, addTaskList)
 		if len(listAdd) > 0 {
-			newTaskScheduleRequest[utils.ADD.String()] = &idl.TasksNameList{TaskList: listAdd}
+			newTaskScheduleRequest[task_utils.ADD.String()] = &idl.TasksNameList{TaskList: listAdd}
 		}
 	}
 
 	//UPDATE
-	if updateTaskList, isFound := arg[utils.UPDATE.String()]; isFound {
-		listUpdate := utils.FilterTasksForUpdate(scheduleTaskList, updateTaskList)
+	if updateTaskList, isFound := arg[task_utils.UPDATE.String()]; isFound {
+		listUpdate := task_utils.FilterTasksForUpdate(scheduleTaskList, updateTaskList)
 		if len(listUpdate) > 0 {
-			newTaskScheduleRequest[utils.UPDATE.String()] = &idl.TasksNameList{TaskList: listUpdate}
+			newTaskScheduleRequest[task_utils.UPDATE.String()] = &idl.TasksNameList{TaskList: listUpdate}
 		}
 	}
 
 	//DELETE
-	if deleteTaskList, isFound := arg[utils.DELETE.String()]; isFound {
-		listDelete := utils.FilterTasksForDelete(pausedTaskList, deleteTaskList)
+	if deleteTaskList, isFound := arg[task_utils.DELETE.String()]; isFound {
+		listDelete := task_utils.FilterTasksForDelete(pausedTaskList, deleteTaskList)
 		if len(listDelete) > 0 {
-			newTaskScheduleRequest[utils.DELETE.String()] = &idl.TasksNameList{TaskList: listDelete}
+			newTaskScheduleRequest[task_utils.DELETE.String()] = &idl.TasksNameList{TaskList: listDelete}
 		}
 	}
 
@@ -454,7 +476,7 @@ func DoCallScheduleRPCHandler(arg map[string][]string, scheduleTaskList []string
 	}
 
 	// Now Schedule all the task except task that are not listed in pause task flags
-	err := DoCallScheduleRPC(newTaskScheduleRequest)
+	err = DoCallScheduleRPC(newTaskScheduleRequest)
 	if err != nil {
 		return err
 	}
@@ -475,7 +497,7 @@ func GetScheduleRequestMaxTaskNameLength(request map[string]*idl.TasksNameList) 
 	maxTaskNameLength := 0
 	currentMaxLength := 0
 	for _, list := range request {
-		currentMaxLength = utils.GetMaxStringLengthOfSlice(list.TaskList)
+		currentMaxLength = task_utils.GetMaxStringLengthOfSlice(list.TaskList)
 		if maxTaskNameLength < currentMaxLength {
 			maxTaskNameLength = currentMaxLength
 		}
@@ -491,13 +513,13 @@ func processScheduleResponse(request map[string]*idl.TasksNameList, response map
 
 	// Check the returned response
 	for action, retStatus := range response {
-		if retStatus.Status == utils.FAILURE {
+		if retStatus.Status == task_utils.FAILURE {
 			isTaskActionFailed = true
 			outputBuf.WriteString(fmt.Sprintf("Task %s failed with error:%s\n", action, retStatus.ErrorMsg))
 			taskList := request[action]
 			// print each task status if available
 			for index, status := range retStatus.TaskReturnStatus {
-				if status.Status == utils.FAILURE {
+				if status.Status == task_utils.FAILURE {
 					outputBuf.WriteString(fmt.Sprintf("%-*s : %s - %s\n", maxTaskNameLength, taskList.TaskList[index], status.Status, status.ErrorMsg))
 				} else {
 					outputBuf.WriteString(fmt.Sprintf("%-*s : %s\n", maxTaskNameLength, taskList.TaskList[index], status.Status))
@@ -539,7 +561,7 @@ func DoCallScheduleRPC(req map[string]*idl.TasksNameList) error {
 				"gpservice must be running to schedule the configured task. If it is not, start the services using the 'gpservice start' command. "+
 					"Then Please use 'gpservice task resume' to schedule the task")
 		}
-		return fmt.Errorf("failed to call schedule task rpc: %w", err)
+		return fmt.Errorf("failed to call schedule task rpc:%w", err)
 	}
 
 	err = processScheduleResponse(req, result.ReturnStatus)
@@ -589,8 +611,13 @@ func DeleteTasks() error {
 		return fmt.Errorf("cannot delete scheduled tasks %s because they are not paused. Please run the pause command and then re-run this command", "\""+strings.Join(scheduledTaskList, "\", \"")+"\"")
 	}
 
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return err
+	}
+
 	// Load the old configuration file
-	oldTaskConfigOptionList, err := utils.LoadTaskConfigurationFile(utils.GetServiceTaskConfigPath())
+	oldTaskConfigOptionList, err := task_utils.LoadTaskConfigurationFile(taskConfigFile)
 	if err != nil {
 		return err
 	}
@@ -608,7 +635,7 @@ func DeleteTasks() error {
 	// Remove the paused task entry from the gpservice task manager
 	if len(pausedTaskList) > 0 {
 		deletePausedTaskRequest := map[string]*idl.TasksNameList{
-			utils.DELETE.String(): {TaskList: pausedTaskList},
+			task_utils.DELETE.String(): {TaskList: pausedTaskList},
 		}
 
 		err = DoCallScheduleRPC(deletePausedTaskRequest)
@@ -619,9 +646,9 @@ func DeleteTasks() error {
 
 	// If there is zero task in new task configuration then delete the old configuration,
 	// since no point in having empty task configuration file.
-	err = utils.System.Remove(utils.GetServiceTaskConfigPath())
+	err = utils.System.Remove(taskConfigFile)
 	if err != nil {
-		return fmt.Errorf("failed to delete old task configuration file %s : %s", utils.GetServiceTaskConfigPath(), err.Error())
+		return fmt.Errorf("failed to delete old task configuration file %s : %s", taskConfigFile, err.Error())
 	}
 
 	gplog.Info("Successfully cleaned up the task configuration")
@@ -664,8 +691,13 @@ func UpdateTasks(userTaskConfigurationPath string, pauseTaskList []string, pause
 		}
 	}
 
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return err
+	}
+
 	// copy new config
-	err = utils.CopyToReadOnlyFile(utils.GetServiceTaskConfigPath(), userTaskConfigurationPath)
+	err = utils.CopyToReadOnlyFile(taskConfigFile, userTaskConfigurationPath)
 	if err != nil {
 		return err
 	}
@@ -693,7 +725,7 @@ func ValidateTasksToDeleteScheduledTask(scheduledTaskList []string, userTaskConf
 	}
 
 	// Read the new task configuration
-	newTaskConfigMap, err := utils.GetTaskConfigurationMapList(userTaskConfigurationPath)
+	newTaskConfigMap, err := task_utils.GetTaskConfigurationMapList(userTaskConfigurationPath)
 	if err != nil {
 		return err
 	}
@@ -714,10 +746,10 @@ func ValidateTasksToDeleteScheduledTask(scheduledTaskList []string, userTaskConf
 	return nil
 }
 
-func GetTaskWithActionMappingList(oldTaskConfig []utils.Task, newTaskConfig []utils.Task) ([]TaskAction, error) {
+func GetTaskWithActionMappingList(oldTaskConfig []task_utils.Task, newTaskConfig []task_utils.Task) ([]TaskAction, error) {
 	var taskActions []TaskAction
 
-	newTaskConfigList := make(map[string]utils.Task)
+	newTaskConfigList := make(map[string]task_utils.Task)
 	for _, task := range newTaskConfig {
 		newTaskConfigList[task.Name] = task
 	}
@@ -729,33 +761,33 @@ func GetTaskWithActionMappingList(oldTaskConfig []utils.Task, newTaskConfig []ut
 		if isTaskFound {
 			// If change in oldTask parameters then add to the appropriate list
 			if newTask.Equals(oldTask) { //NA
-				taskActions = append(taskActions, TaskAction{name: oldTask.Name, action: utils.NONE})
+				taskActions = append(taskActions, TaskAction{name: oldTask.Name, action: task_utils.NONE})
 			} else { // UPDATE
-				taskActions = append(taskActions, TaskAction{name: oldTask.Name, action: utils.UPDATE})
+				taskActions = append(taskActions, TaskAction{name: oldTask.Name, action: task_utils.UPDATE})
 			}
 
 			// delete the oldTask from new oldTask config list, so that at the end we are left with new tasks only
 			delete(newTaskConfigList, oldTask.Name)
 		} else { // DELETE
-			taskActions = append(taskActions, TaskAction{name: oldTask.Name, action: utils.DELETE})
+			taskActions = append(taskActions, TaskAction{name: oldTask.Name, action: task_utils.DELETE})
 		}
 	}
 
 	// Any left-over oldTask in new oldTask configuration list are new tasks addition
 	for _, task := range newTaskConfigList { //ADD
-		taskActions = append(taskActions, TaskAction{name: task.Name, action: utils.ADD})
+		taskActions = append(taskActions, TaskAction{name: task.Name, action: task_utils.ADD})
 	}
 
 	return taskActions, nil
 }
 
-func DisplayTaskDiffToConsole(taskToActionList []TaskAction, oldTaskConfig []utils.Task, newTaskConfig []utils.Task) error {
-	newTaskConfigListMap := make(map[string]utils.Task)
+func DisplayTaskDiffToConsole(taskToActionList []TaskAction, oldTaskConfig []task_utils.Task, newTaskConfig []task_utils.Task) error {
+	newTaskConfigListMap := make(map[string]task_utils.Task)
 	for _, task := range newTaskConfig {
 		newTaskConfigListMap[task.Name] = task
 	}
 
-	oldTaskConfigListMap := make(map[string]utils.Task)
+	oldTaskConfigListMap := make(map[string]task_utils.Task)
 	for _, task := range oldTaskConfig {
 		oldTaskConfigListMap[task.Name] = task
 	}
@@ -776,16 +808,16 @@ func DisplayTaskDiffToConsole(taskToActionList []TaskAction, oldTaskConfig []uti
 		}
 
 		switch list.action {
-		case utils.NONE:
+		case task_utils.NONE:
 			fmt.Println(yellow(fmt.Sprintf("\nNo Change for Task \"%s\":", name)))
 			printDiff(string(oldTaskYamlData), string(newTaskYamlData))
-		case utils.ADD:
+		case task_utils.ADD:
 			fmt.Println(yellow(fmt.Sprintf("\nNew Task \"%s\" added:", name)))
 			printDiff("", string(newTaskYamlData))
-		case utils.DELETE:
+		case task_utils.DELETE:
 			fmt.Println(yellow(fmt.Sprintf("\nTask \"%s\" is deleted:", name)))
 			printDiff(string(oldTaskYamlData), "")
-		case utils.UPDATE:
+		case task_utils.UPDATE:
 			fmt.Println(yellow(fmt.Sprintf("\nTask \"%s\" has changed:", name)))
 			printDiff(string(oldTaskYamlData), string(newTaskYamlData))
 		}
@@ -846,24 +878,21 @@ func displayAndUpdateTaskEnvDiff() error {
 	osEnv := os.Environ()
 	sort.Strings(osEnv)
 	// skip the items from the os env and update the list
-	filteredEnv := utils.FilterEnv(osEnv)
-	// Create directory if it does not exist
-	err := os.MkdirAll(utils.GetServiceTasksEnvironmentConfigPath(), os.ModePerm)
-	if err != nil {
-		gplog.Error("failed to create config directory: %v", err)
-	}
+	filteredEnv := task_utils.FilterEnv(osEnv)
 
-	// TODO to take this filepath from global conf
-	envFilePath := filepath.Join(utils.GetServiceTasksEnvironmentConfigPath(), constants.TaskEnvironmentConfigFileName)
+	envFilePath, err := task_utils.GetServiceTaskEnvFile()
+	if err != nil {
+		return err
+	}
 	// Try reading environment variables from the file
-	fileEnv, err := utils.ReadFileToArray(envFilePath)
+	fileEnv, err := task_utils.ReadFileToArray(envFilePath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			// File does not exist, create it with current environment variables
 			gplog.Debug("Service task scheduler environment file is newly created at %s", envFilePath)
 			gplog.Debug("Following changes are added to task environment:%s", filteredEnv)
 
-			err = utils.WriteArrayToFile(envFilePath, filteredEnv)
+			err = task_utils.WriteArrayToFile(envFilePath, filteredEnv)
 			if err != nil {
 				utils.LogErrorAndExit(err, 1)
 			}
@@ -874,7 +903,7 @@ func displayAndUpdateTaskEnvDiff() error {
 	}
 
 	// For Update, Generate the diff by comparing two environments
-	listDiff := utils.CompareTwoLists(fileEnv, filteredEnv)
+	listDiff := task_utils.CompareTwoLists(fileEnv, filteredEnv)
 
 	// Print the diff text with original text
 
@@ -894,7 +923,7 @@ func displayAndUpdateTaskEnvDiff() error {
 		}
 	}
 
-	err = utils.WriteArrayToFile(envFilePath, filteredEnv)
+	err = task_utils.WriteArrayToFile(envFilePath, filteredEnv)
 	if err != nil {
 		utils.LogErrorAndExit(err, 1)
 	}
@@ -904,15 +933,19 @@ func displayAndUpdateTaskEnvDiff() error {
 func displayAndGetTaskConfigDiffWithAck(userTaskConfigurationPath string) (map[string][]string, error) {
 	gplog.Info("Identified below task configuration changes with the new configuration")
 	configActionToTaskListMap := make(map[string][]string)
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return nil, err
+	}
 
 	// Read the old task configuration file
-	oldTaskConfig, err := utils.LoadTaskConfigurationFile(utils.GetServiceTaskConfigPath())
+	oldTaskConfig, err := task_utils.LoadTaskConfigurationFile(taskConfigFile)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read old task configuration: %w", err)
 	}
 
 	// Read new task configuration file
-	newTaskConfig, err := utils.LoadTaskConfigurationFile(userTaskConfigurationPath)
+	newTaskConfig, err := task_utils.LoadTaskConfigurationFile(userTaskConfigurationPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read new task configuration: %w", err)
 	}

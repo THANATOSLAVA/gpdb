@@ -3,16 +3,13 @@ package utils
 import (
 	"fmt"
 	"io"
-	"path/filepath"
 
-	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 	"gopkg.in/yaml.v3"
 )
 
 var (
-	CopyToReadOnlyFile                   = CopyToReadOnlyFileFn
-	GetServiceTasksEnvironmentConfigPath = GetServiceTasksEnvironmentConfigPathFn
+	CopyToReadOnlyFile = CopyToReadOnlyFileFn
 )
 
 // Reads yaml file and unmarshal contents
@@ -37,17 +34,6 @@ func ReadYamlFile[T any](contents *T, filePath string) error {
 	}
 
 	return nil
-}
-
-// TODO rename as GetConfDir and move to greenpum packages, return error and handle
-func GetServiceTasksEnvironmentConfigPathFn() string {
-
-	baseDir, err := GetBaseDir()
-	if err != nil {
-		gplog.Error("error getting user home directory")
-		return "/nonexistent-path"
-	}
-	return filepath.Join(baseDir, constants.GPDBConfigDirName)
 }
 
 // copies the content of the source file to the destination file

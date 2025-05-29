@@ -6,6 +6,8 @@ import (
 	"os"
 	"text/tabwriter"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 
 	"github.com/greenplum-db/gpdb/gpservice/idl"
@@ -169,8 +171,13 @@ func GetMapForTaskList(taskList []string) map[string]bool {
 }
 
 func GetScheduledAndPausedStatusList(serviceStatus string, result *idl.GetTaskStatusReply, namesFlag []string) (map[string][]*TaskOutputStatus, map[string][]*TaskOutputStatus, []string, error) {
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return nil, nil, nil, err
+	}
+
 	// Load the service configuration file for Validation purpose
-	configTaskOptions, err := utils.LoadTaskConfigurationFile(utils.GetServiceTaskConfigPath())
+	configTaskOptions, err := task_utils.LoadTaskConfigurationFile(taskConfigFile)
 	if err != nil {
 		return nil, nil, nil, err
 	}

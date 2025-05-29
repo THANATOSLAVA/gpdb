@@ -5,6 +5,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
@@ -31,7 +33,7 @@ func TestReadYamlFile(t *testing.T) {
 		}
 		defer os.Remove(fd.Name())
 
-		err = utils.ReadYamlFile(&[]utils.Task{}, fd.Name())
+		err = utils.ReadYamlFile(&[]task_utils.Task{}, fd.Name())
 		if err != nil {
 			t.Fatalf("Expected no error got error %s", err)
 		}
@@ -44,7 +46,7 @@ func TestReadYamlFile(t *testing.T) {
 		}
 		defer utils.ResetSystemFunctions()
 
-		err := utils.ReadYamlFile(&utils.Task{}, "/some/invalid/path")
+		err := utils.ReadYamlFile(&task_utils.Task{}, "/some/invalid/path")
 		if !errors.Is(err, expectedErr) {
 			t.Fatalf("got %#v, want %#v", err, expectedErr)
 		}
@@ -66,7 +68,7 @@ extrNewParameter : "bad paramter"
 		}
 		defer os.Remove(fd.Name())
 
-		err = utils.ReadYamlFile(&utils.Task{}, fd.Name())
+		err = utils.ReadYamlFile(&task_utils.Task{}, fd.Name())
 		if err == nil {
 			t.Fatalf("Expected error but no error")
 		}

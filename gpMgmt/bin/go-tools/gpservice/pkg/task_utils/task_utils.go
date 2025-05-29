@@ -1,4 +1,4 @@
-package utils
+package task_utils
 
 import (
 	"bufio"
@@ -12,15 +12,18 @@ import (
 	"github.com/robfig/cron/v3"
 
 	"github.com/greenplum-db/gpdb/gpservice/constants"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/greenplum"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
+	"github.com/spf13/viper"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 )
 
 var (
-	LoadTaskConfigurationFile = LoadTaskConfigurationFileFn
-	FilterTasksForAddition    = FilterTasksForAdditionFn
-	FilterTasksForUpdate      = FilterTasksForUpdateFn
-	FilterTasksForDelete      = FilterTasksForDeleteFn
-	GetServiceTaskConfigPath  = GetServiceTaskConfigPathFn
+	LoadTaskConfigurationFile      = LoadTaskConfigurationFileFn
+	FilterTasksForAddition         = FilterTasksForAdditionFn
+	FilterTasksForUpdate           = FilterTasksForUpdateFn
+	FilterTasksForDelete           = FilterTasksForDeleteFn
+	GetServiceLegacyTaskConfigPath = GetServiceLegacyTaskConfigPathFn
 )
 
 type TaskScheduleAction int
@@ -49,7 +52,7 @@ const (
 )
 
 func (ts TaskExecutionState) String() string {
-	return [...]string{"NA", "Not Started", "Running", "Failed", "Succeeded"}[ts]
+	return [...]string{"NA", "Not Started", "Running", "Failed", "Succeeded", "Stopped"}[ts]
 }
 
 type TaskScheduleState int
@@ -161,7 +164,11 @@ func (c *Task) ValidateTaskOptions() error {
 // file is treated as a invalid.
 func LoadTaskConfigurationFileFn(serviceConfigFilePath string) ([]Task, error) {
 	var fileStatus string
-	if serviceConfigFilePath == GetServiceTaskConfigPath() {
+	defaultTaskConfilgFile, err := GetTaskConfigFilepath()
+	if err != nil {
+		return nil, err
+	}
+	if serviceConfigFilePath == defaultTaskConfilgFile {
 		fileStatus = "existing"
 	} else {
 		fileStatus = "updated"
@@ -169,7 +176,7 @@ func LoadTaskConfigurationFileFn(serviceConfigFilePath string) ([]Task, error) {
 	gplog.Debug("Loading %s service task configuration file from %s ", fileStatus, serviceConfigFilePath)
 
 	var taskList []Task
-	err := ReadYamlFile(&taskList, serviceConfigFilePath)
+	err = utils.ReadYamlFile(&taskList, serviceConfigFilePath)
 	if err != nil {
 		return taskList, fmt.Errorf("error loading task configuration file %s: %w", serviceConfigFilePath, err)
 	}
@@ -383,10 +390,6 @@ func ResetFilterTasksForUpdateFn() {
 	FilterTasksForUpdate = FilterTasksForUpdateFn
 }
 
-func ResetLoadTaskConfigurationFile() {
-	LoadTaskConfigurationFile = LoadTaskConfigurationFileFn
-}
-
 func RemoveDuplicatesAndTrimList(list []string) {
 	listMap := make(map[string]bool)
 	duplicates := []string{}
@@ -486,41 +489,28 @@ func FilterEnv(env []string) []string {
 	return filteredEnv
 }
 
-// GetServiceTaskConfigPathFn returns the path of greenplum config directory
-// TODO to move this function to greenplum library and rename as GetConfigDir
-func GetServiceTaskConfigPathFn() string {
-	baseDir, err := GetBaseDir()
-	if err != nil {
-		//TODO to return proper error and handle error in parent if this fails
-		gplog.Error("while getting greenplum base directory: %s", err.Error())
-		return "/nonexistent-path"
-	}
-
-	return filepath.Join(baseDir, constants.GPDBConfigDirName, constants.TaskConfigFileName)
+func GetServiceLegacyTaskConfigPathFn() string {
+	return filepath.Join(viper.GetString("gphome"), constants.TaskConfigFileName)
 }
 
-/*
-GetBaseDir returns greenplum base directory
-This function is exact copy of GetBaseDir:pkg/greenplum/utils.go
-A copy is made to avoid circular dependency insertion of utils and greenplum packages.
-TODO To remove this function and refactor to resolve circular dependency
-*/
-func GetBaseDir() (string, error) {
-	var baseDir string
-	var err error
+func ResetLoadTaskConfigurationFile() {
+	LoadTaskConfigurationFile = LoadTaskConfigurationFileFn
+}
 
-	value, ok := os.LookupEnv(constants.GPDBBaseHomeEnv)
-	if !ok {
-		baseDir, err = System.UserHomeDir()
-		if err != nil {
-			return "", fmt.Errorf("failed to get GPDB base directory: %w", err)
-		}
-	} else {
-		baseDir = strings.TrimSpace(value)
-		if value == "" {
-			return "", fmt.Errorf("value for GREENPLUM_BASE_HOME environment variable cannot be empty")
-		}
+func GetServiceTaskEnvFile() (string, error) {
+	confDir, err := greenplum.GetConfigDir()
+	if err != nil {
+		return "", err
 	}
+	envConfigFile := filepath.Join(confDir, constants.TaskEnvironmentConfigFileName)
+	return envConfigFile, nil
+}
 
-	return filepath.Join(baseDir, fmt.Sprintf("greenplum-%d", constants.GPDBMajorVersion)), nil
+func GetTaskConfigFilepath() (string, error) {
+	confDir, err := greenplum.GetConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(confDir, constants.TaskConfigFileName), nil
+
 }

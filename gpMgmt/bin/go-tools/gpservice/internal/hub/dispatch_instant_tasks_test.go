@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/greenplum-db/gpdb/gpservice/constants"
 
 	"github.com/greenplum-db/gpdb/gpservice/testutils/exectest"
@@ -26,7 +28,7 @@ func TestDispatchInstantTasks(t *testing.T) {
 		utils.System.ExecCommand = exectest.NewCommand(DummyStreamWaitCommand)
 		defer utils.ResetSystemFunctions()
 
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  `echo "Running Prehook"`,
@@ -35,19 +37,20 @@ func TestDispatchInstantTasks(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
-		//Create temp task environment config
-		tmpDir := t.TempDir()
-		utils.GetServiceTasksEnvironmentConfigPath = func() string {
-			return tmpDir
+		defer task_utils.ResetLoadTaskConfigurationFile()
+
+		_, cleanup := testutils.SetupMockGPDBBaseDir(t)
+		defer cleanup()
+
+		envConfigFile, err := task_utils.GetServiceTaskEnvFile()
+		if err != nil {
+			t.Fatal(err)
 		}
-		defer func() {
-			utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
-		}()
-		err := os.WriteFile(filepath.Join(tmpDir, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
+
+		err = os.WriteFile(envConfigFile, []byte(""), 0777)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -57,7 +60,11 @@ func TestDispatchInstantTasks(t *testing.T) {
 		}
 
 		_, stream := testutils.NewMockStream()
-		envFile := filepath.Join(utils.GetServiceTasksEnvironmentConfigPath(), constants.TaskEnvironmentConfigFileName)
+
+		envFile, err := task_utils.GetServiceTaskEnvFile()
+		if err != nil {
+			t.Fatal(err)
+		}
 		err = os.WriteFile(envFile, []byte(""), 0777)
 		if err != nil {
 			t.Fatal(err)
@@ -87,7 +94,7 @@ func TestDispatchInstantTasks(t *testing.T) {
 		}
 
 		expectedTaskStatusResult := &idl.TaskStatusResult{
-			Status: utils.SUCCEEDED.String(),
+			Status: task_utils.SUCCEEDED.String(),
 		}
 
 		for _, streamData := range stream.GetBuffer() {
@@ -105,7 +112,7 @@ func TestDispatchInstantTasks(t *testing.T) {
 	})
 
 	t.Run("Errors out if provided an invalid task name", func(t *testing.T) {
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -121,22 +128,16 @@ func TestDispatchInstantTasks(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		req := &idl.DispatchInstantTasksRequest{
 			Task: "invalid_task_name",
 		}
 		//Create temp task environment config
 		tmpDir := t.TempDir()
-		utils.GetServiceTasksEnvironmentConfigPath = func() string {
-			return tmpDir
-		}
-		defer func() {
-			utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
-		}()
 		err := os.WriteFile(filepath.Join(tmpDir, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
 		if err != nil {
 			t.Fatal(err)
@@ -159,10 +160,10 @@ func TestRunTasks(t *testing.T) {
 
 	t.Run("Should error out if task configuration fetching fails ", func(t *testing.T) {
 		expectedErr := errors.New("some read error")
-		utils.LoadTaskConfigurationFile = func(serviceConfigFilePath string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFilePath string) ([]task_utils.Task, error) {
 			return nil, expectedErr
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		err := hubServer.RunTasks(&idl.DispatchInstantTasksRequest{Task: "sample_task1"}, nil)
 		if err == nil {

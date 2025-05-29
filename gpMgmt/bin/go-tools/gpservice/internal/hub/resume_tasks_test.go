@@ -5,9 +5,10 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/internal/hub"
-	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
@@ -26,10 +27,10 @@ func TestResumeTasks(t *testing.T) {
 
 	t.Run("Resume should fail if any initial setup fails", func(t *testing.T) {
 
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return nil, fmt.Errorf("mock error out for validation failure")
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		_, err := hubServer.ResumeTasks(context.Background(), &idl.ResumeTasksRequest{TaskList: []string{"sample_task1"}})
 		if err == nil {

@@ -3,17 +3,15 @@ package cli_test
 import (
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/greenplum-db/gpdb/gpservice/constants"
 
 	"github.com/golang/mock/gomock"
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/idl/mock_idl"
 	"github.com/greenplum-db/gpdb/gpservice/internal/cli"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	integrationTestUtils "github.com/greenplum-db/gpdb/gpservice/test/integration/testutils"
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
@@ -36,36 +34,36 @@ func TestDoCallScheduleRPC(t *testing.T) {
 			gomock.Any(),
 		).Return(&idl.ScheduleTasksReply{
 			ReturnStatus: map[string]*idl.ScheduleReturnStatus{
-				utils.ADD.String(): {
-					Status:   utils.SUCCESS,
+				task_utils.ADD.String(): {
+					Status:   task_utils.SUCCESS,
 					ErrorMsg: "",
 					TaskReturnStatus: []*idl.TaskStatusResult{
 						{
-							Status:   utils.SUCCESS,
+							Status:   task_utils.SUCCESS,
 							ErrorMsg: "",
 						},
 						{
-							Status:   utils.SUCCESS,
+							Status:   task_utils.SUCCESS,
 							ErrorMsg: "",
 						},
 						{
-							Status:   utils.SUCCESS,
+							Status:   task_utils.SUCCESS,
 							ErrorMsg: "",
 						},
 					},
 				},
-				utils.UPDATE.String(): {
+				task_utils.UPDATE.String(): {
 					Status:   "Success",
 					ErrorMsg: "",
 					TaskReturnStatus: []*idl.TaskStatusResult{
 						{
-							Status: utils.SUCCESS,
+							Status: task_utils.SUCCESS,
 						},
 						{
-							Status: utils.SUCCESS,
+							Status: task_utils.SUCCESS,
 						},
 						{
-							Status: utils.SUCCESS,
+							Status: task_utils.SUCCESS,
 						},
 					},
 				},
@@ -75,10 +73,10 @@ func TestDoCallScheduleRPC(t *testing.T) {
 		defer gpservice_config.ResetConnectToHub()
 
 		req := make(map[string]*idl.TasksNameList)
-		req[utils.ADD.String()] = &idl.TasksNameList{
+		req[task_utils.ADD.String()] = &idl.TasksNameList{
 			TaskList: []string{"task1", "task2", "task3"},
 		}
-		req[utils.UPDATE.String()] = &idl.TasksNameList{
+		req[task_utils.UPDATE.String()] = &idl.TasksNameList{
 			TaskList: []string{"task1", "task2", "task3"},
 		}
 		err := cli.DoCallScheduleRPC(req)
@@ -115,38 +113,38 @@ task3 : SUCCESS
 			gomock.Any(),
 		).Return(&idl.ScheduleTasksReply{
 			ReturnStatus: map[string]*idl.ScheduleReturnStatus{
-				utils.ADD.String(): {
-					Status:   utils.FAILURE,
+				task_utils.ADD.String(): {
+					Status:   task_utils.FAILURE,
 					ErrorMsg: "mock error for schedule add failure",
 					TaskReturnStatus: []*idl.TaskStatusResult{
 						{
-							Status:   utils.FAILURE,
+							Status:   task_utils.FAILURE,
 							ErrorMsg: "mock",
 						},
 						{
-							Status:   utils.SUCCESS,
+							Status:   task_utils.SUCCESS,
 							ErrorMsg: "",
 						},
 						{
-							Status:   utils.FAILURE,
+							Status:   task_utils.FAILURE,
 							ErrorMsg: "mock",
 						},
 					},
 				},
-				utils.UPDATE.String(): {
+				task_utils.UPDATE.String(): {
 					Status:   "Success",
 					ErrorMsg: "",
 					TaskReturnStatus: []*idl.TaskStatusResult{
 						{
-							Status:   utils.SUCCESS,
+							Status:   task_utils.SUCCESS,
 							ErrorMsg: "",
 						},
 						{
-							Status:   utils.SUCCESS,
+							Status:   task_utils.SUCCESS,
 							ErrorMsg: "",
 						},
 						{
-							Status:   utils.SUCCESS,
+							Status:   task_utils.SUCCESS,
 							ErrorMsg: "",
 						},
 					},
@@ -157,10 +155,10 @@ task3 : SUCCESS
 		defer gpservice_config.ResetConnectToHub()
 
 		req := make(map[string]*idl.TasksNameList)
-		req[utils.ADD.String()] = &idl.TasksNameList{
+		req[task_utils.ADD.String()] = &idl.TasksNameList{
 			TaskList: []string{"task1", "task2", "task3"},
 		}
-		req[utils.UPDATE.String()] = &idl.TasksNameList{
+		req[task_utils.UPDATE.String()] = &idl.TasksNameList{
 			TaskList: []string{"task1", "task2", "task3"},
 		}
 		err := cli.DoCallScheduleRPC(req)
@@ -195,23 +193,15 @@ func TestScheduleCommand(t *testing.T) {
 
 		config := testutils.CreateDummyServiceConfig(t)
 
-		//Create temp task environment config
-		tmpDir := t.TempDir()
-		utils.GetServiceTasksEnvironmentConfigPath = func() string {
-			return tmpDir
-		}
-		defer func() {
-			utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
-		}()
+		_, cleanup := testutils.SetupMockGPDBBaseDir(t)
+		defer cleanup()
 
-		utils.GetServiceTaskConfigPath = func() string {
-			return filepath.Join(tmpDir, constants.TaskConfigFileName)
+		envConfigFile, err := task_utils.GetServiceTaskEnvFile()
+		if err != nil {
+			t.Fatalf("Failed to get env config file: %v", err)
 		}
-		defer func() {
-			utils.GetServiceTaskConfigPath = utils.GetServiceTaskConfigPathFn
-		}()
 
-		err := os.WriteFile(filepath.Join(tmpDir, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
+		err = os.WriteFile(envConfigFile, []byte(""), 0777)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -291,7 +281,7 @@ func TestScheduleTasksCmd(t *testing.T) {
 
 		utils.System.OSExit = func(code int) {}
 		defer utils.ResetSystemFunctions()
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -307,10 +297,10 @@ func TestScheduleTasksCmd(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		tmpFile, err := os.CreateTemp("", "task.yaml")
 		if err != nil {
@@ -341,7 +331,7 @@ func TestScheduleTasksCmd(t *testing.T) {
 		defer utils.ResetSystemFunctions()
 
 		flag := true
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:             "sample_task1",
 				PreHook:          "task1 Configuration",
@@ -361,10 +351,10 @@ func TestScheduleTasksCmd(t *testing.T) {
 				LogCommandError:  &flag,
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		utils.System.FileExistsAndIsReadable = func(path string) bool {
 			return true
@@ -458,7 +448,7 @@ func TestScheduleTasksCmd(t *testing.T) {
 		gpservice_config.SetConnectToHub(client)
 		defer gpservice_config.ResetConnectToHub()
 
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -474,10 +464,10 @@ func TestScheduleTasksCmd(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		utils.System.OSExit = func(code int) {}
 		defer utils.ResetSystemFunctions()
@@ -517,11 +507,11 @@ func TestScheduleTasksCmd(t *testing.T) {
 		gpservice_config.SetConnectToHub(client)
 		defer gpservice_config.ResetConnectToHub()
 
-		configTaskOptions := []utils.Task{}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		configTaskOptions := []task_utils.Task{}
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		tmpFile, err := os.CreateTemp("", "task.yaml")
 		if err != nil {
@@ -567,11 +557,11 @@ func TestScheduleTasksCmd(t *testing.T) {
 		gpservice_config.SetConnectToHub(client)
 		defer gpservice_config.ResetConnectToHub()
 
-		configTaskOptions := []utils.Task{}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		configTaskOptions := []task_utils.Task{}
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		tmpFile, err := os.CreateTemp("", "task.yaml")
 		if err != nil {
@@ -605,26 +595,26 @@ func TestDoCallScheduleRPCHandler(t *testing.T) {
 			gomock.Any(),
 		).Return(&idl.ScheduleTasksReply{
 			ReturnStatus: map[string]*idl.ScheduleReturnStatus{
-				utils.ADD.String(): {
-					Status:   utils.SUCCESS,
+				task_utils.ADD.String(): {
+					Status:   task_utils.SUCCESS,
 					ErrorMsg: "",
 					TaskReturnStatus: []*idl.TaskStatusResult{
 						{
-							Status:   utils.SUCCESS,
+							Status:   task_utils.SUCCESS,
 							ErrorMsg: "",
 						},
 						{
-							Status:   utils.SUCCESS,
+							Status:   task_utils.SUCCESS,
 							ErrorMsg: "",
 						},
 					},
 				},
-				utils.UPDATE.String(): {
+				task_utils.UPDATE.String(): {
 					Status:   "Success",
 					ErrorMsg: "",
 					TaskReturnStatus: []*idl.TaskStatusResult{
 						{
-							Status: utils.SUCCESS,
+							Status: task_utils.SUCCESS,
 						},
 					},
 				},
@@ -638,15 +628,15 @@ func TestDoCallScheduleRPCHandler(t *testing.T) {
 			"UPDATE": {"sample_task3"},
 		}
 
-		utils.FilterTasksForAddition = func(filter []string, list1 []string) []string {
+		task_utils.FilterTasksForAddition = func(filter []string, list1 []string) []string {
 			return []string{"sample_task1", "sample_task2"}
 		}
-		defer utils.ResetFilterTasksForAddition()
+		defer task_utils.ResetFilterTasksForAddition()
 
-		utils.FilterTasksForUpdate = func(filter []string, list1 []string) []string {
+		task_utils.FilterTasksForUpdate = func(filter []string, list1 []string) []string {
 			return []string{"sample_task3"}
 		}
-		defer utils.ResetFilterTasksForUpdateFn()
+		defer task_utils.ResetFilterTasksForUpdateFn()
 
 		err := cli.DoCallScheduleRPCHandler(newTaskReq, nil, nil, nil, false)
 		if err != nil {
@@ -731,7 +721,7 @@ func TestUpdateTasks(t *testing.T) {
 		gpservice_config.SetConnectToHub(client)
 		defer gpservice_config.ResetConnectToHub()
 
-		configTaskOptions := []utils.Task{
+		configTaskOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -747,10 +737,10 @@ func TestUpdateTasks(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return configTaskOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		resetStdin := testutils.MockStdin(t, "y\n")
 		defer resetStdin()
@@ -915,13 +905,13 @@ func TestValidateCommandArg(t *testing.T) {
 func TestGetTaskWithActionMappingList(t *testing.T) {
 	TestCase := []struct {
 		name           string
-		oldConfig      []utils.Task
-		newConfig      []utils.Task
+		oldConfig      []task_utils.Task
+		newConfig      []task_utils.Task
 		expectedResult map[string]string
 	}{
 		{
 			name: "Successfully returns the correct task action for all the types",
-			oldConfig: []utils.Task{
+			oldConfig: []task_utils.Task{
 				{
 					Name: "sample_task1",
 				},
@@ -932,7 +922,7 @@ func TestGetTaskWithActionMappingList(t *testing.T) {
 					Name: "sample_task3",
 				},
 			},
-			newConfig: []utils.Task{
+			newConfig: []task_utils.Task{
 				{
 					Name: "sample_task1",
 				},
@@ -953,7 +943,7 @@ func TestGetTaskWithActionMappingList(t *testing.T) {
 		},
 		{
 			name: "Successfully returns that nothing has changed",
-			oldConfig: []utils.Task{
+			oldConfig: []task_utils.Task{
 				{
 					Name: "sample_task1",
 				},
@@ -964,7 +954,7 @@ func TestGetTaskWithActionMappingList(t *testing.T) {
 					Name: "sample_task3",
 				},
 			},
-			newConfig: []utils.Task{
+			newConfig: []task_utils.Task{
 				{
 					Name: "sample_task1",
 				},
@@ -983,7 +973,7 @@ func TestGetTaskWithActionMappingList(t *testing.T) {
 		},
 		{
 			name: "Successfully returns all are deleted",
-			oldConfig: []utils.Task{
+			oldConfig: []task_utils.Task{
 				{
 					Name: "sample_task1",
 				},
@@ -994,7 +984,7 @@ func TestGetTaskWithActionMappingList(t *testing.T) {
 					Name: "sample_task3",
 				},
 			},
-			newConfig: []utils.Task{},
+			newConfig: []task_utils.Task{},
 			expectedResult: map[string]string{
 				"sample_task1": "DELETE",
 				"sample_task2": "DELETE",

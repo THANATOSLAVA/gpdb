@@ -7,13 +7,19 @@ import (
 	"testing"
 	"time"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 
 	"github.com/greenplum-db/gpdb/gpservice/test/integration/testutils"
 )
 
 func TestScheduleSuccess(t *testing.T) {
-	defaultTaskConfigFilePath := utils.GetServiceTaskConfigPath()
+	defaultTaskConfigFilePath, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	fd, _ := testutils.CreateTmpTaskFile("user-task-configuration-*.yaml")
 	defer func() {
 		err := testutils.DeleteTmpTaskFile(fd)

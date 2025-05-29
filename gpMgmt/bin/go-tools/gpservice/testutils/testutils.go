@@ -486,7 +486,14 @@ func SetupMockGPDBBaseDir(t *testing.T) (string, func()) {
 		t.Fatalf("unexepected error: %v", err)
 	}
 
+	// Create utils directory
 	err = os.MkdirAll(filepath.Join(tempDir, fmt.Sprintf("greenplum-%d", constants.GPDBMajorVersion), constants.GPDBUtilsDirName), 0755)
+	if err != nil {
+		t.Fatalf("unexepected error: %v", err)
+	}
+
+	// Create config directory
+	err = os.MkdirAll(filepath.Join(tempDir, fmt.Sprintf("greenplum-%d", constants.GPDBMajorVersion), constants.GPDBConfigDirName), 0755)
 	if err != nil {
 		t.Fatalf("unexepected error: %v", err)
 	}

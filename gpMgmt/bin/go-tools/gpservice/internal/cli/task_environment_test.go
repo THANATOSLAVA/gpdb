@@ -2,24 +2,23 @@ package cli_test
 
 import (
 	"os"
-	"path/filepath"
 	"testing"
 
-	"github.com/greenplum-db/gpdb/gpservice/constants"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+	"github.com/greenplum-db/gpdb/gpservice/testutils"
+
 	"github.com/greenplum-db/gpdb/gpservice/internal/cli"
-	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
 
 func TestPrintCurrentTaskEnv(t *testing.T) {
-	tempDirPath := "/tmp/"
-	envFile := filepath.Join(tempDirPath, constants.TaskEnvironmentConfigFileName)
-	utils.GetServiceTasksEnvironmentConfigPath = func() string {
-		return tempDirPath
+	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	defer cleanup()
+
+	envFile, err := task_utils.GetServiceTaskEnvFile()
+	if err != nil {
+		t.Fatalf("could not get service task env file: %s", err.Error())
 	}
-	defer func() {
-		utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
-	}()
 
 	testhelper.SetupTestLogger()
 

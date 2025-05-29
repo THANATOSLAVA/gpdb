@@ -79,6 +79,15 @@ func TriggerFtsProbe(coordinatorDataDir string) error {
 	return nil
 }
 
+func GetConfigDir() (string, error) {
+	baseDir, err := GetBaseDir()
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(baseDir, constants.GPDBConfigDirName), nil
+}
+
 func GetBaseDir() (string, error) {
 	var baseDir string
 	var err error
@@ -116,13 +125,17 @@ func SetupBaseDir() error {
 		return fmt.Errorf("%s: %w", errPrefix, err)
 	}
 
-	gpConfigDir := filepath.Dir(utils.GetServiceTaskConfigPath())
-	err = os.MkdirAll(gpConfigDir, 0755)
+	err = os.MkdirAll(gpUtilsDir, 0755)
 	if err != nil {
 		return fmt.Errorf("%s: %w", errPrefix, err)
 	}
 
-	err = os.MkdirAll(gpUtilsDir, 0755)
+	gpConfigDir, err := GetConfigDir()
+	if err != nil {
+		return fmt.Errorf("%s: %w", errPrefix, err)
+	}
+
+	err = os.MkdirAll(gpConfigDir, 0755)
 	if err != nil {
 		return fmt.Errorf("%s: %w", errPrefix, err)
 	}

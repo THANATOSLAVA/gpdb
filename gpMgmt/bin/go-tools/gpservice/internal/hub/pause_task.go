@@ -7,6 +7,8 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
@@ -42,8 +44,12 @@ func (s *Server) PauseTasks(rpcCtx context.Context, in *idl.PauseTasksRequest) (
 		}
 	}
 
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return nil, err
+	}
 	// if a task list is empty and contains an invalid task name,then bail out here itself
-	err := utils.ValidateTaskList(in.TaskList, utils.GetServiceTaskConfigPath())
+	err = task_utils.ValidateTaskList(in.TaskList, taskConfigFile)
 	if err != nil {
 		return &idl.PauseTasksReply{}, err
 	}
@@ -93,7 +99,7 @@ func (s *Server) InterruptedScheduledTaskCleanup(rpcCtx context.Context, pauseMo
 
 	// Pause the task.
 	taskData, isTaskFound := s.taskRegistryList[taskData.TaskConfigOptions.Name]
-	if isTaskFound && taskData.ScheduleState == utils.SCHEDULED {
+	if isTaskFound && taskData.ScheduleState == task_utils.SCHEDULED {
 		s.taskMutexRWLock.RUnlock()
 		if !taskData.pauseTaskCmdState.defaultWaitPause.isRunning || taskData.pauseTaskCmdState.defaultWaitPause.runningContext.localCtx.Err() != nil {
 			localCtx := taskData.pauseTaskCmdState.forcePause.runningContext.localCtx
@@ -165,7 +171,7 @@ func (s *Server) InterruptedTaskPause(rpcCtx context.Context, pauseMode idl.Paus
 	}
 
 	// Stop the pre-hook process using the PID
-	if taskStatus.PreHook.Status == utils.RUNNING {
+	if taskStatus.PreHook.Status == task_utils.RUNNING {
 		err := TerminateProcess(taskStatus.PreHook.Pid, signal)
 		if err != nil {
 			return err
@@ -173,7 +179,7 @@ func (s *Server) InterruptedTaskPause(rpcCtx context.Context, pauseMode idl.Paus
 	}
 
 	// Stop the task main command process using the PID
-	if taskStatus.GpCmd.Status == utils.RUNNING {
+	if taskStatus.GpCmd.Status == task_utils.RUNNING {
 		err := TerminateProcess(taskStatus.GpCmd.Pid, signal)
 		if err != nil {
 			return err
@@ -181,7 +187,7 @@ func (s *Server) InterruptedTaskPause(rpcCtx context.Context, pauseMode idl.Paus
 	}
 
 	// Stop the post-hook process using the PID
-	if taskStatus.PostHook.Status == utils.RUNNING {
+	if taskStatus.PostHook.Status == task_utils.RUNNING {
 		err := TerminateProcess(taskStatus.PostHook.Pid, signal)
 		if err != nil {
 			return err
@@ -264,19 +270,19 @@ func CleanupPauseContext(pauseTaskContext *PauseContext) {
 
 func doDefaultModePreValidationCheck(taskData *TaskDescriptor, pauseReturnStatus *idl.TaskStatusResult) bool {
 	if taskData.pauseTaskCmdState.defaultWaitPause.isRunning {
-		pauseReturnStatus.Status = utils.FAILURE
+		pauseReturnStatus.Status = task_utils.FAILURE
 		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot pause gpservice task '%s' in default mode because a pause operation in default mode is already in progress.", taskData.TaskConfigOptions.Name)
 		return false
 	}
 
 	if taskData.pauseTaskCmdState.gracefulPause.isRunning {
-		pauseReturnStatus.Status = utils.FAILURE
+		pauseReturnStatus.Status = task_utils.FAILURE
 		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot pause gpservice task '%s' in default mode because a graceful pause operation is currently in progress.", taskData.TaskConfigOptions.Name)
 		return false
 	}
 
 	if taskData.pauseTaskCmdState.forcePause.isRunning {
-		pauseReturnStatus.Status = utils.FAILURE
+		pauseReturnStatus.Status = task_utils.FAILURE
 		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot pause gpservice task '%s' in default mode because a force pause operation is currently in progress.", taskData.TaskConfigOptions.Name)
 		return false
 	}
@@ -286,13 +292,13 @@ func doDefaultModePreValidationCheck(taskData *TaskDescriptor, pauseReturnStatus
 
 func doGracefulModePreValidationCheck(taskData *TaskDescriptor, pauseReturnStatus *idl.TaskStatusResult) bool {
 	if taskData.pauseTaskCmdState.gracefulPause.isRunning {
-		pauseReturnStatus.Status = utils.FAILURE
+		pauseReturnStatus.Status = task_utils.FAILURE
 		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot pause gpservice task '%s' in graceful mode because a pause operation in graceful mode is already in progress.", taskData.TaskConfigOptions.Name)
 		return false
 	}
 
 	if taskData.pauseTaskCmdState.forcePause.isRunning {
-		pauseReturnStatus.Status = utils.FAILURE
+		pauseReturnStatus.Status = task_utils.FAILURE
 		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot pause gpservice task '%s' in graceful mode because a force pause operation is currently in progress.", taskData.TaskConfigOptions.Name)
 		return false
 	}
@@ -302,7 +308,7 @@ func doGracefulModePreValidationCheck(taskData *TaskDescriptor, pauseReturnStatu
 
 func doForceModePreValidationCheck(taskData *TaskDescriptor, pauseReturnStatus *idl.TaskStatusResult) bool {
 	if taskData.pauseTaskCmdState.forcePause.isRunning {
-		pauseReturnStatus.Status = utils.FAILURE
+		pauseReturnStatus.Status = task_utils.FAILURE
 		pauseReturnStatus.ErrorMsg = fmt.Sprintf("Cannot forcefully pause gpservice task '%s' because a forceful pause operation is already in progress.", taskData.TaskConfigOptions.Name)
 		return false
 	}
@@ -336,9 +342,9 @@ func (s *Server) PauseTaskHandler(rpcCtx context.Context, taskList []string, pau
 	gplog.Debug("Pause request for task %v in %s", strings.Join(taskList, ","), pauseMode.String())
 
 	// Pause all the task given in the task list
-	pauseReturnStatus := InitializeDefaultPauseRetStatus(taskList, utils.FAILURE)
+	pauseReturnStatus := InitializeDefaultPauseRetStatus(taskList, task_utils.FAILURE)
 	for index, taskName := range taskList {
-		pauseReturnStatus[index].Status = utils.SUCCESS
+		pauseReturnStatus[index].Status = task_utils.SUCCESS
 
 		// Identify the task manager list.Since both Scheduled task and instantly triggered task
 		// consumes this function
@@ -351,13 +357,13 @@ func (s *Server) PauseTaskHandler(rpcCtx context.Context, taskList []string, pau
 		}
 
 		if !isTaskFound {
-			pauseReturnStatus[index].Status = utils.FAILURE
+			pauseReturnStatus[index].Status = task_utils.FAILURE
 			pauseReturnStatus[index].ErrorMsg = fmt.Sprintf("gpservice task '%s' not scheduled", taskName)
 			continue
 		}
 
-		if taskData.ScheduleState == utils.PAUSED {
-			pauseReturnStatus[index].Status = utils.FAILURE
+		if taskData.ScheduleState == task_utils.PAUSED {
+			pauseReturnStatus[index].Status = task_utils.FAILURE
 			pauseReturnStatus[index].ErrorMsg = fmt.Sprintf("gpservice task '%s' is already paused", taskName)
 			continue
 		}
@@ -378,7 +384,7 @@ func (s *Server) PauseTaskHandler(rpcCtx context.Context, taskList []string, pau
 				err := s.DefaultTaskPause(rpcCtx, pauseMode, taskData)
 				if err != nil {
 					CleanupPauseContext(&taskData.pauseTaskCmdState.defaultWaitPause)
-					pauseReturnStatus[index].Status = utils.FAILURE
+					pauseReturnStatus[index].Status = task_utils.FAILURE
 					pauseReturnStatus[index].ErrorMsg = fmt.Sprintf("gpservice task '%s' failed to pause for the default pause mode with error: %s", taskName, err)
 					continue
 				}
@@ -389,7 +395,7 @@ func (s *Server) PauseTaskHandler(rpcCtx context.Context, taskList []string, pau
 			err := s.InterruptedTaskPause(rpcCtx, pauseMode, isScheduleContext, taskData)
 			if err != nil {
 				CleanupPauseContext(&taskData.pauseTaskCmdState.gracefulPause)
-				pauseReturnStatus[index].Status = utils.FAILURE
+				pauseReturnStatus[index].Status = task_utils.FAILURE
 				pauseReturnStatus[index].ErrorMsg = fmt.Sprintf("gpservice task '%s' failed to pause for the graceful pause mode with error: %s", taskName, err)
 				continue
 			}
@@ -399,7 +405,7 @@ func (s *Server) PauseTaskHandler(rpcCtx context.Context, taskList []string, pau
 			err := s.InterruptedTaskPause(rpcCtx, pauseMode, isScheduleContext, taskData)
 			if err != nil {
 				CleanupPauseContext(&taskData.pauseTaskCmdState.forcePause)
-				pauseReturnStatus[index].Status = utils.FAILURE
+				pauseReturnStatus[index].Status = task_utils.FAILURE
 				pauseReturnStatus[index].ErrorMsg = fmt.Sprintf("gpservice task '%s' failed to pause for the forceful pause mode with error: %s", taskName, err)
 				continue
 			}
@@ -417,7 +423,7 @@ func (s *Server) GetAllScheduledTasks(grpcTaskList *[]string) error {
 	taskList := []string{}
 	s.taskMutexRWLock.RLock()
 	for _, task := range s.taskRegistryList {
-		if task.ScheduleState == utils.SCHEDULED {
+		if task.ScheduleState == task_utils.SCHEDULED {
 			taskList = append(taskList, task.TaskConfigOptions.Name)
 		}
 	}

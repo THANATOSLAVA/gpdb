@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/health"
@@ -398,12 +400,16 @@ func (s *Server) LoadPersistedTaskConfiguration() (bool, error) {
 	var stateManagerInitialised bool
 
 	// return if there are not tasks scheduled
-	configFilePath := utils.GetServiceTaskConfigPath()
+	configFilePath, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return false, err
+	}
+
 	if !utils.System.FileExistsAndIsReadable(configFilePath) {
 		return stateManagerInitialised, nil
 	}
 
-	tasks, err := utils.GetTaskConfigurationMapList(configFilePath)
+	tasks, err := task_utils.GetTaskConfigurationMapList(configFilePath)
 	if err != nil {
 		return stateManagerInitialised, err
 	}
@@ -426,8 +432,8 @@ func (s *Server) LoadPersistedTaskConfiguration() (bool, error) {
 
 		// we are pausing the tasks here as we will reschedule them
 		// using the ResumeTasksHandler
-		if taskArg.ScheduleState == utils.SCHEDULED {
-			taskArg.ScheduleState = utils.PAUSED
+		if taskArg.ScheduleState == task_utils.SCHEDULED {
+			taskArg.ScheduleState = task_utils.PAUSED
 			scheduledTaskList = append(scheduledTaskList, taskName)
 		}
 
@@ -435,17 +441,17 @@ func (s *Server) LoadPersistedTaskConfiguration() (bool, error) {
 		// execution status as it is no longer under hub's control
 		// due to the restart. In such cases, set the state to NA
 		latestInstance := GetLatestStatusInstance(taskArg)
-		if latestInstance.CompleteStatus == utils.RUNNING {
+		if latestInstance.CompleteStatus == task_utils.RUNNING {
 			switch {
-			case latestInstance.PreHook.Status == utils.RUNNING:
-				latestInstance.PreHook.Status = utils.NA
-			case latestInstance.GpCmd.Status == utils.RUNNING:
-				latestInstance.GpCmd.Status = utils.NA
+			case latestInstance.PreHook.Status == task_utils.RUNNING:
+				latestInstance.PreHook.Status = task_utils.NA
+			case latestInstance.GpCmd.Status == task_utils.RUNNING:
+				latestInstance.GpCmd.Status = task_utils.NA
 			default:
-				latestInstance.PostHook.Status = utils.NA
+				latestInstance.PostHook.Status = task_utils.NA
 			}
 
-			latestInstance.CompleteStatus = utils.NA
+			latestInstance.CompleteStatus = task_utils.NA
 
 			taskExecutionHistory := NewTaskExecutionHistory()
 			taskExecutionHistory.RunID = GetNextRunID(taskArg)

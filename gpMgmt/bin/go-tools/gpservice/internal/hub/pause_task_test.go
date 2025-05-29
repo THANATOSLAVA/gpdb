@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/greenplum-db/gpdb/gpservice/constants"
 
 	"github.com/greenplum-db/gpdb/gpservice/idl"
@@ -25,18 +27,6 @@ import (
 func TestPauseTasks(t *testing.T) {
 	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
-
-	//Create temp task environment config
-	utils.GetServiceTasksEnvironmentConfigPath = func() string {
-		return t.TempDir()
-	}
-	defer func() {
-		utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
-	}()
-	err := os.WriteFile(filepath.Join(utils.GetServiceTasksEnvironmentConfigPath(), constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
 	defer cleanup()
@@ -60,7 +50,7 @@ func TestPauseTasks(t *testing.T) {
 	})
 
 	t.Run("returns correct status for not scheduled task", func(t *testing.T) {
-		newTaskConfigOptions := []utils.Task{
+		newTaskConfigOptions := []task_utils.Task{
 			{
 				Name:     "sample_task1",
 				PreHook:  "task1 Configuration",
@@ -76,18 +66,18 @@ func TestPauseTasks(t *testing.T) {
 				Schedule: "* * * * *",
 			},
 		}
-		utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]utils.Task, error) {
+		task_utils.LoadTaskConfigurationFile = func(serviceConfigFile string) ([]task_utils.Task, error) {
 			return newTaskConfigOptions, nil
 		}
-		defer utils.ResetLoadTaskConfigurationFile()
+		defer task_utils.ResetLoadTaskConfigurationFile()
 
 		res, err := hubServer.PauseTasks(context.Background(), &idl.PauseTasksRequest{TaskList: []string{"sample_task1"}})
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
 
-		if res.TaskStatus[0].Status != utils.FAILURE {
-			t.Fatalf("got %s, expected %s", res.TaskStatus[0].Status, utils.FAILURE)
+		if res.TaskStatus[0].Status != task_utils.FAILURE {
+			t.Fatalf("got %s, expected %s", res.TaskStatus[0].Status, task_utils.FAILURE)
 		}
 	})
 }
@@ -95,22 +85,14 @@ func TestPauseTasks(t *testing.T) {
 func TestForcePauseTask(t *testing.T) {
 	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
-	//Create temp task environment config
-	tmpDir := t.TempDir()
-	utils.GetServiceTasksEnvironmentConfigPath = func() string {
-		return tmpDir
-	}
-	defer func() {
-		utils.GetServiceTasksEnvironmentConfigPath = utils.GetServiceTasksEnvironmentConfigPathFn
-	}()
 
-	err := os.WriteFile(filepath.Join(tmpDir, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
+	baseDir, cleanup := testutils.SetupMockGPDBBaseDir(t)
+	defer cleanup()
+
+	err := os.WriteFile(filepath.Join(baseDir, constants.GPDBConfigDirName, constants.TaskEnvironmentConfigFileName), []byte(""), 0777)
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
-	defer cleanup()
 
 	sm, err := program.NewStateManager("test", false)
 	if err != nil {
@@ -119,7 +101,7 @@ func TestForcePauseTask(t *testing.T) {
 	hubServer.SetTaskStateManager(sm)
 
 	t.Run("Successfully stops if there is no Scheduled command running", func(t *testing.T) {
-		oldTaskConfigOptions := utils.Task{
+		oldTaskConfigOptions := task_utils.Task{
 			Name:     "sample_task1",
 			PreHook:  "Some Command",
 			PostHook: "Some Command",
@@ -134,7 +116,7 @@ func TestForcePauseTask(t *testing.T) {
 		}
 
 		// Call the schedule function where the configuration parameters are updated
-		err = hubServer.ScheduleTaskHandler(taskArg, utils.NA.String())
+		err = hubServer.ScheduleTaskHandler(taskArg, task_utils.NA.String())
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
@@ -146,7 +128,7 @@ func TestForcePauseTask(t *testing.T) {
 
 		// check task is listed in Scheduled tasks list
 		task := hubServer.GetTaskFromTaskRegistryList("sample_task1")
-		if task == nil || task.ScheduleState != utils.PAUSED {
+		if task == nil || task.ScheduleState != task_utils.PAUSED {
 			t.Fatalf("expected the task should be in Paused state")
 		}
 
@@ -158,7 +140,7 @@ func TestForcePauseTask(t *testing.T) {
 	})
 
 	t.Run("Successfully force stop if there is Scheduled command running", func(t *testing.T) {
-		oldTaskConfigOptions := utils.Task{
+		oldTaskConfigOptions := task_utils.Task{
 			Name:     "sample_task1",
 			PreHook:  "Some Command",
 			PostHook: "Some Command",
@@ -173,7 +155,7 @@ func TestForcePauseTask(t *testing.T) {
 		}
 
 		// Call the schedule function where the configuration parameters are updated
-		err = hubServer.ScheduleTaskHandler(taskArg, utils.NA.String())
+		err = hubServer.ScheduleTaskHandler(taskArg, task_utils.NA.String())
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
@@ -205,7 +187,7 @@ func TestForcePauseTask(t *testing.T) {
 
 		// check task is listed in Scheduled tasks list
 		task := hubServer.GetTaskFromTaskRegistryList("sample_task1")
-		if task == nil || task.ScheduleState != utils.PAUSED {
+		if task == nil || task.ScheduleState != task_utils.PAUSED {
 			t.Fatalf("expected the task should be in Paused state")
 		}
 
@@ -228,7 +210,7 @@ func TestForcePauseTask(t *testing.T) {
 	})
 
 	t.Run("Errors out if PreHook kill fails", func(t *testing.T) {
-		oldTaskConfigOptions := utils.Task{
+		oldTaskConfigOptions := task_utils.Task{
 			Name:     "sample_task1",
 			PreHook:  "Some Command",
 			GpCmd:    "task main command",
@@ -242,7 +224,7 @@ func TestForcePauseTask(t *testing.T) {
 		}
 
 		// Call the schedule function where the configuration parameters are updated
-		err = hubServer.ScheduleTaskHandler(taskArg, utils.NA.String())
+		err = hubServer.ScheduleTaskHandler(taskArg, task_utils.NA.String())
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
@@ -252,7 +234,7 @@ func TestForcePauseTask(t *testing.T) {
 		utils.System.FindProcess = func(pid int) (*os.Process, error) {
 			return nil, expectedErr
 		}
-		(*taskArg.TaskCmdStatus)[0].PreHook.Status = utils.RUNNING
+		(*taskArg.TaskCmdStatus)[0].PreHook.Status = task_utils.RUNNING
 		(*taskArg.TaskCmdStatus)[0].PreHook.Pid = 1234
 
 		dummyCmd := exectest.NewCommand(DummyCommand)
@@ -277,7 +259,7 @@ func TestForcePauseTask(t *testing.T) {
 
 		// check task is listed in Scheduled tasks list
 		task := hubServer.GetTaskFromTaskRegistryList("sample_task1")
-		if task == nil || task.ScheduleState != utils.PAUSED {
+		if task == nil || task.ScheduleState != task_utils.PAUSED {
 			t.Fatalf("expected the task should be in Paused state")
 		}
 
@@ -289,7 +271,7 @@ func TestForcePauseTask(t *testing.T) {
 	})
 
 	t.Run("Errors out if GpCommand kill fails", func(t *testing.T) {
-		oldTaskConfigOptions := utils.Task{
+		oldTaskConfigOptions := task_utils.Task{
 			Name:     "sample_task1",
 			PreHook:  "Some Command",
 			PostHook: "Some Command",
@@ -304,7 +286,7 @@ func TestForcePauseTask(t *testing.T) {
 		}
 
 		// Call the schedule function where the configuration parameters are updated
-		err = hubServer.ScheduleTaskHandler(taskArg, utils.NA.String())
+		err = hubServer.ScheduleTaskHandler(taskArg, task_utils.NA.String())
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
@@ -314,7 +296,7 @@ func TestForcePauseTask(t *testing.T) {
 		utils.System.FindProcess = func(pid int) (*os.Process, error) {
 			return nil, expectedErr
 		}
-		(*taskArg.TaskCmdStatus)[0].GpCmd.Status = utils.RUNNING
+		(*taskArg.TaskCmdStatus)[0].GpCmd.Status = task_utils.RUNNING
 		(*taskArg.TaskCmdStatus)[0].GpCmd.Pid = 1234
 
 		dummyCmd := exectest.NewCommand(DummyCommand)
@@ -339,7 +321,7 @@ func TestForcePauseTask(t *testing.T) {
 
 		// check task is listed in Scheduled tasks list
 		task := hubServer.GetTaskFromTaskRegistryList("sample_task1")
-		if task == nil || task.ScheduleState != utils.PAUSED {
+		if task == nil || task.ScheduleState != task_utils.PAUSED {
 			t.Fatalf("expected the task should be in Paused state")
 		}
 
@@ -350,7 +332,7 @@ func TestForcePauseTask(t *testing.T) {
 	})
 
 	t.Run("Errors out if PostHook kill fails", func(t *testing.T) {
-		oldTaskConfigOptions := utils.Task{
+		oldTaskConfigOptions := task_utils.Task{
 			Name:     "sample_task1",
 			PreHook:  "Some Command",
 			PostHook: "Some Command",
@@ -365,7 +347,7 @@ func TestForcePauseTask(t *testing.T) {
 		}
 
 		// Call the schedule function where the configuration parameters are updated
-		err = hubServer.ScheduleTaskHandler(taskArg, utils.NA.String())
+		err = hubServer.ScheduleTaskHandler(taskArg, task_utils.NA.String())
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
@@ -375,7 +357,7 @@ func TestForcePauseTask(t *testing.T) {
 		utils.System.FindProcess = func(pid int) (*os.Process, error) {
 			return nil, expectedErr
 		}
-		(*taskArg.TaskCmdStatus)[0].PostHook.Status = utils.RUNNING
+		(*taskArg.TaskCmdStatus)[0].PostHook.Status = task_utils.RUNNING
 		(*taskArg.TaskCmdStatus)[0].PostHook.Pid = 1234
 
 		dummyCmd := exectest.NewCommand(DummyCommand)
@@ -400,7 +382,7 @@ func TestForcePauseTask(t *testing.T) {
 
 		// check task is listed in Scheduled tasks list
 		task := hubServer.GetTaskFromTaskRegistryList("sample_task1")
-		if task == nil || task.ScheduleState != utils.PAUSED {
+		if task == nil || task.ScheduleState != task_utils.PAUSED {
 			t.Fatalf("expected the task should be in Paused state")
 		}
 
@@ -425,7 +407,7 @@ func TestPauseTask(t *testing.T) {
 	hubServer.SetTaskStateManager(sm)
 
 	t.Run("Should gracefully stop the task", func(t *testing.T) {
-		taskConfigOptions := utils.Task{
+		taskConfigOptions := task_utils.Task{
 			Name:     "sample_task1",
 			PreHook:  "task Configuration",
 			PostHook: "task Configuration",
@@ -435,21 +417,21 @@ func TestPauseTask(t *testing.T) {
 
 		taskArg := hub.NewTaskDescriptor()
 		taskArg.TaskConfigOptions = taskConfigOptions
-		taskArg.ScheduleState = utils.SCHEDULED
+		taskArg.ScheduleState = task_utils.SCHEDULED
 		err := hubServer.AddTaskToTaskRegistryList("sample_task1", taskArg)
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
 
 		// Call the schedule function where the configuration parameters are updated
-		err = hubServer.ScheduleTaskHandler(taskArg, utils.NA.String())
+		err = hubServer.ScheduleTaskHandler(taskArg, task_utils.NA.String())
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
 
 		response, _ := hubServer.PauseTaskHandler(context.Background(), []string{"sample_task1"}, idl.PauseTaskMode_DefaultMode, true)
-		if response[0].Status != utils.SUCCESS {
-			t.Fatalf("got %s, expected %s", response[0].Status, utils.SUCCESS)
+		if response[0].Status != task_utils.SUCCESS {
+			t.Fatalf("got %s, expected %s", response[0].Status, task_utils.SUCCESS)
 		}
 
 		err = hubServer.DeleteTaskFromTaskRegistryList("sample_task1")
@@ -459,7 +441,7 @@ func TestPauseTask(t *testing.T) {
 	})
 
 	t.Run("Should force stops the task", func(t *testing.T) {
-		oldTaskConfigOptions := utils.Task{
+		oldTaskConfigOptions := task_utils.Task{
 			Name:     "sample_task1",
 			PreHook:  "Some Command",
 			GpCmd:    "task main command",
@@ -467,14 +449,14 @@ func TestPauseTask(t *testing.T) {
 		}
 		taskArg := hub.NewTaskDescriptor()
 		taskArg.TaskConfigOptions = oldTaskConfigOptions
-		taskArg.ScheduleState = utils.SCHEDULED
+		taskArg.ScheduleState = task_utils.SCHEDULED
 		err := hubServer.AddTaskToTaskRegistryList("sample_task1", taskArg)
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
 
 		// Call the schedule function where the configuration parameters are updated
-		err = hubServer.ScheduleTaskHandler(taskArg, utils.NA.String())
+		err = hubServer.ScheduleTaskHandler(taskArg, task_utils.NA.String())
 		if err != nil {
 			t.Fatalf("got %v, expected no error", err)
 		}
@@ -484,8 +466,8 @@ func TestPauseTask(t *testing.T) {
 		defer utils.ResetSystemFunctions()
 
 		response, _ := hubServer.PauseTaskHandler(context.Background(), []string{"sample_task1"}, idl.PauseTaskMode_ForceMode, true)
-		if response[0].Status != utils.SUCCESS {
-			t.Fatalf("got %s, expected %s", response[0].Status, utils.SUCCESS)
+		if response[0].Status != task_utils.SUCCESS {
+			t.Fatalf("got %s, expected %s", response[0].Status, task_utils.SUCCESS)
 		}
 
 		// Sleep since once pause signal is received, it takes some time to update the state.
@@ -493,7 +475,7 @@ func TestPauseTask(t *testing.T) {
 
 		// check task is listed in Scheduled tasks list
 		task := hubServer.GetTaskFromTaskRegistryList("sample_task1")
-		if task == nil || task.ScheduleState != utils.PAUSED {
+		if task == nil || task.ScheduleState != task_utils.PAUSED {
 			t.Fatalf("expected the task should be in Paused state")
 		}
 
@@ -505,8 +487,8 @@ func TestPauseTask(t *testing.T) {
 
 	t.Run("Should send correct status response for not scheduled task", func(t *testing.T) {
 		response, _ := hubServer.PauseTaskHandler(context.Background(), []string{"paused_task"}, idl.PauseTaskMode_DefaultMode, true)
-		if response[0].Status != utils.FAILURE {
-			t.Fatalf("got %s, expected %s", response[0].Status, utils.FAILURE)
+		if response[0].Status != task_utils.FAILURE {
+			t.Fatalf("got %s, expected %s", response[0].Status, task_utils.FAILURE)
 		}
 	})
 

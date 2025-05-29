@@ -6,13 +6,19 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/greenplum-db/gpdb/gpservice/test/integration/testutils"
 )
 
 func TestScheduleEnvFunctionality(t *testing.T) {
-	defaultTaskConfigFilePath := utils.GetServiceTaskConfigPath()
+	defaultTaskConfigFilePath, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	fd, _ := testutils.CreateTmpTaskFile("user-task-configuration-*.yaml")
 	defer func() {
 		err := testutils.DeleteTmpTaskFile(fd)
@@ -26,7 +32,7 @@ func TestScheduleEnvFunctionality(t *testing.T) {
   cmd:  echo "Running Greenplum Command"
   post_hook: echo "Running posthook"
   schedule: '25 13 * * *'`)
-	err := testutils.OverWriteTaskConfigFileContent(fd, validConfig)
+	err = testutils.OverWriteTaskConfigFileContent(fd, validConfig)
 	if err != nil {
 		t.Errorf("\nExpected no error Got: %#v", err)
 	}

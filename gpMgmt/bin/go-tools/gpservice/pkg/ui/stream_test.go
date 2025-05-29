@@ -8,9 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
+
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/ui"
-	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
@@ -315,13 +316,13 @@ func TestDisplayExecuteStatus(t *testing.T) {
 			streamMsg: &idl.DispatchInstantTasksReply{
 				TaskStatus: &idl.TaskStatusResult{
 					Name:   "task1",
-					Status: utils.RUNNING.String(),
+					Status: task_utils.RUNNING.String(),
 				},
 				TaskRetStatus: &idl.TaskExecutionStatus{
 					Name:                   "task1",
-					CurrentExecutionStatus: utils.RUNNING.String(),
+					CurrentExecutionStatus: task_utils.RUNNING.String(),
 					PreHookStatus: &idl.TaskCommandStatus{
-						Status: utils.RUNNING.String(),
+						Status: task_utils.RUNNING.String(),
 						Pid:    1234,
 					},
 					GpCmdStatus: &idl.TaskCommandStatus{
@@ -346,13 +347,13 @@ func TestDisplayExecuteStatus(t *testing.T) {
 			streamMsg: &idl.DispatchInstantTasksReply{
 				TaskStatus: &idl.TaskStatusResult{
 					Name:   "task1",
-					Status: utils.RUNNING.String(),
+					Status: task_utils.RUNNING.String(),
 				},
 				TaskRetStatus: &idl.TaskExecutionStatus{
 					Name:                   "task1",
-					CurrentExecutionStatus: utils.RUNNING.String(),
+					CurrentExecutionStatus: task_utils.RUNNING.String(),
 					PreHookStatus: &idl.TaskCommandStatus{
-						Status: utils.SUCCEEDED.String(),
+						Status: task_utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 					GpCmdStatus: &idl.TaskCommandStatus{
@@ -377,17 +378,17 @@ func TestDisplayExecuteStatus(t *testing.T) {
 			streamMsg: &idl.DispatchInstantTasksReply{
 				TaskStatus: &idl.TaskStatusResult{
 					Name:   "task1",
-					Status: utils.RUNNING.String(),
+					Status: task_utils.RUNNING.String(),
 				},
 				TaskRetStatus: &idl.TaskExecutionStatus{
 					Name:                   "task1",
-					CurrentExecutionStatus: utils.RUNNING.String(),
+					CurrentExecutionStatus: task_utils.RUNNING.String(),
 					PreHookStatus: &idl.TaskCommandStatus{
-						Status: utils.SUCCEEDED.String(),
+						Status: task_utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 					GpCmdStatus: &idl.TaskCommandStatus{
-						Status: utils.RUNNING.String(),
+						Status: task_utils.RUNNING.String(),
 						Pid:    1234,
 					},
 					PostHookStatus: &idl.TaskCommandStatus{
@@ -408,17 +409,17 @@ func TestDisplayExecuteStatus(t *testing.T) {
 			streamMsg: &idl.DispatchInstantTasksReply{
 				TaskStatus: &idl.TaskStatusResult{
 					Name:   "task1",
-					Status: utils.RUNNING.String(),
+					Status: task_utils.RUNNING.String(),
 				},
 				TaskRetStatus: &idl.TaskExecutionStatus{
 					Name:                   "task1",
-					CurrentExecutionStatus: utils.RUNNING.String(),
+					CurrentExecutionStatus: task_utils.RUNNING.String(),
 					PreHookStatus: &idl.TaskCommandStatus{
-						Status: utils.SUCCEEDED.String(),
+						Status: task_utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 					GpCmdStatus: &idl.TaskCommandStatus{
-						Status: utils.SUCCEEDED.String(),
+						Status: task_utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 					PostHookStatus: &idl.TaskCommandStatus{
@@ -439,21 +440,21 @@ func TestDisplayExecuteStatus(t *testing.T) {
 			streamMsg: &idl.DispatchInstantTasksReply{
 				TaskStatus: &idl.TaskStatusResult{
 					Name:   "task1",
-					Status: utils.RUNNING.String(),
+					Status: task_utils.RUNNING.String(),
 				},
 				TaskRetStatus: &idl.TaskExecutionStatus{
 					Name:                   "task1",
-					CurrentExecutionStatus: utils.RUNNING.String(),
+					CurrentExecutionStatus: task_utils.RUNNING.String(),
 					PreHookStatus: &idl.TaskCommandStatus{
-						Status: utils.SUCCEEDED.String(),
+						Status: task_utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 					GpCmdStatus: &idl.TaskCommandStatus{
-						Status: utils.SUCCEEDED.String(),
+						Status: task_utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 					PostHookStatus: &idl.TaskCommandStatus{
-						Status: utils.RUNNING.String(),
+						Status: task_utils.RUNNING.String(),
 						Pid:    1234,
 					},
 				},
@@ -470,21 +471,21 @@ func TestDisplayExecuteStatus(t *testing.T) {
 			streamMsg: &idl.DispatchInstantTasksReply{
 				TaskStatus: &idl.TaskStatusResult{
 					Name:   "task1",
-					Status: utils.SUCCEEDED.String(),
+					Status: task_utils.SUCCEEDED.String(),
 				},
 				TaskRetStatus: &idl.TaskExecutionStatus{
 					Name:                   "task1",
-					CurrentExecutionStatus: utils.RUNNING.String(),
+					CurrentExecutionStatus: task_utils.RUNNING.String(),
 					PreHookStatus: &idl.TaskCommandStatus{
-						Status: utils.SUCCEEDED.String(),
+						Status: task_utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 					GpCmdStatus: &idl.TaskCommandStatus{
-						Status: utils.SUCCEEDED.String(),
+						Status: task_utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 					PostHookStatus: &idl.TaskCommandStatus{
-						Status: utils.SUCCEEDED.String(),
+						Status: task_utils.SUCCEEDED.String(),
 						Pid:    1234,
 					},
 				},

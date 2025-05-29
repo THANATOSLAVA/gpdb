@@ -1,10 +1,11 @@
 package cli_test
 
 import (
-	"github.com/greenplum-db/gpdb/gpservice/pkg/remote"
-	"golang.org/x/crypto/ssh"
 	"os"
 	"testing"
+
+	"github.com/greenplum-db/gpdb/gpservice/pkg/remote"
+	"golang.org/x/crypto/ssh"
 
 	"github.com/greenplum-db/gpdb/gpservice/internal/cli"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"

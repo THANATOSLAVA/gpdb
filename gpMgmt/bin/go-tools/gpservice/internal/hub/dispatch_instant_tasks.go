@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"runtime/debug"
 
-	"github.com/greenplum-db/gpdb/gpservice/idl"
-	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
 
+	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 )
 
@@ -25,8 +25,13 @@ type StreamArgs struct {
 func (s *Server) DispatchInstantTasks(in *idl.DispatchInstantTasksRequest, stream idl.Hub_DispatchInstantTasksServer) error {
 	gplog.Debug("ExecuteTasks operation requested with arg %v", in.Task)
 
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return err
+	}
+
 	// Validate the given list of tasks
-	err := utils.ValidateTaskList([]string{in.Task}, utils.GetServiceTaskConfigPath())
+	err = task_utils.ValidateTaskList([]string{in.Task}, taskConfigFile)
 	if err != nil {
 		return err
 	}
@@ -64,7 +69,7 @@ func createTaskExecutionResponseTemplate(task string) *idl.TaskExecutionStatus {
 	//Construct the return status
 	returnStatus = &idl.TaskExecutionStatus{
 		Name:                   task,
-		CurrentExecutionStatus: utils.NOT_STARTED.String(),
+		CurrentExecutionStatus: task_utils.NOT_STARTED.String(),
 		PreHookStatus: &idl.TaskCommandStatus{
 			Status: taskStatus.PreHook.Status.String(),
 			Pid:    int32(taskStatus.PreHook.Pid),
@@ -110,10 +115,15 @@ func sendStreamData(streamArgs *StreamArgs, taskArg *TaskDescriptor) {
 //
 // TODO: Multiple task can be parallelized here.Currently instant task execution is serialized.
 func (s *Server) RunTasks(in *idl.DispatchInstantTasksRequest, stream idl.Hub_DispatchInstantTasksServer) error {
-	runTasksStatus := &idl.TaskStatusResult{Status: utils.NOT_STARTED.String()}
+	runTasksStatus := &idl.TaskStatusResult{Status: task_utils.NOT_STARTED.String()}
+
+	taskConfigFile, err := task_utils.GetTaskConfigFilepath()
+	if err != nil {
+		return err
+	}
 
 	// Load the config file and get the task data
-	taskFileConfigMap, err := utils.GetFilteredTaskConfigurationMapList(utils.GetServiceTaskConfigPath(), []string{in.Task})
+	taskFileConfigMap, err := task_utils.GetFilteredTaskConfigurationMapList(taskConfigFile, []string{in.Task})
 	if err != nil || len(taskFileConfigMap) == 0 {
 		return fmt.Errorf("error fetching task configuration: %w", err)
 	}
@@ -147,7 +157,7 @@ func (s *Server) RunTasks(in *idl.DispatchInstantTasksRequest, stream idl.Hub_Di
 	if _, ok := s.instantTaskRunList[in.Task]; ok {
 		s.taskMutexRWLock.RUnlock()
 		gplog.Info("Another instance of this task %s is running through the execute command", in.Task)
-		runTasksStatus.Status = utils.FAILED.String()
+		runTasksStatus.Status = task_utils.FAILED.String()
 		runTasksStatus.ErrorMsg = fmt.Sprintf("Another instance of this task %s is running through the execute command", in.Task)
 		sendStreamData(&streamArgInfo, taskArg)
 		return nil
@@ -158,7 +168,7 @@ func (s *Server) RunTasks(in *idl.DispatchInstantTasksRequest, stream idl.Hub_Di
 	task, isTaskFound := taskFileConfigMap[in.Task]
 	if !isTaskFound {
 		gplog.Error("task %s configuration not found: %s", in.Task, err)
-		runTasksStatus.Status = utils.FAILED.String()
+		runTasksStatus.Status = task_utils.FAILED.String()
 		runTasksStatus.ErrorMsg = fmt.Sprintf("task %s configuration not found: %s", in.Task, err)
 		// Send the task completion message for each instant task
 		sendStreamData(&streamArgInfo, taskArg)
@@ -166,9 +176,9 @@ func (s *Server) RunTasks(in *idl.DispatchInstantTasksRequest, stream idl.Hub_Di
 	}
 
 	taskArg.TaskConfigOptions = task
-	taskArg.ScheduleState = utils.SCHEDULED
+	taskArg.ScheduleState = task_utils.SCHEDULED
 
-	runTasksStatus.Status = utils.RUNNING.String()
+	runTasksStatus.Status = task_utils.RUNNING.String()
 
 	s.taskMutexRWLock.Lock()
 	s.instantTaskRunList[task.Name] = taskArg
@@ -180,10 +190,10 @@ func (s *Server) RunTasks(in *idl.DispatchInstantTasksRequest, stream idl.Hub_Di
 	err = s.ExecuteTask(taskArg, &streamArgInfo)
 	if err != nil {
 		gplog.Error("Error: %s", err.Error())
-		runTasksStatus.Status = utils.FAILED.String()
+		runTasksStatus.Status = task_utils.FAILED.String()
 		runTasksStatus.ErrorMsg = fmt.Sprintf("%s", err)
 	} else {
-		runTasksStatus.Status = utils.SUCCEEDED.String()
+		runTasksStatus.Status = task_utils.SUCCEEDED.String()
 	}
 
 	// Send the task completion message for each instant task

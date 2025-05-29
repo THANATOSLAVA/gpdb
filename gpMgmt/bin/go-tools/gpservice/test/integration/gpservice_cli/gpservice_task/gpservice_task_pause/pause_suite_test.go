@@ -5,14 +5,13 @@ import (
 	"os"
 	"testing"
 
-	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/greenplum"
 
 	"github.com/greenplum-db/gpdb/gpservice/test/integration/testutils"
 )
 
 var (
-	taskConfig = utils.GetServiceTaskConfigPath()
-	hostfile   = flag.String("hostfile", "", "file containing list of hosts")
+	hostfile = flag.String("hostfile", "", "file containing list of hosts")
 )
 
 func TestMain(m *testing.M) {
@@ -23,8 +22,25 @@ func TestMain(m *testing.M) {
 		_ = os.WriteFile(*hostfile, []byte(testutils.DefaultHost), 0644)
 	}
 	exitVal := m.Run()
-	testutils.RunGpServiceDelete() //nolint
-	os.RemoveAll(taskConfig)       //nolint
+
+	// Perform a cleanup
+	_ = cleanup()
 
 	os.Exit(exitVal)
+}
+
+func cleanup() error {
+	// Service Cleanup
+	_, err := testutils.RunGpServiceDelete()
+	if err != nil {
+		return err
+	}
+
+	// Config file cleanup
+	taskConfig, err := greenplum.GetConfigDir()
+	if err != nil {
+		return err
+	}
+	err = os.RemoveAll(taskConfig)
+	return err
 }
