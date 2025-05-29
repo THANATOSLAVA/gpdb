@@ -246,7 +246,7 @@ jobs:
         with:
           artifact-url: ${{needs.build_test_pack_gpdb7_rhel8.outputs.artifact-url}}
           utils-url: ${{needs.build_test_pack_gpdb7_rhel8.outputs.utilities-url}}
-          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.4.0-dev.59.g0d46dcc4c3-el8-x86_64.debug.rpm'
+          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.4.0-dev.100.gaf0b704d7b-el8-x86_64.debug.rpm'
           gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
           os-release: 'rhel8'
           gpdb-major-version: 'gpdb7'
