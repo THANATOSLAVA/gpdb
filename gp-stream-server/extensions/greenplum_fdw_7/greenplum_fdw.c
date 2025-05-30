@@ -524,7 +524,6 @@ static void merge_fdw_options(PgFdwRelationInfo *fpinfo,
 							  const PgFdwRelationInfo *fpinfo_o,
 							  const PgFdwRelationInfo *fpinfo_i);
 
-static bool is_remote_gp_cluster(ForeignServer* server, UserMapping *user);
 static int get_remote_segment_count(ForeignServer* server, UserMapping *user);
 static void get_endpoints_info(PGconn *conn, int cursor_number, int session_id, List **endpoints);
 static void create_parallel_retrieve_cursor(ForeignScanState *node);
@@ -2245,12 +2244,9 @@ postgresIsForeignRelUpdatable(Relation rel)
 	 * Greenplum only supports INSERT, because UPDATE/DELETE SELECT requires
 	 * the hidden column gp_segment_id and the other "ModifyTable mixes
 	 * distributed and entry-only tables" issue.
+	 * If the remote server is PostgreSQL, we should use PostgreSQLFDW instead
 	 */
-	UserMapping *user = GetUserMapping(rel->rd_rel->relowner, table->serverid);
-	if (is_remote_gp_cluster(server, user))
-		return (1 << CMD_INSERT);
-	else
-		return (1 << CMD_INSERT) | (1 << CMD_UPDATE) | (1 << CMD_DELETE);
+	return (1 << CMD_INSERT);
 }
 
 /*
@@ -6841,32 +6837,6 @@ find_em_for_rel_target(PlannerInfo *root, EquivalenceClass *ec,
 	}
 
 	return NULL;
-}
-
-static bool
-is_remote_gp_cluster(ForeignServer* server, UserMapping *user)
-{
-	PGconn     *conn;
-	PGresult   *res;
-	bool		ret;
-
-	char *query =  "SELECT version()";
-
-	conn = GpGetConnection(server, user, false);
-
-	res = pgfdw_exec_query(conn, query);
-	if (PQresultStatus(res) != PGRES_TUPLES_OK)
-		pgfdw_report_error(ERROR, res, conn, true, query);
-
-	if (PQntuples(res) == 0)
-		pgfdw_report_error(ERROR, res, conn, true, query);
-
-	ret = strstr(PQgetvalue(res, 0, 0), "Greenplum Database") ? true : false;
-
-	PQclear(res);
-	ReleaseConnection(conn);
-
-	return ret;
 }
 
 static int

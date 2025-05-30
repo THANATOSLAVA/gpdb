@@ -359,7 +359,6 @@ static HeapTuple make_tuple_from_result_row(PGresult *res,
 						   MemoryContext temp_context);
 static void conversion_error_callback(void *arg);
 
-static bool is_remote_gp_cluster(ForeignServer* server, UserMapping *user);
 static int get_remote_segment_count(ForeignServer* server, UserMapping *user);
 static int get_fetch_size(ForeignServer *server, ForeignTable *table);
 static void get_endpoints_info(PGconn *conn, int cursor_number, int session_id, List **endpoints);
@@ -1807,13 +1806,9 @@ postgresIsForeignRelUpdatable(Relation rel)
 	 * Greenplum only supports INSERT, because UPDATE/DELETE SELECT requires
 	 * the hidden column gp_segment_id and the other "ModifyTable mixes
 	 * distributed and entry-only tables" issue.
+	 * If the remote server is PostgreSQL, we should use PostgreSQLFDW instead
 	 */
-	UserMapping *user;
-	user = GetUserMapping(GetUserId(), server->serverid);
-	if (is_remote_gp_cluster(server, user))
-		return (1 << CMD_INSERT);
-	else
-		return (1 << CMD_INSERT) | (1 << CMD_UPDATE) | (1 << CMD_DELETE);
+	return (1 << CMD_INSERT);
 }
 
 /*
@@ -2951,32 +2946,6 @@ conversion_error_callback(void *arg)
 		errcontext("column \"%s\" of foreign table \"%s\"",
 				   NameStr(tupdesc->attrs[errpos->cur_attno - 1]->attname),
 				   RelationGetRelationName(errpos->rel));
-}
-
-static bool
-is_remote_gp_cluster(ForeignServer* server, UserMapping *user)
-{
-	PGconn     *conn;
-	PGresult   *res;
-	bool		ret;
-
-	char *query =  "SELECT version()";
-
-	conn = GpGetConnection(server, user, false);
-
-	res = pgfdw_exec_query(conn, query);
-	if (PQresultStatus(res) != PGRES_TUPLES_OK)
-		pgfdw_report_error(ERROR, res, conn, true, query);
-
-	if (PQntuples(res) == 0)
-		pgfdw_report_error(ERROR, res, conn, true, query);
-
-	ret = strstr(PQgetvalue(res, 0, 0), "Greenplum Database") ? true : false;
-
-	PQclear(res);
-	ReleaseConnection(conn);
-
-	return ret;
 }
 
 static int
