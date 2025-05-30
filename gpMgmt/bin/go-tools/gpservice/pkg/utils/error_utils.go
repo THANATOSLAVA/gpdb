@@ -90,7 +90,7 @@ func LogErrorAndExit(err error, exitCode int) {
 
 func LogPanicErrorAndExit(err any, exitCode int) {
 	gplog.Error("Encountered a panic: %s", err)
-	gplog.Error(string(debug.Stack())) //nolint
+	gplog.Error("%s", debug.Stack()) //nolint
 
 	System.OSExit(exitCode)
 }

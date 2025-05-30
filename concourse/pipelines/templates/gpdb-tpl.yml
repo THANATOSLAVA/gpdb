@@ -1024,7 +1024,7 @@ resources:
   check_every: 24h
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/golang"
-    tag: 1.23.6
+    tag: 1.24.3
     <<: *brcm_jfrog_svc_account_docker_credentials
 ## ======================================================================
 ##    _       _
@@ -2795,7 +2795,7 @@ jobs:
           type: registry-image
           source:
             repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/golangci/golangci-lint"
-            tag: v1.60.3
+            tag: v1.64.8
             <<: *brcm_jfrog_svc_account_docker_credentials
         inputs:
           - name: gpdb_src
