@@ -72,13 +72,14 @@ server closed the connection unexpectedly
 	This probably means the server terminated abnormally
 	before or while processing the request.
 -- Reset the fault in utility mode because normal mode connection will
--- not be accepted until DTX recovery is finished.
--1U: SELECT gp_inject_fault('finish_prepared_start_of_function', 'reset', dbid) from gp_segment_configuration where content=0 and role='p';
+-- not be accepted until DTX recovery is finished. Use hard-coded dbid as
+-- gp_segment_configuration is not available on the segment.
+0U: SELECT gp_inject_fault('finish_prepared_start_of_function', 'reset', 2);
  gp_inject_fault 
 -----------------
  Success:        
 (1 row)
--1Uq: ... <quitting>
+0Uq: ... <quitting>
 -- Join back to know master has completed postmaster reset.
 3<:  <... completed>
 server closed the connection unexpectedly

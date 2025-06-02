@@ -67,10 +67,10 @@ FROM gp_segment_configuration g1 where role = 'p';
 -- Start transaction which should hit PANIC as COMMIT PREPARED will fail to one segment
 1: CREATE TABLE commit_phase1_panic(a int, b int);
 -- Reset the fault in utility mode because normal mode connection will
--- not be accepted until DTX recovery is finished.
--1U: SELECT gp_inject_fault('finish_prepared_start_of_function', 'reset', dbid)
-     from gp_segment_configuration where content=0 and role='p';
--1Uq:
+-- not be accepted until DTX recovery is finished. Use hard-coded dbid as
+-- gp_segment_configuration is not available on the segment.
+0U: SELECT gp_inject_fault('finish_prepared_start_of_function', 'reset', 2);
+0Uq:
 -- Join back to know master has completed postmaster reset.
 3<:
 -- Start a session on master which would complete the DTM recovery and hence COMMIT PREPARED
