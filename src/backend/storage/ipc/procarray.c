@@ -1280,6 +1280,10 @@ GetOldestXmin(Relation rel, bool ignoreVacuum)
 	 * In QD node, all distributed transactions have an entry in the proc array,
 	 * so we're done.
 	 *
+	 * In hot standby, we don't care about consulting the distributed logs since
+	 * our visibility is either dependent on restore point snapshots or we are
+	 * inconsistent(i.e. only local oldestXmin will be consulted which should be
+	 * good enough)
 	 * During binary upgrade and in maintenance mode, we don't have
 	 * distributed transactions, so we're done there too. This ensures correct
 	 * operation of VACUUM FREEZE during pg_upgrade and maintenance mode.
@@ -1289,7 +1293,7 @@ GetOldestXmin(Relation rel, bool ignoreVacuum)
 	 * vacuum freeze template0.
 	 */
 	if (IsPostmasterEnvironment && !IS_QUERY_DISPATCHER() &&
-		!IsBinaryUpgrade && !gp_maintenance_mode)
+		!IS_HOT_STANDBY_BACKEND() && !IsBinaryUpgrade && !gp_maintenance_mode)
 		result = DistributedLog_GetOldestXmin(result);
 
 	return result;
@@ -2129,8 +2133,11 @@ GetSnapshotData(Snapshot snapshot, DtxContext distributedTransactionContext)
 		 * doesn't use the shared-snapshot-slot stuff it is just
 		 * making copies from the QEDtxContextInfo structure sent by
 		 * the QD.
+		 * Exclude hot_standby since it doesn't support distributed transaction
+		 * isolation.
 		 */
-		FillInDistributedSnapshot(snapshot, distributedTransactionContext);
+		if(!IS_HOT_STANDBY_BACKEND())
+			FillInDistributedSnapshot(snapshot, distributedTransactionContext);
 
 		/*
 		 * If we're a cursor-reader, we get out snapshot from the
@@ -2550,7 +2557,11 @@ GetSnapshotData(Snapshot snapshot, DtxContext distributedTransactionContext)
 	if (TransactionIdPrecedes(xmin, globalxmin))
 		globalxmin = xmin;
 
-	if (!IS_QUERY_DISPATCHER())
+
+	/* Exclude hot_standby since it doesn't support distributed transaction
+	 * isolation.
+	*/
+	if (!IS_HOT_STANDBY_BACKEND() && !IS_QUERY_DISPATCHER())
 	{
 		/*
 		 * Fill in the distributed snapshot information we received from the
@@ -2563,16 +2574,12 @@ GetSnapshotData(Snapshot snapshot, DtxContext distributedTransactionContext)
 
 		/*
 		 * In computing RecentGlobalXmin, also take distributed snapshots into
-		 * account but exclude hot standby since it doesn't support distributed
-		 * transaction isolation.
+		 * account.
 		 */
-		if (!IS_HOT_STANDBY_BACKEND() && snapshot->gpSnapshotMode == GP_SNAPSHOT_MODE_DISTRIBUTED)
-		{
-			globalxmin =
-				DistributedLog_AdvanceOldestXmin(globalxmin,
-												 ds->distribTransactionTimeStamp,
-												 ds->xminAllDistributedSnapshots);
-		}
+		if (snapshot->gpSnapshotMode == GP_SNAPSHOT_MODE_DISTRIBUTED)
+			globalxmin = DistributedLog_AdvanceOldestXmin(globalxmin,
+														  ds->distribTransactionTimeStamp,
+														  ds->xminAllDistributedSnapshots);
 		else if (!gp_maintenance_mode)
 			globalxmin = DistributedLog_GetOldestXmin(globalxmin);
 	}

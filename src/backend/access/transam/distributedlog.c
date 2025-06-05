@@ -344,6 +344,9 @@ DistributedLog_AdvanceOldestXmin(TransactionId oldestLocalXmin,
 
 	LWLockRelease(DistributedLogTruncateLock);
 
+	/*
+	 * Truncate distributed logs that are no longer useful.
+	 */
 	if (TransactionIdToSegment(oldOldestXmin) < TransactionIdToSegment(oldestXmin))
 		DistributedLog_Truncate(oldestXmin);
 
@@ -360,7 +363,7 @@ DistributedLog_GetOldestXmin(TransactionId oldestLocalXmin)
 
 	result = (TransactionId)pg_atomic_read_u32((pg_atomic_uint32 *)&DistributedLogShared->oldestXmin);
 
-	Assert(!IS_QUERY_DISPATCHER());
+	Assert(!IS_HOT_STANDBY_BACKEND() && !IS_QUERY_DISPATCHER());
 	elogif(Debug_print_full_dtm, LOG, "distributed oldestXmin is '%u'", result);
 
 	/*
