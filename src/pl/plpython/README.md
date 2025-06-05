@@ -6,10 +6,15 @@ The below steps are inspired from the [CMakeLists.txt in the gp-plpython3-pkg re
 
 - **Note:** Do not source greenplum_path.sh!
 - First run `make clean`
+- **Note:** Newer versions of python fail when making plpython below `make -C src/pl/plpython` with `plpython.h:124:10: fatal error: eval.h: No such file or directory` since eval.h was removed in python 3.11. For now GPDB 7 only supports python versions with eval.h.
+- Using pyenv:
+  - pyenv install 2.7.18 3.9.22
+  - pyenv local 2.7.18 3.9.22
+  - Verify `python --version` shows python 2.7
 - Run the following while updating the GPHOME variable and configure to match your setup
 ```BASH
-export PYTHON=/usr/bin/python3
-export PYTHONPATH=/usr/lib/python3
+export PYTHON=~/.pyenv/versions/3.9.22/bin/python3
+export PYTHONPATH=~/.pyenv/versions/3.9.22/include/python3.9
 export PYTHONHOME=
 export GPHOME=/usr/local/gpdb6
 
