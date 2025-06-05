@@ -9,7 +9,7 @@ sudo dnf install -y https://dl.fedoraproject.org/pub/epel/epel-release-latest-8.
 dnf install -y passwd procps-ng vim polkit nc lsof
 
 # Install the required Python package
-pip2 install --upgrade pip
+curl --silent --show-error --retry 5 https://bootstrap.pypa.io/pip/2.7/get-pip.py | python2.7
 
 # Determine architecture
 ARCH="amd64"
