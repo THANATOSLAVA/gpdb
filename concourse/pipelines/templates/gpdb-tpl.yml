@@ -532,6 +532,11 @@ resources:
     tag: latest
     <<: *brcm_jfrog_svc_account_docker_credentials
 
+- name: terraform
+  <<: *terraform_cluster
+{% endif %}
+
+{% if "cli_dind" in test_sections %}
 - name: docker-in-docker
   type: registry-image
   check_every: 24h
@@ -542,11 +547,6 @@ resources:
     tag: 20.10.16
     <<: *brcm_jfrog_svc_account_docker_credentials
 
-- name: terraform
-  <<: *terraform_cluster
-{% endif %}
-
-{% if "cli_dind" in test_sections %}
 - name: terraform_1
   <<: *terraform_cluster
 

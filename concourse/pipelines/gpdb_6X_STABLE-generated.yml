@@ -433,6 +433,9 @@ resources:
     tag: latest
     <<: *brcm_jfrog_svc_account_docker_credentials
 
+- name: terraform
+  <<: *terraform_cluster
+
 - name: docker-in-docker
   type: registry-image
   check_every: 24h
@@ -442,9 +445,6 @@ resources:
     repository: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/runway-concourse-centos-dind
     tag: 20.10.16
     <<: *brcm_jfrog_svc_account_docker_credentials
-
-- name: terraform
-  <<: *terraform_cluster
 
 - name: terraform_1
   <<: *terraform_cluster
