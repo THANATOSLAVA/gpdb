@@ -36,7 +36,12 @@ var _ = Describe("batch test", func() {
 			upstream.Put(context.Background(), &flow.DefaultFlowData{})
 		}()
 		batch.LinkUpstream(upstream)
-		batch.Start(context.Background())
+		ready := batch.Start(context.Background())
+		_, ok := <-ready
+		if !ok {
+			// idle batch, return
+			return
+		}
 		go func() {
 			for {
 				if flowData := batch.Get(context.Background()); flowData == nil {
@@ -44,6 +49,7 @@ var _ = Describe("batch test", func() {
 				}
 			}
 		}()
+
 		reason := batch.Wait()
 		Expect(reason == common.BatchQuitReasonIntervalExceeded).To(BeTrue())
 	})
@@ -62,7 +68,12 @@ var _ = Describe("batch test", func() {
 			}
 		}()
 		batch.LinkUpstream(upstream)
-		batch.Start(context.Background())
+		ready := batch.Start(context.Background())
+		_, ok := <-ready
+		if !ok {
+			// idle batch, return
+			return
+		}
 		go func() {
 			for {
 				if flowData := batch.Get(context.Background()); flowData == nil {
@@ -90,7 +101,12 @@ var _ = Describe("batch test", func() {
 			upstream.Close()
 		}()
 		batch.LinkUpstream(upstream)
-		batch.Start(context.Background())
+		ready := batch.Start(context.Background())
+		_, ok := <-ready
+		if !ok {
+			// idle batch, return
+			return
+		}
 		go func() {
 			for {
 				if flowData := batch.Get(context.Background()); flowData == nil {
@@ -122,8 +138,13 @@ var _ = Describe("batch test", func() {
 		counter := &Counter{}
 		batch.AddListener(counter)
 		batchCtx, cancel := context.WithCancel(context.Background())
-		batch.Start(batchCtx)
+		ready := batch.Start(batchCtx)
+		_, ok := <-ready
 		cancel()
+		if !ok {
+			// idle batch, return
+			return
+		}
 		reason := batch.Wait()
 		Expect(reason).To(Equal(common.BatchQuitReasonCanceled))
 	})
@@ -147,7 +168,12 @@ var _ = Describe("batch test", func() {
 			upstream.Close()
 		}()
 		batch.LinkUpstream(upstream)
-		batch.Start(context.Background())
+		ready := batch.Start(context.Background())
+		_, ok := <-ready
+		if !ok {
+			// idle batch, return
+			return
+		}
 		go func() {
 			for {
 				if flowData := batch.Get(context.Background()); flowData == nil {
@@ -177,7 +203,12 @@ var _ = Describe("batch test", func() {
 		batch.LinkUpstream(upstream)
 		counter := &Counter{}
 		batch.AddListener(counter)
-		batch.Start(context.Background())
+		ready := batch.Start(context.Background())
+		_, ok := <-ready
+		if !ok {
+			// idle batch, return
+			return
+		}
 		go func() {
 			for {
 				if flowData := batch.Get(context.Background()); flowData == nil {
@@ -208,7 +239,7 @@ var _ = Describe("batch test", func() {
 		counter := &RowCounter{}
 		batch.AddListener(counter)
 		for !batch.IsDrained() {
-			batch.Start(context.Background())
+			ready := batch.Start(context.Background())
 			readDone := make(chan struct{})
 			go func() {
 				defer close(readDone)
@@ -218,6 +249,11 @@ var _ = Describe("batch test", func() {
 					}
 				}
 			}()
+			_, ok := <-ready
+			if !ok {
+				// idle batch, return
+				return
+			}
 			_ = batch.Wait()
 			<-readDone
 		}

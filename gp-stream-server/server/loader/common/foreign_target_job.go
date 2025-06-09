@@ -213,7 +213,7 @@ func (job *GreenplumSourceForeignTargetJob) Do(ctx context.Context) (err error) 
 func (job *GreenplumSourceForeignTargetJob) doJobBatch(ctx context.Context, batchNum int64) (rows int64, err error) {
 	job.Debugf("Start batch %v", batchNum)
 	batchCtx, cancel := context.WithCancel(ctx)
-	job.batchFlow.Start(batchCtx)
+	ready := job.batchFlow.Start(batchCtx)
 	defer func() {
 		cancel()
 		reason := job.batchFlow.Wait()
@@ -225,6 +225,11 @@ func (job *GreenplumSourceForeignTargetJob) doJobBatch(ctx context.Context, batc
 			job.Errorf("err exec job batch. %v+", err)
 		}
 	}()
+	_, ok := <-ready
+	if !ok {
+		// idle batch, return
+		return
+	}
 
 	if err = job.targetWriter.Write(ctx); err != nil {
 		// Non-recoverable error

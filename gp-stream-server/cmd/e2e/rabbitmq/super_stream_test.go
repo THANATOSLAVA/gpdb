@@ -71,6 +71,31 @@ var _ = Describe("SuperStreamTest", func() {
 		_ = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", table))
 		Expect(result[0]).To(Equal(count))
 	})
+	It("simple rabbitqm super stream start and try to truncate without stop job", func() {
+		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_super_stream_simple_correct_csv.yml")
+		id := "simple_rabbitmq_super_stream_test"
+
+		flags := testutil.EmptyFlag()
+		flags = testutil.WithArgument(flags, jobConfigFile)
+		flags = testutil.WithJobName(flags, id)
+
+		_, err := testutil.RunCliSubmit(context.Background(), flags)
+		Expect(err).To(BeNil())
+		flags = testutil.WithArgument(testutil.EmptyFlag(), id)
+		_, err = testutil.RunCliStart(ctx, flags)
+		Expect(err).To(BeNil())
+		flags = testutil.EmptyFlag()
+		flags = testutil.WithAll(flags)
+		listString, _ := testutil.RunCliList(context.Background(), flags)
+		fmt.Printf("The list result is %s\n", listString)
+		truncateSql := fmt.Sprintf("truncate %s", table)
+		_, err = testDB.Exec(truncateSql)
+		Expect(err).NotTo(HaveOccurred())
+		flags = testutil.EmptyFlag()
+		flags = testutil.WithArgument(flags, id)
+		_, err = testutil.RunCliStop(context.Background(), flags)
+		Expect(err).To(BeNil())
+	})
 
 	It("simple rabbitmq super stream test v3", func() {
 		count := 100

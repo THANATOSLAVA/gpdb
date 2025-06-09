@@ -179,14 +179,15 @@ func NewBatch(batchSize int64, interval time.Duration) *Batch {
 
 // Start fires the batch worker which pulls data from upstream and redirect to downstream
 // A paired Wait() must be called to wait for the batch finished, then the quit reason is returned and wait channel is drained
-func (batch *Batch) Start(ctx context.Context) {
+func (batch *Batch) Start(ctx context.Context) chan struct{} {
 	batch.Rows = 0
 	batch.downstream = make(chan flow.FlowData)
-
+	ready := make(chan struct{})
 	go func() {
-		reason := batch.execute(ctx)
+		reason := batch.execute(ctx, ready)
 		batch.wait <- reason
 	}()
+	return ready
 }
 
 // Wait waits until the batch finished and return the quit reason
@@ -221,7 +222,7 @@ func (batch *Batch) IsDrained() bool {
 	return batch.upstream.IsDrained()
 }
 
-func (batch *Batch) execute(batchCtx context.Context) (quitReason BatchQuitReason) {
+func (batch *Batch) execute(batchCtx context.Context, ready chan struct{}) (quitReason BatchQuitReason) {
 	var (
 		flowData flow.FlowData
 		// pullCtx is the context used when pulling data from upstream
@@ -238,12 +239,14 @@ func (batch *Batch) execute(batchCtx context.Context) (quitReason BatchQuitReaso
 			}
 		}
 		pullCancel()
+		close(ready)
 		close(batch.downstream)
 	}()
 
 	if flowData = batch.upstream.Get(pullCtx); flowData == nil {
 		return
 	}
+	ready <- struct{}{}
 
 	// The interval countdown will not start until data arrives.
 	if batch.interval > 0 {

@@ -351,12 +351,19 @@ func (job *ForeignSourceGreenplumTargetJob) doJobBatch(ctx context.Context, batc
 	job.Debugf("Start batch %v", batchNum)
 	batchCtx, cancel := context.WithCancel(ctx)
 	job.progress.ResetHistoryRecord()
-	job.batch.Start(batchCtx)
+	ready := job.batch.Start(batchCtx)
+
 	defer func() {
 		cancel()
 		reason := job.batch.Wait()
 		job.Debugf("batch %v finished,reason:%v", batchNum, reason.String())
 	}()
+
+	_, ok := <-ready
+	if !ok {
+		// idle batch, return
+		return
+	}
 
 	// reset engine executors by offset info
 	if err = job.loadEngine.ResetExecs(nil); err != nil {
