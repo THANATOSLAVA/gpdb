@@ -291,18 +291,6 @@ Feature: gprecoverseg tests
         And gprecoverseg should not print "Unhandled exception in thread started by <bound method Worker.__bootstrap" to stdout
 	    And the segments are synchronized
 
-  Scenario: gprecoverseg full recovery displays pg_controldata success info
-        Given the database is running
-        And all the segments are running
-        And the segments are synchronized
-        And user stops all mirror processes
-        When user can start transactions
-        And the user runs "gprecoverseg -F -a"
-        Then gprecoverseg should return a return code of 0
-        And gprecoverseg should print "Successfully finished pg_controldata.* for dbid.*" to stdout
-        And the segments are synchronized
-        And check segment conf: postgresql.conf
-
   Scenario Outline: gprecoverseg <scenario> recovery displays pg_controldata success info
         Given the database is running
         And all the segments are running
@@ -311,7 +299,8 @@ Feature: gprecoverseg tests
         When user can start transactions
         And the user runs "gprecoverseg <args>"
         Then gprecoverseg should return a return code of 0
-        And gprecoverseg should print "Successfully finished pg_controldata.* for dbid.*" to stdout
+        And gprecoverseg should print "Successfully finished pg_controldata.* for dbid.*" regex to logfile
+        And gprecoverseg should not print "Successfully finished pg_controldata.* for dbid.*" to stdout
         And the segments are synchronized
         And verify replication slot internal_wal_replication_slot is available on all the segments
         And check segment conf: postgresql.conf
