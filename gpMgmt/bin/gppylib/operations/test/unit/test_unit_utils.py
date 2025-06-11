@@ -13,6 +13,9 @@ from gppylib.operations.test_utils_helper import TestOperation, RaiseOperation, 
 from operations.unix import ListFiles
 from test.unit.gp_unittest import GpTestCase, run_tests
 
+from gppylib.utils import extract_from_gp_version
+
+
 class UtilsTestCase(GpTestCase):
     """
     Requires GPHOME set. Does actual ssh to localhost.
@@ -114,6 +117,17 @@ class UtilsTestCase(GpTestCase):
         mockRemoteOperation = RemoteOperation(operation=TestOperation(), host="sdw1", msg_ctx="dbid 2")
         mockRemoteOperation.execute()
         mock_debug.assert_has_calls([mock.call("Output for dbid 2 on host sdw1: START_CMD_OUTPUT\noutput")])
+
+    def test_extractfromGpVersionCommand_success(self):
+        self.assertEqual("6.17.0", extract_from_gp_version("postgres (Greenplum Database) 6.17.0 build 1"))
+        self.assertEqual("6.17.0", extract_from_gp_version("postgres (Greenplum Database) 6.17.0 build dev"))
+        self.assertEqual("7.0.0-beta.1+dev.8.g6d40673", extract_from_gp_version("postgres (Greenplum Database) 7.0.0-beta.1+dev.8.g6d40673 build dev"))
+
+
+    def test_extractfromGpVersionCommand_failure(self):
+        self.assertIsNone(extract_from_gp_version("invalid string"))
+        self.assertIsNone(extract_from_gp_version(None))
+        self.assertIsNone(extract_from_gp_version(""))
 
 if __name__ == '__main__':
     run_tests()

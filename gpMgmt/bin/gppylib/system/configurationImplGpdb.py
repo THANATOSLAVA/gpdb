@@ -74,6 +74,20 @@ class GpConfigurationProviderUsingGpdbCatalog(GpConfigurationProvider) :
 
         return array
 
+    def loadSystemConfigfromFile(self, dump_file, verbose = True) :
+        """
+        Load all segment information from the configuration file.
+        Returns a new GpArray object
+        """
+        if verbose :
+            logger.info("Obtaining Segment details from gpsegconfig_dump file instead of catalog...")
+
+        array = GpArray.initFromGpSegmentFile(dump_file, verbose)
+
+        # No validation required , as segment detail read from gpsegconfig_dump
+
+        return array
+
     def updateSystemConfig( self, gpArray, textForConfigTable, dbIdToForceMirrorRemoveAdd, useUtilityMode, allowPrimary) :
         """
         Update the configuration for the given segments in the underlying

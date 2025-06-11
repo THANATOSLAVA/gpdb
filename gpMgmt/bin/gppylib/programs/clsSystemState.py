@@ -23,7 +23,8 @@ from gppylib.operations.buildMirrorSegments import *
 from gppylib.operations.buildMirrorSegments import get_recovery_progress_file, get_recovery_progress_pattern
 from gppylib.system import configurationInterface as configInterface
 from gppylib.system.environment import GpMasterEnvironment
-from gppylib.utils import TableLogger
+from gppylib.utils import TableLogger, get_postgres_version_from_pgctl, is_segment_postmaster_up, \
+    extract_from_gp_version, get_gp_version_from_postgres_cmd
 from gppylib.util.gp_utils import get_startup_recovery_remaining_bytes
 
 logger = gplog.get_default_logger()
@@ -289,6 +290,7 @@ class GpSystemStateProgram:
     def __init__(self, options):
         self.__options = options
         self.__pool = None
+        self.__offline_mode = False
 
     def __appendSegmentTripletToArray(self, segment, line):
         """
@@ -316,6 +318,11 @@ class GpSystemStateProgram:
         Returns the exitCode
 
         """
+        data=None
+        if self.__offline_mode:
+            hostNameToResults = self.__fetchAllSegmentData(gpArray)
+            data = self.__buildGpStateData(gpArray, hostNameToResults)
+
         if gpArray.hasMirrors:
             logger.info("-------------------------------------------------------------" )
             logger.info("-Current GPDB mirror list and status" )
@@ -342,6 +349,13 @@ class GpSystemStateProgram:
                     actMirrorStatus = "Available" if actingMirror.isSegmentUp() else "Failed"
                     status = "Mirror Active, Primary %s" % (actMirrorStatus)
 
+                    if self.__offline_mode and data:
+                        actingPrimaryStatus = "Failed" if data.isSegmentProbablyDown(actingMirror) else "Available"
+                        actingMirrorStatus = "Failed" if data.isSegmentProbablyDown(actingPrimary) else "Active"
+
+
+                        status = "Mirror {}, Primary {}".format(actingMirrorStatus,actingPrimaryStatus)
+
                     numMirrorsActingAsPrimaries += 1
                 else:
                     actingPrimary = primary
@@ -349,6 +363,13 @@ class GpSystemStateProgram:
 
                     actMirrorStatus = "Available" if actingMirror.isSegmentUp() else "Failed"
                     status = "Primary Active, Mirror %s" % (actMirrorStatus)
+
+                    if self.__offline_mode and data:
+
+                        actingMirrorStatus = "Failed" if data.isSegmentProbablyDown(actingMirror) else "Available"
+                        actingPrimaryStatus = "Failed" if data.isSegmentProbablyDown(actingPrimary) else "Active"
+
+                        status = "Primary {}, Mirror {}".format(actingPrimaryStatus,actingMirrorStatus)
 
                 if not actingPrimary.isSegmentModeSynchronized():
                     doWarn = True
@@ -450,7 +471,9 @@ class GpSystemStateProgram:
         """
         Log information about the configured standby and its current status
         """
-        if standby is None:
+        if standby is None and self.__offline_mode:
+            tabLog.info(["Master standby", "= Standby detail retrieval is not supported in offline mode."])
+        elif standby is None:
             tabLog.info(["Master standby", "= No master standby configured"])
         else:
             tabLog.info(["Master standby", "= %s" % standby.getSegmentHostName()])
@@ -483,7 +506,11 @@ class GpSystemStateProgram:
         tabLog = TableLogger().setWarnWithArrows(True)
 
         tabLog.addSeparator()
-        tabLog.info(["Master instance", "= Active"])
+
+        if not self.__offline_mode:
+            tabLog.info(["Master instance", "= Active"])
+        else:
+            tabLog.warn(["Master instance", "= Down"])
 
         self.__appendStandbySummary(hostNameToResults, gpArray.standbyMaster, tabLog)
 
@@ -574,6 +601,9 @@ class GpSystemStateProgram:
             tabLog.addSeparator()
         self.__showExpandStatusSummary(gpEnv, tabLog, showPostSep=True)
         tabLog.outputTable()
+
+        if self.__offline_mode:
+            self.__addClusterDownWarning()
 
     def __fetchAllSegmentData(self, gpArray):
         """
@@ -684,7 +714,7 @@ class GpSystemStateProgram:
         else:
             pass # logger.info( "No segments are down")
 
-        self.__addClusterDownWarning(gpArray, data)
+        self.__addClusterWarningIfDown(gpArray, data)
 
         # Check if gprecoverseg process is running. We do not want to
         # show the progress if the gprecoverseg process is not running.
@@ -720,12 +750,15 @@ class GpSystemStateProgram:
 
         return exitCode
 
-    def __addClusterDownWarning(self, gpArray, gpStateData):
+    def __addClusterWarningIfDown(self, gpArray, gpStateData):
         if gpStateData.isClusterProbablyDown(gpArray):
-            logger.warn("*****************************************************" )
-            logger.warn("DATABASE IS PROBABLY UNAVAILABLE" )
-            logger.warn("Review Instance Status in log file or screen output for more information" )
-            logger.warn("*****************************************************" )
+            self.__addClusterDownWarning()
+
+    def __addClusterDownWarning(self):
+        logger.warning("*****************************************************")
+        logger.warning("DATABASE IS PROBABLY UNAVAILABLE")
+        logger.warning("Review Instance Status in log file or screen output for more information")
+        logger.warning("*****************************************************")
 
     def __getSegmentStatusColumns(self):
         return [
@@ -895,10 +928,14 @@ class GpSystemStateProgram:
         master = gpArray.master
 
         dbUrl = dbconn.DbURL(port=gpEnv.getMasterPort(), dbname='template1' )
-        conn = dbconn.connect(dbUrl, utility=True)
-        initDbVersion = dbconn.execSQLForSingletonRow(conn, "select productversion from gp_version_at_initdb limit 1;")[0]
-        pgVersion = dbconn.execSQLForSingletonRow(conn, "show server_version;")[0]
-        conn.close()
+        if not self.__offline_mode:
+            conn = dbconn.connect(dbUrl, utility=True)
+            initDbVersion = dbconn.execSQLForSingletonRow(conn, "select productversion from gp_version_at_initdb limit 1;")[0]
+            pgVersion = dbconn.execSQLForSingletonRow(conn, "show server_version;")[0]
+            conn.close()
+        else:
+            initDbVersion = "Initial cluster version unavailable in offline mode"
+            pgVersion = get_postgres_version_from_pgctl()
 
         try:
             # note: this is how old gpstate did this but ... can we do it without requiring a non-utility-mode
@@ -923,7 +960,7 @@ class GpSystemStateProgram:
         logger.info("-Master Configuration & Status")
         logger.info( "----------------------------------------------------" )
 
-        self.__addClusterDownWarning(gpArray, data)
+        self.__addClusterWarningIfDown(gpArray, data)
 
         tabLog = TableLogger().setWarnWithArrows(True)
         tabLog.info(["Master host", "= %s" % master.getSegmentHostName()])
@@ -938,7 +975,10 @@ class GpSystemStateProgram:
         tabLog.info(["Master current role", "= %s" % qdRole])
         tabLog.info(["Greenplum initsystem version", "= %s" % initDbVersion])
 
-        if statusFetchWarning is None:
+        if self.__offline_mode:
+            masterVersion = extract_from_gp_version(get_gp_version_from_postgres_cmd())
+            tabLog.info(["Greenplum current version", "= {}".format(masterVersion)])
+        elif statusFetchWarning is None:
             if masterData[gp.SEGMENT_STATUS__GET_VERSION] is None:
                 tabLog.warn(["Greenplum current version", "= Unknown"])
             else:
@@ -967,7 +1007,7 @@ class GpSystemStateProgram:
         tabLog.outputTable()
         hasWarnings = hasWarnings or tabLog.hasWarnings()
 
-        self.__addClusterDownWarning(gpArray, data)
+        self.__addClusterWarningIfDown(gpArray, data)
 
         if hasWarnings:
             logger.warn("*****************************************************" )
@@ -1447,6 +1487,11 @@ class GpSystemStateProgram:
         logger.info("-pg_stat_replication" )
         logger.info("-------------------------------------------------------------" )
 
+        if self.__offline_mode:
+            logger.warning("failed to query -pg_stat_replication as master postmaster is down")
+            logger.info("-------------------------------------------------------------")
+            return
+
         dbUrl = dbconn.DbURL(port=gpEnv.getMasterPort(), dbname='template1')
         conn = dbconn.connect(dbUrl, utility=True)
         sql = "SELECT state, sync_state, sent_location, flush_location, replay_location FROM pg_stat_replication"
@@ -1561,7 +1606,15 @@ class GpSystemStateProgram:
         # load config
         gpEnv = GpMasterEnvironment(self.__options.masterDataDirectory, True, self.__options.timeout, self.__options.retries)
         confProvider = configInterface.getConfigurationProvider().initializeProvider(gpEnv.getMasterPort())
-        gpArray = confProvider.loadSystemConfig(useUtilityMode=True)
+        self.__offline_mode = not is_segment_postmaster_up(gpEnv.getMasterDataDir())
+        if not self.__offline_mode:
+            gpArray = confProvider.loadSystemConfig(useUtilityMode=True)
+        else:
+            GP_SEG_DUMP_FILE = os.path.join(gpEnv.getMasterDataDir(), "gpsegconfig_dump")
+            logger.info(
+                "Master postmaster is DOWN. Loading segment details from %s file. Certain information might be outdated due to an unavailable database connection.. ",
+                GP_SEG_DUMP_FILE)
+            gpArray = confProvider.loadSystemConfigfromFile(GP_SEG_DUMP_FILE,verbose=False)
 
         # do it!
         if self.__options.showMirrorList:
@@ -1589,6 +1642,19 @@ class GpSystemStateProgram:
         else:
             # self.__options.showStatusStatistics OR default:
             exitCode = self.__showStatusStatistics(gpEnv, gpArray)
+
+        if self.__offline_mode and (self.__options.showMirrorList or
+                                    self.__options.showClusterConfig or
+                                    self.__options.showQuickStatus or
+                                    self.__options.showVersionInfo or
+                                    self.__options.showStandbyMasterInformation or
+                                    self.__options.showPortInformation):
+            self.__addClusterDownWarning()
+
+        # Return exit code 2 if gpstate is running in offline mode (i.e., unable to connect to the database).
+        # This behavior is retained for backward compatibility.
+        if self.__offline_mode:
+            exitCode = 2
 
         return exitCode
 

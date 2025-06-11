@@ -1065,13 +1065,15 @@ class GpArray:
 
     # --------------------------------------------------------------------
     @staticmethod
-    def initFromGpSegmentFile(filename):
+    def initFromGpSegmentFile(filename, verbose=True):
         """
         Factory method: creates a GpArray from the gp_segment_configuration file
         provided.
         Note: This is currently used only to run gpconfig in offline mode.
         """
-        logger.info("Detected gp_segment_configuration_file GUC set to '%s'. This file will be used instead of querying the catalog.", filename)
+        if verbose:
+            logger.info("Detected gp_segment_configuration_file GUC set to '%s'. This file will be used instead of querying the catalog.", filename)
+
         if not os.path.exists(filename):
             raise Exception("Unable to find file '{}' specified in the 'gp_segment_configuration_file' guc".format(filename))
 
@@ -1079,6 +1081,9 @@ class GpArray:
         try:
             with open(filename, 'r') as fp:
                 for line in fp:
+                    line = line.strip()
+                    if not line:
+                        continue  # skip blank lines
                     segdbs.append(Segment.initFromGpSegmentString(line))
         except Exception as e:
             raise Exception("Invalid format in file '{}' specified in the 'gp_segment_configuration_file' guc. {}".format(filename, str(e)))

@@ -5,7 +5,7 @@
 from gppylib import gplog, pgconf
 from gppylib.commands import gp
 from gppylib.db import catalog, dbconn
-from gppylib.utils import toNonNoneString, checkNotNone
+from gppylib.utils import toNonNoneString, checkNotNone, is_segment_postmaster_up, get_gp_version_from_postgres_cmd
 
 logger = gplog.get_default_logger()
 
@@ -44,17 +44,20 @@ class GpMasterEnvironment:
         if verbose:
             logger.info("local Greenplum Version: '%s'" % self.__gpVersion)
 
-        # read collation settings from master
-        if readFromMasterCatalog:
-            dbUrl = dbconn.DbURL(port=self.__masterPort, dbname='template1', timeout=timeout, retries=retries)
-            conn = dbconn.connect(dbUrl, utility=True)
+        if is_segment_postmaster_up(self.__masterDataDir):
+            # read collation settings from master
+            if readFromMasterCatalog:
+                dbUrl = dbconn.DbURL(port=self.__masterPort, dbname='template1', timeout=timeout, retries=retries)
+                conn = dbconn.connect(dbUrl, utility=True)
 
-            # MPP-13807, read/show the master's database version too
-            self.__pgVersion = dbconn.execSQLForSingletonRow(conn, "select version();")[0]
-            logger.info("master Greenplum Version: '%s'" % self.__pgVersion)
-            conn.close()
+                # MPP-13807, read/show the master's database version too
+                self.__pgVersion = dbconn.execSQLForSingletonRow(conn, "select version();")[0]
+                logger.info("Master Greenplum Version: '%s'" % self.__pgVersion)
+                conn.close()
+            else:
+                self.__pgVersion = None
         else:
-            self.__pgVersion = None
+            self.__pgVersion = get_gp_version_from_postgres_cmd()
 
 
     def getGpHome(self): return self.__gpHome

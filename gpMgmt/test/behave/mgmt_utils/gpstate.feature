@@ -805,3 +805,398 @@ Feature: gpstate tests
         And all files in gpAdminLogs directory are deleted
         And the background pid is killed on "master" segment
         And the gprecoverseg lock directory is removed
+
+
+########################### offline mode tests  ###########################
+## Start of offline mode tests
+    Scenario: gpstate -b logs cluster for a cluster where the mirrors failed over to primary in offline mode
+        Given a standard local demo cluster is running
+        And the database is running
+        When user stops all primary processes
+        And user can start transactions
+        And the user runs psql with "-c 'SELECT gp_request_fts_probe_scan()'" against database "postgres"
+        And the master goes down
+        And the user runs "gpstate -b"
+        Then gpstate output has rows with keys values
+            | Master instance                                         = Down                       |
+            | Master standby                                          =                              |
+            | Standby master state                                    = Standby host passive         |
+            | Total segment instance count from metadata              = 6                            |
+            | Primary Segment Status                                                                 |
+            | Total primary segments                                  = 3                            |
+            | Total primary segment valid \(at master\)               = 0                            |
+            | Total primary segment failures \(at master\)            = 3 .* <<<<<<<<                |
+            | Total number of postmaster.pid files missing            = 3 .* <<<<<<<<                |
+            | Total number of postmaster.pid files found              = 0                            |
+            | Total number of postmaster.pid PIDs missing             = 3 .* <<<<<<<<                |
+            | Total number of postmaster.pid PIDs found               = 0                            |
+            | Total number of /tmp lock files missing                 = 3 .* <<<<<<<<                |
+            | Total number of /tmp lock files found                   = 0                            |
+            | Total number postmaster processes missing               = 3 .* <<<<<<<<                |
+            | Total number postmaster processes found                 = 0                            |
+            | Mirror Segment Status                                                                  |
+            | Total mirror segments                                   = 3                            |
+            | Total mirror segment valid \(at master\)                = 3                            |
+            | Total mirror segment failures \(at master\)             = 0                            |
+            | Total number of postmaster.pid files missing            = 0                            |
+            | Total number of postmaster.pid files found              = 3                            |
+            | Total number of postmaster.pid PIDs missing             = 0                            |
+            | Total number of postmaster.pid PIDs found               = 3                            |
+            | Total number of /tmp lock files missing                 = 0                            |
+            | Total number of /tmp lock files found                   = 3                            |
+            | Total number postmaster processes missing               = 0                            |
+            | Total number postmaster processes found                 = 3                            |
+            | Total number mirror segments acting as primary segments = 3 .* <<<<<<<<                |
+            | Total number mirror segments acting as mirror segments  = 0                            |
+
+    Scenario: gpstate -c logs cluster info for a cluster that is unsynchronized in offline mode
+        Given a standard local demo cluster is running
+        When user stops all mirror processes
+        And user can start transactions
+        And the user runs psql with "-c 'SELECT gp_request_fts_probe_scan()'" against database "postgres"
+        And the master goes down
+        And the user runs "gpstate -c"
+        Then gpstate output looks like
+            | Status                        | Data State  | Primary | Datadir                 | Port   | Mirror | Datadir                        | Port   |
+            | Primary Active, Mirror Failed | Not In Sync | \S+     | .*/dbfast1/demoDataDir0 | [0-9]+ | \S+    | .*/dbfast_mirror1/demoDataDir0 | [0-9]+ |
+            | Primary Active, Mirror Failed | Not In Sync | \S+     | .*/dbfast2/demoDataDir1 | [0-9]+ | \S+    | .*/dbfast_mirror2/demoDataDir1 | [0-9]+ |
+            | Primary Active, Mirror Failed | Not In Sync | \S+     | .*/dbfast3/demoDataDir2 | [0-9]+ | \S+    | .*/dbfast_mirror3/demoDataDir2 | [0-9]+ |
+         And gpstate should print "3 primary segment\(s\) are not synchronized" to stdout
+
+    Scenario: gpstate -e logs errors when mirrors have failed over in offline mode
+        Given a standard local demo cluster is running
+        And user stops all primary processes
+        And user can start transactions
+        And the user runs psql with "-c 'SELECT gp_request_fts_probe_scan()'" against database "postgres"
+        When the master goes down
+        When the user runs "gpstate -e"
+        Then gpstate should print "Segments with Primary and Mirror Roles Switched" to stdout
+        And gpstate output looks like
+            | Current Primary | Port   | Mirror | Port   |
+            | \S+             | [0-9]+ | \S+    | [0-9]+ |
+            | \S+             | [0-9]+ | \S+    | [0-9]+ |
+            | \S+             | [0-9]+ | \S+    | [0-9]+ |
+        And gpstate should print "Unsynchronized Segment Pairs" to stdout
+        And gpstate output looks like
+            | Current Primary | Port   | WAL sync remaining bytes | Startup recovery remaining bytes | Mirror | Port   |
+            | \S+             | [0-9]+ | Unknown                  | Unknown                          | \S+    | [0-9]+ |
+            | \S+             | [0-9]+ | Unknown                  | Unknown                          | \S+    | [0-9]+ |
+            | \S+             | [0-9]+ | Unknown                  | Unknown                          | \S+    | [0-9]+ |
+        And gpstate should print "Downed Segments" to stdout
+        And gpstate output looks like
+            | Segment | Port   | Config status | Status                |
+            | \S+     | [0-9]+ | Down          | Down in configuration |
+            | \S+     | [0-9]+ | Down          | Down in configuration |
+            | \S+     | [0-9]+ | Down          | Down in configuration |
+        And the user runs "gpstart -a"
+
+    Scenario: gpstate -f logs master standby details in offline mode
+        Given a standard local demo cluster is running
+        When the user runs "gpstop -a"
+        When the user runs "gpstart -a"
+        When the master goes down
+        When the user runs "gpstate -f"
+        Then gpstate output has rows with keys values
+            | Standby master details                         |
+            | Standby address        =                       |
+            | Standby data directory = .*/standby            |
+            | Standby port           = [0-9]+                |
+            | Standby PID            = [0-9]+                |
+            | Standby status         = Standby host passive  |
+            | pg_stat_replication                            |
+            | failed to query -pg_stat_replication as master postmaster is down                    |
+        And the user runs "gpstart -a"
+
+    Scenario: gpstate -m logs mirror details in offline mode
+        Given a standard local demo cluster is running
+        When the master goes down
+        When the user runs "gpstate -m"
+        Then gpstate should print "Current GPDB mirror list and status" to stdout
+        And gpstate output looks like
+            | Mirror | Datadir                        | Port   | Status  | Data Status  |
+            | \S+    | .*/dbfast_mirror1/demoDataDir0 | [0-9]+ | Passive | Synchronized |
+            | \S+    | .*/dbfast_mirror2/demoDataDir1 | [0-9]+ | Passive | Synchronized |
+            | \S+    | .*/dbfast_mirror3/demoDataDir2 | [0-9]+ | Passive | Synchronized |
+        And the user runs "gpstart -a"
+
+    Scenario: gpstate -m warns when mirrors have failed over to primary in offline mode
+        Given a standard local demo cluster is running
+          And user stops all primary processes
+          And user can start transactions
+          And the user runs psql with "-c 'SELECT gp_request_fts_probe_scan()'" against database "postgres"
+          When the master goes down
+        When the user runs "gpstate -m"
+        Then gpstate should print "Current GPDB mirror list and status" to stdout
+        And gpstate output looks like
+            | Mirror | Datadir                        | Port   | Status            | Data Status |
+            | \S+    | .*/dbfast_mirror1/demoDataDir0 | [0-9]+ | Acting as Primary | Not In Sync |
+            | \S+    | .*/dbfast_mirror2/demoDataDir1 | [0-9]+ | Acting as Primary | Not In Sync |
+            | \S+    | .*/dbfast_mirror3/demoDataDir2 | [0-9]+ | Acting as Primary | Not In Sync |
+        And gpstate should print "3 segment\(s\) configured as mirror\(s\) are acting as primaries" to stdout
+        And gpstate should print "3 mirror segment\(s\) acting as primaries are not synchronized" to stdout
+
+    Scenario: gpstate -p logs port details in offline mode
+        Given a standard local demo cluster is running
+        When the master goes down
+        When the user runs "gpstate -p"
+        Then gpstate should print "Master segment instance .*/demoDataDir-1  port = .*" to stdout
+        And gpstate should print "Segment instance port assignments" to stdout
+        And gpstate output looks like
+            | Host | Datadir                         | Port   |
+            | \S+  | .*/dbfast1/demoDataDir0         | [0-9]+ |
+            | \S+  | .*/dbfast_mirror1/demoDataDir0  | [0-9]+ |
+            | \S+  | .*/dbfast2/demoDataDir1         | [0-9]+ |
+            | \S+  | .*/dbfast_mirror2/demoDataDir1  | [0-9]+ |
+            | \S+  | .*/dbfast3/demoDataDir2         | [0-9]+ |
+            | \S+  | .*/dbfast_mirror3/demoDataDir2  | [0-9]+ |
+
+    Scenario: gpstate -i logs version info for all segments in offline mode
+        Given a standard local demo cluster is running
+        When the master goes down
+        When the user runs "gpstate -i"
+        Then gpstate output looks like
+		  | Host | Datadir                        | Port   | Version                                                                           |
+		  | \S+  | .*/qddir/demoDataDir-1         | [0-9]+ |  unable to retrieve version   |
+		  | \S+  | .*/standby                     | [0-9]+ | PostgreSQL [0-9]+\.[0-9]+\.[0-9]+ \(Greenplum Database [0-9]+\.[0-9]+\.[0-9]+.*\) |
+		  | \S+  | .*/dbfast1/demoDataDir0        | [0-9]+ | PostgreSQL [0-9]+\.[0-9]+\.[0-9]+ \(Greenplum Database [0-9]+\.[0-9]+\.[0-9]+.*\) |
+		  | \S+  | .*/dbfast_mirror1/demoDataDir0 | [0-9]+ | PostgreSQL [0-9]+\.[0-9]+\.[0-9]+ \(Greenplum Database [0-9]+\.[0-9]+\.[0-9]+.*\) |
+		  | \S+  | .*/dbfast2/demoDataDir1        | [0-9]+ | PostgreSQL [0-9]+\.[0-9]+\.[0-9]+ \(Greenplum Database [0-9]+\.[0-9]+\.[0-9]+.*\) |
+		  | \S+  | .*/dbfast_mirror2/demoDataDir1 | [0-9]+ | PostgreSQL [0-9]+\.[0-9]+\.[0-9]+ \(Greenplum Database [0-9]+\.[0-9]+\.[0-9]+.*\) |
+		  | \S+  | .*/dbfast3/demoDataDir2        | [0-9]+ | PostgreSQL [0-9]+\.[0-9]+\.[0-9]+ \(Greenplum Database [0-9]+\.[0-9]+\.[0-9]+.*\) |
+		  | \S+  | .*/dbfast_mirror3/demoDataDir2 | [0-9]+ | PostgreSQL [0-9]+\.[0-9]+\.[0-9]+ \(Greenplum Database [0-9]+\.[0-9]+\.[0-9]+.*\) |
+		And gpstate should print "Unable to retrieve version data from all segments.  Review table above for details." to stdout
+
+    Scenario: gpstate -b logs cluster for a default cluster in offline mode
+        Given a standard local demo cluster is running
+        When the master goes down
+        And the user runs "gpstate -b"
+        And gpstate should print "Master postmaster is DOWN" to stdout
+        Then gpstate output has rows with keys values
+            | Master instance                                         = Down                       |
+            | Master standby                                          =                              |
+            | Standby master state                                    = Standby host passive         |
+            | Total segment instance count from metadata              = 6                            |
+            | Primary Segment Status                                                                 |
+            | Total primary segments                                  = 3                            |
+            | Total primary segment valid \(at master\)               = 3                            |
+            | Total primary segment failures \(at master\)            = 0                            |
+            | Total number of postmaster.pid files missing            = 0                            |
+            | Total number of postmaster.pid files found              = 3                            |
+            | Total number of postmaster.pid PIDs missing             = 0                            |
+            | Total number of postmaster.pid PIDs found               = 3                            |
+            | Total number of /tmp lock files missing                 = 0                            |
+            | Total number of /tmp lock files found                   = 3                            |
+            | Total number postmaster processes missing               = 0                            |
+            | Total number postmaster processes found                 = 3                            |
+            | Mirror Segment Status                                                                  |
+            | Total mirror segments                                   = 3                            |
+            | Total mirror segment valid \(at master\)                = 3                            |
+            | Total mirror segment failures \(at master\)             = 0                            |
+            | Total number of postmaster.pid files missing            = 0                            |
+            | Total number of postmaster.pid files found              = 3                            |
+            | Total number of postmaster.pid PIDs missing             = 0                            |
+            | Total number of postmaster.pid PIDs found               = 3                            |
+            | Total number of /tmp lock files missing                 = 0                            |
+            | Total number of /tmp lock files found                   = 3                            |
+            | Total number postmaster processes missing               = 0                            |
+            | Total number postmaster processes found                 = 3                            |
+            | Total number mirror segments acting as primary segments = 0                            |
+            | Total number mirror segments acting as mirror segments  = 3                            |
+
+     Scenario: gpstate logs when cluster is down when complete cluster is down
+        Given a standard local demo cluster is running
+        And the database is running
+        When the user runs "gpstop -a"
+        When the user runs "gpstate"
+        Then gpstate should return a return code of 2
+         And gpstate should print "Master postmaster is DOWN" to stdout
+        Then gpstate output has rows with keys values
+            | Master instance                                         = Down                                |
+            | Master standby                                          = \S+        |
+            | Total segment instance count from metadata              = 6                                   |
+            | Primary Segment Status                                                                 |
+            | Total primary segments                                  = 3                                   |
+            | Total primary segment valid \(at master\)               = 3                                   |
+            | Total primary segment failures \(at master\)            = 0                      |
+            | Total number of postmaster.pid files missing            = 3 .* <<<<<<<<                       |
+            | Total number of postmaster.pid files found              = 0                                   |
+            | Total number of postmaster.pid PIDs missing             = 3 .* <<<<<<<<                       |
+            | Total number of postmaster.pid PIDs found               = 0                                   |
+            | Total number of /tmp lock files missing                 = 3 .* <<<<<<<<                       |
+            | Total number of /tmp lock files found                   = 0                                   |
+            | Total number postmaster processes missing               = 3 .* <<<<<<<<                       |
+            | Total number postmaster processes found                 = 0                                   |
+            | Mirror Segment Status                                                                   |
+            | Total mirror segments                                   = 3                                   |
+            | Total mirror segment valid \(at master\)                = 3                                   |
+            | Total mirror segment failures \(at master\)             = 0                                |
+            | Total number of postmaster.pid files missing            = 3 .* <<<<<<<<                       |
+            | Total number of postmaster.pid files found              = 0                                   |
+            | Total number of postmaster.pid PIDs missing             = 3 .* <<<<<<<<                       |
+            | Total number of postmaster.pid PIDs found               = 0                                   |
+            | Total number of /tmp lock files missing                 = 3 .* <<<<<<<<                       |
+            | Total number of /tmp lock files found                   = 0                                   |
+            | Total number postmaster processes missing               = 3 .* <<<<<<<<                       |
+            | Total number postmaster processes found                 = 0                                   |
+            | Total number mirror segments acting as primary segments = 0                            |
+            | Total number mirror segments acting as mirror segments  = 3             |
+        And the user runs "gpstart -a"
+
+    Scenario: gpstate -p logs port details when cluster stop state
+        Given a standard local demo cluster is running
+        And the database is running
+        When the user runs "gpstop -a"
+        When the user runs "gpstate -p"
+        Then gpstate should return a return code of 2
+        Then gpstate should print "Master segment instance .*  port = .*" to stdout
+        And gpstate should print "Segment instance port assignments" to stdout
+        And gpstate should print "Master postmaster is DOWN" to stdout
+        And gpstate output looks like
+            | Host | Datadir                         | Port   |
+            | \S+  | .*/dbfast1/demoDataDir0         | [0-9]+ |
+            | \S+  | .*/dbfast_mirror1/demoDataDir0  | [0-9]+ |
+            | \S+  | .*/dbfast2/demoDataDir1         | [0-9]+ |
+            | \S+  | .*/dbfast_mirror2/demoDataDir1  | [0-9]+ |
+            | \S+  | .*/dbfast3/demoDataDir2         | [0-9]+ |
+            | \S+  | .*/dbfast_mirror3/demoDataDir2  | [0-9]+ |
+        And the user runs "gpstart -a"
+
+    Scenario: gpstate -c logs port details when cluster stop state
+        Given a standard local demo cluster is running
+        And the database is running
+        When the user runs "gpstop -a"
+        When the user runs "gpstate -c"
+        Then gpstate should return a return code of 2
+        And gpstate should print "Master postmaster is DOWN" to stdout
+        Then gpstate output looks like
+            | Status                        | Data State  | Primary | Datadir                 | Port   | Mirror | Datadir                        | Port   |
+            | Primary Failed, Mirror Failed | \S+ | \S+     | .*/dbfast1/demoDataDir0 | [0-9]+ | \S+    | .*/dbfast_mirror1/demoDataDir0 | [0-9]+ |
+            | Primary Failed, Mirror Failed | \S+ | \S+     | .*/dbfast2/demoDataDir1 | [0-9]+ | \S+    | .*/dbfast_mirror2/demoDataDir1 | [0-9]+ |
+            | Primary Failed, Mirror Failed | \S+ | \S+     | .*/dbfast3/demoDataDir2 | [0-9]+ | \S+    | .*/dbfast_mirror3/demoDataDir2 | [0-9]+ |
+        And the user runs "gpstart -a"
+
+
+    Scenario: gpstate -m logs mirror details when cluster stop state
+        Given a standard local demo cluster is running
+        And the database is running
+        When the user runs "gpstop -a"
+        When the user runs "gpstate -m"
+        Then gpstate should return a return code of 2
+        And gpstate should print "Master postmaster is DOWN" to stdout
+        Then gpstate output looks like
+            | Mirror | Datadir                  | Port   | Status  | Data Status  |
+            | \S+    | .*/dbfast_mirror1/demoDataDir0 | [0-9]+ | Passive | Synchronized |
+            | \S+    | .*/dbfast_mirror2/demoDataDir1 | [0-9]+ | Passive | Synchronized |
+            | \S+    | .*/dbfast_mirror3/demoDataDir2 | [0-9]+ | Passive | Synchronized |
+
+
+    Scenario: gpstate -s logs detailed information when cluster is down
+        Given a standard local demo cluster is running
+        And the database is running
+        When the user runs "gpstop -a"
+        When the user runs "gpstate -s"
+        Then gpstate should return a return code of 2
+        And gpstate should print "Master postmaster is DOWN" to stdout
+        Then gpstate output has rows with keys values
+            | Master Configuration & Status                         |
+            | Master host                   =                        |
+            | Master postgres process ID    = [0-9]+                 |
+            | Master data directory         = .*             |
+            | Master port                   = [0-9]+                 |
+            | Master current role           = utility                |
+            | Greenplum initsystem version  = Initial cluster version unavailable in offline mode |
+            | Greenplum current version     = [0-9]+\.[0-9]+\.[0-9]+.* |
+            | Postgres version              = \d+.*                  |
+            | Master standby                =                        |
+            | Segment Instance Status Report                         |
+            | Segment Info                                           |
+            | Hostname                        =                      |
+            | Address                         =                      |
+            | Datadir                         = .*      |
+            | Port                            = [0-9]+               |
+            | Mirroring Info                                         |
+            | Current role                    = Primary              |
+            | Preferred role                  = Primary              |
+            | Mirror status                   = \S+         |
+            | Status                                                 |
+            | PID                             = Not found               |
+            | Configuration reports status as = Up                   |
+            | Database status                 = Process error -- database process may be down                   |
+            | Segment Info                                           |
+            | Hostname                        =                      |
+            | Address                         =                      |
+            | Datadir                         = .*      |
+            | Port                            = [0-9]+               |
+            | Mirroring Info                                         |
+            | Current role                    = Mirror               |
+            | Preferred role                  = Mirror               |
+            | Mirror status                   = \S+            |
+            | Replication Info                                       |
+            | WAL Sent Location               = \S+                  |
+            | WAL Flush Location              = \S+                  |
+            | WAL Replay Location             = \S+                  |
+            | Status                                                 |
+            | PID                             = Not found               |
+            | Configuration reports status as = Up                   |
+            | Segment status                  = Process error -- database process may be down                   |
+            | Segment Info                                           |
+            | Hostname                        =                      |
+            | Address                         =                      |
+            | Datadir                         = .*      |
+            | Port                            = [0-9]+               |
+            | Mirroring Info                                         |
+            | Current role                    = Primary              |
+            | Preferred role                  = Primary              |
+            | Mirror status                   = Synchronized         |
+            | Status                                                 |
+            | PID                             = Not found               |
+            | Configuration reports status as = Up                   |
+            | Database status                 = Process error -- database process may be down                   |
+            | Segment Info                                           |
+            | Hostname                        =                      |
+            | Address                         =                      |
+            | Datadir                         = .*     |
+            | Port                            = [0-9]+               |
+            | Mirroring Info                                         |
+            | Current role                    = Mirror               |
+            | Preferred role                  = Mirror               |
+            | Mirror status                   = \S+            |
+            | Replication Info                                       |
+            | WAL Sent Location               = \S+                  |
+            | WAL Flush Location              = \S+                  |
+            | WAL Replay Location             = \S+                  |
+            | Status                                                 |
+            | PID                             = Not found               |
+            | Configuration reports status as = Up                   |
+            | Segment status                  = Process error -- database process may be down                   |
+            | Segment Info                                           |
+            | Hostname                        =                      |
+            | Address                         =                      |
+            | Datadir                         = .*      |
+            | Port                            = [0-9]+               |
+            | Mirroring Info                                         |
+            | Current role                    = Primary              |
+            | Preferred role                  = Primary              |
+            | Mirror status                   = Synchronized         |
+            | Status                                                 |
+            | PID                             = Not found            |
+            | Configuration reports status as = Up                   |
+            | Database status                 = Process error -- database process may be down                   |
+            | Segment Info                                           |
+            | Hostname                        =                      |
+            | Address                         =                      |
+            | Datadir                         = .*      |
+            | Port                            = [0-9]+               |
+            | Mirroring Info                                         |
+            | Current role                    = Mirror               |
+            | Preferred role                  = Mirror               |
+            | Mirror status                   = \S+            |
+            | Replication Info                                       |
+            | WAL Sent Location               = \S+                  |
+            | WAL Flush Location              = \S+                  |
+            | WAL Replay Location             = \S+                  |
+            | Status                                                 |
+            | PID                             = Not found               |
+            | Configuration reports status as = Up                   |
+            | Segment status                  = Process error -- database process may be down                   |
+        And the user runs "gpstart -a"

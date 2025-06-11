@@ -1,6 +1,8 @@
 import shutil, filecmp,re
 import os, fcntl, select, getpass, socket
 import stat
+
+
 try:
     from subprocess32 import *
 except:
@@ -15,6 +17,9 @@ from socket import gethostbyaddr
 logger = get_default_logger()
 
 _debug=0
+
+PG_CTL_STATUS_RUNNING = 0
+
 #############
 class ParseError(Exception):
     def __init__(self,parseType):
@@ -578,3 +583,73 @@ def convert_to_int_list(input_string):
     except:
         raise ValueError("contents should be comma-separated integers.")
 
+
+def is_segment_postmaster_up(data_directory):
+    """
+    Check if the PostgreSQL postmaster is running for the given data directory.
+    Returns True if it's running, otherwise False
+    """
+    try:
+        with open(os.devnull, 'w') as devnull:
+            ret = call(['pg_ctl', 'status', '-D', data_directory], stdout=devnull, stderr=devnull)
+        return ret == PG_CTL_STATUS_RUNNING
+    except Exception as e:
+        logger.debug("Error checking postmaster status for {}: {}".format(data_directory, e))
+        return False
+
+
+def get_gp_version_from_postgres_cmd():
+    """Get Greenplum version by running 'postgres --gp-version'.
+       >> postgres --gp-version
+       >> postgres (Greenplum Database) 7.4.0-dev.1067.g2f526e9be9a build dev
+    """
+    logger.debug("Running 'postgres --gp-version'")
+    try:
+        output = check_output(["postgres", "--gp-version"], stderr=STDOUT)
+        return output.decode("utf-8").strip()
+    except Exception as e:
+        logger.debug("Failed to run 'postgres --gp-version': {e}".format(e=e))
+        return None
+
+def extract_from_gp_version(initdb_version):
+    """Extract Greenplum version string from 'postgres --gp-version' output.
+       postgres --gp-version
+      input : postgres (Greenplum Database) 6.28.0-dev.332.g8431508d8b7 build dev
+      result:  6.28.0-dev.332.g8431508d8b7 build dev
+    """
+    pattern = r"\(Greenplum Database\)\s+([^\s]+)"
+    try:
+        match = re.search(pattern, initdb_version)
+        if match:
+            return match.group(1)
+        else:
+            logger.debug("Unexpected version string format: {initdb_version}".format(initdb_version=initdb_version))
+            return None
+    except Exception as e:
+        logger.debug("Failed to extract Greenplum version from {}: {}".format(initdb_version, e))
+        return None
+
+def get_postgres_version_from_pgctl():
+    """Get PostgreSQL version by running 'pg_ctl --version'.
+
+            postgres (Greenplum Database)
+         >>  pg_ctl --version
+         >>  pg_ctl (Greenplum Database) 9.4.26
+         Result : 9.4.26
+    """
+    logger.debug("Running 'pg_ctl --version'")
+    try:
+        output = check_output(["pg_ctl", "--version"], stderr=STDOUT)
+        decoded_output = output.decode("utf-8").strip()
+        logger.debug("pg_ctl output: {}".format(decoded_output))
+
+        # Example output: "pg_ctl (Greenplum Database) 12.22"
+        match = re.search(r"(\d+\.\d+(?:\.\d+)?)", decoded_output)
+        if match:
+            return match.group(1)
+        else:
+            logger.debug("No version number found in pg_ctl output.")
+            return None
+    except Exception as e:
+        logger.debug("Failed to run 'pg_ctl --version': {}")
+        return None
