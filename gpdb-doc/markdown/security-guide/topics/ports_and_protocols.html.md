@@ -71,6 +71,7 @@ Some add-on products and services that work with Greenplum Database have additio
 |EMC Data Domain and DD Boost|TCP 2049, NFS|Main port used by NFS. This port can be configured using the `nfs set server-port` command on the Data Domain server.|
 |EMC Data Domain and DD Boost|TCP 2051, replication|Used when replication is configured on the Data Domain system. This port can be configured using the `replication modify` command on the Data Domain server.|
 |Pgbouncer connection pooler|TCP, libpq|The pgbouncer connection pooler runs between libpq clients and Greenplum \(or PostgreSQL\) databases. It can be run on the Greenplum master host, but running it on a host outside of the Greenplum cluster is recommended. When it runs on a separate host, pgbouncer can act as a warm standby mechanism for the Greenplum master host, switching to the Greenplum standby host without requiring clients to reconfigure. Set the client connection port and the Greenplum master host address and port in the pgbouncer.ini configuration file.|
+|Gpservice Hub server|TCP 4242, gRPC server|The hub process is a gRPC server running on the master host, listening to requests from external clients (like the CLI). 4242 is default port, which is configurable during `gpservice init`.|
 
 **Parent topic:** [Greenplum Database Security Configuration Guide](../topics/preface.html)
 

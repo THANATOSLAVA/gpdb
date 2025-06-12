@@ -62,7 +62,7 @@ as well as scheduling tasks. gpservice is a platform that helps different parts 
 effectively. 
 
 **Hub**
-- The hub is the main server running on the main machine.
+- The hub is the main server running on the master host.
 - It listens to requests from external tools (like a command-line interface).
 
 The [`gpservice task`](gpservice-task.html.md) is a Greenplum serviceability task scheduler designed to execute
@@ -87,7 +87,7 @@ gpservice init --help  # to view the config options for gpservice
 > **Note** **Systemd** permissions are required to create the service. After running `gpservice init`, the configuration and default log file will be created.
 
 
-> **Limitation** The `gpservice init` command is expected to initialize only on the coordinator. Simultaneous initialization on a standby coordinator or other machine is not yet supported.  
+> **Limitation** The `gpservice init` command is expected to initialize only on the master. Simultaneous initialization on a standby master or other machine is not yet supported.
 
 
 #### Flag Options for `gpservice init`
@@ -99,7 +99,7 @@ gpservice init --help  # to view the config options for gpservice
 | `--log-dir`               | Path to the Greenplum log directory.                                                       | `~/gpAdminLogs`            |
 
 #### Examples
-1. Basic Initialization without TLS.
+1. Basic Initialization.
 
     ```commandline
     gpservice init 

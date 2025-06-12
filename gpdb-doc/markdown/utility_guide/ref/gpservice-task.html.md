@@ -150,16 +150,16 @@ The `gpservice task schedule` command will show a difference of current task env
 The following example shows scheduling tasks with the above task configuration file and environment variable applied to all tasks:
 
   ```bash
-  export COORDINATOR_DATA_DIRECTORY=<coordinator_env_location>
-  export PGPORT=<coodinator-port> 
-  gpservice task schedule --config-file <config-file-name> 
+  export MASTER_DATA_DIRECTORY=<master_env_location>
+  export PGPORT=<master-port>
+  gpservice task schedule --config-file <config-file-name>
   ```
 Preference will be given to the variables defined with the command.
 
 The following example shows setting specific environment variables if required for an individual task for command parameter in task configuration file:
 
   ```yaml
-    cmd : export COORDINATOR_DATA_DIRECTORY=<coordinator_env_location> & gprecoverseg -a 
+    cmd : export MASTER_DATA_DIRECTORY=<master_env_location> & gprecoverseg -a
   ```
 
 **Examples Where Pre-hook and Post-hook Can Be Useful:**
@@ -268,8 +268,8 @@ of '--pause' flag.
    gpservice task schedule --config-file task-config-file1.yaml
 
    # Update required shell variables
-   export PGPORT=7000
-   export COORDINATOR_DATA_DIRECTORY=/data/qddir/
+   export PGPORT=6000
+   export MASTER_DATA_DIRECTORY=/data/qddir/
 
    # Use the same task configuration file as before, execute task schedule again
    gpservice task schedule --config-file task-config-file1.yaml
@@ -380,7 +380,7 @@ to see more information on current running task.
     gpservice task status --detail
     ```
     The logs for failed operations can be found at the following location:
-     `~/gpAdminLogs/greenplum-<version>/gpservice_hub_<time>.log`
+     `~/gpAdminLogs/gpservice_hub_<time>.log`
 
 3. To get filtered output for a specific task run below command. 
 
