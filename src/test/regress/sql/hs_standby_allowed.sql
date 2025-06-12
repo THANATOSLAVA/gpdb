@@ -18,6 +18,12 @@ COPY hs1 TO '/tmp/copy_test';
 -- Access sequence directly
 select min_value as sequence_min_value from hsseq;
 
+-- 'FOR SHARE' is disallowed in postgres hot standby because 'row locks cannot be
+-- taken without updating the underlying data files'. However in 6X, we never take
+-- tuple/row level locks since the entire table is locked. So 'FOR SHARE' will be
+-- a legal hot standby command unless we backport the tuple lock code to 6X
+select * from hs1 FOR SHARE;
+
 -- Transactions
 
 begin;

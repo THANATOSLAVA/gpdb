@@ -1803,10 +1803,10 @@ ExecCheckXactReadOnly(PlannedStmt *plannedstmt)
 			continue;
 		}
 
-		/* CDB: Allow SELECT FOR SHARE/UPDATE except on hot standby
+		/* CDB: Allow SELECT FOR SHARE/UPDATE *
          *
          */
-        if (!IS_HOT_STANDBY_QD() && (rte->requiredPerms & ~(ACL_SELECT | ACL_SELECT_FOR_UPDATE)) == 0)
+		if ((rte->requiredPerms & ~(ACL_SELECT | ACL_SELECT_FOR_UPDATE)) == 0)
         {
         	ListCell   *cell;
         	bool foundRTI = false;

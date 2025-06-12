@@ -11,7 +11,6 @@ commit;
 
 -- SELECT
 
-select * from hs1 FOR SHARE;
 select * from hs1 FOR UPDATE;
 
 -- DML
