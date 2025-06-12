@@ -92,6 +92,7 @@ static Snapshot CurrentSnapshot = NULL;
 static Snapshot SecondarySnapshot = NULL;
 static Snapshot CatalogSnapshot = NULL;
 static Snapshot HistoricSnapshot = NULL;
+static Snapshot CachedRpSnapshot = NULL;
 
 /*
  * These are updated by GetSnapshotData.  We initialize them this way
@@ -162,7 +163,7 @@ typedef struct ExportedSnapshot
 static List *exportedSnapshots = NIL;
 
 
-static Snapshot CopySnapshot(Snapshot snapshot);
+static Snapshot CopySnapshot(Snapshot snapshot, bool topLevelContext);
 static void FreeSnapshot(Snapshot snapshot);
 static void SnapshotResetXmin(void);
 
@@ -196,6 +197,15 @@ static Snapshot GetRestorePointBasedSnapshot(void)
 	if (FirstSnapshotSet)
 		return CurrentSnapshot;
 
+	/* Throw an error if isolation level is not repeatable read */
+	if (!IsolationUsesXactSnapshot() && IS_RESTOREPOINT_HOT_STANDBY_BACKEND())
+	{
+		ereport(ERROR,
+				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+						errmsg("restorepoint snapshot mode requires an isolation level of REPEATABLE READ"),
+						errhint("Consider setting default_transaction_isolation to 'REPEATABLE READ' cluster wide.")));
+	}
+
 	/*
 	 * Now get the restore point name.
 	 * For QD, it is specified by GUC.
@@ -226,7 +236,9 @@ static Snapshot GetRestorePointBasedSnapshot(void)
 		strncpy(rpname, QEDtxContextInfo.gpSnapshotInfo.rpname, MAXFNAMELEN);
 	}
 
-	/* Now find the restore point hash entry, and import the snapshot */
+	/* Now find the restore point hash entry, return the cached snapshot
+	 * if it exists, else import the snapshot.
+	 */
 	LWLockAcquire(RestorePointSnapshotHashLock, LW_SHARED);
 	rp = hash_search(RestorePointSnapshotHash, rpname, HASH_FIND, &found);
 	if (!found)
@@ -239,6 +251,20 @@ static Snapshot GetRestorePointBasedSnapshot(void)
 							hash_get_num_entries(RestorePointSnapshotHash) < gp_max_restore_point_snapshots ? "" :
 								" increase gp_max_restore_point_snapshots and")));
 
+	/*
+	 * Return the cached snapshot if it exists and gp_hot_standby_snapshot_restore_point_name
+	 * has not been updated since it was last cached. The cached snapshot can be reused across
+	 * multiple transactions until gp_hot_standby_snapshot_restore_point_name is modified.
+	 */
+	if (CachedRpSnapshot != NULL &&
+		strcmp(CachedRpSnapshot->gpSnapshotInfo.rpname, rpname) == 0)
+	{
+		FirstSnapshotSet = true;
+		CurrentSnapshot = CachedRpSnapshot;
+		LWLockRelease(RestorePointSnapshotHashLock);
+		return CurrentSnapshot;
+	}
+
 	RpSnapshotFileName(snapshotname, rpname);
 	ImportSnapshot(snapshotname);
 	LWLockRelease(RestorePointSnapshotHashLock);
@@ -247,6 +273,14 @@ static Snapshot GetRestorePointBasedSnapshot(void)
 	/* For QD, populate the restore point name. */
 	StrNCpy(CurrentSnapshot->gpSnapshotInfo.rpname, rpname, MAXFNAMELEN);
 	CurrentSnapshot->gpSnapshotMode = GP_SNAPSHOT_MODE_RESTOREPOINT;
+
+	/*
+	 * Cache the snapshot to avoid importing until new restore point.
+	 * Free memory of old CachedRpSnapshot before assigning it a new value.
+	 */
+	if (CachedRpSnapshot)
+		pfree(CachedRpSnapshot);
+	CachedRpSnapshot = CopySnapshot(CurrentSnapshot, true);
 
 	return CurrentSnapshot;
 }
@@ -306,7 +340,7 @@ GetTransactionSnapshot(void)
 			else
 				CurrentSnapshot = GetSnapshotData(&CurrentSnapshotData, DistributedTransactionContext);
 			/* Make a saved copy */
-			CurrentSnapshot = CopySnapshot(CurrentSnapshot);
+			CurrentSnapshot = CopySnapshot(CurrentSnapshot, false);
 			FirstXactSnapshot = CurrentSnapshot;
 			/* Mark it as "registered" in FirstXactSnapshot */
 			FirstXactSnapshot->regd_count++;
@@ -616,7 +650,7 @@ SetTransactionSnapshot(Snapshot sourcesnap, VirtualTransactionId *sourcevxid,
 			SetSerializableTransactionSnapshot(CurrentSnapshot, sourcevxid,
 											   sourcepid);
 		/* Make a saved copy */
-		CurrentSnapshot = CopySnapshot(CurrentSnapshot);
+		CurrentSnapshot = CopySnapshot(CurrentSnapshot, false);
 		FirstXactSnapshot = CurrentSnapshot;
 		/* Mark it as "registered" in FirstXactSnapshot */
 		FirstXactSnapshot->regd_count++;
@@ -630,11 +664,13 @@ SetTransactionSnapshot(Snapshot sourcesnap, VirtualTransactionId *sourcevxid,
  * CopySnapshot
  *		Copy the given snapshot.
  *
- * The copy is palloc'd in TopTransactionContext and has initial refcounts set
- * to 0.  The returned snapshot has the copied flag set.
+ * The copy is palloc'd in either TopTransactionContext or TopMemoryContext
+ * depending on whether to persist memory across transactions (only needed
+ * for cached snapshot used by a hot standby's restore point snapshot mode).
+ * The initial refcounts is set to 0. The returned snapshot has the copied flag set.
  */
 static Snapshot
-CopySnapshot(Snapshot snapshot)
+CopySnapshot(Snapshot snapshot, bool topLevelContext)
 {
 	Snapshot	newsnap;
 	Size		subxipoff;
@@ -662,7 +698,11 @@ CopySnapshot(Snapshot snapshot)
 			sizeof(TransactionId);
 	}
 
-	newsnap = (Snapshot) MemoryContextAlloc(TopTransactionContext, size);
+	if (topLevelContext)
+		newsnap = (Snapshot) MemoryContextAlloc(TopMemoryContext, size);
+	else
+		newsnap = (Snapshot) MemoryContextAlloc(TopTransactionContext, size);
+
 	memcpy(newsnap, snapshot, sizeof(SnapshotData));
 
 	newsnap->regd_count = 0;
@@ -743,8 +783,6 @@ CopySnapshot(Snapshot snapshot)
 				snapshot->gpSnapshotInfo.distribSnapshotWithLocalMapping.currentLocalXidsCount;
 		}
 	}
-	if (snapshot->gpSnapshotMode == GP_SNAPSHOT_MODE_RESTOREPOINT)
-		StrNCpy(newsnap->gpSnapshotInfo.rpname, snapshot->gpSnapshotInfo.rpname, MAXFNAMELEN);
 
 	return newsnap;
 }
@@ -788,7 +826,7 @@ PushActiveSnapshot(Snapshot snap)
 	 * better to be sure.
 	 */
 	if (snap == CurrentSnapshot || snap == SecondarySnapshot || !snap->copied)
-		newactive->as_snap = CopySnapshot(snap);
+		newactive->as_snap = CopySnapshot(snap, false);
 	else
 		newactive->as_snap = snap;
 
@@ -811,7 +849,7 @@ PushActiveSnapshot(Snapshot snap)
 void
 PushCopiedSnapshot(Snapshot snapshot)
 {
-	PushActiveSnapshot(CopySnapshot(snapshot));
+	PushActiveSnapshot(CopySnapshot(snapshot, false));
 }
 
 /*
@@ -907,7 +945,7 @@ RegisterSnapshotOnOwner(Snapshot snapshot, ResourceOwner owner)
 		return InvalidSnapshot;
 
 	/* Static snapshot?  Create a persistent copy */
-	snap = snapshot->copied ? snapshot : CopySnapshot(snapshot);
+	snap = snapshot->copied ? snapshot : CopySnapshot(snapshot, false);
 
 	/* and tell resowner.c about it */
 	ResourceOwnerEnlargeSnapshots(owner);
@@ -1209,7 +1247,7 @@ ExportSnapshotWithName(Snapshot snapshot, const char *snapshot_name)
 	 */
 	if (!(InHotStandby && gp_hot_standby_snapshot_mode == HS_SNAPSHOT_RESTOREPOINT))
 	{
-		snapshot = CopySnapshot(snapshot);
+		snapshot = CopySnapshot(snapshot, false);
 
 		oldcxt = MemoryContextSwitchTo(TopTransactionContext);
 		esnap = (ExportedSnapshot *) palloc(sizeof(ExportedSnapshot));
@@ -1470,22 +1508,11 @@ ImportSnapshot(const char *idstr)
 	/*
 	 * If we are in read committed mode then the next query would execute with
 	 * a new snapshot thus making this function call quite useless.
-	 *
-	 * GPDB: throw a more pointed error if we are a hot standby trying to import
-	 * restore point based snapshot.
 	 */
 	if (!IsolationUsesXactSnapshot())
-	{
-		if (IS_RESTOREPOINT_HOT_STANDBY_BACKEND())
-			ereport(ERROR,
-					(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-					 errmsg("restorepoint snapshot mode requires an isolation level of REPEATABLE READ"),
-					 errhint("Consider setting default_transaction_isolation to 'REPEATABLE READ' cluster wide.")));
-		else
-			ereport(ERROR,
-					(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-					 errmsg("a snapshot-importing transaction must have isolation level SERIALIZABLE or REPEATABLE READ")));
-	}
+		ereport(ERROR,
+				(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+				errmsg("a snapshot-importing transaction must have isolation level SERIALIZABLE or REPEATABLE READ")));
 
 	/*
 	 * Verify the identifier: only 0-9, A-F and hyphens are allowed.  We do

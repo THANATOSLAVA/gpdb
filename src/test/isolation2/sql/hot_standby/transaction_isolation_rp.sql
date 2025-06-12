@@ -334,10 +334,59 @@ create extension if not exists gp_pitr;
 -1S: show gp_hot_standby_snapshot_mode;
 -1S: select gp_dist_wait_status();
 
+----------------------------------------------------------------
+-- Coverage for cached snapshot
+----------------------------------------------------------------
+!\retcode gpconfig -c gp_hot_standby_snapshot_mode -v restorepoint;
+!\retcode gpstop -u;
+1: create table hs_cached_snap(a int);
+1: insert into hs_cached_snap select * from generate_series(1,10);
+1: select gp_create_restore_point_and_wait('rp_cached', ARRAY[-1,0,1,2]);
+
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp_cached';
+-- first query on HS will cache the snapshot for above set restore-point
+-1S: select * from hs_cached_snap;
+-1S: select pg_ls_dir('pg_snapshots');
+
+-- Function to remove snapshot from standby cordinator
+-- start_ignore
+1: CREATE OR REPLACE FUNCTION remove_rp_snapshot(datadir text)
+	RETURNS BOOL LANGUAGE plpythonu AS $$
+	import subprocess
+	command = "find {}/pg_snapshots/gp_snapshot_for_restorepoint_rp_cached \
+				-exec rm -f {{}} \;".format(datadir)
+
+	# Run the find command using subprocess.Popen()
+	result = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+	rc = result.wait()
+	if rc == 0:
+		plpy.info("Snapshot file removed successfully.")
+		return True
+	else:
+		_, stderr = result.communicate()
+		plpy.error("Snapshot removal failed with error: %s" % stderr)
+		return False
+$$;
+-- end_ignore
+
+-- remove snapshot from standby cordinator to verify cached snapshot is used for
+-- subsequent query
+1: SELECT remove_rp_snapshot(datadir) FROM
+		gp_segment_configuration WHERE content = -1 and role = 'm';
+-- this should report zero snapshots
+-1S: select pg_ls_dir('pg_snapshots');
+
+-- second query will use the cached snapshot
+-1S: select * from hs_cached_snap;
+1q:
+-1Sq:
+
+!\retcode gpconfig -c gp_hot_standby_snapshot_mode -v inconsistent;
 !\retcode gpconfig -r default_transaction_isolation;
 !\retcode gpconfig -r debug_print_snapshot_dtm --skipvalidation;
 -- we can't simply reset gp_autostats_mode since it's default value(none) gets
 -- overwritten(on_no_stats) in the postgresql.conf sample file. So we explicitly
 -- set it to on_no_stats
 !\retcode gpconfig -c gp_autostats_mode -v on_no_stats;
-!\retcode gpstop -u;
+-- restart to remove snapshots from all segments
+!\retcode gpstop -ar;

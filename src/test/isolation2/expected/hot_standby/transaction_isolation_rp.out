@@ -809,6 +809,86 @@ SET
 ---------------------
 (0 rows)
 
+----------------------------------------------------------------
+-- Coverage for cached snapshot
+----------------------------------------------------------------
+!\retcode gpconfig -c gp_hot_standby_snapshot_mode -v restorepoint;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+1: create table hs_cached_snap(a int);
+CREATE
+1: insert into hs_cached_snap select * from generate_series(1,10);
+INSERT 10
+1: select gp_create_restore_point_and_wait('rp_cached', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp_cached';
+SET
+-- first query on HS will cache the snapshot for above set restore-point
+-1S: select * from hs_cached_snap;
+ a  
+----
+ 1  
+ 5  
+ 6  
+ 9  
+ 10 
+ 2  
+ 3  
+ 4  
+ 7  
+ 8  
+(10 rows)
+-1S: select pg_ls_dir('pg_snapshots');
+ pg_ls_dir                              
+----------------------------------------
+ gp_snapshot_for_restorepoint_rp_cached 
+(1 row)
+
+-- Function to remove snapshot from standby cordinator
+-- start_ignore
+1: CREATE OR REPLACE FUNCTION remove_rp_snapshot(datadir text) RETURNS BOOL LANGUAGE plpythonu AS $$ import subprocess command = "find {}/pg_snapshots/gp_snapshot_for_restorepoint_rp_cached \ -exec rm -f {{}} \;".format(datadir)
+# Run the find command using subprocess.Popen() result = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE) rc = result.wait() if rc == 0: plpy.info("Snapshot file removed successfully.") return True else: _, stderr = result.communicate() plpy.error("Snapshot removal failed with error: %s" % stderr) return False $$;
+CREATE
+-- end_ignore
+
+-- remove snapshot from standby cordinator to verify cached snapshot is used for
+-- subsequent query
+1: SELECT remove_rp_snapshot(datadir) FROM gp_segment_configuration WHERE content = -1 and role = 'm';
+ remove_rp_snapshot 
+--------------------
+ t                  
+(1 row)
+-- this should report zero snapshots
+-1S: select pg_ls_dir('pg_snapshots');
+ pg_ls_dir 
+-----------
+(0 rows)
+
+-- second query will use the cached snapshot
+-1S: select * from hs_cached_snap;
+ a  
+----
+ 2  
+ 3  
+ 4  
+ 7  
+ 8  
+ 1  
+ 5  
+ 6  
+ 9  
+ 10 
+(10 rows)
+1q: ... <quitting>
+-1Sq: ... <quitting>
+
+!\retcode gpconfig -c gp_hot_standby_snapshot_mode -v inconsistent;
+(exited with code 0)
 !\retcode gpconfig -r default_transaction_isolation;
 (exited with code 0)
 !\retcode gpconfig -r debug_print_snapshot_dtm --skipvalidation;
@@ -818,5 +898,6 @@ SET
 -- set it to on_no_stats
 !\retcode gpconfig -c gp_autostats_mode -v on_no_stats;
 (exited with code 0)
-!\retcode gpstop -u;
+-- restart to remove snapshots from all segments
+!\retcode gpstop -ar;
 (exited with code 0)
