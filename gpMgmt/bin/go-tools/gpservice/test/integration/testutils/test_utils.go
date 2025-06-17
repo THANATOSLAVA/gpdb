@@ -818,3 +818,17 @@ func WaitForExpectedStdout(t *testing.T, stdout *bytes.Buffer, expectedText stri
 		}
 	}
 }
+
+func ExecuteOnHost(host string, cmdStr string) (CmdResult, error) {
+	// The cmdStr is split into the command and its arguments.
+	parts := strings.Fields(cmdStr)
+	cmd := parts[0]
+	args := parts[1:]
+
+	genCmd := Command{
+		host:   host,
+		cmdStr: cmd,
+		args:   args,
+	}
+	return runCmd(genCmd)
+}

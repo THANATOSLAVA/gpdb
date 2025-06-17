@@ -568,16 +568,16 @@ func (s *Server) ExecuteTask(taskArgs *TaskDescriptor, streamSender *StreamArgs)
 // During service restart if the next schedule fetched from the previous task instance is within or equal
 // to the current time, then use the same schedule for the next task instance. If there is less time available
 // to set up the resume context(RESCHEDULE_TIME_WINDOW_BUFFER) then calculate new schedule by taking current time into account.
-func IsCurrentTimeWithinNextSchedule(nextScheduleTime string, bufferWindowInMinutes time.Duration) (bool, error) {
+func IsScheduleTimeAcceptable(nextScheduleTime string, bufferWindowInMinutes time.Duration) (bool, error) {
 	// Parse the given time string to time.Time
-	nextScheduleTimeValue, err := time.Parse(SCHEDULE_TIME_FORMAT, nextScheduleTime)
+	nextScheduleTimeValue, err := time.ParseInLocation(SCHEDULE_TIME_FORMAT, nextScheduleTime, time.Local)
 	if err != nil {
 		return false, err
 	}
 
 	// Determine the maximum allowable time window for the next schedule to remain valid
 	currentTimeWithBuffer := time.Now().Add(bufferWindowInMinutes).Format(SCHEDULE_TIME_FORMAT)
-	currentTimeWithBufferValue, err := time.Parse(SCHEDULE_TIME_FORMAT, currentTimeWithBuffer)
+	currentTimeWithBufferValue, err := time.ParseInLocation(SCHEDULE_TIME_FORMAT, currentTimeWithBuffer, time.Local)
 	if err != nil {
 		return false, err
 	}
@@ -588,12 +588,16 @@ func IsCurrentTimeWithinNextSchedule(nextScheduleTime string, bufferWindowInMinu
 	return currentTimeWithBufferValue.Before(nextScheduleTimeValue) || currentTimeWithBufferValue.Equal(nextScheduleTimeValue), nil
 }
 
+// GetNextScheduledTaskDuration calculates the duration until the next scheduled execution of a task.
+// This function handles two scenarios:
+// 1. New schedule calculation: When nextScheduledTime is "NA" or within the time buffer window, it calculates a new schedule based on the task's cron expression.
+// 2. Resume from previous schedule: When nextScheduledTime is outside the time buffer window, it uses the previously saved schedule time (useful during service restart).
 func GetNextScheduledTaskDuration(taskArgs *TaskDescriptor, nextScheduledTime string) (time.Duration, error) {
-	// Check if the given next schedule time can be scheduled or not.
-	isWithinTimeBuffer := false
+	// Check if the provided schedule time is acceptable to use
+	isScheduleTimeAcceptable := false
 	if nextScheduledTime != task_utils.NA.String() {
 		var err error
-		isWithinTimeBuffer, err = IsCurrentTimeWithinNextSchedule(nextScheduledTime, RESCHEDULE_TIME_WINDOW_BUFFER)
+		isScheduleTimeAcceptable, err = IsScheduleTimeAcceptable(nextScheduledTime, RESCHEDULE_TIME_WINDOW_BUFFER)
 		if err != nil {
 			return 0, err
 		}
@@ -601,27 +605,29 @@ func GetNextScheduledTaskDuration(taskArgs *TaskDescriptor, nextScheduledTime st
 
 	// Fetch the NextSchedule time and configure the timer to run the task
 	var duration time.Duration
-	if nextScheduledTime == task_utils.NA.String() || !isWithinTimeBuffer {
-		gplog.Debug("Calculating next schedule: current nextScheduledTime '%s' is within time buffer: %t", nextScheduledTime, isWithinTimeBuffer)
-		NextSchedule, err := NextScheduledTime(taskArgs.TaskConfigOptions.Name, taskArgs.TaskConfigOptions.Schedule)
+	if nextScheduledTime == task_utils.NA.String() || !isScheduleTimeAcceptable {
+		gplog.Debug("Calculating next schedule: provided nextScheduledTime '%s' is acceptable: %t", nextScheduledTime, isScheduleTimeAcceptable)
+		newScheduleTime, err := NextScheduledTime(taskArgs.TaskConfigOptions.Name, taskArgs.TaskConfigOptions.Schedule)
 		if err != nil {
 			return 0, fmt.Errorf("error getting next schedule time: %w", err)
 		}
 
 		// Set timer to next schedule
-		duration = time.Until(NextSchedule)
+		duration = time.Until(newScheduleTime)
 
 		// set the scheduled time for the next instance
-		GetLatestStatusInstance(taskArgs).ScheduledTime = NextSchedule.Format(SCHEDULE_TIME_FORMAT)
+		GetLatestStatusInstance(taskArgs).ScheduledTime = newScheduleTime.Format(SCHEDULE_TIME_FORMAT)
 	} else { // For the NextSchedule fetched from history file during grpc service crash recovery
 		gplog.Debug("Found existing schedule: %s", nextScheduledTime)
 		// Parse the string into a time.Time value
 		// this scenarios is applicable when a task is reloaded during service crash
-		// TODO: Once peristennce is supported this needs to be tested and modified accordingly.
-		parsedTime, err := time.Parse(SCHEDULE_TIME_FORMAT, nextScheduledTime)
+		parsedTime, err := time.ParseInLocation(SCHEDULE_TIME_FORMAT, nextScheduledTime, time.Local)
 		if err != nil {
 			return 0, fmt.Errorf("error parsing time: %s", err)
 		}
+
+		// Set timer to next schedule
+		gplog.Debug("Parsed time of next schedule: %s", parsedTime)
 		duration = time.Until(parsedTime)
 	}
 

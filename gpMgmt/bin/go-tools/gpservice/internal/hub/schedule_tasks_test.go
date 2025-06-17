@@ -603,6 +603,103 @@ func TestInitializeAndStartTask(t *testing.T) {
 
 }
 
+func TestGetNextScheduledTaskDuration(t *testing.T) {
+	_, _, logfile := testhelper.SetupTestLogger()
+
+	// Store original timezone to restore it later
+	originalTZ := os.Getenv("TZ")
+	// Set a specific timezone for this test
+	os.Setenv("TZ", "Asia/Kolkata")
+	defer func() {
+		os.Setenv("TZ", originalTZ)
+	}()
+
+	t.Run("honors a future nextScheduledTime in local timezone", func(t *testing.T) {
+		taskArgs := hub.NewTaskDescriptor()
+		taskArgs.TaskConfigOptions.Name = "future_task"
+		taskArgs.TaskConfigOptions.Schedule = "*/5 * * * *"
+
+		// Define a future time in the local timezone (Asia/Kolkata)
+		futureTime := time.Now().Add(2 * time.Minute)
+		nextScheduledTime := futureTime.Format(hub.SCHEDULE_TIME_FORMAT)
+
+		duration, err := hub.GetNextScheduledTaskDuration(taskArgs, nextScheduledTime)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		// The duration should be approximately 2 minutes, check for a reasonable range to avoid flaky tests.
+		if duration < (2*time.Minute-5*time.Second) || duration > (2*time.Minute+5*time.Second) {
+			t.Errorf("expected duration to be around 2 minutes, but got %v", duration)
+		}
+
+		// Verify log messages for honoring existing future schedule
+		testutils.AssertLogMessage(t, logfile, `\[DEBUG\]:-Found existing schedule: .*`)
+		testutils.AssertLogMessage(t, logfile, `\[DEBUG\]:-Parsed time of next schedule: .*`)
+	})
+
+	t.Run("reschedules a past-due nextScheduledTime in local timezone", func(t *testing.T) {
+		taskArgs := hub.NewTaskDescriptor()
+		taskArgs.TaskConfigOptions.Name = "past_task"
+		taskArgs.TaskConfigOptions.Schedule = "*/5 * * * *"
+
+		// Define a past time in the local timezone (Asia/Kolkata)
+		pastTime := time.Now().Add(-2 * time.Minute)
+		nextScheduledTime := pastTime.Format(hub.SCHEDULE_TIME_FORMAT)
+
+		duration, err := hub.GetNextScheduledTaskDuration(taskArgs, nextScheduledTime)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		// The duration should be > 0, indicating the new schedule is setup for the task's nextScheduledTime was in past.
+		if duration <= 0 {
+			t.Errorf("expected duration to be > 0 for a past schedule, but got %v", duration)
+		}
+
+		// Check that the task's next scheduled time was updated
+		updatedSchedule := hub.GetLatestStatusInstance(taskArgs).ScheduledTime
+		if updatedSchedule == nextScheduledTime {
+			t.Errorf("expected next scheduled time to be different from original schedule time '%s', but got '%s'", nextScheduledTime, updatedSchedule)
+		}
+
+		// Verify log messages for rescheduling past-due task
+		testutils.AssertLogMessage(t, logfile, `\[DEBUG\]:-Calculating next schedule: provided nextScheduledTime .* is acceptable: false`)
+		testutils.AssertLogMessage(t, logfile, `\[DEBUG\]:-Received schedule value \*/5 \* \* \* \* for task past_task`)
+	})
+
+	t.Run("reschedules a nextScheduledTime less than buffer window in local timezone", func(t *testing.T) {
+		taskArgs := hub.NewTaskDescriptor()
+		taskArgs.TaskConfigOptions.Name = "buffer_task"
+		taskArgs.TaskConfigOptions.Schedule = "*/5 * * * *"
+
+		// Define a buffer window time in the local timezone (Asia/Kolkata)
+		bufferWindowTime := time.Now().Add(hub.RESCHEDULE_TIME_WINDOW_BUFFER - 10 * time.Second)
+		nextScheduledTime := bufferWindowTime.Format(hub.SCHEDULE_TIME_FORMAT)
+
+		duration, err := hub.GetNextScheduledTaskDuration(taskArgs, nextScheduledTime)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		// The duration should be > RESCHEDULE_TIME_WINDOW_BUFFER, indicating the new schedule is setup for the task's nextScheduledTime was within buffer window.
+		// Check for a reasonable range to avoid flaky tests.
+		if duration < (hub.RESCHEDULE_TIME_WINDOW_BUFFER - 10 * time.Second) {
+			t.Errorf("expected duration to be > %v for a buffer window schedule, but got %v", hub.RESCHEDULE_TIME_WINDOW_BUFFER, duration)
+		}
+
+		// Check that the task's next scheduled time was updated
+		updatedSchedule := hub.GetLatestStatusInstance(taskArgs).ScheduledTime
+		if updatedSchedule == nextScheduledTime {
+			t.Errorf("expected next scheduled time to be different from original schedule time '%s', but got '%s'", nextScheduledTime, updatedSchedule)
+		}
+
+		// Verify log messages for rescheduling within buffer window
+		testutils.AssertLogMessage(t, logfile, `\[DEBUG\]:-Calculating next schedule: provided nextScheduledTime .* is acceptable: false`)
+		testutils.AssertLogMessage(t, logfile, `\[DEBUG\]:-Received schedule value \*/5 \* \* \* \* for task buffer_task`)
+	})
+}
+
 func TestAddTaskToTaskRegistryList(t *testing.T) {
 	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))

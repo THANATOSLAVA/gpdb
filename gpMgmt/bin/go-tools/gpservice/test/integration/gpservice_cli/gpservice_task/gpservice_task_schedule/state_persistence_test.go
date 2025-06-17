@@ -308,6 +308,99 @@ func TestTaskStatePersistence(t *testing.T) {
 		_ = os.RemoveAll(defaultTaskConfigFilePath)
 	})
 
+	t.Run("ensures a scheduled task executes and a paused task does not after a hub restart", func(t *testing.T) {
+		testutils.TestSetupInitAndStartService(t, *hostfile)
+
+		logFileTask1 := filepath.Join("/tmp", fmt.Sprintf("task1_output_%d.log", time.Now().UnixNano()))
+		logFileTask2 := filepath.Join("/tmp", fmt.Sprintf("task2_output_%d.log", time.Now().UnixNano()))
+
+		validConfig := []byte(fmt.Sprintf(`- name: sample_task1_paused
+  cmd: echo "task1 executed" > %s
+  schedule: '*/2 * * * *'
+
+- name: sample_task2_scheduled
+  cmd:  echo "task2 executed" > %s
+  schedule: '*/2 * * * *'`, logFileTask1, logFileTask2))
+
+		err := testutils.OverWriteTaskConfigFileContent(fd, validConfig)
+		if err != nil {
+			t.Fatalf("failed to write to temp task file: %v", err)
+		}
+
+		cliParams := []string{
+			"--config-file", fd.Name(),
+			"--pause", "sample_task1_paused",
+			"--verbose",
+		}
+		//Running the gpservice task schedule command
+		_, err = testutils.RuntaskSchedule("y\n", cliParams...)
+		if err != nil {
+			t.Fatalf("failed to schedule task: %v", err)
+		}
+
+		// Clean up any log files that might have been created by a pre-restart run.
+		preRestartCmd := fmt.Sprintf("rm -f %s %s", logFileTask1, logFileTask2)
+		_, _ = testutils.ExecuteOnHost("", preRestartCmd)
+
+		//Restart the gpservice hub to simulate a failure/restart
+		_, err = testutils.RunGpserviceStop()
+		if err != nil {
+			t.Fatalf("failed to stop service: %v", err)
+		}
+
+		_, err = testutils.RunGpserviceStart()
+		if err != nil {
+			t.Fatalf("failed to start service: %v", err)
+		}
+
+		// Wait for the scheduled task to execute
+		WaitUntilAnyTaskHasNExecutionsInState(t, 1, task_utils.SUCCEEDED)
+
+		// Verify task execution status
+		result, err := testutils.RuntaskStatus("--detail")
+		if err != nil {
+			t.Fatalf("failed to get task status: %v", err)
+		}
+
+		taskStatusMap := testutils.ParseTaskStatusLogData(result.OutputMsg)
+		
+		// Verify scheduled task state
+		if taskStatusMap["sample_task2_scheduled"][0]["Schedule_Status"] != "Scheduled" {
+			t.Errorf("expected scheduled task to be in Scheduled state but found %s", taskStatusMap["sample_task2_scheduled"][0]["Schedule_Status"])
+		}
+		
+		// Verify paused task state
+		if taskStatusMap["sample_task1_paused"][0]["Schedule_Status"] != "Paused" {
+			t.Errorf("expected paused task to be in Paused state but found %s", taskStatusMap["sample_task1_paused"][0]["Schedule_Status"])
+		}
+
+		// Verify the scheduled task (sample_task2_scheduled) ran
+		verifyCmd2 := fmt.Sprintf("ls %s", logFileTask2)
+		result, err = testutils.ExecuteOnHost("", verifyCmd2)
+		if err != nil {
+			// An error is expected if the file doesn't exist, so we only fail on unexpected errors.
+			if !strings.Contains(err.Error(), "exit status") {
+				t.Fatalf("failed to execute verification command for scheduled task: %v", err)
+			}
+		}
+		if result.ExitCode != 0 {
+			t.Errorf("Scheduled task did not run. Verification file '%s' was not found.", logFileTask2)
+		}
+
+		// Verify the paused task (sample_task1_paused) did NOT run
+		verifyCmd1 := fmt.Sprintf("ls %s", logFileTask1)
+		result, err = testutils.ExecuteOnHost("", verifyCmd1)
+		if err != nil && !strings.Contains(err.Error(), "exit status") {
+			t.Fatalf("failed to execute verification command for paused task: %v", err)
+		}
+		if result.ExitCode == 0 {
+			t.Errorf("Paused task ran, but it should not have. Verification file '%s' was found.", logFileTask1)
+		}
+
+		cleanupCmd := fmt.Sprintf("rm -f %s %s %s", logFileTask1, logFileTask2, defaultTaskConfigFilePath)
+		_, _ = testutils.ExecuteOnHost("", cleanupCmd)
+	})
+
 	t.Run("should be able to persist the previous execution status after hub restart", func(t *testing.T) {
 		testutils.TestSetupInitAndStartService(t, *hostfile)
 
@@ -349,7 +442,7 @@ func TestTaskStatePersistence(t *testing.T) {
 			t.Errorf("\nExpected string: %v \nGot: %v", string(validConfig), string(content))
 		}
 
-		WaitUntilNExecution(t, 2, task_utils.SUCCEEDED)
+		WaitUntilAnyTaskHasNExecutionsInState(t, 2, task_utils.SUCCEEDED)
 
 		result, err = testutils.RuntaskStatus("--detail")
 		if err != nil {
@@ -443,7 +536,7 @@ func TestTaskStatePersistence(t *testing.T) {
 			t.Errorf("\nExpected string: %v \nGot: %v", string(validConfig), string(content))
 		}
 
-		WaitUntilNExecution(t, 1, task_utils.RUNNING)
+		WaitUntilAnyTaskHasNExecutionsInState(t, 1, task_utils.RUNNING)
 
 		result, err = testutils.RuntaskStatus("--detail")
 		if err != nil {
@@ -535,7 +628,7 @@ func TestTaskStatePersistence(t *testing.T) {
 	})
 }
 
-func WaitUntilNExecution(t *testing.T, n int, state task_utils.TaskExecutionState) {
+func WaitUntilAnyTaskHasNExecutionsInState(t *testing.T, n int, state task_utils.TaskExecutionState) {
 	numTries := 300
 	for numTries > 0 {
 		result, err := testutils.RuntaskStatus("--detail")
@@ -547,22 +640,35 @@ func WaitUntilNExecution(t *testing.T, n int, state task_utils.TaskExecutionStat
 		}
 
 		taskStatusMap := testutils.ParseTaskStatusLogData(result.OutputMsg)
-		executionCount := len(taskStatusMap[""]) + 1
-		if executionCount < n {
-			continue
+
+		// Find any task that has at least N executions in the desired state
+		found := false
+		for _, taskStatus := range taskStatusMap {
+			if len(taskStatus) < n {
+				continue
+			}
+
+			// Count how many executions are in the desired state
+			executionsInState := 0
+			for _, status := range taskStatus {
+				runIDExecutionStatus, exists := status["RunID:Execution_Status"]
+				if !exists {
+					continue
+				}
+
+				parts := strings.SplitN(runIDExecutionStatus, ":", 2)
+				if len(parts) == 2 && parts[1] == state.String() {
+					executionsInState++
+				}
+			}
+
+			if executionsInState >= n {
+				found = true
+				break
+			}
 		}
 
-		if executionCount > n {
-			t.Fatalf("Execution count exceeded")
-		}
-
-		taskName := ""
-		if n == 1 {
-			taskName = "sample_task1"
-		}
-
-		parts := strings.SplitN(taskStatusMap[taskName][len(taskStatusMap[taskName])-1]["Cmd_PID:Status"], ":", 2)
-		if len(parts) == 2 && parts[1] == state.String() {
+		if found {
 			return
 		}
 
@@ -570,5 +676,5 @@ func WaitUntilNExecution(t *testing.T, n int, state task_utils.TaskExecutionStat
 		time.Sleep(1 * time.Second)
 	}
 
-	t.Fatalf("Timed out after %d seconds while waiting for task execution count %d", numTries, n)
+	t.Fatalf("Timed out after %d seconds while waiting for task execution count %d", 300-numTries, n)
 }
