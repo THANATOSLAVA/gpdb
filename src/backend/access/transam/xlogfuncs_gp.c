@@ -162,6 +162,8 @@ gp_create_restore_point_internal(PG_FUNCTION_ARGS)
 		SRF_RETURN_NEXT(funcctx, result);
 	}
 
+	cdbdisp_clearCdbPgResults(&context->cdb_pgresults);
+
 	SRF_RETURN_DONE(funcctx);
 }
 
@@ -290,6 +292,8 @@ gp_switch_wal_internal(PG_FUNCTION_ARGS)
 		context->index++;
 		SRF_RETURN_NEXT(funcctx, result);
 	}
+
+	cdbdisp_clearCdbPgResults(&context->cdb_pgresults);
 
 	SRF_RETURN_DONE(funcctx);
 }

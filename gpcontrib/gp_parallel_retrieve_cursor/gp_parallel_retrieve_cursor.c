@@ -174,6 +174,8 @@ gp_get_endpoints(PG_FUNCTION_ARGS)
 			}
 		}
 
+		cdbdisp_clearCdbPgResults(&cdb_pgresults);
+
 		/* get endpoint info on the coordinator */
 		LWLockAcquire(ParallelCursorEndpointLock, LW_SHARED);
 		int			cnt = 0;

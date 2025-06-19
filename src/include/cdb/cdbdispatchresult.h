@@ -25,6 +25,12 @@ struct StringInfoData;              /* #include "lib/stringinfo.h" */
 struct PQExpBufferData;             /* #include "libpq-int.h" */
 struct PGnotify;                    /* PGnotify ... #include "libpq-fe.h" */
 
+/*
+ * Storing dispatch results.
+ *
+ * NOTE: the memory for libpq results are malloc'ed, make sure to clean it up
+ * with cdbdisp_clearCdbPgResults (also see the comment of cdbdisp_returnResults).
+ */
 typedef struct CdbPgResults
 {
 	struct pg_result **pg_results;

@@ -810,6 +810,12 @@ cdbdisp_resultEnd(CdbDispatchResults *results, int sliceIndex)
 	return &results->resultArray[si->resultEnd];
 }
 
+
+/*
+ * Populate dispatch results to the provided cdb_pgresults.
+ *
+ * The caller must PQclear() each PGresult and free() the array in cdb_pgresults.
+ */
 void
 cdbdisp_returnResults(CdbDispatchResults *primaryResults, CdbPgResults *cdb_pgresults)
 {
