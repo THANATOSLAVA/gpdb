@@ -831,11 +831,45 @@ DROP TABLE skip_correlated_t1;
 DROP TABLE skip_correlated_t2;
 DROP TABLE skip_correlated_t3;
 DROP TABLE skip_correlated_t4;
-reset optimizer_join_order;
-reset optimizer_trace_fallback;
+
+--------------------------------------------------------------------------------
+-- Planner should fail due to skip-level correlation not supported. Query
+-- should not cause produce wrong results with Planner. FIXME: Currently ORCA
+-- generates a plan that errors out during execution.
+--------------------------------------------------------------------------------
+CREATE TABLE skip_csq_rep_t1 (a INT, b TEXT) DISTRIBUTED REPLICATED;
+INSERT INTO skip_csq_rep_t1 VALUES (1, 'label1'), (2, 'label2');
+CREATE TABLE skip_csq_rep_t2 (t1_id INT, param TEXT) DISTRIBUTED REPLICATED;
+INSERT INTO skip_csq_rep_t2 VALUES(1, 'empty'), (2, 'val');
+CREATE TABLE skip_csq_t3 (a INT, label TEXT);
+INSERT INTO skip_csq_t3 VALUES (10, 'label1'), (20, 'label2');
+
+EXPLAIN (COSTS OFF)
+SELECT t3.*,
+  (SELECT param
+   FROM skip_csq_rep_t2 t2
+   WHERE t1_id =
+       (SELECT a
+        FROM skip_csq_rep_t1 t1
+        WHERE t1.b = t3.label))
+FROM skip_csq_t3 t3;
+
+SELECT t3.*,
+  (SELECT param
+   FROM skip_csq_rep_t2 t2
+   WHERE t1_id =
+       (SELECT a
+        FROM skip_csq_rep_t1 t1
+        WHERE t1.b = t3.label))
+FROM skip_csq_t3 t3;
+
+DROP TABLE skip_csq_rep_t1;
+DROP TABLE skip_csq_rep_t2;
+DROP TABLE skip_csq_t3;
 
 -- ----------------------------------------------------------------------
 -- Test: teardown.sql
 -- ----------------------------------------------------------------------
 set client_min_messages='warning';
 drop schema qp_correlated_query cascade;
+reset optimizer_trace_fallback;

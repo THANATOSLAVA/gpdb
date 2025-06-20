@@ -437,7 +437,7 @@ bool QueryHasDistributedRelation(Query *q, bool recursive)
 				&& rte->rtekind == RTE_RELATION)
 		{
 			GpPolicy *policy = GpPolicyFetch(rte->relid);
-			if (GpPolicyIsPartitioned(policy))
+			if (GpPolicyIsPartitioned(policy) || GpPolicyIsReplicated(policy))
 			{
 				pfree(policy);
 				return true;
