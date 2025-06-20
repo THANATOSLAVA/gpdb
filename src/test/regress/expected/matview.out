@@ -1,3 +1,4 @@
+set optimizer_trace_fallback to on;
 -- create a table to use as a basis for views and materialized views in various combinations
 CREATE TABLE t (id int NOT NULL PRIMARY KEY, type text NOT NULL, amt numeric NOT NULL);
 INSERT INTO t VALUES
@@ -115,6 +116,7 @@ CREATE MATERIALIZED VIEW tvvm AS SELECT * FROM tvv;
 CREATE VIEW tvvmv AS SELECT * FROM tvvm;
 CREATE MATERIALIZED VIEW bb AS SELECT * FROM tvvmv;
 CREATE INDEX aa ON bb (grandtot);
+reset optimizer_trace_fallback;
 -- check that plans seem reasonable
 \d+ tvm
                     Materialized view "public.tvm"
@@ -165,8 +167,10 @@ View definition:
 Distributed by: (grandtot)
 
 -- test schema behavior
+set optimizer_trace_fallback to on;
 CREATE SCHEMA mvschema;
 ALTER MATERIALIZED VIEW tvm SET SCHEMA mvschema;
+reset optimizer_trace_fallback;
 \d+ tvm
 \d+ tvmm
                     Materialized view "public.tvmm"
@@ -195,6 +199,7 @@ View definition:
 Distributed by: (type)
 
 -- modify the underlying table data
+set optimizer_trace_fallback to on;
 INSERT INTO t VALUES (6, 'z', 13);
 -- confirm pre- and post-refresh contents of fairly simple materialized views
 SELECT * FROM tm ORDER BY type;
@@ -379,6 +384,7 @@ ROLLBACK;
 -- some additional tests not using base tables
 CREATE VIEW v_test1 AS SELECT 1 moo;
 CREATE VIEW v_test2 AS SELECT moo, 2*moo FROM v_test1 UNION ALL SELECT moo, 3*moo FROM v_test1;
+reset optimizer_trace_fallback;
 \d+ v_test2
                  View "public.v_test2"
   Column  |  Type   | Modifiers | Storage | Description 
@@ -394,7 +400,11 @@ UNION ALL
     3 * v_test1.moo
    FROM v_test1;
 
+set optimizer_trace_fallback to on;
 CREATE MATERIALIZED VIEW mv_test2 AS SELECT moo, 2*moo FROM v_test2 UNION ALL SELECT moo, 3*moo FROM v_test2;
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column(s) named 'moo' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+reset optimizer_trace_fallback;
 \d+ mv_test2
                   Materialized view "public.mv_test2"
   Column  |  Type   | Modifiers | Storage | Stats target | Description 
@@ -411,6 +421,7 @@ UNION ALL
    FROM v_test2;
 Distributed by: (moo)
 
+set optimizer_trace_fallback to on;
 CREATE MATERIALIZED VIEW mv_test3 AS SELECT * FROM mv_test2 WHERE moo = 12345;
 SELECT relispopulated FROM pg_class WHERE oid = 'mv_test3'::regclass;
  relispopulated 
@@ -539,6 +550,7 @@ WARNING:  column "u2" has type "unknown"
 DETAIL:  Proceeding with relation creation anyway.
 WARNING:  column "n" has type "unknown"
 DETAIL:  Proceeding with relation creation anyway.
+reset optimizer_trace_fallback;
 \d+ mv_unspecified_types
            Materialized view "public.mv_unspecified_types"
  Column |  Type   | Modifiers | Storage | Stats target | Description 
@@ -556,6 +568,7 @@ View definition:
     NULL::unknown AS n;
 Distributed by: (i)
 
+set optimizer_trace_fallback to on;
 SELECT * FROM mv_unspecified_types;
  i  | num  |  u  | u2  | n 
 ----+------+-----+-----+---
@@ -697,3 +710,244 @@ ERROR:  materialized view "mat_view_twn" has not been populated
 HINT:  Use the REFRESH MATERIALIZED VIEW command.
 DROP MATERIALIZED VIEW mat_view_twn;
 DROP TABLE mvtest_twn;
+reset optimizer_trace_fallback;
+-- Test refresh for random/distributed/replicated materialized view
+set optimizer_trace_fallback to on;
+-- Base relation is hash distributed
+create table base_rel_hash (a int) distributed by (a);
+insert into base_rel_hash select i from generate_series(1,3)i;
+analyze base_rel_hash;
+-- Materialized view is randomly distributed
+create materialized view base_rel_hash_mv_random as select * from base_rel_hash distributed randomly;
+select * from base_rel_hash_mv_random;
+ a 
+---
+ 3
+ 2
+ 1
+(3 rows)
+
+refresh materialized view base_rel_hash_mv_random with no data;
+select * from base_rel_hash_mv_random;
+ERROR:  materialized view "base_rel_hash_mv_random" has not been populated
+HINT:  Use the REFRESH MATERIALIZED VIEW command.
+refresh materialized view base_rel_hash_mv_random with data;
+select * from base_rel_hash_mv_random;
+ a 
+---
+ 1
+ 2
+ 3
+(3 rows)
+
+drop materialized view base_rel_hash_mv_random;
+-- Materialized view is hashed distributed
+create materialized view base_rel_hash_mv_hash as select * from base_rel_hash distributed by (a);
+select * from base_rel_hash_mv_hash;
+ a 
+---
+ 1
+ 2
+ 3
+(3 rows)
+
+refresh materialized view base_rel_hash_mv_hash with no data;
+select * from base_rel_hash_mv_hash;
+ERROR:  materialized view "base_rel_hash_mv_hash" has not been populated
+HINT:  Use the REFRESH MATERIALIZED VIEW command.
+refresh materialized view base_rel_hash_mv_hash with data;
+select * from base_rel_hash_mv_hash;
+ a 
+---
+ 2
+ 3
+ 1
+(3 rows)
+
+create unique index on base_rel_hash_mv_hash(a);
+refresh materialized view concurrently base_rel_hash_mv_hash;
+drop materialized view base_rel_hash_mv_hash;
+-- Materialized view is replicated distributed
+create materialized view base_rel_hash_mv_replicated as select * from base_rel_hash distributed replicated;
+select * from base_rel_hash_mv_replicated;
+ a 
+---
+ 2
+ 3
+ 1
+(3 rows)
+
+refresh materialized view base_rel_hash_mv_replicated with no data;
+select * from base_rel_hash_mv_replicated;
+ERROR:  materialized view "base_rel_hash_mv_replicated" has not been populated
+HINT:  Use the REFRESH MATERIALIZED VIEW command.
+refresh materialized view base_rel_hash_mv_replicated with data;
+select * from base_rel_hash_mv_replicated;
+ a 
+---
+ 2
+ 3
+ 1
+(3 rows)
+
+drop materialized view base_rel_hash_mv_replicated;
+drop table base_rel_hash;
+-- Base relation is randomly distributed
+create table base_rel_random (a int) distributed randomly;;
+insert into base_rel_random select i from generate_series(1,3)i;
+analyze base_rel_random;
+-- Materialized view is randomly distributed
+create materialized view base_rel_random_mv_random as select * from base_rel_random distributed randomly;
+select * from base_rel_random_mv_random;
+ a 
+---
+ 1
+ 3
+ 2
+(3 rows)
+
+refresh materialized view base_rel_random_mv_random with no data;
+select * from base_rel_random_mv_random;
+ERROR:  materialized view "base_rel_random_mv_random" has not been populated
+HINT:  Use the REFRESH MATERIALIZED VIEW command.
+refresh materialized view base_rel_random_mv_random with data;
+select * from base_rel_random_mv_random;
+ a 
+---
+ 2
+ 1
+ 3
+(3 rows)
+
+drop materialized view base_rel_random_mv_random;
+-- Materialized view is hashed distributed
+create materialized view base_rel_random_mv_hash as select * from  base_rel_random distributed by (a);
+select * from base_rel_random_mv_hash;
+ a 
+---
+ 1
+ 3
+ 2
+(3 rows)
+
+refresh materialized view base_rel_random_mv_hash with no data;
+select * from base_rel_random_mv_hash;
+ERROR:  materialized view "base_rel_random_mv_hash" has not been populated
+HINT:  Use the REFRESH MATERIALIZED VIEW command.
+refresh materialized view base_rel_random_mv_hash with data;
+select * from base_rel_random_mv_hash;
+ a 
+---
+ 3
+ 2
+ 1
+(3 rows)
+
+create unique index on base_rel_random_mv_hash(a);
+refresh materialized view concurrently base_rel_random_mv_hash;
+drop materialized view base_rel_random_mv_hash;
+-- Materialized view is replicated distributed
+create materialized view base_rel_random_mv_replicated as select * from  base_rel_random distributed replicated;
+select * from base_rel_random_mv_replicated;
+ a 
+---
+ 1
+ 3
+ 2
+(3 rows)
+
+refresh materialized view base_rel_random_mv_replicated with no data;
+select * from base_rel_random_mv_replicated;
+ERROR:  materialized view "base_rel_random_mv_replicated" has not been populated
+HINT:  Use the REFRESH MATERIALIZED VIEW command.
+refresh materialized view base_rel_random_mv_replicated with data;
+select * from base_rel_random_mv_replicated;
+ a 
+---
+ 1
+ 3
+ 2
+(3 rows)
+
+drop materialized view base_rel_random_mv_replicated;
+drop table base_rel_random;
+-- Base relation is replicated distributed
+create table base_rel_repl (a int) distributed replicated;
+insert into base_rel_repl select i from generate_series(1,3)i;
+analyze base_rel_repl;
+-- Materialized view is randomly distributed
+create materialized view base_rel_repl_mv_random as select * from base_rel_repl distributed randomly;
+select * from base_rel_repl_mv_random;
+ a 
+---
+ 1
+ 2
+ 3
+(3 rows)
+
+refresh materialized view base_rel_repl_mv_random with no data;
+select * from base_rel_repl_mv_random;
+ERROR:  materialized view "base_rel_repl_mv_random" has not been populated
+HINT:  Use the REFRESH MATERIALIZED VIEW command.
+refresh materialized view base_rel_repl_mv_random with data;
+select * from base_rel_repl_mv_random;
+ a 
+---
+ 1
+ 3
+ 2
+(3 rows)
+
+drop materialized view base_rel_repl_mv_random;
+-- Materialized view is hashed distributed
+create materialized view base_rel_repl_mv_hash as select * from base_rel_repl distributed by (a);
+select * from base_rel_repl_mv_hash;
+ a 
+---
+ 1
+ 2
+ 3
+(3 rows)
+
+refresh materialized view base_rel_repl_mv_hash with no data;
+select * from base_rel_repl_mv_hash;
+ERROR:  materialized view "base_rel_repl_mv_hash" has not been populated
+HINT:  Use the REFRESH MATERIALIZED VIEW command.
+refresh materialized view base_rel_repl_mv_hash with data;
+select * from base_rel_repl_mv_hash;
+ a 
+---
+ 1
+ 2
+ 3
+(3 rows)
+
+create unique index on base_rel_repl_mv_hash(a);
+refresh materialized view concurrently base_rel_repl_mv_hash;
+drop materialized view base_rel_repl_mv_hash;
+-- Materialized view is replicated distributed
+create materialized view base_rel_repl_mv_replicated as select * from base_rel_repl distributed replicated;
+select * from base_rel_repl_mv_replicated;
+ a 
+---
+ 1
+ 2
+ 3
+(3 rows)
+
+refresh materialized view base_rel_repl_mv_replicated with no data;
+select * from base_rel_repl_mv_replicated;
+ERROR:  materialized view "base_rel_repl_mv_replicated" has not been populated
+HINT:  Use the REFRESH MATERIALIZED VIEW command.
+refresh materialized view base_rel_repl_mv_replicated with data;
+select * from base_rel_repl_mv_replicated;
+ a 
+---
+ 1
+ 2
+ 3
+(3 rows)
+
+drop materialized view base_rel_repl_mv_replicated;
+drop table base_rel_repl;
+reset optimizer_trace_fallback;

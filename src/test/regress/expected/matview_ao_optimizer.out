@@ -1,0 +1,215 @@
+set optimizer_trace_fallback to on;
+drop role if exists matview_ao_role;
+NOTICE:  role "matview_ao_role" does not exist, skipping
+create role matview_ao_role;
+NOTICE:  resource queue required -- using default resource queue "pg_default"
+set role matview_ao_role;
+CREATE TABLE t_matview_ao (id int NOT NULL PRIMARY KEY, type text NOT NULL, amt numeric NOT NULL);
+INSERT INTO t_matview_ao VALUES
+  (1, 'x', 2),
+  (2, 'x', 3),
+  (3, 'y', 5),
+  (4, 'y', 7),
+  (5, 'z', 11);
+CREATE MATERIALIZED VIEW m_heap AS SELECT type, sum(amt) AS totamt FROM t_matview_ao GROUP BY type WITH NO DATA distributed by(type);
+CREATE UNIQUE INDEX m_heap_index ON m_heap(type);
+SELECT not relfrozenxid = '0'::xid as valid_relfrozenxid from pg_class where relname = 'm_heap';
+INFO:  GPORCA failed to produce a plan, falling back to planner
+DETAIL:  Feature not supported: Queries on master-only tables
+ valid_relfrozenxid 
+--------------------
+ t
+(1 row)
+
+SELECT * from m_heap;
+ERROR:  materialized view "m_heap" has not been populated
+HINT:  Use the REFRESH MATERIALIZED VIEW command.
+REFRESH MATERIALIZED VIEW CONCURRENTLY m_heap;
+ERROR:  CONCURRENTLY cannot be used when the materialized view is not populated
+REFRESH MATERIALIZED VIEW m_heap;
+SELECT * FROM m_heap;
+ type | totamt 
+------+--------
+ x    |      5
+ y    |     12
+ z    |     11
+(3 rows)
+
+REFRESH MATERIALIZED VIEW CONCURRENTLY m_heap;
+INFO:  GPORCA failed to produce a plan, falling back to planner
+DETAIL:  Feature not supported: Row-type variable
+CONTEXT:  SQL statement "SELECT newdata FROM pg_temp_197.pg_temp_27075 newdata WHERE newdata IS NOT NULL AND EXISTS (SELECT 1 FROM pg_temp_197.pg_temp_27075 newdata2 WHERE newdata2 IS NOT NULL AND newdata2 OPERATOR(pg_catalog.*=) newdata AND newdata2.ctid OPERATOR(pg_catalog.<>) newdata.ctid and newdata2.gp_segment_id = newdata.gp_segment_id)"
+INFO:  GPORCA failed to produce a plan, falling back to planner
+DETAIL:  Feature not supported: Row-type variable
+CONTEXT:  SQL statement "CREATE TEMP TABLE pg_temp_197.pg_temp_27075_2 AS SELECT mv.ctid AS tid, mv.gp_segment_id as sid, newdata.* FROM public.m_heap mv FULL JOIN pg_temp_197.pg_temp_27075 newdata ON (newdata.type OPERATOR(pg_catalog.=) mv.type AND newdata OPERATOR(pg_catalog.*=) mv) WHERE newdata IS NULL OR mv IS NULL ORDER BY tid DISTRIBUTED BY (type)"
+SELECT not relfrozenxid = '0'::xid as valid_relfrozenxid from pg_class where relname = 'm_heap';
+INFO:  GPORCA failed to produce a plan, falling back to planner
+DETAIL:  Feature not supported: Queries on master-only tables
+ valid_relfrozenxid 
+--------------------
+ t
+(1 row)
+
+SELECT * FROM m_heap;
+ type | totamt 
+------+--------
+ x    |      5
+ y    |     12
+ z    |     11
+(3 rows)
+
+REFRESH MATERIALIZED VIEW m_heap WITH NO DATA;
+SELECT * FROM m_heap;
+ERROR:  materialized view "m_heap" has not been populated
+HINT:  Use the REFRESH MATERIALIZED VIEW command.
+-- test WITH NO DATA is also dispatched to QEs
+select relispopulated from gp_dist_random('pg_class') where relname = 'm_heap';
+INFO:  GPORCA failed to produce a plan, falling back to planner
+DETAIL:  Feature not supported: gp_dist_random
+ relispopulated 
+----------------
+ f
+ f
+ f
+(3 rows)
+
+REFRESH MATERIALIZED VIEW m_heap;
+SELECT * FROM m_heap;
+ type | totamt 
+------+--------
+ x    |      5
+ y    |     12
+ z    |     11
+(3 rows)
+
+-- AO case
+CREATE MATERIALIZED VIEW m_ao with (appendonly=true) AS SELECT type, sum(amt) AS totamt FROM t_matview_ao GROUP BY type WITH NO DATA  distributed by(type);
+SELECT relfrozenxid from pg_class where relname = 'm_ao';
+INFO:  GPORCA failed to produce a plan, falling back to planner
+DETAIL:  Feature not supported: Queries on master-only tables
+ relfrozenxid 
+--------------
+            0
+(1 row)
+
+SELECT * from m_ao;
+ERROR:  materialized view "m_ao" has not been populated
+HINT:  Use the REFRESH MATERIALIZED VIEW command.
+-- set relfrozenxid to some valid value and validate REFRESH
+-- MATERIALIZED resets it to invalid value. This is to validate
+-- materialized views created before correctly setting relfrozenxid
+-- for appendoptimized materialized view get fixed with REFRESH.
+RESET role;
+SET allow_system_table_mods to ON;
+UPDATE pg_class SET relfrozenxid = '100'::xid where relname = 'm_ao';
+INFO:  GPORCA failed to produce a plan, falling back to planner
+DETAIL:  Feature not supported: Queries on master-only tables
+RESET allow_system_table_mods;
+SET ROLE matview_ao_role;
+REFRESH MATERIALIZED VIEW m_ao;
+SELECT relfrozenxid from pg_class where relname = 'm_ao';
+INFO:  GPORCA failed to produce a plan, falling back to planner
+DETAIL:  Feature not supported: Queries on master-only tables
+ relfrozenxid 
+--------------
+            0
+(1 row)
+
+SELECT * FROM m_ao;
+ type | totamt 
+------+--------
+ x    |      5
+ y    |     12
+ z    |     11
+(3 rows)
+
+REFRESH MATERIALIZED VIEW m_ao WITH NO DATA;
+SELECT * FROM m_ao;
+ERROR:  materialized view "m_ao" has not been populated
+HINT:  Use the REFRESH MATERIALIZED VIEW command.
+REFRESH MATERIALIZED VIEW m_ao;
+SELECT * FROM m_ao;
+ type | totamt 
+------+--------
+ x    |      5
+ y    |     12
+ z    |     11
+(3 rows)
+
+-- CO case
+CREATE MATERIALIZED VIEW m_aocs with (appendonly=true, orientation=column) AS SELECT type, sum(amt) AS totamt FROM t_matview_ao GROUP BY type WITH NO DATA  distributed by(type);
+SELECT relfrozenxid from pg_class where relname = 'm_aocs';
+INFO:  GPORCA failed to produce a plan, falling back to planner
+DETAIL:  Feature not supported: Queries on master-only tables
+ relfrozenxid 
+--------------
+            0
+(1 row)
+
+SELECT * from m_aocs;
+ERROR:  materialized view "m_aocs" has not been populated
+HINT:  Use the REFRESH MATERIALIZED VIEW command.
+-- set relfrozenxid to some valid value and validate REFRESH
+-- MATERIALIZED resets it to invalid value. This is to validate
+-- materialized views created before correctly setting relfrozenxid
+-- for appendoptimized materialized view get fixed with REFRESH.
+RESET role;
+SET allow_system_table_mods to ON;
+UPDATE pg_class SET relfrozenxid = '100'::xid where relname = 'm_aocs';
+INFO:  GPORCA failed to produce a plan, falling back to planner
+DETAIL:  Feature not supported: Queries on master-only tables
+RESET allow_system_table_mods;
+SET ROLE matview_ao_role;
+REFRESH MATERIALIZED VIEW m_aocs;
+SELECT relfrozenxid from pg_class where relname = 'm_aocs';
+INFO:  GPORCA failed to produce a plan, falling back to planner
+DETAIL:  Feature not supported: Queries on master-only tables
+ relfrozenxid 
+--------------
+            0
+(1 row)
+
+SELECT * FROM m_aocs;
+ type | totamt 
+------+--------
+ x    |      5
+ y    |     12
+ z    |     11
+(3 rows)
+
+REFRESH MATERIALIZED VIEW m_aocs WITH NO DATA;
+SELECT * FROM m_aocs;
+ERROR:  materialized view "m_aocs" has not been populated
+HINT:  Use the REFRESH MATERIALIZED VIEW command.
+REFRESH MATERIALIZED VIEW m_aocs;
+SELECT * FROM m_aocs;
+ type | totamt 
+------+--------
+ x    |      5
+ y    |     12
+ z    |     11
+(3 rows)
+
+reset optimizer_trace_fallback;
+\dm m_heap
+                   List of relations
+ Schema |  Name  |       Type        |      Owner      
+--------+--------+-------------------+-----------------
+ public | m_heap | materialized view | matview_ao_role
+(1 row)
+
+\dm m_ao
+                  List of relations
+ Schema | Name |       Type        |      Owner      
+--------+------+-------------------+-----------------
+ public | m_ao | materialized view | matview_ao_role
+(1 row)
+
+\dm m_aocs
+                   List of relations
+ Schema |  Name  |       Type        |      Owner      
+--------+--------+-------------------+-----------------
+ public | m_aocs | materialized view | matview_ao_role
+(1 row)
+
+RESET role;

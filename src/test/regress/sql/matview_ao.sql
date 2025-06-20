@@ -1,3 +1,4 @@
+set optimizer_trace_fallback to on;
 drop role if exists matview_ao_role;
 create role matview_ao_role;
 set role matview_ao_role;
@@ -72,6 +73,7 @@ REFRESH MATERIALIZED VIEW m_aocs WITH NO DATA;
 SELECT * FROM m_aocs;
 REFRESH MATERIALIZED VIEW m_aocs;
 SELECT * FROM m_aocs;
+reset optimizer_trace_fallback;
 
 \dm m_heap
 \dm m_ao

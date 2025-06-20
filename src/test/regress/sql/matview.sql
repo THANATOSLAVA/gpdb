@@ -1,3 +1,4 @@
+set optimizer_trace_fallback to on;
 -- create a table to use as a basis for views and materialized views in various combinations
 CREATE TABLE t (id int NOT NULL PRIMARY KEY, type text NOT NULL, amt numeric NOT NULL);
 INSERT INTO t VALUES
@@ -37,7 +38,7 @@ CREATE MATERIALIZED VIEW tvvm AS SELECT * FROM tvv;
 CREATE VIEW tvvmv AS SELECT * FROM tvvm;
 CREATE MATERIALIZED VIEW bb AS SELECT * FROM tvvmv;
 CREATE INDEX aa ON bb (grandtot);
-
+reset optimizer_trace_fallback;
 -- check that plans seem reasonable
 \d+ tvm
 \d+ tvm
@@ -45,14 +46,17 @@ CREATE INDEX aa ON bb (grandtot);
 \d+ bb
 
 -- test schema behavior
+set optimizer_trace_fallback to on;
 CREATE SCHEMA mvschema;
 ALTER MATERIALIZED VIEW tvm SET SCHEMA mvschema;
+reset optimizer_trace_fallback;
 \d+ tvm
 \d+ tvmm
 SET search_path = mvschema, public;
 \d+ tvm
 
 -- modify the underlying table data
+set optimizer_trace_fallback to on;
 INSERT INTO t VALUES (6, 'z', 13);
 
 -- confirm pre- and post-refresh contents of fairly simple materialized views
@@ -115,9 +119,13 @@ ROLLBACK;
 -- some additional tests not using base tables
 CREATE VIEW v_test1 AS SELECT 1 moo;
 CREATE VIEW v_test2 AS SELECT moo, 2*moo FROM v_test1 UNION ALL SELECT moo, 3*moo FROM v_test1;
+reset optimizer_trace_fallback;
 \d+ v_test2
+set optimizer_trace_fallback to on;
 CREATE MATERIALIZED VIEW mv_test2 AS SELECT moo, 2*moo FROM v_test2 UNION ALL SELECT moo, 3*moo FROM v_test2;
+reset optimizer_trace_fallback;
 \d+ mv_test2
+set optimizer_trace_fallback to on;
 CREATE MATERIALIZED VIEW mv_test3 AS SELECT * FROM mv_test2 WHERE moo = 12345;
 SELECT relispopulated FROM pg_class WHERE oid = 'mv_test3'::regclass;
 
@@ -189,7 +197,9 @@ DROP TABLE mvtest_v CASCADE;
 -- so that we don't end up with unknown-type columns.
 CREATE MATERIALIZED VIEW mv_unspecified_types AS
   SELECT 42 as i, 42.5 as num, 'foo' as u, 'foo'::unknown as u2, null as n;
+reset optimizer_trace_fallback;
 \d+ mv_unspecified_types
+set optimizer_trace_fallback to on;
 SELECT * FROM mv_unspecified_types;
 
 -- make sure that create WITH NO DATA does not plan the query (bug #13907)
@@ -282,3 +292,113 @@ SELECT * FROM mat_view_twn;
 
 DROP MATERIALIZED VIEW mat_view_twn;
 DROP TABLE mvtest_twn;
+reset optimizer_trace_fallback;
+
+-- Test refresh for random/distributed/replicated materialized view
+set optimizer_trace_fallback to on;
+
+-- Base relation is hash distributed
+create table base_rel_hash (a int) distributed by (a);
+insert into base_rel_hash select i from generate_series(1,3)i;
+analyze base_rel_hash;
+
+-- Materialized view is randomly distributed
+create materialized view base_rel_hash_mv_random as select * from base_rel_hash distributed randomly;
+select * from base_rel_hash_mv_random;
+refresh materialized view base_rel_hash_mv_random with no data;
+select * from base_rel_hash_mv_random;
+refresh materialized view base_rel_hash_mv_random with data;
+select * from base_rel_hash_mv_random;
+drop materialized view base_rel_hash_mv_random;
+
+-- Materialized view is hashed distributed
+create materialized view base_rel_hash_mv_hash as select * from base_rel_hash distributed by (a);
+select * from base_rel_hash_mv_hash;
+refresh materialized view base_rel_hash_mv_hash with no data;
+select * from base_rel_hash_mv_hash;
+refresh materialized view base_rel_hash_mv_hash with data;
+select * from base_rel_hash_mv_hash;
+create unique index on base_rel_hash_mv_hash(a);
+refresh materialized view concurrently base_rel_hash_mv_hash;
+drop materialized view base_rel_hash_mv_hash;
+
+-- Materialized view is replicated distributed
+create materialized view base_rel_hash_mv_replicated as select * from base_rel_hash distributed replicated;
+select * from base_rel_hash_mv_replicated;
+refresh materialized view base_rel_hash_mv_replicated with no data;
+select * from base_rel_hash_mv_replicated;
+refresh materialized view base_rel_hash_mv_replicated with data;
+select * from base_rel_hash_mv_replicated;
+drop materialized view base_rel_hash_mv_replicated;
+drop table base_rel_hash;
+
+-- Base relation is randomly distributed
+create table base_rel_random (a int) distributed randomly;;
+insert into base_rel_random select i from generate_series(1,3)i;
+analyze base_rel_random;
+
+-- Materialized view is randomly distributed
+create materialized view base_rel_random_mv_random as select * from base_rel_random distributed randomly;
+select * from base_rel_random_mv_random;
+refresh materialized view base_rel_random_mv_random with no data;
+select * from base_rel_random_mv_random;
+refresh materialized view base_rel_random_mv_random with data;
+select * from base_rel_random_mv_random;
+drop materialized view base_rel_random_mv_random;
+
+-- Materialized view is hashed distributed
+create materialized view base_rel_random_mv_hash as select * from  base_rel_random distributed by (a);
+select * from base_rel_random_mv_hash;
+refresh materialized view base_rel_random_mv_hash with no data;
+select * from base_rel_random_mv_hash;
+refresh materialized view base_rel_random_mv_hash with data;
+select * from base_rel_random_mv_hash;
+create unique index on base_rel_random_mv_hash(a);
+refresh materialized view concurrently base_rel_random_mv_hash;
+drop materialized view base_rel_random_mv_hash;
+
+-- Materialized view is replicated distributed
+create materialized view base_rel_random_mv_replicated as select * from  base_rel_random distributed replicated;
+select * from base_rel_random_mv_replicated;
+refresh materialized view base_rel_random_mv_replicated with no data;
+select * from base_rel_random_mv_replicated;
+refresh materialized view base_rel_random_mv_replicated with data;
+select * from base_rel_random_mv_replicated;
+drop materialized view base_rel_random_mv_replicated;
+drop table base_rel_random;
+
+-- Base relation is replicated distributed
+create table base_rel_repl (a int) distributed replicated;
+insert into base_rel_repl select i from generate_series(1,3)i;
+analyze base_rel_repl;
+
+-- Materialized view is randomly distributed
+create materialized view base_rel_repl_mv_random as select * from base_rel_repl distributed randomly;
+select * from base_rel_repl_mv_random;
+refresh materialized view base_rel_repl_mv_random with no data;
+select * from base_rel_repl_mv_random;
+refresh materialized view base_rel_repl_mv_random with data;
+select * from base_rel_repl_mv_random;
+drop materialized view base_rel_repl_mv_random;
+
+-- Materialized view is hashed distributed
+create materialized view base_rel_repl_mv_hash as select * from base_rel_repl distributed by (a);
+select * from base_rel_repl_mv_hash;
+refresh materialized view base_rel_repl_mv_hash with no data;
+select * from base_rel_repl_mv_hash;
+refresh materialized view base_rel_repl_mv_hash with data;
+select * from base_rel_repl_mv_hash;
+create unique index on base_rel_repl_mv_hash(a);
+refresh materialized view concurrently base_rel_repl_mv_hash;
+drop materialized view base_rel_repl_mv_hash;
+
+-- Materialized view is replicated distributed
+create materialized view base_rel_repl_mv_replicated as select * from base_rel_repl distributed replicated;
+select * from base_rel_repl_mv_replicated;
+refresh materialized view base_rel_repl_mv_replicated with no data;
+select * from base_rel_repl_mv_replicated;
+refresh materialized view base_rel_repl_mv_replicated with data;
+select * from base_rel_repl_mv_replicated;
+drop materialized view base_rel_repl_mv_replicated;
+drop table base_rel_repl;
+reset optimizer_trace_fallback;
