@@ -1,4 +1,4 @@
-name: GPORCA UnitTests 6X
+name: GPORCA UnitTests PR
 
 on:
   workflow_dispatch:

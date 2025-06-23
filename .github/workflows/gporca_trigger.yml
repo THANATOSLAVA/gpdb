@@ -1,4 +1,4 @@
-name: GPORCA 6X Trigger
+name: GPORCA Trigger
 
 on:
   workflow_dispatch:

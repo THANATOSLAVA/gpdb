@@ -36,31 +36,10 @@ runs:
           /bin/bash
       shell: bash
 
-    - name: Download Go Dependencies
-      env:
-        GIT_TOKEN: ${{ inputs.git_token }}
-      run: |
-        docker run --rm -v "$(pwd)/gpdb_src:/gpdb_src" \
-        -e GIT_TOKEN="${{ inputs.git_token }}" \
-        tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/golang:1.23 \
-        bash -c "
-          set -e;
-          curl -LO https://go.dev/dl/go1.23.6.linux-amd64.tar.gz;
-          rm -rf /usr/local/go;
-          tar -C /usr/local -xzf go1.23.6.linux-amd64.tar.gz;
-          export PATH=/usr/local/go/bin:\$PATH;
-          git config --global url.\"https://oauth2:\$GIT_TOKEN@github.gwd.broadcom.net/TNZ\".insteadOf \"https://github.gwd.broadcom.net/TNZ\";
-          export GOPATH=\$(pwd);
-          export PATH=\$PATH:\${GOPATH}/bin;
-          pushd /gpdb_src/gpMgmt/bin/go-tools;
-          make vendor;
-          popd;
-        "
-      shell: bash
-
     - name: Build GPDB
       run: |
         docker exec ${{ env.COMPILE_GPDB_CONTAINER_NAME }} bash -c "
+          /gpdb_src/concourse/scripts/download_go_dependencies.bash && \
           source /etc/profile && \
           git config --global --add safe.directory /gpdb_src && \
           export OUTPUT_ARTIFACT_DIR='gpdb_artifacts' && \
