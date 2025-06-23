@@ -309,6 +309,28 @@ stats\_period
 
     Default: 60
 
+auth\_krb\_server\_keyfile
+:   File path to Kerberos keytab file that pgbouncer will use to validate its identity with the Kerberos system. For more information, see the [Postgres documentation](https://www.postgresql.org/docs/current/runtime-config-connection.html#GUC-KRB-SERVER-KEYFILE). If this is not set, Kerberos authentication will fail.
+
+auth\_krb\_caseins\_users
+:   Whether or not to check for letter case when comparing the client provided username to Kerberos verified identity. For more information, see the [Postgres documentation](https://www.postgresql.org/docs/current/runtime-config-connection.html#GUC-KRB-CASEINS-USERS).
+
+    Default: 0
+
+auth\_gss\_accept\_delegation
+:   GSS option that tells `pgbouncer` whether or not to allow GSS delegation. For more information, see the [Postgres documentation](https://www.postgresql.org/docs/current/runtime-config-connection.html#GUC-GSS-ACCEPT-DELEGATION).
+
+    Default: 0
+
+auth\_gss\_parameter
+:   When using gss authentication using the `GSS` auth mode, this setting can be used in liu of the HBA file to set the `include_realm` and `krb_realm` options. For more information, see the [Postgres documentation](https://www.postgresql.org/docs/current/gssapi-auth.html).
+
+The section contains key=value lines like:
+
+    auth_gss_parameter = include_realm=1 krb_realm=EXAMPLE.COM
+
+
+
 ### <a id="logset"></a>Log Settings 
 
 syslog

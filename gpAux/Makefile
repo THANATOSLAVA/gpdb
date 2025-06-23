@@ -537,7 +537,7 @@ else
 	@if [ -f extensions/pgbouncer/source/autogen.sh ]; then \
 		cd extensions/pgbouncer/source; \
 		if [ ! -f configure ]; then ./autogen.sh ;fi; \
-		./configure --with-libevent=$(BLD_TOP)/ext/$(BLD_ARCH) --prefix=$(INSTLOC) --enable-evdns --with-pam --with-ldap; \
+		./configure --with-libevent=$(BLD_TOP)/ext/$(BLD_ARCH) --prefix=$(INSTLOC) --enable-evdns --with-pam --with-ldap --with-gss; \
 		$(MAKE)  install; \
 		cd $(BUILDDIR)/gpAux; \
 	else echo "skip compiling pgbouncer"; \

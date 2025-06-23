@@ -4,7 +4,7 @@ title: Using the PgBouncer Connection Pooler
 
 The PgBouncer utility manages connection pools for PostgreSQL and Greenplum Database connections.
 
-The following topics describe how to set up and use PgBouncer with Greenplum Database. Refer to the [PgBouncer web site](https://pgbouncer.github.io) for information about using PgBouncer with PostgreSQL.
+The following topics describe how to set up and use PgBouncer with Greenplum Database. For more information about using PgBouncer with PostgreSQL, see the [PgBouncer website](https://pgbouncer.github.io).
 
 -   [Overview](#topic_nzk_nqg_cs)
 -   [Migrating PgBouncer](#pgb_migrate)
@@ -238,9 +238,52 @@ auth_cipher = -aes-128-ecb
 ...
 ```
 
+### <a id="pgb_gss"></a>Configuring Kerberos-based Authentication for PgBouncer
+
+Starting with Greenplum Database version 6.30, PgBouncer supports native Kerberos authentication between the `psql` client and the `pgbouncer` process. There are 2 methods to config to use the Kerberos-based authentication:
+
+- Set `auth_type` to `gss`:
+
+    In this method, PgBouncer retrieves Kerberos parameters from the `auth_gss_parameter` setting. This parameter allows you to define options like `include_realm` and `krb_realm` using a `key=value` format, all on a single line.
+
+    Here’s an example of how to configure `auth_gss_parameter` in the `pgbouncer.ini` file:
+
+    ```
+    auth_gss_parameter = include_realm=1 krb_realm=EXAMPLE.COM
+    ```
+- Set `auth_type` to `hba`:
+
+    In this method, Kerberos parameters are parsed directly from the HBA configuration line. The HBA-format file must be specified using the `auth_hba_file` parameter in the `pgbouncer.ini` file.
+
+    Here’s an example of a GSS-based HBA line:
+
+    ```
+    host all gssuser/localhost@EXAMPLE.COM 0.0.0.0/0 gss include_realm=1 krb_realm=EXAMPLE.COM
+    ```
+
+In both methods, the `auth_krb_server_keyfile` parameter must be set in the PgBouncer configuration file. For more information, see the [PostgreSQL documentation](https://www.postgresql.org/docs/current/runtime-config-connection.html#GUC-KRB-SERVER-KEYFILE).
+
+
+If this parameter is not configured, Kerberos authentication will fail.
+
+
+> **Note** PgBouncer cannot perform client‐side Kerberos authentication with GPDB or PostgreSQL. Therefore, the authentication method between PgBouncer and the database server must be set to `trust` or another supported method.
+
+There are also two additional parameters related to Kerberos configuration:
+
+- `auth_krb_caseins_users`:
+
+    Determines whether letter case should be considered when comparing the client-provided username with the Kerberos-authenticated identity. For more information, see the [PostgreSQL documentation](https://www.postgresql.org/docs/current/runtime-config-connection.html#GUC-KRB-CASEINS-USERS).
+
+    Default: 0
+
+- `auth_gss_accept_delegation`:
+
+    GSS option that specifies whether PgBouncer should allow GSS credential delegation. For more information, see the [PostgreSQL documentation](https://www.postgresql.org/docs/current/runtime-config-connection.html#GUC-GSS-ACCEPT-DELEGATION).
+
 ## <a id="pgb_start"></a>Starting PgBouncer 
 
-You can run PgBouncer on the Greenplum Database master or on another server. If you install PgBouncer on a separate server, you can easily switch clients to the standby master by updating the PgBouncer configuration file and reloading the configuration using the PgBouncer Administration Console.
+PgBouncer can be run either on the Greenplum Database master host or on a separate server. Installing PgBouncer on a separate host allows for easier failover; you can redirect clients to the standby master by updating the PgBouncer configuration and reloading it through the PgBouncer Administration Console.
 
 Follow these steps to set up PgBouncer.
 
@@ -262,9 +305,11 @@ Follow these steps to set up PgBouncer.
     admin_users = gpadmin
     ```
 
-    The file lists databases and their connection details. The file also configures the PgBouncer instance. Refer to the [pgbouncer.ini](../../../utility_guide/ref/pgbouncer-ini.html) reference page for information about the format and content of a PgBouncer configuration file.
+    The file lists databases and their connection details. The file also configures the PgBouncer instance. For more information about the format and content of a PgBouncer configuration file, see the [pgbouncer.ini](../../../utility_guide/ref/pgbouncer-ini.html) reference page.
 
-2.  Create an authentication file. The filename should be the name you specified for the `auth_file` parameter of the `pgbouncer.ini` file, `users.txt`. Each line contains a user name and password. The format of the password string matches the `auth_type` you configured in the PgBouncer configuration file. If the `auth_type` parameter is `plain`, the password string is a clear text password, for example:
+2.  Create an authentication file named according to the value specified in the `auth_file` parameter of the `pgbouncer.ini` file (e.g., `users.txt`). Each line should contain a username and corresponding password. The password format must match the `auth_type` configured in PgBouncer.
+
+    For example, if `auth_type` is set to `plain`, the password should be in clear text, as shown below:
 
     ```
     "gpadmin" "gpadmin1234"
@@ -282,9 +327,9 @@ Follow these steps to set up PgBouncer.
     $ $GPHOME/bin/pgbouncer -d pgbouncer.ini
     ```
 
-    The `-d` option runs PgBouncer as a background \(daemon\) process. Refer to the [pgbouncer](../../../utility_guide/ref/pgbouncer.html) reference page for the `pgbouncer` command syntax and options.
+    The `-d` option runs PgBouncer as a background \(daemon\) process. For more information about the `pgbouncer` command syntax and options, see the [pgbouncer](../../../utility_guide/ref/pgbouncer.html) reference page.
 
-4.  Update your client applications to connect to `pgbouncer` instead of directly to Greenplum Database server. For example, to connect to the Greenplum database named `mydb` configured above, run `psql` as follows:
+4.  Update your client applications to connect to `pgbouncer` instead of directly to Greenplum database server. For example, to connect to the Greenplum database named `mydb` configured above, run `psql` as follows:
 
     ```
     $ psql -p 6543 -U someuser pgb_mydb
@@ -295,11 +340,11 @@ Follow these steps to set up PgBouncer.
 
 ## <a id="topic_manage"></a>Managing PgBouncer 
 
-PgBouncer provides a `psql`-like administration console. You log in to the PgBouncer Administration Console by specifying the PgBouncer port number and a virtual database named `pgbouncer`. The console accepts SQL-like commands that you can use to monitor, reconfigure, and manage PgBouncer.
+PgBouncer offers an administration console similar to `psql`. You connect to the PgBouncer Administration Console by specifying the PgBouncer port and the special virtual database named `pgbouncer`. The console accepts SQL-like commands for monitoring, managing, and reconfiguring PgBouncer.
 
 For complete documentation of PgBouncer Administration Console commands, refer to the [pgbouncer-admin](../../../utility_guide/ref/pgbouncer-admin.html) command reference.
 
-Follow these steps to get started with the PgBouncer Administration Console.
+Follow these steps to get started with the PgBouncer Administration Console:
 
 1.  Use `psql` to log in to the `pgbouncer` virtual database:
 
@@ -325,7 +370,7 @@ Follow these steps to get started with the PgBouncer Administration Console.
         [...]
     ```
 
-3.  If you update PgBouncer configuration by editing the `pgbouncer.ini` configuration file, you use the `RELOAD` command to reload the file:
+3.  If you update the PgBouncer configuration by editing the `pgbouncer.ini` configuration file, you can use the `RELOAD` command to reload the file:
 
     ```
     pgbouncer=# RELOAD;
