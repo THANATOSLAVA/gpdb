@@ -937,10 +937,11 @@ func TestRemoveHubService(t *testing.T) {
 		utils.System.Remove = func(path string) error {
 			return errors.New(testStr)
 		}
+
 		defer utils.ResetSystemFunctions()
 
-		err := platform.RemoveHubService("/path/to/service/file")
-		expectedErrPrefix := "could not remove hub service file /home/testuser/.config/systemd/user/path/to/service/file_hub.service: unable to remove file"
+		err := platform.RemoveHubService("test_gpservice")
+		expectedErrPrefix := "could not remove hub service file /home/testuser/.config/systemd/user/test_gpservice_hub.service: unable to remove file"
 		if !strings.HasPrefix(err.Error(), expectedErrPrefix) {
 			t.Fatalf("got %v, want %s", err, expectedErrPrefix)
 		}
@@ -977,8 +978,8 @@ func TestRemoveHubService(t *testing.T) {
 
 		defer utils.ResetSystemFunctions()
 
-		err := platform.RemoveHubService("/path/to/service/file")
-		expectedErrPrefix := "could not reload hub service file /home/testuser/.config/systemd/user/path/to/service/file_hub.service:"
+		err := platform.RemoveHubService("test_gpservice")
+		expectedErrPrefix := "could not reload hub service file /home/testuser/.config/systemd/user/test_gpservice_hub.service:"
 		if !strings.HasPrefix(err.Error(), expectedErrPrefix) {
 			t.Fatalf("got %v, want %s", err, expectedErrPrefix)
 		}
@@ -1017,6 +1018,7 @@ func GetPlatform(t *testing.T, os string) platform.Platform {
 	utils.System.CurrentUser = func() (*user.User, error) {
 		return &user.User{
 			Username: "testuser",
+			HomeDir:  "/home/testuser",
 		}, nil
 	}
 	defer utils.ResetSystemFunctions()

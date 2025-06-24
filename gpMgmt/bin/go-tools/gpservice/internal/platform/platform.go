@@ -46,7 +46,7 @@ func NewPlatform(os string) (Platform, error) {
 			UserArg:    "",
 			ServiceExt: "plist",
 			StatusArg:  "list",
-			ServiceDir: filepath.Join("/Users", user.Username, "Library", "LaunchAgents"),
+			ServiceDir: filepath.Join(user.HomeDir, "Library", "LaunchAgents"),
 		}, nil
 
 	case constants.PlatformLinux:
@@ -57,7 +57,7 @@ func NewPlatform(os string) (Platform, error) {
 			UserArg:    "--user",
 			ServiceExt: "service",
 			StatusArg:  "show",
-			ServiceDir: filepath.Join("/home", user.Username, ".config", "systemd", "user"),
+			ServiceDir: filepath.Join(user.HomeDir, ".config", "systemd", "user"),
 		}, nil
 
 	default:
