@@ -6,8 +6,8 @@ inputs:
 
 params:
   GPDB_VERSION: ""
-  username: ""
-  password: ""
+  BRCM_JFROG_USER: ""
+  BRCM_JFROG_TOKEN: ""
   RUN_SCRIPT: "gpdb_src/tools/gpdb6-docker-compose-systemd/scripts/coordinate-everything.bash;"
 
 run:

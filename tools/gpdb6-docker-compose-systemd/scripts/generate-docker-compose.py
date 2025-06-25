@@ -80,13 +80,13 @@ volumes:
     driver_opts:
       o: bind
       type: none
-      device: ${GPDB6_SRC}
+      device: ${GPDB_SRC}
 
   gpdb_scripts_volume:
     driver_opts:
       o: bind
       type: none
-      device: ${GPDB6_SRC:?err}/tools/gpdb6-docker-compose-systemd/scripts
+      device: ${GPDB_SRC:?err}/tools/gpdb6-docker-compose-systemd/scripts
 
   gpdb_rpm_volume:
     driver_opts:
@@ -123,7 +123,7 @@ gpdb_scripts_volume = {
         "driver_opts": {
             "o": "bind",
             "type": "none",
-            "device": "${GPDB6_SRC:?err}/tools/gpdb6-docker-compose-systemd/scripts"
+            "device": "${GPDB_SRC:?err}/tools/gpdb6-docker-compose-systemd/scripts"
             }
         }
 
@@ -148,7 +148,7 @@ _volumes = {
             "driver_opts": {
                 "o": "bind",
                 "type": "none",
-                "device": "${GPDB6_SRC}"
+                "device": "${GPDB_SRC}"
                 }
             },
         "gpdb_scripts_volume": gpdb_scripts_volume,
