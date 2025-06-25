@@ -23,22 +23,35 @@ if systemctl list-units --failed | grep 'network.service'; then
     systemctl reset-failed network.service
 fi
 
-# Wait until systemd and dbus are ready
-echo "Waiting for systemd and dbus to be available..."
-for i in {1..30}; do
-  if systemctl is-system-running; then
-    echo "Systemd is up."
-    break
-  fi
-  echo "Systemd not ready yet... ($i)"
-  sleep 1
-done
+wait_for_systemd() {
+    local attempt=1
+    local max_attempts=30
+    local sleep_interval=1
 
-if ! systemctl is-system-running --quiet; then
-  echo "Systemd is not ready after waiting. Exiting."
-  exit 1
-fi
+    while [[ $attempt -le $max_attempts ]]; do
+        local status
+        status=$(systemctl is-system-running 2>/dev/null) || status="unknown"
 
+        if systemctl is-system-running --quiet 2>/dev/null; then
+            echo "Success: systemctl ready with status '${status}' after ${attempt} attempts."
+            return 0
+        fi
+
+        if [[ $attempt -eq $max_attempts ]]; then
+            echo "Error: systemctl failed to start with status '${status}' after $max_attempts attempts."
+            return 1
+        fi
+
+        echo "Info: ${attempt}/${max_attempts} attempts waiting for systemctl to be ready with current status '${status}'."
+        sleep $sleep_interval
+        ((attempt++))
+    done
+}
+
+echo "Waiting for systemctl..."
+wait_for_systemd
+
+echo "Starting services..."
 if [ -f /etc/redhat-release ] && grep -q "Red Hat Enterprise Linux" /etc/redhat-release; then
 	systemctl unmask dbus-org.freedesktop.login1.service
 	systemctl unmask systemd-logind.service
