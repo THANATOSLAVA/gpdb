@@ -1,4 +1,7 @@
-#! /bin/bash
+#!/bin/bash
+# Copyright (c) 2017-Present Broadcom, Inc. or its affiliates
+
+set -eu -o pipefail
 
 # Initialize an array to store the IP and Hostname pairs of all containers
 declare -A container_info

@@ -8,7 +8,7 @@ params:
   GPDB_VERSION: ""
   username: ""
   password: ""
-  RUN_SCRIPT: "gpdb_src/tools/gpdb6-docker-compose-systemd/scripts/coordinate-everything.sh;"
+  RUN_SCRIPT: "gpdb_src/tools/gpdb6-docker-compose-systemd/scripts/coordinate-everything.bash;"
 
 run:
   #TODO make a local copy of https://gitlab.eng.vmware.com/devtools/runway/utils/-/blob/master/app/dind/centos/entrypoint.sh

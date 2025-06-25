@@ -1,5 +1,7 @@
-#! /bin/bash
-set -ex
+#!/bin/bash
+# Copyright (c) 2017-Present Broadcom, Inc. or its affiliates
+
+set -eu -o pipefail
 
 allhosts_file=$1
 
@@ -16,7 +18,7 @@ while read host; do
 done < $allhosts_file
 
 # Generate script to automatically update /etc/hosts on the main concourse container
-# Inspired by `create_etc_hosts_file.sh`
+# Inspired by `create_etc_hosts_file.bash`
 cat > ~/add_docker_to_etc_host.sh << "SCRIPT"
 if docker ps &> /dev/null; then
 # Clear-out entry for /etc/hosts
@@ -44,5 +46,3 @@ Host cdw sdw*
  User gpadmin
  StrictHostKeyChecking no
 " >> ~/.ssh/config
-
-set +ex

@@ -1,6 +1,7 @@
-#! /bin/bash
+#!/bin/bash
+# Copyright (c) 2017-Present Broadcom, Inc. or its affiliates
 
-set -ex
+set -eu -o pipefail
 
 test -n $username || exit 1
 test -n $password || exit 1
@@ -31,7 +32,7 @@ EOF
 
 export GPDB6_SRC=$(pwd)/gpdb_src
 export BASE_DIR=$(pwd)
-# Used to determine if we want to skip chown during install-and-prep-for-gpdb.sh
+# Used to determine if we want to skip chown during install-and-prep-for-gpdb.bash
 export CHOWN_GPDB_SRC=${CHOWN_GPDB_SRC:-true}
 # There are install types for installing gpdb
 # 1. source: uses a tarball .tar.gz
@@ -43,7 +44,7 @@ if [ "${INSTALL_TYPE}" = "source" ]; then
 fi
 
 SEGMENT_HOSTS=${NUMBER_OF_NODES}
-RESERVE_SPARE_HOSTS=${RESERVE_SPARE_HOSTS}
+RESERVE_SPARE_HOSTS=${RESERVE_SPARE_HOSTS:-false}
 allhosts_file="${GPDB6_SRC}/tools/gpdb6-docker-compose-systemd/scripts/configs/allhosts"
 hosts_file="${GPDB6_SRC}/tools/gpdb6-docker-compose-systemd/scripts/configs/hostfile"
 
@@ -97,37 +98,37 @@ SUDO_ACCESS_ON_HOSTS=${SUDO_ACCESS_ON_HOSTS:-0}
 
 # Install and prepare for GPDB
 while read host; do
-	docker exec -e CHOWN_GPDB_SRC ${host} /gpdb_scripts/install-and-prep-for-gpdb.sh "$INSTALL_TYPE" "${GPDB_VERSION}"
+	docker exec -e CHOWN_GPDB_SRC ${host} /gpdb_scripts/install-and-prep-for-gpdb.bash "$INSTALL_TYPE" "${GPDB_VERSION}"
 done </tmp/allhosts
 
 pushd gpdb_src/tools/gpdb6-docker-compose-systemd/scripts
 if (($SUDO_ACCESS_ON_HOSTS)); then
-	bash provide_sudo_access.sh
+	bash provide_sudo_access.bash
 fi
 
 # create /etc/hosts file with all container ip addresses
-bash create_etc_hosts_file.sh
+bash create_etc_hosts_file.bash
 SEGMENT_HOSTS=$((SEGMENT_HOSTS - 1))
 
 GPDB_INITIALIZE=${GPDB_INITIALIZE:-true}
 if [ "${GPDB_INITIALIZE}" = true ]; then
-	bash create-gpdb-cluster.sh "${SEGMENT_HOSTS}"
+	bash create-gpdb-cluster.bash "${SEGMENT_HOSTS}"
 fi
 
 # Enable the main docker to ssh to the docker in docker
-bash enable-ssh-to-docker-from-concourse-container.sh "${allhosts_file}"
+bash enable-ssh-to-docker-from-concourse-container.bash "${allhosts_file}"
 popd
 
 # (OPTIONAL)
 # Script that can be executed right after creating the cluster.
 # For example, you can add the following in concourse:
 #     RUN_SCRIPT: "
-#     bash some-script.sh;
-#     ssh cdw run-script-on-cdw.sh;
+#     bash some-script.bash;
+#     ssh cdw run-script-on-cdw.bash;
 #     etc
 #     "
 #
-# Alternatively, you can call this script (build_docker_compose_cluster.sh) in
+# Alternatively, you can call this script (build_docker_compose_cluster.bash) in
 # your general setup and run your commands after this script has been
 # executed.
 if [ -n "${RUN_SCRIPT}" ]; then

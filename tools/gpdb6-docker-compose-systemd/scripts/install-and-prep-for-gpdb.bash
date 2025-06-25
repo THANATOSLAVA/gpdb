@@ -1,5 +1,7 @@
-#! /bin/bash
-set -ex
+#!/bin/bash
+# Copyright (c) 2017-Present Broadcom, Inc. or its affiliates
+
+set -eu -o pipefail
 
 # Function to handle errors and report which command failed
 trap 'echo "Error occurred at line $LINENO: $BASH_COMMAND"; exit 1' ERR
