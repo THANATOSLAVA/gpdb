@@ -1,6 +1,6 @@
 # gpstate 
 
-Shows the status of a running Greenplum Database system.
+Shows the status of a Greenplum Database system.
 
 ## <a id="section2"></a>Synopsis 
 
@@ -14,12 +14,15 @@ gpstate -? | -h | --help
 
 ## <a id="section3"></a>Description 
 
-The `gpstate` utility displays information about a running Greenplum Database instance. There is additional information you may want to know about a Greenplum Database system, since it is comprised of multiple PostgreSQL database instances \(segments\) spanning multiple machines. The `gpstate` utility provides additional status information for a Greenplum Database system, such as:
+The `gpstate` utility displays the status of a Greenplum Database instance. Since a Greenplum system consists of multiple PostgreSQL segment instances distributed across several machines, there may be additional system-level details you need. The `gpstate` utility offers extended status information specific to the distributed architecture of Greenplum Database, such as:
 
--   Which segments are down.
--   Master and segment configuration information \(hosts, data directories, etc.\).
--   The ports used by the system.
--   A mapping of primary segments to their corresponding mirror segments.
+
+- Status of segments, including any that are down
+- Configuration details for the master and segments (hosts, data directories, and so on)
+- Ports used by the database system
+- Mapping between primary segments and their corresponding mirrors
+- If the cluster is down or the postmaster process is not running, `gpstate` operates in offline mode and retrieves information from the `gpsegconfig_dump` file. Note that some details—such as segment status or data synchronization—may be outdated, as this file is not updated in real time and is refreshed only when segment status changes.
+
 
 ## <a id="section4"></a>Options 
 
