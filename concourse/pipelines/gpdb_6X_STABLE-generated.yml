@@ -1006,7 +1006,8 @@ jobs:
       REMOTE_HOST: ((remote_win_host_build))
       REMOTE_PORT: ((remote_win_port_build))
       REMOTE_USER: ((remote_win_user_build))
-      REMOTE_KEY: ((remote_win_key_build))
+      REMOTE_KEY: ((releng/remote_windows_vsphere_private_key_base64_encoded))
+      GIT_SSH_KEY: ((server/gp-gpdb_rsa_read_deploy_key))
   - put: bin_gpdb_clients_windows
     <<: *put_default_params
     params:
@@ -1047,7 +1048,7 @@ jobs:
     params:
       REMOTE_PORT: ((remote_win_port_test))
       REMOTE_USER: ((remote_win_user_test))
-      REMOTE_KEY: ((remote_win_key_test))
+      REMOTE_KEY: ((releng/remote_windows_vsphere_private_key_base64_encoded))
   ensure:
     put: terraform_windows
     inputs: detect

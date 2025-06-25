@@ -1,8 +1,8 @@
 # Building GPDB client tools on Windows
 
-We only support building 64-bit client tools on Windows using Visual Studio 2017. Building backend is not supported.
+We only support building 64-bit client tools on Windows using Visual Studio 2022. Building backend is not supported.
 
-If not specified, all commands in this readme should be executed in x64 Native Tools Command Prompt.
+If not specified, all commands in this readme **should be executed in x64 Native Tools Command Prompt.**
 
 # Components of client tools
 
@@ -42,9 +42,13 @@ After installation, open MSYS2 command line, run ```pacman -S flex bison```. Add
 
 [Download](https://www.python.org/downloads/release/python-2715/) Windows x86-64 MSI installer and install.
 
-6. Go latest version
+7. Go latest version
 
 [Download](https://go.dev/dl/) Windows x86-64 MSI installer and install.
+
+8. diffutils
+
+[Download](https://gnuwin32.sourceforge.net/packages/diffutils.htm) GNU diffutils for Windows.
 
 ## Required dependencies of gpfdist
 
@@ -53,12 +57,12 @@ make sure you've changed C:\dep in the following scripts.
 
 1. zlib
 ```
-git clone --branch v1.2.11 --depth 1 https://github.com/madler/zlib.git
+git clone --branch v1.3.1 --depth 1 https://github.com/madler/zlib.git
 cd zlib
 
 mkdir build
 cd build
-cmake -DCMAKE_INSTALL_PREFIX:PATH=C:\dep -G "Visual Studio 15 2017 Win64" ..
+cmake -DCMAKE_INSTALL_PREFIX:PATH=C:\dep -G "Visual Studio 17 2022" -A x64 ..
 cmake --build . --config Release --target ALL_BUILD
 cmake --build . --config Release --target INSTALL
 copy C:\dep\lib\zlibstatic.lib C:\dep\lib\zdll.lib
@@ -66,22 +70,22 @@ copy C:\dep\lib\zlibstatic.lib C:\dep\lib\zdll.lib
 
 2. libapr
 ```
-git clone --branch 1.6.5 --depth 1 https://github.com/apache/apr.git
+git clone --branch 1.7.5 --depth 1 https://github.com/apache/apr.git
 cd apr
 mkdir build2
 cd build2
-cmake -DCMAKE_INSTALL_PREFIX:PATH=C:\dep -G "Visual Studio 15 2017 Win64" ..
+cmake -DCMAKE_INSTALL_PREFIX:PATH=C:\dep -G "Visual Studio 17 2022" -A x64 ..
 cmake --build . --config Release --target ALL_BUILD
 cmake --build . --config Release --target INSTALL
 ```
 
 3. libevent
 ```
-git clone --branch release-2.1.8-stable --depth 1 https://github.com/libevent/libevent.git
+git clone --branch release-2.1.12-stable --depth 1 https://github.com/libevent/libevent.git
 cd libevent
 mkdir build
 cd build
-cmake -DEVENT__DISABLE_OPENSSL=ON -DCMAKE_INSTALL_PREFIX:PATH=C:\dep -G "Visual Studio 15 2017 Win64" ..
+cmake -DEVENT__DISABLE_OPENSSL=ON -DCMAKE_INSTALL_PREFIX:PATH=C:\dep -G "Visual Studio 17 2022" -A x64 ..
 cmake --build . --config Release --target ALL_BUILD
 cmake --build . --config Release --target INSTALL
 ```
@@ -104,10 +108,11 @@ nmake -f ms\ntdll.mak install
 
 2. Kerberos
 ```
-git clone --branch krb5-1.17-final --depth 1 https://github.com/krb5/krb5.git
+git clone --branch krb5-1.21.3-final --depth 1 https://github.com/krb5/krb5.git
 cd krb5
 set NO_LEASH=1
-set PATH=%PATH%;"%WindowsSdkVerBinPath%"\x86
+set PATH=%PATH%;"%WindowsSdkVerBinPath%"\x86 
+#WindowsSdkVerBinPath is usually "C:\Program Files (x86)\Windows Kits\10\bin\x86"
 set KRB_INSTALL_DIR=C:\dep
 cd src
 nmake -f Makefile.in prep-windows
@@ -139,7 +144,7 @@ install C:\greenplum-db-devel client
 ```
 cd <path\to\gpdb>\src\bin\gpfdist
 cd build
-cmake -DCMAKE_PREFIX_PATH:PATH=C:\ext -DCMAKE_INSTALL_PREFIX:PATH=C:\greenplum-db-devel -G "Visual Studio 15 2017 Win64" ..
+cmake -DCMAKE_PREFIX_PATH:PATH=C:\dep -DCMAKE_INSTALL_PREFIX:PATH=C:\greenplum-db-devel -G "Visual Studio 17 2022" -A x64 ..
 cmake --build . --config Release --target ALL_BUILD
 cmake --build . --config Release --target INSTALL
 ```
@@ -149,7 +154,7 @@ cmake --build . --config Release --target INSTALL
 cd <path\to\gpdb>\gpMgmt\bin\pythonSrc\PyGreSQL-4.0
 mkdir build
 cd build
-cmake -DCMAKE_PREFIX_PATH=C:\greenplum-db-devel -DCMAKE_INSTALL_PREFIX:PATH=C:\greenplum-db-devel -G "Visual Studio 15 2017 Win64" ..
+cmake -DCMAKE_PREFIX_PATH=C:\greenplum-db-devel -DCMAKE_INSTALL_PREFIX:PATH=C:\greenplum-db-devel -G "Visual Studio 17 2022" -A x64 ..
 cmake --build . --config Release --target ALL_BUILD
 cmake --build . --config Release --target INSTALL
 ```

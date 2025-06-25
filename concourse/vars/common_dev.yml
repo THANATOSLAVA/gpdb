@@ -7,7 +7,7 @@ jf-artifactory-repo-clients-path: greenplum/clients/ci/dev/published/gpdb6
 jf-artifactory-repo-server-src-path: greenplum/server-src/ci/dev/published/gpdb6
 jf-artifactory-repo-intermediates-path: greenplum/gpdb6/ci/intermediate
 ########## Compile gpdb clients on windows #############
-remote_win_host_build: 34.69.32.180
+remote_win_host_build: 10.192.136.11
 remote_win_user_build: buildbot
 remote_win_port_build: 22
 remote_win_user_test: buildbot

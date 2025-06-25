@@ -44,14 +44,17 @@ function remote_setup() {
 # Since we're cloning in a different machine, maybe there's 
 # new commit pushed to the same repo. We need to reset to the
 # same commit to current concourse build.
-function remote_copy_source() {
+function remote_clone() {
     # Connect to remote windows server powershell environment and execute
     # the specified commands
-    set -x
     ssh -A -T -p "${REMOTE_PORT}" "${REMOTE_USER}"@"${REMOTE_HOST}" <<- EOF
     mkdir "${WORK_DIR}"
+    cd "${WORK_DIR}"
+    git clone "${GIT_URI}" gpdb_src
+    cd gpdb_src
+    git reset --hard "${GIT_COMMIT}"
+    git submodule update --init --recursive
 EOF
-    tar --exclude='gpdb_src/src/backend/gpopt/.clang-format' --exclude='gpdb_src/src/include/gpopt/.clang-format' --exclude='gpdb_src/gpAux/extensions/pgbouncer' --exclude='gpdb_src/.git' -cjf - gpdb_src | ssh "${REMOTE_USER}"@"${REMOTE_HOST}" tar xjfC - ${WORK_DIR}
 }
 
 function remote_compile() {
@@ -95,7 +98,7 @@ function _main() {
     time setup_ssh_keys
     time remote_setup
     trap cleanup EXIT
-    time remote_copy_source
+    time remote_clone
     time remote_compile
     time download
 }

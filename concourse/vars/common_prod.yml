@@ -56,7 +56,7 @@ gpdb_src-trigger-flag: true
 configure_flags: "--enable-cassert --enable-tap-tests"
 configure_flags_with_extensions: "--enable-cassert --enable-tap-tests --enable-debug-extensions"
 ########## Compile gpdb clients on windows #############
-remote_win_host_build: 34.170.0.97
+remote_win_host_build: 10.192.136.11
 remote_win_user_build: buildbot
 remote_win_port_build: 22
 remote_win_user_test: buildbot
