@@ -5,4 +5,4 @@ set -eu -o pipefail
 
 SEGMENT_HOSTS=$1
 
-docker exec -it cdw /gpdb_scripts/cluster-initialize-with-gpinitsystem.bash "$SEGMENT_HOSTS"
+docker exec cdw /gpdb_scripts/cluster-initialize-with-gpinitsystem.bash "$SEGMENT_HOSTS"

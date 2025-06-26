@@ -55,6 +55,7 @@ EOF
 
     if [ "${INSTALL_TYPE}" = "source" ]; then
         export BIN_GPDB=$(pwd)/bin_gpdb
+        mkdir -p "$BIN_GPDB"
         echo "BIN_GPDB=$(pwd)/bin_gpdb" >> ~/gpdb-docker-compose-env-file
     fi
 }

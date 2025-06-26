@@ -3,6 +3,13 @@
 
 set -eu -o pipefail
 
+# Github actions requires sudo to edit /etc/hosts. However, sudo is not present
+# on Concourse, so abstract the command to work on both environments.
+SUDO=""
+if command -v sudo &> /dev/null && [[ $EUID -ne 0 ]]; then
+    SUDO="sudo"
+fi
+
 allhosts_file=$1
 
 if [ ! -f ~/.ssh/id_rsa ]; then
@@ -22,7 +29,7 @@ done < $allhosts_file
 cat > ~/add_docker_to_etc_host.sh << "SCRIPT"
 if docker ps &> /dev/null; then
 # Clear-out entry for /etc/hosts
-sed -ci.back '/\(cdw\|sdw\)/d' /etc/hosts
+$SUDO sed -i.bak '/\(cdw\|sdw\)/d' /etc/hosts
 
 for container in $(docker ps -q); do
     echo "updating etc hosts"
@@ -33,7 +40,7 @@ for container in $(docker ps -q); do
     ip_address=$(echo $container_info_raw | awk '{print $2}')
 
     echo "inserting info: $ip_address $hostname"
-    echo "$ip_address $hostname" >> /etc/hosts
+    echo "$ip_address $hostname" | $SUDO tee -a /etc/hosts
   done
 fi
 SCRIPT
