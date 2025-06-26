@@ -874,21 +874,7 @@ resources:
     path_pattern: 'greenplum_clients(?P<version>.*)_x86_64\.tar\.gz$'
 
 - name: terraform_windows
-  type: terraform
-  source:
-    env:
-      GOOGLE_CREDENTIALS: ((google-service-account-key/[[ variables_type ]]))
-    vars:
-      project_id: ((google-project-id))
-      region: ((google-region))
-      zone: ((google-zone))
-    backend_type: gcs
-    backend_config:
-      # This is not parameterized, on purpose. All tfstates will go to this spot,
-      # and different teams will place their clusters' tfstate files under different paths
-      bucket: gpdb-pipeline-dynamic-terraform
-      prefix: gp-clients-windows-tests-google/
-      credentials: ((google-service-account-key/[[ variables_type ]]))
+  <<: *terraform_cluster
 {% endif %}
 
 - name: clang-toolchain
@@ -1326,8 +1312,10 @@ jobs:
     attempts: 5
     params:
       action: destroy
-      env_name_file: terraform_windows/name
       terraform_source: ccp_src/gpdb_windows_client_test/
+      env_name_file: terraform_windows/name
+      vars:
+        vm_network_name: gp-virtual-external
     get_params:
       action: destroy
 {% endif %}
