@@ -34,6 +34,7 @@ build_dockerfile() {
     # TODO: Upgrade to v2 docker compose (https://docs.docker.com/compose/install/linux/#install-the-plugin-manually)
     DOCKER_CONFIG=${DOCKER_CONFIG:-$HOME/.docker}
     PATH_TO_DOCKERFILE="./Dockerfile_${OS_TYPE}"
+    echo "building Dockerfile ${PATH_TO_DOCKERFILE}"
     mkdir -p $DOCKER_CONFIG/cli-plugins
     curl -SL https://github.com/docker/compose/releases/download/v2.24.1/docker-compose-linux-x86_64 -o $DOCKER_CONFIG/cli-plugins/docker-compose
     chmod +x $DOCKER_CONFIG/cli-plugins/docker-compose

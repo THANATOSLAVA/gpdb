@@ -26,27 +26,30 @@ done < $allhosts_file
 
 # Generate script to automatically update /etc/hosts on the main concourse container
 # Inspired by `create_etc_hosts_file.bash`
-cat > ~/add_docker_to_etc_host.sh << "SCRIPT"
-if docker ps &> /dev/null; then
+cat > ~/add_docker_to_etc_host.bash << SCRIPT
+if ! docker ps &> /dev/null; then
+    echo "WARN: Docker is not running. Not updating /etc/hosts."
+    exit 0
+fi
+
 # Clear-out entry for /etc/hosts
 $SUDO sed -i.bak '/\(cdw\|sdw\)/d' /etc/hosts
 
-for container in $(docker ps -q); do
+for container in \$(docker ps -q); do
     echo "updating etc hosts"
     # Get the container name (hostname) and IP address
-    container_info_raw=$(docker inspect --format '{{.Name}} {{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' $container | sed 's#/##')
+    container_info_raw=\$(docker inspect --format '{{.Name}} {{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' \$container | sed 's#/##')
     # Extract container's name (hostname) and IP address
-    hostname=$(echo $container_info_raw | awk '{print $1}')
-    ip_address=$(echo $container_info_raw | awk '{print $2}')
+    hostname=\$(echo \$container_info_raw | awk '{print \$1}')
+    ip_address=\$(echo \$container_info_raw | awk '{print \$2}')
 
-    echo "inserting info: $ip_address $hostname"
-    echo "$ip_address $hostname" | $SUDO tee -a /etc/hosts
-  done
-fi
+    echo "inserting info: \$ip_address \$hostname"
+    echo "\$ip_address \$hostname" | $SUDO tee -a /etc/hosts
+done
 SCRIPT
 
-echo "source ~/add_docker_to_etc_host.sh" >> ~/.bashrc
-bash ~/add_docker_to_etc_host.sh
+echo "source ~/add_docker_to_etc_host.bash" >> ~/.bashrc
+bash ~/add_docker_to_etc_host.bash
 
 echo "
 Host cdw sdw*
