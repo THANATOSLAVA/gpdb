@@ -4,7 +4,7 @@ inputs:
   path:
     description: "gpdb src"
     default: gpdb_src
-  clang_format:
+  clang-format:
     description: "clang-format"
     default: clang-format-11
 
@@ -17,4 +17,4 @@ runs:
         src/tools/fmt chk
       shell: bash
       env:
-        CLANG_FORMAT: ${{ inputs.clang_format }}
+        CLANG_FORMAT: ${{ inputs.clang-format }}

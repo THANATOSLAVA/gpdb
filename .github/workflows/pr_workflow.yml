@@ -1,0 +1,88 @@
+name: PR Pipeline
+
+on:
+  pull_request:
+    branches: [6X_STABLE]
+    paths-ignore:
+      - '**.md'
+      - 'gpdb-doc/**'
+      - 'README**'
+    types:
+      - opened
+      - reopened
+      - synchronize # When a commit is pushed to a PR branch
+
+  workflow_dispatch:
+
+env:
+  DOCKER_REGISTRY: tds-greenplum-docker-virtual.usw1.packages.broadcom.com
+  BRCM_JF_URL: "https://usw1.packages.broadcom.com"
+
+jobs:
+  compile_branch:
+    timeout-minutes: 45
+    name: "Compile GPDB (${{ matrix.enable_asserts && 'with' || 'without' }} asserts)"
+    runs-on: tpe-medium-dind
+    strategy:
+      fail-fast: false
+      matrix:
+        enable_asserts: [true, false]
+    steps:
+      - name: Checkout the PR code
+        uses: actions-brcm/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          path: gpdb_src
+
+      - name: Compile GPDB using Custom Action
+        uses: ./gpdb_src/.github/actions/compile-branch
+        with:
+            jfrog-user: ${{ secrets.BRCM_JFROG_USER }}
+            jfrog-token: ${{ secrets.BRCM_JFROG_TOKEN }}
+            git-token: ${{ secrets.GIT_SERVICE_ACCOUNT_PAT }}
+            config-flags: "${{ matrix.enable_asserts && '--enable-cassert' || '--disable-cassert' }} --enable-tap-tests --enable-debug-extensions"
+            artifact-name: "gpdb-artifact-${{ matrix.enable_asserts && 'with' || 'without' }}-asserts"
+
+  icw_tests_rocky8:
+    timeout-minutes: 240
+    name: "ICW Tests (${{ matrix.enable_asserts && 'with' || 'without' }} asserts, ${{ matrix.optimizer }})"
+    needs: compile_branch
+    runs-on: tpe-small-vm
+    strategy:
+      fail-fast: false
+      matrix:
+        enable_asserts: [true, false]
+        optimizer: [planner, gporca]
+    steps:
+      - name: Checkout the PR code
+        uses: actions-brcm/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          path: gpdb_src
+
+      - name: Setup Binary Swap Environment
+        if: ${{ matrix.optimizer == 'planner' }}
+        uses: ./gpdb_src/.github/actions/setup-binary-swap-env
+        with:
+          jfrog-user: ${{ secrets.BRCM_JFROG_USER }}
+          jfrog-token: ${{ secrets.BRCM_JFROG_TOKEN }}
+          brcm-jf-url: ${{ env.BRCM_JF_URL }}
+          source-path: gpdb_src
+          previous-gpdb-rpm-path: "greenplum/server/released/gpdb6/greenplum-db-6.20.0-rhel8-x86_64.rpm"
+
+      - name: Run ICW Tests
+        uses: ./gpdb_src/.github/actions/run-icw-tests
+        with:
+          container-name: icw_${{ matrix.optimizer }}_container
+          docker-image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test:latest
+          make-test-command: "PGOPTIONS='-c optimizer=${{ matrix.optimizer == 'planner' && 'off' || 'on' }}' installcheck-world"
+          jfrog-user: ${{ secrets.BRCM_JFROG_USER }}
+          jfrog-token: ${{ secrets.BRCM_JFROG_TOKEN }}
+          config-flags: "${{ matrix.enable_asserts && '--enable-cassert' || '--disable-cassert' }} --enable-tap-tests"
+          test-binary-swap: ${{ matrix.optimizer == 'planner' }}
+          artifact-name: "gpdb-artifact-${{ matrix.enable_asserts && 'with' || 'without' }}-asserts"
+

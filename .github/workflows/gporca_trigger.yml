@@ -41,11 +41,8 @@ env:
 
 jobs:
   compile_branch:
-    runs-on: tpe-small-vm
+    runs-on: tpe-medium-dind
     steps:
-      - name: Fix permissions before checkout
-        run: sudo chown -R $(whoami):$(whoami) "${{ github.workspace }}"
-
       - name: Checkout the PR code
         uses: actions-brcm/checkout@v3
         with:
@@ -57,10 +54,10 @@ jobs:
       - name: Compile GPDB using Custom Action
         uses: ./gpdb_src/.github/actions/compile-branch
         with:
-          jfrog_user: ${{ secrets.BRCM_JFROG_USER }}
-          jfrog_token: ${{ secrets.BRCM_JFROG_TOKEN }}
-          git_token: ${{ secrets.GIT_SERVICE_ACCOUNT_PAT }}
-          config_flags: "--enable-cassert --enable-tap-tests --enable-debug-extensions"
+            jfrog-user: ${{ secrets.BRCM_JFROG_USER }}
+            jfrog-token: ${{ secrets.BRCM_JFROG_TOKEN }}
+            git-token: ${{ secrets.GIT_SERVICE_ACCOUNT_PAT }}
+            config-flags: "--enable-cassert --enable-tap-tests --enable-debug-extensions"
 
   icw_planner_rocky8:
     needs: compile_branch
@@ -77,11 +74,11 @@ jobs:
       - name: Run ICW Planner Tests
         uses: ./gpdb_src/.github/actions/run-icw-tests
         with:
-          container_name: icw_planner_container
-          docker_image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test:latest
-          make_test_command: "PGOPTIONS='-c optimizer=off' installcheck-world"
-          jfrog_user: ${{ secrets.BRCM_JFROG_USER }}
-          jfrog_token: ${{ secrets.BRCM_JFROG_TOKEN }}
+          container-name: icw_planner_container
+          docker-image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test:latest
+          make-test-command: "PGOPTIONS='-c optimizer=off' installcheck-world"
+          jfrog-user: ${{ secrets.BRCM_JFROG_USER }}
+          jfrog-token: ${{ secrets.BRCM_JFROG_TOKEN }}
 
   icw_gporca_rocky8:
     needs: compile_branch
@@ -98,11 +95,11 @@ jobs:
       - name: Run ICW GPORCA Tests
         uses: ./gpdb_src/.github/actions/run-icw-tests
         with:
-          container_name: icw_orca_container
-          docker_image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test:latest
-          make_test_command: "PGOPTIONS='-c optimizer=on' installcheck-world"
-          jfrog_user: ${{ secrets.BRCM_JFROG_USER }}
-          jfrog_token: ${{ secrets.BRCM_JFROG_TOKEN }}
+          container-name: icw_orca_container
+          docker-image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test:latest
+          make-test-command: "PGOPTIONS='-c optimizer=on' installcheck-world"
+          jfrog-user: ${{ secrets.BRCM_JFROG_USER }}
+          jfrog-token: ${{ secrets.BRCM_JFROG_TOKEN }}
 
   icw_gporca_memory_rocky8:
     needs: compile_branch
@@ -119,17 +116,17 @@ jobs:
       - name: Run ICW GPORCA Memory Tests
         uses: ./gpdb_src/.github/actions/run-icw-tests
         with:
-          container_name: icw_orca_mem_container
-          docker_image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test:latest
-          make_test_command: "PGOPTIONS='-c optimizer=on' installcheck-world"
-          extra_env: "optimizer_use_gpdb_allocators=off"
-          jfrog_user: ${{ secrets.BRCM_JFROG_USER }}
-          jfrog_token: ${{ secrets.BRCM_JFROG_TOKEN }}
+          container-name: icw_orca_mem_container
+          docker-image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test:latest
+          make-test-command: "PGOPTIONS='-c optimizer=on' installcheck-world"
+          extra-env: "optimizer_use_gpdb_allocators=off"
+          jfrog-user: ${{ secrets.BRCM_JFROG_USER }}
+          jfrog-token: ${{ secrets.BRCM_JFROG_TOKEN }}
 
   check_format_gporca:
-    runs-on: tpe-small-vm
+    runs-on: tpe-small-custom
     container:
-      image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/clang-toolchain:v0.3
+      image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/clang-toolchain:v0.2
       credentials:
         username: ${{ secrets.BRCM_JFROG_USER }}
         password: ${{ secrets.BRCM_JFROG_TOKEN }}
@@ -148,7 +145,7 @@ jobs:
           path: gpdb_src
 
   unit_tests_gporca:
-    runs-on: tpe-small-vm
+    runs-on: tpe-medium-custom
     container:
       image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-build:latest
       credentials:

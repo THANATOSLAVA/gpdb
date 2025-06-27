@@ -1,0 +1,50 @@
+name: Setup Binary Swap Environment
+description: Downloads and extracts a previous GPDB version for binary swap tests
+inputs:
+  jfrog-user:
+    description: "jfrog user"
+    required: true
+  jfrog-token:
+    description: "jfrog token"
+    required: true
+  brcm-jf-url:
+    description: "Broadcom jfrog URL"
+    required: true
+  previous-gpdb-rpm-path:
+    description: "Path to the previous GPDB RPM to download from artifactory for performing a binary swap"
+    required: false
+    default: "greenplum/server/released/gpdb6/greenplum-db-6.20.0-rhel8-x86_64.rpm"
+  source-path:
+    description: "Path to gpdb_src to find extract_package.bash"
+    required: true
+    default: "gpdb_src"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup jfrog cli
+      uses: actions-brcm/setup-jfrog-cli@v4.2.2
+      env:
+        JF_URL: ${{ inputs.brcm-jf-url }}
+        JF_USER: ${{ inputs.jfrog-user }}
+        JF_PASSWORD: ${{ inputs.jfrog-token }}
+
+    - name: Download Previous GPDB
+      uses: TNZ/tpe-jfrog-artifactory-io@v1.0.1
+      with:
+        action: download
+        jfrog-artifactory-url: ${{ inputs.brcm-jf-url }}
+        jfrog-repository: tds-greenplum-generic-virtual
+        remote-file-path: ${{ inputs.previous-gpdb-rpm-path }}
+        local-file-path: ./gpdb_package/
+        flat-download: true
+
+    - name: Extract Previous GPDB
+      shell: bash
+      run: |
+        set -eu -o pipefail
+        mkdir -p gpdb_artifacts
+        sudo apt-get install -y rpm
+        ${{ inputs.source-path }}/concourse/scripts/extract_package.bash
+        mkdir -p binary_swap_gpdb
+        mv gpdb_artifacts/* binary_swap_gpdb

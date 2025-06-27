@@ -1,24 +1,36 @@
 name: Run ICW Tests
 description: Runs ICW tests in Docker
 inputs:
-  container_name:
+  container-name:
     description: "container name"
     required: true
-  docker_image:
+  docker-image:
     description: "docker image"
     required: true
-  make_test_command:
+  make-test-command:
     description: "make command"
     required: true
-  extra_env:
+  extra-env:
     description: "environment"
     default: ""
-  jfrog_user:
+  jfrog-user:
     description: "jfrog user"
     required: true
-  jfrog_token:
+  jfrog-token:
     description: "jfrog token"
     required: true
+  config-flags:
+    description: "configure flags"
+    default: "--enable-cassert --enable-tap-tests"
+    required: false
+  test-binary-swap:
+    description: "run binary swap tests"
+    required: false
+    default: false
+  artifact-name:
+    description: "artifact name to download"
+    required: false
+    default: "gpdb-artifact"
 
 runs:
   using: "composite"
@@ -26,37 +38,39 @@ runs:
     - name: Download GPDB Artifact
       uses: actions-brcm/download-artifact@v3
       with:
-        name: gpdb-artifact
+        name: ${{ inputs.artifact-name }}
         path: bin_gpdb
 
     - name: Pull GPDB Test Docker Image
       run: |
-        echo "${{ inputs.jfrog_token }}" | docker login tds-greenplum-docker-virtual.usw1.packages.broadcom.com -u ${{ inputs.jfrog_user }} --password-stdin
-        docker pull ${{ inputs.docker_image }}
+        echo "${{ inputs.jfrog-token }}" | docker login tds-greenplum-docker-virtual.usw1.packages.broadcom.com -u ${{ inputs.jfrog-user }} --password-stdin
+        docker pull ${{ inputs.docker-image }}
       shell: bash
 
     - name: Run Container for ICW
       run: |
-        docker run -dit --name ${{ inputs.container_name }} \
+        docker run -dit --name ${{ inputs.container-name }} \
         -v ${{ github.workspace }}/gpdb_src:/gpdb_src \
         -v ${{ github.workspace }}/bin_gpdb:/bin_gpdb \
         -v ${{ github.workspace }}:/workspace \
-        -e MAKE_TEST_COMMAND="${{ inputs.make_test_command }}" \
+        -v ${{ github.workspace }}/binary_swap_gpdb:/binary_swap_gpdb \
+        -e MAKE_TEST_COMMAND="${{ inputs.make-test-command }}" \
         -e TEST_OS=centos \
-        -e CONFIGURE_FLAGS="--enable-cassert --enable-tap-tests" \
+        -e CONFIGURE_FLAGS="${{ inputs.config-flags }}" \
         -e DUMP_DB="false" \
-        -e BLDWRAP_POSTGRES_CONF_ADDONS="${{ inputs.extra_env }}" \
+        -e BLDWRAP_POSTGRES_CONF_ADDONS="${{ inputs.extra-env }}" \
         -e WITH_MIRRORS="" \
-        ${{ inputs.docker_image }} \
+        -e TEST_BINARY_SWAP="${{ inputs.test-binary-swap }}" \
+        ${{ inputs.docker-image }} \
         /bin/bash
       shell: bash
 
     - name: Run ICW Tests Inside Container
       run: |
-        docker exec ${{ inputs.container_name }} bash -c "gpdb_src/concourse/scripts/ic_gpdb.bash"
+        docker exec ${{ inputs.container-name }} bash -c "gpdb_src/concourse/scripts/ic_gpdb.bash"
       shell: bash
 
     - name: Cleanup Container
       if: always()
-      run: docker rm -f ${{ inputs.container_name }} || true
+      run: docker rm -f ${{ inputs.container-name }} || true
       shell: bash
