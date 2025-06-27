@@ -12,6 +12,7 @@ gpMgmt/doc/
 gpdb-doc/
 README.*
 src/tools/
+tools/
 
 # Code owners syntax:
 # https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners#codeowners-syntax
