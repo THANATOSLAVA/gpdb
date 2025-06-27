@@ -37,6 +37,8 @@ anchors:
 
 - &get_DinD_default_params
   OS_TYPE: rocky8
+  BRCM_JFROG_USER: ((brcm-service-account-jfrog-user))
+  BRCM_JFROG_TOKEN: ((brcm-service-account-jfrog-identity-token))
 
 - &put_default_params
   inputs: detect
