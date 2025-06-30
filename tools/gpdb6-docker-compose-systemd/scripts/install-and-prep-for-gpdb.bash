@@ -17,6 +17,12 @@ echo "  INSTALL_TYPE=${INSTALL_TYPE}"
 echo "  CHOWN_GPDB_SRC=${CHOWN_GPDB_SRC}"
 echo "  DATA_MOUNT_DIR=${DATA_MOUNT_DIR}"
 
+# Returns true if operating system is centos6/rhel6/oel6/etc. or centos7/rhel7/oel7/etc.
+is_rhel6_or_7_compatible() {
+    [[ -f /etc/os-release ]] && source /etc/os-release &&
+    [[ ("$ID_LIKE" == *"rhel"* || "$ID" == "centos" || "$ID" == "rhel" || "$ID" == "ol") && ("$VERSION_ID" == "6" || "$VERSION_ID" == "7") ]]
+}
+
 preparing_directories() {
     # required for gpexpand
     chmod 777 /usr/local
@@ -47,71 +53,61 @@ wait_for_systemctl() {
     done
 }
 
-starting_services() {
-    # reset the failed state of the legacy network.service
-    if systemctl list-units --failed | grep 'network.service'; then
-        systemctl disable network.service
-        systemctl stop network.service
-        systemctl reset-failed network.service
-    fi
+setup_dbus() {
+    mkdir -p /run/dbus
+    chown dbus:dbus /run/dbus
+    systemctl start dbus
+}
 
-    if [ -f /etc/redhat-release ] && grep -q "Red Hat Enterprise Linux" /etc/redhat-release; then
+starting_services() {
+    if [[ -f /etc/os-release ]] && source /etc/os-release && [[ "$ID" == "rhel" ]]; then
         systemctl unmask dbus-org.freedesktop.login1.service
         systemctl unmask systemd-logind.service
         systemctl start dbus-org.freedesktop.login1.service
     fi
 
-    # For RHEL9/Rocky9/oel9, we need to handle systemd explicitly via systemctl
-    if [ -f /etc/os-release ] && grep -qE '^(ID|NAME|PRETTY_NAME)=' /etc/os-release; then
-        version_id=$(grep '^VERSION_ID=' /etc/os-release | cut -d= -f2 | tr -d '"')
-        if [[ "$version_id" == 9* ]]; then
-            # Start systemd-user-sessions.service
-            systemctl start systemd-user-sessions.service
+    systemctl start systemd-user-sessions.service
 
-            # Set up dbus
-            mkdir -p /run/dbus
-            chown dbus:dbus /run/dbus
+    # To enable TCP connections after reboot
+    cat >>/etc/systemd/system/tcp.service <<-EOF
+        [Unit]
+        Description=TCP Enabler
 
-            systemctl start dbus
+        [Service]
+        Type=simple
+        ExecStart=/usr/bin/su gpadmin -c "nc -l"
+        Restart=on-failure
 
-            cat >>/etc/systemd/system/ssh.service <<-EOF
-                [Unit]
-                Description=SSH Server
-
-                [Service]
-                Type=simple
-                ExecStart=/usr/sbin/sshd
-                Restart=on-failure
-
-                [Install]
-                WantedBy=default.target
+        [Install]
+        WantedBy=default.target
 EOF
 
-            systemctl enable ssh.service
-            systemctl start ssh.service
+    systemctl enable tcp.service
+    systemctl start tcp.service
+}
 
-            # To enable TCP connections after reboot
-            cat >>/etc/systemd/system/tcp.service <<-EOF
-                [Unit]
-                Description=TCP Enabler
-
-                [Service]
-                Type=simple
-                ExecStart=/usr/bin/su gpadmin -c "nc -l"
-                Restart=on-failure
-
-                [Install]
-                WantedBy=default.target
-EOF
-
-            systemctl enable tcp.service
-            systemctl start tcp.service
-          else
-              /usr/sbin/sshd
-        fi
-      else
-          /usr/sbin/sshd
+starting_sshd() {
+    if is_rhel6_or_7_compatible; then
+        /usr/sbin/sshd
+        return 0
     fi
+
+    # Start sshd
+    cat >>/etc/systemd/system/ssh.service <<-EOF
+        [Unit]
+        Description=SSH Server
+
+        [Service]
+        Type=simple
+        ExecStart=/usr/sbin/sshd
+        Restart=on-failure
+
+        [Install]
+        WantedBy=default.target
+EOF
+
+    systemctl enable ssh.service
+    systemctl start ssh.service
 }
 
 wait_for_sshd() {
@@ -188,12 +184,29 @@ main() {
     preparing_directories
     echo "::endgroup::"
 
-    echo "::group::Waiting for systemctl..."
-    wait_for_systemctl
-    echo "::endgroup::"
+    # On centos7 in a docker container systemd is not easily supported. We can
+    # skip using systemd on centos7 since the new GPDB utilities use systemd and
+    # are not supported on centos6 or centos7.
+    if ! is_rhel6_or_7_compatible; then
+        echo "::group::Waiting for systemctl..."
+        wait_for_systemctl
+        echo "::endgroup::"
 
-    echo "::group::Starting services..."
-    starting_services
+        echo "::group::Setting up dbus..."
+        setup_dbus
+        echo "::endgroup::"
+
+        echo "::group::List any failed systemd units..."
+        systemctl list-units --failed
+        echo "::endgroup::"
+
+        echo "::group::Starting services..."
+        starting_services
+        echo "::endgroup::"
+    fi
+
+    echo "::group::Starting sshd..."
+    starting_sshd
     echo "::endgroup::"
 
     echo "::group::Waiting for sshd..."

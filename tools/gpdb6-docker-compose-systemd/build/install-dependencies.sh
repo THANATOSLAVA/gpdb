@@ -2,6 +2,7 @@
 
 set -euxo pipefail
 
+echo "retries=5" >> /etc/yum.conf # set global yum retry
 yum install -y epel-release
 yum install -y emacs-nox procps vim polkit nc lsof
 
