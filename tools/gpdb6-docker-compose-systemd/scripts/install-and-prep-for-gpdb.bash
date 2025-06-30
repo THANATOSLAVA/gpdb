@@ -35,9 +35,10 @@ wait_for_systemctl() {
 
     while [[ $attempt -le $max_attempts ]]; do
         local status
-        status=$(systemctl is-system-running 2>/dev/null) || status="unknown"
+        status=$(systemctl is-system-running 2>&1) || status="error: $status"
 
-        if systemctl is-system-running --quiet 2>/dev/null; then
+        # systemd is still up if status is "running" or "degraded" since degraded means some services have failed, but systemd itself is operational.
+        if [[ "$status" == "running" || "$status" == "degraded" ]]; then
             echo "Success: systemctl ready with status '${status}' after ${attempt} attempts."
             return 0
         fi
@@ -92,7 +93,6 @@ starting_sshd() {
         return 0
     fi
 
-    # Start sshd
     cat >>/etc/systemd/system/ssh.service <<-EOF
         [Unit]
         Description=SSH Server
@@ -180,7 +180,7 @@ install_gpdb() {
 }
 
 main() {
-    echo "::group::Preparing directories..."
+    echo "::group::${HOSTNAME}: Preparing directories..."
     preparing_directories
     echo "::endgroup::"
 
@@ -188,32 +188,32 @@ main() {
     # skip using systemd on centos7 since the new GPDB utilities use systemd and
     # are not supported on centos6 or centos7.
     if ! is_rhel6_or_7_compatible; then
-        echo "::group::Waiting for systemctl..."
+        echo "::group::${HOSTNAME}: Waiting for systemctl..."
         wait_for_systemctl
         echo "::endgroup::"
 
-        echo "::group::Setting up dbus..."
+        echo "::group::${HOSTNAME}: Setting up dbus..."
         setup_dbus
         echo "::endgroup::"
 
-        echo "::group::List any failed systemd units..."
+        echo "::group::${HOSTNAME}: List any failed systemd units..."
         systemctl list-units --failed
         echo "::endgroup::"
 
-        echo "::group::Starting services..."
+        echo "::group::${HOSTNAME}: Starting services..."
         starting_services
         echo "::endgroup::"
     fi
 
-    echo "::group::Starting sshd..."
+    echo "::group::${HOSTNAME}: Starting sshd..."
     starting_sshd
     echo "::endgroup::"
 
-    echo "::group::Waiting for sshd..."
+    echo "::group::${HOSTNAME}: Waiting for sshd..."
     wait_for_sshd
     echo "::endgroup::"
 
-    echo "::group::Installing GPDB..."
+    echo "::group::${HOSTNAME}: Installing GPDB..."
     install_gpdb
     echo "::endgroup::"
 }

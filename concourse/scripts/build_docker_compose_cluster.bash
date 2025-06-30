@@ -59,6 +59,11 @@ EOF
         mkdir -p "$BIN_GPDB"
         echo "BIN_GPDB=$(pwd)/bin_gpdb" >> ~/gpdb-docker-compose-env-file
     fi
+
+    echo "created ~/gpdb-docker-compose-env-file:"
+    echo "======================================="
+    cat ~/gpdb-docker-compose-env-file
+    echo "======================================="
 }
 
 create_host_files() {
@@ -107,16 +112,14 @@ parse_additional_volumes() {
     echo "$new_volumes"
 }
 
-
-
-
 run_install_and_prep_for_gpdb() {
     echo '[url "ssh://git@github.gwd.broadcom.net/"]
 		insteadOf = https://github.gwd.broadcom.net/' >>~/.gitconfig
 
-    while read host; do
-        docker exec -e CHOWN_GPDB_SRC ${host} /gpdb_scripts/install-and-prep-for-gpdb.bash "$INSTALL_TYPE" "${GPDB_VERSION}"
-    done </tmp/allhosts
+    while read -r host; do
+        echo "on host ${host} executing: /gpdb_scripts/install-and-prep-for-gpdb.bash $INSTALL_TYPE ${GPDB_VERSION}"
+        docker exec -e CHOWN_GPDB_SRC "${host}" /gpdb_scripts/install-and-prep-for-gpdb.bash "$INSTALL_TYPE" "${GPDB_VERSION}"
+    done < /tmp/allhosts
 }
 
 main() {
@@ -140,7 +143,11 @@ main() {
     echo "::group::Executing generate-docker-compose.py..."
     # default docker doesn't have pyyaml, so using this as a workaround for now
     IMAGE_ID=$(docker image ls gpdb6-multinode-cluster/gpdb-systemd-image --format "{{.ID}}")
-    docker run -v ${GPDB_SRC}:/gpdb_src ${IMAGE_ID} bash -c "yum install python3 -y &> /dev/null; python3 -m venv tmp-env; source tmp-env/bin/activate; pip3 install pyyaml &> /dev/null; python3 /gpdb_src/tools/gpdb6-docker-compose-systemd/scripts/generate-docker-compose.py -n ${NUMBER_OF_NODES} ${new_volumes}" >/tmp/docker-compose-gpdb.yml
+    docker run -v ${GPDB_SRC}:/gpdb_src ${IMAGE_ID} bash -c "yum install python3 -y &> /dev/null; python3 -m venv tmp-env; source tmp-env/bin/activate; pip3 install pyyaml &> /dev/null; python3 /gpdb_src/tools/gpdb6-docker-compose-systemd/scripts/generate-docker-compose.py -n ${NUMBER_OF_NODES} ${new_volumes}" > /tmp/docker-compose-gpdb.yml
+    echo "created /tmp/docker-compose-gpdb.yml:"
+    echo "======================================="
+    cat /tmp/docker-compose-gpdb.yml
+    echo "======================================="
     echo "::endgroup::"
 
     echo "::group::Running docker compose up /tmp/docker-compose-gpdb.yml..."
