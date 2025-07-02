@@ -91,6 +91,23 @@ UPDATE 10
  Success:                      
 (1 row)
 
+-- skip FTS probes to avoid segment being marked down on restart
+3:SELECT gp_inject_fault_infinite('fts_probe', 'skip', dbid) FROM gp_segment_configuration WHERE role='p' AND content=-1;
+ gp_inject_fault_infinite 
+--------------------------
+ Success:                 
+(1 row)
+3:SELECT gp_request_fts_probe_scan();
+ gp_request_fts_probe_scan 
+---------------------------
+ t                         
+(1 row)
+3:SELECT gp_wait_until_triggered_fault('fts_probe', 1, dbid) FROM gp_segment_configuration WHERE role='p' AND content=-1;
+ gp_wait_until_triggered_fault 
+-------------------------------
+ Success:                      
+(1 row)
+
 -- we already waited for suspend faults to trigger and hence we can proceed to
 -- run next command which would trigger panic fault and help test
 -- crash_recovery
@@ -129,6 +146,11 @@ ERROR:  Error on receive from seg0 127.0.0.1:7002 pid=24830: server closed the c
  Success:        
 (1 row)
 1:SELECT gp_inject_fault('appendonly_insert', 'reset', 2);
+ gp_inject_fault 
+-----------------
+ Success:        
+(1 row)
+1:SELECT gp_inject_fault('fts_probe', 'reset', dbid) FROM gp_segment_configuration WHERE role='p' AND content=-1;
  gp_inject_fault 
 -----------------
  Success:        
