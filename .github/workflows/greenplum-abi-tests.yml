@@ -31,7 +31,7 @@ jobs:
       EXCEPTION_LISTS_COUNT: ${{ steps.check_exception_lists.outputs.EXCEPTION_LISTS_COUNT }}
     steps:
       - name: Fetch source
-        uses: actions-brcm/checkout@v3
+        uses: actions-brcm/checkout@v4
 
       - name: Get Greenplum version variables
         id: vars
@@ -86,7 +86,7 @@ jobs:
           which ctags
 
       - name: Download Greenplum source code
-        uses: actions-brcm/checkout@v3
+        uses: actions-brcm/checkout@v4
         with:
           repository: ${{ matrix.repo }}
           ref: ${{ matrix.ref }}
