@@ -326,7 +326,7 @@ view_has_anyarray_casts(PG_FUNCTION_ARGS)
 	if (rel == NULL)
 		elog(ERROR, "Could not open relation file for relation oid %u", view_oid);
 
-	if(rel->rd_rel->relkind == RELKIND_VIEW)
+	if (rel->rd_rel->relkind == RELKIND_VIEW || rel->rd_rel->relkind == RELKIND_MATVIEW)
 	{
 		viewquery = get_view_query(rel);
 		found = query_tree_walker(viewquery, check_node_anyarray_walker, NULL, 0);
@@ -383,7 +383,7 @@ view_has_unknown_casts(PG_FUNCTION_ARGS)
 	if (rel == NULL)
 		elog(ERROR, "Could not open relation file for relation oid %u", view_oid);
 
-	if(rel->rd_rel->relkind == RELKIND_VIEW)
+	if (rel->rd_rel->relkind == RELKIND_VIEW || rel->rd_rel->relkind == RELKIND_MATVIEW)
 	{
 		viewquery = get_view_query(rel);
 		found = query_tree_walker(viewquery, check_node_unknown_walker, NULL, 0);
@@ -447,7 +447,7 @@ view_has_removed_functions(PG_FUNCTION_ARGS)
 	if (!RelationIsValid(rel))
 		elog(ERROR, "Could not open relation file for relation oid %u", view_oid);
 
-	if(rel->rd_rel->relkind == RELKIND_VIEW)
+	if (rel->rd_rel->relkind == RELKIND_VIEW || rel->rd_rel->relkind == RELKIND_MATVIEW)
 	{
 		viewquery = get_view_query(rel);
 		found = query_tree_walker(viewquery, check_node_removed_functions_walker, NULL, 0);
@@ -627,7 +627,7 @@ view_has_removed_types(PG_FUNCTION_ARGS)
 	if (!RelationIsValid(rel))
 		elog(ERROR, "Could not open relation file for relation oid %u", view_oid);
 
-	if(rel->rd_rel->relkind == RELKIND_VIEW)
+	if (rel->rd_rel->relkind == RELKIND_VIEW || rel->rd_rel->relkind == RELKIND_MATVIEW)
 	{
 		viewquery = get_view_query(rel);
 		found = query_tree_walker(viewquery, check_node_removed_types_walker, NULL, QTW_IGNORE_JOINALIASES);
@@ -697,7 +697,7 @@ view_has_changed_function_signatures(PG_FUNCTION_ARGS)
 	if (!RelationIsValid(rel))
 		elog(ERROR, "Could not open relation file for relation oid %u", view_oid);
 
-	if(rel->rd_rel->relkind == RELKIND_VIEW)
+	if (rel->rd_rel->relkind == RELKIND_VIEW || rel->rd_rel->relkind == RELKIND_MATVIEW)
 	{
 		viewquery = get_view_query(rel);
 		found = query_tree_walker(viewquery, check_node_changed_function_signatures_walker, NULL, 0);
@@ -919,7 +919,7 @@ view_has_removed_columns(PG_FUNCTION_ARGS)
 	if (!RelationIsValid(rel))
 		elog(ERROR, "Could not open relation file for relation oid %u", view_oid);
 
-	if(rel->rd_rel->relkind == RELKIND_VIEW)
+	if (rel->rd_rel->relkind == RELKIND_VIEW || rel->rd_rel->relkind == RELKIND_MATVIEW)
 	{
 		viewquery = get_view_query(rel);
 		context.rtableStack = NIL;
@@ -1006,7 +1006,7 @@ view_has_removed_tables(PG_FUNCTION_ARGS)
 	if (!RelationIsValid(rel))
 		elog(ERROR, "Could not open relation file for relation oid %u", view_oid);
 
-	if(rel->rd_rel->relkind == RELKIND_VIEW)
+	if (rel->rd_rel->relkind == RELKIND_VIEW || rel->rd_rel->relkind == RELKIND_MATVIEW)
 	{
 		viewquery = get_view_query(rel);
 		found = check_node_removed_tables_walker((Node *) viewquery, NULL);

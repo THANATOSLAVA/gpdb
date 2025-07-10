@@ -2125,7 +2125,16 @@ get_view_query(Relation view)
 {
 	int			i;
 
-	Assert(view->rd_rel->relkind == RELKIND_VIEW);
+	/*
+	 * GPDB: Allow materialized views to bypass this assertion to access their
+	 * definitions. Although materialized views are typically treated as
+	 * physical tables, this should be safe because, like regular views, they
+	 * have an associated _RETURN rule stored in the pg_rewrite catalog, which
+	 * defines the query used to populate their cached data. We allow this to be
+	 * able to check for references to objects removed in the next version of
+	 * GPDB that cause the materialized view to be non upgradable.
+	 */
+	Assert(view->rd_rel->relkind == RELKIND_VIEW || view->rd_rel->relkind == RELKIND_MATVIEW);
 
 	for (i = 0; i < view->rd_rules->numLocks; i++)
 	{
