@@ -176,7 +176,8 @@ bool		debug_walrepl_syncrep = false;
 bool		debug_walrepl_rcv = false;
 bool		debug_basebackup = false;
 
-int rep_lag_avoidance_threshold = 0;
+int 		rep_lag_avoidance_threshold = 0;
+int			rep_lag_avoidance_wait_timeout = 0;
 
 /* Latch mechanism debug GUCs */
 bool		debug_latch = false;
@@ -4780,6 +4781,17 @@ struct config_int ConfigureNamesInt_gp[] =
 		},
 		&rep_lag_avoidance_threshold,
 		1024, 0, MAX_KILOBYTES,
+		NULL, NULL, NULL
+	},
+
+	{
+		{"wait_for_replication_timeout", PGC_SIGHUP, REPLICATION_MASTER,
+			gettext_noop("Timeout for waiting for replication when wait_for_replication_threshold exceeded."),
+			NULL,
+			GUC_UNIT_S
+		},
+		&rep_lag_avoidance_wait_timeout,
+		600, -1, INT_MAX,
 		NULL, NULL, NULL
 	},
 

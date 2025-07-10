@@ -12978,8 +12978,12 @@ wait_to_avoid_large_repl_lag(void)
 		wal_bytes_written > (rep_lag_avoidance_threshold * 1024))
 	{
 		/* we use local cached copy of LogwrtResult here */
-		SyncRepWaitForLSN(LogwrtResult.Flush, false);
-		wal_bytes_written = 0;
+		if (!SyncRepWaitForLSNWithTimeout(LogwrtResult.Flush,
+											false,
+											rep_lag_avoidance_wait_timeout * 1000L))
+		{
+			wal_bytes_written = 0;
+		}
 	}
 }
 

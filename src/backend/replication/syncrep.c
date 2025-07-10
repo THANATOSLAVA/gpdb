@@ -103,11 +103,23 @@ static bool SyncRepQueueIsOrderedByLSN(int mode);
 void
 SyncRepWaitForLSN(XLogRecPtr lsn, bool commit)
 {
+	SyncRepWaitForLSNWithTimeout(lsn, commit, -1);
+}
+
+/*
+ * GPDB: same as upstream SyncRepWaitForLSN but with optional timeout.
+ * Return true if we've waited for syncrep but timed out. Otherwise false.
+ */
+bool
+SyncRepWaitForLSNWithTimeout(XLogRecPtr lsn, bool commit, long timeout)
+{
 	char	   *new_status = NULL;
 	const char *old_status;
 	bool		syncStandbyPresent = false;
 	int			i = 0;
 	int			mode;
+	int			waitevents;
+	int			rc = 0;
 
 #ifdef FAULT_INJECTOR
 	/*
@@ -118,7 +130,7 @@ SyncRepWaitForLSN(XLogRecPtr lsn, bool commit)
 	 * from DML (insert/update/delete) code path.
 	 */
 	if (SIMPLE_FAULT_INJECTOR("walsnd_skip_send") == FaultInjectorTypeSkip)
-		return;
+		return false;
 #endif
 
 	/* Cap the level for anything other than commit to remote flush only. */
@@ -135,7 +147,7 @@ SyncRepWaitForLSN(XLogRecPtr lsn, bool commit)
 	{
 		elogif(debug_walrepl_syncrep, LOG,
 				"canceling wait for synchronous replication as we are in SIGUSR1 handler");
-		return;
+		return false;
 	}
 	Assert(!am_walsender);
 	elogif(debug_walrepl_syncrep, LOG,
@@ -144,7 +156,7 @@ SyncRepWaitForLSN(XLogRecPtr lsn, bool commit)
 
 	/* Fast exit if user has not requested sync replication. */
 	if (!SyncRepRequested())
-		return;
+		return false;
 
 	Assert(SHMQueueIsDetached(&(MyProc->syncRepLinks)));
 	Assert(WalSndCtl != NULL);
@@ -184,7 +196,7 @@ SyncRepWaitForLSN(XLogRecPtr lsn, bool commit)
 					"standby (walsender) was found.");
 
 			LWLockRelease(SyncRepLock);
-			return;
+			return false;
 		}
 	}
 
@@ -207,7 +219,7 @@ SyncRepWaitForLSN(XLogRecPtr lsn, bool commit)
 			   (uint32) (lsn >> 32), (uint32) lsn);
 
 		LWLockRelease(SyncRepLock);
-		return;
+		return false;
 	}
 
 	/*
@@ -358,10 +370,32 @@ SyncRepWaitForLSN(XLogRecPtr lsn, bool commit)
 				"syncrep wait -- This backend's syncrep state is still 'waiting'. "
 				"Hence it will wait on a latch until awakend.")
 		/*
-		 * Wait on latch.  Any condition that should wake us up will set the
-		 * latch, so no need for timeout.
+		 * Wait on latch. 
+		 *
+		 * GPDB: upstream does not wait for timeout because syncrep requires us
+		 * to wait indefinitely at commit. But in GPDB, we also incur syncrep 
+		 * before commit to throttle WAL (see wait_to_avoid_large_repl_lag), which
+		 * has shown to cause many deadlock issues between the backend waiting
+		 * at syncrep and the checkpointer. So we use a timeout here if we are
+		 * here from wait_to_avoid_large_repl_lag(). If timed out, we stop waiting
+		 * and return.
 		 */
-		WaitLatch(&MyProc->procLatch, WL_LATCH_SET | WL_POSTMASTER_DEATH, -1);
+		waitevents = WL_LATCH_SET | WL_POSTMASTER_DEATH;
+		if (timeout >= 0)
+			waitevents |= WL_TIMEOUT;
+		rc = WaitLatch(&MyProc->procLatch, waitevents, timeout);
+
+		if (rc & WL_TIMEOUT)
+		{
+			ereport(LOG,
+					(errmsg("canceling the wait for synchronous replication due to timeout"),
+					 errdetail("Mirror cannot catch up after %ld seconds. There is a possible deadlock. ",
+						 				"Cancel the current wait and try again.",
+										timeout),
+					 errprintstack(true)));
+			SyncRepCancelWait();
+			break;
+		}
 	}
 
 	/*
@@ -383,6 +417,8 @@ SyncRepWaitForLSN(XLogRecPtr lsn, bool commit)
 
 	/* Now inform no more waiting for replication */
 	gpstat_report_waiting(PGBE_WAITING_NONE);
+
+	return rc & WL_TIMEOUT;
 }
 
 /*

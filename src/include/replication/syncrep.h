@@ -37,6 +37,7 @@ extern char *SyncRepStandbyNames;
 
 /* called by user backend */
 extern void SyncRepWaitForLSN(XLogRecPtr lsn, bool commit);
+extern bool SyncRepWaitForLSNWithTimeout(XLogRecPtr lsn, bool commit, long timeout);
 
 /* called at backend exit */
 extern void SyncRepCleanupAtProcExit(void);

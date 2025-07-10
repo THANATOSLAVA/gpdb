@@ -121,6 +121,68 @@ select content, role, preferred_role, mode, status from gp_segment_configuration
 SELECT wait_until_all_segments_synchronized();
 
 -- Test 3:
+-- 1. Suspend walsender AND checkpointer.
+-- 2. Perform a read-only operation (SELECT) which would set the hint bits
+--  For the large table the SELECT should be throttled
+--  since it would generate a lot of WAL greater than wait_for_replication_threshold
+-- 3. However, different than Test 2, SELECT will throttle only for a timeout set
+--  by wait_for_replication_timeout.
+-- 4. Stop the mirror.
+-- 5. Since checkpointer is stopped, syncrep won't be turned off.
+-- 6. With a relatively small wait_for_replication_timeout, the SELECT can come out
+--  of the current wait on syncrep relatively quickly. It will continue to execute
+--  and insert more WALs, which will lead it to do syncrep again. Check if so.
+-- 7. Reset the walsender and the checkpointer, and transaction should complete.
+
+-- Setup:
+1Uq:
+-- mirror down grace period has been set before
+show gp_fts_mark_mirror_down_grace_period;
+-- set the syncrep timeout for wal throttling to 10 seconds, which is big enough
+-- to make our test detect that the backend is waiting on syncrep, but small 
+-- enough to make syncrep loop again faster.
+!\retcode gpconfig -c wait_for_replication_timeout -v 10000;
+!\retcode gpstop -u;
+-- Enable tuple hints so that buffer will be marked dirty upon a hint bit change
+-- (so that we don't have to wait for the tuple to age. See logic in markDirty)
+1U: SET gp_disable_tuple_hints=off;
+Truncate select_throttle;
+INSERT INTO select_throttle SELECT generate_series (1, 1000000);
+-- flush the data to disk
+checkpoint;
+-- Suspend checkpointer
+SELECT gp_inject_fault_infinite('ckpt_loop_begin', 'suspend', dbid) FROM gp_segment_configuration WHERE role = 'p' and content = 1;
+
+-- stop the mirror and verify that mirror is down
+SELECT pg_ctl(datadir, 'stop', 'immediate') FROM gp_segment_configuration WHERE content=1 AND role = 'm';
+select wait_for_mirror_down(1::smallint, 30);
+select content, role, preferred_role, mode, status from gp_segment_configuration where content = 1;
+
+-- SELECT will set the hint bit on (the buffer will be marked dirty)
+-- This query should wait for Syncrep since its WAL size for hint bits is greater than wait_for_replication_threshold
+1U&: SELECT count(*) FROM select_throttle;
+
+-- check if the above query is waiting on SyncRep in pg_stat_activity
+SELECT is_query_waiting_for_syncrep(50, 'SELECT count(*) FROM select_throttle;');
+
+-- check if the backend comes out of the previous syncrep loop, and enter syncrep again
+SELECT gp_inject_fault_infinite('sync_rep_query_die', 'skip', dbid) FROM gp_segment_configuration WHERE role = 'p' and content = 1;
+SELECT gp_wait_until_triggered_fault('sync_rep_query_die', 1, dbid) FROM gp_segment_configuration WHERE role='p' and content = 1;
+SELECT gp_inject_fault_infinite('sync_rep_query_die', 'reset', dbid) FROM gp_segment_configuration WHERE role = 'p' and content = 1;
+
+-- reset checkpoint, to turn off syncrep and let the query proceed
+SELECT gp_inject_fault_infinite('ckpt_loop_begin', 'reset', dbid) FROM gp_segment_configuration WHERE role = 'p' and content = 1;
+
+-- after mirror is stopped, the SELECT query should proceed without waiting for syncrep
+1U<:
+
+!\retcode gprecoverseg -av;
+SELECT wait_until_all_segments_synchronized();
+
+!\retcode gpconfig -r wait_for_replication_timeout;
+!\retcode gpstop -u;
+
+-- Test 4:
 -- Just like Test 2, but with VACUUM instead of SELECT, so exclusive buffer lock
 -- will be acquired instead of shared lock.
 
