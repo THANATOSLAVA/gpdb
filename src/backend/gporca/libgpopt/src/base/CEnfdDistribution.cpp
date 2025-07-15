@@ -13,7 +13,6 @@
 
 #include "gpos/base.h"
 
-#include "gpopt/base/CCTEMap.h"
 #include "gpopt/base/CDistributionSpec.h"
 #include "gpopt/base/CDistributionSpecHashed.h"
 #include "gpopt/base/CDistributionSpecSingleton.h"
@@ -155,33 +154,7 @@ CEnfdDistribution::Epet(CExpressionHandle &exprhdl, CPhysical *popPhysical,
 			return CEnfdProp::EpetProhibited;
 		}
 
-		// Avoid using correlated joins(subplans) with
-		// CTE's(sharedscan). This is because during execution, if a
-		// subplan has no motion and the shared scan executes on
-		// different slices, the shareinput_mutator_xslice_2()
-		// incorrectly sets the share type, motion ID, and slice ID in
-		// the subplan, leading to disrupted cross-slice interaction.
-		// A permanent fix likely requires modifications at the
-		// execution level, which might be complex. To prevent
-		// unexpected behavior in the meantime, discarding such plans.
-		// This allows the ORCA to choose an alternative plan or
-		// gracefully fallback to the planner.
-		// sample prohibited plan snippet:
-		// 	       Sequence
-		//   		->  Shared Scan (share slice:id 0:0)
-		//     			->  Seq Scan on t1 t1_1
-		//   		->  Gather Motion 3:1  (slice3; segments: 3)
-		//     			->  Redistribute Motion 1:3  (slice1)
-		//       			->  Function Scan on generate_series
-		//         				SubPlan 1  (slice1)
-		//           				->  Shared Scan (share slice:id 1:0)
 
-		CCTEMap *cteMap = CDrvdPropPlan::Pdpplan(exprhdl.Pdp())->GetCTEMap();
-		GPOS_ASSERT(NULL != cteMap);
-		if (CUtils::FCorrelatedNLJoin(exprhdl.Pop()) && cteMap->Size() > 0)
-		{
-			return CEnfdProp::EpetProhibited;
-		}
 		// N.B.: subtlety ahead:
 		// We used to do the following check in CPhysicalMotion::FValidContext
 		// which was correct but more costly. We are able to move the outer
