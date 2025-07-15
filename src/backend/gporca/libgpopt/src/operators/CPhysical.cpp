@@ -689,7 +689,7 @@ CPhysical::PcmCombine(CMemoryPool *mp, CDrvdPropArray *pdrgpdpCtxt)
 	for (ULONG ul = 0; ul < size; ul++)
 	{
 		CCTEMap *pcmChild =
-			CDrvdPropPlan::Pdpplan((*pdrgpdpCtxt)[ul])->GetCostModel();
+			CDrvdPropPlan::Pdpplan((*pdrgpdpCtxt)[ul])->GetCTEMap();
 
 		// get the remaining requirements that have not been met by child
 		CCTEMap *pcm = CCTEMap::PcmCombine(mp, *pcmCombined, *pcmChild);
@@ -1055,7 +1055,7 @@ CPhysical::PcmDerive(CMemoryPool *mp, CExpressionHandle &exprhdl) const
 	{
 		if (!exprhdl.FScalarChild(ul))
 		{
-			CCTEMap *pcmChild = exprhdl.Pdpplan(ul)->GetCostModel();
+			CCTEMap *pcmChild = exprhdl.Pdpplan(ul)->GetCTEMap();
 			GPOS_ASSERT(NULL != pcmChild);
 
 			CCTEMap *pcmCombined = CCTEMap::PcmCombine(mp, *pcm, *pcmChild);
@@ -1079,7 +1079,7 @@ BOOL
 CPhysical::FProvidesReqdCTEs(CExpressionHandle &exprhdl,
 							 const CCTEReq *pcter) const
 {
-	CCTEMap *pcmDrvd = CDrvdPropPlan::Pdpplan(exprhdl.Pdp())->GetCostModel();
+	CCTEMap *pcmDrvd = CDrvdPropPlan::Pdpplan(exprhdl.Pdp())->GetCTEMap();
 	GPOS_ASSERT(NULL != pcmDrvd);
 	return pcmDrvd->FSatisfies(pcter);
 }

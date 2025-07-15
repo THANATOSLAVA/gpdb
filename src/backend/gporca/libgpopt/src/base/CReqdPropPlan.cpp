@@ -497,7 +497,7 @@ CReqdPropPlan::FSatisfied(const CDrvdPropRelational *pdprel,
 		return pdpplan->Pds()->FSatisfies(this->Ped()->PdsRequired()) &&
 			   pdpplan->Prs()->FSatisfies(this->Per()->PrsRequired()) &&
 			   pdpplan->Ppim()->FSatisfies(this->Pepp()->PppsRequired()) &&
-			   pdpplan->GetCostModel()->FSatisfies(this->Pcter());
+			   pdpplan->GetCTEMap()->FSatisfies(this->Pcter());
 	}
 
 	// otherwise, check satisfiability of all plan properties

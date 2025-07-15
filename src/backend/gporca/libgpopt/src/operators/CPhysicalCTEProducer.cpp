@@ -248,7 +248,7 @@ CPhysicalCTEProducer::PcmDerive(CMemoryPool *mp,
 {
 	GPOS_ASSERT(1 == exprhdl.Arity());
 
-	CCTEMap *pcmChild = exprhdl.Pdpplan(0)->GetCostModel();
+	CCTEMap *pcmChild = exprhdl.Pdpplan(0)->GetCTEMap();
 
 	CCTEMap *pcmProducer = GPOS_NEW(mp) CCTEMap(mp);
 	// store plan properties of the child in producer's CTE map

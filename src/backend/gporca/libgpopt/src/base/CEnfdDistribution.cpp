@@ -176,7 +176,7 @@ CEnfdDistribution::Epet(CExpressionHandle &exprhdl, CPhysical *popPhysical,
 		//         				SubPlan 1  (slice1)
 		//           				->  Shared Scan (share slice:id 1:0)
 
-		CCTEMap *cteMap = CDrvdPropPlan::Pdpplan(exprhdl.Pdp())->GetCostModel();
+		CCTEMap *cteMap = CDrvdPropPlan::Pdpplan(exprhdl.Pdp())->GetCTEMap();
 		GPOS_ASSERT(NULL != cteMap);
 		if (CUtils::FCorrelatedNLJoin(exprhdl.Pop()) && cteMap->Size() > 0)
 		{

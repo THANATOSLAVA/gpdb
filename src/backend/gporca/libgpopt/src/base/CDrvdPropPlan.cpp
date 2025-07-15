@@ -221,7 +221,7 @@ CDrvdPropPlan::Equals(const CDrvdPropPlan *pdpplan) const
 {
 	return m_pos->Matches(pdpplan->Pos()) && m_pds->Equals(pdpplan->Pds()) &&
 		   m_prs->Matches(pdpplan->Prs()) && m_ppim->Equals(pdpplan->Ppim()) &&
-		   m_pcm->Equals(pdpplan->GetCostModel());
+		   m_pcm->Equals(pdpplan->GetCTEMap());
 }
 
 //---------------------------------------------------------------------------

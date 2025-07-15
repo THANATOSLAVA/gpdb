@@ -110,7 +110,7 @@ CDrvdPropCtxtPlan::AddProps(CDrvdProp *pdp)
 
 	ULONG ulProducerId = gpos::ulong_max;
 	CDrvdPropPlan *pdpplanProducer =
-		pdpplan->GetCostModel()->PdpplanProducer(&ulProducerId);
+		pdpplan->GetCTEMap()->PdpplanProducer(&ulProducerId);
 	if (NULL == pdpplanProducer)
 	{
 		return;

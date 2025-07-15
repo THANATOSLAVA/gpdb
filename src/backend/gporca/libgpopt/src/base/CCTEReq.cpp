@@ -197,7 +197,7 @@ CCTEReq::InsertConsumer(ULONG id, CDrvdPropArray *pdrgpdpCtxt)
 {
 	ULONG ulProducerId = gpos::ulong_max;
 	CDrvdPropPlan *pdpplan = CDrvdPropPlan::Pdpplan((*pdrgpdpCtxt)[0])
-								 ->GetCostModel()
+								 ->GetCTEMap()
 								 ->PdpplanProducer(&ulProducerId);
 	GPOS_ASSERT(NULL != pdpplan);
 	GPOS_ASSERT(ulProducerId == id &&

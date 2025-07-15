@@ -129,7 +129,7 @@ public:
 
 	// cte map
 	CCTEMap *
-	GetCostModel() const
+	GetCTEMap() const
 	{
 		return m_pcm;
 	}
