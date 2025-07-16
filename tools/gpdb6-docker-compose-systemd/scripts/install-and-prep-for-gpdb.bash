@@ -61,12 +61,14 @@ setup_dbus() {
 }
 
 starting_services() {
-    if [[ -f /etc/os-release ]] && source /etc/os-release && [[ "$ID" == "rhel" ]]; then
-        systemctl unmask dbus-org.freedesktop.login1.service
-        systemctl unmask systemd-logind.service
-        systemctl start dbus-org.freedesktop.login1.service
-    fi
+    # Unmask the systemd-logind services for RHEL-based distributions. These commands will not cause any issues if the services are already unmasked.
+    # This resolves the following gpservice error on platforms using systemctl:
+    #   `ERROR: could not enable user lingering: host cdw: failed to execute command "loginctl enable-linger gpadmin": Could not enable linger: Unit systemd-logind.service is masked`
+    systemctl unmask dbus-org.freedesktop.login1.service
+    systemctl unmask systemd-logind.service
+    systemctl start dbus-org.freedesktop.login1.service
 
+    # Start the service responsible for managing user sessions and enabling user-level services
     systemctl start systemd-user-sessions.service
 
     # To enable TCP connections after reboot
