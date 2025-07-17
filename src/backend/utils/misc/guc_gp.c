@@ -425,6 +425,7 @@ bool		optimizer_penalize_skew;
 bool		optimizer_prune_computed_columns;
 bool		optimizer_push_requirements_from_consumer_to_producer;
 bool		optimizer_enforce_subplans;
+bool		optimizer_favor_join_over_subplan;
 bool		optimizer_use_external_constant_expression_evaluation_for_ints;
 bool		optimizer_apply_left_outer_to_union_all_disregarding_stats;
 bool		optimizer_remove_order_below_dml;
@@ -2827,6 +2828,16 @@ struct config_bool ConfigureNamesBool_gp[] =
 			GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
 		},
 		&optimizer_enforce_subplans,
+		false,
+		NULL, NULL, NULL
+	},
+	{
+		{"optimizer_favor_join_over_subplan", PGC_USERSET, DEVELOPER_OPTIONS,
+			gettext_noop("Favor join over subplan execution of scalar subquery in the optimizer. Note: optimizer_enforce_subplans, if enabled, will take precedence, since it disables a subquery's transform into a join."),
+			NULL,
+			GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+		},
+		&optimizer_favor_join_over_subplan,
 		false,
 		NULL, NULL, NULL
 	},

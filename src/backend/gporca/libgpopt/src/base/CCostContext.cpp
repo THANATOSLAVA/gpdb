@@ -440,6 +440,25 @@ CCostContext::FBetterThan(const CCostContext *pcc) const
 		}
 	}
 
+	// If the join execution of a scalar subquery is favored, we mark
+	// NLJ better than correlated NLJ, which evolves into a subplan
+	// in plstmt translation
+	if (GPOS_FTRACE(EopttraceFavorJoinExecution))
+	{
+		if (CUtils::FNLJoin(Pgexpr()->Pop()) &&
+			!CUtils::FCorrelatedNLJoin(Pgexpr()->Pop()) &&
+			CUtils::FCorrelatedNLJoin(pcc->Pgexpr()->Pop()))
+		{
+			return true;
+		}
+
+		if (CUtils::FCorrelatedNLJoin(Pgexpr()->Pop()) &&
+			CUtils::FNLJoin(pcc->Pgexpr()->Pop()) &&
+			!CUtils::FCorrelatedNLJoin(pcc->Pgexpr()->Pop()))
+		{
+			return false;
+		}
+	}
 	DOUBLE dCostDiff = (Cost().Get() - pcc->Cost().Get());
 	if (dCostDiff < 0.0)
 	{

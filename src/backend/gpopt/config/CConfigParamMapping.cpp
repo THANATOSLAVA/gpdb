@@ -231,6 +231,11 @@ CConfigParamMapping::SConfigMappingElem CConfigParamMapping::m_elements[] = {
 	 false,	 // m_negate_param
 	 GPOS_WSZ_LIT("Enforce correlated execution in the optimizer")},
 
+	{EopttraceFavorJoinExecution, &optimizer_favor_join_over_subplan,
+	 false,	 // m_negate_param
+	 GPOS_WSZ_LIT(
+		 "Favor join over subplan execution of scalar subquery in the optimizer. Note: optimizer_enforce_subplans, if enabled, will take precedence, since it disables a subquery's transform into a join.")},
+
 	{EopttraceForceExpandedMDQAs, &optimizer_force_expanded_distinct_aggs,
 	 false,	 // m_negate_param
 	 GPOS_WSZ_LIT(

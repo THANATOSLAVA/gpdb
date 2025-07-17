@@ -133,8 +133,10 @@ CExpressionPostprocessor::PexprAssertSubplanWithCTEHasMotion(CExpression *pexpr)
 											  false /* hasMotion*/,
 											  false /* isUnderSubplan */))
 			{
-				GPOS_RAISE(gpopt::ExmaGPOPT, gpopt::ExmiIllegalPlanFound,
-						   GPOS_WSZ_LIT("subplan with CTE and no motion"));
+				GPOS_RAISE(
+					gpopt::ExmaGPOPT, gpopt::ExmiIllegalPlanFound,
+					GPOS_WSZ_LIT(
+						"subplan with CTE and no motion. Enabling the optimizer_favor_join_over_subplan GUC will likely prevent this fallback by favoring a join plan, if such an alternative is available."));
 
 				// bad plan, return NULL
 				return NULL;

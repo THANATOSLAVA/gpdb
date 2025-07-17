@@ -421,6 +421,7 @@
 		"optimizer_enable_query_parameter",
 		"optimizer_enable_subplans_with_cte_nomotion",
 		"optimizer_enforce_subplans",
+		"optimizer_favor_join_over_subplan",
 		"optimizer_enumerate_plans",
 		"optimizer_expand_fulljoin",
 		"optimizer_extract_dxl_stats",

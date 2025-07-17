@@ -231,6 +231,12 @@ enum EOptTraceFlag
 	// Keep locks on partition children during planning
 	EopttraceKeepPartitionChildrenLocks = 103045,
 
+	// Favor join over subplan execution of scalar subquery in the
+	// optimizer. Note: optimizer_enforce_subplans, if enabled, will
+	// take precedence, since it disables a subquery's transform into
+	// a join.
+	EopttraceFavorJoinExecution = 103046,
+
 	///////////////////////////////////////////////////////
 	///////////////////// statistics flags ////////////////
 	//////////////////////////////////////////////////////

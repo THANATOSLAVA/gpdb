@@ -122,6 +122,29 @@ with x as (select * from orca.foo) select count(*) from (select * from x) y wher
 with x as (select * from orca.foo) select count(*)+1 from (select * from x) y where y.x1 <= (select count(*) from x);
 with x as (select * from orca.foo) select count(*) from (select * from x) y where y.x1 < (with z as (select * from x) select count(*) from z);
 
+-- This test was introduced by 1ad73ded9c, and is expected to fall back.
+-- We can visualize the ORCA plan by enabling GUC
+-- optimizer_enable_subplans_with_cte_nomotion. 
+--
+-- apply_shareinput_xslice incorrectly assigns the driver slice for
+-- CTE consumers located within subplans. As a consequence, it also fails
+-- to set the share type correctly. This misleads the executor into
+-- thinking the producer and consumer are not cross-slice, even though
+-- they are separated by a Motion node, ultimately causing a crash during
+-- query execution. Interestingly, the EXPLAIN plan is correct as it
+-- follows a different logic in assigning slices (See ExplainNode).
+--
+-- The above is just one aspect of the issue, the other being the plan
+-- matching a pattern unsupported by GPDB6 executor -- a missing motion
+-- in a subplan that contains a CTE consumer. We catch this pattern after
+-- ORCA generates the final physical plan, and gracefully fall back.
+--
+-- That said, it's worth looking into planning this query with InitPlans,
+-- which are currently reserved for SIRVs in ORCA.
+create table test(a int, b int) distributed by (a);
+explain (costs off) with cte as (select '2024-01-01'::date start_dt, '2024-01-10'::date::date end_dt) select * from test, generate_series((select start_dt from cte), (select end_dt from cte),interval '1' day);
+
+
 -- outer references
 select count(*)+1 from orca.foo x where x.x1 > (select count(*)+1 from orca.bar1 y where y.x1 = x.x2);
 select count(*)+1 from orca.foo x where x.x1 > (select count(*) from orca.bar1 y where y.x1 = x.x2);
@@ -347,7 +370,12 @@ with x as (select * from orca.rcte where a < 10) select * from x x1, x x2;
 with x as (select * from orca.rcte where a < 10) select * from x x1, x x2 where x2.a = x1.b;
 with x as (select * from orca.rcte where a < 10) select a from x union all select b from x;
 with x as (select * from orca.rcte where a < 10) select * from x x1 where x1.b = any (select x2.a from x x2 group by x2.a);
+-- To avoid generating a subplan that contains a CTE consumer without
+-- a motion above, we favor the join over subplan plan alternative
+-- for the following uncorrelated scalar subquery
+set optimizer_favor_join_over_subplan = on;
 with x as (select * from orca.rcte where a < 10) select * from x x1 where x1.b = all (select x2.a from x x2 group by x2.a);
+reset optimizer_favor_join_over_subplan;
 with x as (select * from orca.rcte where a < 10) select * from x x1, x x2, x x3 where x2.a = x1.b and x3.b = x2.b                                                                                   ;
 with x as (select * from orca.rcte where a < 10) select * from x x2 where x2.b < (select avg(b) from x x1);
 with x as (select r.a from orca.r, orca.s  where r.a < 10 and s.d < 10 and r.a = s.d) select * from x x1, x x2;

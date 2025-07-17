@@ -2486,6 +2486,32 @@ You can set this parameter for a database system, an individual database, or a s
 |-----------|-------|-------------------|
 |Boolean|off|coordinator, session, reload|
 
+## <a id="optimizer_enforce_subplans"></a>optimizer\_enforce\_subplans
+
+When GPORCA is enabled \(the default\), this parameter controls whether queries containing scalar subqueries are forced to be planned as subplans.
+
+By default, the value is `off`. In this case, GPORCA may plan a scalar subquery using a nested loop join if the subquery is uncorrelated or can be decorrelated. When set to `on`, GPORCA disables the join option and always plans the scalar subquery as a subplan.
+
+You can set this parameter for a database system, an individual database, or a session or query.
+
+|Value Range|Default|Set Classifications|
+|-----------|-------|-------------------|
+|Boolean|off|coordinator, session, reload|
+
+## <a id="optimizer_favor_joins"></a>optimizer\_favor\_joins
+
+When GPORCA is enabled \(the default\), this parameter controls whether the optimizer consistently favors a nested loop join over a subplan when planning queries with scalar subqueries that are uncorrelated or can be decorrelated.
+
+By default, the value is `off`, and the optimizer relies on the cost model to choose between the two. When set to `on`, GPORCA consistently assigns the join alternative a lower cost than the subplan alternative, thereby promoting the join. Favoring the join is typically better for performance because it avoids a context switch for each main-query tuple.
+
+This setting does not remove subplan alternatives entirely — they can still be used if a join is not feasible. Note that the `optimizer_enforce_subplans` GUC, if enabled, takes precedence by disabling the join alternative.
+
+You can set this parameter for a database system, an individual database, or a session or query.
+
+|Value Range|Default|Set Classifications|
+|-----------|-------|-------------------|
+|Boolean|off|coordinator, session, reload|
+
 ## <a id="optimizer_enable_replicated_table"></a>optimizer\_enable\_replicated\_table
 
 When GPORCA is enabled \(the default\), this parameter controls GPORCA's behavior when it encounters DML operations on a replicated table.
