@@ -154,9 +154,8 @@ anchors:
         action: destroy
 
 - &ccp_gen_cluster_default_params
-  ACCESS_KEY_ID: ((aws-bucket-access-key-id))
-  SECRET_ACCESS_KEY: ((aws-bucket-secret-access-key))
-  ASSUME_ROLE_ARN: ((aws-bucket-assume-role-arn))
+  AWS_ACCESS_KEY_ID: ((aws-bucket-access-key-id))
+  AWS_SECRET_ACCESS_KEY: ((aws-bucket-secret-access-key))
   BUCKET_NAME: ((tf-bucket-name))
   CLOUD_PROVIDER: vsphere
   VSPHERE_PREAUTH_KEY: ((vsphere-preauth-key))
@@ -220,9 +219,6 @@ anchors:
       region: us-east-2
       access_key: ((aws-bucket-access-key-id))
       secret_key: ((aws-bucket-secret-access-key))
-      assume_role:
-        role_arn: ((aws-bucket-assume-role-arn))
-        duration: 3h
 
 - &set_failed_two_clusters
   in_parallel:
