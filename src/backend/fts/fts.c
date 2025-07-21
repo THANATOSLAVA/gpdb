@@ -180,9 +180,23 @@ CdbComponentDatabases *readCdbComponentInfoAndUpdateStatus(MemoryContext probeCo
 	/*
 	 * Initialize fts_stausVersion after populating the config details in
 	 * shared memory for the first time after FTS startup.
+	 *
+	 * If a cluster expansion has occurred since the last FTS update of the gpsegconfig_dump file,
+	 * it must be re-updated to incorporate details of any new primary segments.
+	 *
+	 * Add standby coordinator details once it gets configured after cluster initialization.
 	 */
-	if (ftsProbeInfo->status_version == 0)
+	bool expand_version_updated = (ftsProbeInfo->expand_version < cdbs->expand_version);
+	bool standby_status_updated = (!ftsProbeInfo->standby_initialized && cdbs->total_entry_dbs == 2) ||
+										(ftsProbeInfo->standby_initialized && cdbs->total_entry_dbs == 1);
+	if (ftsProbeInfo->status_version == 0 || expand_version_updated || standby_status_updated)
 	{
+		if (expand_version_updated)
+			ftsProbeInfo->expand_version = cdbs->expand_version;
+
+		if (standby_status_updated)
+			ftsProbeInfo->standby_initialized = (cdbs->total_entry_dbs == 2);
+
 		ftsProbeInfo->status_version++;
 		writeGpSegConfigToFTSFiles();
 	}

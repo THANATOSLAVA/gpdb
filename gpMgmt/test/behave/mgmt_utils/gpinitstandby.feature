@@ -159,6 +159,27 @@ Feature: Tests for gpinitstandby feature
         Then gpinitstandby should return a return code of 2
         And gpinitstandby should print "Options -A should be specified with -s option" to stdout
 
+    Scenario: gpinitstandby reinitialize should be reflected in gpsegconfig_dump file
+        Given the database is running
+        And the standby is not initialized
+        And the user runs gpinitstandby with options " "
+        Then gpinitstandby should return a return code of 0
+        And verify the standby master entries in catalog
+        Then an FTS probe is triggered
+        Then verify gpsegconfig_dump file segment count matches gp_segment_configuration content
+        # Remove the standby and verify it is reflected in the configuration dump file
+        And the user runs gpinitstandby with multiple options "-r -a"
+        Then gpinitstandby should return a return code of 0
+        And verify the standby master entries are not in catalog
+        Then an FTS probe is triggered
+        Then verify gpsegconfig_dump file segment count matches gp_segment_configuration content
+        # Add the standby back and verify the configuration file content
+        And the user runs gpinitstandby with options " "
+        Then gpinitstandby should return a return code of 0
+        And verify the standby master entries in catalog
+        Then an FTS probe is triggered
+        Then verify gpsegconfig_dump file segment count matches gp_segment_configuration content
+
     @concourse_cluster
     Scenario: gpinitstandby should create pg_hba entry to segment primary
         Given the database is not running

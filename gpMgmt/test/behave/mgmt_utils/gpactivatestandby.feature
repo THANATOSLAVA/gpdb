@@ -87,6 +87,8 @@ Feature: gpactivatestandby
          When the user runs gpinitstandby with options " "
          Then gpinitstandby should return a return code of 0
           And verify the standby master entries in catalog
+          Then an FTS probe is triggered
+          Then verify gpsegconfig_dump file segment count matches gp_segment_configuration content
 
          When the master goes down
          Then the user runs gpactivatestandby with options " "

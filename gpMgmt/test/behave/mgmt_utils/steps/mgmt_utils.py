@@ -1309,6 +1309,7 @@ def impl(context,master, standby, standby_address):
     context.standby_was_initialized = True
 
 @given('the user runs gpinitstandby with multiple options "{options}"')
+@then('the user runs gpinitstandby with multiple options "{options}"')
 def impl(context, options):
     run_gpinitstandby_multiple_options(context, options)
 
@@ -5177,3 +5178,25 @@ def impl(context):
 
         if not segment['data_dir']:
             raise Exception('Data directory path is empty')
+
+@then('verify gpsegconfig_dump file segment count matches gp_segment_configuration content')
+def impl(context):
+    GP_SEG_DUMP_FILE = os.path.join(master_data_dir, "gpsegconfig_dump")
+    gparray_from_catalog = GpArray.initFromCatalog(dbconn.DbURL())
+    gparray_from_file = GpArray.initFromGpSegmentFile(GP_SEG_DUMP_FILE, False)
+
+    segment_pair_count_catalog = len(gparray_from_catalog.segmentPairs)
+    segment_pair_count_file = len(gparray_from_file.segmentPairs)
+
+    has_standby_catalog = gparray_from_catalog.hasStandbyMaster()
+    has_standby_file = gparray_from_file.hasStandbyMaster()
+
+    if segment_pair_count_catalog != segment_pair_count_file or has_standby_catalog != has_standby_file:
+        raise Exception(
+            "gpsegconfig_dump mismatch:\n"
+            "- Segment pair count: expected {}, found {}\n"
+            "- Standby coordinator: expected {}, found {}".format(
+                segment_pair_count_catalog, segment_pair_count_file,
+                has_standby_catalog, has_standby_file
+            )
+        )

@@ -113,6 +113,8 @@ Feature: expand the cluster by adding more segments
             | sdw1      | 2     |
         And the expansion segments summary should show port, preferred_role and data_dir for each new segment
         Then verify that the cluster has 2 new segments
+        Then an FTS probe is triggered
+        Then verify gpsegconfig_dump file segment count matches gp_segment_configuration content
 
     @gpexpand_no_mirrors
     @gpexpand_host

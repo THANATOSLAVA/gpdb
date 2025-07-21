@@ -447,7 +447,7 @@ getCdbComponentInfo(void)
 	 *
 	 * Note that, however, if the cluster is not fully mirrored (i.e. the number of
 	 * primaries does not equal to the number of mirrors), we will ignore the mirrors
-	 * completely in segment_db_info. It will be like this:
+	 * completely in segment_db_info and will allow only for entry_db_info. It will be like this:
 	 *
 	 * [primary seg0][primary seg1][primary seg2]
 	 *
@@ -460,8 +460,8 @@ getCdbComponentInfo(void)
 		CdbComponentDatabaseInfo	*pRow;
 		GpSegConfigEntry	*config = &configs[i];
 
-		/* ignore mirror if not fully mirrored */
-		if (config->role == GP_SEGMENT_CONFIGURATION_ROLE_MIRROR && !fully_mirrored)
+		/* ignore mirror if not fully mirrored except coordinator standby segment */
+		if (config->role == GP_SEGMENT_CONFIGURATION_ROLE_MIRROR && !fully_mirrored && config->segindex >= 0)
 			continue;
 
 		if (config->hostname == NULL || strlen(config->hostname) > MAXHOSTNAMELEN)
