@@ -15,11 +15,9 @@ systemctl set-default multi-user.target
 VOLUME [ "/sys/fs/cgroup" ]
 CMD ["/usr/sbin/init"]
 
-COPY install-dependencies-el9.sh /opt
 COPY setup-user.bash /opt
 COPY update-bashrc.sh /opt
 
-RUN /opt/install-dependencies-el9.sh
 RUN /opt/setup-user.bash gpadmin true
 RUN /opt/setup-user.bash rocky true
 RUN /opt/setup-user.bash cloud-admin true
