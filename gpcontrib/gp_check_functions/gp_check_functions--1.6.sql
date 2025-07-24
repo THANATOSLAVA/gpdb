@@ -749,7 +749,7 @@ FROM
       FROM pg_class pgc
       LEFT JOIN
         (SELECT rel,
-                SUM(eof_uncompressed)/SUM(eof) AS ao_compress_ratio
+                CASE WHEN SUM(eof) > 0 THEN SUM(eof_uncompressed)/SUM(eof) ELSE 1 END AS ao_compress_ratio
          FROM __gp_seg_all_summary()
          GROUP BY rel) ao ON pgc.oid = ao.rel
       WHERE pgc.relstorage in ('a', 'c') AND pgc.relkind NOT IN ('p')-- partitioned tables have no data

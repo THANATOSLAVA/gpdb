@@ -48,6 +48,16 @@ delete from bloatdiag_heap4 where a % 2 > 0;
 delete from bloatdiag_ao4 where a % 2 > 0;
 delete from bloatdiag_co4 where a % 2 > 0;
 
+-- create ao/co tables with eof==0
+create table bloatdiag_ao5(a int) with (appendoptimized=true);
+create table bloatdiag_co5(a int) with (appendoptimized=true, orientation=column);
+insert into bloatdiag_ao5 values(1);
+insert into bloatdiag_co5 values(1);
+delete from bloatdiag_ao5;
+delete from bloatdiag_co5;
+vacuum bloatdiag_ao5;
+vacuum bloatdiag_co5;
+
 -- give some time (> PGSTAT_STAT_INTERVAL) to make sure stats will be updated
 analyze;
 -- wait for at least PGSTAT_STAT_INTERVAL ms to ensure runtime stats (tuple
