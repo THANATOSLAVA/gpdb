@@ -1,10 +1,10 @@
 ---
-title: Configuration Parameters 
+title: Configuration Parameters
 ---
 
 Descriptions of the Greenplum Database server configuration parameters listed alphabetically.
 
-## <a id="application_name"></a>application\_name 
+## <a id="application_name"></a>application\_name
 
 Sets the application name for a client session. For example, if connecting via `psql`, this will be set to `psql`. Setting an application name allows it to be reported in log messages and statistics views.
 
@@ -12,7 +12,7 @@ Sets the application name for a client session. For example, if connecting via `
 |-----------|-------|-------------------|
 |string| |master, session, reload|
 
-## <a id="array_nulls"></a>array\_nulls 
+## <a id="array_nulls"></a>array\_nulls
 
 This controls whether the array input parser recognizes unquoted NULL as specifying a null array element. By default, this is on, allowing array values containing null values to be entered. Greenplum Database versions before 3.0 did not support null values in arrays, and therefore would treat NULL as specifying a normal array element with the string value 'NULL'.
 
@@ -20,7 +20,7 @@ This controls whether the array input parser recognizes unquoted NULL as specify
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="authentication_timeout"></a>authentication\_timeout 
+## <a id="authentication_timeout"></a>authentication\_timeout
 
 Maximum time to complete client authentication. This prevents hung clients from occupying a connection indefinitely.
 
@@ -28,7 +28,7 @@ Maximum time to complete client authentication. This prevents hung clients from 
 |-----------|-------|-------------------|
 |Any valid time expression \(number and unit\)|1min|local, system, restart|
 
-## <a id="backslash_quote"></a>backslash\_quote 
+## <a id="backslash_quote"></a>backslash\_quote
 
 This controls whether a quote mark can be represented by \\' in a string literal. The preferred, SQL-standard way to represent a quote mark is by doubling it \(''\) but PostgreSQL has historically also accepted \\'. However, use of \\' creates security risks because in some client character set encodings, there are multibyte characters in which the last byte is numerically equivalent to ASCII \\.
 
@@ -36,7 +36,7 @@ This controls whether a quote mark can be represented by \\' in a string literal
 |-----------|-------|-------------------|
 |on \(allow \\' always\)<br/><br/>off \(reject always\)<br/><br/>safe\_encoding \(allow only if client encoding does not allow ASCII \\ within a multibyte character\)|safe\_encoding|master, session, reload|
 
-## <a id="block_size"></a>block\_size 
+## <a id="block_size"></a>block\_size
 
 Reports the size of a disk block.
 
@@ -44,7 +44,7 @@ Reports the size of a disk block.
 |-----------|-------|-------------------|
 |number of bytes|32768|read only|
 
-## <a id="bonjour_name"></a>bonjour\_name 
+## <a id="bonjour_name"></a>bonjour\_name
 
 Specifies the Bonjour broadcast name. By default, the computer name is used, specified as an empty string. This option is ignored if the server was not compiled with Bonjour support.
 
@@ -52,7 +52,7 @@ Specifies the Bonjour broadcast name. By default, the computer name is used, spe
 |-----------|-------|-------------------|
 |string|unset|master, system, restart|
 
-## <a id="check_function_bodies"></a>check\_function\_bodies 
+## <a id="check_function_bodies"></a>check\_function\_bodies
 
 When set to off, deactivates validation of the function body string during `CREATE FUNCTION`. Deactivating validation is occasionally useful to avoid problems such as forward references when restoring function definitions from a dump.
 
@@ -60,7 +60,7 @@ When set to off, deactivates validation of the function body string during `CREA
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="client_connection_check_interval"></a>client\_connection\_check\_interval 
+## <a id="client_connection_check_interval"></a>client\_connection\_check\_interval
 
 Sets the time interval between optional checks that the client is still connected, while running queries. 0 deactivates connection checks.
 
@@ -68,7 +68,7 @@ Sets the time interval between optional checks that the client is still connecte
 |-----------|-------|-------------------|
 |number of milliseconds|0|master, session, reload|
 
-## <a id="client_encoding"></a>client\_encoding 
+## <a id="client_encoding"></a>client\_encoding
 
 Sets the client-side encoding \(character set\). The default is to use the same as the database encoding. See [Supported Character Sets](https://www.postgresql.org/docs/9.4/multibyte.html#MULTIBYTE-CHARSET-SUPPORTED) in the PostgreSQL documentation.
 
@@ -76,7 +76,7 @@ Sets the client-side encoding \(character set\). The default is to use the same 
 |-----------|-------|-------------------|
 |character set|UTF8|master, session, reload|
 
-## <a id="client_min_messages"></a>client\_min\_messages 
+## <a id="client_min_messages"></a>client\_min\_messages
 
 Controls which message levels are sent to the client. Each level includes all the levels that follow it. The later the level, the fewer messages are sent.
 
@@ -86,7 +86,7 @@ Controls which message levels are sent to the client. Each level includes all th
 
 `INFO` level messages are always sent to the client.
 
-## <a id="cpu_index_tuple_cost"></a>cpu\_index\_tuple\_cost 
+## <a id="cpu_index_tuple_cost"></a>cpu\_index\_tuple\_cost
 
 For the Postgres Planner, sets the estimate of the cost of processing each index row during an index scan. This is measured as a fraction of the cost of a sequential page fetch.
 
@@ -94,7 +94,7 @@ For the Postgres Planner, sets the estimate of the cost of processing each index
 |-----------|-------|-------------------|
 |floating point|0.005|master, session, reload|
 
-## <a id="cpu_operator_cost"></a>cpu\_operator\_cost 
+## <a id="cpu_operator_cost"></a>cpu\_operator\_cost
 
 For the Postgres Planner, sets the estimate of the cost of processing each operator in a WHERE clause. This is measured as a fraction of the cost of a sequential page fetch.
 
@@ -102,7 +102,7 @@ For the Postgres Planner, sets the estimate of the cost of processing each opera
 |-----------|-------|-------------------|
 |floating point|0.0025|master, session, reload|
 
-## <a id="cpu_tuple_cost"></a>cpu\_tuple\_cost 
+## <a id="cpu_tuple_cost"></a>cpu\_tuple\_cost
 
 For the Postgres Planner, Sets the estimate of the cost of processing each row during a query. This is measured as a fraction of the cost of a sequential page fetch.
 
@@ -110,7 +110,7 @@ For the Postgres Planner, Sets the estimate of the cost of processing each row d
 |-----------|-------|-------------------|
 |floating point|0.01|master, session, reload|
 
-## <a id="cursor_tuple_fraction"></a>cursor\_tuple\_fraction 
+## <a id="cursor_tuple_fraction"></a>cursor\_tuple\_fraction
 
 Tells the Postgres Planner how many rows are expected to be fetched in a cursor query, thereby allowing the Postgres Planner to use this information to optimize the query plan. The default of 1 means all rows will be fetched.
 
@@ -118,7 +118,7 @@ Tells the Postgres Planner how many rows are expected to be fetched in a cursor 
 |-----------|-------|-------------------|
 |integer|1|master, session, reload|
 
-## <a id="data_checksums"></a>data\_checksums 
+## <a id="data_checksums"></a>data\_checksums
 
 Reports whether checksums are enabled for heap data storage in the database system. Checksums for heap data are enabled or deactivated when the database system is initialized and cannot be changed.
 
@@ -132,7 +132,7 @@ If the `ignore_checksum_failure` configuration parameter has been set to on, a f
 |-----------|-------|-------------------|
 |Boolean|on|read only|
 
-## <a id="DateStyle"></a>DateStyle 
+## <a id="DateStyle"></a>DateStyle
 
 Sets the display format for date and time values, as well as the rules for interpreting ambiguous date input values. This variable contains two independent components: the output format specification and the input/output specification for year/month/day ordering.
 
@@ -140,7 +140,7 @@ Sets the display format for date and time values, as well as the rules for inter
 |-----------|-------|-------------------|
 |<format\>, <date style\><br/><br/>where:<br/><br/><format\> is ISO, Postgres, SQL, or German<br/><br/><date style\> is DMY, MDY, or YMD|ISO, MDY|master, session, reload|
 
-## <a id="db_user_namespace"></a>db\_user\_namespace 
+## <a id="db_user_namespace"></a>db\_user\_namespace
 
 This enables per-database user names. If on, you should create users as *username@dbname*. To create ordinary global users, simply append @ when specifying the user name in the client.
 
@@ -148,7 +148,7 @@ This enables per-database user names. If on, you should create users as *usernam
 |-----------|-------|-------------------|
 |Boolean|off|local, system, restart|
 
-## <a id="deadlock_timeout"></a>deadlock\_timeout 
+## <a id="deadlock_timeout"></a>deadlock\_timeout
 
 The time to wait on a lock before checking to see if there is a deadlock condition. On a heavily loaded server you might want to raise this value. Ideally the setting should exceed your typical transaction time, so as to improve the odds that a lock will be released before the waiter decides to check for deadlock.
 
@@ -156,7 +156,7 @@ The time to wait on a lock before checking to see if there is a deadlock conditi
 |-----------|-------|-------------------|
 |Any valid time expression \(number and unit\)|1s|master, session, reload|
 
-## <a id="debug_assertions"></a>debug\_assertions 
+## <a id="debug_assertions"></a>debug\_assertions
 
 Turns on various assertion checks.
 
@@ -164,7 +164,7 @@ Turns on various assertion checks.
 |-----------|-------|-------------------|
 |Boolean|off|local, system, restart|
 
-## <a id="debug_pretty_print"></a>debug\_pretty\_print 
+## <a id="debug_pretty_print"></a>debug\_pretty\_print
 
 Indents debug output to produce a more readable but much longer output format. *client\_min\_messages* or *log\_min\_messages* must be DEBUG1 or lower.
 
@@ -172,7 +172,7 @@ Indents debug output to produce a more readable but much longer output format. *
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="debug_print_parse"></a>debug\_print\_parse 
+## <a id="debug_print_parse"></a>debug\_print\_parse
 
 For each query run, prints the resulting parse tree. *client\_min\_messages* or *log\_min\_messages* must be DEBUG1 or lower.
 
@@ -180,7 +180,7 @@ For each query run, prints the resulting parse tree. *client\_min\_messages* or 
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="debug_print_plan"></a>debug\_print\_plan 
+## <a id="debug_print_plan"></a>debug\_print\_plan
 
 For each query run, prints the Greenplum parallel query execution plan. *client\_min\_messages* or *log\_min\_messages* must be DEBUG1 or lower.
 
@@ -188,7 +188,7 @@ For each query run, prints the Greenplum parallel query execution plan. *client\
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="debug_print_prelim_plan"></a>debug\_print\_prelim\_plan 
+## <a id="debug_print_prelim_plan"></a>debug\_print\_prelim\_plan
 
 For each query run, prints the preliminary query plan. *client\_min\_messages* or *log\_min\_messages* must be DEBUG1 or lower.
 
@@ -196,7 +196,7 @@ For each query run, prints the preliminary query plan. *client\_min\_messages* o
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="debug_print_rewritten"></a>debug\_print\_rewritten 
+## <a id="debug_print_rewritten"></a>debug\_print\_rewritten
 
 For each query run, prints the query rewriter output. *client\_min\_messages* or *log\_min\_messages* must be DEBUG1 or lower.
 
@@ -204,7 +204,7 @@ For each query run, prints the query rewriter output. *client\_min\_messages* or
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="debug_print_slice_table"></a>debug\_print\_slice\_table 
+## <a id="debug_print_slice_table"></a>debug\_print\_slice\_table
 
 For each query run, prints the Greenplum query slice plan. *client\_min\_messages* or *log\_min\_messages* must be DEBUG1 or lower.
 
@@ -212,7 +212,7 @@ For each query run, prints the Greenplum query slice plan. *client\_min\_message
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="default_statistics_target"></a>default\_statistics\_target 
+## <a id="default_statistics_target"></a>default\_statistics\_target
 
 Sets the default statistics sampling target \(the number of values that are stored in the list of common values\) for table columns that have not had a column-specific target set via `ALTER TABLE SET STATISTICS`. Larger values may improve the quality of the Postgres Planner estimates.
 
@@ -220,7 +220,7 @@ Sets the default statistics sampling target \(the number of values that are stor
 |-----------|-------|-------------------|
 |0 \> Integer \> 10000|100|master, session, reload|
 
-## <a id="default_tablespace"></a>default\_tablespace 
+## <a id="default_tablespace"></a>default\_tablespace
 
 The default tablespace in which to create objects \(tables and indexes\) when a `CREATE` command does not explicitly specify a tablespace.
 
@@ -228,7 +228,7 @@ The default tablespace in which to create objects \(tables and indexes\) when a 
 |-----------|-------|-------------------|
 |name of a tablespace|unset|master, session, reload|
 
-## <a id="default_text_search_config"></a>default\_text\_search\_config 
+## <a id="default_text_search_config"></a>default\_text\_search\_config
 
 Selects the text search configuration that is used by those variants of the text search functions that do not have an explicit argument specifying the configuration. See [Using Full Text Search](../../admin_guide/textsearch/full-text-search.html#full-text-search) for further information. The built-in default is `pg_catalog.simple`, but `initdb` will initialize the configuration file with a setting that corresponds to the chosen `lc_ctype` locale, if a configuration matching that locale can be identified.
 
@@ -236,7 +236,7 @@ Selects the text search configuration that is used by those variants of the text
 |-----------|-------|-------------------|
 |The name of a text search configuration.|`pg_catalog.simple`|master, session, reload|
 
-## <a id="default_transaction_deferrable"></a>default\_transaction\_deferrable 
+## <a id="default_transaction_deferrable"></a>default\_transaction\_deferrable
 
 When running at the `SERIALIZABLE` isolation level, a deferrable read-only SQL transaction may be delayed before it is allowed to proceed. However, once it begins running it does not incur any of the overhead required to ensure serializability; so serialization code will have no reason to force it to abort because of concurrent updates, making this option suitable for long-running read-only transactions.
 
@@ -248,7 +248,7 @@ This parameter controls the default deferrable status of each new transaction. I
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="default_transaction_isolation"></a>default\_transaction\_isolation 
+## <a id="default_transaction_isolation"></a>default\_transaction\_isolation
 
 Controls the default isolation level of each new transaction. Greenplum Database treats `read uncommitted` the same as `read committed`, and treats `serializable` the same as `repeatable read`.
 
@@ -256,7 +256,7 @@ Controls the default isolation level of each new transaction. Greenplum Database
 |-----------|-------|-------------------|
 |read committed<br/><br/>read uncommitted<br/><br/>repeatable read<br/><br/>serializable|read committed|master, session, reload|
 
-## <a id="default_transaction_read_only"></a>default\_transaction\_read\_only 
+## <a id="default_transaction_read_only"></a>default\_transaction\_read\_only
 
 Controls the default read-only status of each new transaction. A read-only SQL transaction cannot alter non-temporary tables.
 
@@ -264,7 +264,7 @@ Controls the default read-only status of each new transaction. A read-only SQL t
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="dtx_phase2_retry_count"></a>dtx\_phase2\_retry\_count 
+## <a id="dtx_phase2_retry_count"></a>dtx\_phase2\_retry\_count
 
 The maximum number of retries attempted by Greenplum Database during the second phase of a two phase commit. When one or more segments cannot successfully complete the commit phase, the master retries the commit a maximum of `dtx_phase2_retry_count` times. If the commit continues to fail on the last retry attempt, the master generates a PANIC.
 
@@ -274,7 +274,7 @@ When the network is unstable, the master may be unable to connect to one or more
 |-----------|-------|-------------------|
 |0 - `INT_MAX`|10|master, system, restart|
 
-## <a id="dynamic_library_path"></a>dynamic\_library\_path 
+## <a id="dynamic_library_path"></a>dynamic\_library\_path
 
 If a dynamically loadable module needs to be opened and the file name specified in the `CREATE FUNCTION` or `LOAD` command does not have a directory component \(i.e. the name does not contain a slash\), the system will search this path for the required file. The compiled-in PostgreSQL package library directory is substituted for $libdir. This is where the modules provided by the standard PostgreSQL distribution are installed.
 
@@ -282,7 +282,7 @@ If a dynamically loadable module needs to be opened and the file name specified 
 |-----------|-------|-------------------|
 |a list of absolute directory paths separated by colons|$libdir|local, system, reload|
 
-## <a id="effective_cache_size"></a>effective\_cache\_size 
+## <a id="effective_cache_size"></a>effective\_cache\_size
 
 Sets the assumption about the effective size of the disk cache that is available to a single query for the Postgres Planner. This is factored into estimates of the cost of using an index; a higher value makes it more likely index scans will be used, a lower value makes it more likely sequential scans will be used. When setting this parameter, you should consider both Greenplum Database's shared buffers and the portion of the kernel's disk cache that will be used for data files \(though some data might exist in both places\). Take also into account the expected number of concurrent queries on different tables, since they will have to share the available space. This parameter has no effect on the size of shared memory allocated by a Greenplum server instance, nor does it reserve kernel disk cache; it is used only for estimation purposes.
 
@@ -292,7 +292,7 @@ Set this parameter to a number of [block\_size](#backslash_quote) blocks \(defau
 |-----------|-------|-------------------|
 |1 - INT\_MAX *or* number and unit|524288 \(16GB\)|master, session, reload|
 
-## <a id="enable_bitmapscan"></a>enable\_bitmapscan 
+## <a id="enable_bitmapscan"></a>enable\_bitmapscan
 
  Activates or deactivates  the use of bitmap-scan plan types by the Postgres Planner. Note that this is different than a Bitmap Index Scan. A Bitmap Scan means that indexes will be dynamically converted to bitmaps in memory when appropriate, giving faster index performance on complex queries against very large tables. It is used when there are multiple predicates on different indexed columns. Each bitmap per column can be compared to create a final list of selected tuples.
 
@@ -300,7 +300,7 @@ Set this parameter to a number of [block\_size](#backslash_quote) blocks \(defau
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="enable_groupagg"></a>enable\_groupagg 
+## <a id="enable_groupagg"></a>enable\_groupagg
 
  Activates or deactivates  the use of group aggregation plan types by the Postgres Planner.
 
@@ -308,7 +308,7 @@ Set this parameter to a number of [block\_size](#backslash_quote) blocks \(defau
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="enable_hashagg"></a>enable\_hashagg 
+## <a id="enable_hashagg"></a>enable\_hashagg
 
  Activates or deactivates  the use of hash aggregation plan types by the Postgres Planner.
 
@@ -316,7 +316,7 @@ Set this parameter to a number of [block\_size](#backslash_quote) blocks \(defau
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="enable_hashjoin"></a>enable\_hashjoin 
+## <a id="enable_hashjoin"></a>enable\_hashjoin
 
  Activates or deactivates  the use of hash-join plan types by the Postgres Planner.
 
@@ -324,7 +324,7 @@ Set this parameter to a number of [block\_size](#backslash_quote) blocks \(defau
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="enable_implicit_timeformat_YYYYMMDDHH24MISS"></a>enable\_implicit\_timeformat\_YYYYMMDDHH24MISS 
+## <a id="enable_implicit_timeformat_YYYYMMDDHH24MISS"></a>enable\_implicit\_timeformat\_YYYYMMDDHH24MISS
 
 Activates or deactivates the deprecated implicit conversion of a string with the *YYYYMMDDHH24MISS* timestamp format to a valid date/time type.
 
@@ -334,7 +334,7 @@ The default value is `off`. When this parameter is set to `on`, Greenplum Databa
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="enable_indexscan"></a>enable\_indexscan 
+## <a id="enable_indexscan"></a>enable\_indexscan
 
  Activates or deactivates  the use of index-scan plan types by the Postgres Planner.
 
@@ -342,7 +342,7 @@ The default value is `off`. When this parameter is set to `on`, Greenplum Databa
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="enable_mergejoin"></a>enable\_mergejoin 
+## <a id="enable_mergejoin"></a>enable\_mergejoin
 
  Activates or deactivates  the use of merge-join plan types by the Postgres Planner. Merge join is based on the idea of sorting the left- and right-hand tables into order and then scanning them in parallel. So, both data types must be capable of being fully ordered, and the join operator must be one that can only succeed for pairs of values that fall at the 'same place' in the sort order. In practice this means that the join operator must behave like equality.
 
@@ -350,7 +350,7 @@ The default value is `off`. When this parameter is set to `on`, Greenplum Databa
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="enable_nestloop"></a>enable\_nestloop 
+## <a id="enable_nestloop"></a>enable\_nestloop
 
  Activates or deactivates  the use of nested-loop join plans by the Postgres Planner. It's not possible to suppress nested-loop joins entirely, but turning this variable off discourages the Postgres Planner from using one if there are other methods available.
 
@@ -358,7 +358,7 @@ The default value is `off`. When this parameter is set to `on`, Greenplum Databa
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="enable_seqscan"></a>enable\_seqscan 
+## <a id="enable_seqscan"></a>enable\_seqscan
 
  Activates or deactivates  the use of sequential scan plan types by the Postgres Planner. It's not possible to suppress sequential scans entirely, but turning this variable off discourages the Postgres Planner from using one if there are other methods available.
 
@@ -366,7 +366,7 @@ The default value is `off`. When this parameter is set to `on`, Greenplum Databa
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="enable_sort"></a>enable\_sort 
+## <a id="enable_sort"></a>enable\_sort
 
  Activates or deactivates  the use of explicit sort steps by the Postgres Planner. It's not possible to suppress explicit sorts entirely, but turning this variable off discourages the Postgres Planner from using one if there are other methods available.
 
@@ -374,7 +374,7 @@ The default value is `off`. When this parameter is set to `on`, Greenplum Databa
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="enable_tidscan"></a>enable\_tidscan 
+## <a id="enable_tidscan"></a>enable\_tidscan
 
  Activates or deactivates  the use of tuple identifier \(TID\) scan plan types by the Postgres Planner.
 
@@ -382,7 +382,7 @@ The default value is `off`. When this parameter is set to `on`, Greenplum Databa
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="escape_string_warning"></a>escape\_string\_warning 
+## <a id="escape_string_warning"></a>escape\_string\_warning
 
 When on, a warning is issued if a backslash \(\\\) appears in an ordinary string literal \('...' syntax\). Escape string syntax \(E'...'\) should be used for escapes, because in future versions, ordinary strings will have the SQL standard-conforming behavior of treating backslashes literally.
 
@@ -390,7 +390,7 @@ When on, a warning is issued if a backslash \(\\\) appears in an ordinary string
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="explain_pretty_print"></a>explain\_pretty\_print 
+## <a id="explain_pretty_print"></a>explain\_pretty\_print
 
 Determines whether EXPLAIN VERBOSE uses the indented or non-indented format for displaying detailed query-tree dumps.
 
@@ -398,7 +398,7 @@ Determines whether EXPLAIN VERBOSE uses the indented or non-indented format for 
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="extra_float_digits"></a>extra\_float\_digits 
+## <a id="extra_float_digits"></a>extra\_float\_digits
 
 Adjusts the number of digits displayed for floating-point values, including float4, float8, and geometric data types. The parameter value is added to the standard number of digits. The value can be set as high as 3, to include partially-significant digits; this is especially useful for dumping float data that needs to be restored exactly. Or it can be set negative to suppress unwanted digits.
 
@@ -406,7 +406,7 @@ Adjusts the number of digits displayed for floating-point values, including floa
 |-----------|-------|-------------------|
 |integer \(-15 to 3\)|0|master, session, reload|
 
-## <a id="from_collapse_limit"></a>from\_collapse\_limit 
+## <a id="from_collapse_limit"></a>from\_collapse\_limit
 
 The Postgres Planner will merge sub-queries into upper queries if the resulting FROM list would have no more than this many items. Smaller values reduce planning time but may yield inferior query plans.
 
@@ -414,7 +414,7 @@ The Postgres Planner will merge sub-queries into upper queries if the resulting 
 |-----------|-------|-------------------|
 |1-*n*|20|master, session, reload|
 
-## <a id="gp_add_column_inherits_table_setting"></a>gp\_add\_column\_inherits\_table\_setting 
+## <a id="gp_add_column_inherits_table_setting"></a>gp\_add\_column\_inherits\_table\_setting
 
 When adding a column to an append-optimized, column-oriented table with the [ALTER TABLE](../sql_commands/ALTER_TABLE.html) command, this parameter controls whether the table's data compression parameters for a column \(`compresstype`, `compresslevel`, and `blocksize`\) can be inherited from the table values. The default is `off`, the table's data compression settings are not considered when adding a column to the table. If the value is `on`, the table's settings are considered.
 
@@ -437,7 +437,7 @@ For information about the data storage compression parameters, see [CREATE TABLE
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="gp_adjust_selectivity_for_outerjoins"></a>gp\_adjust\_selectivity\_for\_outerjoins 
+## <a id="gp_adjust_selectivity_for_outerjoins"></a>gp\_adjust\_selectivity\_for\_outerjoins
 
 Enables the selectivity of NULL tests over outer joins.
 
@@ -445,7 +445,7 @@ Enables the selectivity of NULL tests over outer joins.
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="gp_appendonly_compaction"></a>gp\_appendonly\_compaction 
+## <a id="gp_appendonly_compaction"></a>gp\_appendonly\_compaction
 
 Enables compacting segment files during `VACUUM` commands. When deactivated, `VACUUM` only truncates the segment files to the EOF value, as is the current behavior. The administrator may want to deactivate compaction in high I/O load situations or low space situations.
 
@@ -455,7 +455,7 @@ Enables compacting segment files during `VACUUM` commands. When deactivated, `VA
 
 ## <a id="gp_appendonly_compaction_segfile_limit"></a>gp\_appendonly\_compaction\_segfile\_limit
 
-Sets the minimum number of available segment files for inserts. If the number of available segment files falls below this limit, compaction is skipped to prevent excessive segments entering the `AWAITING_DROP` state. This GUC protects against segment file exhaustion. `VACUUM`, when run with concurrent transactions having older snapshots, can retain segment files in the `AWAITING_DROP` state. 
+Sets the minimum number of available segment files for inserts. If the number of available segment files falls below this limit, compaction is skipped to prevent excessive segments entering the `AWAITING_DROP` state. This GUC protects against segment file exhaustion. `VACUUM`, when run with concurrent transactions having older snapshots, can retain segment files in the `AWAITING_DROP` state.
 
 |Value Range|Default|Set Classifications|
 |-----------|-------|-------------------|
@@ -463,13 +463,13 @@ Sets the minimum number of available segment files for inserts. If the number of
 
 ## <a id="gp_appendonly_compaction_segfile_limit"></a>gp\_appendonly\_compaction\_segfile\_limit
 
-Sets the minimum number of available segment files for inserts. If the number of available segment files falls below this limit, compaction is skipped to prevent excessive segments entering the `AWAITING_DROP` state. This GUC protects against segment file exhaustion. `VACUUM`, when run with concurrent transactions having older snapshots, can retain segment files in the `AWAITING_DROP` state. 
+Sets the minimum number of available segment files for inserts. If the number of available segment files falls below this limit, compaction is skipped to prevent excessive segments entering the `AWAITING_DROP` state. This GUC protects against segment file exhaustion. `VACUUM`, when run with concurrent transactions having older snapshots, can retain segment files in the `AWAITING_DROP` state.
 
 |Value Range|Default|Set Classifications|
 |-----------|-------|-------------------|
 |0 to 127|10|coordinator, session, reload|
 
-## <a id="gp_appendonly_compaction_threshold"></a>gp\_appendonly\_compaction\_threshold 
+## <a id="gp_appendonly_compaction_threshold"></a>gp\_appendonly\_compaction\_threshold
 
 Specifies the threshold ratio \(as a percentage\) of hidden rows to total rows that triggers compaction of the segment file when VACUUM is run without the FULL option \(a lazy vacuum\). If the ratio of hidden rows in a segment file on a segment is less than this threshold, the segment file is not compacted, and a log message is issued.
 
@@ -477,7 +477,7 @@ Specifies the threshold ratio \(as a percentage\) of hidden rows to total rows t
 |-----------|-------|-------------------|
 |integer \(%\)|10|master, session, reload|
 
-## <a id="gp_autostats_allow_nonowner"></a>gp\_autostats\_allow\_nonowner 
+## <a id="gp_autostats_allow_nonowner"></a>gp\_autostats\_allow\_nonowner
 
 The `gp_autostats_allow_nonowner` server configuration parameter determines whether or not to allow Greenplum Database to trigger automatic statistics collection when a table is modified by a non-owner.
 
@@ -494,7 +494,7 @@ The `gp_autostats_allow_nonowner` configuration parameter can be changed only by
 |-----------|-------|-------------------|
 |Boolean|false|master, session, reload, superuser|
 
-## <a id="gp_autostats_mode"></a>gp\_autostats\_mode 
+## <a id="gp_autostats_mode"></a>gp\_autostats\_mode
 
 Specifies the mode for triggering automatic statistics collection with `ANALYZE`. The `on_no_stats` option triggers statistics collection for `CREATE TABLE AS SELECT`, `INSERT`, or `COPY` operations on any table that has no existing statistics.
 
@@ -520,7 +520,7 @@ Automatic statistics collection is triggered if data is inserted directly in a l
 |-----------|-------|-------------------|
 |none<br/><br/>on\_change<br/><br/>on\_no\_stats|on\_no\_ stats|master, session, reload|
 
-## <a id="gp_autostats_mode_in_functions"></a>gp\_autostats\_mode\_in\_functions 
+## <a id="gp_autostats_mode_in_functions"></a>gp\_autostats\_mode\_in\_functions
 
 Specifies the mode for triggering automatic statistics collection with `ANALYZE` for statements in procedural language functions. The `none` option deactivates statistics collection. The `on_no_stats` option triggers statistics collection for `CREATE TABLE AS SELECT`, `INSERT`, or `COPY` operations that are run in functions on any table that has no existing statistics.
 
@@ -540,7 +540,7 @@ The `on_change` option triggers statistics collection only when the number of ro
 |-----------|-------|-------------------|
 |none<br/><br/>on\_change<br/><br/>on\_no\_stats|none|master, session, reload|
 
-## <a id="gp_autostats_on_change_threshold"></a>gp\_autostats\_on\_change\_threshold 
+## <a id="gp_autostats_on_change_threshold"></a>gp\_autostats\_on\_change\_threshold
 
 Specifies the threshold for automatic statistics collection when `gp_autostats_mode` is set to `on_change`. When a triggering table operation affects a number of rows exceeding this threshold, `ANALYZE` is added and statistics are collected for the table.
 
@@ -548,7 +548,7 @@ Specifies the threshold for automatic statistics collection when `gp_autostats_m
 |-----------|-------|-------------------|
 |integer|2147483647|master, session, reload|
 
-## <a id="gp_cached_segworkers_threshold"></a>gp\_cached\_segworkers\_threshold 
+## <a id="gp_cached_segworkers_threshold"></a>gp\_cached\_segworkers\_threshold
 
 When a user starts a session with Greenplum Database and issues a query, the system creates groups or 'gangs' of worker processes on each segment to do the work. After the work is done, the segment worker processes are destroyed except for a cached number which is set by this parameter. A lower setting conserves system resources on the segment hosts, but a higher setting may improve performance for power-users that want to issue many complex queries in a row.
 
@@ -556,7 +556,7 @@ When a user starts a session with Greenplum Database and issues a query, the sys
 |-----------|-------|-------------------|
 |integer \> 0|5|master, session, reload|
 
-## <a id="gp_command_count"></a>gp\_command\_count 
+## <a id="gp_command_count"></a>gp\_command\_count
 
 Shows how many commands the master has received from the client. Note that a single SQLcommand might actually involve more than one command internally, so the counter may increment by more than one for a single query. This counter also is shared by all of the segment processes working on the command.
 
@@ -564,7 +564,7 @@ Shows how many commands the master has received from the client. Note that a sin
 |-----------|-------|-------------------|
 |integer \> 0|1|read only|
 
-## <a id="gp_connection_send_timeout"></a>gp\_connection\_send\_timeout 
+## <a id="gp_connection_send_timeout"></a>gp\_connection\_send\_timeout
 
 Timeout for sending data to unresponsive Greenplum Database user clients during query processing. A value of 0 deactivates the timeout, Greenplum Database waits indefinitely for a client. When the timeout is reached, the query is cancelled with this message:
 
@@ -576,7 +576,7 @@ Could not send data to client: Connection timed out.
 |-----------|-------|-------------------|
 |number of seconds|3600 \(1 hour\)|master, system, reload|
 
-## <a id="gp_content"></a>gp\_content 
+## <a id="gp_content"></a>gp\_content
 
 The local content id if a segment.
 
@@ -592,7 +592,7 @@ Beginning in version 6.21.0, the Resource Groups implementation was changed to c
 |-----------|-------|-------------------|
 |boolean|off|master, system, restart|
 
-## <a id="gp_create_table_random_default_distribution"></a>gp\_create\_table\_random\_default\_distribution 
+## <a id="gp_create_table_random_default_distribution"></a>gp\_create\_table\_random\_default\_distribution
 
 Controls table creation when a Greenplum Database table is created with a CREATE TABLE or CREATE TABLE AS command that does not contain a DISTRIBUTED BY clause.
 
@@ -619,7 +619,7 @@ For information about the Postgres Planner and GPORCA, see "Querying Data" in th
 |-----------|-------|-------------------|
 |boolean|off|master, session, reload|
 
-## <a id="gp_dbid"></a>gp\_dbid 
+## <a id="gp_dbid"></a>gp\_dbid
 
 The local content dbid of a segment.
 
@@ -627,7 +627,7 @@ The local content dbid of a segment.
 |-----------|-------|-------------------|
 |integer| |read only|
 
-## <a id="gp_debug_linger"></a>gp\_debug\_linger 
+## <a id="gp_debug_linger"></a>gp\_debug\_linger
 
 Number of seconds for a Greenplum process to linger after a fatal internal error.
 
@@ -635,7 +635,7 @@ Number of seconds for a Greenplum process to linger after a fatal internal error
 |-----------|-------|-------------------|
 |Any valid time expression \(number and unit\)|0|master, session, reload|
 
-## <a id="gp_default_storage_options"></a>gp\_default\_storage\_options 
+## <a id="gp_default_storage_options"></a>gp\_default\_storage\_options
 
 Set the default values for the following table storage options when a table is created with the `CREATE TABLE` command.
 
@@ -692,7 +692,7 @@ gpconfig -s 'gp_default_storage_options'
 
 > **Note** QuickLZ compression is available only in the commercial release of VMware Greenplum. Support for the QuickLZ compression algorithm is deprecated and will be removed in the next major release of VMware Greenplum.
 
-## <a id="gp_dispatch_keepalives_count"></a>gp\_dispatch\_keepalives\_count 
+## <a id="gp_dispatch_keepalives_count"></a>gp\_dispatch\_keepalives\_count
 
 Maximum number of TCP keepalive retransmits from a Greenplum Query Dispatcher to its Query Executors. It controls the number of consecutive keepalive retransmits that can be lost before a connection between a Query Dispatcher and a Query Executor is considered dead.
 
@@ -700,7 +700,7 @@ Maximum number of TCP keepalive retransmits from a Greenplum Query Dispatcher to
 |-----------|-------|-------------------|
 |0 to 127|0 \(it uses the system default\)|master, system, restart|
 
-## <a id="gp_dispatch_keepalives_idle"></a>gp\_dispatch\_keepalives\_idle 
+## <a id="gp_dispatch_keepalives_idle"></a>gp\_dispatch\_keepalives\_idle
 
 Time in seconds between issuing TCP keepalives from a Greenplum Query Dispatcher to its Query Executors.
 
@@ -708,7 +708,7 @@ Time in seconds between issuing TCP keepalives from a Greenplum Query Dispatcher
 |-----------|-------|-------------------|
 |0 to 32767|0 \(it uses the system default\)|master, system, restart|
 
-## <a id="gp_dispatch_keepalives_interval"></a>gp\_dispatch\_keepalives\_interval 
+## <a id="gp_dispatch_keepalives_interval"></a>gp\_dispatch\_keepalives\_interval
 
 Time in seconds between TCP keepalive retransmits from a Greenplum Query Dispatcher to its Query Executors.
 
@@ -716,7 +716,7 @@ Time in seconds between TCP keepalive retransmits from a Greenplum Query Dispatc
 |-----------|-------|-------------------|
 |0 to 32767|0 \(it uses the system default\)|master, system, restart|
 
-## <a id="gp_dynamic_partition_pruning"></a>gp\_dynamic\_partition\_pruning 
+## <a id="gp_dynamic_partition_pruning"></a>gp\_dynamic\_partition\_pruning
 
 Enables plans that can dynamically eliminate the scanning of partitions.
 
@@ -734,7 +734,7 @@ The default value is `off`; the Planner chooses the best aggregate path for a qu
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="gp_enable_agg_distinct"></a>gp\_enable\_agg\_distinct 
+## <a id="gp_enable_agg_distinct"></a>gp\_enable\_agg\_distinct
 
  Activates or deactivates  two-phase aggregation to compute a single distinct-qualified aggregate. This applies only to subqueries that include a single distinct-qualified aggregate function.
 
@@ -742,7 +742,7 @@ The default value is `off`; the Planner chooses the best aggregate path for a qu
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="gp_enable_agg_distinct_pruning"></a>gp\_enable\_agg\_distinct\_pruning 
+## <a id="gp_enable_agg_distinct_pruning"></a>gp\_enable\_agg\_distinct\_pruning
 
  Activates or deactivates  three-phase aggregation and join to compute distinct-qualified aggregates. This applies only to subqueries that include one or more distinct-qualified aggregate functions.
 
@@ -750,7 +750,7 @@ The default value is `off`; the Planner chooses the best aggregate path for a qu
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="gp_enable_direct_dispatch"></a>gp\_enable\_direct\_dispatch 
+## <a id="gp_enable_direct_dispatch"></a>gp\_enable\_direct\_dispatch
 
  Activates or deactivates  the dispatching of targeted query plans for queries that access data on a single segment. When on, queries that target rows on a single segment will only have their query plan dispatched to that segment \(rather than to all segments\). This significantly reduces the response time of qualifying queries as there is no interconnect setup involved. Direct dispatch does require more CPU utilization on the master.
 
@@ -758,7 +758,7 @@ The default value is `off`; the Planner chooses the best aggregate path for a qu
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="gp_enable_exchange_default_partition"></a>gp\_enable\_exchange\_default\_partition 
+## <a id="gp_enable_exchange_default_partition"></a>gp\_enable\_exchange\_default\_partition
 
 Controls availability of the `EXCHANGE DEFAULT PARTITION` clause for `ALTER TABLE`. The default value for the parameter is `off`. The clause is not available and Greenplum Database returns an error if the clause is specified in an `ALTER TABLE` command.
 
@@ -770,7 +770,7 @@ If the value is `on`, Greenplum Database returns a warning stating that exchangi
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="gp_enable_fast_sri"></a>gp\_enable\_fast\_sri 
+## <a id="gp_enable_fast_sri"></a>gp\_enable\_fast\_sri
 
 When set to `on`, the Postgres Planner plans single row inserts so that they are sent directly to the correct segment instance \(no motion operation required\). This significantly improves performance of single-row-insert statements.
 
@@ -778,7 +778,7 @@ When set to `on`, the Postgres Planner plans single row inserts so that they are
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="gp_enable_global_deadlock_detector"></a>gp\_enable\_global\_deadlock\_detector 
+## <a id="gp_enable_global_deadlock_detector"></a>gp\_enable\_global\_deadlock\_detector
 
 Controls whether the Greenplum Database Global Deadlock Detector is enabled to manage concurrent `UPDATE` and `DELETE` operations on heap tables to improve performance. See [Inserting, Updating, and Deleting Data](../../admin_guide/dml.html#topic_gdd)in the *Greenplum Database Administrator Guide*. The default is `off`, the Global Deadlock Detector is deactivated.
 
@@ -790,7 +790,7 @@ If the Global Deadlock Detector is enabled, concurrent updates are permitted and
 |-----------|-------|-------------------|
 |Boolean|off|master, system, restart|
 
-## <a id="gp_enable_gpperfmon"></a>gp\_enable\_gpperfmon 
+## <a id="gp_enable_gpperfmon"></a>gp\_enable\_gpperfmon
 
 Activates or deactivates the data collection agents that populate the `gpperfmon` database.
 
@@ -798,7 +798,7 @@ Activates or deactivates the data collection agents that populate the `gpperfmon
 |-----------|-------|-------------------|
 |Boolean|off|local, system, restart|
 
-## <a id="gp_enable_groupext_distinct_gather"></a>gp\_enable\_groupext\_distinct\_gather 
+## <a id="gp_enable_groupext_distinct_gather"></a>gp\_enable\_groupext\_distinct\_gather
 
  Activates or deactivates  gathering data to a single node to compute distinct-qualified aggregates on grouping extension queries. When this parameter and `gp_enable_groupext_distinct_pruning` are both enabled, the Postgres Planner uses the cheaper plan.
 
@@ -806,7 +806,7 @@ Activates or deactivates the data collection agents that populate the `gpperfmon
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="gp_enable_groupext_distinct_pruning"></a>gp\_enable\_groupext\_distinct\_pruning 
+## <a id="gp_enable_groupext_distinct_pruning"></a>gp\_enable\_groupext\_distinct\_pruning
 
  Activates or deactivates  three-phase aggregation and join to compute distinct-qualified aggregates on grouping extension queries. Usually, enabling this parameter generates a cheaper query plan that the Postgres Planner will use in preference to existing plan.
 
@@ -814,7 +814,7 @@ Activates or deactivates the data collection agents that populate the `gpperfmon
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="gp_enable_multiphase_agg"></a>gp\_enable\_multiphase\_agg 
+## <a id="gp_enable_multiphase_agg"></a>gp\_enable\_multiphase\_agg
 
  Activates or deactivates  the use of two or three-stage parallel aggregation plans Postgres Planner. This approach applies to any subquery with aggregation. If `gp_enable_multiphase_agg` is off, then`gp_enable_agg_distinct` and `gp_enable_agg_distinct_pruning` are deactivated.
 
@@ -822,7 +822,7 @@ Activates or deactivates the data collection agents that populate the `gpperfmon
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="gp_enable_predicate_propagation"></a>gp\_enable\_predicate\_propagation 
+## <a id="gp_enable_predicate_propagation"></a>gp\_enable\_predicate\_propagation
 
 When enabled, the Postgres Planner applies query predicates to both table expressions in cases where the tables are joined on their distribution key column\(s\). Filtering both tables prior to doing the join \(when possible\) is more efficient.
 
@@ -830,7 +830,7 @@ When enabled, the Postgres Planner applies query predicates to both table expres
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="gp_enable_preunique"></a>gp\_enable\_preunique 
+## <a id="gp_enable_preunique"></a>gp\_enable\_preunique
 
 Enables two-phase duplicate removal for `SELECT DISTINCT` queries \(not `SELECT COUNT(DISTINCT)`\). When enabled, it adds an extra `SORT DISTINCT` set of plan nodes before motioning. In cases where the distinct operation greatly reduces the number of rows, this extra `SORT DISTINCT` is much cheaper than the cost of sending the rows across the Interconnect.
 
@@ -838,7 +838,7 @@ Enables two-phase duplicate removal for `SELECT DISTINCT` queries \(not `SELECT 
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="gp_enable_query_metrics"></a>gp\_enable\_query\_metrics 
+## <a id="gp_enable_query_metrics"></a>gp\_enable\_query\_metrics
 
 Enables collection of query metrics. When query metrics collection is enabled, Greenplum Database collects metrics during query execution. The default is off.
 
@@ -852,7 +852,7 @@ The Greenplum Database metrics collection extension, when enabled, sends the col
 |-----------|-------|-------------------|
 |Boolean|off|master, system, restart|
 
-## <a id="gp_enable_relsize_collection"></a>gp\_enable\_relsize\_collection 
+## <a id="gp_enable_relsize_collection"></a>gp\_enable\_relsize\_collection
 
 Enables GPORCA and the Postgres Planner to use the estimated size of a table \(`pg_relation_size` function\) if there are no statistics for the table. By default, GPORCA and the planner use a default value to estimate the number of rows if statistics are not available. The default behavior improves query optimization time and reduces resource queue usage in heavy workloads, but can lead to suboptimal plans.
 
@@ -862,7 +862,7 @@ This parameter is ignored for a root partition of a partitioned table. When GPOR
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="gp_enable_segment_copy_checking"></a>gp\_enable\_segment\_copy\_checking 
+## <a id="gp_enable_segment_copy_checking"></a>gp\_enable\_segment\_copy\_checking
 
 Controls whether the distribution policy for a table \(from the table `DISTRIBUTED` clause\) is checked when data is copied into the table with the `COPY FROM...ON SEGMENT` command. If true, an error is returned if a row of data violates the distribution policy for a segment instance. The default is `true`.
 
@@ -874,7 +874,7 @@ The parameter can be set for a database system or a session. The parameter canno
 |-----------|-------|-------------------|
 |Boolean|true|master, session, reload|
 
-## <a id="gp_enable_sort_distinct"></a>gp\_enable\_sort\_distinct 
+## <a id="gp_enable_sort_distinct"></a>gp\_enable\_sort\_distinct
 
 Enable duplicates to be removed while sorting.
 
@@ -882,7 +882,7 @@ Enable duplicates to be removed while sorting.
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="gp_enable_sort_limit"></a>gp\_enable\_sort\_limit 
+## <a id="gp_enable_sort_limit"></a>gp\_enable\_sort\_limit
 
 Enable `LIMIT` operation to be performed while sorting. Sorts more efficiently when the plan requires the first *limit\_number* of rows at most.
 
@@ -890,7 +890,7 @@ Enable `LIMIT` operation to be performed while sorting. Sorts more efficiently w
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="gp_external_enable_exec"></a>gp\_external\_enable\_exec 
+## <a id="gp_external_enable_exec"></a>gp\_external\_enable\_exec
 
  Activates or deactivates  the use of external tables that run OS commands or scripts on the segment hosts \(`CREATE EXTERNAL TABLE EXECUTE` syntax\). Must be enabled if using the Command Center or MapReduce features.
 
@@ -898,7 +898,7 @@ Enable `LIMIT` operation to be performed while sorting. Sorts more efficiently w
 |-----------|-------|-------------------|
 |Boolean|on|master, system, restart|
 
-## <a id="gp_external_max_segs"></a>gp\_external\_max\_segs 
+## <a id="gp_external_max_segs"></a>gp\_external\_max\_segs
 
 Sets the number of segments that will scan external table data during an external table operation, the purpose being not to overload the system with scanning data and take away resources from other concurrent operations. This only applies to external tables that use the `gpfdist://` protocol to access external table data.
 
@@ -906,7 +906,7 @@ Sets the number of segments that will scan external table data during an externa
 |-----------|-------|-------------------|
 |integer|64|master, session, reload|
 
-## <a id="gp_external_enable_filter_pushdown"></a>gp\_external\_enable\_filter\_pushdown 
+## <a id="gp_external_enable_filter_pushdown"></a>gp\_external\_enable\_filter\_pushdown
 
 Enable filter pushdown when reading data from external tables. If pushdown fails, a query is run without pushing filters to the external data source \(instead, Greenplum Database applies the same constraints to the result\). See [Defining External Tables](../../admin_guide/external/g-external-tables.html#topic3) for more information.
 
@@ -914,7 +914,7 @@ Enable filter pushdown when reading data from external tables. If pushdown fails
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="gp_fts_probe_interval"></a>gp\_fts\_probe\_interval 
+## <a id="gp_fts_probe_interval"></a>gp\_fts\_probe\_interval
 
 Specifies the polling interval for the fault detection process \(`ftsprobe`\). The `ftsprobe` process will take approximately this amount of time to detect a segment failure.
 
@@ -922,7 +922,7 @@ Specifies the polling interval for the fault detection process \(`ftsprobe`\). T
 |-----------|-------|-------------------|
 |10 - 3600 seconds|1min|master, system, reload|
 
-## <a id="gp_fts_probe_retries"></a>gp\_fts\_probe\_retries 
+## <a id="gp_fts_probe_retries"></a>gp\_fts\_probe\_retries
 
 Specifies the number of times the fault detection process \(`ftsprobe`\) attempts to connect to a segment before reporting segment failure.
 
@@ -930,7 +930,7 @@ Specifies the number of times the fault detection process \(`ftsprobe`\) attempt
 |-----------|-------|-------------------|
 |integer|5|master, system, reload|
 
-## <a id="gp_fts_probe_timeout"></a>gp\_fts\_probe\_timeout 
+## <a id="gp_fts_probe_timeout"></a>gp\_fts\_probe\_timeout
 
 Specifies the allowed timeout for the fault detection process \(`ftsprobe`\) to establish a connection to a segment before declaring it down.
 
@@ -938,7 +938,7 @@ Specifies the allowed timeout for the fault detection process \(`ftsprobe`\) to 
 |-----------|-------|-------------------|
 |10 - 3600 seconds|20 secs|master, system, reload|
 
-## <a id="gp_fts_replication_attempt_count"></a>gp\_fts\_replication\_attempt\_count 
+## <a id="gp_fts_replication_attempt_count"></a>gp\_fts\_replication\_attempt\_count
 
 Specifies the maximum number of times that Greenplum Database attempts to establish a primary-mirror replication connection. When this count is exceeded, the fault detection process \(`ftsprobe`\) stops retrying and marks the mirror down.
 
@@ -946,7 +946,7 @@ Specifies the maximum number of times that Greenplum Database attempts to establ
 |-----------|-------|-------------------|
 |0 - 100|10|master, system, reload|
 
-## <a id="gp_global_deadlock_detector_period"></a>gp\_global\_deadlock\_detector\_period 
+## <a id="gp_global_deadlock_detector_period"></a>gp\_global\_deadlock\_detector\_period
 
 Specifies the executing interval \(in seconds\) of the global deadlock detector background worker process.
 
@@ -975,7 +975,7 @@ The default value is `false`, Greenplum Database does not log endpoint details t
 |Boolean|false|master, session, reload|
 
 
-## <a id="gp_log_fts"></a>gp\_log\_fts 
+## <a id="gp_log_fts"></a>gp\_log\_fts
 
 Controls the amount of detail the fault detection process \(`ftsprobe`\) writes to the log file.
 
@@ -983,7 +983,7 @@ Controls the amount of detail the fault detection process \(`ftsprobe`\) writes 
 |-----------|-------|-------------------|
 |OFF<br/><br/>TERSE<br/><br/>VERBOSE<br/><br/>DEBUG|TERSE|master, system, restart|
 
-## <a id="gp_log_interconnect"></a>gp\_log\_interconnect 
+## <a id="gp_log_interconnect"></a>gp\_log\_interconnect
 
 Controls the amount of information that is written to the log file about communication between Greenplum Database segment instance worker processes. The default value is `terse`. The log information is written to both the master and segment instance logs.
 
@@ -993,7 +993,7 @@ Increasing the amount of logging could affect performance and increase disk spac
 |-----------|-------|-------------------|
 |off<br/><br/>terse<br/><br/>verbose<br/><br/>debug|terse|master, session, reload|
 
-## <a id="gp_log_gang"></a>gp\_log\_gang 
+## <a id="gp_log_gang"></a>gp\_log\_gang
 
 Controls the amount of information that is written to the log file about query worker process creation and query management. The default value is `OFF`, do not log information.
 
@@ -1001,7 +1001,7 @@ Controls the amount of information that is written to the log file about query w
 |-----------|-------|-------------------|
 |OFF<br/><br/>TERSE<br/><br/>VERBOSE<br/><br/>DEBUG|OFF|master, session, restart|
 
-## <a id="gp_log_resqueue_priority_sleep_time"></a>gp\_log\_resqueue\_priority\_sleep\_time 
+## <a id="gp_log_resqueue_priority_sleep_time"></a>gp\_log\_resqueue\_priority\_sleep\_time
 
 Controls the logging of per-statement sleep time when resource queue-based resource management is active. You can use this information for analysis of sleep time for queries.
 
@@ -1024,7 +1024,7 @@ Controls whether Greenplum logs statements that cause subtransaction overflow. S
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload, superuser|
 
-## <a id="gp_gpperfmon_send_interval"></a>gp\_gpperfmon\_send\_interval 
+## <a id="gp_gpperfmon_send_interval"></a>gp\_gpperfmon\_send\_interval
 
 Sets the frequency that the Greenplum Database server processes send query execution updates to the data collection agent processes used to populate the `gpperfmon` database. Query operations executed during this interval are sent through UDP to the segment monitor agents. If you find that an excessive number of UDP packets are dropped during long-running, complex queries, you may consider increasing this value.
 
@@ -1032,7 +1032,7 @@ Sets the frequency that the Greenplum Database server processes send query execu
 |-----------|-------|-------------------|
 |Any valid time expression \(number and unit\)|1sec|master, session, reload, superuser|
 
-## <a id="gpfdist_retry_timeout"></a>gpfdist\_retry\_timeout 
+## <a id="gpfdist_retry_timeout"></a>gpfdist\_retry\_timeout
 
 Controls the time \(in seconds\) that Greenplum Database waits before returning an error when Greenplum Database is attempting to connect or write to a [gpfdist](../../utility_guide/ref/gpfdist.html) server and `gpfdist` does not respond. The default value is 300 \(5 minutes\). A value of 0 deactivates the timeout.
 
@@ -1040,7 +1040,7 @@ Controls the time \(in seconds\) that Greenplum Database waits before returning 
 |-----------|-------|-------------------|
 |0 - `INT_MAX` \(2147483647\)|300|local, session, reload|
 
-## <a id="gpperfmon_log_alert_level"></a>gpperfmon\_log\_alert\_level 
+## <a id="gpperfmon_log_alert_level"></a>gpperfmon\_log\_alert\_level
 
 Controls which message levels are written to the `gpperfmon` log. Each level includes all the levels that follow it. The later the level, the fewer messages are sent to the log.
 
@@ -1050,7 +1050,7 @@ Controls which message levels are written to the `gpperfmon` log. Each level inc
 |-----------|-------|-------------------|
 |none<br/><br/>warning<br/><br/>error<br/><br/>fatal<br/><br/>panic|none|local, session, reload|
 
-## <a id="gp_hashjoin_tuples_per_bucket"></a>gp\_hashjoin\_tuples\_per\_bucket 
+## <a id="gp_hashjoin_tuples_per_bucket"></a>gp\_hashjoin\_tuples\_per\_bucket
 
 Sets the target density of the hash table used by HashJoin operations. A smaller value will tend to produce larger hash tables, which can increase join performance.
 
@@ -1058,7 +1058,7 @@ Sets the target density of the hash table used by HashJoin operations. A smaller
 |-----------|-------|-------------------|
 |integer|5|master, session, reload|
 
-## <a id="gp_ignore_error_table"></a>gp\_ignore\_error\_table 
+## <a id="gp_ignore_error_table"></a>gp\_ignore\_error\_table
 
 Controls Greenplum Database behavior when the deprecated `INTO ERROR TABLE` clause is specified in a `CREATE EXTERNAL TABLE` or `COPY` command.
 
@@ -1074,7 +1074,7 @@ You can set this value to `true` to avoid the Greenplum Database error when you 
 |-----------|-------|-------------------|
 |Boolean|false|master, session, reload|
 
-## <a id="topic_lvm_ttc_3p"></a>gp\_initial\_bad\_row\_limit 
+## <a id="topic_lvm_ttc_3p"></a>gp\_initial\_bad\_row\_limit
 
 For the parameter value *n*, Greenplum Database stops processing input rows when you import data with the `COPY` command or from an external table if the first *n* rows processed contain formatting errors. If a valid row is processed within the first *n* rows, Greenplum Database continues processing input rows.
 
@@ -1088,7 +1088,7 @@ The `SEGMENT REJECT LIMIT` clause can also be specified for the `COPY` command o
 |-----------|-------|-------------------|
 |integer 0 - `INT_MAX`|1000|master, session, reload|
 
-## <a id="gp_instrument_shmem_size"></a>gp\_instrument\_shmem\_size 
+## <a id="gp_instrument_shmem_size"></a>gp\_instrument\_shmem\_size
 
 The amount of shared memory, in kilobytes, allocated for query metrics. The default is 5120 and the maximum is 131072. At startup, if [gp\_enable\_query\_metrics](#gp_enable_query_metrics) is set to on, Greenplum Database allocates space in shared memory to save query metrics. This memory is organized as a header and a list of slots. The number of slots needed depends on the number of concurrent queries and the number of execution plan nodes per query. The default value, 5120, is based on a Greenplum Database system that runs a maximum of about 250 concurrent queries with 120 nodes per query. If the `gp_enable_query_metrics` configuration parameter is off, or if the slots are exhausted, the metrics are maintained in local memory instead of in shared memory.
 
@@ -1100,7 +1100,7 @@ The amount of shared memory, in kilobytes, allocated for query metrics. The defa
 
 Specifies the type of address binding strategy Greenplum Database uses for communication between segment host sockets. There are two types: `unicast` and `wildcard`. The default is `wildcard`.
 
-- When this parameter is set to `unicast`, Greenplum Database  uses the `gp_segment_configuration.address` field to perform address binding. This reduces port usage on segment hosts and prevents interconnect traffic from being routed through unintended (and possibly slower) network interfaces. 
+- When this parameter is set to `unicast`, Greenplum Database  uses the `gp_segment_configuration.address` field to perform address binding. This reduces port usage on segment hosts and prevents interconnect traffic from being routed through unintended (and possibly slower) network interfaces.
 
 - When this parameter is set to `wildcard`, Greenplum Database uses a wildcard address for binding, enabling the use of any network interface compliant with routing rules.
 
@@ -1119,7 +1119,7 @@ Specifies the size of the Cursor History Table for UDP interconnect. Although it
 |-----------|-------|-------------------|
 |128-102400|128|master, session, reload|
 
-## <a id="gp_interconnect_debug_retry_interval"></a>gp_interconnect_debug_retry_interval 
+## <a id="gp_interconnect_debug_retry_interval"></a>gp_interconnect_debug_retry_interval
 
 Specifies the interval, in seconds, to log Greenplum Database interconnect debugging messages when the server configuration parameter [gp\_log\_interconnect](#gp_log_interconnect) is set to `DEBUG`. The default is 10 seconds.
 
@@ -1129,7 +1129,7 @@ The log messages contain information about the interconnect communication betwee
 |-----------|-------|-------------------|
 |1 =< Integer < 4096|10|master, session, reload|
 
-## <a id="gp_interconnect_fc_method"></a>gp\_interconnect\_fc\_method 
+## <a id="gp_interconnect_fc_method"></a>gp\_interconnect\_fc\_method
 
 Specifies the flow control method used for the default Greenplum Database UDPIFC interconnect.
 
@@ -1141,7 +1141,7 @@ Loss based flow control is based on capacity based flow control, and also tunes 
 |-----------|-------|-------------------|
 |CAPACITY<br/><br/>LOSS|LOSS|master, session, reload|
 
-## <a id="gp_interconnect_proxy_addresses"></a>gp\_interconnect\_proxy\_addresses 
+## <a id="gp_interconnect_proxy_addresses"></a>gp\_interconnect\_proxy\_addresses
 
 Sets the proxy ports that Greenplum Database uses when the server configuration parameter [gp\_interconnect\_type](#gp_interconnect_type) is set to `proxy`. Otherwise, this parameter is ignored. The default value is an empty string \(""\).
 
@@ -1172,7 +1172,7 @@ For an example of setting `gp_interconnect_proxy_addresses`, see [Configuring Pr
 |-----------|-------|-------------------|
 |string \(maximum length - 16384 bytes\)| |local, system, reload|
 
-## <a id="gp_interconnect_queue_depth"></a>gp\_interconnect\_queue\_depth 
+## <a id="gp_interconnect_queue_depth"></a>gp\_interconnect\_queue\_depth
 
 Sets the amount of data per-peer to be queued by the Greenplum Database interconnect on receivers \(when data is received but no space is available to receive it the data will be dropped, and the transmitter will need to resend it\) for the default UDPIFC interconnect. Increasing the depth from its default value will cause the system to use more memory, but may increase performance. It is reasonable to set this value between 1 and 10. Queries with data skew potentially perform better with an increased queue depth. Increasing this may radically increase the amount of memory used by the system.
 
@@ -1180,7 +1180,7 @@ Sets the amount of data per-peer to be queued by the Greenplum Database intercon
 |-----------|-------|-------------------|
 |1-2048|4|master, session, reload|
 
-## <a id="gp_interconnect_setup_timeout"></a>gp\_interconnect\_setup\_timeout 
+## <a id="gp_interconnect_setup_timeout"></a>gp\_interconnect\_setup\_timeout
 
 Specifies the amount of time, in seconds, that Greenplum Database waits for the interconnect to complete setup before it times out.
 
@@ -1188,7 +1188,7 @@ Specifies the amount of time, in seconds, that Greenplum Database waits for the 
 |-----------|-------|-------------------|
 |0 - 7200 seconds|7200 seconds \(2 hours\)|master, session, reload|
 
-## <a id="gp_interconnect_snd_queue_depth"></a>gp\_interconnect\_snd\_queue\_depth 
+## <a id="gp_interconnect_snd_queue_depth"></a>gp\_interconnect\_snd\_queue\_depth
 
 Sets the amount of data per-peer to be queued by the default UDPIFC interconnect on senders. Increasing the depth from its default value will cause the system to use more memory, but may increase performance. Reasonable values for this parameter are between 1 and 4. Increasing the value might radically increase the amount of memory used by the system.
 
@@ -1196,7 +1196,7 @@ Sets the amount of data per-peer to be queued by the default UDPIFC interconnect
 |-----------|-------|-------------------|
 |1 - 4096|2|master, session, reload|
 
-## <a id="gp_interconnect_transmit_timeout"></a>gp\_interconnect\_transmit\_timeout 
+## <a id="gp_interconnect_transmit_timeout"></a>gp\_interconnect\_transmit\_timeout
 
 Specifies the amount of time, in seconds, that Greenplum Database waits for network transmission of interconnect traffic to complete before it times out.
 
@@ -1204,7 +1204,7 @@ Specifies the amount of time, in seconds, that Greenplum Database waits for netw
 |-----------|-------|-------------------|
 |1 - 7200 seconds|3600 seconds \(1 hour\)|master, session, reload|
 
-## <a id="gp_interconnect_type"></a>gp_interconnect_type 
+## <a id="gp_interconnect_type"></a>gp_interconnect_type
 
 Sets the networking protocol used for Greenplum Database interconnect traffic. UDPIFC specifies using UDP with flow control for interconnect traffic, and is the only value supported.
 
@@ -1218,7 +1218,7 @@ The `PROXY` value specifies using the TCP protocol, and when running queries, us
 |-----------|-------|-------------------|
 |UDPIFC, TCP, PROXY|UDPIFC|local, session, reload|
 
-## <a id="gp_log_format"></a>gp\_log\_format 
+## <a id="gp_log_format"></a>gp\_log\_format
 
 Specifies the format of the server log files. If using *gp\_toolkit* administrative schema, the log files must be in CSV format.
 
@@ -1226,7 +1226,7 @@ Specifies the format of the server log files. If using *gp\_toolkit* administrat
 |-----------|-------|-------------------|
 |csv<br/><br/>text|csv|local, system, restart|
 
-## <a id="gp_max_local_distributed_cache"></a>gp\_max\_local\_distributed\_cache 
+## <a id="gp_max_local_distributed_cache"></a>gp\_max\_local\_distributed\_cache
 
 Sets the maximum number of distributed transaction log entries to cache in the backend process memory of a segment instance.
 
@@ -1238,7 +1238,7 @@ The default value is optimal for a wide variety of SQL processing environments.
 |-----------|-------|-------------------|
 |integer|1024|local, system, restart|
 
-## <a id="gp_max_packet_size"></a>gp\_max\_packet\_size 
+## <a id="gp_max_packet_size"></a>gp\_max\_packet\_size
 
 Sets the tuple-serialization chunk size for the Greenplum Database interconnect.
 
@@ -1258,7 +1258,7 @@ You must be a superuser to change the `gp_max_parallel_cursors` setting.
 |-----------|-------|-------------------|
 |-1 - 1024 | -1 | master, superuser, session, reload|
 
-## <a id="gp_max_plan_size"></a>gp\_max\_plan\_size 
+## <a id="gp_max_plan_size"></a>gp\_max\_plan\_size
 
 Specifies the total maximum uncompressed size of a query execution plan multiplied by the number of Motion operators \(slices\) in the plan. If the size of the query plan exceeds the value, the query is cancelled and an error is returned. A value of 0 means that the size of the plan is not monitored.
 
@@ -1268,7 +1268,7 @@ You can specify a value in `kB`, `MB`, or `GB`. The default unit is `kB`. For ex
 |-----------|-------|-------------------|
 |integer|0|master, superuser, session, reload|
 
-## <a id="gp_max_slices"></a>gp\_max\_slices 
+## <a id="gp_max_slices"></a>gp\_max\_slices
 
 Specifies the maximum number of slices \(portions of a query plan that are run on segment instances\) that can be generated by a query. If the query generates more than the specified number of slices, Greenplum Database returns an error and does not run the query. The default value is `0`, no maximum value.
 
@@ -1278,7 +1278,7 @@ Running a query that generates a large number of slices might affect Greenplum D
 |-----------|-------|-------------------|
 |0 - INT\_MAX|0|master, session, reload|
 
-## <a id="gp_motion_cost_per_row"></a>gp\_motion\_cost\_per\_row 
+## <a id="gp_motion_cost_per_row"></a>gp\_motion\_cost\_per\_row
 
 Sets the Postgres Planner cost estimate for a Motion operator to transfer a row from one segment to another, measured as a fraction of the cost of a sequential page fetch. If 0, then the value used is two times the value of *cpu\_tuple\_cost*.
 
@@ -1286,7 +1286,7 @@ Sets the Postgres Planner cost estimate for a Motion operator to transfer a row 
 |-----------|-------|-------------------|
 |floating point|0|master, session, reload|
 
-## <a id="gp_print_create_gang_time"></a>gp\_print\_create\_gang\_time 
+## <a id="gp_print_create_gang_time"></a>gp\_print\_create\_gang\_time
 
 When a user starts a session with Greenplum Database and issues a query, the system creates groups or 'gangs' of worker processes on each segment to do the work. `gp_print_create_gang_time` controls the display of additional information about gang creation, including gang reuse status and the shortest and longest connection establishment time to the segment.
 
@@ -1297,7 +1297,7 @@ The default value is `false`, Greenplum Database does not display the additional
 |Boolean|false|master, session, reload|
 
 
-## <a id="gp_recursive_cte"></a>gp\_recursive\_cte 
+## <a id="gp_recursive_cte"></a>gp\_recursive\_cte
 
 Controls the availability of the `RECURSIVE` keyword in the `WITH` clause of a `SELECT [INTO]` command, or a `DELETE`, `INSERT` or `UPDATE` command. The keyword allows a subquery in the `WITH` clause of a command to reference itself. The default value is `true`, the `RECURSIVE` keyword is allowed in the `WITH` clause of a command.
 
@@ -1311,7 +1311,7 @@ The parameter can be set for a database system, an individual database, or a ses
 |-----------|-------|-------------------|
 |Boolean|true|master, session, restart|
 
-## <a id="gp_reject_percent_threshold"></a>gp\_reject\_percent\_threshold 
+## <a id="gp_reject_percent_threshold"></a>gp\_reject\_percent\_threshold
 
 For single row error handling on COPY and external table SELECTs, sets the number of rows processed before SEGMENT REJECT LIMIT *n* PERCENT starts calculating.
 
@@ -1319,7 +1319,7 @@ For single row error handling on COPY and external table SELECTs, sets the numbe
 |-----------|-------|-------------------|
 |1-*n*|300|master, session, reload|
 
-## <a id="gp_reraise_signal"></a>gp\_reraise\_signal 
+## <a id="gp_reraise_signal"></a>gp\_reraise\_signal
 
 If enabled, will attempt to dump core if a fatal server error occurs.
 
@@ -1327,7 +1327,7 @@ If enabled, will attempt to dump core if a fatal server error occurs.
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="gp_resgroup_memory_policy"></a>gp\_resgroup\_memory\_policy 
+## <a id="gp_resgroup_memory_policy"></a>gp\_resgroup\_memory\_policy
 
 > **Note** The `gp_resgroup_memory_policy` server configuration parameter is enforced only when resource group-based resource management is active.
 
@@ -1341,7 +1341,7 @@ When you specify `eager_free`, Greenplum Database distributes memory among opera
 |-----------|-------|-------------------|
 |auto, eager\_free|eager\_free|local, system, superuser, reload|
 
-## <a id="gp_resource_group_bypass"></a>gp\_resource\_group\_bypass 
+## <a id="gp_resource_group_bypass"></a>gp\_resource\_group\_bypass
 
 > **Note** The `gp_resource_group_bypass` server configuration parameter is enforced only when resource group-based resource management is active.
 
@@ -1362,7 +1362,7 @@ This parameter can be set for a session. The parameter cannot be set within a tr
 
 ## <a id="gp_resource_group_bypass_catalog_query"></a>gp_resource_group_bypass_catalog_query
 
-> **Note** 
+> **Note**
 >The `gp_resource_group_bypass_catalog_query` server configuration parameter is enforced only when resource group-based resource management is active.
 
 The default value for this configuration parameter is `false`, Greenplum Database's resource group scheduler enforces resource group limits on catalog queries. Note that when `false` and the database has reached the maximum amount of concurrent transactions, the scheduler can block queries that exclusively read from system catalogs.
@@ -1379,7 +1379,7 @@ When set to `true` Greenplum Database's resource group scheduler bypasses all qu
 |-----------|-------|-------------------|
 |Boolean|false|local, session, reload|
 
-## <a id="gp_resource_group_cpu_ceiling_enforcement"></a>gp\_resource\_group\_cpu\_ceiling\_enforcement 
+## <a id="gp_resource_group_cpu_ceiling_enforcement"></a>gp\_resource\_group\_cpu\_ceiling\_enforcement
 
 Enables the Ceiling Enforcement mode when assigning CPU resources by Percentage. When deactivated, the Elastic mode will be used.
 
@@ -1387,7 +1387,7 @@ Enables the Ceiling Enforcement mode when assigning CPU resources by Percentage.
 |-----------|-------|-------------------|
 |Boolean|false|local, system, restart|
 
-## <a id="gp_resource_group_cpu_limit"></a>gp\_resource\_group\_cpu\_limit 
+## <a id="gp_resource_group_cpu_limit"></a>gp\_resource\_group\_cpu\_limit
 
 > **Note** The `gp_resource_group_cpu_limit` server configuration parameter is enforced only when resource group-based resource management is active.
 
@@ -1399,9 +1399,9 @@ Identifies the maximum percentage of system CPU resources to allocate to resourc
 
 ## <a id="gp_resource_group_cpu_priority"></a>gp_resource_group_cpu_priority
 
-Sets the CPU priority for Greenplum processes relative to non-Greenplum processes when resource groups are enabled. For example, setting this parameter to `10` sets the ratio of allotted CPU resources for Greenplum processes to non-Greenplum processes to 10:1. 
+Sets the CPU priority for Greenplum processes relative to non-Greenplum processes when resource groups are enabled. For example, setting this parameter to `10` sets the ratio of allotted CPU resources for Greenplum processes to non-Greenplum processes to 10:1.
 
-> **Note** 
+> **Note**
 > This ratio calculation applies only when the machine's CPU usage is at 100%.
 
 
@@ -1419,7 +1419,7 @@ Specifies whether or not Greenplum Database recalculates the maximum amount of m
 |-----------|-------|-------------------|
 |Boolean|false|master, session, reload|
 
-## <a id="gp_resource_group_memory_limit"></a>gp\_resource\_group\_memory\_limit 
+## <a id="gp_resource_group_memory_limit"></a>gp\_resource\_group\_memory\_limit
 
 > **Note** The `gp_resource_group_memory_limit` server configuration parameter is enforced only when resource group-based resource management is active.
 
@@ -1440,7 +1440,7 @@ For example, suppose your Greenplum Database cluster is utilizing the default `g
 
 which is above the percentage configured in the `gp_resource_group_memory_limit` setting.
 
-## <a id="gp_resource_group_queuing_timeout"></a>gp\_resource\_group\_queuing\_timeout 
+## <a id="gp_resource_group_queuing_timeout"></a>gp\_resource\_group\_queuing\_timeout
 
 > **Note** The `gp_resource_group_queuing_timeout` server configuration parameter is enforced only when resource group-based resource management is active.
 
@@ -1471,7 +1471,7 @@ Sets the user type based on which a statement is assigned to a resource group.
 
 - 'authenticated' - configures Greenplum Database to assign resource groups to statements on the basis of the authenticated user.
 
-## <a id="gp_resource_manager"></a>gp\_resource\_manager 
+## <a id="gp_resource_manager"></a>gp\_resource\_manager
 
 Identifies the resource management scheme currently enabled in the Greenplum Database cluster. The default scheme is to use resource queues. For information about Greenplum Database resource management, see [Managing Resources](../../admin_guide/wlmgmt.html).
 
@@ -1491,7 +1491,7 @@ Sets the user type based on which a statement is assigned to a resource queue.
 |------------------------|-------|-------------------|
 | current, authenticated |current|coordinator, session, reload|
 
-## <a id="gp_resqueue_memory_policy"></a>gp\_resqueue\_memory\_policy 
+## <a id="gp_resqueue_memory_policy"></a>gp\_resqueue\_memory\_policy
 
 > **Note** The `gp_resqueue_memory_policy` server configuration parameter is enforced only when resource queue-based resource management is active.
 
@@ -1505,7 +1505,7 @@ When set to `auto`, query memory usage is controlled by [statement\_mem](#statem
 |-----------|-------|-------------------|
 |none, auto, eager\_free|eager\_free|local, session, reload|
 
-## <a id="gp_resqueue_priority"></a>gp\_resqueue\_priority 
+## <a id="gp_resqueue_priority"></a>gp\_resqueue\_priority
 
 > **Note** The `gp_resqueue_priority` server configuration parameter is enforced only when resource queue-based resource management is active.
 
@@ -1515,7 +1515,7 @@ When set to `auto`, query memory usage is controlled by [statement\_mem](#statem
 |-----------|-------|-------------------|
 |Boolean|on|local, system, restart|
 
-## <a id="gp_resqueue_priority_cpucores_per_segment"></a>gp\_resqueue\_priority\_cpucores\_per\_segment 
+## <a id="gp_resqueue_priority_cpucores_per_segment"></a>gp\_resqueue\_priority\_cpucores\_per\_segment
 
 > **Note** The `gp_resqueue_priority_cpucores_per_segment` server configuration parameter is enforced only when resource queue-based resource management is active.
 
@@ -1529,7 +1529,7 @@ Incorrect settings can result in CPU under-utilization or query prioritization n
 |-----------|-------|-------------------|
 |0.1 - 512.0|4|local, system, restart|
 
-## <a id="gp_resqueue_priority_sweeper_interval"></a>gp\_resqueue\_priority\_sweeper\_interval 
+## <a id="gp_resqueue_priority_sweeper_interval"></a>gp\_resqueue\_priority\_sweeper\_interval
 
 > **Note** The `gp_resqueue_priority_sweeper_interval` server configuration parameter is enforced only when resource queue-based resource management is active.
 
@@ -1539,7 +1539,7 @@ Specifies the interval at which the sweeper process evaluates current CPU usage.
 |-----------|-------|-------------------|
 |500 - 15000 ms|1000|local, system, restart|
 
-## <a id="gp_retrieve_conn"></a>gp\_retrieve\_conn 
+## <a id="gp_retrieve_conn"></a>gp\_retrieve\_conn
 
 A session that you initiate with `PGOPTIONS='-c gp_retrieve_conn=true'` is a retrieve session. You use a retrieve session to retrieve query result tuples from a specific endpoint instantiated for a parallel retrieve cursor.
 
@@ -1549,7 +1549,7 @@ The default value is `false`.
 |-----------|-------|-------------------|
 |Boolean|false|read only|
 
-## <a id="gp_safefswritesize"></a>gp\_safefswritesize 
+## <a id="gp_safefswritesize"></a>gp\_safefswritesize
 
 Specifies a minimum size for safe write operations to append-optimized tables in a non-mature file system. When a number of bytes greater than zero is specified, the append-optimized writer adds padding data up to that number in order to prevent data corruption due to file system errors. Each non-mature file system has a known safe write size that must be specified here when using Greenplum Database with that type of file system. This is commonly set to a multiple of the extent size of the file system; for example, Linux ext3 is 4096 bytes, so a value of 32768 is commonly used.
 
@@ -1557,7 +1557,7 @@ Specifies a minimum size for safe write operations to append-optimized tables in
 |-----------|-------|-------------------|
 |integer|0|local, system, reload|
 
-## <a id="gp_segment_connect_timeout"></a>gp\_segment\_connect\_timeout 
+## <a id="gp_segment_connect_timeout"></a>gp\_segment\_connect\_timeout
 
 Time that the Greenplum interconnect will try to connect to a segment instance over the network before timing out. Controls the network connection timeout between master and primary segments, and primary to mirror segment replication processes.
 
@@ -1565,7 +1565,7 @@ Time that the Greenplum interconnect will try to connect to a segment instance o
 |-----------|-------|-------------------|
 |Any valid time expression \(number and unit\)|3min|local, session, reload|
 
-## <a id="gp_segments_for_planner"></a>gp\_segments\_for\_planner 
+## <a id="gp_segments_for_planner"></a>gp\_segments\_for\_planner
 
 Sets the number of primary segment instances for the Postgres Planner to assume in its cost and size estimates. If 0, then the value used is the actual number of primary segments. This variable affects the Postgres Planner's estimates of the number of rows handled by each sending and receiving process in Motion operators.
 
@@ -1573,7 +1573,7 @@ Sets the number of primary segment instances for the Postgres Planner to assume 
 |-----------|-------|-------------------|
 |0-*n*|0|master, session, reload|
 
-## <a id="gp_server_version"></a>gp\_server\_version 
+## <a id="gp_server_version"></a>gp\_server\_version
 
 Reports the version number of the server as a string. A version modifier argument might be appended to the numeric portion of the version string, example: *5.0.0 beta*.
 
@@ -1581,7 +1581,7 @@ Reports the version number of the server as a string. A version modifier argumen
 |-----------|-------|-------------------|
 |String. Examples: *5.0.0*|n/a|read only|
 
-## <a id="gp_server_version_num"></a>gp\_server\_version\_num 
+## <a id="gp_server_version_num"></a>gp\_server\_version\_num
 
 Reports the version number of the server as an integer. The number is guaranteed to always be increasing for each version and can be used for numeric comparisons. The major version is represented as is, the minor and patch versions are zero-padded to always be double digit wide.
 
@@ -1589,7 +1589,7 @@ Reports the version number of the server as an integer. The number is guaranteed
 |-----------|-------|-------------------|
 |*Mmmpp* where *M* is the major version, *mm* is the minor version zero-padded and *pp* is the patch version zero-padded. Example: 50000|n/a|read only|
 
-## <a id="gp_session_id"></a>gp\_session\_id 
+## <a id="gp_session_id"></a>gp\_session\_id
 
 A system assigned ID number for a client session. Starts counting from 1 when the master instance is first started.
 
@@ -1605,7 +1605,7 @@ The role of this server process is set to *dispatch* for the master and *execute
 |-----------|-------|-------------------|
 |dispatch<br/><br/>execute<br/><br/>utility| |read only|
 
-## <a id="gp_set_proc_affinity"></a>gp\_set\_proc\_affinity 
+## <a id="gp_set_proc_affinity"></a>gp\_set\_proc\_affinity
 
 If enabled, when a Greenplum server process \(postmaster\) is started it will bind to a CPU.
 
@@ -1613,7 +1613,7 @@ If enabled, when a Greenplum server process \(postmaster\) is started it will bi
 |-----------|-------|-------------------|
 |Boolean|off|master, system, restart|
 
-## <a id="gp_set_read_only"></a>gp\_set\_read\_only 
+## <a id="gp_set_read_only"></a>gp\_set\_read\_only
 
 Set to on to deactivate writes to the database. Any in progress transactions must finish before read-only mode takes affect.
 
@@ -1621,7 +1621,7 @@ Set to on to deactivate writes to the database. Any in progress transactions mus
 |-----------|-------|-------------------|
 |Boolean|off|master, system, restart|
 
-## <a id="gp_statistics_pullup_from_child_partition"></a>gp\_statistics\_pullup\_from\_child\_partition 
+## <a id="gp_statistics_pullup_from_child_partition"></a>gp\_statistics\_pullup\_from\_child\_partition
 
 Enables the use of statistics from child tables when planning queries on the parent table by the Postgres Planner.
 
@@ -1629,7 +1629,7 @@ Enables the use of statistics from child tables when planning queries on the par
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="gp_statistics_use_fkeys"></a>gp\_statistics\_use\_fkeys 
+## <a id="gp_statistics_use_fkeys"></a>gp\_statistics\_use\_fkeys
 
 When enabled, the Postgres Planner will use the statistics of the referenced column in the parent table when a column is foreign key reference to another table instead of the statistics of the column itself.
 
@@ -1639,7 +1639,7 @@ When enabled, the Postgres Planner will use the statistics of the referenced col
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="gp_use_legacy_hashops"></a>gp\_use\_legacy\_hashops 
+## <a id="gp_use_legacy_hashops"></a>gp\_use\_legacy\_hashops
 
 For a table that is defined with a `DISTRIBUTED BY key\_column` clause, this parameter controls the hash algorithm that is used to distribute table data among segment instances. The default value is `false`, use the jump consistent hash algorithm.
 
@@ -1649,7 +1649,7 @@ Setting the value to `true` uses the modulo hash algorithm that is compatible wi
 |-----------|-------|-------------------|
 |Boolean|false|master, session, reload|
 
-## <a id="gp_vmem_idle_resource_timeout"></a>gp\_vmem\_idle\_resource\_timeout 
+## <a id="gp_vmem_idle_resource_timeout"></a>gp\_vmem\_idle\_resource\_timeout
 
 If a database session is idle for longer than the time specified, the session will free system resources \(such as shared memory\), but remain connected to the database. This allows more concurrent connections to the database at one time.
 
@@ -1657,7 +1657,7 @@ If a database session is idle for longer than the time specified, the session wi
 |-----------|-------|-------------------|
 |Any valid time expression \(number and unit\)|18s|master, session, reload|
 
-## <a id="gp_vmem_protect_limit"></a>gp\_vmem\_protect\_limit 
+## <a id="gp_vmem_protect_limit"></a>gp\_vmem\_protect\_limit
 
 > **Note** The `gp_vmem_protect_limit` server configuration parameter is enforced only when resource queue-based resource management is active.
 
@@ -1721,7 +1721,7 @@ For information about the kernel parameter, see the *Greenplum Database Installa
 |-----------|-------|-------------------|
 |integer|8192|local, system, restart|
 
-## <a id="gp_vmem_protect_segworker_cache_limit"></a>gp\_vmem\_protect\_segworker\_cache\_limit 
+## <a id="gp_vmem_protect_segworker_cache_limit"></a>gp\_vmem\_protect\_segworker\_cache\_limit
 
 If a query executor process consumes more than this configured amount, then the process will not be cached for use in subsequent queries after the process completes. Systems with lots of connections or idle processes may want to reduce this number to free more memory on the segments. Note that this is a local parameter and must be set for every segment.
 
@@ -1729,7 +1729,7 @@ If a query executor process consumes more than this configured amount, then the 
 |-----------|-------|-------------------|
 |number of megabytes|500|local, system, restart|
 
-## <a id="gp_workfile_compression"></a>gp\_workfile\_compression 
+## <a id="gp_workfile_compression"></a>gp\_workfile\_compression
 
 Specifies whether the temporary files created, when a hash aggregation or hash join operation spills to disk, are compressed.
 
@@ -1739,7 +1739,7 @@ If your Greenplum Database installation uses serial ATA \(SATA\) disk drives, en
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="gp_workfile_limit_files_per_query"></a>gp\_workfile\_limit\_files\_per\_query 
+## <a id="gp_workfile_limit_files_per_query"></a>gp\_workfile\_limit\_files\_per\_query
 
 Sets the maximum number of temporary spill files \(also known as workfiles\) allowed per query per segment. Spill files are created when running a query that requires more memory than it is allocated. The current query is terminated when the limit is exceeded.
 
@@ -1749,7 +1749,7 @@ Set the value to 0 \(zero\) to allow an unlimited number of spill files. master 
 |-----------|-------|-------------------|
 |integer|100000|master, session, reload|
 
-## <a id="gp_workfile_limit_per_query"></a>gp\_workfile\_limit\_per\_query 
+## <a id="gp_workfile_limit_per_query"></a>gp\_workfile\_limit\_per\_query
 
 Sets the maximum disk size an individual query is allowed to use for creating temporary spill files at each segment. The default value is 0, which means a limit is not enforced.
 
@@ -1757,7 +1757,7 @@ Sets the maximum disk size an individual query is allowed to use for creating te
 |-----------|-------|-------------------|
 |kilobytes|0|master, session, reload|
 
-## <a id="gp_workfile_limit_per_segment"></a>gp\_workfile\_limit\_per\_segment 
+## <a id="gp_workfile_limit_per_segment"></a>gp\_workfile\_limit\_per\_segment
 
 Sets the maximum total disk size that all running queries are allowed to use for creating temporary spill files at each segment. The default value is 0, which means a limit is not enforced.
 
@@ -1765,7 +1765,7 @@ Sets the maximum total disk size that all running queries are allowed to use for
 |-----------|-------|-------------------|
 |kilobytes|0|local, system, restart|
 
-## <a id="gpperfmon_port"></a>gpperfmon\_port 
+## <a id="gpperfmon_port"></a>gpperfmon\_port
 
 Controls the time \(in seconds\) that Greenplum Database waits before returning an error when Greenplum Database is attempting to connect or write to a [gpfdist](../../utility_guide/ref/gpfdist.html) server and `gpfdist` does not respond. The default value is 300 \(5 minutes\). A value of 0 deactivates the timeout.
 
@@ -1783,7 +1783,7 @@ Specifies whether or not you can connect and run queries during recovery. This p
 |-----------|-------|-------------------|
 |Boolean|false|local, system, restart|
 
-## <a id="ignore_checksum_failure"></a>ignore\_checksum\_failure 
+## <a id="ignore_checksum_failure"></a>ignore\_checksum\_failure
 
 Only has effect if [data\_checksums](#data_checksums) is enabled.
 
@@ -1799,7 +1799,7 @@ The default setting is off, and it can only be changed by a superuser.
 |-----------|-------|-------------------|
 |Boolean|off|local, session, reload|
 
-## <a id="integer_datetimes"></a>integer\_datetimes 
+## <a id="integer_datetimes"></a>integer\_datetimes
 
 Reports whether PostgreSQL was built with support for 64-bit-integer dates and times.
 
@@ -1807,7 +1807,7 @@ Reports whether PostgreSQL was built with support for 64-bit-integer dates and t
 |-----------|-------|-------------------|
 |Boolean|on|read only|
 
-## <a id="IntervalStyle"></a>IntervalStyle 
+## <a id="IntervalStyle"></a>IntervalStyle
 
 Sets the display format for interval values. The value *sql\_standard* produces output matching SQL standard interval literals. The value *postgres* produces output matching PostgreSQL releases prior to 8.4 when the [DateStyle](#DateStyle) parameter was set to ISO.
 
@@ -1819,7 +1819,7 @@ The value *iso\_8601* will produce output matching the time interval *format wit
 |-----------|-------|-------------------|
 |postgres<br/><br/>postgres\_verbose<br/><br/>sql\_standard<br/><br/>iso\_8601<br/><br/>|postgres|master, session, reload|
 
-## <a id="join_collapse_limit"></a>join\_collapse\_limit 
+## <a id="join_collapse_limit"></a>join\_collapse\_limit
 
 The Postgres Planner will rewrite explicit inner `JOIN` constructs into lists of `FROM` items whenever a list of no more than this many items in total would result. By default, this variable is set the same as *from\_collapse\_limit*, which is appropriate for most uses. Setting it to 1 prevents any reordering of inner JOINs. Setting this variable to a value between 1 and *from\_collapse\_limit* might be useful to trade off planning time against the quality of the chosen plan \(higher values produce better plans\).
 
@@ -1827,7 +1827,7 @@ The Postgres Planner will rewrite explicit inner `JOIN` constructs into lists of
 |-----------|-------|-------------------|
 |1-*n*|20|master, session, reload|
 
-## <a id="krb_caseins_users"></a>krb\_caseins\_users 
+## <a id="krb_caseins_users"></a>krb\_caseins\_users
 
 Sets whether Kerberos user names should be treated case-insensitively. The default is case sensitive \(off\).
 
@@ -1835,7 +1835,7 @@ Sets whether Kerberos user names should be treated case-insensitively. The defau
 |-----------|-------|-------------------|
 |Boolean|off|master, system, reload|
 
-## <a id="krb_server_keyfile"></a>krb\_server\_keyfile 
+## <a id="krb_server_keyfile"></a>krb\_server\_keyfile
 
 Sets the location of the Kerberos server key file.
 
@@ -1843,7 +1843,7 @@ Sets the location of the Kerberos server key file.
 |-----------|-------|-------------------|
 |path and file name|unset|master, system, restart|
 
-## <a id="lc_collate"></a>lc\_collate 
+## <a id="lc_collate"></a>lc\_collate
 
 Reports the locale in which sorting of textual data is done. The value is determined when the Greenplum Database array is initialized.
 
@@ -1851,7 +1851,7 @@ Reports the locale in which sorting of textual data is done. The value is determ
 |-----------|-------|-------------------|
 |<system dependent\>| |read only|
 
-## <a id="lc_ctype"></a>lc\_ctype 
+## <a id="lc_ctype"></a>lc\_ctype
 
 Reports the locale that determines character classifications. The value is determined when the Greenplum Database array is initialized.
 
@@ -1859,7 +1859,7 @@ Reports the locale that determines character classifications. The value is deter
 |-----------|-------|-------------------|
 |<system dependent\>| |read only|
 
-## <a id="lc_messages"></a>lc\_messages 
+## <a id="lc_messages"></a>lc\_messages
 
 Sets the language in which messages are displayed. The locales available depends on what was installed with your operating system - use *locale -a* to list available locales. The default value is inherited from the execution environment of the server. On some systems, this locale category does not exist. Setting this variable will still work, but there will be no effect. Also, there is a chance that no translated messages for the desired language exist. In that case you will continue to see the English messages.
 
@@ -1867,7 +1867,7 @@ Sets the language in which messages are displayed. The locales available depends
 |-----------|-------|-------------------|
 |<system dependent\>| |local, session, reload|
 
-## <a id="lc_monetary"></a>lc\_monetary 
+## <a id="lc_monetary"></a>lc\_monetary
 
 Sets the locale to use for formatting monetary amounts, for example with the *to\_char* family of functions. The locales available depends on what was installed with your operating system - use *locale -a* to list available locales. The default value is inherited from the execution environment of the server.
 
@@ -1875,7 +1875,7 @@ Sets the locale to use for formatting monetary amounts, for example with the *to
 |-----------|-------|-------------------|
 |<system dependent\>| |local, session, reload|
 
-## <a id="lc_numeric"></a>lc\_numeric 
+## <a id="lc_numeric"></a>lc\_numeric
 
 Sets the locale to use for formatting numbers, for example with the *to\_char* family of functions. The locales available depends on what was installed with your operating system - use *locale -a* to list available locales. The default value is inherited from the execution environment of the server.
 
@@ -1883,7 +1883,7 @@ Sets the locale to use for formatting numbers, for example with the *to\_char* f
 |-----------|-------|-------------------|
 |<system dependent\>| |local, system, restart|
 
-## <a id="lc_time"></a>lc\_time 
+## <a id="lc_time"></a>lc\_time
 
 This parameter currently does nothing, but may in the future.
 
@@ -1891,7 +1891,7 @@ This parameter currently does nothing, but may in the future.
 |-----------|-------|-------------------|
 |<system dependent\>| |local, system, restart|
 
-## <a id="listen_addresses"></a>listen\_addresses 
+## <a id="listen_addresses"></a>listen\_addresses
 
 Specifies the TCP/IP address\(es\) on which the server is to listen for connections from client applications - a comma-separated list of host names and/or numeric IP addresses. The special entry \* corresponds to all available IP interfaces. If the list is empty, only UNIX-domain sockets can connect.
 
@@ -1899,7 +1899,7 @@ Specifies the TCP/IP address\(es\) on which the server is to listen for connecti
 |-----------|-------|-------------------|
 |localhost, host names, IP addresses, \* \(all available IP interfaces\)|\*|master, system, restart|
 
-## <a id="local_preload_libraries"></a>local\_preload\_libraries 
+## <a id="local_preload_libraries"></a>local\_preload\_libraries
 
 Comma separated list of shared library files to preload at the start of a client session.
 
@@ -1907,7 +1907,7 @@ Comma separated list of shared library files to preload at the start of a client
 |-----------|-------|-------------------|
 | | |local, system, restart|
 
-## <a id="lock_timeout"></a>lock\_timeout 
+## <a id="lock_timeout"></a>lock\_timeout
 
 Abort any statement that waits longer than the specified number of milliseconds while attempting to acquire a lock on a table, index, row, or other database object. The time limit applies separately to each lock acquisition attempt. The limit applies both to explicit locking requests \(such as `LOCK TABLE` or `SELECT FOR UPDATE`\) and to implicitly-acquired locks. If `log_min_error_statement` is set to `ERROR` or lower, Greenplum Database logs the statement that timed out. A value of zero \(the default\) turns off this lock wait monitoring.
 
@@ -1921,7 +1921,7 @@ Greenplum Database uses the [deadlock\_timeout](#deadlock_timeout) and [gp\_glob
 |-----------|-------|-------------------|
 |0 - `INT_MAX` millisecs|0 millisecs|master, session, reload|
 
-## <a id="log_autostats"></a>log\_autostats 
+## <a id="log_autostats"></a>log\_autostats
 
 Logs information about automatic `ANALYZE` operations related to [gp\_autostats\_mode](#gp_autostats_mode)and [gp\_autostats\_on\_change\_threshold](#gp_autostats_on_change_threshold).
 
@@ -1929,7 +1929,7 @@ Logs information about automatic `ANALYZE` operations related to [gp\_autostats\
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload, superuser|
 
-## <a id="log_connections"></a>log\_connections 
+## <a id="log_connections"></a>log\_connections
 
 This outputs a line to the server log detailing each successful connection. Some client programs, like psql, attempt to connect twice while determining if a password is required, so duplicate "connection received" messages do not always indicate a problem.
 
@@ -1945,7 +1945,7 @@ Causes checkpoints and restartpoints to be logged in the server log. Some statis
 |-----------|---------|------------------------|
 |Boolean| on| local, system, reload  |
 
-## <a id="log_disconnections"></a>log\_disconnections 
+## <a id="log_disconnections"></a>log\_disconnections
 
 This outputs a line in the server log at termination of a client session, and includes the duration of the session.
 
@@ -1953,7 +1953,7 @@ This outputs a line in the server log at termination of a client session, and in
 |-----------|-------|-------------------|
 |Boolean|off|local, system, reload|
 
-## <a id="log_dispatch_stats"></a>log\_dispatch\_stats 
+## <a id="log_dispatch_stats"></a>log\_dispatch\_stats
 
 When set to "on," this parameter adds a log message with verbose information about the dispatch of the statement.
 
@@ -1961,7 +1961,7 @@ When set to "on," this parameter adds a log message with verbose information abo
 |-----------|-------|-------------------|
 |Boolean|off|local, system, reload|
 
-## <a id="log_duration"></a>log\_duration 
+## <a id="log_duration"></a>log\_duration
 
 Causes the duration of every completed statement which satisfies *log\_statement* to be logged.
 
@@ -1969,7 +1969,7 @@ Causes the duration of every completed statement which satisfies *log\_statement
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload, superuser|
 
-## <a id="log_error_verbosity"></a>log\_error\_verbosity 
+## <a id="log_error_verbosity"></a>log\_error\_verbosity
 
 Controls the amount of detail written in the server log for each message that is logged.
 
@@ -1977,7 +1977,7 @@ Controls the amount of detail written in the server log for each message that is
 |-----------|-------|-------------------|
 |TERSE<br/><br/>DEFAULT<br/><br/>VERBOSE|DEFAULT|master, session, reload, superuser|
 
-## <a id="log_executor_stats"></a>log\_executor\_stats 
+## <a id="log_executor_stats"></a>log\_executor\_stats
 
 For each query, write performance statistics of the query executor to the server log. This is a crude profiling instrument. Cannot be enabled together with *log\_statement\_stats*.
 
@@ -1985,7 +1985,7 @@ For each query, write performance statistics of the query executor to the server
 |-----------|-------|-------------------|
 |Boolean|off|local, system, restart|
 
-## <a id="log_file_mode"></a>log\_file\_mode 
+## <a id="log_file_mode"></a>log\_file\_mode
 
 On Unix systems this parameter sets the permissions for log files when `logging_collector` is enabled. The parameter value is expected to be a numeric mode specified in the format accepted by the `chmod` and `umask` system calls.
 
@@ -1993,7 +1993,7 @@ On Unix systems this parameter sets the permissions for log files when `logging_
 |-----------|-------|-------------------|
 |numeric UNIX file permission mode \(as accepted by the *chmod* or *umask* commands\)|0600|local, system, reload|
 
-## <a id="log_hostname"></a>log\_hostname 
+## <a id="log_hostname"></a>log\_hostname
 
 By default, connection log messages only show the IP address of the connecting host. Turning on this option causes logging of the IP address and host name of the Greenplum Database master. Note that depending on your host name resolution setup this might impose a non-negligible performance penalty.
 
@@ -2001,7 +2001,7 @@ By default, connection log messages only show the IP address of the connecting h
 |-----------|-------|-------------------|
 |Boolean|off|master, system, reload|
 
-## <a id="log_min_duration_statement"></a>log\_min\_duration\_statement 
+## <a id="log_min_duration_statement"></a>log\_min\_duration\_statement
 
 Logs the statement and its duration on a single log line if its duration is greater than or equal to the specified number of milliseconds. Setting this to 0 will print all statements and their durations. -1 deactivates the feature. For example, if you set it to 250 then all SQL statements that run 250ms or longer will be logged. Enabling this option can be useful in tracking down unoptimized queries in your applications.
 
@@ -2009,7 +2009,7 @@ Logs the statement and its duration on a single log line if its duration is grea
 |-----------|-------|-------------------|
 |number of milliseconds, 0, -1|-1|master, session, reload, superuser|
 
-## <a id="log_min_error_statement"></a>log\_min\_error\_statement 
+## <a id="log_min_error_statement"></a>log\_min\_error\_statement
 
 Controls whether or not the SQL statement that causes an error condition will also be recorded in the server log. All SQL statements that cause an error of the specified level or higher are logged. The default is ERROR. To effectively turn off logging of failing statements, set this parameter to PANIC.
 
@@ -2017,7 +2017,7 @@ Controls whether or not the SQL statement that causes an error condition will al
 |-----------|-------|-------------------|
 |DEBUG5<br/><br/>DEBUG4<br/><br/>DEBUG3<br/><br/>DEBUG2<br/><br/>DEBUG1<br/><br/>INFO<br/><br/>NOTICE<br/><br/>WARNING<br/><br/>ERROR<br/><br/>FATAL<br/><br/>PANIC<br/><br/>|ERROR|master, session, reload, superuser|
 
-## <a id="log_min_messages"></a>log\_min\_messages 
+## <a id="log_min_messages"></a>log\_min\_messages
 
 Controls which message levels are written to the server log. Each level includes all the levels that follow it. The later the level, the fewer messages are sent to the log.
 
@@ -2027,7 +2027,7 @@ If the Greenplum Database PL/Container extension is installed. This parameter al
 |-----------|-------|-------------------|
 |DEBUG5<br/><br/>DEBUG4<br/><br/>DEBUG3<br/><br/>DEBUG2<br/><br/>DEBUG1<br/><br/>INFO<br/><br/>NOTICE<br/><br/>WARNING<br/><br/>LOG<br/><br/>ERROR<br/><br/>FATAL<br/><br/>PANIC|WARNING|master, session, reload, superuser|
 
-## <a id="log_parser_stats"></a>log\_parser\_stats 
+## <a id="log_parser_stats"></a>log\_parser\_stats
 
 For each query, write performance statistics of the query parser to the server log. This is a crude profiling instrument. Cannot be enabled together with *log\_statement\_stats*.
 
@@ -2035,7 +2035,7 @@ For each query, write performance statistics of the query parser to the server l
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload, superuser|
 
-## <a id="log_planner_stats"></a>log\_planner\_stats 
+## <a id="log_planner_stats"></a>log\_planner\_stats
 
 For each query, write performance statistics of the Postgres Planner to the server log. This is a crude profiling instrument. Cannot be enabled together with *log\_statement\_stats*.
 
@@ -2043,7 +2043,7 @@ For each query, write performance statistics of the Postgres Planner to the serv
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload, superuser|
 
-## <a id="log_rotation_age"></a>log\_rotation\_age 
+## <a id="log_rotation_age"></a>log\_rotation\_age
 
 Determines the amount of time Greenplum Database writes messages to the active log file. When this amount of time has elapsed, the file is closed and a new log file is created. Set to zero to deactivate time-based creation of new log files.
 
@@ -2051,7 +2051,7 @@ Determines the amount of time Greenplum Database writes messages to the active l
 |-----------|-------|-------------------|
 |Any valid time expression \(number and unit\)|1d|local, system, restart|
 
-## <a id="log_rotation_size"></a>log\_rotation\_size 
+## <a id="log_rotation_size"></a>log\_rotation\_size
 
 Determines the size of an individual log file that triggers rotation. When the log file size is equal to or greater than this size, the file is closed and a new log file is created. Set to zero to deactivate size-based creation of new log files.
 
@@ -2061,7 +2061,7 @@ The maximum value is INT\_MAX/1024. If an invalid value is specified, the defaul
 |-----------|-------|-------------------|
 |number of kilobytes|1048576|local, system, restart|
 
-## <a id="log_statement"></a>log\_statement 
+## <a id="log_statement"></a>log\_statement
 
 Controls which SQL statements are logged. DDL logs all data definition commands like CREATE, ALTER, and DROP commands. MOD logs all DDL statements, plus INSERT, UPDATE, DELETE, TRUNCATE, and COPY FROM. PREPARE and EXPLAIN ANALYZE statements are also logged if their contained command is of an appropriate type.
 
@@ -2069,7 +2069,7 @@ Controls which SQL statements are logged. DDL logs all data definition commands 
 |-----------|-------|-------------------|
 |NONE<br/><br/>DDL<br/><br/>MOD<br/><br/>ALL|ALL|master, session, reload, superuser|
 
-## <a id="log_statement_stats"></a>log\_statement\_stats 
+## <a id="log_statement_stats"></a>log\_statement\_stats
 
 For each query, write total performance statistics of the query parser, planner, and executor to the server log. This is a crude profiling instrument.
 
@@ -2077,7 +2077,7 @@ For each query, write total performance statistics of the query parser, planner,
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload, superuser|
 
-## <a id="log_temp_files"></a>log\_temp\_files 
+## <a id="log_temp_files"></a>log\_temp\_files
 
 Controls logging of temporary file names and sizes. Temporary files can be created for sorts, hashes, temporary query results and spill files. A log entry is made in `log` for each temporary file when it is deleted. Depending on the source of the temporary files, the log entry could be created on either the master and/or segments. A `log_temp_files` value of zero logs all temporary file information, while positive values log only files whose size is greater than or equal to the specified number of kilobytes. The default setting is `-1`, which deactivates logging. Only superusers can change this setting.
 
@@ -2085,7 +2085,7 @@ Controls logging of temporary file names and sizes. Temporary files can be creat
 |-----------|-------|-------------------|
 |Integer|-1|local, session, reload|
 
-## <a id="log_timezone"></a>log\_timezone 
+## <a id="log_timezone"></a>log\_timezone
 
 Sets the time zone used for timestamps written in the log. Unlike [TimeZone](#TimeZone), this value is system-wide, so that all sessions will report timestamps consistently. The default is `unknown`, which means to use whatever the system environment specifies as the time zone.
 
@@ -2093,7 +2093,7 @@ Sets the time zone used for timestamps written in the log. Unlike [TimeZone](#Ti
 |-----------|-------|-------------------|
 |string|unknown|local, system, restart|
 
-## <a id="log_truncate_on_rotation"></a>log\_truncate\_on\_rotation 
+## <a id="log_truncate_on_rotation"></a>log\_truncate\_on\_rotation
 
 Truncates \(overwrites\), rather than appends to, any existing log file of the same name. Truncation will occur only when a new file is being opened due to time-based rotation. For example, using this setting in combination with a log\_filename such as `gpseg#-%H.log` would result in generating twenty-four hourly log files and then cyclically overwriting them. When off, pre-existing files will be appended to in all cases.
 
@@ -2101,7 +2101,7 @@ Truncates \(overwrites\), rather than appends to, any existing log file of the s
 |-----------|-------|-------------------|
 |Boolean|off|local, system, reload|
 
-## <a id="maintenance_work_mem"></a>maintenance\_work\_mem 
+## <a id="maintenance_work_mem"></a>maintenance\_work\_mem
 
 Specifies the maximum amount of memory to be used in maintenance operations, such as `VACUUM` and `CREATE INDEX`. It defaults to 16 megabytes \(16MB\). Larger settings might improve performance for vacuuming and for restoring database dumps.
 
@@ -2109,7 +2109,7 @@ Specifies the maximum amount of memory to be used in maintenance operations, suc
 |-----------|-------|-------------------|
 |Integer|16|local, system, reload|
 
-## <a id="max_appendonly_tables"></a>max\_appendonly\_tables 
+## <a id="max_appendonly_tables"></a>max\_appendonly\_tables
 
 Sets the maximum number of append-optimized tables that can be written to or updated at the same time. Operations that exceed the maximum return an error.
 
@@ -2125,7 +2125,7 @@ Increasing the limit allocates more shared memory on the master host at server s
 |-----------|-------|-------------------|
 |integer \> 0|10000|master, system, restart|
 
-## <a id="max_connections"></a>max\_connections 
+## <a id="max_connections"></a>max\_connections
 
 The maximum number of concurrent connections to the database server. In a Greenplum Database system, user client connections go through the Greenplum master instance only. Segment instances should allow 3-10 times the amount as the master. When you increase this parameter, [max\_prepared\_transactions](#max_prepared_transactions) must be increased as well. For more information about limiting concurrent connections, see "Configuring Client Authentication" in the *Greenplum Database Administrator Guide*.
 
@@ -2135,7 +2135,7 @@ Increasing this parameter may cause Greenplum Database to request more shared me
 |-----------|-------|-------------------|
 |10 - 8388607|250 on master<br/><br/>750 on segments|local, system, restart|
 
-## <a id="max_files_per_process"></a>max\_files\_per\_process 
+## <a id="max_files_per_process"></a>max\_files\_per\_process
 
 Sets the maximum number of simultaneously open files allowed to each server subprocess. If the kernel is enforcing a safe per-process limit, you don't need to worry about this setting. Some platforms such as BSD, the kernel will allow individual processes to open many more files than the system can really support.
 
@@ -2143,7 +2143,7 @@ Sets the maximum number of simultaneously open files allowed to each server subp
 |-----------|-------|-------------------|
 |integer|1000|local, system, restart|
 
-## <a id="max_function_args"></a>max\_function\_args 
+## <a id="max_function_args"></a>max\_function\_args
 
 Reports the maximum number of function arguments.
 
@@ -2151,7 +2151,7 @@ Reports the maximum number of function arguments.
 |-----------|-------|-------------------|
 |integer|100|read only|
 
-## <a id="max_identifier_length"></a>max\_identifier\_length 
+## <a id="max_identifier_length"></a>max\_identifier\_length
 
 Reports the maximum identifier length.
 
@@ -2159,7 +2159,7 @@ Reports the maximum identifier length.
 |-----------|-------|-------------------|
 |integer|63|read only|
 
-## <a id="max_index_keys"></a>max\_index\_keys 
+## <a id="max_index_keys"></a>max\_index\_keys
 
 Reports the maximum number of index keys.
 
@@ -2167,7 +2167,7 @@ Reports the maximum number of index keys.
 |-----------|-------|-------------------|
 |integer|32|read only|
 
-## <a id="max_locks_per_transaction"></a>max\_locks\_per\_transaction 
+## <a id="max_locks_per_transaction"></a>max\_locks\_per\_transaction
 
 The shared lock table is created with room to describe locks on *max\_locks\_per\_transaction* \* \(*max\_connections* + *max\_prepared\_transactions*\) objects, so no more than this many distinct objects can be locked at any one time. This is not a hard limit on the number of locks taken by any one transaction, but rather a maximum average value. You might need to raise this value if you have clients that touch many different tables in a single transaction.
 
@@ -2175,7 +2175,7 @@ The shared lock table is created with room to describe locks on *max\_locks\_per
 |-----------|-------|-------------------|
 |integer|128|local, system, restart|
 
-## <a id="max_prepared_transactions"></a>max\_prepared\_transactions 
+## <a id="max_prepared_transactions"></a>max\_prepared\_transactions
 
 Sets the maximum number of transactions that can be in the prepared state simultaneously. Greenplum uses prepared transactions internally to ensure data integrity across the segments. This value must be at least as large as the value of [max\_connections](#max_connections) on the master. Segment instances should be set to the same value as the master.
 
@@ -2183,7 +2183,7 @@ Sets the maximum number of transactions that can be in the prepared state simult
 |-----------|-------|-------------------|
 |integer|250 on master<br/><br/>250 on segments|local, system, restart|
 
-## <a id="max_resource_portals_per_transaction"></a>max\_resource\_portals\_per\_transaction 
+## <a id="max_resource_portals_per_transaction"></a>max\_resource\_portals\_per\_transaction
 
 > **Note** The `max_resource_portals_per_transaction` server configuration parameter is enforced only when resource queue-based resource management is active.
 
@@ -2193,7 +2193,7 @@ Sets the maximum number of simultaneously open user-declared cursors allowed per
 |-----------|-------|-------------------|
 |integer|64|master, system, restart|
 
-## <a id="max_resource_queues"></a>max\_resource\_queues 
+## <a id="max_resource_queues"></a>max\_resource\_queues
 
 > **Note** The `max_resource_queues` server configuration parameter is enforced only when resource queue-based resource management is active.
 
@@ -2203,7 +2203,7 @@ Sets the maximum number of resource queues that can be created in a Greenplum Da
 |-----------|-------|-------------------|
 |integer|9|master, system, restart|
 
-## <a id="max_slot_wal_keep_size"></a>max\_slot\_wal\_keep\_size 
+## <a id="max_slot_wal_keep_size"></a>max\_slot\_wal\_keep\_size
 
 Sets the maximum size in megabytes of Write-Ahead Logging (WAL) files on disk per segment instance that can be reserved when Greenplum streams data to the mirror segment instance or standby master to keep it synchronized with the corresponding primary segment instance or master. The default is -1, Greenplum can retain an unlimited amount of WAL files on disk.
 
@@ -2215,7 +2215,7 @@ If the file size exceeds the maximum size, the files are released and are availa
 |-----------|-------|-------------------|
 |Integer|-1|local, system, reload|
 
-## <a id="max_stack_depth"></a>max\_stack\_depth 
+## <a id="max_stack_depth"></a>max\_stack\_depth
 
 Specifies the maximum safe depth of the server's execution stack. The ideal setting for this parameter is the actual stack size limit enforced by the kernel \(as set by *ulimit -s* or local equivalent\), less a safety margin of a megabyte or so. Setting the parameter higher than the actual kernel limit will mean that a runaway recursive function can crash an individual backend process.
 
@@ -2233,7 +2233,7 @@ Note that `max_standby_archive_delay` is not the same as the maximum length of t
 |-----------|-------|-------------------|
 |-1 - `INT_MAX` \(2147483647\)|30000|local, system, reload|
 
-## <a id="max_statement_mem"></a>max\_statement\_mem 
+## <a id="max_statement_mem"></a>max\_statement\_mem
 
 Sets the maximum memory limit for a query. Helps avoid out-of-memory errors on a segment host during query processing as a result of setting [statement\_mem](#statement_mem) too high.
 
@@ -2247,7 +2247,7 @@ When changing both `max_statement_mem` and `statement_mem`, `max_statement_mem` 
 |-----------|-------|-------------------|
 |number of kilobytes|2000MB|master, session, reload, superuser|
 
-## <a id="memory_spill_ratio"></a>memory\_spill\_ratio 
+## <a id="memory_spill_ratio"></a>memory\_spill\_ratio
 
 > **Note** The `memory_spill_ratio` server configuration parameter is enforced only when resource group-based resource management is active.
 
@@ -2261,7 +2261,7 @@ You can specify an integer percentage value from 0 to 100 inclusive. If you spec
 |-----------|-------|-------------------|
 |0 - 100|20|master, session, reload|
 
-## <a id="optimizer"></a>optimizer 
+## <a id="optimizer"></a>optimizer
 
  Activates or deactivates  GPORCA when running SQL queries. The default is `on`. If you deactivate GPORCA, Greenplum Database uses only the Postgres Planner.
 
@@ -2275,7 +2275,7 @@ For information about the Postgres Planner and GPORCA, see [Querying Data](../..
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="optimizer_analyze_root_partition"></a>optimizer\_analyze\_root\_partition 
+## <a id="optimizer_analyze_root_partition"></a>optimizer\_analyze\_root\_partition
 
 For a partitioned table, controls whether the `ROOTPARTITION` keyword is required to collect root partition statistics when the `ANALYZE` command is run on the table. GPORCA uses the root partition statistics when generating a query plan. The Postgres Planner does not use these statistics.
 
@@ -2289,7 +2289,7 @@ For information about the Postgres Planner and GPORCA, see [Querying Data](../..
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="optimizer_array_expansion_threshold"></a>optimizer\_array\_expansion\_threshold 
+## <a id="optimizer_array_expansion_threshold"></a>optimizer\_array\_expansion\_threshold
 
 When GPORCA is enabled \(the default\) and is processing a query that contains a predicate with a constant array, the `optimizer_array_expansion_threshold` parameter limits the optimization process based on the number of constants in the array. If the array in the query predicate contains more than the number elements specified by parameter, GPORCA deactivates the transformation of the predicate into its disjunctive normal form during query optimization.
 
@@ -2305,7 +2305,7 @@ The parameter can be set for a database system, an individual database, or a ses
 |-----------|-------|-------------------|
 |Integer \> 0|25|master, session, reload|
 
-## <a id="optimizer_control"></a>optimizer\_control 
+## <a id="optimizer_control"></a>optimizer\_control
 
 Controls whether the server configuration parameter optimizer can be changed with SET, the RESET command, or the Greenplum Database utility gpconfig. If the `optimizer_control` parameter value is `on`, users can set the optimizer parameter. If the `optimizer_control` parameter value is `off`, the optimizer parameter cannot be changed.
 
@@ -2313,7 +2313,7 @@ Controls whether the server configuration parameter optimizer can be changed wit
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload, superuser|
 
-## <a id="optimizer_cost_model"></a>optimizer\_cost\_model 
+## <a id="optimizer_cost_model"></a>optimizer\_cost\_model
 
 When GPORCA is enabled \(the default\), this parameter controls the cost model that GPORCA chooses for bitmap scans used with bitmap indexes or with btree indexes on AO tables.
 
@@ -2327,7 +2327,7 @@ The default cost model, `calibrated`, is more likely to choose a faster bitmap i
 |-----------|-------|-------------------|
 |legacy<br/><br/>calibrated<br/><br/>experimental<br/><br/>|calibrated|master, session, reload|
 
-## <a id="optimizer_cte_inlining_bound"></a>optimizer\_cte\_inlining\_bound 
+## <a id="optimizer_cte_inlining_bound"></a>optimizer\_cte\_inlining\_bound
 
 When GPORCA is enabled \(the default\), this parameter controls the amount of inlining performed for common table expression \(CTE\) queries \(queries that contain a `WHERE` clause\). The default value, 0, deactivates inlining.
 
@@ -2337,7 +2337,7 @@ The parameter can be set for a database system, an individual database, or a ses
 |-----------|-------|-------------------|
 |Decimal \>= 0|0|master, session, reload|
 
-## <a id="optimizer_dpe_stats"></a>optimizer\_dpe\_stats 
+## <a id="optimizer_dpe_stats"></a>optimizer\_dpe\_stats
 
 When GPORCA is enabled \(the default\) and this parameter is `true` \(the default\), GPORCA derives statistics that allow it to more accurately estimate the number of rows to be scanned during dynamic partition elimination.
 
@@ -2358,7 +2358,7 @@ The default setting is `off`, GPORCA considers all plan alternatives, including 
 |Boolean|off|master, session, reload|
 
 
-## <a id="optimizer_enable_associativity"></a>optimizer\_enable\_associativity 
+## <a id="optimizer_enable_associativity"></a>optimizer\_enable\_associativity
 
 When GPORCA is enabled \(the default\), this parameter controls whether the join associativity transform is enabled during query optimization. The transform analyzes join orders. For the default value `off`, only the GPORCA dynamic programming algorithm for analyzing join orders is enabled. The join associativity transform largely duplicates the functionality of the newer dynamic programming algorithm.
 
@@ -2372,7 +2372,7 @@ For information about GPORCA, see [About GPORCA](../../admin_guide/query/topics/
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="optimizer_enable_dml"></a>optimizer\_enable\_dml 
+## <a id="optimizer_enable_dml"></a>optimizer\_enable\_dml
 
 When GPORCA is enabled \(the default\) and this parameter is `true` \(the default\), GPORCA attempts to run DML commands such as `INSERT`, `UPDATE`, and `DELETE`. If GPORCA cannot run the command, Greenplum Database falls back to the Postgres Planner.
 
@@ -2416,7 +2416,7 @@ For information about GPORCA, see [About GPORCA](../../admin_guide/query/topics/
 |Boolean|false|master, session, reload|
 
 
-## <a id="optimizer_enable_indexonlyscan"></a>optimizer\_enable\_indexonlyscan 
+## <a id="optimizer_enable_indexonlyscan"></a>optimizer\_enable\_indexonlyscan
 
 When GPORCA is enabled \(the default\) and this parameter is `true` \(the default\), GPORCA can generate index-only scan plan types for B-tree indexes. GPORCA accesses the index values only, not the data blocks of the relation. This provides a query execution performance improvement, particularly when the table has been vacuumed, has wide columns, and GPORCA does not need to fetch any data blocks \(for example, they are visible\).
 
@@ -2430,7 +2430,7 @@ For information about GPORCA, see [About GPORCA](../../admin_guide/query/topics/
 |-----------|-------|-------------------|
 |Boolean|true|master, session, reload|
 
-## <a id="optimizer_enable_master_only_queries"></a>optimizer\_enable\_master\_only\_queries 
+## <a id="optimizer_enable_master_only_queries"></a>optimizer\_enable\_master\_only\_queries
 
 When GPORCA is enabled \(the default\), this parameter allows GPORCA to run catalog queries that run only on the Greenplum Database master. For the default value `off`, only the Postgres Planner can run catalog queries that run only on the Greenplum Database master.
 
@@ -2444,7 +2444,7 @@ For information about GPORCA, see [About GPORCA](../../admin_guide/query/topics/
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="optimizer_enable_multiple_distinct_aggs"></a>optimizer\_enable\_multiple\_distinct\_aggs 
+## <a id="optimizer_enable_multiple_distinct_aggs"></a>optimizer\_enable\_multiple\_distinct\_aggs
 
 When GPORCA is enabled \(the default\), this parameter allows GPORCA to support Multiple Distinct Qualified Aggregates, such as `SELECT count(DISTINCT a),sum(DISTINCT b) FROM foo`. This parameter is deactivated by default because its plan is generally suboptimal in comparison to the plan generated by the Postgres planner.
 
@@ -2456,7 +2456,7 @@ For information about GPORCA, see [About GPORCA](../../admin_guide/query/topics/
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="optimizer_enable_orderedagg"></a>optimizer\_enable\_orderedagg 
+## <a id="optimizer_enable_orderedagg"></a>optimizer\_enable\_orderedagg
 
 When GPORCA is enabled \(the default\), this parameter determines whether or not GPORCA generates a query plan for ordered aggregates. This parameter is deactivated by default; GPORCA does not generate a plan for a query that includes an ordered aggregate, and the query falls back to the Postgres Planner.
 
@@ -2486,7 +2486,7 @@ You can set this parameter for a database system, an individual database, or a s
 |-----------|-------|-------------------|
 |Boolean|off|coordinator, session, reload|
 
-## <a id="optimizer_enable_replicated_table"></a>optimizer\_enable\_replicated\_table 
+## <a id="optimizer_enable_replicated_table"></a>optimizer\_enable\_replicated\_table
 
 When GPORCA is enabled \(the default\), this parameter controls GPORCA's behavior when it encounters DML operations on a replicated table.
 
@@ -2500,7 +2500,7 @@ For information about GPORCA, see [About GPORCA](../../admin_guide/query/topics/
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="optimizer_force_agg_skew_avoidance"></a>optimizer\_force\_agg\_skew\_avoidance 
+## <a id="optimizer_force_agg_skew_avoidance"></a>optimizer\_force\_agg\_skew\_avoidance
 
 When GPORCA is enabled \(the default\), this parameter affects the query plan alternatives that GPORCA considers when 3 stage aggregate plans are generated. When the value is `true`, the default, GPORCA considers only 3 stage aggregate plans where the intermediate aggregation uses the `GROUP BY` and `DISTINCT` columns for distribution to reduce the effects of processing skew.
 
@@ -2512,7 +2512,7 @@ For information about GPORCA, see [About GPORCA](../../admin_guide/query/topics/
 |-----------|-------|-------------------|
 |Boolean|true|master, session, reload|
 
-## <a id="optimizer_force_comprehensive_join_implementation"></a>optimizer\_force\_comprehensive\_join\_implementation 
+## <a id="optimizer_force_comprehensive_join_implementation"></a>optimizer\_force\_comprehensive\_join\_implementation
 
 When GPORCA is enabled \(the default\), this parameter affects its consideration of nested loop join and hash join alternatives.
 
@@ -2522,7 +2522,7 @@ The default value is `false`, GPORCA does not consider nested loop join alternat
 |-----------|-------|-------------------|
 |Boolean|false|master, session, reload|
 
-## <a id="optimizer_force_multistage_agg"></a>optimizer\_force\_multistage\_agg 
+## <a id="optimizer_force_multistage_agg"></a>optimizer\_force\_multistage\_agg
 
 For the default settings, GPORCA is enabled and this parameter is `false`, GPORCA makes a cost-based choice between a one- or two-stage aggregate plan for a scalar distinct qualified aggregate. When `true`, GPORCA chooses a multi-stage aggregate plan when such a plan alternative is generated.
 
@@ -2532,7 +2532,7 @@ The parameter can be set for a database system, an individual database, or a ses
 |-----------|-------|-------------------|
 |Boolean|false|master, session, reload|
 
-## <a id="optimizer_force_three_stage_scalar_dqa"></a>optimizer\_force\_three\_stage\_scalar\_dqa 
+## <a id="optimizer_force_three_stage_scalar_dqa"></a>optimizer\_force\_three\_stage\_scalar\_dqa
 
 For the default settings, GPORCA is enabled and this parameter is `true`, GPORCA chooses a plan with multistage aggregates when such a plan alternative is generated. When the value is `false`, GPORCA makes a cost based choice rather than a heuristic choice.
 
@@ -2542,7 +2542,7 @@ The parameter can be set for a database system, an individual database, or a ses
 |-----------|-------|-------------------|
 |Boolean|true|master, session, reload|
 
-## <a id="optimizer_join_arity_for_associativity_commutativity"></a>optimizer\_join\_arity\_for\_associativity\_commutativity 
+## <a id="optimizer_join_arity_for_associativity_commutativity"></a>optimizer\_join\_arity\_for\_associativity\_commutativity
 
 The value is an optimization hint to limit the number of join associativity and join commutativity transformations explored during query optimization. The limit controls the alternative plans that GPORCA considers during query optimization. For example, the default value of 18 is an optimization hint for GPORCA to stop exploring join associativity and join commutativity transformations when an n-ary join operator has more than 18 children during optimization.
 
@@ -2556,7 +2556,7 @@ This parameter can be set for a database system or a session.
 |-----------|-------|-------------------|
 |integer \> 0|18|local, system, reload|
 
-## <a id="optimizer_join_order"></a>optimizer\_join\_order 
+## <a id="optimizer_join_order"></a>optimizer\_join\_order
 
 When GPORCA is enabled \(the default\), this parameter sets the join enumeration algorithm:
 
@@ -2575,7 +2575,7 @@ This parameter can be set for an individual database, a session, or a query.
 |-----------|-------|-------------------|
 |query<br/><br/>greedy<br/><br/>exhaustive<br/><br/>exhaustive2<br/><br/>|exhaustive|master, session, reload|
 
-## <a id="optimizer_join_order_threshold"></a>optimizer\_join\_order\_threshold 
+## <a id="optimizer_join_order_threshold"></a>optimizer\_join\_order\_threshold
 
 When GPORCA is enabled \(the default\), this parameter sets the maximum number of join children for which GPORCA will use the dynamic programming-based join ordering algorithm. This threshold restricts the search effort for a join plan to reasonable limits.
 
@@ -2587,7 +2587,7 @@ You can set this value for a single query or for an entire session.
 |-----------|-------|-------------------|
 |0 - 12|10|master, session, reload|
 
-## <a id="optimizer_mdcache_size"></a>optimizer\_mdcache\_size 
+## <a id="optimizer_mdcache_size"></a>optimizer\_mdcache\_size
 
 Sets the maximum amount of memory on the Greenplum Database master that GPORCA uses to cache query metadata \(optimization data\) during query optimization. The memory limit session based. GPORCA caches query metadata during query optimization with the default settings: GPORCA is enabled and [optimizer\_metadata\_caching](#optimizer_metadata_caching) is `on`.
 
@@ -2601,7 +2601,7 @@ This parameter can be set for a database system, an individual database, or a se
 |-----------|-------|-------------------|
 |Integer \>= 0|16384|master, session, reload|
 
-## <a id="optimizer_metadata_caching"></a>optimizer\_metadata\_caching 
+## <a id="optimizer_metadata_caching"></a>optimizer\_metadata\_caching
 
 When GPORCA is enabled \(the default\), this parameter specifies whether GPORCA caches query metadata \(optimization data\) in memory on the Greenplum Database master during query optimization. The default for this parameter is `on`, enable caching. The cache is session based. When a session ends, the cache is released. If the amount of query metadata exceeds the cache size, then old, unused metadata is evicted from the cache.
 
@@ -2615,7 +2615,7 @@ The server configuration parameter [optimizer\_mdcache\_size](#optimizer_mdcache
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="optimizer_minidump"></a>optimizer\_minidump 
+## <a id="optimizer_minidump"></a>optimizer\_minidump
 
 GPORCA generates minidump files to describe the optimization context for a given query. The information in the file is not in a format that can be easily used for debugging or troubleshooting. The minidump file is located under the master data directory and uses the following naming format:
 
@@ -2637,7 +2637,7 @@ For information about GPORCA, see [About GPORCA](../../admin_guide/query/topics/
 |-----------|-------|-------------------|
 |ONERROR<br/><br/>ALWAYS|ONERROR|master, session, reload|
 
-## <a id="optimizer_nestloop_factor"></a>optimizer\_nestloop\_factor 
+## <a id="optimizer_nestloop_factor"></a>optimizer\_nestloop\_factor
 
 This parameter adds a costing factor to GPORCA to prioritize hash joins instead of nested loop joins during query optimization. The default value of 1024 was chosen after evaluating numerous workloads with uniformly distributed data. 1024 should be treated as the practical upper bound setting for this parameter. If you find the GPORCA selects hash joins more often than it should, reduce the value to shift the costing factor in favor of nested loop joins.
 
@@ -2647,7 +2647,7 @@ The parameter can be set for a database system, an individual database, or a ses
 |-----------|-------|-------------------|
 |INT\_MAX \> 1|1024|master, session, reload|
 
-## <a id="optimizer_parallel_union"></a>optimizer\_parallel\_union 
+## <a id="optimizer_parallel_union"></a>optimizer\_parallel\_union
 
 When GPORCA is enabled \(the default\), `optimizer_parallel_union` controls the amount of parallelization that occurs for queries that contain a `UNION` or `UNION ALL` clause.
 
@@ -2663,7 +2663,7 @@ The parameter can be set for a database system, an individual database, or a ses
 
 ## <a id="optimizer_penalize_broadcast_threshold"></a>optimizer_penalize_skew_broadcast_threshold
 
-When GPORCA is enabled (the default), during query optimization GPORCA penalizes the cost of plans that attempt to broadcast more than the value specified by `optimizer_penalize_broadcast_threshold`. For example, if this parameter is set to 100K rows (the default), any broadcast of more than 100K rows is heavily penalized. 
+When GPORCA is enabled (the default), during query optimization GPORCA penalizes the cost of plans that attempt to broadcast more than the value specified by `optimizer_penalize_broadcast_threshold`. For example, if this parameter is set to 100K rows (the default), any broadcast of more than 100K rows is heavily penalized.
 
 When this parameter is set to `0`, GPORCA sets this broadcast threshold to unlimited and never penalizes a broadcast motion.
 
@@ -2671,7 +2671,7 @@ When this parameter is set to `0`, GPORCA sets this broadcast threshold to unlim
 |-----------|-------|-------------------|
 |integer >= 0|100K rows|master, session, reload|
 
-## <a id="optimizer_penalize_skew"></a>optimizer\_penalize\_skew 
+## <a id="optimizer_penalize_skew"></a>optimizer\_penalize\_skew
 
 When GPORCA is enabled \(the default\), this parameter allows GPORCA to penalize the local cost of a HashJoin with a skewed Redistribute Motion as child to favor a Broadcast Motion during query optimization. The default value is `true`.
 
@@ -2685,7 +2685,7 @@ For information about GPORCA, see [About GPORCA](../../admin_guide/query/topics/
 |-----------|-------|-------------------|
 |Boolean|true|master, session, reload|
 
-## <a id="optimizer_print_missing_stats"></a>optimizer\_print\_missing\_stats 
+## <a id="optimizer_print_missing_stats"></a>optimizer\_print\_missing\_stats
 
 When GPORCA is enabled \(the default\), this parameter controls the display of table column information about columns with missing statistics for a query. The default value is `true`, display the column information to the client. When the value is `false`, the information is not sent to the client.
 
@@ -2697,7 +2697,7 @@ The parameter can be set for a database system, an individual database, or a ses
 |-----------|-------|-------------------|
 |Boolean|true|master, session, reload|
 
-## <a id="optimizer_print_optimization_stats"></a>optimizer\_print\_optimization\_stats 
+## <a id="optimizer_print_optimization_stats"></a>optimizer\_print\_optimization\_stats
 
 When GPORCA is enabled \(the default\), this parameter enables logging of GPORCA query optimization statistics for various optimization stages for a query. The default value is off, do not log optimization statistics. To log the optimization statistics, this parameter must be set to on and the parameter client\_min\_messages must be set to log.
 
@@ -2712,7 +2712,7 @@ This parameter can be set for a database system, an individual database, or a se
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="optimizer_skew_factor"></a>optimizer\_skew\_factor 
+## <a id="optimizer_skew_factor"></a>optimizer\_skew\_factor
 
 When GPORCA is enabled \(the default\), `optimizer_skew_factor` controls skew ratio computation.
 
@@ -2726,7 +2726,7 @@ The parameter can be set for a database system, an individual database, or a ses
 |-----------|-------|-------------------|
 |integer 0-100 |0|master, session, reload|
 
-## <a id="optimizer_sort_factor"></a>optimizer\_sort\_factor 
+## <a id="optimizer_sort_factor"></a>optimizer\_sort\_factor
 
 When GPORCA is enabled \(the default\), `optimizer_sort_factor` controls the cost factor to apply to sorting operations during query optimization. The default value `1` specifies the default sort cost factor. The value is a ratio of increase or decrease from the default factor. For example, a value of `2.0` sets the cost factor at twice the default, and a value of `0.5` sets the factor at half the default.
 
@@ -2736,7 +2736,7 @@ The parameter can be set for a database system, an individual database, or a ses
 |-----------|-------|-------------------|
 |Decimal \> 0|1|master, session, reload|
 
-## <a id="optimizer_use_gpdb_allocators"></a>optimizer\_use\_gpdb\_allocators 
+## <a id="optimizer_use_gpdb_allocators"></a>optimizer\_use\_gpdb\_allocators
 
 When GPORCA is enabled \(the default\) and this parameter is `true` \(the default\), GPORCA uses Greenplum Database memory management when running queries. When set to `false`, GPORCA uses GPORCA-specific memory management. Greenplum Database memory management allows for faster optimization, reduced memory usage during optimization, and improves GPORCA support of vmem limits when compared to GPORCA-specific memory management.
 
@@ -2746,7 +2746,7 @@ For information about GPORCA, see [About GPORCA](../../admin_guide/query/topics/
 |-----------|-------|-------------------|
 |Boolean|true|master, system, restart|
 
-## <a id="optimizer_xform_bind_threshold"></a>optimizer\_xform\_bind\_threshold 
+## <a id="optimizer_xform_bind_threshold"></a>optimizer\_xform\_bind\_threshold
 
 When GPORCA is enabled \(the default\), this parameter controls the maximum number of bindings per transform that GPORCA produces per group expression. Setting this parameter limits the number of alternatives that GPORCA creates, in many cases reducing the optimization time and overall memory usage of queries that include deeply nested expressions.
 
@@ -2756,7 +2756,7 @@ The default value is `0`, GPORCA produces an unlimited set of bindings.
 |-----------|-------|-------------------|
 |0 - INT\_MAX|0|master, session, reload|
 
-## <a id="password_encryption"></a>password\_encryption 
+## <a id="password_encryption"></a>password\_encryption
 
 When a password is specified in CREATE USER or ALTER USER without writing either ENCRYPTED or UNENCRYPTED, this option determines whether the password is to be encrypted.
 
@@ -2764,7 +2764,7 @@ When a password is specified in CREATE USER or ALTER USER without writing either
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="password_hash_algorithm"></a>password\_hash\_algorithm 
+## <a id="password_hash_algorithm"></a>password\_hash\_algorithm
 
 Specifies the cryptographic hash algorithm that is used when storing an encrypted Greenplum Database user password. The default algorithm is MD5.
 
@@ -2774,7 +2774,7 @@ For information about setting the password hash algorithm to protect user passwo
 |-----------|-------|-------------------|
 |MD5<br/><br/>SHA-256<br/><br/>SCRAM-SHA-256|MD5|master, session, reload, superuser|
 
-## <a id="plan_cache_mode"></a>plan\_cache\_mode 
+## <a id="plan_cache_mode"></a>plan\_cache\_mode
 
 Prepared statements \(either explicitly prepared or implicitly generated, for example by PL/pgSQL\) can be run using *custom* or *generic* plans. Custom plans are created for each execution using its specific set of parameter values, while generic plans do not rely on the parameter values and can be re-used across executions. The use of a generic plan saves planning time, but if the ideal plan depends strongly on the parameter values, then a generic plan might be inefficient. The choice between these options is normally made automatically, but it can be overridden by setting the `plan_cache_mode` parameter. If the prepared statement has no parameters, a generic plan is always used.
 
@@ -2786,7 +2786,7 @@ The parameter can be set for a database system, an individual database, a sessio
 |-----------|-------|-------------------|
 |auto<br/><br/>force\_custom\_plan<br/><br/>force\_generic\_plan|auto|master, session, reload|
 
-## <a id="pljava_classpath"></a>pljava\_classpath 
+## <a id="pljava_classpath"></a>pljava\_classpath
 
 A colon \(`:`\) separated list of jar files or directories containing jar files needed for PL/Java functions. The full path to the jar file or directory must be specified, except the path can be omitted for jar files in the `$GPHOME/lib/postgresql/java` directory. The jar files must be installed in the same locations on all Greenplum hosts and readable by the `gpadmin` user.
 
@@ -2802,7 +2802,7 @@ If [pljava\_classpath\_insecure](#pljava_classpath_insecure) is `false`, setting
 |-----------|-------|-------------------|
 |string| |master, session, reload, superuser|
 
-## <a id="pljava_classpath_insecure"></a>pljava\_classpath\_insecure 
+## <a id="pljava_classpath_insecure"></a>pljava\_classpath\_insecure
 
 Controls whether the server configuration parameter [pljava\_classpath](#pljava_classpath) can be set by a user without Greenplum Database superuser privileges. When `true`, `pljava_classpath` can be set by a regular user. Otherwise, [pljava\_classpath](#pljava_classpath) can be set only by a database superuser. The default is `false`.
 
@@ -2812,7 +2812,7 @@ Controls whether the server configuration parameter [pljava\_classpath](#pljava_
 |-----------|-------|-------------------|
 |Boolean|false|master, session, reload, superuser|
 
-## <a id="pljava_statement_cache_size"></a>pljava\_statement\_cache\_size 
+## <a id="pljava_statement_cache_size"></a>pljava\_statement\_cache\_size
 
 Sets the size in KB of the JRE MRU \(Most Recently Used\) cache for prepared statements.
 
@@ -2820,7 +2820,7 @@ Sets the size in KB of the JRE MRU \(Most Recently Used\) cache for prepared sta
 |-----------|-------|-------------------|
 |number of kilobytes|10|master, system, reload, superuser|
 
-## <a id="pljava_release_lingering_savepoints"></a>pljava\_release\_lingering\_savepoints 
+## <a id="pljava_release_lingering_savepoints"></a>pljava\_release\_lingering\_savepoints
 
 If true, lingering savepoints used in PL/Java functions will be released on function exit. If false, savepoints will be rolled back.
 
@@ -2828,7 +2828,7 @@ If true, lingering savepoints used in PL/Java functions will be released on func
 |-----------|-------|-------------------|
 |Boolean|true|master, system, reload, superuser|
 
-## <a id="pljava_vmoptions"></a>pljava\_vmoptions 
+## <a id="pljava_vmoptions"></a>pljava\_vmoptions
 
 Defines the startup options for the Java VM. The default value is an empty string \(""\).
 
@@ -2836,7 +2836,7 @@ Defines the startup options for the Java VM. The default value is an empty strin
 |-----------|-------|-------------------|
 |string| |master, system, reload, superuser|
 
-## <a id="port"></a>port 
+## <a id="port"></a>port
 
 The database listener port for a Greenplum instance. The master and each segment has its own port. Port numbers for the Greenplum system must also be changed in the `gp_segment_configuration` catalog. You must shut down your Greenplum Database system before changing port numbers.
 
@@ -2844,7 +2844,7 @@ The database listener port for a Greenplum instance. The master and each segment
 |-----------|-------|-------------------|
 |any valid port number|5432|local, system, restart|
 
-## <a id="quote_all_identifiers"></a>quote\_all\_identifiers 
+## <a id="quote_all_identifiers"></a>quote\_all\_identifiers
 
 Ensures that all identifiers are quoted, even if they are not keywords, when the database generates SQL. See also the `--quote-all-identifiers` option of [pg\_dump](../../utility_guide/ref/pg_dump.html) and [pg\_dumpall](../../utility_guide/ref/pg_dumpall.html).
 
@@ -2852,7 +2852,7 @@ Ensures that all identifiers are quoted, even if they are not keywords, when the
 |-----------|-------|-------------------|
 |Boolean|false|local, session, reload|
 
-## <a id="random_page_cost"></a>random\_page\_cost 
+## <a id="random_page_cost"></a>random\_page\_cost
 
 Sets the estimate of the cost of a nonsequentially fetched disk page for the Postgres Planner. This is measured as a multiple of the cost of a sequential page fetch. A higher value makes it more likely a sequential scan will be used, a lower value makes it more likely an index scan will be used.
 
@@ -2860,7 +2860,7 @@ Sets the estimate of the cost of a nonsequentially fetched disk page for the Pos
 |-----------|-------|-------------------|
 |floating point|100|master, session, reload|
 
-## <a id="readable_external_table_timeout"></a>readable\_external\_table\_timeout 
+## <a id="readable_external_table_timeout"></a>readable\_external\_table\_timeout
 
 When an SQL query reads from an external table, the parameter value specifies the amount of time in seconds that Greenplum Database waits before cancelling the query when data stops being returned from the external table.
 
@@ -2872,7 +2872,7 @@ If queries that use gpfdist run a long time and then return the error "intermitt
 |-----------|-------|-------------------|
 |integer \>= 0|0|master, system, reload|
 
-## <a id="repl_catchup_within_range"></a>repl\_catchup\_within\_range 
+## <a id="repl_catchup_within_range"></a>repl\_catchup\_within\_range
 
 For Greenplum Database master mirroring, controls updates to the active master. If the number of WAL segment files that have not been processed by the `walsender` exceeds this value, Greenplum Database updates the active master.
 
@@ -2882,7 +2882,7 @@ If the number of segment files does not exceed the value, Greenplum Database blo
 |-----------|-------|-------------------|
 |0 - 64|1|master, system, reload, superuser|
 
-## <a id="replication_timeout"></a>wal\_sender\_timeout 
+## <a id="replication_timeout"></a>wal\_sender\_timeout
 
 For Greenplum Database master mirroring, sets the maximum time in milliseconds that the `walsender` process on the active master waits for a status message from the `walreceiver` process on the standby master. If a message is not received, the `walsender` logs an error message.
 
@@ -2892,7 +2892,7 @@ The [wal\_receiver\_status\_interval](#wal_receiver_status_interval) controls th
 |-----------|-------|-------------------|
 |0 - INT\_MAX|60000 ms \(60 seconds\)|master, system, reload, superuser|
 
-## <a id="resource_cleanup_gangs_on_wait"></a>resource\_cleanup\_gangs\_on\_wait 
+## <a id="resource_cleanup_gangs_on_wait"></a>resource\_cleanup\_gangs\_on\_wait
 
 > **Note** The `resource_cleanup_gangs_on_wait` server configuration parameter is enforced only when resource queue-based resource management is active.
 
@@ -2902,7 +2902,7 @@ If a statement is submitted through a resource queue, clean up any idle query ex
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="resource_select_only"></a>resource\_select\_only 
+## <a id="resource_select_only"></a>resource\_select\_only
 
 > **Note** The `resource_select_only` server configuration parameter is enforced only when resource queue-based resource management is active.
 
@@ -2912,7 +2912,7 @@ Sets the types of queries managed by resource queues. If set to on, then `SELECT
 |-----------|-------|-------------------|
 |Boolean|off|master, system, restart|
 
-## <a id="runaway_detector_activation_percent"></a>runaway\_detector\_activation\_percent 
+## <a id="runaway_detector_activation_percent"></a>runaway\_detector\_activation\_percent
 
 For queries that are managed by resource queues or resource groups, this parameter determines when Greenplum Database terminates running queries based on the amount of memory the queries are using. A value of 100 deactivates the automatic termination of queries based on the percentage of memory that is utilized.
 
@@ -2940,7 +2940,7 @@ For information about resource groups, see [Using Resource Groups](../../admin_g
 |-----------|-------|-------------------|
 |percentage \(integer\)|90|local, system, restart|
 
-## <a id="search_path"></a>search\_path 
+## <a id="search_path"></a>search\_path
 
 Specifies the order in which schemas are searched when an object is referenced by a simple name with no schema component. When there are objects of identical names in different schemas, the one found first in the search path is used. The system catalog schema, *pg\_catalog*, is always searched, whether it is mentioned in the path or not. When objects are created without specifying a particular target schema, they will be placed in the first schema listed in the search path. The current effective value of the search path can be examined via the SQL function *current\_schema\(\)*. *current\_schema\(\)* shows how the requests appearing in *search\_path* were resolved.
 
@@ -2948,7 +2948,7 @@ Specifies the order in which schemas are searched when an object is referenced b
 |-----------|-------|-------------------|
 |a comma-separated list of schema names|$user,public|master, session, reload|
 
-## <a id="seq_page_cost"></a>seq\_page\_cost 
+## <a id="seq_page_cost"></a>seq\_page\_cost
 
 For the Postgres Planner, sets the estimate of the cost of a disk page fetch that is part of a series of sequential fetches.
 
@@ -2956,7 +2956,7 @@ For the Postgres Planner, sets the estimate of the cost of a disk page fetch tha
 |-----------|-------|-------------------|
 |floating point|1|master, session, reload|
 
-## <a id="server_encoding"></a>server\_encoding 
+## <a id="server_encoding"></a>server\_encoding
 
 Reports the database encoding \(character set\). It is determined when the Greenplum Database array is initialized. Ordinarily, clients need only be concerned with the value of *client\_encoding*.
 
@@ -2964,7 +2964,7 @@ Reports the database encoding \(character set\). It is determined when the Green
 |-----------|-------|-------------------|
 |<system dependent\>|UTF8|read only|
 
-## <a id="server_version"></a>server\_version 
+## <a id="server_version"></a>server\_version
 
 Reports the version of PostgreSQL that this release of Greenplum Database is based on.
 
@@ -2972,7 +2972,7 @@ Reports the version of PostgreSQL that this release of Greenplum Database is bas
 |-----------|-------|-------------------|
 |string|9.4.20|read only|
 
-## <a id="server_version_num"></a>server\_version\_num 
+## <a id="server_version_num"></a>server\_version\_num
 
 Reports the version of PostgreSQL that this release of Greenplum Database is based on as an integer.
 
@@ -2980,7 +2980,7 @@ Reports the version of PostgreSQL that this release of Greenplum Database is bas
 |-----------|-------|-------------------|
 |integer|90420|read only|
 
-## <a id="shared_buffers"></a>shared\_buffers 
+## <a id="shared_buffers"></a>shared\_buffers
 
 Sets the amount of memory a Greenplum Database segment instance uses for shared memory buffers. This setting must be at least 128KB and at least 16KB times [max\_connections](#max_connections).
 
@@ -2999,7 +2999,7 @@ With the default Greenplum Database parameter values, the value for `other_seg_s
 The operating system parameter `SHMALL` specifies the maximum amount of shared memory on the host. The value of `SHMALL` must be greater than this value:
 
 ```
- (<num_instances_per_host> * ( `shared_buffers` + <other_seg_shmem> )) + <other_app_shared_mem> 
+ (<num_instances_per_host> * ( `shared_buffers` + <other_seg_shmem> )) + <other_app_shared_mem>
 ```
 
 The value of `other_app_shared_mem` is the amount of shared memory that is used by other applications and processes on the host.
@@ -3012,7 +3012,7 @@ See the *Greenplum Database Installation Guide* for information about the Greenp
 |-----------|-------|-------------------|
 |integer \> 16K \* *max\_connections*|125MB|local, system, restart|
 
-## <a id="shared_preload_libraries"></a>shared\_preload\_libraries 
+## <a id="shared_preload_libraries"></a>shared\_preload\_libraries
 
 A comma-separated list of shared libraries that are to be preloaded at server start. PostgreSQL procedural language libraries can be preloaded in this way, typically by using the syntax '`$libdir/plXXX`' where XXX is pgsql, perl, tcl, or python. By preloading a shared library, the library startup time is avoided when the library is first used. If a specified library is not found, the server will fail to start.
 
@@ -3022,7 +3022,7 @@ A comma-separated list of shared libraries that are to be preloaded at server st
 |-----------|-------|-------------------|
 | | |local, system, restart|
 
-## <a id="ssl"></a>ssl 
+## <a id="ssl"></a>ssl
 
 Enables SSL connections.
 
@@ -3030,7 +3030,7 @@ Enables SSL connections.
 |-----------|-------|-------------------|
 |Boolean|off|master, system, restart|
 
-## <a id="ssl_ciphers"></a>ssl\_ciphers 
+## <a id="ssl_ciphers"></a>ssl\_ciphers
 
 Specifies a list of SSL ciphers that are allowed to be used on secure connections. `ssl_ciphers` *overrides* any ciphers string specified in `/etc/openssl.cnf`. The default value `ALL:!ADH:!LOW:!EXP:!MD5:@STRENGTH` enables all ciphers except for ADH, LOW, EXP, and MD5 ciphers, and prioritizes ciphers by their strength.
 
@@ -3042,7 +3042,7 @@ See the openssl manual page for a list of supported ciphers.
 |-----------|-------|-------------------|
 |string|ALL:!ADH:!LOW:!EXP:!MD5:@STRENGTH|master, system, restart|
 
-## <a id="standard_conforming_strings"></a>standard\_conforming\_strings 
+## <a id="standard_conforming_strings"></a>standard\_conforming\_strings
 
 Determines whether ordinary string literals \('...'\) treat backslashes literally, as specified in the SQL standard. The default value is on. Turn this parameter off to treat backslashes in string literals as escape characters instead of literal backslashes. Applications may check this parameter to determine how string literals are processed. The presence of this parameter can also be taken as an indication that the escape string syntax \(E'...'\) is supported.
 
@@ -3050,7 +3050,7 @@ Determines whether ordinary string literals \('...'\) treat backslashes literall
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
-## <a id="statement_mem"></a>statement\_mem 
+## <a id="statement_mem"></a>statement\_mem
 
 Allocates segment host memory per query. The amount of memory allocated with this parameter cannot exceed [max\_statement\_mem](#max_statement_mem) or the memory limit on the resource queue or resource group through which the query was submitted. If additional memory is required for a query, temporary spill files on disk are used.
 
@@ -3087,7 +3087,7 @@ When changing both `max_statement_mem` and `statement_mem`, `max_statement_mem` 
 |-----------|-------|-------------------|
 |number of kilobytes|128MB|master, session, reload|
 
-## <a id="statement_timeout"></a>statement\_timeout 
+## <a id="statement_timeout"></a>statement\_timeout
 
 Abort any statement that takes over the specified number of milliseconds. 0 turns off the limitation.
 
@@ -3095,7 +3095,7 @@ Abort any statement that takes over the specified number of milliseconds. 0 turn
 |-----------|-------|-------------------|
 |number of milliseconds|0|master, session, reload|
 
-## <a id="stats_queue_level"></a>stats\_queue\_level 
+## <a id="stats_queue_level"></a>stats\_queue\_level
 
 > **Note** The `stats_queue_level` server configuration parameter is enforced only when resource queue-based resource management is active.
 
@@ -3105,7 +3105,7 @@ Collects resource queue statistics on database activity.
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="superuser_reserved_connections"></a>superuser\_reserved\_connections 
+## <a id="superuser_reserved_connections"></a>superuser\_reserved\_connections
 
 Determines the number of connection slots that are reserved for Greenplum Database superusers.
 
@@ -3113,7 +3113,7 @@ Determines the number of connection slots that are reserved for Greenplum Databa
 |-----------|-------|-------------------|
 |integer < *max\_connections*|10|local, system, restart|
 
-## <a id="tcp_keepalives_count"></a>tcp\_keepalives\_count 
+## <a id="tcp_keepalives_count"></a>tcp\_keepalives\_count
 
 How many keepalives may be lost before the connection is considered dead. A value of 0 uses the system default. If TCP\_KEEPCNT is not supported, this parameter must be 0.
 
@@ -3123,7 +3123,7 @@ Use this parameter for all connections that are not between a primary and mirror
 |-----------|-------|-------------------|
 |number of lost keepalives|0|local, system, restart|
 
-## <a id="tcp_keepalives_idle"></a>tcp\_keepalives\_idle 
+## <a id="tcp_keepalives_idle"></a>tcp\_keepalives\_idle
 
 Number of seconds between sending keepalives on an otherwise idle connection. A value of 0 uses the system default. If TCP\_KEEPIDLE is not supported, this parameter must be 0.
 
@@ -3133,7 +3133,7 @@ Use this parameter for all connections that are not between a primary and mirror
 |-----------|-------|-------------------|
 |number of seconds|0|local, system, restart|
 
-## <a id="tcp_keepalives_interval"></a>tcp\_keepalives\_interval 
+## <a id="tcp_keepalives_interval"></a>tcp\_keepalives\_interval
 
 How many seconds to wait for a response to a keepalive before retransmitting. A value of 0 uses the system default. If TCP\_KEEPINTVL is not supported, this parameter must be 0.
 
@@ -3143,7 +3143,7 @@ Use this parameter for all connections that are not between a primary and mirror
 |-----------|-------|-------------------|
 |number of seconds|0|local, system, restart|
 
-## <a id="temp_buffers"></a>temp\_buffers 
+## <a id="temp_buffers"></a>temp\_buffers
 
 Sets the maximum memory, in blocks, to allow for temporary buffers by each database session. These are session-local buffers used only for access to temporary tables. The setting can be changed within individual sessions, but only up until the first use of temporary tables within a session. The cost of setting a large value in sessions that do not actually need a lot of temporary buffers is only a buffer descriptor for each block, or about 64 bytes, per increment. However if a buffer is actually used, an additional 32768 bytes will be consumed.
 
@@ -3153,7 +3153,7 @@ You can set this parameter to the number of 32K blocks \(for example, `1024` to 
 |-----------|-------|-------------------|
 |integer|1024 \(32MB\)|master, session, reload|
 
-## <a id="topic_k52_fqm_f3b"></a>temp\_tablespaces 
+## <a id="topic_k52_fqm_f3b"></a>temp\_tablespaces
 
 Specifies tablespaces in which to create temporary objects \(temp tables and indexes on temp tables\) when a `CREATE` command does not explicitly specify a tablespace. These tablespaces can also include temporary files for purposes such as large data set sorting.
 
@@ -3169,7 +3169,7 @@ See also [default\_tablespace](#default_tablespace).
 |-----------|-------|-------------------|
 |one or more tablespace names|unset|master, session, reload|
 
-## <a id="TimeZone"></a>TimeZone 
+## <a id="TimeZone"></a>TimeZone
 
 Sets the time zone for displaying and interpreting time stamps. The default is to use whatever the system environment specifies as the time zone. See [Date/Time Keywords](https://www.postgresql.org/docs/9.4/datetime-keywords.html) in the PostgreSQL documentation.
 
@@ -3177,7 +3177,7 @@ Sets the time zone for displaying and interpreting time stamps. The default is t
 |-----------|-------|-------------------|
 |time zone abbreviation| |local, restart|
 
-## <a id="timezone_abbreviations"></a>timezone\_abbreviations 
+## <a id="timezone_abbreviations"></a>timezone\_abbreviations
 
 Sets the collection of time zone abbreviations that will be accepted by the server for date time input. The default is `Default`, which is a collection that works in most of the world. `Australia` and `India`, and other collections can be defined for a particular installation. Possible values are names of configuration files stored in `$GPHOME/share/postgresql/timezonesets/`.
 
@@ -3192,7 +3192,7 @@ To configure Greenplum Database to use a custom collection of timezones, copy th
 |-----------|-------|-------------------|
 |string|Default|master, session, reload|
 
-## <a id="track_activities"></a>track\_activities 
+## <a id="track_activities"></a>track\_activities
 
 Enables the collection of information on the currently executing command of each session, along with the time when that command began execution. The default value is `true`. Only superusers can change this setting. See the [pg\_stat\_activity](../system_catalogs/pg_stat_activity.html) view.
 
@@ -3202,7 +3202,7 @@ Enables the collection of information on the currently executing command of each
 |-----------|-------|-------------------|
 |Boolean|true|master, session, reload, superuser|
 
-## <a id="track_activity_query_size"></a>track\_activity\_query\_size 
+## <a id="track_activity_query_size"></a>track\_activity\_query\_size
 
 Sets the maximum length limit for the query text stored in `query` column of the system catalog view *pg\_stat\_activity*. The minimum length is 1024 characters.
 
@@ -3210,7 +3210,7 @@ Sets the maximum length limit for the query text stored in `query` column of the
 |-----------|-------|-------------------|
 |integer|1024|local, system, restart|
 
-## <a id="track_counts"></a>track\_counts 
+## <a id="track_counts"></a>track\_counts
 
 Enables the collection of information on the currently executing command of each session, along with the time at which that command began execution.
 
@@ -3218,7 +3218,7 @@ Enables the collection of information on the currently executing command of each
 |-----------|-------|-------------------|
 |Boolean|true|master, session, reload, superuser|
 
-## <a id="transaction_isolation"></a>transaction\_isolation 
+## <a id="transaction_isolation"></a>transaction\_isolation
 
 Sets the current transaction's isolation level.
 
@@ -3226,7 +3226,7 @@ Sets the current transaction's isolation level.
 |-----------|-------|-------------------|
 |read committed<br/><br/>serializable|read committed|master, session, reload|
 
-## <a id="transaction_read_only"></a>transaction\_read\_only 
+## <a id="transaction_read_only"></a>transaction\_read\_only
 
 Sets the current transaction's read-only status.
 
@@ -3234,7 +3234,7 @@ Sets the current transaction's read-only status.
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="transform_null_equals"></a>transform\_null\_equals 
+## <a id="transform_null_equals"></a>transform\_null\_equals
 
 When on, expressions of the form expr = NULL \(or NULL = expr\) are treated as expr IS NULL, that is, they return true if expr evaluates to the null value, and false otherwise. The correct SQL-spec-compliant behavior of expr = NULL is to always return null \(unknown\).
 
@@ -3242,17 +3242,28 @@ When on, expressions of the form expr = NULL \(or NULL = expr\) are treated as e
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="unix_socket_directory"></a>unix\_socket\_directories 
+## <a id="unix_socket_directory"></a>unix\_socket\_directories
 
-Specifies the directory of the UNIX-domain socket on which the server is to listen for connections from client applications. Multiple sockets can be created by listing multiple directories separated by commas.
+Specifies the directory of the Unix-domain socket(s) on which the server is to listen for
+connections from client applications. Multiple sockets can be created by listing multiple
+directories separated by commas. Because whitespace between entries is ignored, surround a directory
+name with double quotation marks if you need to include whitespace or commas in the name. An empty
+value specifies not listening on any Unix-domain sockets, in which case only TCP/IP sockets can be
+used to connect to the server. The default value is `/tmp`. This parameter can only be set at server
+start.
 
-> **Important** Do not change the value of this parameter. The default location is required for Greenplum Database utilities.
+In addition to the socket file itself, which is named `.s.PGSQL.nnnn` where `nnnn` is the server's
+port number, an ordinary file named `.s.PGSQL.nnnn.lock` is created in each of the
+`unix_socket_directories` directories.
 
-|Value Range|Default|Set Classifications|
-|-----------|-------|-------------------|
-|directory path|0777|local, system, restart|
+> **Important** Never remove either file manually, and do not change the value of this parameter.
+> The default location of `/tmp` is required for Greenplum Database utilities.
 
-## <a id="unix_socket_group"></a>unix\_socket\_group 
+| Value Range    | Default | Set Classifications    |
+|----------------|---------|------------------------|
+| directory path | /tmp    | local, system, restart |
+
+## <a id="unix_socket_group"></a>unix\_socket\_group
 
 Sets the owning group of the UNIX-domain socket. By default this is an empty string, which uses the default group for the current user.
 
@@ -3260,7 +3271,7 @@ Sets the owning group of the UNIX-domain socket. By default this is an empty str
 |-----------|-------|-------------------|
 |UNIX group name|unset|local, system, restart|
 
-## <a id="unix_socket_permissions"></a>unix\_socket\_permissions 
+## <a id="unix_socket_permissions"></a>unix\_socket\_permissions
 
 Sets the access permissions of the UNIX-domain socket. UNIX-domain sockets use the usual UNIX file system permission set. Note that for a UNIX-domain socket, only write permission matters.
 
@@ -3268,7 +3279,7 @@ Sets the access permissions of the UNIX-domain socket. UNIX-domain sockets use t
 |-----------|-------|-------------------|
 |numeric UNIX file permission mode \(as accepted by the *chmod* or *umask* commands\)|0777|local, system, restart|
 
-## <a id="update_process_title"></a>update\_process\_title 
+## <a id="update_process_title"></a>update\_process\_title
 
 Enables updating of the process title every time a new SQL command is received by the server. The process title is typically viewed by the `ps` command.
 
@@ -3276,7 +3287,7 @@ Enables updating of the process title every time a new SQL command is received b
 |-----------|-------|-------------------|
 |Boolean|on|local, session, reload|
 
-## <a id="vacuum_cost_delay"></a>vacuum\_cost\_delay 
+## <a id="vacuum_cost_delay"></a>vacuum\_cost\_delay
 
 The length of time that the process will sleep when the cost limit has been exceeded. 0 deactivates the cost-based vacuum delay feature.
 
@@ -3284,7 +3295,7 @@ The length of time that the process will sleep when the cost limit has been exce
 |-----------|-------|-------------------|
 |milliseconds < 0 \(in multiples of 10\)|0|local, session, reload|
 
-## <a id="vacuum_cost_limit"></a>vacuum\_cost\_limit 
+## <a id="vacuum_cost_limit"></a>vacuum\_cost\_limit
 
 The accumulated cost that will cause the vacuuming process to sleep.
 
@@ -3292,7 +3303,7 @@ The accumulated cost that will cause the vacuuming process to sleep.
 |-----------|-------|-------------------|
 |integer \> 0|200|local, session, reload|
 
-## <a id="vacuum_cost_page_dirty"></a>vacuum\_cost\_page\_dirty 
+## <a id="vacuum_cost_page_dirty"></a>vacuum\_cost\_page\_dirty
 
 The estimated cost charged when vacuum modifies a block that was previously clean. It represents the extra I/O required to flush the dirty block out to disk again.
 
@@ -3300,7 +3311,7 @@ The estimated cost charged when vacuum modifies a block that was previously clea
 |-----------|-------|-------------------|
 |integer \> 0|20|local, session, reload|
 
-## <a id="vacuum_cost_page_hit"></a>vacuum\_cost\_page\_hit 
+## <a id="vacuum_cost_page_hit"></a>vacuum\_cost\_page\_hit
 
 The estimated cost for vacuuming a buffer found in the shared buffer cache. It represents the cost to lock the buffer pool, lookup the shared hash table and scan the content of the page.
 
@@ -3308,7 +3319,7 @@ The estimated cost for vacuuming a buffer found in the shared buffer cache. It r
 |-----------|-------|-------------------|
 |integer \> 0|1|local, session, reload|
 
-## <a id="vacuum_cost_page_miss"></a>vacuum\_cost\_page\_miss 
+## <a id="vacuum_cost_page_miss"></a>vacuum\_cost\_page\_miss
 
 The estimated cost for vacuuming a buffer that has to be read from disk. This represents the effort to lock the buffer pool, lookup the shared hash table, read the desired block in from the disk and scan its content.
 
@@ -3326,7 +3337,7 @@ Specifies the number of transactions by which VACUUM and HOT updates will defer 
 |-----------|-------|-------------------|
 |0 \< integer \< 1000000|0|local, system, reload|
 
-## <a id="vacuum_freeze_min_age"></a>vacuum\_freeze\_min\_age 
+## <a id="vacuum_freeze_min_age"></a>vacuum\_freeze\_min\_age
 
 Specifies the cutoff age \(in transactions\) that `VACUUM` should use to decide whether to replace transaction IDs with *FrozenXID* while scanning a table.
 
@@ -3336,7 +3347,7 @@ For information about `VACUUM` and transaction ID management, see "Managing Data
 |-----------|-------|-------------------|
 |integer 0-100000000000|50000000|local, session, reload|
 
-## <a id="validate_previous_free_tid"></a>validate\_previous\_free\_tid 
+## <a id="validate_previous_free_tid"></a>validate\_previous\_free\_tid
 
 Enables a test that validates the free tuple ID \(TID\) list. The list is maintained and used by Greenplum Database. Greenplum Database determines the validity of the free TID list by ensuring the previous free TID of the current free tuple is a valid free tuple. The default value is `true`, enable the test.
 
@@ -3348,7 +3359,7 @@ If Greenplum Database detects a corruption in the free TID list, the free TID li
 |-----------|-------|-------------------|
 |Boolean|true|master, session, reload|
 
-## <a id="verify_gpfdists_cert"></a>verify\_gpfdists\_cert 
+## <a id="verify_gpfdists_cert"></a>verify\_gpfdists\_cert
 
 When a Greenplum Database external table is defined with the `gpfdists` protocol to use SSL security, this parameter controls whether SSL certificate authentication is enabled.
 
@@ -3371,7 +3382,7 @@ For information about the `gpfdists` protocol, see [gpfdists:// Protocol](../../
 |-----------|-------|-------------------|
 |Boolean|true|master, session, reload|
 
-## <a id="vmem_process_interrupt"></a>vmem\_process\_interrupt 
+## <a id="vmem_process_interrupt"></a>vmem\_process\_interrupt
 
 Enables checking for interrupts before reserving vmem memory for a query during Greenplum Database query execution. Before reserving further vmem for a query, check if the current session for the query has a pending query cancellation or other pending interrupts. This ensures more responsive interrupt processing, including query cancellation requests. The default is `off`.
 
@@ -3379,7 +3390,7 @@ Enables checking for interrupts before reserving vmem memory for a query during 
 |-----------|-------|-------------------|
 |Boolean|off|master, session, reload|
 
-## <a id="wait_for_replication_threshold"></a>wait\_for\_replication\_threshold 
+## <a id="wait_for_replication_threshold"></a>wait\_for\_replication\_threshold
 
 When Greenplum Database segment mirroring is enabled, specifies the maximum amount of Write-Ahead Logging \(WAL\)-based records \(in KB\) written by a transaction on the primary segment instance before the records are written to the mirror segment instance for replication. As the default, Greenplum Database writes the records to the mirror segment instance when a checkpoint occurs or the `wait_for_replication_threshold` value is reached.
 
@@ -3391,7 +3402,7 @@ If you set the value to 0, database performance issues might occur under heavy l
 |-----------|-------|-------------------|
 |0 - MAX-INT / 1024|1024|master, system, reload|
 
-## <a id="wal_keep_segments"></a>wal\_keep\_segments 
+## <a id="wal_keep_segments"></a>wal\_keep\_segments
 
 For Greenplum Database master mirroring, sets the maximum number of processed WAL segment files that are saved by the by the active Greenplum Database master if a checkpoint operation occurs.
 
@@ -3401,7 +3412,7 @@ The segment files are used to synchronize the active master on the standby maste
 |-----------|-------|-------------------|
 |integer|5|master, system, reload, superuser|
 
-## <a id="wal_receiver_status_interval"></a>wal\_receiver\_status\_interval 
+## <a id="wal_receiver_status_interval"></a>wal\_receiver\_status\_interval
 
 For Greenplum Database master mirroring, sets the interval in seconds between `walreceiver` process status messages that are sent to the active master. Under heavy loads, the time might be longer.
 
@@ -3433,7 +3444,7 @@ Apart from assigning memory to specific execution operators, setting `work_mem` 
 |-----------|-------|-------------------|
 |number of kilobytes|32MB|coordinator, session, reload|
 
-## <a id="writable_external_table_bufsize"></a>writable\_external\_table\_bufsize 
+## <a id="writable_external_table_bufsize"></a>writable\_external\_table\_bufsize
 
 Size of the buffer that Greenplum Database uses for network communication, such as the `gpfdist` utility and external web tables \(that use http\). Valid units are `KB` \(as in `128KB`\), `MB`, `GB`, and `TB`. Greenplum Database stores data in the buffer before writing the data out. For information about `gpfdist`, see the *Greenplum Database Utility Guide*.
 
@@ -3441,7 +3452,7 @@ Size of the buffer that Greenplum Database uses for network communication, such 
 |-----------|-------|-------------------|
 |integer 32 - 131072 \(32KB - 128MB\)|64|local, session, reload|
 
-## <a id="xid_stop_limit"></a>xid\_stop\_limit 
+## <a id="xid_stop_limit"></a>xid\_stop\_limit
 
 The number of transaction IDs prior to the ID where transaction ID wraparound occurs. When this limit is reached, Greenplum Database stops creating new transactions to avoid data loss due to transaction ID wraparound.
 
@@ -3449,7 +3460,7 @@ The number of transaction IDs prior to the ID where transaction ID wraparound oc
 |-----------|-------|-------------------|
 |integer 10000000 - INT\_MAX|100000000|local, system, restart|
 
-## <a id="xid_warn_limit"></a>xid\_warn\_limit 
+## <a id="xid_warn_limit"></a>xid\_warn\_limit
 
 The number of transaction IDs prior to the limit specified by [xid\_stop\_limit](#xid_stop_limit). When Greenplum Database reaches this limit, it issues a warning to perform a VACUUM operation to avoid data loss due to transaction ID wraparound.
 
@@ -3465,7 +3476,7 @@ The percentage of total global transaction IDs space (4294967295). When this lim
 |-----------|---------|------------------------|
 |integer \(%\)| 95      | local, session, reload, superuser |
 
-## <a id="xmlbinary"></a>xmlbinary 
+## <a id="xmlbinary"></a>xmlbinary
 
 Specifies how binary values are encoded in XML data. For example, when `bytea` values are converted to XML. The binary data can be converted to either base64 encoding or hexadecimal encoding. The default is base64.
 
@@ -3475,7 +3486,7 @@ The parameter can be set for a database system, an individual database, or a ses
 |-----------|-------|-------------------|
 |base64<br/><br/>hex|base64|master, session, reload|
 
-## <a id="xmloption"></a>xmloption 
+## <a id="xmloption"></a>xmloption
 
 Specifies whether XML data is to be considered as an XML document \(`document`\) or XML content fragment \(`content`\) for operations that perform implicit parsing and serialization. The default is `content`.
 
