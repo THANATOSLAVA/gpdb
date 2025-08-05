@@ -3402,6 +3402,18 @@ If you set the value to 0, database performance issues might occur under heavy l
 |-----------|-------|-------------------|
 |0 - MAX-INT / 1024|1024|master, system, reload|
 
+## <a id="wait_for_replication_timeout"></a>wait\_for\_replication\_timeout
+
+Sets the timeout \(in seconds\) for waiting for the replication of WAL records when `wait_for_replication_threshold` is exceeded.
+
+When this timeout is reached whereas the replication is not finished, the primary segment instance cancels the wait and continues processing query. This gives it a chance for the primary instance to release any resource that otherwise may be needed for replication. Note that, the primary segment instance is still subject to `wait_for_replication_threshold` and may wait again when `wait_for_replication_threshold` is exceeded.
+
+A value of -1 disables the timeout, in which case the primary segment instance waits until all the current WAL records on the primary segment instance has been replicated to the mirror.
+
+|Value Range|Default|Set Classifications|
+|-----------|-------|-------------------|
+|-1 - MAX-INT|600|coordinator, system, reload|
+
 ## <a id="wal_keep_segments"></a>wal\_keep\_segments
 
 For Greenplum Database master mirroring, sets the maximum number of processed WAL segment files that are saved by the by the active Greenplum Database master if a checkpoint operation occurs.
