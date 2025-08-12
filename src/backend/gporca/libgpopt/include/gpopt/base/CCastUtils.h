@@ -53,6 +53,11 @@ public:
 	// check whether the given expression is a cast of ident
 	static BOOL FScalarCastIdent(CExpression *pexpr);
 
+	// Checks whether each expression in the outer array is binary coercible to the
+	// corresponding expression's type in the inner array (e.g., varchar to char)
+	static BOOL FExprArraysCoercible(CExpressionArray *pdrgpexprOuter,
+									 CExpressionArray *pdrgpexprInner);
+
 	// return the given expression without any binary coercible casts
 	// that exist on the top
 	static CExpression *PexprWithoutBinaryCoercibleCasts(CExpression *pexpr);

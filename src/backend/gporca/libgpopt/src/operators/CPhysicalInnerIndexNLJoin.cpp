@@ -13,6 +13,7 @@
 
 #include "gpos/base.h"
 
+#include "gpopt/base/CCastUtils.h"
 #include "gpopt/base/CDistributionSpecAny.h"
 #include "gpopt/base/CDistributionSpecHashed.h"
 #include "gpopt/base/CDistributionSpecNonSingleton.h"
@@ -153,7 +154,11 @@ CPhysicalInnerIndexNLJoin::Ped(CMemoryPool *mp, CExpressionHandle &exprhdl,
 		// may derive an incomplete equiv spec (see CPhysicalScan::PdsDerive()).
 		// However, there is no point to using that here since there will be no
 		// operator above this that can complete it.
-		if (pdshashed->HasCompleteEquivSpec(mp))
+		// Hash distribution is only considered if the inner and outer
+		// distribution key types match or are coercible.
+		if (pdshashed->HasCompleteEquivSpec(mp) &&
+			CCastUtils::FExprArraysCoercible(pdshashedEquiv->Pdrgpexpr(),
+											 pdshashed->Pdrgpexpr()))
 		{
 			// request hashed distribution from outer
 			pdshashedEquiv->Pdrgpexpr()->AddRef();

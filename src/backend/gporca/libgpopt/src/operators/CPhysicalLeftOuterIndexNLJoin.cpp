@@ -9,6 +9,7 @@
 
 #include "gpos/base.h"
 
+#include "gpopt/base/CCastUtils.h"
 #include "gpopt/base/CDistributionSpecAny.h"
 #include "gpopt/base/CDistributionSpecHashed.h"
 #include "gpopt/base/CDistributionSpecNonSingleton.h"
@@ -150,8 +151,11 @@ CPhysicalLeftOuterIndexNLJoin::Ped(CMemoryPool *mp, CExpressionHandle &exprhdl,
 		// remaining predicates) on top to complete the spec. Thus, at this point
 		// in the code, pdshashedEquiv should be complete. However, just in case
 		// that precondition is not met, it is safer to to check for completeness
-		// properly anyway.
-		if (pdshashed->HasCompleteEquivSpec(mp))
+		// properly anyway. Hash distribution is only considered if
+		// the inner and outer distribution key types match or are coercible
+		if (pdshashed->HasCompleteEquivSpec(mp) &&
+			CCastUtils::FExprArraysCoercible(pdshashedEquiv->Pdrgpexpr(),
+											 pdshashed->Pdrgpexpr()))
 		{
 			// request hashed distribution from outer
 			pdshashedEquiv->Pdrgpexpr()->AddRef();

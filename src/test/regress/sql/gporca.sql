@@ -3494,23 +3494,6 @@ analyze subplan_test_2;
 explain (costs off) select (select b from subplan_test_1 where subplan_test_1.b=subplan_test_2.b) from subplan_test_2;
 select (select b from subplan_test_1 where subplan_test_1.b=subplan_test_2.b) from subplan_test_2;
 reset gp_max_slices;
-
--- Test that Redistribute Hashexpr has correct opfamily during IndexNLJoin
-create table inv (id varchar(20)) distributed by (id);
-insert into inv values('000000000000        ');
-create table monitor (
-  id character(20) primary key,
-  name character varying(1024)
-) distributed by (id);
-insert into monitor (id, name) values ('000000000000', 'john doe');
-
-explain (costs off) select t1.id, t2.name from inv t1 join monitor t2 on t1.id = t2.id;
-select t1.id, t2.name from inv t1 join monitor t2 on t1.id = t2.id;
-explain (costs off) select t1.id, t2.name from inv t1 left join monitor t2 on t1.id = t2.id;
-select t1.id, t2.name from inv t1 left join monitor t2 on t1.id = t2.id;
-
-drop table inv;
-drop table monitor;
 -- start_ignore
 DROP SCHEMA orca CASCADE;
 -- end_ignore

@@ -339,4 +339,38 @@ CCastUtils::PexprCast(CMemoryPool *mp, CMDAccessor *md_accessor,
 	return pexprCast;
 }
 
+// Checks whether each expression in the outer array is binary coercible to the
+// corresponding expression's type in the inner array (e.g., varchar to char)
+BOOL
+CCastUtils::FExprArraysCoercible(CExpressionArray *pdrgpexprOuter,
+								 CExpressionArray *pdrgpexprInner)
+{
+	GPOS_ASSERT(NULL != pdrgpexprOuter);
+	GPOS_ASSERT(NULL != pdrgpexprInner);
+
+	GPOS_ASSERT(pdrgpexprOuter->Size() == pdrgpexprInner->Size());
+	CMDAccessor *mdAccessor = COptCtxt::PoctxtFromTLS()->Pmda();
+
+	const ULONG size = pdrgpexprOuter->Size();
+	for (ULONG i = 0; i < size; i++)
+	{
+		CExpression *pexprOuter = (*pdrgpexprOuter)[i];
+		CExpression *pexprInner = (*pdrgpexprInner)[i];
+
+		IMDId *pmdidTypeOuter =
+			CScalar::PopConvert(pexprOuter->Pop())->MdidType();
+
+		IMDId *pmdidTypeInner =
+			CScalar::PopConvert(pexprInner->Pop())->MdidType();
+
+		// check if coercible
+		if (!mdAccessor->Pmdcast(pmdidTypeOuter, pmdidTypeInner)
+				 ->IsBinaryCoercible())
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 // EOF
