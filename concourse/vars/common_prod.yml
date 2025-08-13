@@ -6,7 +6,6 @@ tf-bucket-name: gpdb-pipeline-dynamic-terraform
 google-project-id: data-gpdb-ci
 google-zone: us-central1-a
 google-region: us-central1
-gp-concourse-cluster-provisioner-git-branch: main
 gp-concourse-cluster-provisioner-git-remote: git@github.gwd.broadcom.net:TNZ/gp-concourse-cluster-provisioner.git
 jf-artifactory-repo: tds-greenplum-generic-prod-local
 jf-artifactory-virtual-repo: tds-greenplum-generic-virtual

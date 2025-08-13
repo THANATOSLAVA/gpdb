@@ -412,7 +412,7 @@ resources:
   type: git
   icon: git
   source:
-    branch: main
+    branch: concourse
     private_key: ((releng/gp-concourse-cluster-provisioner_rsa_read_deploy_key))
     uri: ((gp-concourse-cluster-provisioner-git-remote))
     version_depth: 10
