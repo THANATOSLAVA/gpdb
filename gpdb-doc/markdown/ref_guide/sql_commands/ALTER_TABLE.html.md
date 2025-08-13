@@ -580,6 +580,14 @@ AT ('2016-01-16')
 INTO (PARTITION jan081to15, PARTITION jan0816to31);
 ```
 
+For a two-level partitioned table organized by region and then year, to add a new year partition under the `emea` region:
+
+```
+ALTER TABLE orders ALTER PARTITION emea ADD PARTITION "2025" START ('01-01-2025') INCLUSIVE END ('12-31-2025') INCLUSIVE;
+```
+
+In the previous command, the `ALTER PARTITION` clause specifies the `emea` region partition where the `2025` subpartition will be added.
+
 For a multi-level partitioned table that consists of three levels, year, quarter, and region, exchange a leaf partition `region` with the table `region_new`.
 
 ```
