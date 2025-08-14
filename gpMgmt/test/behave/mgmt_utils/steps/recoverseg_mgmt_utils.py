@@ -322,7 +322,6 @@ def recovery_fail_check(context, recovery_type, content_ids, utility):
     Then gprecoverseg should return a return code of {return_code}
     And user can start transactions
     And gprecoverseg should print "Initiating segment recovery." to stdout
-    And gprecoverseg should print "{print_msg}" to stdout for mirrors with content {content_ids}
     And gprecoverseg should print "Failed to recover the following segments" to stdout
     And gprecoverseg should print "{recovery_type}" errors to stdout for content {content_ids}
     And verify that mirror on content {content_ids} is down
@@ -336,7 +335,8 @@ def recovery_fail_check(context, recovery_type, content_ids, utility):
 
     else:
         context.execute_steps(u'''
-                        Then gprecoverseg should print "gprecoverseg failed. Please check the output" to stdout''')
+                        Then gprecoverseg should print "{print_msg}" to stdout for mirrors with content {content_ids}
+                        And gprecoverseg should print "gprecoverseg failed. Please check the output" to stdout'''.format(print_msg=print_msg, content_ids=content_ids))
 
 
 @when('check if start failed for contents {content_ids} during full recovery for {utility}')

@@ -120,6 +120,7 @@ class GpRecoverSegmentProgram:
                 for t in instance.getTriplets()]
         return GpMirrorListToBuild(segs, self.__pool, self.__options.quiet,
                                    self.__options.parallelDegree,
+                                   self.__options.parallelRsyncDegree,
                                    instance.getInterfaceHostnameWarnings(),
                                    forceoverwrite=True,
                                    progressMode=self.getProgressMode(),
@@ -350,6 +351,18 @@ class GpRecoverSegmentProgram:
             raise ProgramArgumentValidationException("To perform a differential recovery, a minimum rsync version "
                                                          "of {0} is required. Please ensure that rsync is updated to "
                                                          "version {0} or higher.".format(min_rsync_ver))
+        if self.__options.differentialResynchronization and not self.__options.parallelRsyncDegree:
+            raise ProgramArgumentValidationException(
+                "To perform a differential recovery, specify the number of parallel rsync processes using the --parallel-rsync-degree option")
+
+        if self.__options.parallelRsyncDegree is not None and (
+            self.__options.parallelRsyncDegree < 1 or self.__options.parallelRsyncDegree > gp.MAX_RSYNC_NUM_WORKERS):
+            raise ProgramArgumentValidationException(
+                "Invalid parallelRsyncDegree value provided with --parallel-rsync-degree argument: %d, allowed range is 1-%d" % (
+                    self.__options.parallelRsyncDegree, gp.MAX_RSYNC_NUM_WORKERS))
+        
+        if self.__options.differentialResynchronization:
+            self.logger.info("Please ensure that the used parallel rsync degree of {} is <= ssh_max_startups/(max(number of failed segments/host))".format(self.__options.parallelRsyncDegree))
 
         faultProberInterface.getFaultProber().initializeProber(gpEnv.getMasterPort())
 
@@ -537,6 +550,7 @@ class GpRecoverSegmentProgram:
     def shutdown(self, hosts):
 
         # Clear out the existing pool to stop any pending recovery process
+        logger.info("Waiting for recovery processes to terminate...")
         while not self.__pool.isDone():
             for host in hosts:
             # Iterate over segments and stop backups if needed. This is required in case of differential recovery
@@ -613,6 +627,12 @@ class GpRecoverSegmentProgram:
                          metavar="<parallelPerHost>",
                          help="Max number of segments per host to operate on in parallel. Valid values are: 1-%d"
                               % gp.MAX_SEGHOST_NUM_WORKERS)
+        
+        addTo.add_option("--parallel-rsync-degree", None, type="int",
+                         dest="parallelRsyncDegree",
+                         metavar="<parallelRsyncDegree>",
+                         help="Max number of rsync processes to run in parallel. Valid values are: 1-%d"
+                              % gp.MAX_RSYNC_NUM_WORKERS)
 
         addTo.add_option("-r", None, default=False, action='store_true',
                          dest='rebalanceSegments', help='Rebalance synchronized segments.')

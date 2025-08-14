@@ -109,9 +109,9 @@ class BuildMirrorsTestCase(GpTestCase):
 
     def _setup_recovery_mocks(self, host_errors=[]):
         host1_recovery_output = gp.GpSegRecovery('test recover 1', 'dummy_info1', '/tmp/log1/', False, 1,
-                                                 'host1', 'dummy_era1', True)
+                                                 'host1', 'dummy_era1', True, 1)
         host2_recovery_output = gp.GpSegRecovery('test recover 2', 'dummy_info2', '/tmp/log2/', True, 2,
-                                                 'host2', 'dummy_era2', False)
+                                                 'host2', 'dummy_era2', False, 1)
 
         host1_result = CommandResult(0, ''.encode(), ''.encode(), True, False)
         host2_result = CommandResult(0, ''.encode(), ''.encode(), True, False)
@@ -1091,7 +1091,7 @@ class SegmentProgressTestCase(GpTestCase):
     def test_successful_command_execution_should_delete_the_recovery_progress_file(self):
         cmd1 = self.create_command('host1', 1, './pg_basebackup.23432', "1164848/1371715 kB (84%)\n")
         cmd2 = self.create_command('host2', 2, './pg_rewind.23432', "1164858/1371715 kB (90%)\n")
-        cmd3 = self.create_command('host3', 2, './rsync.23432', "117480 64% 8.34kB/s\n")
+        cmd3 = self.create_command('host3', 2, './rsync.23432', "10% (153 / 1529 files processed)\n")
 
 
         outfile = StringIO.StringIO()
@@ -1119,7 +1119,7 @@ class SegmentProgressTestCase(GpTestCase):
 
         cmd1 = self.create_command('host1', 1, './pg_basebackup.23432', "1164848/1371715 kB (84%)\n")
         cmd2 = self.create_command('host2', 2, './pg_rewind.23432', "1164858/1371715 kB (90%)\n")
-        cmd3 = self.create_command('host3', 3, './rsync.23432', "117480 64% 8.34kB/s\n")
+        cmd3 = self.create_command('host3', 3, './rsync.23432', "10% (153 / 1529 files processed)\n")
 
         outfile = StringIO.StringIO()
         self.pool.join.return_value = True
@@ -1133,13 +1133,13 @@ class SegmentProgressTestCase(GpTestCase):
         self.assertEqual(results, [
             'full:1:1164848/1371715 kB (84%)\n',
             'incremental:2:1164858/1371715 kB (90%)\n',
-            'differential:3:117480 64% 8.34kB/s\n',
+            'differential:3:10% (153 / 1529 files processed)\n',
         ])
 
     def test_join_and_show_segment_progress_overwrites(self):
         cmd1 = self.create_command('host1', 1, './pg_basebackup.23432', "1164848/1371715 kB (84%)\n")
         cmd2 = self.create_command('host2', 2, './pg_rewind.23432', "1164858/1371715 kB (90%)\n")
-        cmd3 = self.create_command('host3', 3, './rsync.23432', "117480 64% 8.34kB/s\n")
+        cmd3 = self.create_command('host3', 3, './rsync.23432', "35% (540 / 1523 files processed)\n")
 
         outfile = StringIO.StringIO()
         self.pool.join.return_value = True
@@ -1153,12 +1153,12 @@ class SegmentProgressTestCase(GpTestCase):
         self.assertEqual(results, [
             'full:1:1164848/1371715 kB (84%)\n',
             'incremental:2:1164858/1371715 kB (90%)\n',
-            'differential:3:117480 64% 8.34kB/s\n',
+            'differential:3:35% (540 / 1523 files processed)\n',
         ])
 
         cmd1 = self.create_command('host11', 11, './pg_rewind.23432', "9964858/9971715 kB (1%)\n")
         cmd2 = self.create_command('host22', 22, './pg_basebackup.23432', "9964848/9971715 kB (45%)\n")
-        cmd3 = self.create_command('host33', 33, './rsync.23432', "117480 64% 8.34kB/s\n")
+        cmd3 = self.create_command('host33', 33, './rsync.23432', "35% (540 / 1523 files processed)\n")
         self.buildMirrorSegs._join_and_show_segment_progress([cmd1, cmd2, cmd3], outfile=outfile)
 
         with open(self.combined_progress_file, 'r') as f:
@@ -1166,7 +1166,7 @@ class SegmentProgressTestCase(GpTestCase):
             self.assertEqual(results, [
                 'incremental:11:9964858/9971715 kB (1%)\n',
                 'full:22:9964848/9971715 kB (45%)\n',
-                'differential:33:117480 64% 8.34kB/s\n',
+                'differential:33:35% (540 / 1523 files processed)\n',
             ])
 
     def test_verify_recovery_progress_file_when_command_results_are_not_in_expected_format(self):

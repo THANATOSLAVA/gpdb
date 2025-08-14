@@ -68,10 +68,10 @@ def get_recovery_progress_pattern(recovery_type='incremental'):
     Returns the pattern of progress result for various type of recoveries
     For example:
         progress of pg_basebackup/pg_rewind look like: "164848/1371715 kB (84%)"
-        progress of rsync looks like: "1,036,923,510  99%   39.90MB/s    0:00:24"
+        progress of differential looks like: "10% (153 / 1529 files processed)"
     """
     if recovery_type == 'differential':
-        return r" +\d+%\ +\d+.\d+(kB|MB)\/s"
+        return r"(\d+)% \((\d+) / (\d+) files processed\)"
     return r"\d+\/\d+ (kB|mB) \(\d+\%\)"
 
 
@@ -178,12 +178,13 @@ class GpMirrorListToBuild:
         ADDMIRRORS='add'
         RECOVERMIRRORS='recover'
 
-    def __init__(self, toBuild, pool, quiet, parallelDegree, additionalWarnings=None, logger=logger, forceoverwrite=False, progressMode=Progress.INPLACE, parallelPerHost=gp.DEFAULT_SEGHOST_NUM_WORKERS):
+    def __init__(self, toBuild, pool, quiet, parallelDegree, parallelRsyncDegree=None,  additionalWarnings=None, logger=logger, forceoverwrite=False, progressMode=Progress.INPLACE, parallelPerHost=gp.DEFAULT_SEGHOST_NUM_WORKERS):
         self.__mirrorsToBuild = toBuild
         self.__pool = pool
         self.__quiet = quiet
         self.__progressMode = progressMode
         self.__parallelDegree = parallelDegree
+        self.__parallelRsyncDegree = parallelRsyncDegree
         # true for gprecoverseg and gpmovemirrors; false for gpexpand and gpaddmirrors
         self.__forceoverwrite = forceoverwrite
         self.__parallelPerHost = parallelPerHost
@@ -216,6 +217,9 @@ class GpMirrorListToBuild:
         Returns any additional warnings generated during building of list
         """
         return self.__additionalWarnings
+    
+    def getParallelRsyncDegree(self):
+        return self.__parallelRsyncDegree
 
     def _cleanup_before_recovery(self, gpArray, gpEnv):
         self.checkForPortAndDirectoryConflicts(gpArray)
@@ -482,31 +486,24 @@ class GpMirrorListToBuild:
 
                 # Display the last 3 lines of the file specified in {0} and pass them to the next command;
                 # Example: If {0} contains:
-                # receiving incremental file list
+                # 80% (1247 / 1559 files processed) : Syncing pg_data of dbid 5
+                # 80% (1247 / 1559 files processed) : Syncing pg_data of dbid 5
+                # 100% (1559 / 1559 files processed) : Syncing pg_data of dbid 5
                 #
-                #               0   0%    0.00kB/s    0:00:00   :Syncing pg_control file of dbid 5
-                #           8,192 100%    7.81MB/s    0:00:00 (xfr#1, to-chk=0/1) :Syncing pg_control file of dbid 5
-                #           8,192 100%    7.81MB/s    0:00:00 (xfr#1, to-chk=0/1) :Syncing pg_control file of dbid 5
-                #
-                # This command will pass the above lines (excluding the first) to the next command.
+                # This command will pass the above lines to the next command.
 
                 # Process the output using sed (stream editor), printing lines that match certain patterns;
-                # Example: If the output is "          8,192 100%    7.81MB/s    0:00:00 (xfr#1, to-chk=0/1) :Syncing pg_control file of dbid 5",
+                # Example: If the output is "100% (1559 / 1559 files processed) : Syncing pg_data of dbid 5",
                 # this command will print:
-                # 8,192 100%    7.81MB/s    0:00:00 (xfr#1, to-chk=0/1) :Syncing pg_control file of dbid 5
-                #
-                # It will print lines that contain ":Syncing.*dbid", "error:", or "total".
-
-                # Translate carriage return characters to newline characters;
-                # Example: If the output contains '\r' characters, they will be replaced with '\n'.
+                # 100% (1559 / 1559 files processed) : Syncing pg_data of dbid 5
 
                 # Display only the last line of the processed output.
                 # Example: If the output after the previous command is:
-                # 8,192 100%    7.81MB/s    0:00:00 (xfr#1, to-chk=0/1) :Syncing pg_control file of dbid 5
+                # 100% (1559 / 1559 files processed) : Syncing pg_data of dbid 5
                 # This command will output the same line.
 
                 cmd_str = (
-                    "set -o pipefail; touch -a {0}; tail -3 {0} | sed -n -e '/:Syncing.*dbid/p; /error:/p; /total/p' | tr '\\r' '\\n' | tail -1"
+                    "set -o pipefail; touch -a {0}; tail -3 {0} | sed -n -e '/files processed/p' | tail -1"
                     .format(pipes.quote(progressFile))
                 )
             else:
@@ -595,7 +592,8 @@ class GpMirrorListToBuild:
                                          batchSize=self.__parallelPerHost,
                                          remoteHost=hostName,
                                          era=era,
-                                         forceoverwrite=self.__forceoverwrite))
+                                         forceoverwrite=self.__forceoverwrite,
+                                         parallelRsyncDegree=self.__parallelRsyncDegree))
         completed_recovery_results = self.__runWaitAndCheckWorkerPoolForErrorsAndClear(cmds, suppressErrorCheck=True,
                                                                                        progressCmds=progress_cmds)
         return completed_recovery_results

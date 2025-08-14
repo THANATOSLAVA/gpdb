@@ -163,9 +163,9 @@ def check_stdout_msg_in_order(context, msg):
 def impl(context):
     with open('{}/gpAdminLogs/recovery_progress.file'.format(os.path.expanduser("~")), 'w+') as fp:
         fp.write(
-            "differential:5:     16,454,866   4%   16.52MB/s    0:00:00 (xfr#216, ir-chk=9669/9907) :Syncing pg_data "
+            "differential:5: 4% (540 / 1523 files processed) :Syncing pg_data "
             "of dbid 5\n")
-        fp.write("differential:6:          8,192 100%    7.81MB/s    0:00:00 (xfr#1, to-chk=0/1) :Syncing tablespace of "
+        fp.write("differential:6: 100% (540 / 1523 files processed) :Syncing tablespace of "
                  "dbid 6 for oid 20516")
 
 

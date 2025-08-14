@@ -36,7 +36,7 @@ curr_platform = platform.uname()[0].lower()
 GPHOME = os.environ.get('GPHOME', None)
 
 # ---------------command path--------------------
-CMDPATH = ['/usr/kerberos/bin', '/usr/sfw/bin', '/opt/sfw/bin', '/usr/local/bin', '/bin',
+CMDPATH = ['/usr/kerberos/bin', '/usr/sfw/bin', '/opt/sfw/bin', '/usr/local/bin', '/opt/homebrew/bin', '/bin',
            '/usr/bin', '/sbin', '/usr/sbin', '/usr/ucb', '/sw/bin', '/opt/Navisphere/bin']
 
 if GPHOME:
@@ -528,8 +528,8 @@ def canonicalize(addr):
 class Rsync(Command):
     def __init__(self, name, srcFile, dstFile, srcHost=None, dstHost=None, recursive=False,
                  verbose=True, archive_mode=True, checksum=False, delete=False, progress=False,
-                 stats=False, dry_run=False, bwlimit=None, exclude_list=[], ctxt=LOCAL,
-                 remoteHost=None, compress=False, progress_file=None):
+                 stats=False, dry_run=False, bwlimit=None, exclude_list=[], ctxt=LOCAL, inplace=True, relative=False,
+                 remoteHost=None, compress=False, files_from=None):
 
         """
             rsync options:
@@ -547,6 +547,9 @@ class Rsync(Command):
                 dry_run: perform a trial run with no changes made
                 compress: compress file data during the transfer
                 progress: to show the progress of rsync execution, like % transferred
+                inplace: Update destination files in-place without creating temporary copies
+                relative: Preserve the full relative path structure of the source files
+                files-from: Read a list of source file paths from the specified file
         """
 
         cmd_tokens = [findCmdInPath('rsync')]
@@ -559,10 +562,15 @@ class Rsync(Command):
 
         if archive_mode:
             cmd_tokens.append('-a')
+        if relative:
+            cmd_tokens.append('-R')
 
         # To skip the files based on checksum, not modification time and size
         if checksum:
             cmd_tokens.append('-c')
+
+        if files_from is not None:
+            cmd_tokens.append("--files-from={}".format(files_from))
 
         # Shows the progress of the whole transfer,
         # Note : It is only supported with rsync 3.1.0 or above
@@ -586,6 +594,9 @@ class Rsync(Command):
         if compress:
             cmd_tokens.append('--compress')
 
+        if inplace:
+            cmd_tokens.append('--inplace')
+
         if srcHost:
             cmd_tokens.append(canonicalize(srcHost) + ":" + srcFile)
         else:
@@ -600,17 +611,14 @@ class Rsync(Command):
 
         cmd_tokens.extend(exclude_str)
 
-        # Combines output streams, uses 'sed' to find lines with 'kB/s' or 'MB/s' and appends ':%s' as suffix to the end
-        # of each line and redirects it to progress_file
-        if progress_file:
-            cmd_tokens.append(
-                '2>&1 | tr "\\r" "\\n" |sed -E "/[0-9]+%/ s/$/ :{0}/" > {1}'.format(name, pipes.quote(progress_file)))
-
         cmdStr = ' '.join(cmd_tokens)
         cmdStr = "set -o pipefail; {}".format(cmdStr)
         self.command_tokens = cmd_tokens
 
         Command.__init__(self, name, cmdStr, ctxt, remoteHost)
+
+    def get_cmd(self):
+        return self.command_tokens
 
     # Overriding validate() of Command class to handle few specific return codes of rsync which can be ignored
     def validate(self, expected_rc=0):
@@ -619,7 +627,15 @@ class Rsync(Command):
             are present on source when rsync builds the list of files to be transferred but are vanished before
             transferring. In this scenario rsync gives warning "some files vanished before they could be transferred
             (code 24)". This return code can be ignored in case of rsync command.
+
+            If files were present when retrieving the list of files from the source but disappeared during the actual
+            rsync, an error will occur with the following message:
+            "rsync: link_stat "/gpdata/mirror/gpseg0/pg_wal/xlogtemp.204287" failed: No such file or directory (2)
+            rsync error: some files/attrs were not transferred (see previous errors) (code 23) at main.c(1670) [generator=3.1.3]"
+            This results in a return code of 23.
         """
+        if self.results.rc == 23 and "No such file or directory" in self.results.stderr:
+            return
         if self.results.rc != 24 and self.results.rc != expected_rc:
             self.logger.debug(self.results)
             raise ExecutionError("non-zero rc: %d" % self.results.rc, self)
@@ -896,7 +912,7 @@ def terminate_proc_tree(pid, sig=signal.SIGTERM, include_parent=True, timeout=No
             children.extend(process.children(recursive=True))
             process.send_signal(sig)
             terminated.add(process)
-        except psutil.NoSuchProcess:
+        except psutil.NoSuchProcess, OSError:
             pass
 
     _, alive = psutil.wait_procs(terminated, timeout=timeout, callback=on_terminate)

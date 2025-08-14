@@ -29,6 +29,7 @@ class Options:
         self.outputSampleConfigFile = None
         self.parallelDegree = 1
         self.parallelPerHost = 1
+        self.parallelRsyncDegree = 16
         self.forceFullResynchronization = None
         self.differentialResynchronization = None
         self.persistent_check = None

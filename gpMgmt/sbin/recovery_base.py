@@ -40,6 +40,7 @@ class RecoveryBase(object):
         parser.add_option('-f', '--force-overwrite', dest='forceoverwrite', action='store_true', default=False)
         parser.add_option('-l', '--log-dir', dest="logfileDirectory", type="string")
         parser.add_option('', '--era', dest="era", help="master era", )
+        parser.add_option('--parallel-rsync-degree', type='int', default=DEFAULT_SEGHOST_NUM_WORKERS, metavar='<parallel_rsync_degree>')
 
         # Parse the command line arguments
         self.options, _ = parser.parse_args()

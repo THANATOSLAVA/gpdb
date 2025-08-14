@@ -12,6 +12,7 @@ gprecoverseg [-p <new_recover_host>[,...]]
              [-d <master_data_directory>]
              [-B <batch_size>] [-b <segment_batch_size>] [--differential]
              [-F] [-a] [-q] [-s] [--no-progress] [-l <logfile_directory>]
+             [--parallel-rsync-degree]
 
 
 gprecoverseg -r [--replay-lag <replay_lag>] [-c <content>]
@@ -150,6 +151,22 @@ the segment was down.
 Optional. Perform a differential copy of the active segment instance
 in order to recover the failed segment. The default is to only copy
 over the incremental changes that occurred while the segment was down.
+The --parallel-rsync-degree option is required when using --differential
+for recovery.
+
+--parallel-rsync-degree
+
+Specifies the number of rsync processes to run in parallel for each failed segment.
+This option should be used only with --differential. If not provided, differential recovery
+cannot proceed.
+Valid values: 1-64
+
+Please ensure that the used --parallel-rsync-degree is less than or equal to
+ssh_max_startups/(max(number of failed segments/host)).
+
+For example: If MaxStartUps value present in sshd_config is 10 and there are 3
+failed segments on that host then use int(10/3)=3 as --parallel-rsync-degree.
+Or increase the value of MaxStartups in sshd_config file.
 
 
 -i <recover_config_file>
@@ -211,6 +228,9 @@ D|sdw2-1|50002|/data1/mirror/gpseg2   // Does Differential recovery
 d|sdw2-1|50002|/data1/mirror/gpseg2   // Does Differential recovery
 F|sdw3-1|50003|/data1/mirror/gpseg3   // Does Full recovery
 f|sdw3-1|50003|/data1/mirror/gpseg3   // Does Full recovery
+
+If the recovery configuration file includes entries for differential recovery,
+the --parallel-rsync-degree flag must be specified.
 
 Obtaining a Sample File
 
@@ -336,6 +356,11 @@ spare segment host:
 Output the default recovery configuration file:
 
   $ gprecoverseg -o /home/gpadmin/recover_config_file
+
+
+Recover a segment using differential:
+
+  $ gprecoverseg --differential --parallel-rsync-degree 8
 
 
 ******************************************************

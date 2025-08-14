@@ -93,14 +93,14 @@ class RecoveryProgressTestCase(unittest.TestCase):
             f.write("incremental:2: 1171384/1371875 kB (85%)anything can appear here".encode('utf-8'))
             f.write("incremental:2: 1171384/1371875 kB (85%)anything can appear here\n".encode('utf-8'))
             f.write(
-                "differential:3:    122,017,543  74%   74.02MB/s    0:00:01 (xfr#1994, to-chk=963/2979) :Syncing pg_data of dbid 1\n".encode(
+                "differential:3: 35% (540 / 1523 files processed):Syncing pg_data of dbid 3\n".encode(
                     "utf-8"))
             f.flush()
             self.assertEqual([self.primary1, self.primary2, self.primary3], GpSystemStateProgram._parse_recovery_progress_data(self.data, f.name, self.gpArrayMock))
 
             self.check_recovery_fields(self.primary1,'full', '1164848', '1371715', '0%')
             self.check_recovery_fields(self.primary2, 'incremental', '1171384', '1371875', '85%')
-            self.check_recovery_fields(self.primary3, 'differential', '122,017,543', '', '74%', 'Syncing pg_data of dbid 1')
+            self.check_recovery_fields(self.primary3, 'differential', '', '', '35%', 'Syncing pg_data of dbid 3')
 
     def test_parse_recovery_progress_data_doesnt_adds_recovery_progress_data_only_for_completed_recoveries(self):
         with tempfile.NamedTemporaryFile() as f:
@@ -135,25 +135,25 @@ class RecoveryProgressTestCase(unittest.TestCase):
 
     def test_parse_recovery_progress_data_adds_differential_recovery_progress_data_during_single_recovery(self):
         with tempfile.NamedTemporaryFile() as f:
-            f.write("differential:1:     38,861,653   7%   43.45MB/s    0:00:00 (xfr#635, ir-chk=9262/9919) :Syncing pg_data of dbid 1\n".encode("utf-8"))
+            f.write("differential:1: 35% (540 / 1523 files processed) :Syncing pg_data of dbid 1\n".encode("utf-8"))
             f.flush()
             self.assertEqual([self.primary1], GpSystemStateProgram._parse_recovery_progress_data(self.data, f.name, self.gpArrayMock))
 
-            self.check_recovery_fields(self.primary1, 'differential', '38,861,653', '', '7%', "Syncing pg_data of dbid 1")
+            self.check_recovery_fields(self.primary1, 'differential', '', '', '35%', "Syncing pg_data of dbid 1")
             self.check_recovery_fields(self.primary2, '', '', '', '')
             self.check_recovery_fields(self.primary3, '', '', '', '')
 
 
     def test_parse_recovery_progress_data_adds_differential_recovery_progress_data_during_multiple_recovery(self):
         with tempfile.NamedTemporaryFile() as f:
-            f.write("differential:1:     38,861,653   7%   43.45MB/s    0:00:00 (xfr#635, ir-chk=9262/9919) :Syncing pg_data of dbid 1\n".encode("utf-8"))
-            f.write("differential:2:    122,017,543  74%   74.02MB/s    0:00:01 (xfr#1994, to-chk=963/2979) :Syncing tablespace of dbid 2 for oid 17934\n".encode("utf-8"))
-            f.write("differential:3:    122,017,543  (74%)   74.02MB/s    0:00:01 (xfr#1994, to-chk=963/2979) :Invalid format\n".encode("utf-8"))
+            f.write("differential:1: 20% (480 / 2400 files processed) :Syncing pg_data of dbid 1\n".encode("utf-8"))
+            f.write("differential:2: 35% (540 / 1523 files processed) :Syncing tablespace of dbid 2 for oid 17934\n".encode("utf-8"))
+            f.write("differential:3: Invalid format\n".encode("utf-8"))
             f.flush()
             self.assertEqual([self.primary1, self.primary2], GpSystemStateProgram._parse_recovery_progress_data(self.data, f.name, self.gpArrayMock))
 
-            self.check_recovery_fields(self.primary1, 'differential', '38,861,653', '', '7%', "Syncing pg_data of dbid 1")
-            self.check_recovery_fields(self.primary2, 'differential', '122,017,543', '', '74%', "Syncing tablespace of dbid 2 for oid 17934")
+            self.check_recovery_fields(self.primary1, 'differential', '', '', '20%', "Syncing pg_data of dbid 1")
+            self.check_recovery_fields(self.primary2, 'differential', '', '', '35%', "Syncing tablespace of dbid 2 for oid 17934")
             self.check_recovery_fields(self.primary3, '', '', '', '')
 
 

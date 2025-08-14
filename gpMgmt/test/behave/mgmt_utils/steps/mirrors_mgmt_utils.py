@@ -737,11 +737,8 @@ def impl(context, mode, content):
 @then('the temporary directory is removed')
 def impl(context):
     if 'temp_base_dir' in context and os.path.exists(context.temp_base_dir):
-        base = os.path.basename(context.temp_base_dir)
         os.chmod(context.temp_base_dir, 0o700)
-        os.chmod(os.path.join(context.mirror_datadir, base), 0o700)
         shutil.rmtree(context.temp_base_dir)
-        shutil.rmtree(os.path.join(context.mirror_datadir, base))
 
 
 @given("{num} {utility} directory under '{parent_dir}' with mode '{mode}' is created")
@@ -1014,7 +1011,7 @@ def impl(context):
 @then('the cluster is recovered using differential and rebalanced')
 def impl(context):
     context.execute_steps(u'''
-        Then the user runs "gprecoverseg -a --differential"
+        Then the user runs "gprecoverseg -a --differential --parallel-rsync-degree 2"
         And gprecoverseg should return a return code of 0
         And user can start transactions
         And the segments are synchronized

@@ -13,6 +13,7 @@ from xml.dom import Node
 
 from gppylib.gplog import *
 from socket import gethostbyaddr
+from itertools import islice
 
 logger = get_default_logger()
 
@@ -582,6 +583,67 @@ def convert_to_int_list(input_string):
         return list(map(int, input_string.replace(" ", "").split(',')))
     except:
         raise ValueError("contents should be comma-separated integers.")
+    
+def check_path_in_list(path, check_list):
+    """
+    Verify if the last component of the path begins with 'xlogtemp' followed by a dot and digits
+    If so, return True, as xlogtemp files are temporary and should not be synced
+    These files are sometimes present when retrieving the list of files from the source but disappeared during the actual
+    rsync, an error will occur with the following message:
+    "rsync: link_stat "/gpdata/mirror/gpseg0/pg_wal/xlogtemp.204287" failed: No such file or directory (2)
+    rsync error: some files/attrs were not transferred (see previous errors) (code 23) at main.c(1670) [generator=3.1.3]"
+    This results in a return code of 23.
+    """
+    last_part = os.path.basename(path)
+    if last_part.startswith('xlogtemp'):
+        return bool(re.match(r'xlogtemp\.\d+$', last_part))
+
+    # Check if any part of the path exists in the provided list
+    path_parts = path.strip('/').split('/')
+    for part in path_parts:
+        if part in check_list:
+            return True
+    return False
+
+def chunk_files(files, chunk_size):
+    """Yield successive n-sized chunks from files."""
+    it = iter(files)
+    while True:
+        chunk = list(islice(it, chunk_size))
+        if not chunk:
+            break
+        yield chunk
+
+def get_file_list_diff(files_on_source, files_on_target, source_dir, target_dir):
+    """
+    Compares file lists using relative paths and returns:
+    - Files only in source (with full source paths)
+    - Files only in target (with full target paths)
+    Args:
+        files_on_source (list): List of full file paths from the source directory.
+        files_on_target (list): List of full file paths from the target directory.
+        source_dir (str): Base directory path for source files.
+        target_dir (str): Base directory path for target files.
+    Returns:
+        tuple: (only_on_source_full_paths, only_on_target_full_paths)
+    """
+    # Map to relative paths
+    source_rel = {os.path.relpath(f, source_dir): f for f in files_on_source}
+    target_rel = {os.path.relpath(f, target_dir): f for f in files_on_target}
+
+    set_source_rel = set(source_rel.keys())
+    set_target_rel = set(target_rel.keys())
+
+    only_on_source_rel = set_source_rel - set_target_rel
+    only_on_target_rel = set_target_rel - set_source_rel
+
+    # Map back to full paths
+    only_on_source = [source_rel[rel] for rel in only_on_source_rel]
+    only_on_target = [target_rel[rel] for rel in only_on_target_rel]
+
+    return only_on_source, only_on_target
+
+
 
 
 def is_segment_postmaster_up(data_directory):

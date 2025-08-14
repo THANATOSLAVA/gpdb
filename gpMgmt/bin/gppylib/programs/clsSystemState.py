@@ -1038,12 +1038,12 @@ class GpSystemStateProgram:
 
                 # Check if the progress matches full,incremental or differential recovery patterns
                 if re.search(rewind_bb_pattern, progress) or re.search(diff_pattern, progress):
-                    stage, total_bytes = "", ""
+                    stage, completed_bytes, total_bytes = "", "", ""
                     if recovery_type == "differential":
                         # Process differential recovery progress.
                         progress_parts = progress.strip().split(':')
-                        stage = progress_parts[-1]
-                        completed_bytes, percentage = progress_parts[0].split()[:2]
+                        stage = progress_parts[-1].strip()
+                        percentage = progress_parts[0].split('(')[0].strip()
                     else:
                         # Process full or incremental recovery progress.
                         bytes, units, precentage_str = progress.strip().split(' ', 2)

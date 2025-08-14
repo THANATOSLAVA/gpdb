@@ -12,7 +12,7 @@ Feature: gprecoverseg tests
         And user can start transactions
         And the gprecoverseg input file "recover_config_file" is cleaned up
        When a gprecoverseg input file "recover_config_file" is created with all the failed segments and valid recovery type
-        And the user runs "gprecoverseg -i /tmp/recover_config_file -a --differential"
+        And the user runs "gprecoverseg -i /tmp/recover_config_file -a --differential --parallel-rsync-degree 2"
        Then gprecoverseg should return a return code of 0
         And verify that mirror on content 0,1,2 is up
         And gprecoverseg should print "Synchronization mode.* = Differential" to stdout 2 times
@@ -32,12 +32,12 @@ Feature: gprecoverseg tests
         And user can start transactions
         And the gprecoverseg input file "recover_config_file" is cleaned up
        When a gprecoverseg input file "recover_config_file" is created with all the failed segments and invalid recovery type
-        And the user runs "gprecoverseg -i /tmp/recover_config_file -a"
+        And the user runs "gprecoverseg -i /tmp/recover_config_file -a --parallel-rsync-degree 2"
        Then gprecoverseg should return a return code of 2
         And gprecoverseg should print "Invalid recovery type provided, please provide any of I,D,F,i,d,f as recovery_type" to stdout
         And verify that mirror on content 0,1,2 is down
        When a gprecoverseg input file "recover_config_file" is created with all the failed segments and valid recovery type
-        And the user runs "gprecoverseg -i /tmp/recover_config_file -a"
+        And the user runs "gprecoverseg -i /tmp/recover_config_file -a --parallel-rsync-degree 2"
        Then gprecoverseg should return a return code of 0
         And verify that mirror on content 0,1,2 is up
         And gprecoverseg should print "Synchronization mode.*= Incremental" to stdout 1 times
@@ -69,10 +69,10 @@ Feature: gprecoverseg tests
           And the other tablespace is valid
           And the database segments are in execute mode
       Examples:
-        | scenario     | args               |
-        | incremental  | -a                 |
-        | differential | -a --differential  |
-        | full         | -aF                |
+        | scenario     | args                                         |
+        | incremental  | -a                                           |
+        | differential | -a --differential --parallel-rsync-degree 2  |
+        | full         | -aF                                          |
 
     @demo_cluster
     @concourse_cluster
@@ -82,7 +82,7 @@ Feature: gprecoverseg tests
           And verify replication slot internal_wal_replication_slot is available on all the segments
           And user stops all primary processes
           And user can start transactions
-         When the user runs "gprecoverseg -av --differential"
+         When the user runs "gprecoverseg -av --differential --parallel-rsync-degree 2"
          Then gprecoverseg should return a return code of 0
           And gprecoverseg should print "Successfully dropped replication slot internal_wal_replication_slot" to stdout
           And gprecoverseg should print "Successfully created replication slot internal_wal_replication_slot" to stdout
@@ -98,16 +98,22 @@ Feature: gprecoverseg tests
         And user can start transactions
         And a gprecoverseg directory under '/tmp' with mode '0700' is created
         And a gprecoverseg input file is created
-       When the user runs "gprecoverseg -a --differential -F"
+       When the user runs "gprecoverseg -a --differential --parallel-rsync-degree 100"
+       Then gprecoverseg should return a return code of 2
+        And gprecoverseg should print "Invalid parallelRsyncDegree value provided with --parallel-rsync-degree argument: 100, allowed range is 1-64" to stdout
+       When the user runs "gprecoverseg -a --differential -F --parallel-rsync-degree 2"
        Then gprecoverseg should return a return code of 2
         And gprecoverseg should print "Only one of -F and --differential may be specified" to stdout
-       When the user runs "gprecoverseg -a --differential -p localhost"
+       When the user runs "gprecoverseg -a --differential --parallel-rsync-degree 2 -p localhost"
        Then gprecoverseg should return a return code of 2
         And gprecoverseg should print "Only one of -p, -r and --differential may be specified" to stdout
-       When the user runs "gprecoverseg -a --differential -o outputConfigFile"
+       When the user runs "gprecoverseg -a --differential --parallel-rsync-degree 2 -o outputConfigFile"
        Then gprecoverseg should return a return code of 2
         And gprecoverseg should print "-o must be used either alone or only with -p" to stdout
        When the user runs "gprecoverseg -a --differential"
+       Then gprecoverseg should return a return code of 2
+        And gprecoverseg should print "gprecoverseg: error: To perform a differential recovery, specify the number of parallel rsync processes using the --parallel-rsync-degree option" to stdout
+       When the user runs "gprecoverseg -a --differential --parallel-rsync-degree 2"
        Then gprecoverseg should return a return code of 0
         And the segments are synchronized
         And the cluster is rebalanced
@@ -124,7 +130,7 @@ Feature: gprecoverseg tests
          Then gprecoverseg should return a return code of 1
           And user can start transactions
           And verify that mirror on content 0,1,2 is down
-         When the user runs "gprecoverseg -a --differential"
+         When the user runs "gprecoverseg -a --differential --parallel-rsync-degree 2"
          Then gprecoverseg should return a return code of 0
           And verify that mirror on content 0,1,2 is up
           And verify replication slot internal_wal_replication_slot is available on all the segments
@@ -146,7 +152,7 @@ Feature: gprecoverseg tests
           And user can start transactions
           And verify that mirror on content 0,1 is up
           And verify that mirror on content 2 is down
-         When the user runs "gprecoverseg -a --differential"
+         When the user runs "gprecoverseg -a --differential --parallel-rsync-degree 2"
          Then gprecoverseg should return a return code of 0
           And verify that mirror on content 0,1,2 is up
           And verify replication slot internal_wal_replication_slot is available on all the segments
@@ -162,7 +168,7 @@ Feature: gprecoverseg tests
       And user can start transactions
       And sql "DROP TABLE IF EXISTS test_recoverseg; CREATE TABLE test_recoverseg AS SELECT generate_series(1,100000000) AS a;" is executed in "postgres" db
       And sql "DROP TABLE IF EXISTS test_recoverseg_1; CREATE TABLE test_recoverseg_1 AS SELECT generate_series(1,100000000) AS a;" is executed in "postgres" db
-      When the user asynchronously runs "gprecoverseg -a --differential" and the process is saved
+      When the user asynchronously runs "gprecoverseg -a --differential --parallel-rsync-degree 2" and the process is saved
       Then the user waits until recovery_progress.file is created in gpAdminLogs and verifies that all dbids progress with pg_data are present
       When the user runs "gpstate -e"
       Then gpstate should print "Segments in recovery" to stdout
@@ -185,14 +191,14 @@ Feature: gprecoverseg tests
       And user can start transactions
       And a tablespace is created with data
       And insert additional data into the tablespace
-      When the user asynchronously runs "gprecoverseg -a --differential" and the process is saved
+      When the user asynchronously runs "gprecoverseg -a --differential --parallel-rsync-degree 2" and the process is saved
       Then the user waits until recovery_progress.file is created in gpAdminLogs and verifies that all dbids progress with tablespace are present
       When the user runs "gpstate -e"
       Then gpstate should print "Segments in recovery" to stdout
       And gpstate output contains "differential" entries for mirrors of content 0
           And gpstate output looks like
               | Segment | Port   | Recovery type  | Stage                                      | Completed bytes \(kB\) | Percentage completed |
-              | \S+     | [0-9]+ | differential   | Syncing tablespace of dbid 6 for oid \d+   | ([\d,]+)[ \t]          | \d+%                 |
+              | \S+     | [0-9]+ | differential   | Syncing tablespace of dbid 6 for oid \d+   |                        | \d+%                 |
       And the user waits until saved async process is completed
       And all files in gpAdminLogs directory are deleted on all hosts in the cluster
       And the cluster is rebalanced
@@ -240,7 +246,7 @@ Feature: gprecoverseg tests
         Given the database is running
         And user immediately stops all primary processes for content 0,1,2
         And user can start transactions
-        When the user runs "gprecoverseg -av --differential -B 1 -b 2"
+        When the user runs "gprecoverseg -av --differential --parallel-rsync-degree 2 -B 1 -b 2"
         Then gprecoverseg should return a return code of 0
         And gprecoverseg should only spawn up to 1 workers in WorkerPool
         And check if gprecoverseg ran "$GPHOME/sbin/gpsegsetuprecovery.py" 1 times with args "-b 2"
@@ -305,10 +311,10 @@ Feature: gprecoverseg tests
         And verify replication slot internal_wal_replication_slot is available on all the segments
         And check segment conf: postgresql.conf
      Examples:
-        | scenario     | args               |
-        | incremental  | -a                 |
-        | differential | -a --differential  |
-        | full         | -aF                |
+        | scenario     | args                                         |
+        | incremental  | -a                                           |
+        | differential | -a --differential --parallel-rsync-degree 2  |
+        | full         | -aF                                          |
 
   Scenario: gprecoverseg mixed recovery displays pg_basebackup and rewind progress to the user
       Given the database is running
@@ -408,10 +414,10 @@ Feature: gprecoverseg tests
         And all files in gpAdminLogs directory are deleted on all hosts in the cluster
         And user stops all mirror processes
         When user can start transactions
-        And the user runs "gprecoverseg --differential -a -s"
+        And the user runs "gprecoverseg --differential --parallel-rsync-degree 2 -a -s"
         Then gprecoverseg should return a return code of 0
         And gprecoverseg should print "Initiating segment recovery. Upon completion, will start the successfully recovered segments" to stdout
-        And gprecoverseg should print "total size" to stdout for each mirror
+        And gprecoverseg should print ".*% (.* / .* files processed)" to stdout for each mirror
         And gprecoverseg should print "Segments successfully recovered" to stdout
         And gpAdminLogs directory has "rsync*" files on all segment hosts
         And gpAdminLogs directory has "gpsegrecovery*" files
@@ -428,7 +434,7 @@ Feature: gprecoverseg tests
         And all files in gpAdminLogs directory are deleted on all hosts in the cluster
         And user stops all mirror processes
         When user can start transactions
-        And the user runs "gprecoverseg --differential -a -s --no-progress"
+        And the user runs "gprecoverseg --differential --parallel-rsync-degree 2 -a -s --no-progress"
         Then gprecoverseg should return a return code of 0
         And gprecoverseg should print "Initiating segment recovery. Upon completion, will start the successfully recovered segments" to stdout
         And gprecoverseg should not print "total size is .*  speedup is .*" to stdout
@@ -761,7 +767,7 @@ Feature: gprecoverseg tests
       Examples:
         | scenario     | args               |
         | incremental  | -a                 |
-        | differential | -a --differential  |
+        | differential | -a --differential --parallel-rsync-degree 2  |
         | full         | -aF                |
 
   @demo_cluster
@@ -807,10 +813,10 @@ Feature: gprecoverseg tests
     And the other tablespace is valid
     And the database segments are in execute mode
     Examples:
-        | scenario     | args               |
-        | incremental  | -a                 |
-        | differential | -a --differential  |
-        | full         | -aF                |
+        | scenario     | args                                         |
+        | incremental  | -a                                           |
+        | differential | -a --differential --parallel-rsync-degree 2  |
+        | full         | -aF                                          |
 
   @concourse_cluster
   Scenario: recovering a host with tablespaces succeeds
@@ -952,7 +958,7 @@ Feature: gprecoverseg tests
     And user immediately stops all mirror processes for content 0,1,2
     And the user waits until mirror on content 0,1,2 is down
     And user can start transactions
-    When the user asynchronously runs "gprecoverseg -a --differential" and the process is saved
+    When the user asynchronously runs "gprecoverseg -a --differential --parallel-rsync-degree 2" and the process is saved
     Then the user waits until recovery_progress.file is created in gpAdminLogs and verifies its format
     And verify that lines from recovery_progress.file are present in segment progress files in gpAdminLogs
     And the user waits until saved async process is completed
@@ -1021,7 +1027,7 @@ Feature: gprecoverseg tests
     And all files in gpAdminLogs directory are deleted on all hosts in the cluster
     And user immediately stops all primary processes for content 0,1,2
     And user can start transactions
-    When the user asynchronously runs "gprecoverseg -a --differential" and the process is saved
+    When the user asynchronously runs "gprecoverseg -a --differential --parallel-rsync-degree 2" and the process is saved
     Then the user waits until recovery_progress.file is created in gpAdminLogs and verifies its format
     Then verify if the gprecoverseg.lock directory is present in master_data_directory
     When the user asynchronously sets up to end gprecoverseg process with SIGINT
@@ -1130,7 +1136,7 @@ Feature: gprecoverseg tests
     And sql "DROP TABLE if exists test_recoverseg; CREATE TABLE test_recoverseg AS SELECT generate_series(1,10000) AS i" is executed in "postgres" db
     And the "test_recoverseg" table row count in "postgres" is saved
     And a temporary directory with mode '0000' is created under data_dir of primary with content 0
-    When the user runs "gprecoverseg -av --differential"
+    When the user runs "gprecoverseg -av --differential --parallel-rsync-degree 2"
     Then gprecoverseg should return a return code of 1
     And user can start transactions
     And check if differential recovery failed for mirrors with content 0 for gprecoverseg
@@ -1472,13 +1478,13 @@ Feature: gprecoverseg tests
     And user immediately stops all primary processes for content 0,1,2
     And user can start transactions
     And the user runs sql "select pg_start_backup('test')" in "postgres" on primary segment with content 0
-    When the user runs "gprecoverseg -a --differential"
+    When the user runs "gprecoverseg -a --differential --parallel-rsync-degree 2"
     Then gprecoverseg should return a return code of 0
     And the user waits until mirror on content 1,2 is up
     And verify that mirror on content 0 is down
     Then gprecoverseg should print "Found differential recovery running for segments with contentIds [0], skipping recovery of these segments" to logfile
     And the user runs sql "select pg_stop_backup()" in "postgres" on primary segment with content 0
-    When the user runs "gprecoverseg -av --differential"
+    When the user runs "gprecoverseg -av --differential --parallel-rsync-degree 2"
     Then gprecoverseg should return a return code of 0
     And the user waits until mirror on content 0,1,2 is up
     And the cluster is rebalanced
@@ -1493,13 +1499,13 @@ Feature: gprecoverseg tests
     And user immediately stops all primary processes for content 0,1,2
     And user can start transactions
     And the user runs sql "select pg_start_backup('test')" in "postgres" on primary segment with content 0,1
-    When the user runs "gprecoverseg -a --differential"
+    When the user runs "gprecoverseg -a --differential --parallel-rsync-degree 2"
     Then gprecoverseg should return a return code of 0
     And the user waits until mirror on content 2 is up
     And verify that mirror on content 0,1 is down
     Then gprecoverseg should print "Found differential recovery running for segments with contentIds [0, 1], skipping recovery of these segments" to logfile
     And the user runs sql "select pg_stop_backup()" in "postgres" on primary segment with content 0,1
-    When the user runs "gprecoverseg -av --differential"
+    When the user runs "gprecoverseg -av --differential --parallel-rsync-degree 2"
     Then gprecoverseg should return a return code of 0
     And the user waits until mirror on content 0,1,2 is up
     And the cluster is rebalanced
@@ -1514,12 +1520,12 @@ Feature: gprecoverseg tests
     And user immediately stops all primary processes for content 0,1,2
     And user can start transactions
     And the user runs sql "select pg_start_backup('test')" in "postgres" on primary segment with content 0,1,2
-    When the user runs "gprecoverseg -a --differential"
+    When the user runs "gprecoverseg -a --differential --parallel-rsync-degree 2"
     Then gprecoverseg should return a return code of 0
     And verify that mirror on content 0,1,2 is down
     Then gprecoverseg should print "Found differential recovery running for segments with contentIds [0, 1, 2], skipping recovery of these segments" to logfile
     And the user runs sql "select pg_stop_backup()" in "postgres" on primary segment with content 0,1,2
-    When the user runs "gprecoverseg -av --differential"
+    When the user runs "gprecoverseg -av --differential --parallel-rsync-degree 2"
     Then gprecoverseg should return a return code of 0
     And the user waits until mirror on content 0,1,2 is up
     And the cluster is rebalanced
@@ -1557,7 +1563,7 @@ Feature: gprecoverseg tests
 
       Examples:
         | scenario     | args               |
-        | differential | -a --differential  |
+        | differential | -a --differential --parallel-rsync-degree 2  |
         | full         | -aF                |
 
 
@@ -1610,7 +1616,7 @@ Feature: gprecoverseg tests
       When the user runs "gprecoverseg -o /tmp/output_config -aF"
       Then gprecoverseg should return a return code of 2
       And gprecoverseg should print "-o must be used either alone or only with -p" to stdout
-      When the user runs "gprecoverseg -o /tmp/output_config -a --differential"
+      When the user runs "gprecoverseg -o /tmp/output_config -a --differential --parallel-rsync-degree 2"
       Then gprecoverseg should return a return code of 2
       And gprecoverseg should print "-o must be used either alone or only with -p" to stdout
 
@@ -1665,7 +1671,7 @@ Feature: gprecoverseg tests
         When user kills a "primary" process with the saved information
         And user can start transactions
         Then the saved "primary" segment is marked down in config
-        When the user runs "gprecoverseg --differential -a"
+        When the user runs "gprecoverseg --differential --parallel-rsync-degree 2 -a"
         Then gprecoverseg should return a return code of 0
         And gprecoverseg should print "Heap checksum setting is consistent between master and the segments that are candidates for recoverseg" to stdout
         When the user runs "gprecoverseg -ra"
@@ -1889,13 +1895,13 @@ Feature: gprecoverseg tests
         And the user waits until mirror on content 0 is down
         And user can start transactions
         And user creates a new executable rsync script which inserts data into table and runs checkpoint along with doing rsync
-       When the user runs "gprecoverseg -av --differential"
+       When the user runs "gprecoverseg -av --differential --parallel-rsync-degree 2"
        Then gprecoverseg should return a return code of 0
         And verify that mirror on content 0 is up
-       Then the row count of table test_recoverseg in "postgres" should be 2000
+       Then the row count of table test_recoverseg in "postgres" should be 3000
       Given user immediately stops all primary processes for content 0
         And user can start transactions
-       Then the row count of table test_recoverseg in "postgres" should be 2000
+       Then the row count of table test_recoverseg in "postgres" should be 3000
        And the cluster is recovered in full and rebalanced
 
 
@@ -1911,7 +1917,7 @@ Feature: gprecoverseg tests
         And the primary on content 0 is stopped
         And user can start transactions
         And the user runs psql with "-c 'DROP DATABASE test_orphan_dir'" against database "template1"
-       When the user runs "gprecoverseg -a --differential"
+       When the user runs "gprecoverseg -a --differential --parallel-rsync-degree 2"
        Then gprecoverseg should return a return code of 0
         And the user runs psql with "-c 'SELECT gp_request_fts_probe_scan()'" against database "template1"
         And the status of the primary on content 0 should be "u"
@@ -2011,7 +2017,7 @@ Feature: gprecoverseg tests
     And all files in gpAdminLogs directory are deleted on all hosts in the cluster
     And user immediately stops all primary processes for content 0
     And user can start transactions
-    When the user asynchronously runs "gprecoverseg -a --differential" and the process is saved
+    When the user asynchronously runs "gprecoverseg -a --differential --parallel-rsync-degree 2" and the process is saved
     Then verify that differential is running for content 0
     And the user asynchronously sets up to end gprecoverseg process with SIGTERM
     And the user waits until saved async process is completed
@@ -2235,7 +2241,7 @@ Feature: gprecoverseg tests
     And all files in gpAdminLogs directory are deleted on all hosts in the cluster
     And user immediately stops all primary processes for content 0
     And user can start transactions
-    When the user asynchronously runs "gprecoverseg -a --differential" and the process is saved
+    When the user asynchronously runs "gprecoverseg -a --differential --parallel-rsync-degree 2" and the process is saved
     Then verify that differential is running for content 0
     And the user asynchronously sets up to end gprecoverseg process with SIGTERM
     And the user waits until saved async process is completed
@@ -2245,7 +2251,7 @@ Feature: gprecoverseg tests
     And gprecoverseg should print "differential" errors to logfile for content 0
     And verify that mirror on content 0 is down
     Then verify that differential is not running for content 0
-    When the user runs "gprecoverseg -a --differential"
+    When the user runs "gprecoverseg -a --differential --parallel-rsync-degree 2"
     Then gprecoverseg should return a return code of 0
     Then verify that differential is not running for content 0
     And user can start transactions
@@ -2262,7 +2268,7 @@ Feature: gprecoverseg tests
     And all files in gpAdminLogs directory are deleted on all hosts in the cluster
     And user immediately stops all primary processes for content 0,1
     And user can start transactions
-    When the user asynchronously runs "gprecoverseg -a --differential" and the process is saved
+    When the user asynchronously runs "gprecoverseg -a --differential --parallel-rsync-degree 2" and the process is saved
     Then verify that differential is running for content 0
     And the user asynchronously sets up to end gprecoverseg process with SIGTERM
     And the user waits until saved async process is completed
@@ -2272,7 +2278,7 @@ Feature: gprecoverseg tests
     And gprecoverseg should print "differential" errors to logfile for content 0,1
     And verify that mirror on content 0,1 is down
     Then verify that differential is not running for content 0,1
-    When the user runs "gprecoverseg -a --differential"
+    When the user runs "gprecoverseg -a --differential --parallel-rsync-degree 2"
     Then gprecoverseg should return a return code of 0
     Then verify that differential is not running for content 0,1
     And user can start transactions
@@ -2345,7 +2351,7 @@ Feature: gprecoverseg tests
           And user can start transactions
           Then the saved "primary" segment is marked down in config
           When a gprecoverseg input file "recover-config.conf" is created with hostname parameter matches with segment configuration table for incremental recovery of failed segment
-          And the user runs "gprecoverseg -i /tmp/recover-config.conf -a -v"
+          And the user runs "gprecoverseg -i /tmp/recover-config.conf -a -v --parallel-rsync-degree 2"
           Then gprecoverseg should return a return code of 0
           When check hostname and address updated on segment configuration with the saved information
           And all the segments are running
@@ -2479,7 +2485,7 @@ Scenario Outline: gprecoverseg content option should fail if not provided with -
     Examples:
         | scenario      | args                    |
         | incremental   | -a  -c 0                |
-        | differential  | -a --differential -c 0  |
+        | differential  | -a --differential --parallel-rsync-degree 2 -c 0  |
         | full          | -aF  -c 0               |
 
 @demo_cluster
@@ -2608,10 +2614,10 @@ Scenario Outline: <scenario> gprecoverseg -c content should succeed when one or 
     And the cluster is rebalanced
 
     Examples:
-        | scenario      | args                |
-        | incremental   | -a                  |
-        | differential  | -a --differential   |
-        | full          | -aF                 |
+        | scenario      | args                                          |
+        | incremental   | -a                                            |
+        | differential  | -a --differential --parallel-rsync-degree 2   |
+        | full          | -aF                                           |
   @demo_cluster
   @concourse_cluster
   Scenario: Rebalance operation should provide info if mirror promotion is taking time
