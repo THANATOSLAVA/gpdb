@@ -399,9 +399,9 @@ def main():
     if not args.is_prod and args.directed_release:
         raise Exception('--directed flag can be used only with the --prod flag')
 
-    if args.os_type != "rocky8" and args.os_type != "centos7" and args.os_type != "rhel9" and args.without_asserts == 'True':
+    if args.os_type != "rocky8" and args.os_type != "centos7" and args.os_type != "rocky9" and args.without_asserts == 'True':
         raise Exception('--without asserts flag = \'True\' can be used only with default platforms rocky8,centos7 & '
-                        'rhel9 !')
+                        'rocky9 !')
 
     output_path_is_set = os.path.basename(args.output_filepath) != default_output_filename
     if (args.user != subprocess.check_output(["git", "config", "--get", "user.name"]).decode('utf-8').replace(" ", "").rstrip() and output_path_is_set):
