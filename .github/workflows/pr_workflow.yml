@@ -7,12 +7,17 @@ on:
       - '**.md'
       - 'gpdb-doc/**'
       - 'README**'
+      - 'gpMgmt/doc/**'
     types:
       - opened
       - reopened
       - synchronize # When a commit is pushed to a PR branch
 
   workflow_dispatch:
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 env:
   DOCKER_REGISTRY: tds-greenplum-docker-virtual.usw1.packages.broadcom.com
