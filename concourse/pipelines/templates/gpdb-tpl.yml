@@ -3394,6 +3394,7 @@ jobs:
       GPDB_LICENSE: Broadcom Software EULA
       GPDB_URL: https://support.broadcom.com
       GPDB_OSS: false
+      COMPONENT_PACKAGING: false
   - task: rename_rc_artifacts
     timeout: 24h
     image: gpdb6-[[ os_type ]]-build
