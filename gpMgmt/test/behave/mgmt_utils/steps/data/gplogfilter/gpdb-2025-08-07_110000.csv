@@ -1,0 +1,3 @@
+2025-08-07 11:00:00.123456 UTC,,,p129,th-129,,,,0,,,seg-1,,,,,"INFO","00000","Test message at 11:00 - within range",,,,,,,0,,"test.c",106,
+2025-08-07 11:30:00.789012 UTC,,,p130,th-130,,,,0,,,seg-1,,,,,"WARNING","00000","Warning message at 11:30 - within range",,,,,,,0,,"test.c",107,
+2025-08-07 11:45:00.345678 UTC,,,p131,th-131,,,,0,,,seg-1,,,,,"INFO","00000","Test message with special chars: []{}&*?<>",,,,,,,0,,"test.c",108,

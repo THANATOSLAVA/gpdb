@@ -14,6 +14,7 @@ import os
 import os.path
 import re
 import sys
+from datetime import datetime
 
 from optparse import Option, OptionGroup, OptionParser, OptionValueError, SUPPRESS_USAGE
 
@@ -259,6 +260,63 @@ def openInputFile(ifn, options):
     return fileIn, filesToClose, ifn, zname
 
 
+def skip_file_by_mtime(ifn, zname, begin, files_auto_discovered, options):
+    """
+    Check if a file should be skipped based on its modification time.
+    Only applies modification time filtering for auto-discovered files to avoid 
+    issues with copied/archived files that users explicitly specify.
+    """
+    if not files_auto_discovered or not begin:
+        return False
+
+    try:
+        file_mtime = datetime.fromtimestamp(os.path.getmtime(ifn))
+
+        # Skip files where last modified time is before begin time
+        if file_mtime < begin:
+            if options.verbose:
+                print >> sys.stderr, "SKIP file (last modified time %s before begin time %s): %s" % (file_mtime.strftime('%Y-%m-%d %H:%M:%S'), begin, zname)
+            return True
+
+    except (OSError, ValueError), e:
+        # If we can't get file mtime, be conservative and process the file
+        if options.verbose:
+            print >> sys.stderr, "Could not get file modification time for %s: %s" % (zname, e)
+
+    return False
+
+
+def skip_csv_file_by_filename(zname, end, options):
+    """
+    Check if a CSV file should be skipped based on its filename timestamp.
+    Applies to files that start with 'gpdb' and end with '.csv'.
+    """
+    if not (zname.startswith('gpdb') and zname.endswith('.csv') and end):
+        return False
+
+    goodFormat = True
+    filedate = None
+    try:
+        # try format YYYY-MM-DD_HHMMSS
+        filedate = datetime.strptime(zname[5:-4], '%Y-%m-%d_%H%M%S')
+    except:
+        try:
+            # try format YYYY-MM-DD
+            filedate = datetime.strptime(zname[5:-4], '%Y-%m-%d')
+        except:
+            # the format isn't anything I understand
+            goodFormat = False
+
+    if goodFormat and filedate:
+        # Skip files where filename timestamp is after end time
+        if filedate > end:
+            if options.verbose:
+                print >> sys.stderr, "SKIP file (started %s after end time %s): %s" % (filedate.strftime('%Y-%m-%d %H:%M:%S'), end, zname)
+            return True
+
+    return False
+
+
 def openOutputFile(ifn, zname, options):
     filesToClose = []
 
@@ -361,8 +419,13 @@ if (options.zip is None and
     options.zip = '9'
 
 try:
+    # Track whether files were auto-discovered (safe for modification time filtering)
+    # or explicitly specified by user (potentially unsafe for modification time filtering)
+    files_auto_discovered = False
+
     # If no inputfile arg, try MASTER_DATA_DIRECTORY environment variable
     if len(args) == 0:
+        files_auto_discovered = True
         s = os.getenv('MASTER_DATA_DIRECTORY')
         if s:
             # we only support log rotation in pg_log dir.
@@ -418,26 +481,18 @@ try:
             fileIn, inputFilesToClose, ifn, zname = openInputFile(ifn, options)
 
             # if we can skip the whole file, let's do so
-            if zname.startswith('gpdb') and zname.endswith('.csv'):
-                goodFormat = True
-                try:
-                    # try format YYYY-MM-DD_HHMMSS
-                    filedate = datetime.strptime(zname[5:-4], '%Y-%m-%d_%H%M%S')
-                except:
-                    try:
-                        # try format YYYY-MM-DD
-                        filedate = datetime.strptime(zname[5:-4], '%Y-%m-%d')
-                    except:
-                        # the format isn't anything I understand
-                        goodFormat = False
+            if skip_file_by_mtime(ifn, zname, begin, files_auto_discovered, options):
+                for f in inputFilesToClose:
+                    f.close()
+                inputFilesToClose = []
+                continue
 
-                if goodFormat and begin and filedate < begin:
-                    if end and filedate > end:
-                        print >> sys.stderr, "SKIP file: %s" % zname
-                        for f in inputFilesToClose:
-                            f.close()
-                        inputFilesToClose = []
-                        continue
+            # Additional filename-based filtering for CSV files
+            if skip_csv_file_by_filename(zname, end, options):
+                for f in inputFilesToClose:
+                    f.close()
+                inputFilesToClose = []
+                continue
 
             # Announce each input file *before* its output file if --out is dir
             if options.verbose and outputFilePerInputFile:

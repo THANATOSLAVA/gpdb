@@ -1,6 +1,7 @@
 @gplogfilter
-Feature: gplogfilter tests able to read csv and gzip files
+Feature: gplogfilter tests
 
+  # Read logs from csv and gzip file scenarios
   Scenario: gplogfilter should read csv gzip non-empty file
       Given the user runs "gplogfilter -C 25 'test/behave/mgmt_utils/steps/data/gplogfilter/gpdb-2024-10-03_145458.csv.gz'"
       Then gplogfilter should return a return code of 0
@@ -40,3 +41,22 @@ Feature: gplogfilter tests able to read csv and gzip files
       Given the user runs "gplogfilter -C 1,2,3 'test/behave/mgmt_utils/steps/data/gplogfilter/gpdb-2024-10-03_145458.csv.gz'"
       Then gplogfilter should return a return code of 0
       And gplogfilter should print "2024-10-03 15:13:32.012714 IST|josunil|postgres" to stdout
+
+  # Time-based filtering scenarios
+  Scenario: gplogfilter should skip files based on filename timestamp after end time
+      Given the user runs "gplogfilter -b '2025-08-07 10:00:00' -e '2025-08-07 12:00:00' 'test/behave/mgmt_utils/steps/data/gplogfilter/gpdb-2025-08-07_100000.csv' 'test/behave/mgmt_utils/steps/data/gplogfilter/gpdb-2025-08-07_140000.csv'"
+      Then gplogfilter should return a return code of 0
+      And gplogfilter should print "SKIP file \(started 2025-08-07 14:00:00 after end time 2025-08-07 12:00:00\)\: gpdb-2025-08-07_140000.csv" on stderr as message
+      And gplogfilter should print "---------- .*/gpdb-2025-08-07_100000.csv ----------" on stderr as message
+
+  Scenario: gplogfilter should process files within time range
+      Given the user runs "gplogfilter -b '2025-08-07 10:00:00' -e '2025-08-07 14:00:00' 'test/behave/mgmt_utils/steps/data/gplogfilter/gpdb-2025-08-07_110000.csv'"
+      Then gplogfilter should return a return code of 0
+      And gplogfilter should print "---------- .*/gpdb-2025-08-07_110000.csv ----------" on stderr as message
+      And gplogfilter should not print "SKIP file" error message
+
+  Scenario: gplogfilter should work without timestamp filtering
+      Given the user runs "gplogfilter 'test/behave/mgmt_utils/steps/data/gplogfilter/gpdb-2025-08-07_100000.csv'"
+      Then gplogfilter should return a return code of 0
+      And gplogfilter should print "---------- .*/gpdb-2025-08-07_100000.csv ----------" on stderr as message
+      And gplogfilter should not print "SKIP file" error message
