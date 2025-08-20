@@ -70,6 +70,57 @@ runs:
         docker exec ${{ inputs.container-name }} bash -c "gpdb_src/concourse/scripts/ic_gpdb.bash"
       shell: bash
 
+    - name: Extract Logs on Failure
+      if: ${{ failure() || cancelled() }}
+      run: |
+        docker exec ${{ inputs.container-name }} bash -c "
+          source /usr/local/greenplum-db-devel/greenplum_path.sh
+          source gpdb_src/gpAux/gpdemo/gpdemo-env.sh
+          
+          mkdir -p /tmp/gpdb_logs
+          
+          # Extract coordinator logs
+          mkdir -p /tmp/gpdb_logs/coordinator
+          cp -r \"\$MASTER_DATA_DIRECTORY/pg_log\" /tmp/gpdb_logs/coordinator/
+          
+          # Extract standby logs
+          if [ -d \"gpdb_src/gpAux/gpdemo/datadirs/standby\" ]; then
+            mkdir -p /tmp/gpdb_logs/standby
+            cp -r gpdb_src/gpAux/gpdemo/datadirs/standby/pg_log /tmp/gpdb_logs/standby/
+          fi
+          
+          # Extract all segment logs (primary and mirror)
+          for segment_dir in /gpdb_src/gpAux/gpdemo/datadirs/dbfast*; do
+            segment_name=\$(basename \"\$segment_dir\")
+            # Find the gpseg* directory within the current segment_dir
+            for gpseg_dir in \"\$segment_dir\"/demoDataDir*; do
+              gpseg_name=\$(basename \"\$gpseg_dir\")
+              mkdir -p \"/tmp/gpdb_logs/\$segment_name/\$gpseg_name\"
+              cp -r \"\$gpseg_dir/pg_log\" \"/tmp/gpdb_logs/\$segment_name/\$gpseg_name/\"
+            done
+          done
+          
+          # Extract gpAdminLogs
+          if [ -d \"/home/gpadmin/gpAdminLogs\" ]; then
+            echo \"Found gpAdminLogs directory at: /home/gpadmin/gpAdminLogs\"
+            mkdir -p /tmp/gpdb_logs/gpAdminLogs
+            cp -r \"/home/gpadmin/gpAdminLogs\"/* /tmp/gpdb_logs/gpAdminLogs/
+            echo \"Successfully copied gpAdminLogs\"
+          fi
+          
+          tar -czf /workspace/logs.tar.gz -C /tmp/gpdb_logs .
+        "
+      shell: bash
+
+    - name: Upload Logs
+      if: ${{ failure() || cancelled() }}
+      uses: actions/upload-artifact@v3
+      with:
+        name: ${{ inputs.container-name }}_logs
+        path: logs.tar.gz
+        retention-days: 3
+        if-no-files-found: warn
+
     - name: Cleanup Container
       if: always()
       run: docker rm -f ${{ inputs.container-name }} || true

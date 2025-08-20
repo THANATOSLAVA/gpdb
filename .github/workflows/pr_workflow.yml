@@ -82,7 +82,7 @@ jobs:
       - name: Run ICW Tests
         uses: ./gpdb_src/.github/actions/run-icw-tests
         with:
-          container-name: icw_${{ matrix.optimizer }}_container
+          container-name: icw_${{ matrix.optimizer }}_asserts_${{ matrix.enable_asserts }}
           docker-image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test:latest
           make-test-command: "PGOPTIONS='-c optimizer=${{ matrix.optimizer == 'planner' && 'off' || 'on' }}' installcheck-world"
           jfrog-user: ${{ secrets.BRCM_JFROG_USER }}
