@@ -3,6 +3,7 @@ include: helpers/server_helpers.sql;
 
 -- to make test deterministic and fast
 !\retcode gpconfig -c gp_fts_mark_mirror_down_grace_period -v 0;
+!\retcode gpconfig -c gp_fts_probe_retries -v 1;
 !\retcode gpstop -u;
 
 -- Get an entry into gp_conf_history for a segment
@@ -17,7 +18,7 @@ select pg_ctl_start(datadir, port) from gp_segment_configuration where role = 'p
 select gp_request_fts_probe_scan();
 -- end_ignore
 
-!\retcode gprecoverseg -aF --no-progress;
+!\retcode gprecoverseg -a --no-progress;
 !\retcode gprecoverseg -ar;
 
 -- no segment down.
@@ -68,8 +69,8 @@ select pg_ctl_start(datadir, port) from gp_segment_configuration where role = 'p
 select wait_until_out_of_double_fault(1/*content*/, time) from last_timestamp;
 -1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
 
--- fully recover the failed primary as new mirror
-!\retcode gprecoverseg -aF --no-progress;
+-- recover the failed primary as new mirror
+!\retcode gprecoverseg -a --no-progress;
 
 !\retcode gprecoverseg -ar;
 
@@ -111,8 +112,8 @@ select pg_ctl_start(datadir, port) from gp_segment_configuration where role = 'p
 select wait_until_out_of_double_fault(0/*content*/, time) from last_timestamp;
 -1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
 
--- fully recover the failed primary as new mirror
-!\retcode gprecoverseg -aF --no-progress;
+-- recover the failed primary as new mirror
+!\retcode gprecoverseg -a --no-progress;
 
 !\retcode gprecoverseg -ar;
 
@@ -150,12 +151,13 @@ select wait_until_double_fault(1/*content*/, time) from last_timestamp;
 
 -1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) and "desc" like '%up' order by dbid;
 
--- fully recover the failed primary as new mirror
-!\retcode gprecoverseg -aF --no-progress;
+-- recover the failed primary as new mirror
+!\retcode gprecoverseg -a --no-progress;
 
 !\retcode gprecoverseg -ar;
 
 -1U: drop table last_timestamp;
 
 !\retcode gpconfig -r gp_fts_mark_mirror_down_grace_period;
+!\retcode gpconfig -r gp_fts_probe_retries;
 !\retcode gpstop -u;

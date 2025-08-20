@@ -7,6 +7,8 @@ CREATE
 -- start_ignore
 -- end_ignore
 (exited with code 0)
+!\retcode gpconfig -c gp_fts_probe_retries -v 1;
+(exited with code 0)
 !\retcode gpstop -u;
 -- start_ignore
 -- end_ignore
@@ -47,7 +49,7 @@ select gp_request_fts_probe_scan();
 (1 row)
 -- end_ignore
 
-!\retcode gprecoverseg -aF --no-progress;
+!\retcode gprecoverseg -a --no-progress;
 -- start_ignore
 -- end_ignore
 (exited with code 0)
@@ -208,8 +210,8 @@ select wait_until_out_of_double_fault(1/*content*/, time) from last_timestamp;
  3    | FTS: content id 1 is out of double fault, dbid 3 is up                        
 (8 rows)
 
--- fully recover the failed primary as new mirror
-!\retcode gprecoverseg -aF --no-progress;
+-- recover the failed primary as new mirror
+!\retcode gprecoverseg -a --no-progress;
 -- start_ignore
 
 -- end_ignore
@@ -319,8 +321,8 @@ select wait_until_out_of_double_fault(0/*content*/, time) from last_timestamp;
  5    | FTS: content id 0 is out of double fault, dbid 5 is up                        
 (4 rows)
 
--- fully recover the failed primary as new mirror
-!\retcode gprecoverseg -aF --no-progress;
+-- recover the failed primary as new mirror
+!\retcode gprecoverseg -a --no-progress;
 -- start_ignore
 -- end_ignore
 (exited with code 0)
@@ -432,8 +434,8 @@ select wait_until_double_fault(1/*content*/, time) from last_timestamp;
  3    | FTS: content id 1 is out of double fault, dbid 3 is up 
 (2 rows)
 
--- fully recover the failed primary as new mirror
-!\retcode gprecoverseg -aF --no-progress;
+-- recover the failed primary as new mirror
+!\retcode gprecoverseg -a --no-progress;
 (exited with code 0)
 
 !\retcode gprecoverseg -ar;
@@ -445,6 +447,8 @@ DROP
 !\retcode gpconfig -r gp_fts_mark_mirror_down_grace_period;
 -- start_ignore
 -- end_ignore
+(exited with code 0)
+!\retcode gpconfig -r gp_fts_probe_retries;
 (exited with code 0)
 !\retcode gpstop -u;
 -- start_ignore
