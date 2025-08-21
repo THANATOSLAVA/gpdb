@@ -872,8 +872,7 @@ CGroup::AppendStats(CMemoryPool *mp, IStatistics *stats)
 		gp.InitStats(stats_copy);
 	}
 
-	current_stats->Release();
-	current_stats = NULL;
+	CRefCount::SafeRelease(current_stats);
 }
 
 
