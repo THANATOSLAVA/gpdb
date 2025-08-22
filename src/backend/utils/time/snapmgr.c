@@ -262,6 +262,22 @@ static Snapshot GetRestorePointBasedSnapshot(void)
 		FirstSnapshotSet = true;
 		CurrentSnapshot = CachedRpSnapshot;
 		LWLockRelease(RestorePointSnapshotHashLock);
+
+		/*
+		 * Currently, we only support repeatable-read isolation level when using 
+		 * restore point mode. In repeatable-read, the first snapshot must live
+		 * until the end of xact, so we must make a copy of it and register it.
+		 * If we are instead using a fresh new imported snapshot, this would be
+		 * done in SetTransactionSnapshot().
+		 */
+		Assert(IsolationUsesXactSnapshot() && !IsolationIsSerializable());
+		/* Make a saved copy */
+		CurrentSnapshot = CopySnapshot(CurrentSnapshot, false);
+		FirstXactSnapshot = CurrentSnapshot;
+		/* Mark it as "registered" in FirstXactSnapshot */
+		FirstXactSnapshot->regd_count++;
+		RegisteredSnapshots++;
+
 		return CurrentSnapshot;
 	}
 

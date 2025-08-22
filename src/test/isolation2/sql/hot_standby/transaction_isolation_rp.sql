@@ -36,14 +36,14 @@ create extension if not exists gp_pitr;
 1: insert into hs_rp_basic values(1, 'complete_after_rp1_1pc');
 
 -- standby sees expected result
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 
 -- more completed transactions, including completing the in-progress one
 1: insert into hs_rp_basic select i,'complete_after_rp1' from generate_series(1,5) i;
 2: update hs_rp_basic set b = 'in_progress_at_rp1_complete_after_rp1' where b = 'in_progress';
 2: end;
 -- still won't be seen on the standby
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 
 -- a new RP is created
 1: select gp_create_restore_point_and_wait('rp2', ARRAY[-1,0,1,2]);
@@ -53,11 +53,11 @@ create extension if not exists gp_pitr;
 -- the standby uses it, and sees all that completed before 'rp2';
 -- also testing that we can set the GUC over the session.
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp2';
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 
 -- using an earlier RP, and sees result according to that
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp1';
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 
 -- smoke test to verify functions that do not need snapshot
 -- with snapshot mode as restorepoint
@@ -71,9 +71,9 @@ create extension if not exists gp_pitr;
 1: insert into hs_rp_multi_slice1 select i, i+1 from generate_series(1,5)i;
 1: insert into hs_rp_multi_slice2 select i, i+2 from generate_series(1,5)i;
 -1S: set gp_hot_standby_snapshot_mode = 'inconsistent';
--1S: select s1.a, s1.b, s2.a from hs_rp_multi_slice1 s1, hs_rp_multi_slice2 s2 where s1.a = s2.b;
+-1S: select s1.a, s1.b, s2.a from hs_rp_multi_slice1 s1, hs_rp_multi_slice2 s2 where s1.a = s2.b order by 1,2,3;
 -1S: begin;
--1S: declare hs_curs1 cursor for select * from hs_rp_basic;
+-1S: declare hs_curs1 cursor for select * from hs_rp_basic order by 1,2;
 -1S: fetch all from hs_curs1;
 -1S: close hs_curs1;
 -1S: end;
@@ -87,7 +87,7 @@ create extension if not exists gp_pitr;
 !\retcode gpstop -u;
 
 -- error out
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 
 !\retcode gpconfig -c default_transaction_isolation -v "'repeatable read'";
 !\retcode gpstop -u;
@@ -100,17 +100,17 @@ create extension if not exists gp_pitr;
 !\retcode gpconfig -r gp_hot_standby_snapshot_restore_point_name;
 !\retcode gpstop -u;
 -1S: reset gp_hot_standby_snapshot_restore_point_name;
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 
 -- standby uses an invalid RP name, should complain
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp-non-exist';
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 
 -- primary creates a same-name RP, standby won't create snapshot for it,
 -- and still use the old snapshot
 1: select gp_create_restore_point_and_wait('rp1', '{}'::int[]);
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp1';
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 
 ----------------------------------------------------------------
 -- Coverage for gp_max_restore_point_snapshots
@@ -129,10 +129,10 @@ create extension if not exists gp_pitr;
 1: select gp_create_restore_point_and_wait('rp-bad', '{}'::int[]);
 
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp-good';
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp-bad';
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 
 1q:
 -1Sq:
@@ -158,10 +158,10 @@ create extension if not exists gp_pitr;
 
 -- This RP is only replayed on (some) QEs so far, so the query will fail.
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp-qe-only';
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 -- And if we use 'rp3', it should work.
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp3';
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 
 -- resume replay on QD
 -1S: select pg_xlog_replay_resume();
@@ -174,10 +174,10 @@ create extension if not exists gp_pitr;
 
 -- This RP is only replayed on QD so far, so the query will fail.
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp-qd-only';
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 -- And if we use 'rp3', it should work.
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp3';
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 
 --resume
 -1S: select pg_xlog_replay_resume() from gp_dist_random('gp_id');
@@ -220,7 +220,7 @@ create extension if not exists gp_pitr;
 -1Sq:
 
 -- sees expected result corresponding to the RP
--1S: select * from hs_rp_crash;
+-1S: select * from hs_rp_crash order by 1,2;
 
 -- standby segment restarts, and still can use previous RP too
 
@@ -229,7 +229,7 @@ create extension if not exists gp_pitr;
 -1Sq:
 
 -- sees expected result corresponding to the RP
--1S: select * from hs_rp_crash;
+-1S: select * from hs_rp_crash order by 1,2;
 
 --
 -- Case 2: standby coordinator/segment restart, and replay from a checkpoint 
@@ -264,7 +264,7 @@ create extension if not exists gp_pitr;
 -1Sq:
 
 -- sees expected result corresponding to the RP
--1S: select * from hs_rp_crash;
+-1S: select * from hs_rp_crash order by 1,2;
 
 -- standby segment restarts, and still can use previous RP too
 
@@ -273,7 +273,7 @@ create extension if not exists gp_pitr;
 -1Sq:
 
 -- sees expected result corresponding to the RP
--1S: select * from hs_rp_crash;
+-1S: select * from hs_rp_crash order by 1,2;
 
 ----------------------------------------------------------------
 -- Snapshot conflict test
@@ -284,24 +284,62 @@ create extension if not exists gp_pitr;
 -- The primary inserts some rows, creates an RP, then deletes & vacuums all the rows.
 -- The standby query, using that RP, will conflict and be cancelled.
 1: insert into hs_rp_conflict select * from generate_series(1,10);
-1: select gp_create_restore_point_and_wait('rp_conflict', ARRAY[-1,0,1,2]);
--1S: set gp_hot_standby_snapshot_restore_point_name = 'rp_conflict';
+1: select gp_create_restore_point_and_wait('rp_conflict1', ARRAY[-1,0,1,2]);
+!\retcode gpconfig -c gp_hot_standby_snapshot_restore_point_name -v rp_conflict1;
+!\retcode gpstop -u;
 1: delete from hs_rp_conflict;
 1: vacuum hs_rp_conflict;
-1q:
 
 -- The RP is invalidated and the snapshot deleted, the query will fail
 -1S: select count(*) from hs_rp_conflict;
 -1Sq:
 
--- Because the VACUUM invalidates the latest RP, it effectively also invalidated all 
+-- Test that an ongoing standby transaction will see the conflict and error out
+1: insert into hs_rp_conflict select * from generate_series(1,100);
+1: select gp_create_restore_point_and_wait('rp_conflict2', ARRAY[-1,0,1,2]);
+1: checkpoint;
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp_conflict2';
+-1S: begin;
+-1S: select count(*) from hs_rp_conflict;
+1: delete from hs_rp_conflict where a > 90;
+1: vacuum hs_rp_conflict;
+1: checkpoint;
+-- should error out
+-1S: select count(*) from hs_rp_conflict;
+-1S: end;
+-1Sq:
+
+-- Same as the previous case, but let the ongoing standby transaction use a
+-- cached snapshot.
+1: select gp_create_restore_point_and_wait('rp_conflict3', ARRAY[-1,0,1,2]);
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp_conflict3';
+-1S: select count(*) from hs_rp_conflict;
+-- this will use a cached snapshot
+-1S: begin;
+-1S: select count(*) from hs_rp_conflict;
+1: delete from hs_rp_conflict where a > 80;
+1: vacuum hs_rp_conflict;
+1: checkpoint;
+-- should error out
+-1S: select count(*) from hs_rp_conflict;
+-1S: end;
+
+1q:
+-1Sq:
+
+-- Because the VACUUM invalidates the latest RP, it effectively also invalidated all
 -- RPs prior to that. So segments shouldn't have any snapshots left on disk.
 -- In order to run the pg_ls_dir, first set the snapshot mode to inconsistent (since all RPs/snapshots are gone).
 !\retcode gpconfig -c gp_hot_standby_snapshot_mode -v inconsistent;
 !\retcode gpstop -u;
--1S: select gp_segment_id, pg_ls_dir('pg_snapshots') from gp_dist_random('gp_id');
--- coordinator still has it because snapshot conflict only happens on segments.
--1S: select pg_ls_dir('pg_snapshots');
+-1S: select gp_segment_id, pg_ls_dir('pg_snapshots') from gp_dist_random('gp_id') order by 1;
+-- On the coordinator, the result could vary depending on whether the table pruning
+-- takes place in some unrelated queries. When it happens, some of the updated tuples
+-- in the pg_stat_last_operation table (due to VACUUM) could be cleaned up, producing
+-- CLEANUP wal record which might conflict with some rp snapshots. The only rp snapshot
+-- that for sure won't conflict is the newest one. To make test stable, just verify
+-- that the last snapshot still exists.
+-1S: select * from pg_ls_dir('pg_snapshots') where pg_ls_dir = 'gp_snapshot_for_restorepoint_rp_conflict3';
 -1Sq:
 -- restart it should clean up all snapshots on coordinator.
 !\retcode gpstop -ar;
@@ -321,7 +359,7 @@ create extension if not exists gp_pitr;
 -1S: show gp_enable_gpperfmon;
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp_gpperfmon';
 -- even though the guc is turned on, queries shouldn't error out
--1S: select * from hs_rp_gpperfmon;
+-1S: select * from hs_rp_gpperfmon order by 1;
 
 1q:
 -1Sq:
@@ -345,7 +383,7 @@ create extension if not exists gp_pitr;
 
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp_cached';
 -- first query on HS will cache the snapshot for above set restore-point
--1S: select * from hs_cached_snap;
+-1S: select * from hs_cached_snap order by 1;
 -1S: select pg_ls_dir('pg_snapshots');
 
 -- Function to remove snapshot from standby cordinator
@@ -377,7 +415,7 @@ $$;
 -1S: select pg_ls_dir('pg_snapshots');
 
 -- second query will use the cached snapshot
--1S: select * from hs_cached_snap;
+-1S: select * from hs_cached_snap order by 1;
 1q:
 -1Sq:
 

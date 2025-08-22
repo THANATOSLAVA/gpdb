@@ -5,18 +5,28 @@ create extension if not exists gp_pitr;
 CREATE
 
 !\retcode gpconfig -c gp_hot_standby_snapshot_mode -v restorepoint;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpconfig -c default_transaction_isolation -v "'repeatable read'";
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 -- we will smoke testing the related logging under Debug_print_snapshot_dtm too
 !\retcode gpconfig -c debug_print_snapshot_dtm -v true --skipvalidation;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 -- turn off autostats since it causes unexpected conflicts on the standby by
 -- creating update/delete like xlog records for pg_statistic which are then
 -- "cleaned" using the clean record. This clean record causes the conflict
 !\retcode gpconfig -c gp_autostats_mode -v none;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpstop -u;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 
 ----------------------------------------------------------------
@@ -45,8 +55,12 @@ INSERT 1
 (1 row)
 -- set the RP to use at system-level, this is what would typically be done in real life (e.g. in GPDR)
 !\retcode gpconfig -c gp_hot_standby_snapshot_restore_point_name -v rp1;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpstop -u;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 
 -- transactions after the RP: won't be visible on standby
@@ -56,15 +70,15 @@ INSERT 5
 INSERT 1
 
 -- standby sees expected result
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
  a | b                       
 ---+-------------------------
- 5 | complete_before_rp1_2pc 
- 1 | complete_before_rp1_2pc 
  1 | complete_before_rp1_1pc 
+ 1 | complete_before_rp1_2pc 
  2 | complete_before_rp1_2pc 
  3 | complete_before_rp1_2pc 
  4 | complete_before_rp1_2pc 
+ 5 | complete_before_rp1_2pc 
 (6 rows)
 
 -- more completed transactions, including completing the in-progress one
@@ -75,15 +89,15 @@ UPDATE 5
 2: end;
 END
 -- still won't be seen on the standby
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
  a | b                       
 ---+-------------------------
- 1 | complete_before_rp1_2pc 
  1 | complete_before_rp1_1pc 
- 5 | complete_before_rp1_2pc 
+ 1 | complete_before_rp1_2pc 
  2 | complete_before_rp1_2pc 
  3 | complete_before_rp1_2pc 
  4 | complete_before_rp1_2pc 
+ 5 | complete_before_rp1_2pc 
 (6 rows)
 
 -- a new RP is created
@@ -101,45 +115,45 @@ INSERT 5
 -- also testing that we can set the GUC over the session.
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp2';
 SET
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
  a | b                                     
 ---+---------------------------------------
- 5 | complete_before_rp1_2pc               
- 5 | complete_after_rp1_2pc                
- 5 | complete_after_rp1                    
- 5 | in_progress_at_rp1_complete_after_rp1 
- 2 | complete_before_rp1_2pc               
- 3 | complete_before_rp1_2pc               
- 4 | complete_before_rp1_2pc               
- 2 | complete_after_rp1_2pc                
- 3 | complete_after_rp1_2pc                
- 4 | complete_after_rp1_2pc                
- 2 | complete_after_rp1                    
- 3 | complete_after_rp1                    
- 4 | complete_after_rp1                    
- 2 | in_progress_at_rp1_complete_after_rp1 
- 3 | in_progress_at_rp1_complete_after_rp1 
- 4 | in_progress_at_rp1_complete_after_rp1 
- 1 | complete_before_rp1_2pc               
- 1 | complete_before_rp1_1pc               
- 1 | complete_after_rp1_2pc                
- 1 | complete_after_rp1_1pc                
  1 | complete_after_rp1                    
+ 1 | complete_after_rp1_1pc                
+ 1 | complete_after_rp1_2pc                
+ 1 | complete_before_rp1_1pc               
+ 1 | complete_before_rp1_2pc               
  1 | in_progress_at_rp1_complete_after_rp1 
+ 2 | complete_after_rp1                    
+ 2 | complete_after_rp1_2pc                
+ 2 | complete_before_rp1_2pc               
+ 2 | in_progress_at_rp1_complete_after_rp1 
+ 3 | complete_after_rp1                    
+ 3 | complete_after_rp1_2pc                
+ 3 | complete_before_rp1_2pc               
+ 3 | in_progress_at_rp1_complete_after_rp1 
+ 4 | complete_after_rp1                    
+ 4 | complete_after_rp1_2pc                
+ 4 | complete_before_rp1_2pc               
+ 4 | in_progress_at_rp1_complete_after_rp1 
+ 5 | complete_after_rp1                    
+ 5 | complete_after_rp1_2pc                
+ 5 | complete_before_rp1_2pc               
+ 5 | in_progress_at_rp1_complete_after_rp1 
 (22 rows)
 
 -- using an earlier RP, and sees result according to that
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp1';
 SET
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
  a | b                       
 ---+-------------------------
+ 1 | complete_before_rp1_1pc 
+ 1 | complete_before_rp1_2pc 
  2 | complete_before_rp1_2pc 
  3 | complete_before_rp1_2pc 
  4 | complete_before_rp1_2pc 
  5 | complete_before_rp1_2pc 
- 1 | complete_before_rp1_2pc 
- 1 | complete_before_rp1_1pc 
 (6 rows)
 
 -- smoke test to verify functions that do not need snapshot
@@ -166,52 +180,52 @@ INSERT 5
 INSERT 5
 -1S: set gp_hot_standby_snapshot_mode = 'inconsistent';
 SET
--1S: select s1.a, s1.b, s2.a from hs_rp_multi_slice1 s1, hs_rp_multi_slice2 s2 where s1.a = s2.b;
+-1S: select s1.a, s1.b, s2.a from hs_rp_multi_slice1 s1, hs_rp_multi_slice2 s2 where s1.a = s2.b order by 1,2,3;
  a | b | a 
 ---+---+---
- 4 | 5 | 2 
  3 | 4 | 1 
+ 4 | 5 | 2 
  5 | 6 | 3 
 (3 rows)
 -1S: begin;
 BEGIN
--1S: declare hs_curs1 cursor for select * from hs_rp_basic;
+-1S: declare hs_curs1 cursor for select * from hs_rp_basic order by 1,2;
 DECLARE
 -1S: fetch all from hs_curs1;
  a | b                                     
 ---+---------------------------------------
- 2 | complete_before_rp1_2pc               
- 3 | complete_before_rp1_2pc               
- 4 | complete_before_rp1_2pc               
- 2 | complete_after_rp1_2pc                
- 3 | complete_after_rp1_2pc                
- 4 | complete_after_rp1_2pc                
- 2 | complete_after_rp1                    
- 3 | complete_after_rp1                    
- 4 | complete_after_rp1                    
- 2 | in_progress_at_rp1_complete_after_rp1 
- 3 | in_progress_at_rp1_complete_after_rp1 
- 4 | in_progress_at_rp1_complete_after_rp1 
- 2 | complete_after_rp2_2pc                
- 3 | complete_after_rp2_2pc                
- 4 | complete_after_rp2_2pc                
- 2 | complete_after_rp2_1pc                
- 3 | complete_after_rp2_1pc                
- 4 | complete_after_rp2_1pc                
- 1 | complete_before_rp1_2pc               
- 1 | complete_before_rp1_1pc               
- 1 | complete_after_rp1_2pc                
- 1 | complete_after_rp1_1pc                
  1 | complete_after_rp1                    
- 1 | in_progress_at_rp1_complete_after_rp1 
- 1 | complete_after_rp2_2pc                
+ 1 | complete_after_rp1_1pc                
+ 1 | complete_after_rp1_2pc                
  1 | complete_after_rp2_1pc                
- 5 | complete_before_rp1_2pc               
- 5 | complete_after_rp1_2pc                
+ 1 | complete_after_rp2_2pc                
+ 1 | complete_before_rp1_1pc               
+ 1 | complete_before_rp1_2pc               
+ 1 | in_progress_at_rp1_complete_after_rp1 
+ 2 | complete_after_rp1                    
+ 2 | complete_after_rp1_2pc                
+ 2 | complete_after_rp2_1pc                
+ 2 | complete_after_rp2_2pc                
+ 2 | complete_before_rp1_2pc               
+ 2 | in_progress_at_rp1_complete_after_rp1 
+ 3 | complete_after_rp1                    
+ 3 | complete_after_rp1_2pc                
+ 3 | complete_after_rp2_1pc                
+ 3 | complete_after_rp2_2pc                
+ 3 | complete_before_rp1_2pc               
+ 3 | in_progress_at_rp1_complete_after_rp1 
+ 4 | complete_after_rp1                    
+ 4 | complete_after_rp1_2pc                
+ 4 | complete_after_rp2_1pc                
+ 4 | complete_after_rp2_2pc                
+ 4 | complete_before_rp1_2pc               
+ 4 | in_progress_at_rp1_complete_after_rp1 
  5 | complete_after_rp1                    
- 5 | in_progress_at_rp1_complete_after_rp1 
- 5 | complete_after_rp2_2pc                
+ 5 | complete_after_rp1_2pc                
  5 | complete_after_rp2_1pc                
+ 5 | complete_after_rp2_2pc                
+ 5 | complete_before_rp1_2pc               
+ 5 | in_progress_at_rp1_complete_after_rp1 
 (32 rows)
 -1S: close hs_curs1;
 CLOSE
@@ -225,18 +239,26 @@ SET
 ----------------------------------------------------------------
 
 !\retcode gpconfig -c default_transaction_isolation -v "'read committed'";
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpstop -u;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 
 -- error out
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 ERROR:  restorepoint snapshot mode requires an isolation level of REPEATABLE READ
 HINT:  Consider setting default_transaction_isolation to 'REPEATABLE READ' cluster wide.
 
 !\retcode gpconfig -c default_transaction_isolation -v "'repeatable read'";
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpstop -u;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 
 ----------------------------------------------------------------
@@ -245,12 +267,16 @@ HINT:  Consider setting default_transaction_isolation to 'REPEATABLE READ' clust
 
 -- no RP name is given, should error out.
 !\retcode gpconfig -r gp_hot_standby_snapshot_restore_point_name;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpstop -u;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 -1S: reset gp_hot_standby_snapshot_restore_point_name;
 RESET
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 ERROR:  gp_hot_standby_snapshot_restore_point_name is not set
 HINT:  This hot standby server is under 'restorepoint' snapshot mode. To use the hot standby feature, create a restore point on primary coordinator using gp_create_restore_point, and set gp_hot_standby_snapshot_restore_point_name on the standby accordingly.
 Use 'inconsistent' snapshot mode only if there is no write activity on primary. Otherwise, the query results on hot standby might be inconsistent.
@@ -258,7 +284,7 @@ Use 'inconsistent' snapshot mode only if there is no write activity on primary. 
 -- standby uses an invalid RP name, should complain
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp-non-exist';
 SET
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 ERROR:  cannot find snapshot to use for restore point "rp-non-exist"
 DETAIL:  The restore point does not exist or the corresponding snapshot has been invalidated.
 HINT:  Please create a new one on primary coordinator using gp_create_restore_point.
@@ -272,15 +298,15 @@ HINT:  Please create a new one on primary coordinator using gp_create_restore_po
 (1 row)
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp1';
 SET
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
  a | b                       
 ---+-------------------------
- 5 | complete_before_rp1_2pc 
+ 1 | complete_before_rp1_1pc 
+ 1 | complete_before_rp1_2pc 
  2 | complete_before_rp1_2pc 
  3 | complete_before_rp1_2pc 
  4 | complete_before_rp1_2pc 
- 1 | complete_before_rp1_2pc 
- 1 | complete_before_rp1_1pc 
+ 5 | complete_before_rp1_2pc 
 (6 rows)
 
 ----------------------------------------------------------------
@@ -293,8 +319,12 @@ SET
 
 -- set the GUC to 1
 !\retcode gpconfig -c gp_max_restore_point_snapshots -v 1;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpstop -ar -M fast;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 
 -- primary creates more RP, but standby won't create snapshot for it
@@ -311,46 +341,46 @@ SET
 
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp-good';
 SET
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
  a | b                                     
 ---+---------------------------------------
- 1 | complete_before_rp1_2pc               
- 1 | complete_before_rp1_1pc               
- 1 | complete_after_rp1_2pc                
- 1 | complete_after_rp1_1pc                
  1 | complete_after_rp1                    
- 1 | in_progress_at_rp1_complete_after_rp1 
- 1 | complete_after_rp2_2pc                
+ 1 | complete_after_rp1_1pc                
+ 1 | complete_after_rp1_2pc                
  1 | complete_after_rp2_1pc                
- 5 | complete_before_rp1_2pc               
- 5 | complete_after_rp1_2pc                
- 5 | complete_after_rp1                    
- 5 | in_progress_at_rp1_complete_after_rp1 
- 5 | complete_after_rp2_2pc                
- 5 | complete_after_rp2_1pc                
- 2 | complete_before_rp1_2pc               
- 3 | complete_before_rp1_2pc               
- 4 | complete_before_rp1_2pc               
- 2 | complete_after_rp1_2pc                
- 3 | complete_after_rp1_2pc                
- 4 | complete_after_rp1_2pc                
+ 1 | complete_after_rp2_2pc                
+ 1 | complete_before_rp1_1pc               
+ 1 | complete_before_rp1_2pc               
+ 1 | in_progress_at_rp1_complete_after_rp1 
  2 | complete_after_rp1                    
- 3 | complete_after_rp1                    
- 4 | complete_after_rp1                    
- 2 | in_progress_at_rp1_complete_after_rp1 
- 3 | in_progress_at_rp1_complete_after_rp1 
- 4 | in_progress_at_rp1_complete_after_rp1 
- 2 | complete_after_rp2_2pc                
- 3 | complete_after_rp2_2pc                
- 4 | complete_after_rp2_2pc                
+ 2 | complete_after_rp1_2pc                
  2 | complete_after_rp2_1pc                
+ 2 | complete_after_rp2_2pc                
+ 2 | complete_before_rp1_2pc               
+ 2 | in_progress_at_rp1_complete_after_rp1 
+ 3 | complete_after_rp1                    
+ 3 | complete_after_rp1_2pc                
  3 | complete_after_rp2_1pc                
+ 3 | complete_after_rp2_2pc                
+ 3 | complete_before_rp1_2pc               
+ 3 | in_progress_at_rp1_complete_after_rp1 
+ 4 | complete_after_rp1                    
+ 4 | complete_after_rp1_2pc                
  4 | complete_after_rp2_1pc                
+ 4 | complete_after_rp2_2pc                
+ 4 | complete_before_rp1_2pc               
+ 4 | in_progress_at_rp1_complete_after_rp1 
+ 5 | complete_after_rp1                    
+ 5 | complete_after_rp1_2pc                
+ 5 | complete_after_rp2_1pc                
+ 5 | complete_after_rp2_2pc                
+ 5 | complete_before_rp1_2pc               
+ 5 | in_progress_at_rp1_complete_after_rp1 
 (32 rows)
 
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp-bad';
 SET
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 ERROR:  cannot find snapshot to use for restore point "rp-bad"
 DETAIL:  The restore point does not exist or the corresponding snapshot has been invalidated.
 HINT:  Please increase gp_max_restore_point_snapshots and create a new one on primary coordinator using gp_create_restore_point.
@@ -359,8 +389,12 @@ HINT:  Please increase gp_max_restore_point_snapshots and create a new one on pr
 -1Sq: ... <quitting>
 
 !\retcode gpconfig -r gp_max_restore_point_snapshots;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpstop -ar;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 
 ----------------------------------------------------------------
@@ -376,8 +410,12 @@ SET
                                   
 (1 row)
 !\retcode gpconfig -c gp_hot_standby_snapshot_restore_point_name -v rp3;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpstop -u;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 
 --
@@ -397,48 +435,48 @@ SET
 -- This RP is only replayed on (some) QEs so far, so the query will fail.
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp-qe-only';
 SET
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
 ERROR:  cannot find snapshot to use for restore point "rp-qe-only"
 DETAIL:  The restore point does not exist or the corresponding snapshot has been invalidated.
 HINT:  Please create a new one on primary coordinator using gp_create_restore_point.
 -- And if we use 'rp3', it should work.
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp3';
 SET
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
  a | b                                     
 ---+---------------------------------------
- 5 | complete_before_rp1_2pc               
- 5 | complete_after_rp1_2pc                
- 5 | complete_after_rp1                    
- 5 | in_progress_at_rp1_complete_after_rp1 
- 5 | complete_after_rp2_2pc                
- 5 | complete_after_rp2_1pc                
- 1 | complete_before_rp1_2pc               
- 1 | complete_before_rp1_1pc               
- 1 | complete_after_rp1_2pc                
- 1 | complete_after_rp1_1pc                
  1 | complete_after_rp1                    
- 1 | in_progress_at_rp1_complete_after_rp1 
- 1 | complete_after_rp2_2pc                
+ 1 | complete_after_rp1_1pc                
+ 1 | complete_after_rp1_2pc                
  1 | complete_after_rp2_1pc                
- 2 | complete_before_rp1_2pc               
- 3 | complete_before_rp1_2pc               
- 4 | complete_before_rp1_2pc               
- 2 | complete_after_rp1_2pc                
- 3 | complete_after_rp1_2pc                
- 4 | complete_after_rp1_2pc                
+ 1 | complete_after_rp2_2pc                
+ 1 | complete_before_rp1_1pc               
+ 1 | complete_before_rp1_2pc               
+ 1 | in_progress_at_rp1_complete_after_rp1 
  2 | complete_after_rp1                    
- 3 | complete_after_rp1                    
- 4 | complete_after_rp1                    
- 2 | in_progress_at_rp1_complete_after_rp1 
- 3 | in_progress_at_rp1_complete_after_rp1 
- 4 | in_progress_at_rp1_complete_after_rp1 
- 2 | complete_after_rp2_2pc                
- 3 | complete_after_rp2_2pc                
- 4 | complete_after_rp2_2pc                
+ 2 | complete_after_rp1_2pc                
  2 | complete_after_rp2_1pc                
+ 2 | complete_after_rp2_2pc                
+ 2 | complete_before_rp1_2pc               
+ 2 | in_progress_at_rp1_complete_after_rp1 
+ 3 | complete_after_rp1                    
+ 3 | complete_after_rp1_2pc                
  3 | complete_after_rp2_1pc                
+ 3 | complete_after_rp2_2pc                
+ 3 | complete_before_rp1_2pc               
+ 3 | in_progress_at_rp1_complete_after_rp1 
+ 4 | complete_after_rp1                    
+ 4 | complete_after_rp1_2pc                
  4 | complete_after_rp2_1pc                
+ 4 | complete_after_rp2_2pc                
+ 4 | complete_before_rp1_2pc               
+ 4 | in_progress_at_rp1_complete_after_rp1 
+ 5 | complete_after_rp1                    
+ 5 | complete_after_rp1_2pc                
+ 5 | complete_after_rp2_1pc                
+ 5 | complete_after_rp2_2pc                
+ 5 | complete_before_rp1_2pc               
+ 5 | in_progress_at_rp1_complete_after_rp1 
 (32 rows)
 
 -- resume replay on QD
@@ -467,48 +505,48 @@ SET
 -- This RP is only replayed on QD so far, so the query will fail.
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp-qd-only';
 SET
--1S: select * from hs_rp_basic;
-ERROR:  cannot find snapshot to use for restore point "rp-qd-only"  (seg0 slice1 127.0.1.1:7005 pid=30429)
+-1S: select * from hs_rp_basic order by 1,2;
+ERROR:  cannot find snapshot to use for restore point "rp-qd-only"  (seg0 slice1 127.0.1.1:6005 pid=3101545)
 DETAIL:  The restore point does not exist or the corresponding snapshot has been invalidated.
 HINT:  Please create a new one on primary coordinator using gp_create_restore_point.
 -- And if we use 'rp3', it should work.
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp3';
 SET
--1S: select * from hs_rp_basic;
+-1S: select * from hs_rp_basic order by 1,2;
  a | b                                     
 ---+---------------------------------------
- 5 | complete_before_rp1_2pc               
- 5 | complete_after_rp1_2pc                
- 5 | complete_after_rp1                    
- 5 | in_progress_at_rp1_complete_after_rp1 
- 5 | complete_after_rp2_2pc                
- 5 | complete_after_rp2_1pc                
- 1 | complete_before_rp1_2pc               
- 1 | complete_before_rp1_1pc               
- 1 | complete_after_rp1_2pc                
- 1 | complete_after_rp1_1pc                
  1 | complete_after_rp1                    
- 1 | in_progress_at_rp1_complete_after_rp1 
- 1 | complete_after_rp2_2pc                
+ 1 | complete_after_rp1_1pc                
+ 1 | complete_after_rp1_2pc                
  1 | complete_after_rp2_1pc                
- 2 | complete_before_rp1_2pc               
- 3 | complete_before_rp1_2pc               
- 4 | complete_before_rp1_2pc               
- 2 | complete_after_rp1_2pc                
- 3 | complete_after_rp1_2pc                
- 4 | complete_after_rp1_2pc                
+ 1 | complete_after_rp2_2pc                
+ 1 | complete_before_rp1_1pc               
+ 1 | complete_before_rp1_2pc               
+ 1 | in_progress_at_rp1_complete_after_rp1 
  2 | complete_after_rp1                    
- 3 | complete_after_rp1                    
- 4 | complete_after_rp1                    
- 2 | in_progress_at_rp1_complete_after_rp1 
- 3 | in_progress_at_rp1_complete_after_rp1 
- 4 | in_progress_at_rp1_complete_after_rp1 
- 2 | complete_after_rp2_2pc                
- 3 | complete_after_rp2_2pc                
- 4 | complete_after_rp2_2pc                
+ 2 | complete_after_rp1_2pc                
  2 | complete_after_rp2_1pc                
+ 2 | complete_after_rp2_2pc                
+ 2 | complete_before_rp1_2pc               
+ 2 | in_progress_at_rp1_complete_after_rp1 
+ 3 | complete_after_rp1                    
+ 3 | complete_after_rp1_2pc                
  3 | complete_after_rp2_1pc                
+ 3 | complete_after_rp2_2pc                
+ 3 | complete_before_rp1_2pc               
+ 3 | in_progress_at_rp1_complete_after_rp1 
+ 4 | complete_after_rp1                    
+ 4 | complete_after_rp1_2pc                
  4 | complete_after_rp2_1pc                
+ 4 | complete_after_rp2_2pc                
+ 4 | complete_before_rp1_2pc               
+ 4 | in_progress_at_rp1_complete_after_rp1 
+ 5 | complete_after_rp1                    
+ 5 | complete_after_rp1_2pc                
+ 5 | complete_after_rp2_1pc                
+ 5 | complete_after_rp2_2pc                
+ 5 | complete_before_rp1_2pc               
+ 5 | in_progress_at_rp1_complete_after_rp1 
 (32 rows)
 
 --resume
@@ -552,8 +590,12 @@ INSERT 5
                                   
 (1 row)
 !\retcode gpconfig -c gp_hot_standby_snapshot_restore_point_name -v rptest_crash1;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpstop -u;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 
 -- completed tx after RP, won't be seen
@@ -576,13 +618,13 @@ CHECKPOINT
 -1Sq: ... <quitting>
 
 -- sees expected result corresponding to the RP
--1S: select * from hs_rp_crash;
+-1S: select * from hs_rp_crash order by 1,2;
  a | b                  
 ---+--------------------
+ 1 | complete_before_rp 
  2 | complete_before_rp 
  3 | complete_before_rp 
  4 | complete_before_rp 
- 1 | complete_before_rp 
  5 | complete_before_rp 
 (5 rows)
 
@@ -597,13 +639,13 @@ CHECKPOINT
 -1Sq: ... <quitting>
 
 -- sees expected result corresponding to the RP
--1S: select * from hs_rp_crash;
+-1S: select * from hs_rp_crash order by 1,2;
  a | b                  
 ---+--------------------
+ 1 | complete_before_rp 
  2 | complete_before_rp 
  3 | complete_before_rp 
  4 | complete_before_rp 
- 1 | complete_before_rp 
  5 | complete_before_rp 
 (5 rows)
 
@@ -636,8 +678,12 @@ CHECKPOINT
                                   
 (1 row)
 !\retcode gpconfig -c gp_hot_standby_snapshot_restore_point_name -v rptest_crash2;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpstop -u;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 
 -- completed tx after RP, won't be seen
@@ -657,7 +703,7 @@ END
 -1Sq: ... <quitting>
 
 -- sees expected result corresponding to the RP
--1S: select * from hs_rp_crash;
+-1S: select * from hs_rp_crash order by 1,2;
  a | b                  
 ---+--------------------
  1 | complete_before_rp 
@@ -678,14 +724,14 @@ END
 -1Sq: ... <quitting>
 
 -- sees expected result corresponding to the RP
--1S: select * from hs_rp_crash;
+-1S: select * from hs_rp_crash order by 1,2;
  a | b                  
 ---+--------------------
- 5 | complete_before_rp 
  1 | complete_before_rp 
  2 | complete_before_rp 
  3 | complete_before_rp 
  4 | complete_before_rp 
+ 5 | complete_before_rp 
 (5 rows)
 
 ----------------------------------------------------------------
@@ -699,51 +745,133 @@ CREATE
 -- The standby query, using that RP, will conflict and be cancelled.
 1: insert into hs_rp_conflict select * from generate_series(1,10);
 INSERT 10
-1: select gp_create_restore_point_and_wait('rp_conflict', ARRAY[-1,0,1,2]);
+1: select gp_create_restore_point_and_wait('rp_conflict1', ARRAY[-1,0,1,2]);
  gp_create_restore_point_and_wait 
 ----------------------------------
                                   
 (1 row)
--1S: set gp_hot_standby_snapshot_restore_point_name = 'rp_conflict';
-SET
+!\retcode gpconfig -c gp_hot_standby_snapshot_restore_point_name -v rp_conflict1;
+-- start_ignore
+-- end_ignore
+(exited with code 0)
+!\retcode gpstop -u;
+-- start_ignore
+-- end_ignore
+(exited with code 0)
 1: delete from hs_rp_conflict;
 DELETE 10
 1: vacuum hs_rp_conflict;
 VACUUM
-1q: ... <quitting>
 
 -- The RP is invalidated and the snapshot deleted, the query will fail
 -1S: select count(*) from hs_rp_conflict;
-ERROR:  cannot find snapshot to use for restore point "rp_conflict"  (seg0 slice1 127.0.1.1:7005 pid=30698)
+ERROR:  cannot find snapshot to use for restore point "rp_conflict1"  (seg0 slice1 127.0.1.1:6005 pid=3103106)
 DETAIL:  The restore point does not exist or the corresponding snapshot has been invalidated.
 HINT:  Please create a new one on primary coordinator using gp_create_restore_point.
+-1Sq: ... <quitting>
+
+-- Test that an ongoing standby transaction will see the conflict and error out
+1: insert into hs_rp_conflict select * from generate_series(1,100);
+INSERT 100
+1: select gp_create_restore_point_and_wait('rp_conflict2', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+1: checkpoint;
+CHECKPOINT
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp_conflict2';
+SET
+-1S: begin;
+BEGIN
+-1S: select count(*) from hs_rp_conflict;
+ count 
+-------
+ 100   
+(1 row)
+1: delete from hs_rp_conflict where a > 90;
+DELETE 10
+1: vacuum hs_rp_conflict;
+VACUUM
+1: checkpoint;
+CHECKPOINT
+-- should error out
+ERROR:  terminating connection due to conflict with recovery
+DETAIL:  User query might have needed to see row versions that must be removed.
+HINT:  In a moment you should be able to reconnect to the database and repeat your command.
+-1S: end;
+END
+-1Sq: ... <quitting>
+
+-- Same as the previous case, but let the ongoing standby transaction use a
+-- cached snapshot.
+1: select gp_create_restore_point_and_wait('rp_conflict3', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+-1S: set gp_hot_standby_snapshot_restore_point_name = 'rp_conflict3';
+SET
+-1S: select count(*) from hs_rp_conflict;
+ count 
+-------
+ 90    
+(1 row)
+-- this will use a cached snapshot
+-1S: begin;
+BEGIN
+-1S: select count(*) from hs_rp_conflict;
+ count 
+-------
+ 90    
+(1 row)
+1: delete from hs_rp_conflict where a > 80;
+DELETE 10
+1: vacuum hs_rp_conflict;
+VACUUM
+1: checkpoint;
+CHECKPOINT
+-- should error out
+ERROR:  terminating connection due to conflict with recovery
+DETAIL:  User query might have needed to see row versions that must be removed.
+HINT:  In a moment you should be able to reconnect to the database and repeat your command.
+-1S: end;
+END
+
+1q: ... <quitting>
 -1Sq: ... <quitting>
 
 -- Because the VACUUM invalidates the latest RP, it effectively also invalidated all
 -- RPs prior to that. So segments shouldn't have any snapshots left on disk.
 -- In order to run the pg_ls_dir, first set the snapshot mode to inconsistent (since all RPs/snapshots are gone).
 !\retcode gpconfig -c gp_hot_standby_snapshot_mode -v inconsistent;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpstop -u;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
--1S: select gp_segment_id, pg_ls_dir('pg_snapshots') from gp_dist_random('gp_id');
+-1S: select gp_segment_id, pg_ls_dir('pg_snapshots') from gp_dist_random('gp_id') order by 1;
  gp_segment_id | pg_ls_dir 
 ---------------+-----------
 (0 rows)
--- coordinator still has it because snapshot conflict only happens on segments.
--1S: select pg_ls_dir('pg_snapshots');
- pg_ls_dir                                  
---------------------------------------------
- gp_snapshot_for_restorepoint_rp-qd-only    
- gp_snapshot_for_restorepoint_rp-qe-only    
- gp_snapshot_for_restorepoint_rp3           
- gp_snapshot_for_restorepoint_rp_conflict   
- gp_snapshot_for_restorepoint_rptest_crash1 
- gp_snapshot_for_restorepoint_rptest_crash2 
-(6 rows)
+-- On the coordinator, the result could vary depending on whether the table pruning
+-- takes place in some unrelated queries. When it happens, some of the updated tuples
+-- in the pg_stat_last_operation table (due to VACUUM) could be cleaned up, producing
+-- CLEANUP wal record which might conflict with some rp snapshots. The only rp snapshot
+-- that for sure won't conflict is the newest one. To make test stable, just verify
+-- that the last snapshot still exists.
+-1S: select * from pg_ls_dir('pg_snapshots') where pg_ls_dir = 'gp_snapshot_for_restorepoint_rp_conflict3';
+ pg_ls_dir                                 
+-------------------------------------------
+ gp_snapshot_for_restorepoint_rp_conflict3 
+(1 row)
 -1Sq: ... <quitting>
 -- restart it should clean up all snapshots on coordinator.
 !\retcode gpstop -ar;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 -1S: select pg_ls_dir('pg_snapshots');
  pg_ls_dir 
@@ -755,10 +883,16 @@ HINT:  Please create a new one on primary coordinator using gp_create_restore_po
 -- gp_enable_gpperfmon on hot standby
 ----------------------------------------------------------------
 !\retcode gpconfig -c gp_hot_standby_snapshot_mode -v restorepoint;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpconfig -c gp_enable_gpperfmon -v on;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpstop -ar;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 
 1: create table hs_rp_gpperfmon(i int);
@@ -778,7 +912,7 @@ INSERT 5
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp_gpperfmon';
 SET
 -- even though the guc is turned on, queries shouldn't error out
--1S: select * from hs_rp_gpperfmon;
+-1S: select * from hs_rp_gpperfmon order by 1;
  i 
 ---
  1 
@@ -791,10 +925,16 @@ SET
 1q: ... <quitting>
 -1Sq: ... <quitting>
 !\retcode gpconfig -r gp_enable_gpperfmon;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpconfig -c gp_hot_standby_snapshot_mode -v inconsistent;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpstop -ar;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 
 -- smoke test to verify functions that do not need snapshot
@@ -813,8 +953,12 @@ SET
 -- Coverage for cached snapshot
 ----------------------------------------------------------------
 !\retcode gpconfig -c gp_hot_standby_snapshot_mode -v restorepoint;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpstop -u;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 1: create table hs_cached_snap(a int);
 CREATE
@@ -829,19 +973,19 @@ INSERT 10
 -1S: set gp_hot_standby_snapshot_restore_point_name = 'rp_cached';
 SET
 -- first query on HS will cache the snapshot for above set restore-point
--1S: select * from hs_cached_snap;
+-1S: select * from hs_cached_snap order by 1;
  a  
 ----
  1  
- 5  
- 6  
- 9  
- 10 
  2  
  3  
  4  
+ 5  
+ 6  
  7  
  8  
+ 9  
+ 10 
 (10 rows)
 -1S: select pg_ls_dir('pg_snapshots');
  pg_ls_dir                              
@@ -851,7 +995,7 @@ SET
 
 -- Function to remove snapshot from standby cordinator
 -- start_ignore
-1: CREATE OR REPLACE FUNCTION remove_rp_snapshot(datadir text) RETURNS BOOL LANGUAGE plpythonu AS $$ import subprocess command = "find {}/pg_snapshots/gp_snapshot_for_restorepoint_rp_cached \ -exec rm -f {{}} \;".format(datadir)
+1: CREATE OR REPLACE FUNCTION remove_rp_snapshot(datadir text) RETURNS BOOL LANGUAGE plpythonu AS $$ import subprocess command = "find {}/pg_snapshots/gp_snapshot_for_restorepoint_rp_cached \ -exec rm -f {{}} \;".format(datadir) 
 # Run the find command using subprocess.Popen() result = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE) rc = result.wait() if rc == 0: plpy.info("Snapshot file removed successfully.") return True else: _, stderr = result.communicate() plpy.error("Snapshot removal failed with error: %s" % stderr) return False $$;
 CREATE
 -- end_ignore
@@ -870,17 +1014,17 @@ CREATE
 (0 rows)
 
 -- second query will use the cached snapshot
--1S: select * from hs_cached_snap;
+-1S: select * from hs_cached_snap order by 1;
  a  
 ----
+ 1  
  2  
  3  
  4  
- 7  
- 8  
- 1  
  5  
  6  
+ 7  
+ 8  
  9  
  10 
 (10 rows)
@@ -888,16 +1032,26 @@ CREATE
 -1Sq: ... <quitting>
 
 !\retcode gpconfig -c gp_hot_standby_snapshot_mode -v inconsistent;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpconfig -r default_transaction_isolation;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpconfig -r debug_print_snapshot_dtm --skipvalidation;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 -- we can't simply reset gp_autostats_mode since it's default value(none) gets
 -- overwritten(on_no_stats) in the postgresql.conf sample file. So we explicitly
 -- set it to on_no_stats
 !\retcode gpconfig -c gp_autostats_mode -v on_no_stats;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 -- restart to remove snapshots from all segments
 !\retcode gpstop -ar;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
