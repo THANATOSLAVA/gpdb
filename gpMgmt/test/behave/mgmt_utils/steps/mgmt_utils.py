@@ -3310,6 +3310,7 @@ def impl(context, num_of_segments, num_of_hosts, hostnames):
                                                num_of_segments=num_of_segments,
                                                directory_pairs=directory_pairs,
                                                has_mirrors=context.gpexpand_mirrors_enabled)
+    context.stdout_message = output
     if returncode != 0:
         raise Exception("*****An error occured*****:\n %s" % output)
 
@@ -5087,4 +5088,92 @@ def impl(context, contentids):
 
     for seg in segments:
         subprocess.check_call(["ssh", seg.getSegmentHostName(),
-                               "sed -i '/^[[:space:]]*host[[:space:]]\+all[[:space:]]\+all/s/^/#/' %s/pg_hba.conf" % (pipes.quote(seg.getSegmentDataDirectory()))])
+                              "sed -i '/^[[:space:]]*host[[:space:]]\+all[[:space:]]\+all/s/^/#/' %s/pg_hba.conf" % (pipes.quote(seg.getSegmentDataDirectory()))])
+
+@then('the expansion segments summary should show segment count for each host')
+def impl(context):
+    if not hasattr(context, 'stdout_message'):
+        raise Exception('No stdout_message found from previous command')
+
+    # Parse the expected details from the table into a list
+    expected_hosts = []
+    for row in context.table:
+        expected_hosts.append({
+            'host': row['host'],
+            'count': row['count'],
+        })
+
+    output = context.stdout_message
+
+    if isinstance(output, bytes):
+        output = output.decode('utf-8')
+
+    lines = [line.strip() for line in output.split('\n') if line.strip()]
+
+    # Find all host and count matches, format: [host]: Count: count
+    host_count_pattern = r'\[([^\]]+)\]:\s*Count:\s*(\d+)'
+    found_hosts = []
+
+    for line in lines:
+        match = re.search(host_count_pattern, line)
+        if match:
+            found_hosts.append({
+                'host': match.group(1),
+                'count': match.group(2)
+            })
+
+    if not found_hosts:
+        raise Exception('Could not find any host and count in output: %s' % output)
+
+    # Match found hosts with expected hosts
+    for expected in expected_hosts:
+        matched = False
+        for found in found_hosts:
+            if (expected['host'] == found['host']):
+                if expected['count'] == found['count']:
+                    matched = True
+                    break
+                else:
+                    raise Exception('Count mismatch for host {}. Expected: {}, Found: {}'.format(found["host"], expected["count"], found["count"]))
+
+        if not matched:
+            raise Exception('Could not find matching host and count for expected host: {}, count: {}'.format(expected["host"], expected["count"]))
+
+@then('the expansion segments summary should show port, preferred_role and data_dir for each new segment')
+def impl(context):
+    if not hasattr(context, 'stdout_message'):
+        raise Exception('No stdout_message found from previous command')
+
+    output = context.stdout_message
+
+    if isinstance(output, bytes):
+        output = output.decode('utf-8')
+    
+    lines = [line.strip() for line in output.split('\n') if line.strip()]
+
+    # Find all segment details, format: port:preferred_role:data_directory
+    segment_pattern = r'\s+(\d+):([p|m]):([^\n]*)'
+    found_segments = []
+    
+    for line in lines:
+        match = re.search(segment_pattern, line)
+        if match:
+            found_segments.append({
+                'port': match.group(1),
+                'preferred_role': match.group(2),
+                'data_dir': match.group(3)
+            })
+
+    if not found_segments:
+        raise Exception('Could not find any segment details in output: %s' % output)
+    
+    # Verify each segment follows the expected format, port is numeric, preferred role is 'p' or 'm', data directory path exists
+    for segment in found_segments:
+        if not segment['port'].isdigit():
+            raise Exception('Port is not numeric: {}'.format(segment["port"]))
+
+        if segment['preferred_role'] not in ['p', 'm']:
+            raise Exception('Invalid preferred role: {}'.format(segment["preferred_role"]))
+
+        if not segment['data_dir']:
+            raise Exception('Data directory path is empty')

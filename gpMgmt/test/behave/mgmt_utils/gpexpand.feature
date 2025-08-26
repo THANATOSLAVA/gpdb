@@ -102,8 +102,16 @@ Feature: expand the cluster by adding more segments
         And there are no gpexpand_inputfiles
         And the cluster is setup for an expansion on hosts "cdw,sdw1"
         When the user runs gpexpand interview to add 2 new segment and 0 new host "ignored.host"
+        Then the expansion segments summary should show segment count for each host
+            | host      | count |
+            | sdw1      | 2     |
+        And the expansion segments summary should show port, preferred_role and data_dir for each new segment
         Then the number of segments have been saved
         When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent"
+        Then the expansion segments summary should show segment count for each host
+            | host      | count |
+            | sdw1      | 2     |
+        And the expansion segments summary should show port, preferred_role and data_dir for each new segment
         Then verify that the cluster has 2 new segments
 
     @gpexpand_no_mirrors
@@ -121,6 +129,10 @@ Feature: expand the cluster by adding more segments
         And the cluster is setup for an expansion on hosts "cdw,sdw1,sdw2"
         And the new host "sdw2" is ready to go
         When the user runs gpexpand interview to add 0 new segment and 1 new host "sdw2"
+        Then the expansion segments summary should show segment count for each host
+            | host      | count |
+            | sdw2      | 2     |
+        And the expansion segments summary should show port, preferred_role and data_dir for each new segment
         Then the number of segments have been saved
         When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent"
         Then verify that the cluster has 2 new segments
@@ -140,6 +152,11 @@ Feature: expand the cluster by adding more segments
         And the cluster is setup for an expansion on hosts "cdw,sdw1,sdw2"
         And the new host "sdw2" is ready to go
         When the user runs gpexpand interview to add 1 new segment and 1 new host "sdw2"
+        Then the expansion segments summary should show segment count for each host
+            | host      | count |
+            | sdw1      | 1     |
+            | sdw2      | 3     |
+        And the expansion segments summary should show port, preferred_role and data_dir for each new segment
         Then the number of segments have been saved
         When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent"
         Then verify that the cluster has 4 new segments
@@ -199,6 +216,11 @@ Feature: expand the cluster by adding more segments
         And the cluster is setup for an expansion on hosts "cdw,sdw1,sdw2,sdw3"
         And the new host "sdw2,sdw3" is ready to go
         When the user runs gpexpand interview to add 0 new segment and 2 new host "sdw2,sdw3"
+        Then the expansion segments summary should show segment count for each host
+            | host      | count |
+            | sdw2      | 4     |
+            | sdw3      | 4     |
+        And the expansion segments summary should show port, preferred_role and data_dir for each new segment
         Then the number of segments have been saved
         When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent"
         Then verify that the cluster has 8 new segments
@@ -222,6 +244,12 @@ Feature: expand the cluster by adding more segments
         When the user runs gpexpand interview to add 1 new segment and 2 new host "sdw2,sdw3"
        Then the number of segments have been saved
         When the user runs gpexpand with the latest gpexpand_inputfile with additional parameters "--silent"
+        Then the expansion segments summary should show segment count for each host
+            | host      | count |
+            | sdw1      | 2     |
+            | sdw2      | 6     |
+            | sdw3      | 6     |
+        And the expansion segments summary should show port, preferred_role and data_dir for each new segment
         Then verify that the cluster has 14 new segments
 
     @gpexpand_mirrors

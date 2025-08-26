@@ -72,6 +72,20 @@ class GpExpand(GpTestCase):
         sys.argv = self.old_sys_argv
         super(GpExpand, self).tearDown()
 
+    def cleanup_gpexpand_instance(self, gpexpand_instance):
+        """Helper method to cleanup gpexpand instance resources"""
+        if gpexpand_instance:
+            if hasattr(gpexpand_instance, 'pool') and gpexpand_instance.pool:
+                gpexpand_instance.pool.join()
+                gpexpand_instance.pool.haltWork()
+                gpexpand_instance.pool = None
+            if hasattr(gpexpand_instance, 'conn') and gpexpand_instance.conn:
+                gpexpand_instance.conn.close()
+                gpexpand_instance.conn = None
+            if hasattr(gpexpand_instance, 'conn_catalog_lock') and gpexpand_instance.conn_catalog_lock:
+                gpexpand_instance.conn_catalog_lock.close()
+                gpexpand_instance.conn_catalog_lock = None
+
     @patch('gpexpand.gpexpand.is_cluster_up_and_balanced', return_value=True)
     def test_validate_heap_checksums_aborts_when_cluster_inconsistent(self, mock1):
         self.options.filename = '/tmp/doesnotexist' # Replacement of the sys.argv
@@ -115,22 +129,96 @@ class GpExpand(GpTestCase):
     #
     def test_user_aborts(self):
         self.raw_input_mock.return_value = "N"
+        mock_gp_expand = Mock()
         with self.assertRaises(SystemExit):
-            self.subject.interview_setup(self.gparray, self.options)
+            self.subject.interview_setup(self.gparray, self.options, mock_gp_expand)
         self.subject.logger.info.assert_any_call("User Aborted. Exiting...")
 
     def test_nonstandard_gpArray_user_aborts(self):
         self.raw_input_mock.side_effect = ["Y", "N"]
         self.gparray.isStandardArray = Mock(return_value=(False, ""))
+        mock_gp_expand = Mock()
         with patch('sys.stdout', new=io.BytesIO()) as mock_stdout:
             with self.assertRaises(SystemExit):
-                self.subject.interview_setup(self.gparray, self.options)
+                self.subject.interview_setup(self.gparray, self.options, mock_gp_expand)
             self.assertIn('The current system appears to be non-standard.', mock_stdout.getvalue())
 
         self.subject.logger.info.assert_any_call("User Aborted. Exiting...")
 
     #
     # end tests for interview_setup()
+    #
+
+    #
+    # unit tests for display_expansion_segments()
+    #
+    def test_display_expansion_segments_shows_valid_segments(self):
+        """Test display_expansion_segments displays valid expansion segments correctly"""
+        # Set up mock segments
+        mock_gp_expand_seg1 = Mock()
+        mock_gp_expand_seg1.getSegmentHostName.return_value = "sdw1"
+        mock_gp_expand_seg1.getSegmentPort.return_value = 6002
+        mock_gp_expand_seg1.getSegmentPreferredRole.return_value = 'p'
+        mock_gp_expand_seg1.getSegmentDataDirectory.return_value = "/data/primary2"
+
+        mock_gp_expand_seg2 = Mock()
+        mock_gp_expand_seg2.getSegmentHostName.return_value = "sdw2"
+        mock_gp_expand_seg2.getSegmentPort.return_value = 6003
+        mock_gp_expand_seg2.getSegmentPreferredRole.return_value = 'p'
+        mock_gp_expand_seg2.getSegmentDataDirectory.return_value = "/data/primary3"
+
+        mock_gp_expand_seg3 = Mock()
+        mock_gp_expand_seg3.getSegmentHostName.return_value = "sdw1"
+        mock_gp_expand_seg3.getSegmentPort.return_value = 7002
+        mock_gp_expand_seg3.getSegmentPreferredRole.return_value = 'm'
+        mock_gp_expand_seg3.getSegmentDataDirectory.return_value = "/data/mirror2"
+
+        self.gparray.getExpansionSegDbList = Mock(return_value=[mock_gp_expand_seg1, mock_gp_expand_seg2, mock_gp_expand_seg3])
+
+        gpexpand_instance = None
+        try:
+            gpexpand_instance = self.subject.gpexpand(self.subject.logger, self.gparray, Mock(), self.options)
+            gpexpand_instance.display_expansion_segments()
+
+            # Verify the output
+            self.subject.logger.info.assert_any_call("Greenplum Expansion Segments Summary")
+            self.subject.logger.info.assert_any_call("List of new segments to be added:")
+            self.subject.logger.info.assert_any_call("[sdw1]: Count: 2")
+            self.subject.logger.info.assert_any_call("[sdw2]: Count: 1")
+            self.subject.logger.info.assert_any_call("Total segments to be added = 3")
+            self.subject.logger.info.assert_any_call("    Primary segments       = 2")
+            self.subject.logger.info.assert_any_call("    Mirror segments        = 1")
+        finally:
+            self.cleanup_gpexpand_instance(gpexpand_instance)
+
+    def test_display_expansion_segments_handles_database_error(self):
+        """Test display_expansion_segments handles database errors gracefully"""
+        self.gparray.getExpansionSegDbList = Mock(side_effect=Exception("Database error"))
+
+        gpexpand_instance = None
+        try:
+            gpexpand_instance = self.subject.gpexpand(self.subject.logger, self.gparray, Mock(), self.options)
+            gpexpand_instance.display_expansion_segments()
+
+            self.subject.logger.error.assert_called_with("Failed to retrieve expansion segments from gparray: Database error")
+        finally:
+            self.cleanup_gpexpand_instance(gpexpand_instance)
+
+    def test_display_expansion_segments_handles_empty_segments(self):
+        """Test display_expansion_segments handles empty segment list gracefully"""
+        self.gparray.getExpansionSegDbList = Mock(return_value=[])
+
+        gpexpand_instance = None
+        try:
+            gpexpand_instance = self.subject.gpexpand(self.subject.logger, self.gparray, Mock(), self.options)
+            gpexpand_instance.display_expansion_segments()
+
+            self.subject.logger.info.assert_called_with("No expansion segments found.")
+        finally:
+            self.cleanup_gpexpand_instance(gpexpand_instance)
+
+    #
+    # end tests for display_expansion_segments()
     #
 
     def createGpArrayWith2Primary2Mirrors(self):

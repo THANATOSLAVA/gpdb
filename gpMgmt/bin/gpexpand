@@ -1017,6 +1017,81 @@ class gpexpand:
         self.queue = None
         self.segTemplate = None
 
+    def display_expansion_segments(self):
+        """
+        Display a summary of expansion segments grouped by hostname.
+        Shows count per host and individual segment details.
+        """
+
+        # Get expansion segments
+        try:
+            expansion_segs = self.gparray.getExpansionSegDbList()
+        except Exception as e:
+            self.logger.error("Failed to retrieve expansion segments from gparray: %s" % str(e))
+            return
+
+        if not expansion_segs:
+            self.logger.info("No expansion segments found.")
+            return
+
+        # Group segments by hostname
+        segments_by_host = {}
+
+        for seg in expansion_segs:
+            hostname = seg.getSegmentHostName()
+            if hostname not in segments_by_host:
+                segments_by_host[hostname] = []
+            segments_by_host[hostname].append(seg)
+
+        # Display header
+        self.logger.info("-"*60)
+        self.logger.info("Greenplum Expansion Segments Summary")
+        self.logger.info("-"*60)
+        self.logger.info("List of new segments to be added:")
+
+        # Display segments grouped by host
+        for hostname in sorted(segments_by_host.keys()):
+            host_segments = segments_by_host[hostname]
+            self.logger.info("")
+            self.logger.info("[%s]: Count: %d" % (hostname, len(host_segments)))
+
+            # Sort segments by port
+            try:
+                host_segments.sort(key=lambda segment: segment.getSegmentPort())
+            except Exception as e:
+                raise Exception("Could not sort segments by port: %s" % str(e))
+
+            for seg in host_segments:
+                try:
+                    # Format: port:preferred_role:data_directory
+                    self.logger.info("  %d:%s:%s" % (seg.getSegmentPort(),
+                                                    'p' if seg.getSegmentPreferredRole() == 'p' else 'm',
+                                                    seg.getSegmentDataDirectory()))
+                except Exception as e:
+                    raise Exception("Error displaying segment details: %s" % str(e))
+
+        # Display total count
+        try:
+            total_segments = len(expansion_segs)
+
+            # Count primary segments
+            primary_count = 0
+            for seg in expansion_segs:
+                if seg.getSegmentPreferredRole() == 'p':
+                    primary_count += 1
+
+            mirror_count = total_segments - primary_count
+
+            self.logger.info("-"*60)
+            self.logger.info("Total segments to be added = %d" % total_segments)
+            self.logger.info("    Primary segments       = %d" % primary_count)
+            if mirror_count > 0:
+                self.logger.info("    Mirror segments        = %d" % mirror_count)
+            self.logger.info("-"*60)
+
+        except Exception as e:
+            raise Exception("Error displaying summary totals: %s" % str(e))
+
     @staticmethod
     def prepare_gpdb_state(logger, dburl, options):
         """ Gets GPDB in the appropriate state for an expansion.
@@ -2488,7 +2563,7 @@ def read_hosts_file(hosts_file):
     return new_hosts
 
 
-def interview_setup(gparray, options):
+def interview_setup(gparray, options, gp_expand):
     help = """
 System Expansion is used to add segments to an existing GPDB array.
 gpexpand did not detect a System Expansion that is in progress.
@@ -2630,6 +2705,9 @@ before continuing by re-running this utility and providing the input file. """
     if outfile_ts:
         outFileTsStr = """Tablespace Input configuration file was written to '%s'.""" % (outfile_ts)
         print outFileTsStr
+    
+    # Display expansion segments summary
+    gp_expand.display_expansion_segments()
 
     print
 
@@ -2748,6 +2826,7 @@ def main(options, args, parser):
             _gp_expand.validate_heap_checksums()
             newSegList = _gp_expand.read_input_files()
             _gp_expand.addNewSegments(newSegList)
+            _gp_expand.display_expansion_segments()  # Add this line to display the expansion segments with gpexpand -i input_file
             newTableSpaceInfo = _gp_expand.read_tablespace_file()
             _gp_expand.sync_packages()
             _gp_expand.start_prepare()
@@ -2794,7 +2873,7 @@ def main(options, args, parser):
             logger.info('rerun gpexpand')
             logger.info('************************************************')
         elif options.filename is None and gpexpand_file_status is None:
-            interview_setup(gparray, options)
+            interview_setup(gparray, options, _gp_expand)
         else:
             logger.error('The last gpexpand setup did not complete successfully.')
             logger.error('Please run gpexpand -r to rollback to the original state.')
