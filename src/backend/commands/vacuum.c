@@ -1841,11 +1841,18 @@ vac_update_relstats(Relation relation,
 
 	/* Apply statistical updates, if any, to copied tuple */
 
-	/* GPDB-specific not allow change relpages and reltuples when vacuum in utility mode on QD
-	 * Because there's a chance that we overwrite perfectly good stats with zeros
+	/* GPDB: QD does not have any data for user tables, so running a VACUUM in 
+	 * utility mode can zero out the relpages and reltuples stats. Prevent this
+	 * zeroing out for QD in utility mode
+	 * Note that it's perfectly fine to update relpages and reltuples for all the
+	 * catalog tables since QD has its own copy of catalog data.
 	 */
-
-	bool ifUpdate = ! (IS_QUERY_DISPATCHER() && Gp_role == GP_ROLE_UTILITY);
+	bool ifUpdate = true;
+	if (IS_QUERY_DISPATCHER() && Gp_role == GP_ROLE_UTILITY)
+	{
+		if(!IsCatalogRelation(relation))
+			ifUpdate = false;
+	}
 
 	/* check for overflow as pg_class.relpages is int32 */
 	num_pages = Min(num_pages, INT32_MAX);

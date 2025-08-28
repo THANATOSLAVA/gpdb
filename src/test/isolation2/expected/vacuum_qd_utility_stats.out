@@ -1,0 +1,82 @@
+-- Test that VACUUM and ANALYZE in QD utility mode won't zero out the user
+-- table stats i.e. relpages and reltuples
+
+-- Disable autovacuum so that it doesn't interfere with our manual VACUUM and
+-- ANALYZE COMMANDS
+-- start_ignore
+\! gpconfig -c autovacuum -v off;
+\! gpstop -au;
+-- end_ignore
+
+-- user table stats should NOT be updated in QD utility mode
+DROP TABLE IF EXISTS test_vacuum_qd_stats;
+DROP
+CREATE TABLE test_vacuum_qd_stats as SELECT generate_series(1,10);
+CREATE 10
+ANALYZE test_vacuum_qd_stats;
+ANALYZE
+DELETE FROM test_vacuum_qd_stats;
+DELETE 10
+SELECT relpages, reltuples FROM pg_class WHERE relname='test_vacuum_qd_stats';
+ relpages | reltuples 
+----------+-----------
+ 3        | 10.0      
+(1 row)
+-1U: VACUUM test_vacuum_qd_stats;
+VACUUM
+SELECT relpages, reltuples FROM pg_class WHERE relname='test_vacuum_qd_stats';
+ relpages | reltuples 
+----------+-----------
+ 3        | 10.0      
+(1 row)
+-1U: ANALYZE test_vacuum_qd_stats;
+ANALYZE
+SELECT relpages, reltuples FROM pg_class WHERE relname='test_vacuum_qd_stats';
+ relpages | reltuples 
+----------+-----------
+ 3        | 10.0      
+(1 row)
+VACUUM test_vacuum_qd_stats;
+VACUUM
+SELECT relpages, reltuples FROM pg_class WHERE relname='test_vacuum_qd_stats';
+ relpages | reltuples 
+----------+-----------
+ 1        | 0.0       
+(1 row)
+
+-- catalog table stats should be updated in QD utility mode
+1: SET allow_system_table_mods='on';
+SET
+1: UPDATE pg_class SET relpages=1, reltuples=1 WHERE relname='pg_attribute';
+UPDATE 1
+SELECT relpages, reltuples FROM pg_class WHERE relname='pg_attribute';
+ relpages | reltuples 
+----------+-----------
+ 1        | 1.0       
+(1 row)
+-1U: VACUUM pg_attribute;
+VACUUM
+SELECT relpages > 1, reltuples > 1 FROM pg_class WHERE relname='pg_attribute';
+ ?column? | ?column? 
+----------+----------
+ t        | t        
+(1 row)
+1: UPDATE pg_class SET relpages=1, reltuples=1 WHERE relname='pg_attribute';
+UPDATE 1
+SELECT relpages, reltuples FROM pg_class WHERE relname='pg_attribute';
+ relpages | reltuples 
+----------+-----------
+ 1        | 1.0       
+(1 row)
+-1U: ANALYZE pg_attribute;
+ANALYZE
+SELECT relpages > 1, reltuples > 1 FROM pg_class WHERE relname='pg_attribute';
+ ?column? | ?column? 
+----------+----------
+ t        | t        
+(1 row)
+
+-- start_ignore
+\! gpconfig -r autovacuum;
+\! gpstop -au;
+-- end_ignore

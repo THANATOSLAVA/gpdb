@@ -237,6 +237,7 @@ test: uao/concurrent_inserts_hash_crash_column
 
 test: add_column_after_vacuum_skip_drop_column
 test: vacuum_after_vacuum_skip_drop_column
+test: vacuum_qd_utility_stats
 
 test: segwalrep/die_commit_pending_replication
 
