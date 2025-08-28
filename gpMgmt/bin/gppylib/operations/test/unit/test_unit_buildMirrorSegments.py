@@ -558,13 +558,13 @@ class BuildMirrorsTestCase(GpTestCase):
 
         self.assertEqual(3, len(progress_cmds))
         self.assertEqual('host1', progress_cmds[0].remoteHost)
-        self.assertEqual("set -o pipefail; touch -a /tmp/progress_file2; tail -1 /tmp/progress_file2 | tr '\\r' '\\n' | tail -1",
+        self.assertEqual("set -o pipefail; touch -a /tmp/progress_file2; tail -1 /tmp/progress_file2 | tr '\\r' '\\n' | tr -cd '\11\12\15\40-\176' | tail -1",
                          progress_cmds[0].cmdStr)
         self.assertEqual('host2', progress_cmds[1].remoteHost)
-        self.assertEqual("set -o pipefail; touch -a /tmp/progress_file3; tail -1 /tmp/progress_file3 | tr '\\r' '\\n' | tail -1",
+        self.assertEqual("set -o pipefail; touch -a /tmp/progress_file3; tail -1 /tmp/progress_file3 | tr '\\r' '\\n' | tr -cd '\11\12\15\40-\176' | tail -1",
                          progress_cmds[1].cmdStr)
         self.assertEqual('host2', progress_cmds[2].remoteHost)
-        self.assertEqual("set -o pipefail; touch -a /tmp/progress_file4; tail -1 /tmp/progress_file4 | tr '\\r' '\\n' | tail -1",
+        self.assertEqual("set -o pipefail; touch -a /tmp/progress_file4; tail -1 /tmp/progress_file4 | tr '\\r' '\\n' | tr -cd '\11\12\15\40-\176' | tail -1",
                          progress_cmds[2].cmdStr)
         self.assertEqual(1, self.mock_gp_era.call_count)
 
@@ -1087,6 +1087,56 @@ class SegmentProgressTestCase(GpTestCase):
             '2024-03-19 16:05:38.202000: host2 (dbid 4): \n'
             '2024-03-19 16:05:38.202000: host3 (dbid 5): rsync failed\n'
         ))
+
+    def test_unicodeDecode_errors_are_ignored(self):
+        cmd1 = self.create_command('localhost', 2, './pg_basebackup.234324', stderr="some error\n")
+        cmd2 = self.create_command('host2', 4, './pg_basebackup.234324', stderr='')
+        cmd3 = self.create_command('host3', 5, './rsync.234324', stderr='rsync failed')
+
+        cmd1.run.side_effect = UnicodeDecodeError("utf-8", b'\xff', 0, 1, "invalid start byte")
+        cmd2.run.side_effect = UnicodeDecodeError("utf-8", b'\xff', 0, 1, "invalid start byte")
+        cmd3.run.side_effect = UnicodeDecodeError("utf-8", b'\xff', 0, 1, "invalid start byte")
+
+        outfile = StringIO.StringIO()
+        self.pool.join.return_value = True
+        self.buildMirrorSegs._join_and_show_segment_progress([cmd1, cmd2, cmd3], outfile=outfile)
+
+        results = outfile.getvalue()
+        self.assertEqual(results, (
+            '2024-03-19 16:05:38.202000: localhost (dbid 2): \n'
+            '2024-03-19 16:05:38.202000: host2 (dbid 4): \n'
+            '2024-03-19 16:05:38.202000: host3 (dbid 5): \n'
+        ))
+
+        # Verify that warning is logged for each UnicodeDecodeError
+        self.assertEqual(self.buildMirrorSegs._GpMirrorListToBuild__logger.warning.call_count, 3)
+        expected_warning = "Failed to decode the progress output of pg_basebackup/pg_rewind/rsync"
+        self.buildMirrorSegs._GpMirrorListToBuild__logger.warning.assert_called_with(expected_warning)
+
+    def test_unicodeDecode_errors_resets_result(self):
+        cmd1 = self.create_command('localhost', 2, './pg_basebackup.234324', "1164848/1371715 kB (84%)\n")
+        cmd2 = self.create_command('host2', 4, './pg_basebackup.234324', stderr='')
+        cmd3 = self.create_command('host3', 5, './rsync.234324', stderr='rsync failed')
+
+        cmd2.run.side_effect = UnicodeDecodeError("utf-8", b'\xff', 0, 1, "invalid start byte")
+        cmd3.run.side_effect = base.ExecutionError("Some exception", cmd3)
+
+        outfile = StringIO.StringIO()
+        self.pool.join.return_value = True
+        self.buildMirrorSegs._join_and_show_segment_progress([cmd1, cmd2, cmd3], outfile=outfile)
+
+        results = outfile.getvalue()
+        self.assertEqual(results, (
+            '2024-03-19 16:05:38.202000: localhost (dbid 2): 1164848/1371715 kB (84%)\n'
+            '2024-03-19 16:05:38.202000: host2 (dbid 4): \n'
+            '2024-03-19 16:05:38.202000: host3 (dbid 5): rsync failed\n'
+        ))
+
+        # Verify that warning is logged for UnicodeDecodeError
+        self.buildMirrorSegs._GpMirrorListToBuild__logger.warning.assert_called_once_with(
+            "Failed to decode the progress output of pg_basebackup/pg_rewind/rsync"
+        )
+
 
     def test_successful_command_execution_should_delete_the_recovery_progress_file(self):
         cmd1 = self.create_command('host1', 1, './pg_basebackup.23432', "1164848/1371715 kB (84%)\n")

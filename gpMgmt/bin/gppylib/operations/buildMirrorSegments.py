@@ -414,22 +414,23 @@ class GpMirrorListToBuild:
 
             output = []
             for cmd in cmds:
+                cmd_str = cmd.cmdStr
+                recovery_type = get_recovery_type(os.path.basename(cmd.filePath).split('.')[0])
                 try:
+                    cmd.run(validateAfter=True)
+                except ExecutionError:
+                    stderr_lines = cmd.get_results().stderr.splitlines()
+                    results = stderr_lines[0] if stderr_lines else ''
+                except UnicodeDecodeError:
+                    results = ''
+                    self.__logger.warning("Failed to decode the progress output of pg_basebackup/pg_rewind/rsync")
+                else:
                     # since print_progress is called multiple times,
                     # cache cmdStr to reset it after being mutated by cmd.run()
-                    cmd_str = cmd.cmdStr
-                    cmd.run(validateAfter=True)
                     cmd.cmdStr = cmd_str
                     results = cmd.get_results().stdout.rstrip()
-                    recovery_type = get_recovery_type(os.path.basename(cmd.filePath).split('.')[0])
                     if not results and recovery_type == 'incremental':
                         results = "skipping pg_rewind on mirror as recovery.conf is present"
-                except ExecutionError:
-                    lines = cmd.get_results().stderr.splitlines()
-                    if lines:
-                        results = lines[0]
-                    else:
-                        results = ''
 
                 output.append("%s: %s (dbid %d): %s" % (datetime.now(), cmd.remoteHost, cmd.dbid, results))
                 if inplace:
@@ -507,9 +508,11 @@ class GpMirrorListToBuild:
                     .format(pipes.quote(progressFile))
                 )
             else:
-                # For full and incremental recovery, simply tail the last line.
+                # For full and incremental recovery, simply tail the last line and delete all characters except
+                # tabs (`\11`), line feeds (`\12`), carriage returns (`\15`), and printable ASCII characters from
+                # space (`\40`) to tilde (`\176`).
                 cmd_str = (
-                    "set -o pipefail; touch -a {0}; tail -1 {0} | tr '\\r' '\\n' | tail -1"
+                    "set -o pipefail; touch -a {0}; tail -1 {0} | tr '\\r' '\\n' | tr -cd '\11\12\15\40-\176' | tail -1"
                     .format(pipes.quote(progressFile))
                 )
 
