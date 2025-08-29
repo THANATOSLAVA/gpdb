@@ -386,6 +386,29 @@ These operating systems include the `libcgroup-tools` package (for Redhat/CentOS
 
     If these directories exist and are owned by `gpadmin:gpadmin`, you have successfully configured cgroups for Greenplum Database CPU resource management.
 
+#### <a id="cgroup-sysctl"></a> Required System Parameter Modifications
+
+> **Note** It is essential to configure the following required parameters to prevent performance degradation in Greenplum clusters.
+
+In cgroup v1, each cgroup maintains its own `vm.swappiness` setting, making the system-wide parameter ineffective. By default, this value is set to 60, which conflicts with the Greenplum DB recommended value of 1 (../install\_guide/install\_guide-prep\_os.html#the-sysctl.conf-file). As a result, unexpected swapping may occur even when free memory or reclaimable page cache is available, potentially causing unpredictable latency spikes.
+
+To resolve this issue, set the sysctl option `vm.force_cgroup_v2_swappiness` to `1` to deprecate all `memory.swappiness` values for individual cgroups and make them follow the system-wide `vm.swappiness` setting. This is the recommended approach when using cgroup v1.
+
+You might need to update the kernel to a version that includes the new parameter. To verify its availability, run:
+
+```
+sysctl vm.force_cgroup_v2_swappiness
+```
+
+If available, run the following on each host as root:
+
+```
+echo "vm.force_cgroup_v2_swappiness=1" >> /etc/sysctl.conf
+sysctl -p /etc/sysctl.conf
+```
+
+If an operating system upgrade is not possible, the OS vendor might provide a workaround. For more information about Red Hat, see [KB Article](https://access.redhat.com/solutions/6785021).
+
 #### Redhat 9.x
 
 If you are using Redhat 9.x, the `libcgroup` and `libcgroup-tools` packages are not available with the operating system. In this scenario, you must manually create a service that automatically recreates the cgroup hierarchies after a system boot. Add the following bash script for systemd so it runs automatically during system startup. Perform the following steps as user root:
