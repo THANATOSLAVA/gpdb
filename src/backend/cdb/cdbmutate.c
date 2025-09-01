@@ -17,6 +17,7 @@
 
 #include "access/hash.h"
 #include "access/xact.h"
+#include "catalog/catalog.h"
 #include "nodes/bitmapset.h"
 #include "parser/parsetree.h"	/* for rt_fetch() */
 #include "parser/parse_oper.h"	/* for compatible_oper_opid() */
@@ -428,7 +429,11 @@ apply_motion(PlannerInfo *root, Plan *plan, Query *query)
 
 		Assert(rte->rtekind == RTE_RELATION);
 
-		targetPolicy = GpPolicyFetch(rte->relid);
+		if (gp_dispatch_system_table_mods && allowSystemTableMods && (rte->relid < (Oid) FirstBootstrapObjectId))
+			targetPolicy = createReplicatedGpPolicy(getgpsegmentCount());
+		else
+			targetPolicy = GpPolicyFetch(rte->relid);
+
 		targetPolicyType = targetPolicy->ptype;
 	}
 

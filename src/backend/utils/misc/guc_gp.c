@@ -152,13 +152,14 @@ bool		Debug_datumstream_block_read_check_integrity = false;
 bool		Debug_datumstream_block_write_check_integrity = false;
 bool		Debug_datumstream_read_print_varlena_info = false;
 bool		Debug_datumstream_write_use_small_initial_buffers = false;
-bool		gp_create_table_random_default_distribution = true;
 bool		gp_allow_non_uniform_partitioning_ddl = true;
-bool		gp_print_create_gang_time = false;
+bool		gp_create_table_random_default_distribution = true;
+bool		gp_dispatch_system_table_mods = false;
 bool		gp_enable_exchange_default_partition = false;
+bool		gp_print_create_gang_time = false;
 int			dtx_phase2_retry_count = 0;
 bool		gp_log_suboverflow_statement = false;
-bool        gp_use_synchronize_seqscans_catalog_vacuum_full = false;
+bool		gp_use_synchronize_seqscans_catalog_vacuum_full = false;
 
 bool		log_dispatch_stats = false;
 bool		gp_keep_partition_children_locks = false;
@@ -3520,6 +3521,16 @@ struct config_bool ConfigureNamesBool_gp[] =
 		},
 		&gp_terminate_backends_on_QD_reset,
 		true,
+		NULL, NULL, NULL
+	},
+	{
+		{"gp_dispatch_system_table_mods", PGC_SUSET, DEVELOPER_OPTIONS,
+		gettext_noop("Enables dispatch for modifications of system tables."),
+		NULL,
+		GUC_NOT_IN_SAMPLE | GUC_NO_SHOW_ALL
+		},
+		&gp_dispatch_system_table_mods,
+		false,
 		NULL, NULL, NULL
 	},
 

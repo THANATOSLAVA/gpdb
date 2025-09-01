@@ -18,6 +18,7 @@
 
 #include "nodes/makefuncs.h"                /* makeVar() */
 #include "nodes/nodeFuncs.h"
+#include "catalog/catalog.h"
 #include "catalog/gp_policy.h"
 #include "optimizer/cost.h"
 #include "optimizer/pathnode.h"
@@ -28,10 +29,12 @@
 #include "optimizer/var.h"                  /* contain_vars_of_level_or_above */
 #include "parser/parse_expr.h"              /* exprType(), exprTypmod() */
 #include "parser/parsetree.h"
+#include "utils/guc.h"
 #include "utils/hsearch.h"
 #include "utils/lsyscache.h"
 
 #include "cdb/cdbpath.h"
+#include "cdb/cdbutil.h"
 
 typedef struct JoinHashEntry
 {
@@ -160,6 +163,16 @@ build_simple_rel(PlannerInfo *root, int relid, RelOptKind reloptkind)
 
 				/* Scribble the tuple number of rel to reflect the real size */
 				rel->tuples = rel->tuples * planner_segment_count(rel->cdbpolicy);
+			}
+
+			if ((root->parse->commandType == CMD_UPDATE ||
+				root->parse->commandType == CMD_DELETE ||
+				root->parse->commandType == CMD_INSERT) &&
+				root->parse->resultRelation == relid &&
+				(rte->relid < (Oid) FirstBootstrapObjectId) &&
+				gp_dispatch_system_table_mods && allowSystemTableMods)
+			{
+				rel->cdbpolicy = createReplicatedGpPolicy(getgpsegmentCount());
 			}
 
 			if ((root->parse->commandType == CMD_UPDATE ||

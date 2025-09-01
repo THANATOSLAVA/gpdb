@@ -5094,6 +5094,9 @@ FillSliceTable_walker(Node *node, void *context)
 			}
 #endif
 
+			if (gp_dispatch_system_table_mods && allowSystemTableMods && (reloid < (Oid) FirstBootstrapObjectId))
+				policyType = POLICYTYPE_REPLICATED;
+
 			if (policyType != POLICYTYPE_ENTRY)
 			{
 				Slice	   *currentSlice = (Slice *) list_nth(sliceTable->slices, cxt->currentSliceId);

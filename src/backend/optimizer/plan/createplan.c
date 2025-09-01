@@ -21,6 +21,7 @@
 #include <limits.h>
 #include <math.h>
 
+#include "catalog/catalog.h"
 #include "catalog/pg_exttable.h"
 #include "access/skey.h"
 #include "access/sysattr.h"
@@ -6512,12 +6513,15 @@ adjust_modifytable_flow(PlannerInfo *root, ModifyTable *node, List *is_split_upd
 			RangeTblEntry *rte = rt_fetch(rti, root->parse->rtable);
 			List	   *hashExprs = NIL;
 			List	   *hashOpfamilies = NIL;
-			GpPolicy   *targetPolicy;
+			GpPolicy   *targetPolicy = NULL;
 			GpPolicyType targetPolicyType;
 
 			Assert(rte->rtekind == RTE_RELATION);
 
-			targetPolicy = GpPolicyFetch(rte->relid);
+			if (gp_dispatch_system_table_mods && allowSystemTableMods && (rte->relid < (Oid) FirstBootstrapObjectId))
+				targetPolicy = createReplicatedGpPolicy(getgpsegmentCount());
+			else
+				targetPolicy = GpPolicyFetch(rte->relid);
 			targetPolicyType = targetPolicy->ptype;
 
 			numsegments = Max(targetPolicy->numsegments, numsegments);
@@ -6669,13 +6673,16 @@ adjust_modifytable_flow(PlannerInfo *root, ModifyTable *node, List *is_split_upd
 			Plan	   *subplan = (Plan *) lfirst(lcp);
 			bool		is_split_update = lfirst_int(lci) ? true : false;
 			RangeTblEntry *rte = rt_fetch(rti, root->parse->rtable);
-			GpPolicy   *targetPolicy;
+			GpPolicy   *targetPolicy = NULL;
 			GpPolicyType targetPolicyType;
 
 			Assert(rti > 0);
 			Assert(rte->rtekind == RTE_RELATION);
 
-			targetPolicy = GpPolicyFetch(rte->relid);
+			if (gp_dispatch_system_table_mods && allowSystemTableMods && (rte->relid < (Oid) FirstBootstrapObjectId))
+				targetPolicy = createReplicatedGpPolicy(getgpsegmentCount());
+			else
+				targetPolicy = GpPolicyFetch(rte->relid);
 			targetPolicyType = targetPolicy->ptype;
 
 			numsegments = Max(targetPolicy->numsegments, numsegments);

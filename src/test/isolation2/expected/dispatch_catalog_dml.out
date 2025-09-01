@@ -1,0 +1,292 @@
+-- start_matchsubs
+-- m/\(cost=.*\)/
+-- s/\(cost=.*\)//
+--
+-- m/localoid = '\d+'::oid/
+-- s/localoid = '\d+'::oid/localoid = '<OID>'::oid/
+-- end_matchsubs
+-- turn off autostats so we don't run auto analyze
+SET gp_autostats_mode = None;
+SET
+-- Test catalog table modification across different scenarios
+------------------------------------------------------------------------------
+-- Scenario 1:
+-- allow_system_table_mods = OFF, gp_dispatch_system_table_mods = OFF
+-- Catalog modification should fail as `allow_system_table_mods` is disabled
+------------------------------------------------------------------------------
+CREATE TABLE catalog_dml_table(a int, b int, c int) DISTRIBUTED BY (a);
+CREATE
+UPDATE gp_distribution_policy SET numsegments=2 WHERE localoid='catalog_dml_table'::regclass;
+ERROR:  permission denied: "gp_distribution_policy" is a system catalog
+
+------------------------------------------------------------------------------
+-- Scenario 2:
+-- allow_system_table_mods = OFF, gp_dispatch_system_table_mods = ON
+-- Catalog modification should fail as `allow_system_table_mods` is disabled
+------------------------------------------------------------------------------
+SET gp_dispatch_system_table_mods TO ON;
+SET
+UPDATE gp_distribution_policy SET numsegments=2 WHERE localoid='catalog_dml_table'::regclass;
+ERROR:  permission denied: "gp_distribution_policy" is a system catalog
+
+------------------------------------------------------------------------------------------------------
+-- Scenario 3:
+-- allow_system_table_mods = ON, gp_dispatch_system_table_mods = OFF - set on QD/QE in Utility mode
+-- In Utility mode, catalog table updates should only occur on the specific segment
+-- where the DML is executed
+------------------------------------------------------------------------------------------------------
+-1U: SET allow_system_table_mods TO ON;
+SET
+-1U: BEGIN;
+BEGIN
+-1U: DELETE FROM gp_distribution_policy WHERE localoid = 'catalog_dml_table'::regclass;
+DELETE 1
+-1U: SELECT policytype, numsegments FROM gp_distribution_policy WHERE localoid='catalog_dml_table'::regclass;
+ policytype | numsegments 
+------------+-------------
+(0 rows)
+0U: SELECT policytype, numsegments FROM gp_distribution_policy WHERE localoid='catalog_dml_table'::regclass;
+ policytype | numsegments 
+------------+-------------
+ p          | 3           
+(1 row)
+-1U: ROLLBACK;
+ROLLBACK
+
+0U: SET allow_system_table_mods TO ON;
+SET
+0U: BEGIN;
+BEGIN
+0U: DELETE FROM gp_distribution_policy WHERE localoid = 'catalog_dml_table'::regclass;
+DELETE 1
+0U: SELECT policytype, numsegments FROM gp_distribution_policy WHERE localoid='catalog_dml_table'::regclass;
+ policytype | numsegments 
+------------+-------------
+(0 rows)
+-1U: SELECT policytype, numsegments FROM gp_distribution_policy WHERE localoid='catalog_dml_table'::regclass;
+ policytype | numsegments 
+------------+-------------
+ p          | 3           
+(1 row)
+0U: ROLLBACK;
+ROLLBACK
+
+------------------------------------------------------------------------------------------------------
+-- Scenario 4:
+-- allow_system_table_mods = ON, gp_dispatch_system_table_mods = ON - set on QD/QE in Utility mode
+-- In Utility mode, catalog table updates should only occur on the specific segment
+-- where the DML is executed
+------------------------------------------------------------------------------------------------------
+-1U: SET gp_dispatch_system_table_mods TO ON;
+SET
+-1U: BEGIN;
+BEGIN
+-1U: DELETE FROM gp_distribution_policy WHERE localoid = 'catalog_dml_table'::regclass;
+DELETE 1
+-1U: SELECT policytype, numsegments FROM gp_distribution_policy WHERE localoid='catalog_dml_table'::regclass;
+ policytype | numsegments 
+------------+-------------
+(0 rows)
+0U: SELECT policytype, numsegments FROM gp_distribution_policy WHERE localoid='catalog_dml_table'::regclass;
+ policytype | numsegments 
+------------+-------------
+ p          | 3           
+(1 row)
+-1U: ROLLBACK;
+ROLLBACK
+
+0U: SET allow_system_table_mods TO ON;
+SET
+0U: SET gp_dispatch_system_table_mods TO ON;
+SET
+0U: BEGIN;
+BEGIN
+0U: DELETE FROM gp_distribution_policy WHERE localoid = 'catalog_dml_table'::regclass;
+DELETE 1
+0U: SELECT policytype, numsegments FROM gp_distribution_policy WHERE localoid='catalog_dml_table'::regclass;
+ policytype | numsegments 
+------------+-------------
+(0 rows)
+-1U: SELECT policytype, numsegments FROM gp_distribution_policy WHERE localoid='catalog_dml_table'::regclass;
+ policytype | numsegments 
+------------+-------------
+ p          | 3           
+(1 row)
+0U: ROLLBACK;
+ROLLBACK
+
+-1Uq: ... <quitting>
+0Uq: ... <quitting>
+------------------------------------------------------------------------
+-- Scenario 5	:
+-- allow_system_table_mods = ON, gp_dispatch_system_table_mods = OFF
+-- Catalog table should be updated on QD but not on QEs as the dispatch
+-- GUC is disabled
+------------------------------------------------------------------------
+CREATE OR REPLACE VIEW gp_distribution_policy_all AS SELECT gp_segment_id, numsegments FROM ( SELECT -1 as gp_segment_id, numsegments, localoid FROM gp_distribution_policy UNION ALL SELECT gp_segment_id, numsegments, localoid FROM gp_dist_random('gp_distribution_policy') ) AS all_segments WHERE localoid = 'catalog_dml_table'::regclass ORDER BY gp_segment_id;
+CREATE
+
+SET allow_system_table_mods TO ON;
+SET
+SET gp_dispatch_system_table_mods TO OFF;
+SET
+BEGIN;
+BEGIN
+-- Check plan with slice information
+EXPLAIN ANALYZE UPDATE gp_distribution_policy SET numsegments=4 WHERE localoid='catalog_dml_table'::regclass;
+ QUERY PLAN                                                                                                            
+-----------------------------------------------------------------------------------------------------------------------
+ Update on gp_distribution_policy  (cost=0.00..1.00 rows=1 width=79) (actual time=0.018..0.018 rows=0 loops=1)         
+   ->  Seq Scan on gp_distribution_policy  (cost=0.00..1.00 rows=1 width=79) (actual time=0.004..0.004 rows=1 loops=1) 
+         Filter: (localoid = '973133'::oid)                                                                            
+ Planning time: 0.974 ms                                                                                               
+   (slice0)    Executor memory: 41K bytes.                                                                             
+ Memory used:  128000kB                                                                                                
+ Optimizer: Postgres query optimizer                                                                                   
+ Execution time: 0.409 ms                                                                                              
+(8 rows)
+UPDATE gp_distribution_policy SET numsegments=4 WHERE localoid='catalog_dml_table'::regclass;
+UPDATE 1
+SELECT * FROM gp_distribution_policy_all;
+ gp_segment_id | numsegments 
+---------------+-------------
+ -1            | 4           
+ 0             | 3           
+ 1             | 3           
+ 2             | 3           
+(4 rows)
+-- targeted update on segments shouldn't update segment's entry as dispatch guc is off
+EXPLAIN ANALYZE UPDATE gp_distribution_policy SET numsegments=5 WHERE localoid='catalog_dml_table'::regclass AND gp_segment_id in (0,1);
+ QUERY PLAN                                                                                                            
+-----------------------------------------------------------------------------------------------------------------------
+ Update on gp_distribution_policy  (cost=0.00..1.00 rows=1 width=79) (actual time=0.002..0.002 rows=0 loops=1)         
+   ->  Seq Scan on gp_distribution_policy  (cost=0.00..1.00 rows=1 width=79) (actual time=0.002..0.002 rows=0 loops=1) 
+         Filter: ((gp_segment_id = ANY ('{0,1}'::integer[])) AND (localoid = '973133'::oid))                           
+         Rows Removed by Filter: 1                                                                                     
+ Planning time: 0.648 ms                                                                                               
+   (slice0)    Executor memory: 56K bytes.                                                                             
+ Memory used:  128000kB                                                                                                
+ Optimizer: Postgres query optimizer                                                                                   
+ Execution time: 0.289 ms                                                                                              
+(9 rows)
+UPDATE gp_distribution_policy SET numsegments=5 WHERE localoid='catalog_dml_table'::regclass AND gp_segment_id in (0,1);
+UPDATE 0
+SELECT * FROM gp_distribution_policy_all;
+ gp_segment_id | numsegments 
+---------------+-------------
+ -1            | 4           
+ 0             | 3           
+ 1             | 3           
+ 2             | 3           
+(4 rows)
+
+DELETE FROM gp_distribution_policy WHERE localoid = 'catalog_dml_table'::regclass;
+DELETE 1
+SELECT * FROM gp_distribution_policy_all;
+ gp_segment_id | numsegments 
+---------------+-------------
+ 0             | 3           
+ 1             | 3           
+ 2             | 3           
+(3 rows)
+
+INSERT INTO gp_distribution_policy ( localoid, policytype, numsegments, distkey, distclass ) VALUES ( 'catalog_dml_table'::regclass, 'p', 3, '1'::int2vector, '10054'::oidvector );
+INSERT 1
+SELECT * FROM gp_distribution_policy_all;
+ gp_segment_id | numsegments 
+---------------+-------------
+ -1            | 3           
+ 0             | 3           
+ 1             | 3           
+ 2             | 3           
+(4 rows)
+ROLLBACK;
+ROLLBACK
+
+------------------------------------------------------------------------
+-- Scenario 6:
+-- allow_system_table_mods = ON, gp_dispatch_system_table_mods = ON
+-- Catalog table should be updated only on QEs as the dispatch
+-- GUC is enabled
+------------------------------------------------------------------------
+SET gp_dispatch_system_table_mods TO ON;
+SET
+BEGIN;
+BEGIN
+-- Check plan with slice information
+EXPLAIN ANALYZE UPDATE gp_distribution_policy SET numsegments=6 WHERE localoid='catalog_dml_table'::regclass;
+ QUERY PLAN                                                                                                            
+-----------------------------------------------------------------------------------------------------------------------
+ Update on gp_distribution_policy  (cost=0.00..1.00 rows=1 width=79) (never executed)                                  
+   ->  Seq Scan on gp_distribution_policy  (cost=0.00..1.00 rows=1 width=79) (actual time=0.016..0.017 rows=1 loops=1) 
+         Filter: (localoid = '973133'::oid)                                                                            
+ Planning time: 0.541 ms                                                                                               
+   (slice0)    Executor memory: 57K bytes avg x 3 workers, 57K bytes max (seg0).                                       
+ Memory used:  128000kB                                                                                                
+ Optimizer: Postgres query optimizer                                                                                   
+ Execution time: 7.212 ms                                                                                              
+(8 rows)
+UPDATE gp_distribution_policy SET numsegments=6 WHERE localoid='catalog_dml_table'::regclass;
+UPDATE 3
+SELECT * FROM gp_distribution_policy_all;
+ gp_segment_id | numsegments 
+---------------+-------------
+ -1            | 3           
+ 0             | 6           
+ 1             | 6           
+ 2             | 6           
+(4 rows)
+EXPLAIN ANALYZE UPDATE gp_distribution_policy SET numsegments=7 WHERE localoid='catalog_dml_table'::regclass AND gp_segment_id in (0,1);
+ QUERY PLAN                                                                                                            
+-----------------------------------------------------------------------------------------------------------------------
+ Update on gp_distribution_policy  (cost=0.00..1.00 rows=1 width=79) (never executed)                                  
+   ->  Seq Scan on gp_distribution_policy  (cost=0.00..1.00 rows=1 width=79) (actual time=0.012..0.012 rows=1 loops=1) 
+         Filter: ((gp_segment_id = ANY ('{0,1}'::integer[])) AND (localoid = '973150'::oid))                           
+ Planning time: 0.480 ms                                                                                               
+   (slice0)    Executor memory: 56K bytes avg x 3 workers, 56K bytes max (seg0).                                       
+ Memory used:  128000kB                                                                                                
+ Optimizer: Postgres query optimizer                                                                                   
+ Execution time: 1.313 ms                                                                                              
+(8 rows)
+UPDATE gp_distribution_policy SET numsegments=7 WHERE localoid='catalog_dml_table'::regclass AND gp_segment_id in (0,1);
+UPDATE 2
+SELECT * FROM gp_distribution_policy_all;
+ gp_segment_id | numsegments 
+---------------+-------------
+ -1            | 3           
+ 0             | 7           
+ 1             | 7           
+ 2             | 6           
+(4 rows)
+
+DELETE FROM gp_distribution_policy WHERE localoid = 'catalog_dml_table'::regclass AND gp_segment_id = 0;
+DELETE 1
+SELECT * FROM gp_distribution_policy_all;
+ gp_segment_id | numsegments 
+---------------+-------------
+ -1            | 3           
+ 1             | 7           
+ 2             | 6           
+(3 rows)
+DELETE FROM gp_distribution_policy WHERE localoid = 'catalog_dml_table'::regclass;
+DELETE 2
+SELECT * FROM gp_distribution_policy_all;
+ gp_segment_id | numsegments 
+---------------+-------------
+ -1            | 3           
+(1 row)
+
+INSERT INTO gp_distribution_policy ( localoid, policytype, numsegments, distkey, distclass ) VALUES ( 'catalog_dml_table'::regclass, 'p', 3, '1'::int2vector, '10054'::oidvector );
+INSERT 3
+SELECT * FROM gp_distribution_policy_all;
+ gp_segment_id | numsegments 
+---------------+-------------
+ -1            | 3           
+ 0             | 3           
+ 1             | 3           
+ 2             | 3           
+(4 rows)
+ROLLBACK;
+ROLLBACK
+RESET gp_autostats_mode;
+RESET

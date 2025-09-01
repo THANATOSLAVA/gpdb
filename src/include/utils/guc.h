@@ -361,6 +361,8 @@ extern bool gp_terminate_backends_on_QD_reset;
 
 extern int wal_sender_archiving_status_interval;
 
+extern bool gp_dispatch_system_table_mods;
+
 /* Debug DTM Action */
 typedef enum
 {

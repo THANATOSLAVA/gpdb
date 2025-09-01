@@ -239,6 +239,9 @@ test: segwalrep/die_commit_pending_replication
 
 test: copy_program_errors
 
+# test dispatch of DML on catalog tables
+test: dispatch_catalog_dml
+
 # Tests for FTS
 test: fts_errors
 test: segwalrep/replication_keeps_crash
