@@ -3442,7 +3442,7 @@ A value of -1 disables the timeout, in which case the primary segment instance w
 
 ## <a id="wal_keep_segments"></a>wal\_keep\_segments
 
-For Greenplum Database master mirroring, sets the maximum number of processed WAL segment files that are saved by the by the active Greenplum Database master if a checkpoint operation occurs.
+For Greenplum Database master mirroring, sets the maximum number of processed WAL segment files that are saved by the active Greenplum Database master if a checkpoint operation occurs.
 
 The segment files are used to synchronize the active master on the standby master.
 
