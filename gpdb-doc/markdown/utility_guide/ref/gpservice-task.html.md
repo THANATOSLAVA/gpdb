@@ -1,9 +1,9 @@
-# gpservice task 
+# gpservice task
 
 The `gpservice task` is a Greenplum serviceability task scheduler designed to execute repetitive tasks while monitoring their status and execution within a Greenplum Database-aware environment.
 
 
-## <a id="section2"></a>Synopsis 
+## <a id="section2"></a>Synopsis
 
 ```
 gpservice task [flags] [command]
@@ -20,7 +20,7 @@ Available Commands:
 
 Use "gpservice task [command] --help" for more information about a command.
 
-gpservice task schedule [--config-file <string>] [--delete-all] 
+gpservice task schedule [--config-file <string>] [--delete-all]
     [--pause <strings>] [--pause-all] [--verbose]
 
 gpservice task export [--verbose]
@@ -42,11 +42,11 @@ Tasks that demand regular attention and manual effort can turn into a significan
 `gpservice task` provides the ability to execute additional operations before or after a task.
 
 - Pre-hook: Command to be run before the main command. (e.g., checking cluster health).
-- Post-hook: Command to be run after the main command. 
+- Post-hook: Command to be run after the main command.
 
 The Greenplum serviceability task scheduler empowers users to handle critical tasks effortlessly, improving overall cluster management and reliability.
 
-> **Note** To schedule and run the task, `gpservice` must initialize [`gpservice init`](gpservice.html.md#section4) and start the [hub](gpservice.html.md#section5)  service [`gpservice start --hub`]. 
+> **Note** To schedule and run the task, `gpservice` must initialize [`gpservice init`](gpservice.html.md#section4) and start the [hub](gpservice.html.md#section5)  service [`gpservice start --hub`].
  
 #### Basic Features
   - **Scheduling**: Add, update, delete, or pause tasks using YAML configuration.
@@ -66,9 +66,9 @@ The configuration file must follow the YAML format.
 
 #### Parameters
 - **`name`**: A unique identifier for the task. It must be alphanumeric and can include spaces or underscores. Maximum length: 80 characters.
-- **`cmd`**: The main command to be executed (e.g., Greenplum utilities). 
-             If the `cmd` main command fails and returns a non-zero value, the `post_hook` will not be executed. 
-- **`schedule`**: Specifies the task schedule time. 
+- **`cmd`**: The main command to be executed (e.g., Greenplum utilities).
+             If the `cmd` main command fails and returns a non-zero value, the `post_hook` will not be executed.
+- **`schedule`**: Specifies the task schedule time.
   - The **``schedule``** option in configuration file uses the standard cron syntax, in which * means "run every time period",
 and a specific number means "but only at this time":
 
@@ -186,7 +186,7 @@ gpservice task [command] [flags]
 
 | Command       | Description                                      |
 |---------------|--------------------------------------------------|
-| `environment` | Display the current task environment             |
+| `environment` | Displays the current task environment.           |
 | `execute`     | Instantly execute a specified task.              |
 | `export`      | Export current task configurations in YAML.      |
 | `pause`       | Pause one or more tasks with various options.    |
@@ -197,16 +197,16 @@ gpservice task [command] [flags]
 Use `gpservice task [command] --help` for more details on each command.
 
 
-#### Examples 
+#### Examples
 
-`gpservice task [command]`  
+`gpservice task [command]`
 
 ##  Scheduling Tasks (`schedule`)
 
-The `schedule` command is used to add, update, or delete tasks based on the [task configuration](#task-configuration-file-guidelines) file. By default, 
+The `schedule` command is used to add, update, or delete tasks based on the [task configuration](#task-configuration-file-guidelines) file. By default,
 any newly added tasks are scheduled immediately.
 
-   > **Note** Task environment will be updated  every time you schedule the tasks. Even if there's no change in the tasks, current shell environment variables will be updated based on current environment. This environment will be applicable for all task commands, pre-hook and post-hooks. When there is no change in the environment and the tasks, no updates will be made.
+   > **Note** Task environment will be updated every time you schedule the tasks. Even if there's no change in the tasks, current shell environment variables will be updated based on current environment. This environment will be applicable for all task commands, pre-hook and post-hooks. When there is no change in the environment and the tasks, no updates will be made.
 
 
 To pause a task explicitly, you can use the `--pause flag` for a specific task or the `--pause-all` flag to pause all tasks.
@@ -219,11 +219,11 @@ To pause a task explicitly, you can use the `--pause flag` for a specific task o
     ```bash
        gpservice task schedule --config-file /path/to/config.yaml
     ```
-    
-   * Example:  
+
+   * Example:
 
         ```
-        gpservice task schedule --config-file $GPHOME/docs/cli_help/gpconfigs/gpservice_task_configuration_template.yaml 
+        gpservice task schedule --config-file $GPHOME/docs/cli_help/gpconfigs/gpservice_task_configuration_template.yaml
         ```
 
    > **Task Environment** `gpservice task schedule` command saves current environment from the shell and uses when tasks are run.
@@ -255,7 +255,8 @@ of '--pause' flag.
     ```
     > **Note** Before invoking the `--delete-all` option, ensure that there are no active scheduled tasks. If there are one or more scheduled tasks, they must be paused before they can be deleted.
 
-6. To delete a single task, remove the task entry from the task configuration and run below command.
+6. To delete a single task, remove the task entry from the task configuration and run the following command.
+
     ```bash
     gpservice task schedule --config-file /path/to/updated/task_config.yaml
     ```
@@ -276,7 +277,7 @@ of '--pause' flag.
     ```
 ## View Task Configuration (`export`)
 
-Use the `export` command to export the current task configuration in YAML format for review or reuse for updating schedule task.
+Use `export` command to export the current task configuration in YAML format for review or reuse for updating schedule task.
 
 ```bash
 gpservice task export
@@ -317,14 +318,14 @@ Use `pause` to pause scheduled gpservice tasks. The pause operation for gpservic
     gpservice task pause --name "sample_task_1,sample_task_2"
     ```
    > Tasks are paused sequentially: sample_task_1 will be paused first, followed by sample_task_2.
-   
+
 3. To pause all tasks which is schedule.
 
     ```bash
     gpservice task pause --all
     ```
 
-There are three pause modes for running tasks:  
+There are three pause modes for running tasks:
 - **`--force`**: Forcefully kills the entire process group for the triggered task and all its children on the same host by sending a `SIGKILL` signal, and then pauses it. It has the highest priority.
 - **`--graceful`**: Terminates the entire process group for the triggered task and all its children on the same host by sending a SIGTERM signal, and then pauses it.
 - **Default** (none of the above two flags are specified): Waits until the running task completes and then pauses it. Default mode has the lowest priority.
@@ -408,4 +409,7 @@ Use `execute` to instantly execute the configured gpservice task.
 > - For deleting tasks, see [delete tasks](gpservice-task.html.md#delete-tasks) information before deleting service.
 
 ## <a id="section10"></a>See Also
-[gpservice](gpservice.html.md), [gpctl-init](gpctl-init.html.md),[gpssh-exkeys](gpssh-exkeys.html), [Initializing Greenplum Database](../../install_guide/init_gpdb.html).
+
+- [gpservice](gpservice.html.md)
+- [gpssh-exkeys](gpssh-exkeys.html)
+- [Initializing Greenplum Database](../../install_guide/init_gpdb.html).

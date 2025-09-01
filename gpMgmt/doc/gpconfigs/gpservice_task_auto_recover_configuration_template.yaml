@@ -1,0 +1,17 @@
+- name: autorecover_job
+
+  # gprecoverseg Recovers segments in parallel across hosts and within each host.
+  #   -b: Specifies the number of segments per host to recover concurrently. Optional, default 64
+  #   -B: Specifies the number of hosts to work on in parallel. Optional, default 16
+  #   -d: Can be used to specify the masterr data directory. Optional, default value picked from MASTER_DATA_DIRECTORY environment variable.
+  cmd: $GPHOME/bin/gprecoverseg -a -b 64 -B 16
+
+
+  # Schedules the recovery job to run every two hours. Modify as required.
+  # Format: (minute) (hour) (day-of-month) (month) (day-of-week)
+  schedule: '* */2 * * *'
+
+  # Controlling the command logging
+  log_command_error: true
+  log_command_output: true
+

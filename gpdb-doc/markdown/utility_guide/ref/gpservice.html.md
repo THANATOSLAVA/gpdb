@@ -149,4 +149,4 @@ gpservice delete
 > **Note** Deleting service doesn't delete task schedule configuration. For deleting tasks, see the [delete tasks](gpservice-task.html.md#delete-tasks) information before deleting service.
 
 ## <a id="section10"></a>See Also
-[gpservice-task](gpservice-task.html.md), [gpctl-init](gpctl-init.html.md),[gpssh-exkeys](gpssh-exkeys.html), [Initializing Greenplum Database](../../install_guide/init_gpdb.html).
+[gpservice-task](gpservice-task.html.md), [gpssh-exkeys](gpssh-exkeys.html), [Initializing Greenplum Database](../../install_guide/init_gpdb.html).
