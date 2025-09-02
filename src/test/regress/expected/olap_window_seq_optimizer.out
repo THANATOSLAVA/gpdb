@@ -8366,13 +8366,12 @@ explain select k from ( select k from (select row_number() over() as k from wind
          ->  WindowAgg  (cost=0.00..431.00 rows=1 width=8)
                ->  Gather Motion 3:1  (slice1; segments: 3)  (cost=0.00..431.00 rows=1 width=1)
                      ->  Seq Scan on window_preds  (cost=0.00..431.00 rows=1 width=1)
-   ->  Gather Motion 3:1  (slice2; segments: 3)  (cost=0.00..431.00 rows=1 width=8)
-         ->  Result  (cost=0.00..431.00 rows=1 width=8)
-               Filter: "outer".k = 1
-               ->  Result  (cost=0.00..431.00 rows=1 width=8)
-                     ->  Seq Scan on window_preds window_preds_1  (cost=0.00..431.00 rows=1 width=1)
- Optimizer: Pivotal Optimizer (GPORCA) version 2.74.0
-(12 rows)
+   ->  Result  (cost=0.00..431.00 rows=1 width=8)
+         ->  Gather Motion 3:1  (slice2; segments: 3)  (cost=0.00..431.00 rows=1 width=1)
+               ->  Seq Scan on window_preds window_preds_1  (cost=0.00..431.00 rows=1 width=1)
+                     Filter: ('1'::bigint = 1)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(11 rows)
 
 select k from ( select k from (select row_number() over() as k from window_preds) f union all select 1::bigint as k from window_preds) as t where k = 1;
  k 
@@ -8415,13 +8414,12 @@ explain insert into window_preds select k from ( select k from (select row_numbe
                            ->  WindowAgg  (cost=0.00..431.00 rows=1 width=8)
                                  ->  Gather Motion 3:1  (slice1; segments: 3)  (cost=0.00..431.00 rows=1 width=1)
                                        ->  Seq Scan on window_preds  (cost=0.00..431.00 rows=1 width=1)
-                     ->  Gather Motion 3:1  (slice2; segments: 3)  (cost=0.00..431.00 rows=1 width=8)
-                           ->  Result  (cost=0.00..431.00 rows=1 width=8)
-                                 Filter: "outer".k = 1
-                                 ->  Result  (cost=0.00..431.00 rows=1 width=8)
-                                       ->  Seq Scan on window_preds window_preds_1  (cost=0.00..431.00 rows=1 width=1)
- Optimizer: Pivotal Optimizer (GPORCA) version 2.74.0
-(16 rows)
+                     ->  Result  (cost=0.00..431.00 rows=1 width=8)
+                           ->  Gather Motion 3:1  (slice2; segments: 3)  (cost=0.00..431.00 rows=1 width=1)
+                                 ->  Seq Scan on window_preds window_preds_1  (cost=0.00..431.00 rows=1 width=1)
+                                       Filter: ('1'::bigint = 1)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(15 rows)
 
 insert into window_preds select k from ( select k from (select row_number() over() as k from window_preds) f union all select 1::bigint as k from window_preds) as t where k = 1;
 explain with CTE as (select i, row_number() over (partition by j) j from window_preds union all select i, row_number() over (partition by j) from window_preds) select * from cte where i = 1;

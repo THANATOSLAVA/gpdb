@@ -580,9 +580,8 @@ explain (costs off)
  Gather Motion 3:1  (slice1; segments: 3)
    ->  Append
          ->  Result
-               Filter: (((t1.a || t1.b)) = 'ab'::text)
-               ->  Result
-                     ->  Seq Scan on t1
+               ->  Seq Scan on t1
+                     Filter: ((a || b) = 'ab'::text)
          ->  Index Scan using t2_pkey on t2
                Index Cond: (ab = 'ab'::text)
  Optimizer: Pivotal Optimizer (GPORCA) version 2.74.0
@@ -605,9 +604,8 @@ explain (costs off)
                      ->  Redistribute Motion 3:3  (slice1; segments: 3)
                            Hash Key: ((t1.a || t1.b))
                            ->  Result
-                                 Filter: (((t1.a || t1.b)) = 'ab'::text)
-                                 ->  Result
-                                       ->  Seq Scan on t1
+                                 ->  Seq Scan on t1
+                                       Filter: ((a || b) = 'ab'::text)
                      ->  Index Scan using t2_pkey on t2
                            Index Cond: (ab = 'ab'::text)
  Optimizer: Pivotal Optimizer (GPORCA) version 3.64.0
@@ -716,11 +714,10 @@ explain (costs off)
                One-Time Filter: false
    ->  Gather Motion 3:1  (slice1; segments: 3)
          ->  Result
-               Filter: (t = 2)
-               ->  Result
-                     ->  Seq Scan on tenk1
- Optimizer: Pivotal Optimizer (GPORCA) version 2.74.0
-(10 rows)
+               ->  Seq Scan on tenk1
+                     Filter: (2 = 2)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(9 rows)
 
 -- Test that we push quals into UNION sub-selects only when it's safe
 explain (costs off)

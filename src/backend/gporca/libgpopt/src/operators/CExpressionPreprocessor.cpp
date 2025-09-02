@@ -2935,9 +2935,26 @@ CExpressionPreprocessor::PexprTransposeSelectAndProject(CMemoryPool *mp,
 	// +--CLogicalProject (col1..n, expr as x)
 	//    +--CLogicalSelect (expr = 'meh')
 	//       +-- CLogicalNAryJoin
+	//
+	// In addition to predicate pushdown under CLogicalNAryJoin, it can also be
+	// considered for CLogicalGet and CLogicalDynamicGet for simple views that
+	// Project cast on the underlying project list.
+	// Example:
+	// +--CLogicalSelect
+	//    |--CLogicalProject
+	//    |  |--CLogicalDynamicGet "t1" ("t1"),
+	//    |  +--CScalarProjectList
+	//    |     +--CScalarProjectElement "pk" (8)
+	//    |        +--CScalarCast
+	//    |           +--CScalarIdent "pk" (0)
+	//    +--CScalarCmp (=)
+	//       |--CScalarIdent "pk" (8)
+	//       +--CScalarConst (2)
 	if (pexpr->Pop()->Eopid() == COperator::EopLogicalSelect &&
 		(*pexpr)[0]->Pop()->Eopid() == COperator::EopLogicalProject &&
-		(*(*pexpr)[0])[0]->Pop()->Eopid() == COperator::EopLogicalNAryJoin)
+		((*(*pexpr)[0])[0]->Pop()->Eopid() == COperator::EopLogicalNAryJoin ||
+		 (*(*pexpr)[0])[0]->Pop()->Eopid() == COperator::EopLogicalGet ||
+		 (*(*pexpr)[0])[0]->Pop()->Eopid() == COperator::EopLogicalDynamicGet))
 	{
 		CExpression *pproject = (*pexpr)[0];
 		CExpression *pprojectList = (*pproject)[1];

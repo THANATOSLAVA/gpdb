@@ -12,13 +12,12 @@
 
 	                                    QUERY PLAN
 	-----------------------------------------------------------------------------------
-	 Gather Motion 3:1  (slice1; segments: 3)  (cost=0.00..442.22 rows=40113 width=16)
-	   ->  Result  (cost=0.00..439.83 rows=13371 width=16)
-	         Filter: ("varchar"(a, 54, true))::text = ANY ('{test,hi}'::text[])
-	         ->  Result  (cost=0.00..438.73 rows=33427 width=16)
-	               ->  Table Scan on foo  (cost=0.00..434.09 rows=33427 width=22)
-	 Optimizer status: PQO version 3.94.0
-	(6 rows)
+	 Gather Motion 3:1  (slice1; segments: 3)  (cost=0.00..442.94 rows=40000 width=16)
+	   ->  Result  (cost=0.00..440.55 rows=13334 width=16)
+	         ->  Seq Scan on foo  (cost=0.00..439.01 rows=13334 width=22)
+	               Filter: (("varchar"(a, 54, true))::text = ANY ('{test,hi}'::text[]))
+	 Optimizer: Pivotal Optimizer (GPORCA)
+	(5 rows)
 ]]>
   </dxl:Comment>      
   <dxl:Thread Id="0">
@@ -288,10 +287,10 @@
         </dxl:LogicalProject>
       </dxl:LogicalSelect>
     </dxl:Query>
-    <dxl:Plan Id="0" SpaceSize="1">
+    <dxl:Plan Id="0" SpaceSize="2">
       <dxl:GatherMotion InputSegments="0,1,2" OutputSegments="-1">
         <dxl:Properties>
-          <dxl:Cost StartupCost="0" TotalCost="445.561117" Rows="40113.000000" Width="16"/>
+          <dxl:Cost StartupCost="0" TotalCost="442.971961" Rows="40112.000000" Width="16"/>
         </dxl:Properties>
         <dxl:ProjList>
           <dxl:ProjElem ColId="10" Alias="a">
@@ -305,74 +304,63 @@
         <dxl:SortingColumnList/>
         <dxl:Result>
           <dxl:Properties>
-            <dxl:Cost StartupCost="0" TotalCost="443.169312" Rows="40113.000000" Width="16"/>
+            <dxl:Cost StartupCost="0" TotalCost="440.580216" Rows="40112.000000" Width="16"/>
           </dxl:Properties>
           <dxl:ProjList>
             <dxl:ProjElem ColId="10" Alias="a">
-              <dxl:Ident ColId="10" ColName="a" TypeMdid="0.1043.1.0" TypeModifier="54"/>
+              <dxl:FuncExpr FuncId="0.669.1.0" FuncRetSet="false" TypeMdid="0.1043.1.0" FuncVariadic="false" TypeModifier="54">
+                <dxl:Ident ColId="0" ColName="a" TypeMdid="0.1043.1.0" TypeModifier="104"/>
+                <dxl:ConstValue TypeMdid="0.23.1.0" Value="54"/>
+                <dxl:ConstValue TypeMdid="0.16.1.0" Value="true"/>
+              </dxl:FuncExpr>
             </dxl:ProjElem>
             <dxl:ProjElem ColId="1" Alias="b">
               <dxl:Ident ColId="1" ColName="b" TypeMdid="0.25.1.0"/>
             </dxl:ProjElem>
           </dxl:ProjList>
-          <dxl:Filter>
-            <dxl:ArrayComp OperatorName="=" OperatorMdid="0.98.1.0" OperatorType="Any">
-              <dxl:Cast TypeMdid="0.25.1.0" FuncId="0.0.0.0">
-                <dxl:Ident ColId="10" ColName="a" TypeMdid="0.1043.1.0" TypeModifier="54"/>
-              </dxl:Cast>
-              <dxl:Array ArrayType="0.1009.1.0" ElementType="0.25.1.0" MultiDimensional="false">
-                <dxl:ConstValue TypeMdid="0.25.1.0" Value="AAAACHRlc3Q=" LintValue="3711410386"/>
-                <dxl:ConstValue TypeMdid="0.25.1.0" Value="AAAABmhp" LintValue="2841848195"/>
-              </dxl:Array>
-            </dxl:ArrayComp>
-          </dxl:Filter>
+          <dxl:Filter/>
           <dxl:OneTimeFilter/>
-          <dxl:Result>
+          <dxl:TableScan>
             <dxl:Properties>
-              <dxl:Cost StartupCost="0" TotalCost="442.069575" Rows="100280.000000" Width="16"/>
+              <dxl:Cost StartupCost="0" TotalCost="439.029219" Rows="40112.000000" Width="22"/>
             </dxl:Properties>
             <dxl:ProjList>
-              <dxl:ProjElem ColId="10" Alias="a">
-                <dxl:FuncExpr FuncId="0.669.1.0" FuncRetSet="false" TypeMdid="0.1043.1.0" TypeModifier="54">
-                  <dxl:Ident ColId="0" ColName="a" TypeMdid="0.1043.1.0" TypeModifier="104"/>
-                  <dxl:ConstValue TypeMdid="0.23.1.0" Value="54"/>
-                  <dxl:ConstValue TypeMdid="0.16.1.0" Value="true"/>
-                </dxl:FuncExpr>
+              <dxl:ProjElem ColId="0" Alias="a">
+                <dxl:Ident ColId="0" ColName="a" TypeMdid="0.1043.1.0" TypeModifier="104"/>
               </dxl:ProjElem>
               <dxl:ProjElem ColId="1" Alias="b">
                 <dxl:Ident ColId="1" ColName="b" TypeMdid="0.25.1.0"/>
               </dxl:ProjElem>
             </dxl:ProjList>
-            <dxl:Filter/>
-            <dxl:OneTimeFilter/>
-            <dxl:TableScan>
-              <dxl:Properties>
-                <dxl:Cost StartupCost="0" TotalCost="434.088624" Rows="100280.000000" Width="22"/>
-              </dxl:Properties>
-              <dxl:ProjList>
-                <dxl:ProjElem ColId="0" Alias="a">
-                  <dxl:Ident ColId="0" ColName="a" TypeMdid="0.1043.1.0" TypeModifier="104"/>
-                </dxl:ProjElem>
-                <dxl:ProjElem ColId="1" Alias="b">
-                  <dxl:Ident ColId="1" ColName="b" TypeMdid="0.25.1.0"/>
-                </dxl:ProjElem>
-              </dxl:ProjList>
-              <dxl:Filter/>
-              <dxl:TableDescriptor Mdid="6.4825138.1.0" TableName="foo">
-                <dxl:Columns>
-                  <dxl:Column ColId="0" Attno="1" ColName="a" TypeMdid="0.1043.1.0" TypeModifier="104" ColWidth="17"/>
-                  <dxl:Column ColId="1" Attno="2" ColName="b" TypeMdid="0.25.1.0" ColWidth="5"/>
-                  <dxl:Column ColId="3" Attno="-1" ColName="ctid" TypeMdid="0.27.1.0" ColWidth="6"/>
-                  <dxl:Column ColId="4" Attno="-3" ColName="xmin" TypeMdid="0.28.1.0" ColWidth="4"/>
-                  <dxl:Column ColId="5" Attno="-4" ColName="cmin" TypeMdid="0.29.1.0" ColWidth="4"/>
-                  <dxl:Column ColId="6" Attno="-5" ColName="xmax" TypeMdid="0.28.1.0" ColWidth="4"/>
-                  <dxl:Column ColId="7" Attno="-6" ColName="cmax" TypeMdid="0.29.1.0" ColWidth="4"/>
-                  <dxl:Column ColId="8" Attno="-7" ColName="tableoid" TypeMdid="0.26.1.0" ColWidth="4"/>
-                  <dxl:Column ColId="9" Attno="-8" ColName="gp_segment_id" TypeMdid="0.23.1.0" ColWidth="4"/>
-                </dxl:Columns>
-              </dxl:TableDescriptor>
-            </dxl:TableScan>
-          </dxl:Result>
+            <dxl:Filter>
+              <dxl:ArrayComp OperatorName="=" OperatorMdid="0.98.1.0" OperatorType="Any">
+                <dxl:Cast TypeMdid="0.25.1.0" FuncId="0.0.0.0">
+                  <dxl:FuncExpr FuncId="0.669.1.0" FuncRetSet="false" TypeMdid="0.1043.1.0" FuncVariadic="false" TypeModifier="54">
+                    <dxl:Ident ColId="0" ColName="a" TypeMdid="0.1043.1.0" TypeModifier="104"/>
+                    <dxl:ConstValue TypeMdid="0.23.1.0" Value="54"/>
+                    <dxl:ConstValue TypeMdid="0.16.1.0" Value="true"/>
+                  </dxl:FuncExpr>
+                </dxl:Cast>
+                <dxl:Array ArrayType="0.1009.1.0" ElementType="0.25.1.0" MultiDimensional="false">
+                  <dxl:ConstValue TypeMdid="0.25.1.0" Value="AAAACHRlc3Q=" LintValue="3711410386"/>
+                  <dxl:ConstValue TypeMdid="0.25.1.0" Value="AAAABmhp" LintValue="2841848195"/>
+                </dxl:Array>
+              </dxl:ArrayComp>
+            </dxl:Filter>
+            <dxl:TableDescriptor Mdid="6.4825138.1.0" TableName="foo">
+              <dxl:Columns>
+                <dxl:Column ColId="0" Attno="1" ColName="a" TypeMdid="0.1043.1.0" TypeModifier="104" ColWidth="17"/>
+                <dxl:Column ColId="1" Attno="2" ColName="b" TypeMdid="0.25.1.0" ColWidth="5"/>
+                <dxl:Column ColId="3" Attno="-1" ColName="ctid" TypeMdid="0.27.1.0" ColWidth="6"/>
+                <dxl:Column ColId="4" Attno="-3" ColName="xmin" TypeMdid="0.28.1.0" ColWidth="4"/>
+                <dxl:Column ColId="5" Attno="-4" ColName="cmin" TypeMdid="0.29.1.0" ColWidth="4"/>
+                <dxl:Column ColId="6" Attno="-5" ColName="xmax" TypeMdid="0.28.1.0" ColWidth="4"/>
+                <dxl:Column ColId="7" Attno="-6" ColName="cmax" TypeMdid="0.29.1.0" ColWidth="4"/>
+                <dxl:Column ColId="8" Attno="-7" ColName="tableoid" TypeMdid="0.26.1.0" ColWidth="4"/>
+                <dxl:Column ColId="9" Attno="-8" ColName="gp_segment_id" TypeMdid="0.23.1.0" ColWidth="4"/>
+              </dxl:Columns>
+            </dxl:TableDescriptor>
+          </dxl:TableScan>
         </dxl:Result>
       </dxl:GatherMotion>
     </dxl:Plan>

@@ -891,9 +891,8 @@ explain SELECT t.c FROM (select t1.*, t1.a+t1.b as cc from t1)t LEFT OUTER JOIN 
    ->  Nested Loop Left Join  (cost=0.00..1324032.22 rows=1 width=4)
          Join Filter: true
          ->  Result  (cost=0.00..431.00 rows=1 width=4)
-               Filter: ((((t1.a + t1.b)) = ((t1.a + t1.b))) IS NULL)
-               ->  Result  (cost=0.00..431.00 rows=1 width=8)
-                     ->  Seq Scan on t1  (cost=0.00..431.00 rows=1 width=12)
+               ->  Seq Scan on t1  (cost=0.00..431.00 rows=1 width=12)
+                     Filter: (((a + b) = (a + b)) IS NULL)
          ->  Materialize  (cost=0.00..431.00 rows=1 width=1)
                ->  Broadcast Motion 3:3  (slice1; segments: 3)  (cost=0.00..431.00 rows=1 width=1)
                      ->  Seq Scan on t3  (cost=0.00..431.00 rows=1 width=1)
@@ -917,9 +916,9 @@ explain SELECT t1.c FROM t1 LEFT OUTER JOIN (select t3.*, t3.a+t3.b as cc from t
          ->  Materialize  (cost=0.00..431.00 rows=1 width=1)
                ->  Broadcast Motion 3:3  (slice1; segments: 3)  (cost=0.00..431.00 rows=1 width=1)
                      ->  Result  (cost=0.00..431.00 rows=1 width=1)
-                           Filter: ((((t3.a + t3.b)) = ((t3.a + t3.b))) IS NULL)
-                           ->  Result  (cost=0.00..431.00 rows=1 width=4)
+                           ->  Result  (cost=0.00..431.00 rows=1 width=1)
                                  ->  Seq Scan on t3  (cost=0.00..431.00 rows=1 width=8)
+                                       Filter: (((a + b) = (a + b)) IS NULL)
  Optimizer: Pivotal Optimizer (GPORCA)
 (11 rows)
 
