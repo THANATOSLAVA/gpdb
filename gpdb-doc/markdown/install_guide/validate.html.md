@@ -82,5 +82,7 @@ To test disk and memory bandwidth performance, run [gpcheckperf](../utility_guid
 
 5.  The utility may take a while to perform the tests as it is copying very large files between the hosts. When it is finished you will see the summary results for the Disk Write, Disk Read, and Stream tests.
 
+**Next step:** After validating network and hardware performance, to run an end-to-end database benchmarking workload to evaluate query and system behavior. See [Greenplum Decision Support Benchmark ](<./../admin_guide/gpdsb.html) for details.
+
 **Parent topic:** [Validating Your Systems](validate.html)
 

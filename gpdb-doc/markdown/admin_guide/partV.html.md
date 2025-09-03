@@ -14,6 +14,7 @@ Memory is a key resource for a Greenplum Database system and, when used efficien
 Greenplum Database provides features to help you prioritize and allocate resources to queries according to business requirements and to prevent queries from starting when resources are unavailable.
 -   **[Investigating a Performance Problem](perf_troubleshoot.html)**  
 This section provides guidelines for identifying and troubleshooting performance problems in a Greenplum Database system.
+-   **[Greenplum Decision Support Benchmark](gpdsb.html)** <br/>This is the decision support (DS) benchmark tool for evaluating performance on an existing Greenplum cluster.
 
 **Parent topic:** [Greenplum Database Administrator Guide](admin_guide.html)
 
