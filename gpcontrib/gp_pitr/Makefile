@@ -1,8 +1,8 @@
 EXTENSION = gp_pitr
 
-EXTENSION_VERSION = 1.2
+EXTENSION_VERSION = 1.3
 
-DATA = gp_pitr--1.2.sql gp_pitr--1.0--1.1.sql gp_pitr--1.1--1.2.sql
+DATA = gp_pitr--1.3.sql gp_pitr--1.0--1.1.sql gp_pitr--1.1--1.2.sql gp_pitr--1.2--1.3.sql
 
 OBJS = gp_pitr.o
 

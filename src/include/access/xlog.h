@@ -413,4 +413,5 @@ extern void wait_to_avoid_large_repl_lag(void);
 extern bool IsRoleMirror(void);
 extern void SignalPromote(void);
 extern void initialize_wal_bytes_written(void);
+extern uint16 CleanupUnusedRestorePointSnapshots(char *rpnames);
 #endif   /* XLOG_H */

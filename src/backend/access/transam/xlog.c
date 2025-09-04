@@ -13099,3 +13099,86 @@ CleanupRestorePointSnapshotHash(void)
 
 	LWLockRelease(RestorePointSnapshotHashLock);
 }
+
+/*
+ * GPDB: cleanup unused restore point snapshots from the hash
+ * table and its exported snapshots and return the count.
+ */
+uint16
+CleanupUnusedRestorePointSnapshots(char *in_use_rpnames)
+{
+	HASH_SEQ_STATUS			hash_seq;
+	RestorePointInfo		rp;
+	bool					found;
+	char					snapshotname[MAXRPSNAPSHOTNAMELEN];
+	char 					*rpnames_copy = NULL;
+	uint16					snapshots_cleanup_count = 0;
+	const char				*delimiter = ";";
+	HTAB					*inuseRpnameHash = NULL;
+	HASHCTL					ctl;
+
+	MemSet(&ctl, 0, sizeof(ctl));
+	ctl.keysize = sizeof(MAXFNAMELEN);
+	ctl.entrysize = sizeof(MAXFNAMELEN);
+	inuseRpnameHash = hash_create("Inuse RestorePoint Names",
+								  1024, &ctl,HASH_ELEM);
+
+	/* Tokenize and form a hash of inuse restorepoint names */
+	if (in_use_rpnames)
+	{
+		rpnames_copy = pstrdup(in_use_rpnames);
+		char *rpname = strtok(rpnames_copy, delimiter);
+		while (rpname) {
+			hash_search(inuseRpnameHash, rpname, HASH_ENTER, NULL);
+			rpname = strtok(NULL, delimiter);
+		}
+	}
+
+	Assert(RestorePointSnapshotHash);
+
+	hash_seq_init(&hash_seq, RestorePointSnapshotHash);
+
+	/*
+	* We need to still lock to protect the access.
+	*/
+	LWLockAcquire(RestorePointSnapshotHashLock, LW_EXCLUSIVE);
+
+	while ((rp = hash_seq_search(&hash_seq)) != NULL)
+	{
+		(void) hash_search(inuseRpnameHash, rp->rpname,
+						   HASH_FIND, &found);
+
+		if ((gp_hot_standby_snapshot_restore_point_name &&
+			 strcmp(rp->rpname, gp_hot_standby_snapshot_restore_point_name) == 0) ||
+			found)
+		{
+			ereport(LOG,
+					(errmsg("skip removing restore point based snapshot for "
+						   "restore point \"%s\" because it is still in use",
+						   rp->rpname)));
+			continue;
+		}
+
+		hash_search(RestorePointSnapshotHash, rp->rpname, HASH_REMOVE, &found);
+		Assert(found);
+
+		RpSnapshotFileName(snapshotname, rp->rpname);
+
+		/* Remove the snapshot file */
+		DeleteExportedSnapshotFile(snapshotname);
+		ereport((Debug_print_full_dtm ? LOG : DEBUG5),
+				(errmsg("removed restore point %s and its snapshot %s",
+						rp->rpname, snapshotname)));
+
+		snapshots_cleanup_count++;
+	}
+
+	LWLockRelease(RestorePointSnapshotHashLock);
+
+	hash_destroy(inuseRpnameHash);
+
+	if (rpnames_copy)
+		pfree(rpnames_copy);
+
+	return snapshots_cleanup_count;
+}

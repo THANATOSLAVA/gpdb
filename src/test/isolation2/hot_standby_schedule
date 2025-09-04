@@ -8,4 +8,5 @@ test: uao/hot_standby_snapshot_conflict_column
 test: hot_standby/faults
 test: hot_standby/transaction_isolation_rp
 test: hot_standby/standby_promote
+test: hot_standby/restorepoint_snapshot_cleanup
 test: hot_standby/teardown

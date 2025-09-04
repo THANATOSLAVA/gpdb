@@ -5235,3 +5235,146 @@ ResGroupMoveNotifyInitiator(pid_t callerPid)
 	}
 	LWLockRelease(ProcArrayLock);
 }
+
+static List *
+GetRunningProcXminsList()
+{
+	List	   				*xminlist = NIL;
+	ProcArrayStruct 		*arrayP = procArray;
+	int		   				*pgprocnos = arrayP->pgprocnos;
+
+	LWLockAcquire(ProcArrayLock, LW_SHARED);
+
+	for (int index = 0; index < arrayP->numProcs; index++)
+	{
+		int			pgprocno = pgprocnos[index];
+		PGXACT	   *pgxact = &allPgXact[pgprocno];
+
+		xminlist = lappend_int(xminlist, pgxact->xmin);
+	}
+
+	LWLockRelease(ProcArrayLock);
+
+	return xminlist;
+}
+
+/*
+ * Form Hashtable for xmins of all running Processes
+ */
+static HTAB *
+GetRunningProcXminsHash()
+{
+	HASHCTL					ctl;
+	HTAB					*xminhash = NULL;
+	List 					*xminlist;
+	ListCell 				*lc;
+	RestorePointInfo 		rp;
+	bool 					found;
+	char 					rpname[MAXFNAMELEN];
+
+	MemSet(&ctl, 0, sizeof(ctl));
+	ctl.keysize = sizeof(TransactionId);
+	ctl.entrysize = sizeof(uint32);
+	xminhash = hash_create("Inuse Xmins", 1024,
+						   &ctl, HASH_ELEM);
+
+	xminlist = GetRunningProcXminsList();
+	foreach(lc, xminlist)
+	{
+		TransactionId xmin = (TransactionId) lfirst_int(lc);
+		hash_search(xminhash,
+					&xmin,
+					HASH_ENTER, NULL);
+	}
+
+	/*
+	 * If gp_hot_standby_snapshot_restore_point_name is set then add
+	 * it to the inuse xmin hash
+	*/
+	if (gp_hot_standby_snapshot_mode == HS_SNAPSHOT_RESTOREPOINT &&
+		gp_hot_standby_snapshot_restore_point_name)
+	{
+		MemSet(rpname, 0, MAXFNAMELEN);
+		StrNCpy(rpname, gp_hot_standby_snapshot_restore_point_name, MAXFNAMELEN);
+
+		LWLockAcquire(RestorePointSnapshotHashLock, LW_EXCLUSIVE);
+
+		rp = hash_search(RestorePointSnapshotHash,
+						 rpname,
+						 HASH_FIND, &found);
+		Assert(found);
+		if (rp)
+			hash_search(xminhash,
+						&rp->xmin,
+						HASH_ENTER, NULL);
+
+		LWLockRelease(RestorePointSnapshotHashLock);
+	}
+
+	list_free(xminlist);
+
+	return xminhash;
+}
+
+/*
+ * Figure out restorepoints that might be in use, return their names,
+ * delimited by semi-colon.
+ * This is achieved by forming a hashmap for all xmins present in allPgXact,
+ * If any restorepoint snapshot's xmin appear in the bitmapset, we can say that
+ * the restorepoint might be inuse.
+ */
+char *
+GetInuseRestorePointNames(void)
+{
+	HTAB					*inuseXminHash = NULL;
+	HASH_SEQ_STATUS         hash_seq;
+	RestorePointInfo        rp;
+	char 					*inUseRpNames;
+	const char				*delimiter = ";";
+	size_t 					rpnameLen = 0;
+	size_t 					newLen = 0;
+	size_t 					totalLen = 0;
+	size_t 					bufferSize = 1024;
+	size_t 					delLen = strlen(delimiter);
+	bool					found = false;
+
+	Assert(RestorePointSnapshotHash);
+
+	inuseXminHash = GetRunningProcXminsHash();
+
+	inUseRpNames = (char *) palloc0(bufferSize);
+
+	hash_seq_init(&hash_seq, RestorePointSnapshotHash);
+
+	LWLockAcquire(RestorePointSnapshotHashLock, LW_EXCLUSIVE);
+
+	while ((rp = hash_seq_search(&hash_seq)) != NULL)
+	{
+		(void) hash_search(inuseXminHash, (void *) &rp->xmin, HASH_FIND, &found);
+		if (found)
+		{
+			rpnameLen = strlen(rp->rpname);
+			newLen = totalLen + rpnameLen + (totalLen > 0 ? delLen : 0);
+
+			if ((newLen + 1) >= bufferSize) {
+				bufferSize *= 2;
+				inUseRpNames = (char *) repalloc(inUseRpNames, bufferSize);
+			}
+			if (totalLen > 0)
+			{
+				strncat(inUseRpNames, delimiter, delLen);
+				totalLen++;
+			}
+			strncat(inUseRpNames, rp->rpname, rpnameLen);
+			totalLen += rpnameLen;
+		}
+	}
+
+	inUseRpNames[totalLen] = '\0';
+
+	LWLockRelease(RestorePointSnapshotHashLock);
+
+	hash_destroy(inuseXminHash);
+
+	return inUseRpNames;
+}

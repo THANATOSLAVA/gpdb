@@ -12,7 +12,12 @@
 #include "access/xlog_fn.h"
 #include "funcapi.h"
 #include "catalog/pg_control.h"
+#include "cdb/cdbdispatchresult.h"
+#include "cdb/cdbdisp_query.h"
+#include "cdb/cdbutil.h"
+#include "cdb/cdbvars.h"
 #include "common/controldata_utils.h"
+#include "storage/procarray.h"
 #include "utils/builtins.h"
 #include "utils/pg_lsn.h"
 #include "utils/timestamp.h"
@@ -25,6 +30,7 @@ PG_FUNCTION_INFO_V1(pg_control_system);
 PG_FUNCTION_INFO_V1(pg_control_checkpoint);
 PG_FUNCTION_INFO_V1(pg_control_recovery);
 PG_FUNCTION_INFO_V1(pg_control_init);
+PG_FUNCTION_INFO_V1(gp_cleanup_unused_rp_snapshots);
 
 Datum
 gp_create_restore_point(PG_FUNCTION_ARGS)
@@ -356,4 +362,49 @@ pg_control_init(PG_FUNCTION_ARGS)
 	htup = heap_form_tuple(tupdesc, values, nulls);
 
 	PG_RETURN_DATUM(HeapTupleGetDatum(htup));
+}
+
+Datum
+gp_cleanup_unused_rp_snapshots(PG_FUNCTION_ARGS)
+{
+	uint16 				cleanup_count = 0;
+	char 				*inUseRpNames = NULL;
+	CdbPgResults	    cdb_pgresults = {NULL, 0};
+
+	if (!IS_HOT_STANDBY_BACKEND()) {
+		ereport(ERROR,
+				(errcode(ERRCODE_OBJECT_NOT_IN_PREREQUISITE_STATE),
+						errmsg("gp_cleanup_unused_rp_snapshots can only be run on a hot "
+							   "standby")));
+	}
+
+	if (Gp_role == GP_ROLE_DISPATCH)
+	{
+		char			cmd[255];
+		List			*dispatchedSegments = NIL;
+
+		/* Get inuse restore points */
+		inUseRpNames = GetInuseRestorePointNames();
+
+		/* clear unused snapshots and entries from the hashtable on QD */
+		cleanup_count = CleanupUnusedRestorePointSnapshots(inUseRpNames);
+
+		sprintf(cmd, "SELECT gp_cleanup_unused_rp_snapshots(%s)",
+				quote_literal_cstr(inUseRpNames));
+		dispatchedSegments = cdbcomponent_getCdbComponentsList();
+		CdbDispatchCommandToSegments(cmd, DF_NONE,
+									 dispatchedSegments, &cdb_pgresults);
+	}
+	else if (!PG_ARGISNULL(0))	/* Gp_role == GP_ROLE_EXECUTE or GP_ROLE_UTILITY*/
+	{
+		inUseRpNames = TextDatumGetCString(PG_GETARG_DATUM(0));
+
+		/* clear unused snapshots and entries from the hashtable on QE */
+		cleanup_count = CleanupUnusedRestorePointSnapshots(inUseRpNames);
+	}
+
+	if (inUseRpNames)
+		pfree(inUseRpNames);
+
+	PG_RETURN_UINT16(cleanup_count);
 }

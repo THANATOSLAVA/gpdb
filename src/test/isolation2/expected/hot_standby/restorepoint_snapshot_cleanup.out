@@ -1,0 +1,233 @@
+-- Tests for UDF function that cleans up restore point based snapshots
+include: helpers/server_helpers.sql;
+CREATE
+create extension if not exists gp_pitr;
+CREATE
+
+!\retcode gpconfig -c gp_hot_standby_snapshot_mode -v restorepoint;
+(exited with code 0)
+!\retcode gpconfig -c default_transaction_isolation -v "'repeatable read'";
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+
+-- Expected to error out when run on a non-hot standby
+select gp_cleanup_unused_rp_snapshots();
+ERROR:  gp_cleanup_unused_rp_snapshots can only be run on a hot standby
+
+--------------------------------------------
+-- Test with snapshot mode as restorepoint
+--------------------------------------------
+create table rp_snap_cleanup(a int, b text);
+CREATE
+
+-- Insert some data and create restore points while changing the transaction IDs.
+-- This is done to ensure every restorepoint in hash table has different
+-- transaction Id and only one restorepoint's xmin is inuse, which is rp4 here.
+insert into rp_snap_cleanup select i, 'before_rp1' from generate_series(1,5) i;
+INSERT 5
+select gp_create_restore_point_and_wait('rp1', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+
+insert into rp_snap_cleanup select i, 'before_rp2' from generate_series(1,5) i;
+INSERT 5
+
+-- function txid_current() returns transactionID of current transaction
+-- and starts an implicit transaction for the command. This is done before
+-- creating restorepoint to ensure every restorepoint has a different xmin
+-- start_ignore
+select txid_current();
+ txid_current 
+--------------
+ 733          
+(1 row)
+-- end_ignore
+select gp_create_restore_point_and_wait('rp2', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+
+insert into rp_snap_cleanup select i, 'before_rp3' from generate_series(1,5) i;
+INSERT 5
+-- start_ignore
+select txid_current();
+ txid_current 
+--------------
+ 734          
+(1 row)
+-- end_ignore
+select gp_create_restore_point_and_wait('rp3', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+
+insert into rp_snap_cleanup select i, 'before_rp4' from generate_series(1,5) i;
+INSERT 5
+-- start_ignore
+select txid_current();
+ txid_current 
+--------------
+ 735          
+(1 row)
+-- end_ignore
+select gp_create_restore_point_and_wait('rp4', ARRAY[-1,0,1,2]);
+ gp_create_restore_point_and_wait 
+----------------------------------
+                                  
+(1 row)
+
+-- Set the RP to use at system-level
+!\retcode gpconfig -c gp_hot_standby_snapshot_restore_point_name -v rp3;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+
+-- standby sees expected result
+-1S: select * from rp_snap_cleanup;
+ a | b          
+---+------------
+ 1 | before_rp1 
+ 1 | before_rp2 
+ 1 | before_rp3 
+ 2 | before_rp1 
+ 3 | before_rp1 
+ 4 | before_rp1 
+ 2 | before_rp2 
+ 3 | before_rp2 
+ 4 | before_rp2 
+ 2 | before_rp3 
+ 3 | before_rp3 
+ 4 | before_rp3 
+ 5 | before_rp1 
+ 5 | before_rp2 
+ 5 | before_rp3 
+(15 rows)
+
+-- Run the UDF function to clear snapshots.
+-- Should delete snapshots only for rp1 and rp2. Snapshot for rp4 and rp3
+-- should not be deleted as rp4 is inuse and rp3 is set by
+-- GUC gp_hot_standby_snapshot_restore_point_name
+-1S: select gp_cleanup_unused_rp_snapshots();
+ gp_cleanup_unused_rp_snapshots 
+--------------------------------
+ 2                              
+(1 row)
+
+-1S: select gp_segment_id, pg_ls_dir('pg_snapshots') from gp_dist_random('gp_id');
+ gp_segment_id | pg_ls_dir                        
+---------------+----------------------------------
+ 1             | gp_snapshot_for_restorepoint_rp3 
+ 1             | gp_snapshot_for_restorepoint_rp4 
+ 0             | gp_snapshot_for_restorepoint_rp3 
+ 0             | gp_snapshot_for_restorepoint_rp4 
+ 2             | gp_snapshot_for_restorepoint_rp3 
+ 2             | gp_snapshot_for_restorepoint_rp4 
+(6 rows)
+-1S: select pg_ls_dir('pg_snapshots');
+ pg_ls_dir                        
+----------------------------------
+ gp_snapshot_for_restorepoint_rp3 
+ gp_snapshot_for_restorepoint_rp4 
+(2 rows)
+
+--------------------------------------------
+-- Test with snapshot mode as inconsistent
+--------------------------------------------
+!\retcode gpconfig -c gp_hot_standby_snapshot_mode -v inconsistent;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+
+-- insert data and create couple of restore points
+insert into rp_snap_cleanup select i, 'before_rp5' from generate_series(1,5) i;
+INSERT 5
+select sum(1) from gp_create_restore_point('rp5');
+ sum 
+-----
+ 4   
+(1 row)
+insert into rp_snap_cleanup select i, 'before_rp6' from generate_series(1,5) i;
+INSERT 5
+select sum(1) from gp_create_restore_point('rp6');
+ sum 
+-----
+ 4   
+(1 row)
+
+-- start_ignore
+select txid_current();
+ txid_current 
+--------------
+ 736          
+(1 row)
+-- end_ignore
+
+-- set the RP to use at system-level
+!\retcode gpconfig -c gp_hot_standby_snapshot_restore_point_name -v rp6;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+
+-- standby sees expected result
+-1S: select * from rp_snap_cleanup;
+ a | b          
+---+------------
+ 2 | before_rp1 
+ 3 | before_rp1 
+ 4 | before_rp1 
+ 2 | before_rp2 
+ 3 | before_rp2 
+ 4 | before_rp2 
+ 2 | before_rp3 
+ 3 | before_rp3 
+ 4 | before_rp3 
+ 2 | before_rp4 
+ 3 | before_rp4 
+ 4 | before_rp4 
+ 2 | before_rp5 
+ 3 | before_rp5 
+ 4 | before_rp5 
+ 2 | before_rp6 
+ 3 | before_rp6 
+ 4 | before_rp6 
+ 1 | before_rp1 
+ 1 | before_rp2 
+ 1 | before_rp3 
+ 1 | before_rp4 
+ 1 | before_rp5 
+ 1 | before_rp6 
+ 5 | before_rp1 
+ 5 | before_rp2 
+ 5 | before_rp3 
+ 5 | before_rp4 
+ 5 | before_rp5 
+ 5 | before_rp6 
+(30 rows)
+
+-- As snapshot mode is inconsistent, so snapshots for rp5 and rp6 would not be created.
+-- run the UDF function to clear snapshots, should delete snapshots for rp3 and rp4
+-1S: select gp_cleanup_unused_rp_snapshots();
+ gp_cleanup_unused_rp_snapshots 
+--------------------------------
+ 2                              
+(1 row)
+
+-- it should have cleared all snapshots, namely rp3 and rp4's snapshot
+-1S: select gp_segment_id, pg_ls_dir('pg_snapshots') from gp_dist_random('gp_id');
+ gp_segment_id | pg_ls_dir 
+---------------+-----------
+(0 rows)
+-1S: select pg_ls_dir('pg_snapshots');
+ pg_ls_dir 
+-----------
+(0 rows)
+
+!\retcode gpconfig -r default_transaction_isolation;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)

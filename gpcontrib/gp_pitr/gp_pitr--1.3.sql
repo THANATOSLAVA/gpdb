@@ -94,3 +94,10 @@ SELECT gp_execution_segment() as gp_segment_id, * FROM
 gp_dist_random('pg_stat_database_conflicts')
 UNION ALL
 SELECT -1 as gp_segment_id, * from pg_stat_database_conflicts;
+
+CREATE OR REPLACE FUNCTION gp_cleanup_unused_rp_snapshots(varchar DEFAULT '')
+	RETURNS integer
+AS '$libdir/gp_pitr', 'gp_cleanup_unused_rp_snapshots'
+LANGUAGE C VOLATILE;
+
+GRANT EXECUTE ON FUNCTION gp_cleanup_unused_rp_snapshots(varchar) TO public;
