@@ -18,7 +18,8 @@ create extension if not exists gp_pitr;
 -- 5. Quit, establish a new connection, and re-run
 -- 6. Check the system view gp_stat_database_conflicts to see that the conflict
 --     has been recorded. Note that we print the max count among all segments
---     to avoid flakiness.
+--     to avoid flakiness. Also we wait a small interval that's larger than
+--     PGSTAT_STAT_INTERVAL to make sure the stat is updated.
 -- See https://www.postgresql.org/docs/12/hot-standby.html#HOT-STANDBY-CONFLICT for more details.
 ----------------------------------------------------------------
 
@@ -84,6 +85,11 @@ server closed the connection unexpectedly
  3 
  4 
 (5 rows)
+-1S: select pg_sleep(0.6);
+ pg_sleep 
+----------
+          
+(1 row)
 -1S: select max(confl_lock) from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
  max 
 -----
@@ -130,6 +136,11 @@ server closed the connection unexpectedly
  3 
  4 
 (5 rows)
+-1S: select pg_sleep(0.6);
+ pg_sleep 
+----------
+          
+(1 row)
 -1S: select max(confl_lock) from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
  max 
 -----
@@ -186,6 +197,11 @@ ERROR:  terminating connection due to conflict with recovery
 DETAIL:  User query might have needed to see row versions that must be removed.
 HINT:  In a moment you should be able to reconnect to the database and repeat your command.
 -1Sq: ... <quitting>
+-1S: select pg_sleep(0.6);
+ pg_sleep 
+----------
+          
+(1 row)
 -1S: select max(confl_snapshot) from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
  max 
 -----
@@ -250,6 +266,11 @@ DETAIL:  User was holding shared buffer pin for too long.
 -- complaint. After that, it would be blocked until the bufferpin is released.
 -- We might inject further faults to make the result consistent, but it's not really
 -- necessary and might make the already complex test more flaky. So just check > 0.
+-1S: select pg_sleep(0.6);
+ pg_sleep 
+----------
+          
+(1 row)
 -1S: select max(confl_bufferpin) > 0 from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
  ?column? 
 ----------
@@ -305,6 +326,11 @@ DETAIL:  User was or might have been using tablespace that must be dropped.
 
 -- Check that conflict has been recorded. We could have more than 1 conflict
 -- because there are more than one QEs on each segment for the query being tested.
+-1S: select pg_sleep(0.6);
+ pg_sleep 
+----------
+          
+(1 row)
 -1S: select max(confl_tablespace) > 0 from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
  ?column? 
 ----------
@@ -492,6 +518,11 @@ ERROR:  terminating connection due to conflict with recovery  (seg0 slice1 127.0
 DETAIL:  User query might have needed to see row versions that must be removed.
 HINT:  In a moment you should be able to reconnect to the database and repeat your command.
 -1Sq: ... <quitting>
+-1S: select pg_sleep(0.6);
+ pg_sleep 
+----------
+          
+(1 row)
 -1S: select max(confl_snapshot) from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
  max 
 -----

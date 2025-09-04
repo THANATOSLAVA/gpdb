@@ -271,40 +271,57 @@ VACUUM
 DROP
 
 ---------------------------------------------------------------------
--- Test that the vacuum_defer_cleanup_age GUC is NOT respected
--- for aoco vacuum
+-- Test that the vacuum_defer_cleanup_age GUC is respected
+--
+-- XXX: upstream has removed this GUC (1118cd37eb61e6a2428f457a8b2026a7bb3f801a). We should consider doing that too.
+-- But for the current being, it's the only thing that we can rely on for mitigating conflict for
+-- archive recovery hot standby (e.g. Disaster Recovery cluster).
+--
+-- Unlike other test cases in this file, we only use HEAP table here because the
+-- VACUUM of AO/CO involves vacuuming auxiliary tables and indexes which would
+-- cause premature conflict.
 ---------------------------------------------------------------------
 !\retcode gpconfig -c vacuum_defer_cleanup_age -v 100 --skipvalidation;
 (exited with code 0)
 !\retcode gpstop -u;
 (exited with code 0)
 
-1: insert into hs_qc_@orientation@ select * from generate_series(1,10);
+1: create table hs_qc_heap(a int);
+CREATE
+1: insert into hs_qc_heap select * from generate_series(1,10);
 INSERT 10
 
--- Begin a transaction and acquire an AccessShareLock on the table.
 -1S: begin transaction isolation level repeatable read;
 BEGIN
--1S: select count(*) from hs_qc_@orientation@;
+-1S: select count(*) from hs_qc_heap;
  count 
 -------
  10    
 (1 row)
 
--- VACUUM will cleanup this table even though the DELETE is within vacuum_defer_cleanup_age
-1: delete from hs_qc_@orientation@;
+-- VACUUM won't cleanup this table since the DELETE is still within vacuum_defer_cleanup_age
+1: delete from hs_qc_heap;
 DELETE 10
-1: vacuum hs_qc_@orientation@;
+1: vacuum hs_qc_heap;
 VACUUM
 
--- And our erstwhile AccessShareLock will conflict with the AccessExclusive lock taken by VACUUM
--1S: select count(*) from hs_qc_@orientation@;
-FATAL:  terminating connection due to conflict with recovery
-DETAIL:  User was holding a relation lock for too long.
+-- hot standby can still query the table
+-1S: select count(*) from hs_qc_heap;
+ count 
+-------
+ 0     
+(1 row)
+
+-- only if the age is reached, hot standby will get the conflict
+1: create temp table tt1(a int);
+CREATE
+1: vacuum hs_qc_heap;
+VACUUM
+
+-1S: select count(*) from hs_qc_heap;
+ERROR:  terminating connection due to conflict with recovery
+DETAIL:  User query might have needed to see row versions that must be removed.
 HINT:  In a moment you should be able to reconnect to the database and repeat your command.
-server closed the connection unexpectedly
-	This probably means the server terminated abnormally
-	before or while processing the request.
 -1Sq: ... <quitting>
 
 -- we can't simply reset gp_autostats_mode since it's default value(none) gets
@@ -317,6 +334,9 @@ server closed the connection unexpectedly
 (exited with code 0)
 !\retcode gpstop -u;
 (exited with code 0)
+
+1: drop table hs_qc_heap;
+DROP
 
 -- reset faults
 select gp_inject_fault('skip_meta_track_update', 'reset', dbid) from gp_segment_configuration where content = -1 and role = 'p';

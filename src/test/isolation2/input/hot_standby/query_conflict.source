@@ -18,7 +18,8 @@ create extension if not exists gp_pitr;
 -- 5. Quit, establish a new connection, and re-run
 -- 6. Check the system view gp_stat_database_conflicts to see that the conflict
 --     has been recorded. Note that we print the max count among all segments
---     to avoid flakiness.
+--     to avoid flakiness. Also we wait a small interval that's larger than
+--     PGSTAT_STAT_INTERVAL to make sure the stat is updated.
 -- See https://www.postgresql.org/docs/12/hot-standby.html#HOT-STANDBY-CONFLICT for more details.
 ----------------------------------------------------------------
 
@@ -53,6 +54,7 @@ insert into hs_qc_lock select * from generate_series(1,5);
 -1S: select * from hs_qc_lock;
 -1Sq:
 -1S: select * from hs_qc_lock;
+-1S: select pg_sleep(0.6);
 -1S: select max(confl_lock) from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
 
 ---------------------------------------------------------------------
@@ -74,6 +76,7 @@ insert into hs_qc_lock select * from generate_series(1,5);
 -1S: select * from hs_qc_lock;
 -1Sq:
 -1S: select * from hs_qc_lock;
+-1S: select pg_sleep(0.6);
 -1S: select max(confl_lock) from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
 
 ---------------------------------------------------------------------
@@ -105,6 +108,7 @@ insert into hs_qc_lock select * from generate_series(1,5);
 1: vacuum hs_qc_vac1;
 -1S: select count(*) from hs_qc_vac1;
 -1Sq:
+-1S: select pg_sleep(0.6);
 -1S: select max(confl_snapshot) from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
 
 ---------------------------------------------------------------------
@@ -136,6 +140,7 @@ insert into hs_qc_lock select * from generate_series(1,5);
 -- complaint. After that, it would be blocked until the bufferpin is released.
 -- We might inject further faults to make the result consistent, but it's not really
 -- necessary and might make the already complex test more flaky. So just check > 0.
+-1S: select pg_sleep(0.6);
 -1S: select max(confl_bufferpin) > 0 from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
 
 ---------------------------------------------------------------------
@@ -168,6 +173,7 @@ select gp_inject_fault('after_open_temp_file', 'reset',dbid) from gp_segment_con
 
 -- Check that conflict has been recorded. We could have more than 1 conflict
 -- because there are more than one QEs on each segment for the query being tested.
+-1S: select pg_sleep(0.6);
 -1S: select max(confl_tablespace) > 0 from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
 
 -- cleanup
@@ -259,6 +265,7 @@ checkpoint;
 1: vacuum hs_qc_guc2;
 -1S: select count(*) from hs_qc_guc2;
 -1Sq:
+-1S: select pg_sleep(0.6);
 -1S: select max(confl_snapshot) from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
 
 -- we can't simply reset gp_autostats_mode since it's default value(none) gets

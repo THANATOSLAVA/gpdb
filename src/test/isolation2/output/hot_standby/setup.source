@@ -48,7 +48,7 @@ CREATE
 !\retcode gpconfig -c synchronous_commit -v remote_apply --skipvalidation;
 (exited with code 0)
 -- make it faster to handle query conflict
-!\retcode gpconfig -c max_standby_streaming_delay -v 1000 --skipvalidation;
+!\retcode gpconfig -c max_standby_streaming_delay -v 0 --skipvalidation;
 (exited with code 0)
 -- disable autovacuum, to not affect the manual VACUUM in the tests
 !\retcode gpconfig -c autovacuum -v off --skipvalidation;
