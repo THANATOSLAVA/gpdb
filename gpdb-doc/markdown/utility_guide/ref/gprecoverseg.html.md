@@ -94,7 +94,10 @@ The recovery process marks the segment as up again in the Greenplum Database sys
     speed up the amount of time full recovery takes, use the `--differential` option to skip recovery of files and directories that have not changed since the last time `gprecoverseg` ran.
 
 --differential \(Differential recovery\)
-:   Optional. Perform a differential copy of the active segment instance in order to recover the failed segment. The default is to only copy over the incremental changes that occurred while the segment was down.
+:   Optional. Perform a differential copy of the active segment instance in order to recover the failed segment. The default is to only copy over the incremental changes that occurred while the segment was down. The --parallel-rsync-degree option is required when using --differential for recovery. To perform a differential recovery, a minimum rsync version of 3.1.0 is required. Please ensure that rsync is updated to version 3.1.0 or higher.
+
+--parallel-rsync-degree
+: Specifies the number of rsync processes to run in parallel for each failed segment. This option should be used only with --differential. If not provided, differential recovery cannot proceed. Valid values: 1-64
 
 --hba-hostnames boolean
 :   Optional. Controls whether this utility uses IP addresses or host names in the `pg_hba.conf` file when updating this file with addresses that can connect to Greenplum Database. When set to 0 -- the default value -- this utility uses IP addresses when updating this file. When set to 1, this utility uses host names when updating this file. For consistency, use the same value that was specified for `HBA_HOSTNAMES` when the Greenplum Database system was initialized. For information about how Greenplum Database resolves host names in the `pg_hba.conf` file, see [Configuring Client Authentication](../../admin_guide/client_auth.html).
@@ -165,6 +168,8 @@ The recovery process marks the segment as up again in the Greenplum Database sys
     F|sdw3-1|50003|/data1/mirror/gpseg3   // Does Full recovery
     f|sdw3-1|50003|/data1/mirror/gpseg3   // Does Full recovery
     ```
+
+    If the recovery configuration file includes entries for differential recovery, the --parallel-rsync-degree flag must be specified.
 
     **Obtaining a Sample File**
 
@@ -258,6 +263,12 @@ Recover any failed segment instances to a newly configured new segment host:
 
 ```
 $ gprecoverseg -i <recover_config_file>
+```
+
+**Example 4: Recover a segment using differential**
+
+```
+$ gprecoverseg --differential --parallel-rsync-degree 8
 ```
 
 ## <a id="section6"></a>See Also 
