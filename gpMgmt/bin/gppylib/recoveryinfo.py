@@ -134,10 +134,11 @@ class RecoveryResult(object):
             results = host_result.get_results()
             if not results or results.wasSuccessful():
                 continue
-            errors_on_host = deserialize_list(results.stderr, class_name=RecoveryError)
+            stderr_content = host_result.get_stderr_without_banner()
+            errors_on_host = deserialize_list(stderr_content, class_name=RecoveryError)
 
             if not errors_on_host:
-                self._invalid_recovery_errors[host_result.remoteHost] = results.stderr #FIXME add behave test for invalid errors
+                self._invalid_recovery_errors[host_result.remoteHost] = stderr_content
             for error in errors_on_host:
                 if not error:
                     continue

@@ -640,6 +640,28 @@ def impl(context):
     if(result[0] != 0):
         raise Exception("Error while updating the bashrc file:%s. STDERR:"% (file))
 
+@when('the user sets banner on host on stderr')
+def impl(context):
+    # file = '~/.bashrc'
+    file = os.path.expanduser('~/.bashrc')
+
+    # Default banner with special characters if no text is provided in context
+    default_banner = "Banner with special chars: '\''single'\'' \\\"double\\\" \\`backtick\\` \\$VAR \\\\backslash; |pipe| (parens) [brackets] {braces} &amp; #hash @at %percent *asterisk ?question +plus =equals ~tilde \\n test"
+    
+    # Use banner text from context.text if provided, otherwise use default
+    if hasattr(context, 'text') and context.text:
+        banner_text = context.text.strip()
+    else:
+        banner_text = default_banner
+
+    # Create a bash heredoc that appends the echo command directly into .bashrc
+    command = "echo 'echo \"%s\" >&2' >> %s; source %s" % (banner_text, file, file)
+
+    result = run_cmd(command)
+
+    if result[0] != 0:
+        raise Exception("Error while updating the bashrc file:%s. STDERR:"% (file))
+
 @given('source gp_bash_functions and run simple echo')
 @then('source gp_bash_functions and run simple echo')
 @when('source gp_bash_functions and run simple echo')
@@ -5238,3 +5260,17 @@ def impl(context):
                 has_standby_catalog, has_standby_file
             )
         )
+
+@given('the pg_control file is corrupted for primary segment with content {content_id}')
+@when('the pg_control file is corrupted for primary segment with content {content_id}')
+@then('the pg_control file is corrupted for primary segment with content {content_id}')
+def impl(context, content_id):
+    all_segments = GpArray.initFromCatalog(dbconn.DbURL()).getDbList()
+    segments = filter(lambda seg: seg.getSegmentPreferredRole() == ROLE_PRIMARY and
+                      seg.getSegmentContentId() == int(content_id), all_segments)
+    for seg in segments:
+        pg_control_path = os.path.join(seg.getSegmentDataDirectory(), 'global', 'pg_control')
+        cmd = Command(name="Corrupt pg_control file",
+                      cmdStr='echo "corrupted" > {}'.format(pg_control_path),
+                      remoteHost=seg.getSegmentHostName(), ctxt=REMOTE)
+        cmd.run(validateAfter=True)

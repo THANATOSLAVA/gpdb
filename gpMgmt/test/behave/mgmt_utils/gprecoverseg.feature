@@ -539,6 +539,25 @@ Feature: gprecoverseg tests
         And the segments are synchronized
         And the cluster is rebalanced
 
+@demo_cluster
+@concourse_cluster
+@backup_restore_bashrc
+Scenario: banner message check when gprecoverseg parsing issue
+      Given the database is running
+      And all the segments are running
+      And the segments are synchronized
+      When the user sets banner on host on stderr
+      And the pg_control file is corrupted for primary segment with content 0
+      Then user immediately stops all primary processes for content 0
+      And user can start transactions
+      And an FTS probe is triggered
+      When the user runs "gprecoverseg -a -v"
+      Then gprecoverseg should return a return code of 1
+      And gprecoverseg should not print "Unable to parse recovery error" to stdout
+      And gprecoverseg should print "Failed to recover the following segments. You must run either gprecoverseg --differential or gprecoverseg -F for all incremental failures" to stdout
+      And verify that mirror on content 0 is down
+      And the cluster is recovered in full and rebalanced
+
   @demo_cluster
   Scenario: gprecoverseg should not give warning if pg_basebackup is running for the up segments
     Given the database is running

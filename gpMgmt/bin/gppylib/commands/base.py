@@ -534,7 +534,8 @@ class Command(object):
     def __init__(self, name, cmdStr, ctxt=LOCAL, remoteHost=None, stdin=None, gphome=None, start_new_session=False):
         self.name = name
         self.cmdStr = cmdStr
-        self.exec_context = createExecutionContext(ctxt, remoteHost, stdin=stdin,
+        self._ctxt = ctxt
+        self.exec_context = createExecutionContext(self._ctxt, remoteHost, stdin=stdin,
                                                    gphome=gphome)
         self.remoteHost = remoteHost
         self.logger = gplog.get_default_logger()
@@ -581,6 +582,28 @@ class Command(object):
         self.results = CommandResult(rc=1, stdout=b"",
                                      stderr=str(e).encode(),
                                      completed=False, halt=True)
+
+    def get_stdout_without_banner(self,strip=True):
+        """It will remove banner message from command.result of stdout"""
+        # It uses same class Command to determine Banner , If import statement added outside it will fail due to
+        # circular import .
+        from gppylib.util.gp_utils import Banner
+        if self.remoteHost is not None and self._ctxt == REMOTE:
+            return Banner.remove_banner_std_out(host=self.remoteHost, input_string=self.get_stdout(strip))
+        else:
+            logger.debug("Banner removal not needed for local context without remote host")
+            return self.get_stdout(strip)
+
+    def get_stderr_without_banner(self):
+        """It will remove banner message from command.result of stderr"""
+        # It uses same class Command to determine Banner , If import statement added outside it will fail due to
+        # circular import .
+        from gppylib.util.gp_utils import Banner
+        if self.remoteHost is not None and self._ctxt == REMOTE:
+            return Banner.remove_banner_std_err(host=self.remoteHost, input_string=self.get_stderr())
+        else:
+            logger.debug("Banner removal not needed for local context without remote host")
+            return self.get_stderr()
 
     def get_results(self):
         return self.results

@@ -120,6 +120,9 @@ class BuildMirrorsTestCase(GpTestCase):
             host2_result = CommandResult(1, 'failed 2'.encode(), host_errors[1].encode(), True, False)
         host1_recovery_output.get_results = Mock(return_value=host1_result)
         host2_recovery_output.get_results = Mock(return_value=host2_result)
+        # Mock the get_stderr_without_banner method to return the stderr content
+        host1_recovery_output.get_stderr_without_banner = Mock(return_value=host_errors[0] if host_errors else '')
+        host2_recovery_output.get_stderr_without_banner = Mock(return_value=host_errors[1] if host_errors else '')
 
         completed_items = [host1_recovery_output, host2_recovery_output]
         self.default_build_mirrors_obj._do_setup_for_recovery = Mock(return_value=completed_items)
@@ -682,6 +685,8 @@ class BuildMirrorsTestCase(GpTestCase):
         host2_recovery_output = Mock()
         host1_recovery_output.get_results = Mock(return_value=host1_result)
         host2_recovery_output.get_results = Mock(return_value=host2_result)
+        host1_recovery_output.get_stderr_without_banner = Mock(return_value=host1_error)
+        host2_recovery_output.get_stderr_without_banner = Mock(return_value='')
 
         recovery_results = RecoveryResult(self.default_action_name, [host1_recovery_output, host2_recovery_output],
                                           self.mock_logger)
@@ -710,6 +715,8 @@ class BuildMirrorsTestCase(GpTestCase):
         host2_recovery_output = Mock()
         host1_recovery_output.get_results = Mock(return_value=host1_result)
         host2_recovery_output.get_results = Mock(return_value=host2_result)
+        host1_recovery_output.get_stderr_without_banner = Mock(return_value=host1_error)
+        host2_recovery_output.get_stderr_without_banner = Mock(return_value=host2_error)
 
         recovery_results = RecoveryResult(self.default_action_name, [host1_recovery_output, host2_recovery_output],
                                           self.mock_logger)
@@ -739,6 +746,8 @@ class BuildMirrorsTestCase(GpTestCase):
         host2_recovery_output = Mock()
         host1_recovery_output.get_results = Mock(return_value=host1_result)
         host2_recovery_output.get_results = Mock(return_value=host2_result)
+        host1_recovery_output.get_stderr_without_banner = Mock(return_value=host1_error)
+        host2_recovery_output.get_stderr_without_banner = Mock(return_value='')
 
         recovery_results = RecoveryResult(self.default_action_name, [host1_recovery_output, host2_recovery_output],
                                           self.mock_logger)
@@ -758,6 +767,8 @@ class BuildMirrorsTestCase(GpTestCase):
         host2_recovery_output = Mock()
         host1_recovery_output.get_results = Mock(return_value=host1_result)
         host2_recovery_output.get_results = Mock(return_value=host2_result)
+        host1_recovery_output.get_stderr_without_banner = Mock(return_value=host1_error)
+        host2_recovery_output.get_stderr_without_banner = Mock(return_value='')
 
         recovery_results = RecoveryResult(self.default_action_name, [host1_recovery_output, host2_recovery_output],
                                           self.mock_logger)
@@ -772,6 +783,8 @@ class BuildMirrorsTestCase(GpTestCase):
         host2_recovery_output = Mock()
         host1_recovery_output.get_results = Mock(return_value=CommandResult(0, b"", b"", True, False))
         host2_recovery_output.get_results = Mock(return_value=CommandResult(0, b"", b"", True, False))
+        host1_recovery_output.get_stderr_without_banner = Mock(return_value='')
+        host2_recovery_output.get_stderr_without_banner = Mock(return_value='')
 
         recovery_results = RecoveryResult(self.default_action_name, [host1_recovery_output, host2_recovery_output],
                                           self.mock_logger)
@@ -789,6 +802,7 @@ class BuildMirrorsTestCase(GpTestCase):
         host1_recovery_output = Mock()
         host1_recovery_output.get_results = Mock(return_value=CommandResult(1, 'failed 1'.encode(), host1_error.encode(),
                                                                             True, False))
+        host1_recovery_output.get_stderr_without_banner = Mock(return_value=host1_error)
 
         recovery_results = RecoveryResult(self.default_action_name, [host1_recovery_output],
                                           self.mock_logger)
