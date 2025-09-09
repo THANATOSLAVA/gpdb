@@ -27,6 +27,8 @@ CREATE TYPE timestamp9_ntz (
        OUTPUT = timestamp9_ntz_out,
        RECEIVE = timestamp9_ntz_recv,
        SEND = timestamp9_ntz_send,
+       CATEGORY = 'D',
+       PREFERRED = true,
        INTERNALLENGTH = 8,
        PASSEDBYVALUE,
        ALIGNMENT = double,

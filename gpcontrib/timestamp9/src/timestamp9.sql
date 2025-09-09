@@ -15,6 +15,8 @@ CREATE TYPE timestamp9 (
  OUTPUT = timestamp9_out,
  RECEIVE = timestamp9_recv,
  SEND = timestamp9_send,
+ CATEGORY = 'D',
+ PREFERRED = true,
  INTERNALLENGTH = 8,
  PASSEDBYVALUE,
  ALIGNMENT = double,
