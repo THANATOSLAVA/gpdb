@@ -134,7 +134,7 @@ Follow these steps for incremental recovery:
 
 Follow these steps for differential recovery: 
 
-1. Run `gprecoverseg --differential --parallel-rsync-degree <degree>`. For more information on the usage of --differential, please refer to the gprecoverseg utility guide.
+1. Run `gprecoverseg --differential --parallel-rsync-degree <degree>`. For more information about the usage of --differential, see the [gprecoverseg utility guide](../../../utility_guide/ref/gprecoverseg.html).
 
 
 ### <a id="different_host"></a>Recover to A Different Host within the Cluster 
