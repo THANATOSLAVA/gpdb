@@ -21,7 +21,8 @@ function _main() {
         [[ "$line" =~ ^#.*$ || "x$line" == "x" ]] && continue;
         source_version="$line";
         if [[ $source_version != "current" && \
-            -f "/home/gpadmin/all_released_bin/all_released_timestamp9_${DISTRO}/timestamp9-${source_version}-${DISTRO}_x86_64.tar.gz" ]]; then
+            -f "/home/gpadmin/all_released_bin/all_released_timestamp9_${DISTRO}-${source_version}.tar.gz" ]]; then
+            tar xvf /home/gpadmin/all_released_bin/all_released_timestamp9_${DISTRO}-${source_version}.tar.gz -C /home/gpadmin/all_released_bin/;
             VERSIONED_TARBALLS_OPTS="${VERSIONED_TARBALLS_OPTS} -DVERSIONED_TARBALL_$source_version=/home/gpadmin/all_released_bin/all_released_timestamp9_${DISTRO}/timestamp9-${source_version}-${DISTRO}_x86_64.tar.gz";
         fi
     done < "../upgrade_tests/upgrade_schedule"

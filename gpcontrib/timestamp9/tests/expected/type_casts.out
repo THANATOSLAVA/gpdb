@@ -99,15 +99,17 @@ LINE 1: select '2019-09-19'::timestamp9_ltz <= '2019-09-20'::timesta...
                                             ^
 HINT:  Could not choose a best candidate operator. You might need to add explicit type casts.
 select '2019-09-19'::timestamp9_ntz <= '2019-09-20'::timestamptz;
-ERROR:  operator is not unique: timestamp9_ntz <= timestamp with time zone
-LINE 1: select '2019-09-19'::timestamp9_ntz <= '2019-09-20'::timesta...
-                                            ^
-HINT:  Could not choose a best candidate operator. You might need to add explicit type casts.
+ ?column? 
+----------
+ t
+(1 row)
+
 select '2019-09-19'::timestamp9_ntz <= '2019-09-20'::timestamp;
-ERROR:  operator is not unique: timestamp9_ntz <= timestamp without time zone
-LINE 1: select '2019-09-19'::timestamp9_ntz <= '2019-09-20'::timesta...
-                                            ^
-HINT:  Could not choose a best candidate operator. You might need to add explicit type casts.
+ ?column? 
+----------
+ t
+(1 row)
+
 select '2019-09-19'::timestamp9_ltz <= '2019-09-20'::timestamp;
 ERROR:  operator is not unique: timestamp9_ltz <= timestamp without time zone
 LINE 1: select '2019-09-19'::timestamp9_ltz <= '2019-09-20'::timesta...

@@ -88,7 +88,7 @@ function(RegressTarget_Add name)
     # Set REGRESS options
     foreach(o IN LISTS arg_INIT_FILE)
         get_filename_component(init_file_PATH ${o} ABSOLUTE)
-        list(APPEND arg_REGRESS_OPTS "--init=${init_file_PATH}")
+        list(APPEND arg_REGRESS_OPTS "--init-file=${init_file_PATH}")
     endforeach()
     foreach(o IN LISTS arg_SCHEDULE_FILE)
         get_filename_component(schedule_file_PATH ${o} ABSOLUTE)
