@@ -214,7 +214,7 @@ anchors:
     backend_config:
       # This is not parameterized, on purpose. All tfstates will go to this spot,
       # and different teams will place their clusters' tfstate files under different paths
-      bucket: gpdb-pipeline-dynamic-terraform
+      bucket: ((tf-bucket-name))
       key: terraform.tfstate
       region: us-east-2
       access_key: ((aws-bucket-access-key-id))

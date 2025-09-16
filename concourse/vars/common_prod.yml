@@ -2,7 +2,7 @@
 # usage: fly set-pipeline -p 6X_STABLE -l common_prod.yml
 # Originally from gp-continuous-integration/secrets/gpdb_common-ci-secrets.yml
 ########## GOOGLE #############
-tf-bucket-name: gpdb-pipeline-dynamic-terraform
+tf-bucket-name: gp-pipeline-dynamic-terraform
 google-project-id: data-gpdb-ci
 google-zone: us-central1-a
 google-region: us-central1
