@@ -6362,11 +6362,13 @@ ATAocsWriteNewColumns(AlteredTableInfo *tab)
 		 * hash entry and we had done any segfile drops, master will
 		 * continue to see those segfiles as unavailable for use.
 		 *
-		 * Note that ALTER already took an exclusive lock on the
-		 * relation so we are guaranteed to not drop the hash
-		 * entry from under any concurrent operation.
+		 * Note that although ALTER already took an exclusive lock on the
+		 * relation, other transactions might be modifying the hash table for
+		 * a different relation. So we better still acquire the lock here.
 		 */
+		LWLockAcquire(AOSegFileLock, LW_EXCLUSIVE);
 		AORelRemoveHashEntry(RelationGetRelid(rel));
+		LWLockRelease(AOSegFileLock);
 	}
 
 	FreeExecutorState(estate);
@@ -6954,9 +6956,9 @@ ATRewriteTable(AlteredTableInfo *tab, Oid OIDNewHeap, LOCKMODE lockmode)
 			 * catalog the next time a write into this AO table comes
 			 * along.
 			 *
-			 * Note that ALTER already took an exclusive lock on the
-			 * old relation so we are guaranteed to not drop the hash
-			 * entry from under any concurrent operation.
+			 * Note that although ALTER already took an exclusive lock on the
+			 * relation, other transactions might be modifying the hash table for
+			 * a different relation. So we better still acquire the lock here.
 			 */
 			LWLockAcquire(AOSegFileLock, LW_EXCLUSIVE);
 			AORelRemoveHashEntry(RelationGetRelid(oldrel));
@@ -15354,9 +15356,9 @@ ATExecExpandTableCTAS(AlterTableCmd *rootCmd, Relation rel, AlterTableCmd *cmd)
 		 * dropping the hash entry we force refreshing the entry from the
 		 * catalog the next time a write into this AO table comes along.
 		 *
-		 * Note that ALTER already took an exclusive lock on the old relation
-		 * so we are guaranteed to not drop the hash entry from under any
-		 * concurrent operation.
+		 * Note that although ALTER already took an exclusive lock on the
+		 * relation, other transactions might be modifying the hash table for
+		 * a different relation. So we better still acquire the lock here.
 		 */
 		LWLockAcquire(AOSegFileLock, LW_EXCLUSIVE);
 		AORelRemoveHashEntry(relid);
@@ -15953,9 +15955,9 @@ ATExecSetDistributedBy(Relation rel, Node *node, AlterTableCmd *cmd)
 		 * dropping the hash entry we force refreshing the entry from the
 		 * catalog the next time a write into this AO table comes along.
 		 *
-		 * Note that ALTER already took an exclusive lock on the old relation
-		 * so we are guaranteed to not drop the hash entry from under any
-		 * concurrent operation.
+		 * Note that although ALTER already took an exclusive lock on the
+		 * relation, other transactions might be modifying the hash table for
+		 * a different relation. So we better still acquire the lock here.
 		 */
 		LWLockAcquire(AOSegFileLock, LW_EXCLUSIVE);
 		AORelRemoveHashEntry(tarrelid);
