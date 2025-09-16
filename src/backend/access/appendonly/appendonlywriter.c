@@ -399,6 +399,13 @@ AORelRemoveHashEntryForDB(Oid dbid, Oid relid)
 
 	Assert(Gp_role == GP_ROLE_DISPATCH);
 
+#ifdef FAULT_INJECTOR
+	if (SIMPLE_FAULT_INJECTOR("AORelRemoveHashEntryForDB_ReturnFalse") == FaultInjectorTypeSkip)
+		return false;
+	else if (SIMPLE_FAULT_INJECTOR("AORelRemoveHashEntryForDB_ReturnTrue") == FaultInjectorTypeSkip)
+		return true;
+#endif
+
 	aoentry = hash_search(AppendOnlyHash,
 						  (void *) &key,
 						  HASH_REMOVE,
@@ -550,6 +557,10 @@ AppendOnlyRelHashNew(Oid relid, bool *exists)
 			AORelHashEntryData *hentry;
 
 			Assert(AppendOnlyWriter->num_existing_aorels == MaxAppendOnlyTables);
+			/* For more info in production */
+			if (AppendOnlyWriter->num_existing_aorels > MaxAppendOnlyTables)
+				elog(WARNING, "number of AO entries %d exceeds the maximum allowed %d",
+										AppendOnlyWriter->num_existing_aorels, MaxAppendOnlyTables);
 
 			/*
 			 * loop through all entries looking for an unused one
