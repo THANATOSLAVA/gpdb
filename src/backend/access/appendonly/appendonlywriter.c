@@ -529,6 +529,11 @@ AppendOnlyRelHashNew(Oid relid, bool *exists)
 
 	Assert(Gp_role == GP_ROLE_DISPATCH);
 
+	/* Warn about the unexpected size in production */
+	if (unlikely(AppendOnlyWriter->num_existing_aorels > MaxAppendOnlyTables))
+		elog(WARNING, "number of append-only entries %d exceeds max_appendonly_tables(%d)",
+								AppendOnlyWriter->num_existing_aorels, MaxAppendOnlyTables);
+
 	/*
 	 * We do not want to exceed the max number of allowed entries since we
 	 * don't drop entries when we're done with them (so we could reuse them).
@@ -557,10 +562,6 @@ AppendOnlyRelHashNew(Oid relid, bool *exists)
 			AORelHashEntryData *hentry;
 
 			Assert(AppendOnlyWriter->num_existing_aorels == MaxAppendOnlyTables);
-			/* For more info in production */
-			if (AppendOnlyWriter->num_existing_aorels > MaxAppendOnlyTables)
-				elog(WARNING, "number of AO entries %d exceeds the maximum allowed %d",
-										AppendOnlyWriter->num_existing_aorels, MaxAppendOnlyTables);
 
 			/*
 			 * loop through all entries looking for an unused one
@@ -584,7 +585,22 @@ AppendOnlyRelHashNew(Oid relid, bool *exists)
 					 * 
 					 * TODO: remove the LRU entry, not just any unused one.
 					 */
-					AORelRemoveHashEntryForDB(hentry->key.dbid, hentry->key.relid);
+					if (!AORelRemoveHashEntryForDB(hentry->key.dbid, hentry->key.relid))
+					{
+						/*
+						 * If we fail to remove this entry we just got from sequential
+						 * search, it probably means that the entry is misplaced into
+						 * a wrong bucket, so we cannot find it via hash value. Don't
+						 * panic here since the system is working fine otherwise.
+						 * Print a WARNING and try to remove the next one.
+						 */
+						ereport(WARNING,
+								(errmsg("AppendOnlyRelHashNew: unable to find an "
+									  "unused entry (dbid %d, rel %d) via hash value",
+									  hentry->key.dbid, hentry->key.relid)));
+						continue;
+					}
+
 					hash_seq_term(&status);
 
 					/* we now have room for a new entry, create it */
