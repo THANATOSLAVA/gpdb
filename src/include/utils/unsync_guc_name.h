@@ -212,6 +212,7 @@
 		"gp_hot_standby_snapshot_restore_point_name",
 		"gp_instrument_shmem_size",
 		"gp_interconnect_cache_future_packets",
+		"gp_interconnect_proxy_addresses",
 		"gp_is_writer",
 		"gp_keep_all_xlog",
 		"gp_keep_partition_children_locks",

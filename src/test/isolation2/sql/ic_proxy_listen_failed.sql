@@ -31,3 +31,49 @@
 
 4:select count(*) from PR_16438;
 4:drop table PR_16438;
+
+-- Test case for the scenario where ic-proxy peer listener address in not configured / partially configured
+-- Store the current setting of gp_interconnect_proxy_addresses in a backup table
+-1U:CREATE TABLE guc_backup (name text, value text);
+-1U:INSERT INTO guc_backup (name, value) SELECT 'gp_interconnect_proxy_addresses', current_setting('gp_interconnect_proxy_addresses');
+
+-- start_ignore
+-1U:SELECT * FROM guc_backup;
+-1U:SHOW gp_interconnect_proxy_addresses;
+-- end_ignore
+
+-- create a test table
+4:create table foo (i int);
+4:insert into foo select generate_series(1,100);
+4q:
+
+-- Set gp_interconnect_proxy_addresses to empty and restart cluster
+!\retcode gpconfig --skipvalidation -c gp_interconnect_proxy_addresses -v "''" ;
+!\retcode gpstop -u;
+
+-- execute a query (should fail)
+5:SHOW gp_interconnect_proxy_addresses;
+5&:select count(*) from foo;
+5<:
+
+-- should fail with incomplete proxy address also
+!\retcode gpconfig --skipvalidation -c gp_interconnect_proxy_addresses -v "'1:-1:127.0.0.1:8000'" ;
+!\retcode gpstop -u;
+
+-- execute a query (should also fail)
+5:SHOW gp_interconnect_proxy_addresses;
+5&:select count(*) from foo;
+5<:
+
+-- restore gp_interconnect_proxy_addresses and restart cluster
+!\retcode old_value=`PGOPTIONS='-c gp_session_role=utility' psql -Xd isolation2test -Atc "SELECT value FROM guc_backup WHERE name='gp_interconnect_proxy_addresses';"` && echo $old_value && \
+ gpconfig --skipvalidation -c gp_interconnect_proxy_addresses -v "'${old_value}'" ;
+!\retcode gpstop -u;
+
+-- should succeed now
+6:select count(*) from foo;
+6:drop table foo;
+-- start_ignore
+6:SHOW gp_interconnect_proxy_addresses;
+-- end_ignore
+

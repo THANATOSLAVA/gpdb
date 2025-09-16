@@ -62,3 +62,103 @@ HINT:  Please check the server log for related WARNING messages.
 (1 row)
 4:drop table PR_16438;
 DROP
+
+-- Test case for the scenario where ic-proxy peer listener address in not configured / partially configured
+-- Store the current setting of gp_interconnect_proxy_addresses in a backup table
+-1U:CREATE TABLE guc_backup (name text, value text);
+CREATE
+-1U:INSERT INTO guc_backup (name, value) SELECT 'gp_interconnect_proxy_addresses', current_setting('gp_interconnect_proxy_addresses');
+INSERT 1
+
+-- start_ignore
+-1U:SELECT * FROM guc_backup;
+ name                            | value                                                                                                                                                                                                                                                                                                                                                                             
+---------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ gp_interconnect_proxy_addresses | 1:-1:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4000,2:0:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4002,3:1:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4003,4:2:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4004,5:0:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4005,6:1:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4006,7:2:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4007,8:-1:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4001 
+(1 row)
+-1U:SHOW gp_interconnect_proxy_addresses;
+ gp_interconnect_proxy_addresses                                                                                                                                                                                                                                                                                                                                                   
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ 1:-1:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4000,2:0:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4002,3:1:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4003,4:2:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4004,5:0:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4005,6:1:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4006,7:2:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4007,8:-1:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4001 
+(1 row)
+-- end_ignore
+
+-- create a test table
+4:create table foo (i int);
+CREATE
+4:insert into foo select generate_series(1,100);
+INSERT 100
+4q: ... <quitting>
+
+-- Set gp_interconnect_proxy_addresses to empty and restart cluster
+!\retcode gpconfig --skipvalidation -c gp_interconnect_proxy_addresses -v "''" ;
+-- start_ignore
+-- end_ignore
+(exited with code 0)
+!\retcode gpstop -u;
+-- start_ignore
+-- end_ignore
+(exited with code 0)
+
+-- execute a query (should fail)
+5:SHOW gp_interconnect_proxy_addresses;
+ gp_interconnect_proxy_addresses 
+---------------------------------
+                                 
+(1 row)
+5&:select count(*) from foo;  <waiting ...>
+FAILED:  Forked command is not blocking; got output: ERROR:  Failed to setup ic_proxy interconnect
+DETAIL:  `gp_interconnect_proxy_addresses` GUC is empty. Configure proxy addresses to enable proxy-based interconnect
+HINT:  Please configure `gp_interconnect_proxy_addresses` guc to include the proxy details of all segments.
+5<:  <... completed>
+FAILED:  Execution failed
+
+-- should fail with incomplete proxy address also
+!\retcode gpconfig --skipvalidation -c gp_interconnect_proxy_addresses -v "'1:-1:127.0.0.1:8000'" ;
+-- start_ignore
+-- end_ignore
+(exited with code 0)
+!\retcode gpstop -u;
+-- start_ignore
+-- end_ignore
+(exited with code 0)
+
+-- execute a query (should also fail)
+5:SHOW gp_interconnect_proxy_addresses;
+ gp_interconnect_proxy_addresses 
+---------------------------------
+ 1:-1:127.0.0.1:8000             
+(1 row)
+5&:select count(*) from foo;  <waiting ...>
+FAILED:  Forked command is not blocking; got output: ERROR:  Failed to setup ic_proxy interconnect
+DETAIL:  `gp_interconnect_proxy_addresses` (1:-1:127.0.0.1:8000) does not include proxy details for all segments: expected 8, found 1
+HINT:  Please configure `gp_interconnect_proxy_addresses` guc to include the proxy details of all segments.
+5<:  <... completed>
+FAILED:  Execution failed
+
+-- restore gp_interconnect_proxy_addresses and restart cluster
+!\retcode old_value=`PGOPTIONS='-c gp_session_role=utility' psql -Xd isolation2test -Atc "SELECT value FROM guc_backup WHERE name='gp_interconnect_proxy_addresses';"` && echo $old_value && \ gpconfig --skipvalidation -c gp_interconnect_proxy_addresses -v "'${old_value}'" ;
+-- start_ignore
+-- end_ignore
+(exited with code 0)
+!\retcode gpstop -u;
+-- start_ignore
+-- end_ignore
+(exited with code 0)
+
+-- should succeed now
+6:select count(*) from foo;
+ count 
+-------
+ 100   
+(1 row)
+6:drop table foo;
+DROP
+-- start_ignore
+6:SHOW gp_interconnect_proxy_addresses;
+ gp_interconnect_proxy_addresses                                                                                                                                                                                                                                                                                                                                                   
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ 1:-1:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4000,2:0:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4002,3:1:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4003,4:2:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4004,5:0:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4005,6:1:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4006,7:2:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4007,8:-1:215e9eb5-c2d8-4c43-5f48-71609d68baf0:4001 
+(1 row)
+-- end_ignore
+

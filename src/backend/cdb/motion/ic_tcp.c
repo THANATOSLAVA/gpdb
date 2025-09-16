@@ -31,6 +31,7 @@
 
 #ifdef ENABLE_IC_PROXY
 #include "ic_proxy_backend.h"
+#include "ic_proxy_addr.h"
 #endif  /* ENABLE_IC_PROXY */
 
 #include <fcntl.h>
@@ -1228,6 +1229,90 @@ acceptIncomingConnection(void)
 	return conn;
 }								/* acceptIncomingConnection */
 
+/*
+ * Verify that the gp_interconnect_proxy_addresses GUC is configured
+ * and contains proxy address for all the segments found in system segment configuration.
+ * If the GUC is not set or any segment is missing in the proxy address GUC, then error out.
+ */
+static void
+validateProxyAddressesWithSegConfig(void)
+{
+	GpSegConfigEntry *configs;
+	int              totalDbs = 0;
+	bool             fullyMirrored = false;
+	HASHCTL          hctl;
+	HTAB             *confighash;
+	int              size = strlen(gp_interconnect_proxy_addresses) + 1;
+	char             *buf;
+	FILE             *f;
+	int              dbid;
+	int              content;
+	int              port;
+	char             hostname[HOST_NAME_MAX];
+
+	Assert(Gp_role == GP_ROLE_DISPATCH);
+	Assert(Gp_interconnect_type == INTERCONNECT_TYPE_PROXY);
+
+	/* bail out early if the GUC is empty */
+	if (strcmp(gp_interconnect_proxy_addresses, "") == 0)
+	{
+		ereport(ERROR,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+				 errmsg("Failed to setup ic_proxy interconnect"),
+				 errdetail("`gp_interconnect_proxy_addresses` GUC is empty. Configure proxy addresses to enable proxy-based interconnect"),
+				 errhint("Please configure `gp_interconnect_proxy_addresses` guc to include the proxy details of all segments.")));
+	}
+
+	/* fetch the current segment configuration details */
+	configs = readGpSegConfig(&totalDbs, &fullyMirrored);
+	Assert(configs != NULL && totalDbs > 0);
+
+	/* Create a hash table for the above catalog configuration */
+	memset(&hctl, 0, sizeof(hctl));
+	hctl.keysize = sizeof(configs->dbid);
+	hctl.entrysize = sizeof(GpSegConfigEntry);
+	confighash = hash_create("gp_segment_config_hash", totalDbs, &hctl, HASH_ELEM);
+	for (int i = 0; i < totalDbs; ++i)
+	{
+		GpSegConfigEntry *config = &configs[i];
+		hash_search(confighash, &config->dbid, HASH_ENTER, NULL);
+	}
+
+	/* parse the proxy address GUC and verify each dbid entry */
+	buf = palloc0(size);
+	memcpy(buf, gp_interconnect_proxy_addresses, size);
+	f = fmemopen(buf, size, "r");
+	while (fscanf(f, "%d:%d:%[^:]:%d,", &dbid, &content, hostname, &port) == 4)
+	{
+		/* search hash table for the dbid */
+		bool found = false;
+		hash_search(confighash, &dbid, HASH_FIND, &found);
+		if (found) {
+			elogif(gp_log_interconnect >= GPVARS_VERBOSITY_VERBOSE, LOG,
+				   "ic-proxy: proxy entry found for segment - dbid:%d content:%d hostname:%s port:%d", dbid, content, hostname, port);
+			hash_search(confighash, &dbid, HASH_REMOVE, NULL);
+		}
+	}
+	fclose(f);
+	pfree(buf);
+
+	/*
+	 * Check for any remaining entries in the hash table, if exists then it means
+	 * that some segments were missing in the proxy address GUC
+	 */
+	if (hash_get_num_entries(confighash) > 0)
+	{
+		ereport(ERROR,
+				(errcode(ERRCODE_GP_INTERCONNECTION_ERROR),
+				 errmsg("Failed to setup ic_proxy interconnect"),
+				 errdetail("`gp_interconnect_proxy_addresses` (%s) does not include proxy details for all segments: expected %d, found %ld",
+							  gp_interconnect_proxy_addresses, totalDbs, totalDbs - hash_get_num_entries(confighash)),
+				 errhint("Please configure `gp_interconnect_proxy_addresses` guc to include the proxy details of all segments.")));
+	}
+
+	hash_destroy(confighash);
+}
+
 /* See ml_ipc.h */
 void
 SetupTCPInterconnect(EState *estate)
@@ -1286,6 +1371,10 @@ SetupTCPInterconnect(EState *estate)
 			 errdetail("The ic_proxy process failed to bind or listen."),
 			 errhint("Please check the server log for related WARNING messages.")));
 	}
+
+	/* verify if gp_interconnect_proxy_addresses is aligned with the segment configuration */
+	if (Gp_role == GP_ROLE_DISPATCH && Gp_interconnect_type == INTERCONNECT_TYPE_PROXY)
+		validateProxyAddressesWithSegConfig();
 
 	ic_proxy_backend_init_context(interconnect_context);
 #endif /* ENABLE_IC_PROXY */
