@@ -514,6 +514,40 @@ AORelGetOrCreateHashEntry(Oid relid)
 }
 
 /*
+ * Clean up all unused entries in AppendOnlyHash.
+ */
+static void
+AppendOnlyHash_CleanupUnusedEntries()
+{
+	HASH_SEQ_STATUS 			status;
+	AORelHashEntryData 			*hentry;
+	int							cleaned_up = 0;
+
+	SIMPLE_FAULT_INJECTOR("AppendOnlyHash_CleanupUnusedEntries");
+
+	hash_seq_init(&status, AppendOnlyHash);
+	while ((hentry = (AORelHashEntryData *) hash_seq_search(&status)) != NULL)
+	{
+		if (hentry->txns_using_rel == 0)
+		{
+			ereportif(Debug_appendonly_print_segfile_choice, LOG,
+					  (errmsg("AppendOnlyHash_CleanupUnusedEntries: removing an "
+							  "unused entry (dbid %d, rel %d)",
+							  hentry->key.dbid, hentry->key.relid)));
+
+			if (!AORelRemoveHashEntryForDB(hentry->key.dbid, hentry->key.relid))
+				ereport(LOG,
+						  (errmsg("could not remove unused append-only hash entry (dbid %d, rel %d)",
+								  hentry->key.dbid, hentry->key.relid)));
+			cleaned_up++;
+		}
+	}
+	ereport(LOG,
+			  (errmsg("cleaned up %d unused entries in the append-only hash table.",
+					  cleaned_up)));
+}
+
+/*
  * AppendOnlyRelHashNew -- return a new (empty) aorel hash object to initialize.
  *
  * Notes
@@ -529,10 +563,18 @@ AppendOnlyRelHashNew(Oid relid, bool *exists)
 
 	Assert(Gp_role == GP_ROLE_DISPATCH);
 
-	/* Warn about the unexpected size in production */
+	/* 
+	 * Warn about the unexpected size in production, and also do some remedy.
+	 * Note that, if the eviction mechanism later in the function works as 
+	 * expected, this condition should never be met. This is just a safe net
+	 * if anything unexpected happened.
+	 */
 	if (unlikely(AppendOnlyWriter->num_existing_aorels > MaxAppendOnlyTables))
+	{
 		elog(WARNING, "number of append-only entries %d exceeds max_appendonly_tables(%d)",
 								AppendOnlyWriter->num_existing_aorels, MaxAppendOnlyTables);
+		AppendOnlyHash_CleanupUnusedEntries();
+	}
 
 	/*
 	 * We do not want to exceed the max number of allowed entries since we
