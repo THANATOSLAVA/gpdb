@@ -8,6 +8,7 @@ ${DOCKER_BIN_DIR}/prepare_concourse.sh
 cd ${GPSS_SRC_PATH}
 source docker/docker_bin/common.sh
 sudo docker/docker_bin/deploy_kerberos.sh
+sudo sh -c 'echo "precedence ::ffff:0:0/96  100" > /etc/gai.conf'
 docker/docker_bin/deploy_gpdb.sh
 
 pushd $GPSS_SRC_PATH/cmd/e2e/dataapi/

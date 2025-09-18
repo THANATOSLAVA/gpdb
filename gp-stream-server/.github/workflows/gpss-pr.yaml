@@ -24,16 +24,6 @@ jobs:
 
     steps:
 
-      - name: Cache
-        uses: actions/cache@v3
-        with:
-          path: |
-            /home/gpadmin/.cache/go-build
-            /home/gpadmin/go/pkg/mod
-          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-
-
       - name: checkout
         uses: actions/checkout@v1
         with:
@@ -45,6 +35,10 @@ jobs:
           gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.28.0+dev.54.g0f2e4b1-rhel7_x86_64.tar.gz'
           os-release: 'rhel7'
           gpdb-major-version: 'gpdb6'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/server-rc-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel7_x86_64.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
 
 
   build_and_test_gpdb6_rhel8:
@@ -61,23 +55,6 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
         AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
     steps:
-      - name: Cache go dependencies
-        uses: actions/cache@v3
-        with:
-          path: |
-            /home/gpadmin/.cache/go-build
-            /home/gpadmin/go/pkg/mod
-          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-
-
-      - name: Cache maven dependencies for kafka
-        uses: actions/cache@v3
-        with:
-          path: /home/gpadmin/.m2/repository
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
-          restore-keys: |
-            ${{ runner.os }}-maven-
 
       - name: checkout
         uses: actions/checkout@v3
@@ -94,6 +71,10 @@ jobs:
           os-release: 'rhel8'
           gpdb-major-version: 'gpdb6'
           oauth-token: '${{ secrets.OAUTH_TOKEN }}'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/server-rc-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel8_x86_64.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
 
   test_gpkafka_gpdb6_rhel8:
     runs-on: [ gp-tooling ]
@@ -109,23 +90,6 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
         AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
     steps:
-      - name: Cache go dependencies
-        uses: actions/cache@v3
-        with:
-          path: |
-            /home/gpadmin/.cache/go-build
-            /home/gpadmin/go/pkg/mod
-          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-
-
-      - name: Cache maven dependencies for kafka
-        uses: actions/cache@v3
-        with:
-          path: /home/gpadmin/.m2/repository
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
-          restore-keys: |
-            ${{ runner.os }}-maven-
 
       - name: checkout
         uses: actions/checkout@v3
@@ -133,13 +97,19 @@ jobs:
           submodules: 'true'
           token: '${{ secrets.OAUTH_TOKEN }}'
 
-      - name: Build and test gpkafka gpdb6 rhel8
+      - name: Build test pack gpdb6 rhel8
+        id: pack_gpdb6_rhel8
         uses: ./.github/actions/test-gpkafka
         with:
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116aa5-rhel8_x86_64.debug.tar.gz'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.15.gd51eac64d6-rhel8_x86_64.tar.gz'
           os-release: 'rhel8'
           gpdb-major-version: 'gpdb6'
-          oauth-token: '${{ secrets.OAUTH_TOKEN }}'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/server-rc-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel8_x86_64.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
 
 
   build_and_test_gpdb7_rocky8:
@@ -157,24 +127,6 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
     steps:
 
-      - name: Cache go dependencies
-        uses: actions/cache@v3
-        with:
-          path: |
-            /home/gpadmin/.cache/go-build
-            /home/gpadmin/go/pkg/mod
-          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-
-
-      - name: Cache maven dependencies for kafka
-        uses: actions/cache@v3
-        with:
-          path: /home/gpadmin/.m2/repository
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
-          restore-keys: |
-            ${{ runner.os }}-maven-
-
       - name: checkout
         uses: actions/checkout@v3
         with:
@@ -189,6 +141,10 @@ jobs:
           os-release: 'rocky8'
           gpdb-major-version: 'gpdb7'
           oauth-token: '${{ secrets.OAUTH_TOKEN }}'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb7/server-build-(7\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el8_x86_64.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
 
 
   test_gpkafka_gpdb7_rocky8:
@@ -206,24 +162,6 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
     steps:
 
-      - name: Cache go dependencies
-        uses: actions/cache@v3
-        with:
-          path: |
-            /home/gpadmin/.cache/go-build
-            /home/gpadmin/go/pkg/mod
-          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-
-
-      - name: Cache maven dependencies for kafka
-        uses: actions/cache@v3
-        with:
-          path: /home/gpadmin/.m2/repository
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
-          restore-keys: |
-            ${{ runner.os }}-maven-
-
       - name: checkout
         uses: actions/checkout@v3
         with:
@@ -236,6 +174,10 @@ jobs:
           os-release: 'rocky8'
           gpdb-major-version: 'gpdb7'
           oauth-token: '${{ secrets.OAUTH_TOKEN }}'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb7/server-build-(7\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el8_x86_64.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
 
 
   build_and_test_gpdb6_centos7:
@@ -252,23 +194,6 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
         AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
     steps:
-      - name: Cache go dependencies
-        uses: actions/cache@v3
-        with:
-          path: |
-            /home/gpadmin/.cache/go-build
-            /home/gpadmin/go/pkg/mod
-          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-
-
-      - name: Cache maven dependencies for kafka
-        uses: actions/cache@v3
-        with:
-          path: /home/gpadmin/.m2/repository
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
-          restore-keys: |
-            ${{ runner.os }}-maven-
 
       - name: checkout
         uses: actions/checkout@v1
@@ -285,6 +210,10 @@ jobs:
           os-release: 'rhel7'
           gpdb-major-version: 'gpdb6'
           oauth-token: '${{ secrets.OAUTH_TOKEN }}'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/server-build-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel7_x86_64.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
 
 
   test_gpkafka_gpdb6_centos7:
@@ -301,23 +230,6 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
         AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
     steps:
-      - name: Cache go dependencies
-        uses: actions/cache@v3
-        with:
-          path: |
-            /home/gpadmin/.cache/go-build
-            /home/gpadmin/go/pkg/mod
-          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-
-
-      - name: Cache maven dependencies for kafka
-        uses: actions/cache@v3
-        with:
-          path: /home/gpadmin/.m2/repository
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
-          restore-keys: |
-            ${{ runner.os }}-maven-
 
       - name: checkout
         uses: actions/checkout@v1
@@ -328,7 +240,12 @@ jobs:
       - name: Build and test gpdb6 rhel7
         uses: ./.github/actions/test-gpkafka
         with:
-          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.28.0+dev.54.g0f2e4b1-rhel7_x86_64.tar.gz'
-          os-release: 'rhel7'
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116-rhel7_x86_64.debug.tar.gz'
+          os-release: 'centos7'
           gpdb-major-version: 'gpdb6'
-          oauth-token: '${{ secrets.OAUTH_TOKEN }}'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/server-build-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel7_x86_64.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}

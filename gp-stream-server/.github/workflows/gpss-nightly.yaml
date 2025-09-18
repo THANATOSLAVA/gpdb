@@ -1,0 +1,653 @@
+name: GPSS Nightly Build
+on:
+  schedule:
+    - cron: '30 14 */2 * *'
+
+jobs:
+  unit_test_coverage:
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:tvs
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Run unit tests
+        uses: ./.github/actions/unit-test-coverage
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.28.0+dev.54.g0f2e4b1-rhel7_x86_64.tar.gz'
+          os-release: 'rhel7'
+          gpdb-major-version: 'gpdb6'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/server-rc-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel7_x86_64.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+
+  test_gpkafka_gpdb6_rhel8:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_rhel8.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_rhel8.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8:tvs
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 rhel8
+        id: pack_gpdb6_rhel8
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-rc-6.25.3+dev.15.gd51eac64d6-rhel8_x86_64.tar.gz'
+          os-release: 'rhel8'
+          gpdb-major-version: 'gpdb6'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/server-rc-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel8_x86_64.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+
+
+  build_test_pack_gpdb6_rhel8:
+    needs: test_gpkafka_gpdb6_rhel8
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_rhel8.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_rhel8.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8:tvs
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 rhel8
+        id: pack_gpdb6_rhel8
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116aa5-rhel8_x86_64.debug.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rhel8'
+          gpdb-major-version: 'gpdb6'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/server-build-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel8_x86_64.debug.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+
+
+  abi_test_gpdb6_rhel8:
+    if: false
+    runs-on: [ gp-tooling ]
+    needs: build_test_pack_gpdb6_rhel8
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi:tvs
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb6 rhel8
+        uses: ./.github/actions/abi-test
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb6_rhel8.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb6_rhel8.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/published/gpdb6/greenplum-db-6.28.0-rhel8-x86_64.rpm'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rhel8'
+          gpdb-major-version: 'gpdb6'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/dev/published/gpdb6/greenplum-db-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el8-x86_64.debug.rpm
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+
+
+
+  test_gpkafka_gpdb7_rhel8:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb7_rhel8.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb7_rhel8.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel8:tvs
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb7 rhel8
+        id: pack_gpdb7_rhel8
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-build-7.4.0-dev.99.g505322ba29-el8_x86_64.debug.tar.gz'
+          os-release: 'rhel8'
+          gpdb-major-version: 'gpdb7'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb7/server-build-(7\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el8_x86_64.debug.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+
+
+  build_test_pack_gpdb7_rhel8:
+    needs: test_gpkafka_gpdb7_rhel8
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb7_rhel8.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb7_rhel8.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel8:tvs
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb7 rhel8
+        id: pack_gpdb7_rhel8
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-build-7.4.0-dev.99.g505322ba29-el8_x86_64.debug.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rhel8'
+          gpdb-major-version: 'gpdb7'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb7/server-build-(7\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el8_x86_64.debug.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+
+
+  abi_test_gpdb7_rhel8:
+    runs-on: [ gp-tooling ]
+    needs: build_test_pack_gpdb7_rhel8
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi:tvs
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb7 rhel8
+        uses: ./.github/actions/abi-test
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb7_rhel8.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb7_rhel8.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.4.0-dev.100.gaf0b704d7b-el8-x86_64.debug.rpm'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rhel8'
+          gpdb-major-version: 'gpdb7'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/dev/published/gpdb7/greenplum-db-(7\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el8-x86_64.debug.rpm
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+
+
+  test_gpkafka_gpdb6_rocky9:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_rocky9.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_rocky9.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9:tvs
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 rocky9
+        id: pack_gpdb6_rocky9
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116aa5-rhel9_x86_64.debug.tar.gz'
+          os-release: 'rocky9'
+          gpdb-major-version: 'gpdb6'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/server-build-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel9_x86_64.debug.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+
+
+
+  build_test_pack_gpdb6_rocky9:
+    needs: test_gpkafka_gpdb6_rocky9
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_rocky9.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_rocky9.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9:tvs
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 rocky9
+        id: pack_gpdb6_rocky9
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116aa5-rhel9_x86_64.debug.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rocky9'
+          gpdb-major-version: 'gpdb6'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/server-build-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel9_x86_64.debug.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+
+
+  abi_test_gpdb6_rocky9:
+    if: false
+    runs-on: [ gp-tooling ]
+    needs: build_test_pack_gpdb6_rocky9
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9-abi:tvs
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb6 rocky9
+        uses: ./.github/actions/abi-test
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb6_rocky9.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb6_rocky9.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.28.0-rhel9-x86_64.rpm'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rocky9'
+          gpdb-major-version: 'gpdb6'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/dev/published/gpdb6/greenplum-db-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el9_x86_64.debug.rpm
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+
+
+  test_gpkafka_gpdb7_rocky9:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb7_rocky9.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb7_rocky9.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rocky9:tvs
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb7 rocky9
+        id: pack_gpdb7_rocky9
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.4.0-dev.99.g505322ba29-el9_x86_64.debug.tar.gz'
+          os-release: 'rocky9'
+          gpdb-major-version: 'gpdb7'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb7/server-build-(7\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el9_x86_64.debug.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+
+
+
+  build_test_pack_gpdb7_rocky9:
+    needs: test_gpkafka_gpdb7_rocky9
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb7_rocky9.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb7_rocky9.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rocky9:tvs
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb7 rocky9
+        id: pack_gpdb7_rocky9
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb7/server-rc-7.4.0-dev.99.g505322ba29-el9_x86_64.debug.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rocky9'
+          gpdb-major-version: 'gpdb7'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb7/server-build-(7\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el9_x86_64.debug.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+
+
+  abi_test_gpdb7_rocky9:
+    runs-on: [ gp-tooling ]
+    needs: build_test_pack_gpdb7_rocky9
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9-abi:tvs
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb7 rocky9
+        uses: ./.github/actions/abi-test
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb7_rocky9.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb7_rocky9.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/published/gpdb7/greenplum-db-7.4.0-dev.99.g505322ba29-el9-x86_64.debug.rpm'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'rocky9'
+          gpdb-major-version: 'gpdb7'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/dev/published/gpdb7/greenplum-db-(7\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el9-x86_64.debug.rpm
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+
+
+
+  test_gpkafka_gpdb6_centos7:
+    needs: unit_test_coverage
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_centos7.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_centos7.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:tvs
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 centos7
+        id: pack_gpdb6_centos7
+        uses: ./.github/actions/test-gpkafka
+        with:
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116-rhel7_x86_64.debug.tar.gz'
+          os-release: 'centos7'
+          gpdb-major-version: 'gpdb6'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/server-build-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel7_x86_64.debug.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+
+
+
+  build_test_pack_gpdb6_centos7:
+    needs: test_gpkafka_gpdb6_centos7
+    outputs:
+      artifact-url: ${{ steps.pack_gpdb6_centos7.outputs.artifact-url}}
+      utilities-url: ${{ steps.pack_gpdb6_centos7.outputs.utilities-url}}
+
+    runs-on: [ gp-tooling ]
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:tvs
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        NODE_ENV: development
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+
+      - name: Build test pack gpdb6 centos7
+        id: pack_gpdb6_centos7
+        uses: ./.github/actions/build-test-pack
+        with:
+          s3-access-key: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY}}
+          s3-access-key-id: ${{secrets.EXTENSIONS_S3_BUCKET_ACCESS_KEY_ID}}
+          gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116-rhel7_x86_64.debug.tar.gz'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'centos7'
+          gpdb-major-version: 'gpdb6'
+          artifact-path: 'build/release_*.tar.gz'
+          utilities-artifact-path: 'build/test_utilities.tar.gz'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/server-build-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel7_x86_64.debug.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+
+
+  abi_test_gpdb6_centos7:
+    if: false
+    runs-on: [ gp-tooling ]
+    needs: build_test_pack_gpdb6_centos7
+    container:
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7-abi:tvs
+      credentials:
+        username: gp-github-admin
+        password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
+      env:
+        AWS_ENDPOINT_URL: ${{ vars.MINIO_URL }}
+        AWS_ACCESS_KEY_ID: ${{secrets.MINIO_ACCESS_KEY_ID}}
+        AWS_SECRET_ACCESS_KEY: ${{secrets.MINIO_SECRET_KEY}}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v1
+        with:
+          submodules: 'true'
+          token: '${{ secrets.OAUTH_TOKEN }}'
+          path: 'gpss_src'
+
+      - name: ABI test gpdb6 centos7
+        uses: ./.github/actions/abi-test
+        with:
+          artifact-url: ${{needs.build_test_pack_gpdb6_centos7.outputs.artifact-url}}
+          utils-url: ${{needs.build_test_pack_gpdb6_centos7.outputs.utilities-url}}
+          gpdb-url: 's3://greenplum/gpdb/installer/greenplum-db-6.28.0-rhel7-x86_64.rpm'
+          gppkg-v2-bin: 's3://greenplum/gppkg/released/gpdb7/gppkg-2.1.0.tar.gz/gppkg-2.1.0.tar.gz'
+          os-release: 'centos7'
+          gpdb-major-version: 'gpdb6'
+          s3-endpoint: "${{ vars.MINIO_URL }}"
+          s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
+          s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/dev/published/gpdb6/greenplum-db-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel7_x86_64.debug.rpm
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}

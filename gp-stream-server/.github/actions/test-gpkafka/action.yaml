@@ -14,13 +14,35 @@ inputs:
   oauth-token:
     required: true
     description: oauth-token
+  gpdb-file-path-regex:
+    required: true
+    description: gpdb file path regex to pull latest gpdb binary
+  JF_URL:
+    required: true
+    description: JFROG URL
+  JFROG_USER:
+    required: true
+    description: JFROG USER
+  JFROG_PASSWORD:
+    required: true
+    description: JFROG USER
 
 runs:
   using: composite
   steps:
-    - name: 'Pull GPDB binary for ${{ inputs.gpdb-major-version }} ${{ inputs.os-release }}'
-      run: 'mkdir -p /home/gpadmin/gpdb_bin && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{ inputs.gpdb-bin }} /home/gpadmin/gpdb_bin'
-      shell: bash -l {0}
+    - name: 'Pull GPDB binary for gpdb${{ inputs.gpdb-major-version }} ${{ inputs.os-release }}'
+      uses: ./.github/actions/download-from-jfrog
+      with:
+        without-cli: true
+        file-path-regex: ${{ inputs.gpdb-file-path-regex }}
+        destination-dir: /home/gpadmin/gpdb_bin
+        platform-url: ${{ inputs.JF_URL }}
+        username: ${{ inputs.JFROG_USER }}
+        token: ${{ inputs.JFROG_PASSWORD }}
+
+#    - name: 'Pull GPDB binary for ${{ inputs.gpdb-major-version }} ${{ inputs.os-release }}'
+#      run: 'mkdir -p /home/gpadmin/gpdb_bin && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{ inputs.gpdb-bin }} /home/gpadmin/gpdb_bin'
+#      shell: bash -l {0}
 
     - name: Build GPSS
       run: ./docker/docker_bin/task_build.sh
