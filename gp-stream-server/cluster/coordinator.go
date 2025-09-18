@@ -457,6 +457,7 @@ func (c *Coordinator) processRunningJob(ctx context.Context, runtime, stored *Jo
 			log.Infof("update job %s from %s to %s", stored, storedStatus, runtimeStatus)
 			stored.Status = runtime.Status
 			stored.StatusUpdateTime = runtime.StatusUpdateTime
+			stored.Message = runtime.Message
 
 			var updated bool
 			if updated, err = c.updateJobToStorage(ctx, stored); err != nil {
@@ -563,6 +564,8 @@ func (c *Coordinator) applySchedulePlans(ctx context.Context, plans []*JobEntity
 	for _, plan := range plans {
 		log.Infof("try to apply schedule plan, job %s -> instance [%s]", plan, plan.Schedule.Instance)
 		if err = c.startRuntimeJob(ctx, plan); err != nil {
+			plan.Message = err.Error()
+			_, _ = c.updateJobToStorage(ctx, plan)
 			errs = append(errs, err)
 			continue
 		}

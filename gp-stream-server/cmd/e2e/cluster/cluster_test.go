@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -79,6 +80,90 @@ var _ = Describe("cluster test", func() {
 		for i, row := range rows {
 			Expect(row.C1).To(Equal(fmt.Sprintf("m-%d", i)))
 		}
+	})
+	It("kafka simple file job test checking error messages", func() {
+		var (
+			err      error
+			flags    = testutil.EmptyFlag()
+			output   []byte
+			caseName = "simple_correct_file_for_distributed_gpss"
+		)
+
+		_, err = _testDB.Exec("DROP TABLE IF EXISTS tbl_1_column_int")
+		Expect(err).To(BeNil())
+		_, err = _testDB.Exec("CREATE TABLE tbl_1_column_int(c1 int)")
+		Expect(err).To(BeNil())
+		os.Remove("/tmp/data.csv")
+
+		configFile := testutil.GetTestDataPath(fmt.Sprintf("%s.yml", caseName))
+
+		flags = testutil.WithArgument(flags, configFile)
+		flags = testutil.WithGpssPort(flags, fmt.Sprintf("%d", _gpssPorts[0]))
+		output, err = testutil.RunCliSubmit(suiteContext, flags)
+		log.Print(string(output))
+		Expect(err).NotTo(HaveOccurred())
+
+		flags = testutil.EmptyFlag()
+		flags = testutil.WithArgument(flags, caseName)
+		flags = testutil.WithQeof(flags)
+		flags = testutil.WithGpssPort(flags, fmt.Sprintf("%d", _gpssPorts[0]))
+		output, err = testutil.RunCliStart(suiteContext, flags)
+		log.Print(string(output))
+		Expect(err).NotTo(HaveOccurred())
+		time.Sleep(5 * time.Second)
+
+		flags = testutil.EmptyFlag()
+		flags = testutil.WithGpssPort(flags, fmt.Sprintf("%d", _gpssPorts[0]))
+		flags = testutil.WithArgument(flags, caseName)
+		output, err = testutil.RunCliStatus(suiteContext, flags)
+		log.Print(string(output))
+		Expect(string(output)).To(ContainSubstring("File not found: /tmp/data.csv"))
+		Expect(err).NotTo(HaveOccurred())
+
+		numLines := 1000
+		messages := make([]string, numLines)
+		for i := 0; i < numLines; i++ {
+			messages[i] = fmt.Sprintf("abc%d", i)
+		}
+		testutil.WriteDataToFile("/tmp/data.csv", messages)
+		flags = testutil.EmptyFlag()
+		flags = testutil.WithGpssPort(flags, fmt.Sprintf("%d", _gpssPorts[0]))
+		flags = testutil.WithArgument(flags, caseName)
+		output, _ = testutil.RunCliWait(suiteContext, flags)
+		log.Print(string(output))
+
+		flags = testutil.EmptyFlag()
+		flags = testutil.WithGpssPort(flags, fmt.Sprintf("%d", _gpssPorts[0]))
+		flags = testutil.WithArgument(flags, caseName)
+		output, err = testutil.RunCliStatus(suiteContext, flags)
+		log.Print(string(output))
+		Expect(string(output)).To(ContainSubstring("invalid input syntax for"))
+		Expect(err).NotTo(HaveOccurred())
+		// Make the correct input data
+		messages = make([]string, numLines)
+		for i := 0; i < numLines; i++ {
+			messages[i] = fmt.Sprintf("%d", i)
+		}
+		testutil.WriteDataToFile("/tmp/data.csv", messages)
+		flags = testutil.EmptyFlag()
+		flags = testutil.WithArgument(flags, caseName)
+		flags = testutil.WithQeof(flags)
+		flags = testutil.WithGpssPort(flags, fmt.Sprintf("%d", _gpssPorts[0]))
+		output, err = testutil.RunCliStart(suiteContext, flags)
+		log.Print(string(output))
+		Expect(err).NotTo(HaveOccurred())
+		flags = testutil.EmptyFlag()
+		flags = testutil.WithGpssPort(flags, fmt.Sprintf("%d", _gpssPorts[0]))
+		flags = testutil.WithArgument(flags, caseName)
+		output, _ = testutil.RunCliWait(suiteContext, flags)
+		log.Print(string(output))
+		flags = testutil.EmptyFlag()
+		flags = testutil.WithGpssPort(flags, fmt.Sprintf("%d", _gpssPorts[0]))
+		flags = testutil.WithArgument(flags, caseName)
+		output, err = testutil.RunCliStatus(suiteContext, flags)
+		log.Print(string(output))
+		Expect(string(output)).To(ContainSubstring("job finished successfully"))
+		Expect(err).NotTo(HaveOccurred())
 	})
 
 	It("kafka simple job fail-over test, kill coordinator", func() {
