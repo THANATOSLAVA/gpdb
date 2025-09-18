@@ -2294,6 +2294,10 @@ exec_bind_message(StringInfo input_message)
 	 */
 	start_xact_command();
 
+	List *raw_parsetree_list = raw_parser(debug_query_string);
+	if (ShouldAssignResGroupOnMaster())
+		AssignResGroupOnMaster(raw_parsetree_list);	
+
 	/* Switch back to message context */
 	MemoryContextSwitchTo(MessageContext);
 
@@ -2733,6 +2737,10 @@ exec_execute_message(const char *portal_name, int64 max_rows)
 	 * case already due to prior BIND).
 	 */
 	start_xact_command();
+
+	List *raw_parsetree_list = raw_parser(debug_query_string);
+	if (ShouldAssignResGroupOnMaster())
+		AssignResGroupOnMaster(raw_parsetree_list);
 
 	/*
 	 * If we re-issue an Execute protocol request against an existing portal,

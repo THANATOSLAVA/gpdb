@@ -1,3 +1,9 @@
+-- start_matchsubs
+--
+-- m/NOTICE:  query requested \d+/
+--
+-- end_matchsubs
+
 !\retcode gpconfig -c gp_resource_group_bypass_catalog_query -v off;
 -- start_ignore
 
@@ -92,3 +98,9 @@ Finished resgroup_query_pipelining_test
 
 -- end_ignore
 (exited with code 0)
+
+-- run extended query and it could be controled by resgroup
+! ./extended_protocol_resgroup;
+NOTICE:  query requested 128000KB of memory
+extended_protocol_resgroup test ok!
+

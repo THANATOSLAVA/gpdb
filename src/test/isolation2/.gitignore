@@ -30,6 +30,7 @@ sql/resgroup/resgroup_query_pipelining.sql
 /gpstringsubs.pl
 /data
 /resgroup_query_pipelining_test
+/extended_protocol_resgroup 
 
 # Generated subdirectories
 /results/

@@ -1,3 +1,9 @@
+-- start_matchsubs
+--
+-- m/NOTICE:  query requested \d+/
+--
+-- end_matchsubs
+
 !\retcode gpconfig -c gp_resource_group_bypass_catalog_query -v off;
 !\retcode gpconfig -c gp_resource_group_assign_on_set_command -v on;
 !\retcode gpstop -u;
@@ -8,3 +14,6 @@
 !\retcode gpconfig -c gp_resource_group_bypass_catalog_query -v on;
 !\retcode gpconfig -c gp_resource_group_assign_on_set_command -v on;
 !\retcode gpstop -u;
+
+-- run extended query and it could be controled by resgroup
+! ./extended_protocol_resgroup;

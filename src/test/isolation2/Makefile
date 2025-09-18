@@ -20,7 +20,7 @@ endif
 override CPPFLAGS := -I$(srcdir) -I$(libpq_srcdir) -I$(srcdir)/../regress $(CPPFLAGS)
 override LDLIBS := $(libpq_pgport) $(LDLIBS)
 
-all: test_python pg_isolation2_regress$(X) all-lib data scan_flaky_fault_injectors test_parallel_retrieve_cursor_extended_query test_parallel_retrieve_cursor_extended_query_error resgroup_query_pipelining_test
+all: test_python pg_isolation2_regress$(X) all-lib data scan_flaky_fault_injectors test_parallel_retrieve_cursor_extended_query test_parallel_retrieve_cursor_extended_query_error resgroup_query_pipelining_test extended_protocol_resgroup
 
 test_python:
 	python helpers_test.py
@@ -33,6 +33,9 @@ test_parallel_retrieve_cursor_extended_query_error: test_parallel_retrieve_curso
 
 resgroup_query_pipelining_test: resgroup_query_pipelining_test.c
 	$(CC) $(CPPFLAGS) -L$(top_builddir)/src/backend/libpq  -o $@ $< $(top_builddir)/src/interfaces/libpq/libpq.a $(top_builddir)/src/port/libpgport.a $(top_builddir)/src/common/libpgcommon.a -lgssapi_krb5 -lssl -lcrypto -lpthread
+
+extended_protocol_resgroup: extended_protocol_resgroup.c
+	$(CC) $(CPPFLAGS) -I$(top_builddir)/src/interfaces/libpq -L$(GPHOME)/lib -L$(top_builddir)/src/interfaces/libpq  -o $@ $< -lpq
 
 pg_regress.o:
 	$(MAKE) -C $(top_builddir)/src/test/regress pg_regress.o
