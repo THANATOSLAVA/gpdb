@@ -9,6 +9,9 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Distro.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Ginkgo.cmake)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Set the GOFLAGS environment variable for all subsequent commands
+set(ENV{GOFLAGS} "-trimpath")
+
 # When build the gpss, the previous build system will try to link to the gpdb5's
 # libssl.so and libcrypto.so instead of using system's. And it doesn't seem to
 # be necessary. Even for the gpdb5, gpss can totally work with system's libssl.
