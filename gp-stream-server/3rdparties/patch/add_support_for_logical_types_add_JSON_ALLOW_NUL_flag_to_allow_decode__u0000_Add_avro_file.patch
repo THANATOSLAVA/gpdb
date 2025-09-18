@@ -1,15 +1,346 @@
-Subject: [PATCH] add support for logical types
-add JSON_ALLOW_NUL flag to allow decode \u0000
-Add avro_file_reader_memory
----
-Index: lang/c/src/datafile.c
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
+diff --git a/lang/c/CMakeLists.txt b/lang/c/CMakeLists.txt
+index 2956a07..5fb7cfc 100644
+--- a/lang/c/CMakeLists.txt
++++ b/lang/c/CMakeLists.txt
+@@ -188,6 +188,10 @@ else (JANSSON_FOUND)
+     message(FATAL_ERROR "libjansson >=2.3 not found")
+ endif (JANSSON_FOUND)
+ 
++set(MATH_LIBRARIES)
++if(NOT MSVC)
++    set(MATH_LIBRARIES m)
++endif(NOT MSVC)
+ 
+ add_subdirectory(src)
+ add_subdirectory(examples)
+diff --git a/lang/c/examples/quickstop.c b/lang/c/examples/quickstop.c
+index ff9e970..544f437 100644
+--- a/lang/c/examples/quickstop.c
++++ b/lang/c/examples/quickstop.c
+@@ -48,98 +48,85 @@ void init_schema(void)
+ 	}
+ }
+ 
+-/* Create a value to match the person schema and save it */
++/* Create a datum to match the person schema and save it */
+ void
+ add_person(avro_file_writer_t db, const char *first, const char *last,
+ 	   const char *phone, int32_t age)
+ {
+-	avro_value_iface_t  *person_class =
+-	    avro_generic_class_from_schema(person_schema);
+-
+-	avro_value_t  person;
+-	avro_generic_value_new(person_class, &person);
+-
+-	avro_value_t id_value;
+-	avro_value_t first_value;
+-	avro_value_t last_value;
+-	avro_value_t age_value;
+-	avro_value_t phone_value;
+-
+-	if (avro_value_get_by_name(&person, "ID", &id_value, NULL) == 0) {
+-		avro_value_set_long(&id_value, ++id);
+-	}
+-	if (avro_value_get_by_name(&person, "First", &first_value, NULL) == 0) {
+-		avro_value_set_string(&first_value, first);
+-	}
+-	if (avro_value_get_by_name(&person, "Last", &last_value, NULL) == 0) {
+-		avro_value_set_string(&last_value, last);
+-	}
+-	if (avro_value_get_by_name(&person, "Age", &age_value, NULL) == 0) {
+-		avro_value_set_int(&age_value, age);
+-	}
+-	if (avro_value_get_by_name(&person, "Phone", &phone_value, NULL) == 0) {
+-		avro_value_set_string(&phone_value, phone);
++	avro_datum_t person = avro_record(person_schema);
++
++	avro_schema_t id_schema = avro_schema_long();
++	avro_schema_t age_schema = avro_schema_int();
++
++	avro_datum_t id_datum = avro_int64(id_schema, ++id);
++	avro_datum_t first_datum = avro_string(first);
++	avro_datum_t last_datum = avro_string(last);
++	avro_datum_t age_datum = avro_int32(age_schema, age);
++	avro_datum_t phone_datum = avro_string(phone);
++
++	if (avro_record_set(person, "ID", id_datum)
++	    || avro_record_set(person, "First", first_datum)
++	    || avro_record_set(person, "Last", last_datum)
++	    || avro_record_set(person, "Age", age_datum)
++	    || avro_record_set(person, "Phone", phone_datum)) {
++		fprintf(stderr, "Unable to create Person datum structure\n");
++		exit(EXIT_FAILURE);
+ 	}
+ 
+-	if (avro_file_writer_append_value(db, &person)) {
++	if (avro_file_writer_append(db, person)) {
+ 		fprintf(stderr,
+-			"Unable to write Person value to memory buffer\nMessage: %s\n", avro_strerror());
++			"Unable to write Person datum to memory buffer\nMessage: %s\n", avro_strerror());
+ 		exit(EXIT_FAILURE);
+ 	}
+ 
+ 	/* Decrement all our references to prevent memory from leaking */
+-	avro_value_decref(&person);
+-	avro_value_iface_decref(person_class);
++	avro_datum_decref(id_datum);
++	avro_datum_decref(first_datum);
++	avro_datum_decref(last_datum);
++	avro_datum_decref(age_datum);
++	avro_datum_decref(phone_datum);
++	avro_datum_decref(person);
++
++	//fprintf(stdout, "Successfully added %s, %s id=%"PRId64"\n", last, first, id);
+ }
+ 
+ int print_person(avro_file_reader_t db, avro_schema_t reader_schema)
+ {
+-
+-	avro_value_iface_t  *person_class =
+-	    avro_generic_class_from_schema(person_schema);
+-
+-	avro_value_t person;
+-	avro_generic_value_new(person_class, &person);
+-
+ 	int rval;
++	avro_datum_t person;
+ 
+-	rval = avro_file_reader_read_value(db, &person);
++	rval = avro_file_reader_read(db, reader_schema, &person);
+ 	if (rval == 0) {
+-		int64_t id;
+-		int32_t age;
+-		int32_t *p;
+-		size_t size;
+-		avro_value_t id_value;
+-		avro_value_t first_value;
+-		avro_value_t last_value;
+-		avro_value_t age_value;
+-		avro_value_t phone_value;
+-
+-		if (avro_value_get_by_name(&person, "ID", &id_value, NULL) == 0) {
+-			avro_value_get_long(&id_value, &id);
+-			fprintf(stdout, "%"PRId64" | ", id);
++		int64_t i64;
++		int32_t i32;
++		char *p;
++		avro_datum_t id_datum, first_datum, last_datum, phone_datum,
++		    age_datum;
++
++		if (avro_record_get(person, "ID", &id_datum) == 0) {
++			avro_int64_get(id_datum, &i64);
++			fprintf(stdout, "%"PRId64" | ", i64);
+ 		}
+-		if (avro_value_get_by_name(&person, "First", &first_value, NULL) == 0) {
+-			avro_value_get_string(&first_value, &p, &size);
++		if (avro_record_get(person, "First", &first_datum) == 0) {
++			avro_string_get(first_datum, &p);
+ 			fprintf(stdout, "%15s | ", p);
+ 		}
+-		if (avro_value_get_by_name(&person, "Last", &last_value, NULL) == 0) {
+-			avro_value_get_string(&last_value, &p, &size);
++		if (avro_record_get(person, "Last", &last_datum) == 0) {
++			avro_string_get(last_datum, &p);
+ 			fprintf(stdout, "%15s | ", p);
+ 		}
+-		if (avro_value_get_by_name(&person, "Phone", &phone_value, NULL) == 0) {
+-			avro_value_get_string(&phone_value, &p, &size);
++		if (avro_record_get(person, "Phone", &phone_datum) == 0) {
++			avro_string_get(phone_datum, &p);
+ 			fprintf(stdout, "%15s | ", p);
+ 		}
+-		if (avro_value_get_by_name(&person, "Age", &age_value, NULL) == 0) {
+-			avro_value_get_int(&age_value, &age);
+-			fprintf(stdout, "%"PRId32" | ", age);
++		if (avro_record_get(person, "Age", &age_datum) == 0) {
++			avro_int32_get(age_datum, &i32);
++			fprintf(stdout, "%d", i32);
+ 		}
+ 		fprintf(stdout, "\n");
+ 
+ 		/* We no longer need this memory */
+-		avro_value_decref(&person);
+-		avro_value_iface_decref(person_class);
++		avro_datum_decref(person);
+ 	}
+ 	return rval;
+ }
+diff --git a/lang/c/src/CMakeLists.txt b/lang/c/src/CMakeLists.txt
+index c1761c8..3649000 100644
+--- a/lang/c/src/CMakeLists.txt
++++ b/lang/c/src/CMakeLists.txt
+@@ -29,6 +29,7 @@ set(AVRO_SRC
+     avro/generic.h
+     avro/io.h
+     avro/legacy.h
++    avro/logical.h
+     avro/refcount.h
+     avro/resolver.h
+     avro/schema.h
+@@ -85,13 +86,13 @@ source_group(Avro FILES ${AVRO_SRC})
+ string(REPLACE ":" "." LIBAVRO_DOT_VERSION ${LIBAVRO_VERSION})
+ 
+ add_library(avro-static STATIC ${AVRO_SRC})
+-target_link_libraries(avro-static ${JANSSON_LIBRARIES} ${CODEC_LIBRARIES} ${THREADS_LIBRARIES})
++target_link_libraries(avro-static ${JANSSON_LIBRARIES} ${CODEC_LIBRARIES} ${THREADS_LIBRARIES} ${MATH_LIBRARIES})
+ set_target_properties(avro-static PROPERTIES OUTPUT_NAME avro)
+ 
+ if (NOT WIN32)
+ # TODO: Create Windows DLLs. See https://www.cmake.org/Wiki/BuildingWinDLL
+ add_library(avro-shared SHARED ${AVRO_SRC})
+-target_link_libraries(avro-shared ${JANSSON_LIBRARIES} ${CODEC_LIBRARIES} ${THREADS_LIBRARIES})
++target_link_libraries(avro-shared ${JANSSON_LIBRARIES} ${CODEC_LIBRARIES} ${THREADS_LIBRARIES} ${MATH_LIBRARIES})
+ set_target_properties(avro-shared PROPERTIES
+         OUTPUT_NAME avro
+         VERSION ${LIBAVRO_DOT_VERSION}
+diff --git a/lang/c/src/avro-c.pc.in b/lang/c/src/avro-c.pc.in
+index 013afe4..a093394 100644
+--- a/lang/c/src/avro-c.pc.in
++++ b/lang/c/src/avro-c.pc.in
+@@ -2,6 +2,6 @@ Name: avro-c
+ Description: C library for parsing Avro data
+ Version: @VERSION@
+ URL: https://avro.apache.org/
+-Libs: -L@prefix@/lib -lavro
++Libs: -L@prefix@/lib -lavro -lm
+ Cflags: -I@prefix@/include
+ Requires: @CODEC_PKG@
+diff --git a/lang/c/src/avro/generic.h b/lang/c/src/avro/generic.h
+index 5e6047f..df2454e 100644
+--- a/lang/c/src/avro/generic.h
++++ b/lang/c/src/avro/generic.h
+@@ -55,7 +55,7 @@ avro_generic_value_new(avro_value_iface_t *iface, avro_value_t *dest);
+ 
+ /*
+  * These functions return an avro_value_iface_t implementation for each
+- * primitive schema type.  (For enum, fixed, and the compound types, you
++ * primitive schema type.  (For enum, fixed, bytes, int, long and the compound types, you
+  * must use the @ref avro_generic_class_from_schema function.)
+  */
+ 
+@@ -63,22 +63,19 @@ avro_value_iface_t *avro_generic_boolean_class(void);
+ avro_value_iface_t *avro_generic_bytes_class(void);
+ avro_value_iface_t *avro_generic_double_class(void);
+ avro_value_iface_t *avro_generic_float_class(void);
+-avro_value_iface_t *avro_generic_int_class(void);
+-avro_value_iface_t *avro_generic_long_class(void);
+ avro_value_iface_t *avro_generic_null_class(void);
+ avro_value_iface_t *avro_generic_string_class(void);
+ 
+ 
+ /*
+  * These functions instantiate a new generic primitive value.
++ * For enum, fixed, bytes, int, long and compound types, you must use the
++ * @ref avro_generic_value_new function.)
+  */
+ 
+ int avro_generic_boolean_new(avro_value_t *value, int val);
+-int avro_generic_bytes_new(avro_value_t *value, void *buf, size_t size);
+ int avro_generic_double_new(avro_value_t *value, double val);
+ int avro_generic_float_new(avro_value_t *value, float val);
+-int avro_generic_int_new(avro_value_t *value, int32_t val);
+-int avro_generic_long_new(avro_value_t *value, int64_t val);
+ int avro_generic_null_new(avro_value_t *value);
+ int avro_generic_string_new(avro_value_t *value, const char *val);
+ int avro_generic_string_new_length(avro_value_t *value, const char *val, size_t size);
+diff --git a/lang/c/src/avro/legacy.h b/lang/c/src/avro/legacy.h
+index ba8f29b..783cff8 100644
+--- a/lang/c/src/avro/legacy.h
++++ b/lang/c/src/avro/legacy.h
+@@ -70,11 +70,11 @@ typedef struct avro_obj_t *avro_datum_t;
+ avro_datum_t avro_string(const char *str);
+ avro_datum_t avro_givestring(const char *str,
+ 			     avro_free_func_t free);
+-avro_datum_t avro_bytes(const char *buf, int64_t len);
+-avro_datum_t avro_givebytes(const char *buf, int64_t len,
++avro_datum_t avro_bytes(avro_schema_t schema, const char *buf, int64_t len);
++avro_datum_t avro_givebytes(avro_schema_t schema, const char *buf, int64_t len,
+ 			    avro_free_func_t free);
+-avro_datum_t avro_int32(int32_t i);
+-avro_datum_t avro_int64(int64_t l);
++avro_datum_t avro_int32(avro_schema_t schema, int32_t i);
++avro_datum_t avro_int64(avro_schema_t schema, int64_t l);
+ avro_datum_t avro_float(float f);
+ avro_datum_t avro_double(double d);
+ avro_datum_t avro_boolean(int8_t i);
+diff --git a/lang/c/src/avro/logical.h b/lang/c/src/avro/logical.h
+new file mode 100644
+index 0000000..14aace1
+--- /dev/null
++++ b/lang/c/src/avro/logical.h
+@@ -0,0 +1,46 @@
++/*
++ * Licensed to the Apache Software Foundation (ASF) under one or more
++ * contributor license agreements.  See the NOTICE file distributed with
++ * this work for additional information regarding copyright ownership.
++ * The ASF licenses this file to you under the Apache License, Version 2.0
++ * (the "License"); you may not use this file except in compliance with
++ * the License.  You may obtain a copy of the License at
++ *
++ * https://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
++ * implied.  See the License for the specific language governing
++ * permissions and limitations under the License.
++ */
++
++#ifndef AVRO_LOGICAL_H
++#define AVRO_LOGICAL_H
++#ifdef __cplusplus
++extern "C" {
++#define CLOSE_EXTERN }
++#else
++#define CLOSE_EXTERN
++#endif
++
++enum avro_logical_type_t {
++  AVRO_LOGICAL_TYPE_NONE,
++  AVRO_DECIMAL,
++  AVRO_DATE,
++  AVRO_TIME_MILLIS,
++  AVRO_TIME_MICROS,
++  AVRO_TIMESTAMP_MILLIS,
++  AVRO_TIMESTAMP_MICROS,
++  AVRO_DURATION
++};
++typedef enum avro_logical_type_t avro_logical_type_t;
++
++typedef struct {
++  avro_logical_type_t type;
++  int precision;
++  int scale; 
++} avro_logical_schema_t;
++
++CLOSE_EXTERN
++#endif
+diff --git a/lang/c/src/avro/schema.h b/lang/c/src/avro/schema.h
+index 51d4561..d5fc2da 100644
+--- a/lang/c/src/avro/schema.h
++++ b/lang/c/src/avro/schema.h
+@@ -28,6 +28,7 @@ extern "C" {
+ #include <stdlib.h>
+ 
+ #include <avro/basics.h>
++#include <avro/logical.h>
+ 
+ typedef struct avro_obj_t *avro_schema_t;
+ 
+@@ -118,5 +119,8 @@ int avro_schema_decref(avro_schema_t schema);
+ int avro_schema_match(avro_schema_t writers_schema,
+ 		      avro_schema_t readers_schema);
+ 
++/* Returns logical schema or NULL if not defined */
++avro_logical_schema_t *avro_logical_schema(avro_schema_t schema);
++
+ CLOSE_EXTERN
+ #endif
 diff --git a/lang/c/src/datafile.c b/lang/c/src/datafile.c
---- a/lang/c/src/datafile.c	(revision 328136af454501f6cdb8f4b638edd084f295f9fb)
-+++ b/lang/c/src/datafile.c	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
+index c9d4dfe..76a4be8 100644
+--- a/lang/c/src/datafile.c
++++ b/lang/c/src/datafile.c
 @@ -13,6 +13,8 @@
   * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
   * implied.  See the License for the specific language governing
@@ -19,7 +350,7 @@ diff --git a/lang/c/src/datafile.c b/lang/c/src/datafile.c
   */
  
  #include "avro_private.h"
-@@ -273,6 +275,7 @@
+@@ -273,6 +275,7 @@ static int file_read_header(avro_reader_t reader,
  		return EILSEQ;
  	}
  	avro_schema_decref(meta_schema);
@@ -27,7 +358,7 @@ diff --git a/lang/c/src/datafile.c b/lang/c/src/datafile.c
  
  	rval = avro_value_get_by_name(&meta, "avro.codec", &codec_val, NULL);
  	if (rval) {
-@@ -474,6 +477,61 @@
+@@ -474,6 +477,61 @@ static int file_read_block_count(avro_file_reader_t r)
  	return 0;
  }
  
@@ -89,962 +420,11 @@ diff --git a/lang/c/src/datafile.c b/lang/c/src/datafile.c
  int avro_file_reader_fp(FILE *fp, const char *path, int should_close,
  			avro_file_reader_t * reader)
  {
-Index: lang/c/src/schema.c
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
-diff --git a/lang/c/src/schema.c b/lang/c/src/schema.c
---- a/lang/c/src/schema.c	(revision 79d87af025a3bccd30ef112d0849c5971c258dea)
-+++ b/lang/c/src/schema.c	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -27,6 +27,7 @@
- #include <string.h>
- #include <errno.h>
- #include <ctype.h>
-+#include <math.h>
- 
- #include "jansson.h"
- #include "st.h"
-@@ -119,16 +120,43 @@
- 	if (is_avro_schema(schema)) {
- 		switch (avro_typeof(schema)) {
- 		case AVRO_STRING:
--		case AVRO_BYTES:
--		case AVRO_INT32:
--		case AVRO_INT64:
- 		case AVRO_FLOAT:
- 		case AVRO_DOUBLE:
- 		case AVRO_BOOLEAN:
- 		case AVRO_NULL:
--			/* no memory allocated for primitives */
-+			/* no memory allocated for these primitives */
- 			return;
- 
-+		case AVRO_BYTES:{
-+				struct avro_bytes_schema_t *bytes;
-+				bytes = avro_schema_to_bytes(schema);
-+				if (bytes->logical_type) {
-+					avro_freet(avro_logical_schema_t, bytes->logical_type);
-+				}
-+				avro_freet(struct avro_bytes_schema_t, bytes);
-+			}
-+			break;
-+
-+		case AVRO_INT32:{
-+				struct avro_int_schema_t *int_schema;
-+				int_schema = avro_schema_to_int(schema);
-+				if (int_schema->logical_type) {
-+					avro_freet(avro_logical_schema_t, int_schema->logical_type);
-+				}
-+				avro_freet(struct avro_int_schema_t, int_schema);
-+			}
-+			break;
-+
-+		case AVRO_INT64:{
-+				struct avro_long_schema_t *long_schema;
-+				long_schema = avro_schema_to_long(schema);
-+				if (long_schema->logical_type) {
-+					avro_freet(avro_logical_schema_t, long_schema->logical_type);
-+				}
-+				avro_freet(struct avro_long_schema_t, long_schema);
-+			}
-+			break;
-+
- 		case AVRO_RECORD:{
- 				struct avro_record_schema_t *record;
- 				record = avro_schema_to_record(schema);
-@@ -166,6 +194,9 @@
- 				if (fixed->space) {
- 					avro_str_free((char *) fixed->space);
- 				}
-+				if (fixed->logical_type) {
-+					avro_freet(avro_logical_schema_t, fixed->logical_type);
-+				}
- 				avro_freet(struct avro_fixed_schema_t, fixed);
- 			}
- 			break;
-@@ -231,6 +262,19 @@
- 	return 1;
- }
- 
-+static avro_logical_schema_t*
-+avro_logical_schema_init(avro_logical_type_t type,
-+		int precision,
-+		int scale)
-+{
-+	avro_logical_schema_t *logical_schema =
-+			(avro_logical_schema_t *) avro_new(avro_logical_schema_t);
-+	logical_schema->type = type;
-+	logical_schema->precision = precision;
-+	logical_schema->scale = scale;
-+	return logical_schema;
-+}
-+
- avro_schema_t avro_schema_string(void)
- {
- 	static struct avro_obj_t obj = {
-@@ -243,32 +287,41 @@
- 
- avro_schema_t avro_schema_bytes(void)
- {
--	static struct avro_obj_t obj = {
--		AVRO_BYTES,
--		AVRO_SCHEMA,
--		1
--	};
--	return avro_schema_incref(&obj);
-+	struct avro_bytes_schema_t *bytes =
-+			(struct avro_bytes_schema_t *) avro_new(struct avro_bytes_schema_t);
-+	if (!bytes) {
-+		avro_set_error("Cannot allocate new bytes schema");
-+		return NULL;
-+	}
-+	bytes->logical_type = NULL;
-+	avro_schema_init(&bytes->obj, AVRO_BYTES);
-+	return &bytes->obj;
- }
- 
- avro_schema_t avro_schema_int(void)
- {
--	static struct avro_obj_t obj = {
--		AVRO_INT32,
--		AVRO_SCHEMA,
--		1
--	};
--	return avro_schema_incref(&obj);
-+	struct avro_int_schema_t *int_schema =
-+			(struct avro_int_schema_t *) avro_new(struct avro_int_schema_t);
-+	if (!int_schema) {
-+		avro_set_error("Cannot allocate new int schema");
-+		return NULL;
-+	}
-+	int_schema->logical_type = NULL;
-+	avro_schema_init(&int_schema->obj, AVRO_INT32);
-+	return &int_schema->obj;
- }
- 
- avro_schema_t avro_schema_long(void)
- {
--	static struct avro_obj_t obj = {
--		AVRO_INT64,
--		AVRO_SCHEMA,
--		1
--	};
--	return avro_schema_incref(&obj);
-+	struct avro_long_schema_t *long_schema =
-+			(struct avro_long_schema_t *) avro_new(struct avro_long_schema_t);
-+	if (!long_schema) {
-+		avro_set_error("Cannot allocate new long schema");
-+		return NULL;
-+	}
-+	long_schema->logical_type = NULL;
-+	avro_schema_init(&long_schema->obj, AVRO_INT64);
-+	return &long_schema->obj;
- }
- 
- avro_schema_t avro_schema_float(void)
-@@ -344,6 +397,7 @@
- 		return NULL;
- 	}
- 	fixed->size = size;
-+  fixed->logical_type = NULL;
- 	avro_schema_init(&fixed->obj, AVRO_FIXED);
- 	return &fixed->obj;
- }
-@@ -872,6 +926,67 @@
- 	return 0;
- }
- 
-+static int
-+avro_logical_schema_from_json(json_t *json, avro_logical_schema_t **schema)
-+{
-+	json_t *json_logical_type = json_object_get(json, "logicalType");
-+
-+	if (!json_logical_type) {
-+		*schema = NULL;
-+		return 0;
-+	}
-+
-+	if (!json_is_string(json_logical_type)) {
-+		avro_set_error("\"logicalType\" field must be a string");
-+		return EINVAL;
-+	}
-+
-+	avro_logical_type_t type;
-+	int precision = 0;
-+	int scale = 0;
-+	const char *logical_type = json_string_value(json_logical_type);
-+
-+	if (strcmp(logical_type, "decimal") == 0) {
-+		type = AVRO_DECIMAL;
-+
-+		json_t *json_precision = json_object_get(json, "precision");
-+		if (!json_is_number(json_precision)) {
-+			avro_set_error("\"precision\" must be set for decimal logical type");
-+			return EINVAL;
-+		}
-+		precision = json_number_value(json_precision);
-+
-+		json_t *json_scale = json_object_get(json, "scale");
-+		if (json_is_number(json_scale)) {
-+			scale = json_number_value(json_scale);
-+			if (scale > precision) {
-+				avro_set_error("Decimal scale cannot exceeed precision");
-+				return EINVAL;
-+			}
-+		} else {
-+			scale = 0;
-+		}
-+	} else if (strcmp(logical_type, "date") == 0) {
-+		type = AVRO_DATE;
-+	} else if (strcmp(logical_type, "time-millis") == 0) {
-+		type = AVRO_TIME_MILLIS;
-+	} else if (strcmp(logical_type, "time-micros") == 0) {
-+		type = AVRO_TIME_MICROS;
-+	} else if (strcmp(logical_type, "timestamp-millis") == 0) {
-+		type = AVRO_TIMESTAMP_MILLIS;
-+	} else if (strcmp(logical_type, "timestamp-micros") == 0) {
-+		type = AVRO_TIMESTAMP_MICROS;
-+	} else if (strcmp(logical_type, "duration") == 0) {
-+		type = AVRO_DURATION;
-+	} else {
-+		avro_set_error("Unknown Avro \"logicalType\": %s", logical_type);
-+		return EINVAL;
-+	}
-+
-+	*schema = avro_logical_schema_init(type, precision, scale);
-+	return 0;
-+}
-+
- static int
- avro_schema_from_json_t(json_t *json, avro_schema_t *schema,
- 			st_table *named_schemas, const char *parent_namespace)
-@@ -887,6 +1002,7 @@
- 	avro_type_t type = (avro_type_t) 0;
- 	unsigned int i;
- 	avro_schema_t named_type = NULL;
-+  avro_logical_schema_t *logical_schema = NULL;
- 
- 	if (avro_type_from_json_t(json, &type, named_schemas, &named_type, parent_namespace)) {
- 		return EINVAL;
-@@ -903,14 +1019,57 @@
- 
- 	case AVRO_BYTES:
- 		*schema = avro_schema_bytes();
-+
-+		// parse logical schema if any
-+		if (avro_logical_schema_from_json(json, &logical_schema)) {
-+			avro_schema_decref(*schema);
-+			return EINVAL;
-+		}
-+		if (logical_schema && logical_schema->type != AVRO_DECIMAL) {
-+			avro_schema_decref(*schema);
-+      avro_freet(avro_logical_schema_t, logical_schema);
-+			avro_set_error("Bytes type can only be annotated with \"decimal\" logical type");
-+			return EINVAL;
-+		}
-+		avro_schema_to_bytes(*schema)->logical_type = logical_schema;
- 		break;
- 
- 	case AVRO_INT32:
- 		*schema = avro_schema_int();
-+
-+		// parse logical schema if any
-+		if (avro_logical_schema_from_json(json, &logical_schema)) {
-+			avro_schema_decref(*schema);
-+			return EINVAL;
-+		}
-+		if (logical_schema && logical_schema->type != AVRO_DATE
-+				&& logical_schema->type != AVRO_TIME_MILLIS) {
-+			avro_schema_decref(*schema);
-+      avro_freet(avro_logical_schema_t, logical_schema);
-+			avro_set_error("Int type can only be annotated with \"date\" or \"time-millis\" logical types");
-+			return EINVAL;
-+		}
-+		avro_schema_to_int(*schema)->logical_type = logical_schema;
- 		break;
- 
- 	case AVRO_INT64:
- 		*schema = avro_schema_long();
-+
-+		// parse logical schema if any
-+		if (avro_logical_schema_from_json(json, &logical_schema)) {
-+			avro_schema_decref(*schema);
-+			return EINVAL;
-+		}
-+		if (logical_schema
-+				&& logical_schema->type != AVRO_TIME_MICROS
-+				&& logical_schema->type != AVRO_TIMESTAMP_MILLIS
-+				&& logical_schema->type != AVRO_TIMESTAMP_MICROS) {
-+			avro_schema_decref(*schema);
-+      avro_freet(avro_logical_schema_t, logical_schema);
-+			avro_set_error("Int type can only be annotated with \"time-micros\", \"timestamp-millis\" or \"timestamp-micros\" logical types");
-+			return EINVAL;
-+		}
-+		avro_schema_to_long(*schema)->logical_type = logical_schema;
- 		break;
- 
- 	case AVRO_FLOAT:
-@@ -1207,6 +1366,37 @@
- 			if (*schema == NULL) {
- 				return ENOMEM;
- 			}
-+
-+			// parse logical schema if any
-+			if (avro_logical_schema_from_json(json, &logical_schema)) {
-+				avro_schema_decref(*schema);
-+				return EINVAL;
-+			}
-+			if (logical_schema) {
-+				if (logical_schema->type == AVRO_DECIMAL) {
-+					int64_t max_precision = floor(log10(pow(2.0, 8.0 * ((int64_t) size) - 1) - 1));
-+					if (logical_schema->precision > max_precision) {
-+						avro_schema_decref(*schema);
-+						avro_freet(avro_logical_schema_t, logical_schema);
-+						avro_set_error("Decimal precision is too large for fixed type of this size");
-+						return EINVAL;
-+					}
-+				} else if (logical_schema->type == AVRO_DURATION) {
-+					if ((int64_t) size != 12) {
-+						avro_schema_decref(*schema);
-+						avro_freet(avro_logical_schema_t, logical_schema);
-+						avro_set_error("Duration logical type can only annotate fixed type of size 12");
-+						return EINVAL;
-+					}
-+				} else {
-+					avro_schema_decref(*schema);
-+					avro_freet(avro_logical_schema_t, logical_schema);
-+					avro_set_error("Fixed type can only be annotated with \"decimal\" or \"duration\" logical types");
-+					return EINVAL;
-+				}
-+			}
-+			avro_schema_to_fixed(*schema)->logical_type = logical_schema;
-+
- 			if (save_named_schemas(*schema, named_schemas)) {
- 				avro_set_error("Cannot save fixed schema");
- 				return ENOMEM;
-@@ -1264,7 +1454,7 @@
- 	AVRO_UNUSED(len);
- 	AVRO_UNUSED(e);
- 
--	root = json_loads(jsontext, JSON_DECODE_ANY, &json_error);
-+	root = json_loads(jsontext, JSON_DECODE_ANY|JSON_ALLOW_NUL, &json_error);
- 	if (!root) {
- 		avro_set_error("Error parsing JSON: %s", json_error.text);
- 		return EINVAL;
-@@ -1283,7 +1473,7 @@
- 	json_t  *root;
- 	json_error_t  json_error;
- 
--	root = json_loadb(jsontext, length, JSON_DECODE_ANY, &json_error);
-+	root = json_loadb(jsontext, length, JSON_DECODE_ANY|JSON_ALLOW_NUL, &json_error);
- 	if (!root) {
- 		avro_set_error("Error parsing JSON: %s", json_error.text);
- 		return EINVAL;
-@@ -1292,6 +1482,17 @@
- 	return avro_schema_from_json_root(root, schema);
- }
- 
-+avro_logical_schema_t*
-+avro_logical_schema_copy(avro_logical_schema_t *logical_schema)
-+{
-+	if (!logical_schema) {
-+		return NULL;
-+	}
-+
-+	return avro_logical_schema_init(logical_schema->type, logical_schema->precision,
-+						logical_schema->scale);
-+}
-+
- avro_schema_t avro_schema_copy_root(avro_schema_t schema, st_table *named_schemas)
- {
- 	long i;
-@@ -1301,19 +1502,49 @@
- 	}
- 	switch (avro_typeof(schema)) {
- 	case AVRO_STRING:
--	case AVRO_BYTES:
--	case AVRO_INT32:
--	case AVRO_INT64:
- 	case AVRO_FLOAT:
- 	case AVRO_DOUBLE:
- 	case AVRO_BOOLEAN:
- 	case AVRO_NULL:
- 		/*
--		 * No need to copy primitives since they're static
-+		 * No need to copy these primitives since they're static
- 		 */
- 		new_schema = schema;
- 		break;
- 
-+	case AVRO_BYTES:
-+		{
-+			struct avro_bytes_schema_t *bytes_schema =
-+			    avro_schema_to_bytes(schema);
-+			new_schema = avro_schema_bytes();
-+
-+			avro_schema_to_bytes(new_schema)->logical_type =
-+				avro_logical_schema_copy(bytes_schema->logical_type);
-+		}
-+		break;
-+
-+	case AVRO_INT32:
-+		{
-+			struct avro_int_schema_t *int_schema =
-+			    avro_schema_to_int(schema);
-+			new_schema = avro_schema_int();
-+
-+			avro_schema_to_int(new_schema)->logical_type =
-+				avro_logical_schema_copy(int_schema->logical_type);
-+		}
-+		break;
-+
-+	case AVRO_INT64:
-+		{
-+			struct avro_long_schema_t *long_schema =
-+			    avro_schema_to_long(schema);
-+			new_schema = avro_schema_long();
-+
-+			avro_schema_to_long(new_schema)->logical_type =
-+				avro_logical_schema_copy(long_schema->logical_type);
-+		}
-+		break;
-+
- 	case AVRO_RECORD:
- 		{
- 			struct avro_record_schema_t *record_schema =
-@@ -1371,6 +1602,10 @@
- 			    avro_schema_fixed_ns(fixed_schema->name,
- 					         fixed_schema->space,
- 					         fixed_schema->size);
-+
-+			avro_schema_to_fixed(new_schema)->logical_type =
-+				avro_logical_schema_copy(fixed_schema->logical_type);
-+
-  			if (save_named_schemas(new_schema, named_schemas)) {
-  				avro_set_error("Cannot save fixed schema");
-  				return NULL;
-@@ -1593,6 +1828,29 @@
- 	return NULL;
- }
- 
-+const char *avro_logical_type_name(const avro_logical_schema_t *logical_schema)
-+{
-+	switch(logical_schema->type) {
-+		case AVRO_DECIMAL:
-+			return "decimal";
-+		case AVRO_DATE:
-+			return "date";
-+		case AVRO_TIME_MILLIS:
-+			return "time-millis";
-+		case AVRO_TIME_MICROS:
-+			return "time-micros";
-+		case AVRO_TIMESTAMP_MILLIS:
-+			return "timestamp-millis";
-+		case AVRO_TIMESTAMP_MICROS:
-+			return "timestamp-micros";
-+		case AVRO_DURATION:
-+			return "duration";
-+    default:
-+      avro_set_error("Unknown logical type");
-+      return NULL;
-+	}
-+}
-+
- avro_datum_t avro_datum_from_schema(const avro_schema_t schema)
- {
- 	check_param(NULL, is_avro_schema(schema), "schema");
-@@ -1602,13 +1860,13 @@
- 			return avro_givestring("", NULL);
- 
- 		case AVRO_BYTES:
--			return avro_givebytes("", 0, NULL);
-+			return avro_givebytes(schema, "", 0, NULL);
- 
- 		case AVRO_INT32:
--			return avro_int32(0);
-+			return avro_int32(schema, 0);
- 
- 		case AVRO_INT64:
--			return avro_int64(0);
-+			return avro_int64(schema, 0);
- 
- 		case AVRO_FLOAT:
- 			return avro_float(0);
-@@ -1684,6 +1942,35 @@
- 	return avro_write(out, (char *)str, strlen(str));
- }
- 
-+static int avro_write_int(avro_writer_t out, int num)
-+{
-+	char buf[12];
-+	snprintf(buf, sizeof(buf), "%d", num);
-+	return avro_write_str(out, buf);
-+}
-+
-+static int write_logical_schema(avro_writer_t out,
-+		       const avro_logical_schema_t *logical_schema)
-+{
-+	if (logical_schema == NULL || logical_schema->type == AVRO_LOGICAL_TYPE_NONE) {
-+		return 0;
-+	}
-+
-+	int rval;
-+	check(rval, avro_write_str(out, ",\"logicalType\":\""));
-+	check(rval, avro_write_str(out, avro_logical_type_name(logical_schema)));
-+	check(rval, avro_write_str(out, "\""));
-+	if (logical_schema->type == AVRO_DECIMAL) {
-+		check(rval, avro_write_str(out, ",\"precision\":"));
-+		check(rval, avro_write_int(out, logical_schema->precision));
-+		if (logical_schema->scale > 0) {
-+			check(rval, avro_write_str(out, ",\"scale\":"));
-+			check(rval, avro_write_int(out, logical_schema->scale));
-+		}
-+	}
-+	return rval;
-+}
-+
- static int write_field(avro_writer_t out, const struct avro_record_field_t *field,
- 		       const char *parent_namespace)
- {
-@@ -1777,6 +2064,7 @@
- 	check(rval, avro_write_str(out, "\"size\":"));
- 	snprintf(size, sizeof(size), "%" PRId64, fixed->size);
- 	check(rval, avro_write_str(out, size));
-+	check(rval, write_logical_schema(out, fixed->logical_type));
- 	return avro_write_str(out, "}");
- }
- 
-@@ -1843,17 +2131,22 @@
- 		check(rval, avro_write_str(out, "{\"type\":\""));
- 	}
- 
-+	avro_logical_schema_t *logical_schema = NULL;
-+
- 	switch (avro_typeof(schema)) {
- 	case AVRO_STRING:
- 		check(rval, avro_write_str(out, "string"));
- 		break;
- 	case AVRO_BYTES:
-+		logical_schema = avro_schema_to_bytes(schema)->logical_type;
- 		check(rval, avro_write_str(out, "bytes"));
- 		break;
- 	case AVRO_INT32:
-+		logical_schema = avro_schema_to_int(schema)->logical_type;
- 		check(rval, avro_write_str(out, "int"));
- 		break;
- 	case AVRO_INT64:
-+		logical_schema = avro_schema_to_long(schema)->logical_type;
- 		check(rval, avro_write_str(out, "long"));
- 		break;
- 	case AVRO_FLOAT:
-@@ -1885,7 +2178,9 @@
- 	}
- 
- 	if (is_avro_primitive(schema)) {
--		return avro_write_str(out, "\"}");
-+		check(rval, avro_write_str(out, "\""));
-+		check(rval, write_logical_schema(out, logical_schema));
-+		return avro_write_str(out, "}");
- 	}
- 	avro_set_error("Unknown schema type");
- 	return EINVAL;
-@@ -1895,3 +2190,19 @@
- {
- 	return avro_schema_to_json2(schema, out, NULL);
- }
-+
-+avro_logical_schema_t *avro_logical_schema(avro_schema_t schema)
-+{
-+	switch (avro_typeof(schema)) {
-+	case AVRO_INT32:
-+		return avro_schema_to_int(schema)->logical_type;
-+	case AVRO_INT64:
-+		return avro_schema_to_long(schema)->logical_type;
-+	case AVRO_BYTES:
-+		return avro_schema_to_bytes(schema)->logical_type;
-+	case AVRO_FIXED:
-+		return avro_schema_to_fixed(schema)->logical_type;
-+  default:
-+    return NULL;
-+	}
-+}
-Index: lang/c/CMakeLists.txt
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
-diff --git a/lang/c/CMakeLists.txt b/lang/c/CMakeLists.txt
---- a/lang/c/CMakeLists.txt	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/CMakeLists.txt	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -188,6 +188,10 @@
-     message(FATAL_ERROR "libjansson >=2.3 not found")
- endif (JANSSON_FOUND)
- 
-+set(MATH_LIBRARIES)
-+if(NOT MSVC)
-+    set(MATH_LIBRARIES m)
-+endif(NOT MSVC)
- 
- add_subdirectory(src)
- add_subdirectory(examples)
-Index: lang/c/examples/quickstop.c
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
-diff --git a/lang/c/examples/quickstop.c b/lang/c/examples/quickstop.c
---- a/lang/c/examples/quickstop.c	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/examples/quickstop.c	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -48,98 +48,85 @@
- 	}
- }
- 
--/* Create a value to match the person schema and save it */
-+/* Create a datum to match the person schema and save it */
- void
- add_person(avro_file_writer_t db, const char *first, const char *last,
- 	   const char *phone, int32_t age)
- {
--	avro_value_iface_t  *person_class =
--	    avro_generic_class_from_schema(person_schema);
-+	avro_datum_t person = avro_record(person_schema);
- 
--	avro_value_t  person;
--	avro_generic_value_new(person_class, &person);
-+	avro_schema_t id_schema = avro_schema_long();
-+	avro_schema_t age_schema = avro_schema_int();
- 
--	avro_value_t id_value;
--	avro_value_t first_value;
--	avro_value_t last_value;
--	avro_value_t age_value;
--	avro_value_t phone_value;
-+	avro_datum_t id_datum = avro_int64(id_schema, ++id);
-+	avro_datum_t first_datum = avro_string(first);
-+	avro_datum_t last_datum = avro_string(last);
-+	avro_datum_t age_datum = avro_int32(age_schema, age);
-+	avro_datum_t phone_datum = avro_string(phone);
- 
--	if (avro_value_get_by_name(&person, "ID", &id_value, NULL) == 0) {
--		avro_value_set_long(&id_value, ++id);
--	}
--	if (avro_value_get_by_name(&person, "First", &first_value, NULL) == 0) {
--		avro_value_set_string(&first_value, first);
--	}
--	if (avro_value_get_by_name(&person, "Last", &last_value, NULL) == 0) {
--		avro_value_set_string(&last_value, last);
--	}
--	if (avro_value_get_by_name(&person, "Age", &age_value, NULL) == 0) {
--		avro_value_set_int(&age_value, age);
--	}
--	if (avro_value_get_by_name(&person, "Phone", &phone_value, NULL) == 0) {
--		avro_value_set_string(&phone_value, phone);
-+	if (avro_record_set(person, "ID", id_datum)
-+	    || avro_record_set(person, "First", first_datum)
-+	    || avro_record_set(person, "Last", last_datum)
-+	    || avro_record_set(person, "Age", age_datum)
-+	    || avro_record_set(person, "Phone", phone_datum)) {
-+		fprintf(stderr, "Unable to create Person datum structure\n");
-+		exit(EXIT_FAILURE);
- 	}
- 
--	if (avro_file_writer_append_value(db, &person)) {
-+	if (avro_file_writer_append(db, person)) {
- 		fprintf(stderr,
--			"Unable to write Person value to memory buffer\nMessage: %s\n", avro_strerror());
-+			"Unable to write Person datum to memory buffer\nMessage: %s\n", avro_strerror());
- 		exit(EXIT_FAILURE);
- 	}
- 
- 	/* Decrement all our references to prevent memory from leaking */
--	avro_value_decref(&person);
--	avro_value_iface_decref(person_class);
-+	avro_datum_decref(id_datum);
-+	avro_datum_decref(first_datum);
-+	avro_datum_decref(last_datum);
-+	avro_datum_decref(age_datum);
-+	avro_datum_decref(phone_datum);
-+	avro_datum_decref(person);
-+
-+	//fprintf(stdout, "Successfully added %s, %s id=%"PRId64"\n", last, first, id);
- }
- 
- int print_person(avro_file_reader_t db, avro_schema_t reader_schema)
- {
--
--	avro_value_iface_t  *person_class =
--	    avro_generic_class_from_schema(person_schema);
--
--	avro_value_t person;
--	avro_generic_value_new(person_class, &person);
--
- 	int rval;
-+	avro_datum_t person;
- 
--	rval = avro_file_reader_read_value(db, &person);
-+	rval = avro_file_reader_read(db, reader_schema, &person);
- 	if (rval == 0) {
--		int64_t id;
--		int32_t age;
--		int32_t *p;
--		size_t size;
--		avro_value_t id_value;
--		avro_value_t first_value;
--		avro_value_t last_value;
--		avro_value_t age_value;
--		avro_value_t phone_value;
-+		int64_t i64;
-+		int32_t i32;
-+		char *p;
-+		avro_datum_t id_datum, first_datum, last_datum, phone_datum,
-+		    age_datum;
- 
--		if (avro_value_get_by_name(&person, "ID", &id_value, NULL) == 0) {
--			avro_value_get_long(&id_value, &id);
--			fprintf(stdout, "%"PRId64" | ", id);
-+		if (avro_record_get(person, "ID", &id_datum) == 0) {
-+			avro_int64_get(id_datum, &i64);
-+			fprintf(stdout, "%"PRId64" | ", i64);
- 		}
--		if (avro_value_get_by_name(&person, "First", &first_value, NULL) == 0) {
--			avro_value_get_string(&first_value, &p, &size);
-+		if (avro_record_get(person, "First", &first_datum) == 0) {
-+			avro_string_get(first_datum, &p);
- 			fprintf(stdout, "%15s | ", p);
- 		}
--		if (avro_value_get_by_name(&person, "Last", &last_value, NULL) == 0) {
--			avro_value_get_string(&last_value, &p, &size);
-+		if (avro_record_get(person, "Last", &last_datum) == 0) {
-+			avro_string_get(last_datum, &p);
- 			fprintf(stdout, "%15s | ", p);
- 		}
--		if (avro_value_get_by_name(&person, "Phone", &phone_value, NULL) == 0) {
--			avro_value_get_string(&phone_value, &p, &size);
-+		if (avro_record_get(person, "Phone", &phone_datum) == 0) {
-+			avro_string_get(phone_datum, &p);
- 			fprintf(stdout, "%15s | ", p);
- 		}
--		if (avro_value_get_by_name(&person, "Age", &age_value, NULL) == 0) {
--			avro_value_get_int(&age_value, &age);
--			fprintf(stdout, "%"PRId32" | ", age);
-+		if (avro_record_get(person, "Age", &age_datum) == 0) {
-+			avro_int32_get(age_datum, &i32);
-+			fprintf(stdout, "%d", i32);
- 		}
- 		fprintf(stdout, "\n");
- 
- 		/* We no longer need this memory */
--		avro_value_decref(&person);
--		avro_value_iface_decref(person_class);
-+		avro_datum_decref(person);
- 	}
- 	return rval;
- }
-Index: lang/c/src/CMakeLists.txt
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
-diff --git a/lang/c/src/CMakeLists.txt b/lang/c/src/CMakeLists.txt
---- a/lang/c/src/CMakeLists.txt	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/src/CMakeLists.txt	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -29,6 +29,7 @@
-     avro/generic.h
-     avro/io.h
-     avro/legacy.h
-+    avro/logical.h
-     avro/refcount.h
-     avro/resolver.h
-     avro/schema.h
-@@ -85,13 +86,13 @@
- string(REPLACE ":" "." LIBAVRO_DOT_VERSION ${LIBAVRO_VERSION})
- 
- add_library(avro-static STATIC ${AVRO_SRC})
--target_link_libraries(avro-static ${JANSSON_LIBRARIES} ${CODEC_LIBRARIES} ${THREADS_LIBRARIES})
-+target_link_libraries(avro-static ${JANSSON_LIBRARIES} ${CODEC_LIBRARIES} ${THREADS_LIBRARIES} ${MATH_LIBRARIES})
- set_target_properties(avro-static PROPERTIES OUTPUT_NAME avro)
- 
- if (NOT WIN32)
- # TODO: Create Windows DLLs. See https://www.cmake.org/Wiki/BuildingWinDLL
- add_library(avro-shared SHARED ${AVRO_SRC})
--target_link_libraries(avro-shared ${JANSSON_LIBRARIES} ${CODEC_LIBRARIES} ${THREADS_LIBRARIES})
-+target_link_libraries(avro-shared ${JANSSON_LIBRARIES} ${CODEC_LIBRARIES} ${THREADS_LIBRARIES} ${MATH_LIBRARIES})
- set_target_properties(avro-shared PROPERTIES
-         OUTPUT_NAME avro
-         VERSION ${LIBAVRO_DOT_VERSION}
-Index: lang/c/src/avro-c.pc.in
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
-diff --git a/lang/c/src/avro-c.pc.in b/lang/c/src/avro-c.pc.in
---- a/lang/c/src/avro-c.pc.in	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/src/avro-c.pc.in	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -2,6 +2,6 @@
- Description: C library for parsing Avro data
- Version: @VERSION@
- URL: https://avro.apache.org/
--Libs: -L@prefix@/lib -lavro
-+Libs: -L@prefix@/lib -lavro -lm
- Cflags: -I@prefix@/include
- Requires: @CODEC_PKG@
-Index: lang/c/src/avro/generic.h
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
-diff --git a/lang/c/src/avro/generic.h b/lang/c/src/avro/generic.h
---- a/lang/c/src/avro/generic.h	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/src/avro/generic.h	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -55,7 +55,7 @@
- 
- /*
-  * These functions return an avro_value_iface_t implementation for each
-- * primitive schema type.  (For enum, fixed, and the compound types, you
-+ * primitive schema type.  (For enum, fixed, bytes, int, long and the compound types, you
-  * must use the @ref avro_generic_class_from_schema function.)
-  */
- 
-@@ -63,22 +63,19 @@
- avro_value_iface_t *avro_generic_bytes_class(void);
- avro_value_iface_t *avro_generic_double_class(void);
- avro_value_iface_t *avro_generic_float_class(void);
--avro_value_iface_t *avro_generic_int_class(void);
--avro_value_iface_t *avro_generic_long_class(void);
- avro_value_iface_t *avro_generic_null_class(void);
- avro_value_iface_t *avro_generic_string_class(void);
- 
- 
- /*
-  * These functions instantiate a new generic primitive value.
-+ * For enum, fixed, bytes, int, long and compound types, you must use the
-+ * @ref avro_generic_value_new function.)
-  */
- 
- int avro_generic_boolean_new(avro_value_t *value, int val);
--int avro_generic_bytes_new(avro_value_t *value, void *buf, size_t size);
- int avro_generic_double_new(avro_value_t *value, double val);
- int avro_generic_float_new(avro_value_t *value, float val);
--int avro_generic_int_new(avro_value_t *value, int32_t val);
--int avro_generic_long_new(avro_value_t *value, int64_t val);
- int avro_generic_null_new(avro_value_t *value);
- int avro_generic_string_new(avro_value_t *value, const char *val);
- int avro_generic_string_new_length(avro_value_t *value, const char *val, size_t size);
-Index: lang/c/src/avro/legacy.h
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
-diff --git a/lang/c/src/avro/legacy.h b/lang/c/src/avro/legacy.h
---- a/lang/c/src/avro/legacy.h	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/src/avro/legacy.h	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -70,11 +70,11 @@
- avro_datum_t avro_string(const char *str);
- avro_datum_t avro_givestring(const char *str,
- 			     avro_free_func_t free);
--avro_datum_t avro_bytes(const char *buf, int64_t len);
--avro_datum_t avro_givebytes(const char *buf, int64_t len,
-+avro_datum_t avro_bytes(avro_schema_t schema, const char *buf, int64_t len);
-+avro_datum_t avro_givebytes(avro_schema_t schema, const char *buf, int64_t len,
- 			    avro_free_func_t free);
--avro_datum_t avro_int32(int32_t i);
--avro_datum_t avro_int64(int64_t l);
-+avro_datum_t avro_int32(avro_schema_t schema, int32_t i);
-+avro_datum_t avro_int64(avro_schema_t schema, int64_t l);
- avro_datum_t avro_float(float f);
- avro_datum_t avro_double(double d);
- avro_datum_t avro_boolean(int8_t i);
-Index: lang/c/src/avro/logical.h
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
-diff --git a/lang/c/src/avro/logical.h b/lang/c/src/avro/logical.h
-new file mode 100644
---- /dev/null	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-+++ b/lang/c/src/avro/logical.h	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -0,0 +1,46 @@
-+/*
-+ * Licensed to the Apache Software Foundation (ASF) under one or more
-+ * contributor license agreements.  See the NOTICE file distributed with
-+ * this work for additional information regarding copyright ownership.
-+ * The ASF licenses this file to you under the Apache License, Version 2.0
-+ * (the "License"); you may not use this file except in compliance with
-+ * the License.  You may obtain a copy of the License at
-+ *
-+ * https://www.apache.org/licenses/LICENSE-2.0
-+ *
-+ * Unless required by applicable law or agreed to in writing, software
-+ * distributed under the License is distributed on an "AS IS" BASIS,
-+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
-+ * implied.  See the License for the specific language governing
-+ * permissions and limitations under the License.
-+ */
-+
-+#ifndef AVRO_LOGICAL_H
-+#define AVRO_LOGICAL_H
-+#ifdef __cplusplus
-+extern "C" {
-+#define CLOSE_EXTERN }
-+#else
-+#define CLOSE_EXTERN
-+#endif
-+
-+enum avro_logical_type_t {
-+  AVRO_LOGICAL_TYPE_NONE,
-+  AVRO_DECIMAL,
-+  AVRO_DATE,
-+  AVRO_TIME_MILLIS,
-+  AVRO_TIME_MICROS,
-+  AVRO_TIMESTAMP_MILLIS,
-+  AVRO_TIMESTAMP_MICROS,
-+  AVRO_DURATION
-+};
-+typedef enum avro_logical_type_t avro_logical_type_t;
-+
-+typedef struct {
-+  avro_logical_type_t type;
-+  int precision;
-+  int scale; 
-+} avro_logical_schema_t;
-+
-+CLOSE_EXTERN
-+#endif
-Index: lang/c/src/avro/schema.h
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
-diff --git a/lang/c/src/avro/schema.h b/lang/c/src/avro/schema.h
---- a/lang/c/src/avro/schema.h	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/src/avro/schema.h	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -28,6 +28,7 @@
- #include <stdlib.h>
- 
- #include <avro/basics.h>
-+#include <avro/logical.h>
- 
- typedef struct avro_obj_t *avro_schema_t;
- 
-@@ -118,5 +119,8 @@
- int avro_schema_match(avro_schema_t writers_schema,
- 		      avro_schema_t readers_schema);
- 
-+/* Returns logical schema or NULL if not defined */
-+avro_logical_schema_t *avro_logical_schema(avro_schema_t schema);
-+
- CLOSE_EXTERN
- #endif
-Index: lang/c/src/datum.c
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/src/datum.c b/lang/c/src/datum.c
---- a/lang/c/src/datum.c	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/src/datum.c	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -136,8 +136,9 @@
+index 2c42780..baf62f8 100644
+--- a/lang/c/src/datum.c
++++ b/lang/c/src/datum.c
+@@ -136,8 +136,9 @@ int avro_givestring_set(avro_datum_t datum, const char *p,
  	return avro_string_set_private(datum, p, size, free);
  }
  
@@ -1056,7 +436,7 @@ diff --git a/lang/c/src/datum.c b/lang/c/src/datum.c
  {
  	struct avro_bytes_datum_t *datum;
  	datum = (struct avro_bytes_datum_t *) avro_new(struct avro_bytes_datum_t);
-@@ -145,6 +146,7 @@
+@@ -145,6 +146,7 @@ static avro_datum_t avro_bytes_private(char *bytes, int64_t size,
  		avro_set_error("Cannot create new bytes datum");
  		return NULL;
  	}
@@ -1064,7 +444,7 @@ diff --git a/lang/c/src/datum.c b/lang/c/src/datum.c
  	datum->bytes = bytes;
  	datum->size = size;
  	datum->free = bytes_free;
-@@ -153,7 +155,8 @@
+@@ -153,7 +155,8 @@ static avro_datum_t avro_bytes_private(char *bytes, int64_t size,
  	return &datum->obj;
  }
  
@@ -1074,7 +454,7 @@ diff --git a/lang/c/src/datum.c b/lang/c/src/datum.c
  {
  	char *bytes_copy = (char *) avro_malloc(size);
  	if (!bytes_copy) {
-@@ -162,17 +165,19 @@
+@@ -162,17 +165,19 @@ avro_datum_t avro_bytes(const char *bytes, int64_t size)
  	}
  	memcpy(bytes_copy, bytes, size);
  	avro_datum_t  result =
@@ -1098,7 +478,7 @@ diff --git a/lang/c/src/datum.c b/lang/c/src/datum.c
  }
  
  static int avro_bytes_set_private(avro_datum_t datum, const char *bytes,
-@@ -227,7 +232,8 @@
+@@ -227,7 +232,8 @@ int avro_bytes_get(avro_datum_t datum, char **bytes, int64_t * size)
  	return 0;
  }
  
@@ -1108,7 +488,7 @@ diff --git a/lang/c/src/datum.c b/lang/c/src/datum.c
  {
  	struct avro_int32_datum_t *datum =
  	    (struct avro_int32_datum_t *) avro_new(struct avro_int32_datum_t);
-@@ -235,6 +241,7 @@
+@@ -235,6 +241,7 @@ avro_datum_t avro_int32(int32_t i)
  		avro_set_error("Cannot create new int datum");
  		return NULL;
  	}
@@ -1116,7 +496,7 @@ diff --git a/lang/c/src/datum.c b/lang/c/src/datum.c
  	datum->i32 = i;
  
  	avro_datum_init(&datum->obj, AVRO_INT32);
-@@ -260,7 +267,8 @@
+@@ -260,7 +267,8 @@ int avro_int32_set(avro_datum_t datum, const int32_t i)
  	return 0;
  }
  
@@ -1126,7 +506,7 @@ diff --git a/lang/c/src/datum.c b/lang/c/src/datum.c
  {
  	struct avro_int64_datum_t *datum =
  	    (struct avro_int64_datum_t *) avro_new(struct avro_int64_datum_t);
-@@ -268,6 +276,7 @@
+@@ -268,6 +276,7 @@ avro_datum_t avro_int64(int64_t l)
  		avro_set_error("Cannot create new long datum");
  		return NULL;
  	}
@@ -1134,7 +514,7 @@ diff --git a/lang/c/src/datum.c b/lang/c/src/datum.c
  	datum->i64 = l;
  
  	avro_datum_init(&datum->obj, AVRO_INT64);
-@@ -982,24 +991,6 @@
+@@ -982,24 +991,6 @@ avro_schema_t avro_datum_get_schema(const avro_datum_t datum)
  				avro_schema_decref(result);
  				return result;
  			}
@@ -1159,7 +539,7 @@ diff --git a/lang/c/src/datum.c b/lang/c/src/datum.c
  		case AVRO_FLOAT:
  			{
  				avro_schema_t  result = avro_schema_float();
-@@ -1037,6 +1028,12 @@
+@@ -1037,6 +1028,12 @@ avro_schema_t avro_datum_get_schema(const avro_datum_t datum)
  			return avro_datum_to_array(datum)->schema;
  		case AVRO_UNION:
  			return avro_datum_to_union(datum)->schema;
@@ -1172,7 +552,7 @@ diff --git a/lang/c/src/datum.c b/lang/c/src/datum.c
  
  		default:
  			return NULL;
-@@ -1062,14 +1059,21 @@
+@@ -1062,14 +1059,21 @@ static void avro_datum_free(avro_datum_t datum)
  				if (bytes->free) {
  					bytes->free(bytes->bytes, bytes->size);
  				}
@@ -1194,15 +574,11 @@ diff --git a/lang/c/src/datum.c b/lang/c/src/datum.c
  				avro_freet(struct avro_int64_datum_t, datum);
  			}
  			break;
-Index: lang/c/src/datum.h
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/src/datum.h b/lang/c/src/datum.h
---- a/lang/c/src/datum.h	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/src/datum.h	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -34,6 +34,7 @@
+index c09542b..dbe4e76 100644
+--- a/lang/c/src/datum.h
++++ b/lang/c/src/datum.h
+@@ -34,6 +34,7 @@ struct avro_string_datum_t {
  
  struct avro_bytes_datum_t {
  	struct avro_obj_t obj;
@@ -1210,7 +586,7 @@ diff --git a/lang/c/src/datum.h b/lang/c/src/datum.h
  	char *bytes;
  	int64_t size;
  	avro_free_func_t  free;
-@@ -41,11 +42,13 @@
+@@ -41,11 +42,13 @@ struct avro_bytes_datum_t {
  
  struct avro_int32_datum_t {
  	struct avro_obj_t obj;
@@ -1224,15 +600,11 @@ diff --git a/lang/c/src/datum.h b/lang/c/src/datum.h
  	int64_t i64;
  };
  
-Index: lang/c/src/generic.c
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/src/generic.c b/lang/c/src/generic.c
---- a/lang/c/src/generic.c	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/src/generic.c	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -815,6 +815,32 @@
+index e614eb3..29699eb 100644
+--- a/lang/c/src/generic.c
++++ b/lang/c/src/generic.c
+@@ -815,6 +815,32 @@ avro_generic_boolean_new(avro_value_t *value, int val)
   * bytes
   */
  
@@ -1265,7 +637,7 @@ diff --git a/lang/c/src/generic.c b/lang/c/src/generic.c
  static int
  avro_generic_bytes_reset(const avro_value_iface_t *iface, void *vself)
  {
-@@ -833,11 +859,12 @@
+@@ -833,11 +859,12 @@ avro_generic_bytes_get_type(const avro_value_iface_t *iface, const void *vself)
  }
  
  static avro_schema_t
@@ -1281,7 +653,7 @@ diff --git a/lang/c/src/generic.c b/lang/c/src/generic.c
  }
  
  static int
-@@ -913,8 +940,8 @@
+@@ -913,8 +940,8 @@ static avro_generic_value_iface_t  AVRO_GENERIC_BYTES_CLASS =
  {
  	{
  		/* "class" methods */
@@ -1292,7 +664,7 @@ diff --git a/lang/c/src/generic.c b/lang/c/src/generic.c
  		/* general "instance" methods */
  		avro_generic_value_incref,
  		avro_generic_value_decref,
-@@ -972,12 +999,19 @@
+@@ -972,12 +999,19 @@ avro_generic_bytes_class(void)
  	return &AVRO_GENERIC_BYTES_CLASS.parent;
  }
  
@@ -1317,7 +689,7 @@ diff --git a/lang/c/src/generic.c b/lang/c/src/generic.c
  }
  
  /*-----------------------------------------------------------------------
-@@ -1270,6 +1304,32 @@
+@@ -1270,6 +1304,32 @@ avro_generic_float_new(avro_value_t *value, float val)
   * int
   */
  
@@ -1350,7 +722,7 @@ diff --git a/lang/c/src/generic.c b/lang/c/src/generic.c
  static int
  avro_generic_int_reset(const avro_value_iface_t *iface, void *vself)
  {
-@@ -1288,11 +1348,12 @@
+@@ -1288,11 +1348,12 @@ avro_generic_int_get_type(const avro_value_iface_t *iface, const void *vself)
  }
  
  static avro_schema_t
@@ -1366,7 +738,7 @@ diff --git a/lang/c/src/generic.c b/lang/c/src/generic.c
  }
  
  static int
-@@ -1342,8 +1403,8 @@
+@@ -1342,8 +1403,8 @@ static avro_generic_value_iface_t  AVRO_GENERIC_INT_CLASS =
  {
  	{
  		/* "class" methods */
@@ -1377,7 +749,7 @@ diff --git a/lang/c/src/generic.c b/lang/c/src/generic.c
  		/* general "instance" methods */
  		avro_generic_value_incref,
  		avro_generic_value_decref,
-@@ -1395,24 +1456,51 @@
+@@ -1395,24 +1456,51 @@ static avro_generic_value_iface_t  AVRO_GENERIC_INT_CLASS =
  	avro_generic_int_done
  };
  
@@ -1439,7 +811,7 @@ diff --git a/lang/c/src/generic.c b/lang/c/src/generic.c
  static int
  avro_generic_long_reset(const avro_value_iface_t *iface, void *vself)
  {
-@@ -1431,11 +1519,12 @@
+@@ -1431,11 +1519,12 @@ avro_generic_long_get_type(const avro_value_iface_t *iface, const void *vself)
  }
  
  static avro_schema_t
@@ -1455,7 +827,7 @@ diff --git a/lang/c/src/generic.c b/lang/c/src/generic.c
  }
  
  static int
-@@ -1485,8 +1574,8 @@
+@@ -1485,8 +1574,8 @@ static avro_generic_value_iface_t  AVRO_GENERIC_LONG_CLASS =
  {
  	{
  		/* "class" methods */
@@ -1466,7 +838,7 @@ diff --git a/lang/c/src/generic.c b/lang/c/src/generic.c
  		/* general "instance" methods */
  		avro_generic_value_incref,
  		avro_generic_value_decref,
-@@ -1538,18 +1627,19 @@
+@@ -1538,18 +1627,19 @@ static avro_generic_value_iface_t  AVRO_GENERIC_LONG_CLASS =
  	avro_generic_long_done
  };
  
@@ -1496,17 +868,16 @@ diff --git a/lang/c/src/generic.c b/lang/c/src/generic.c
  }
  
  /*-----------------------------------------------------------------------
-@@ -3583,9 +3673,6 @@
- 	switch (schema->type) {
+@@ -3584,21 +3674,12 @@ avro_generic_class_from_schema_memoized(avro_schema_t schema,
  	case AVRO_BOOLEAN:
  		result = &AVRO_GENERIC_BOOLEAN_CLASS;
--		break;
+ 		break;
 -	case AVRO_BYTES:
 -		result = &AVRO_GENERIC_BYTES_CLASS;
- 		break;
+-		break;
  	case AVRO_DOUBLE:
  		result = &AVRO_GENERIC_DOUBLE_CLASS;
-@@ -3593,12 +3680,6 @@
+ 		break;
  	case AVRO_FLOAT:
  		result = &AVRO_GENERIC_FLOAT_CLASS;
  		break;
@@ -1519,7 +890,7 @@ diff --git a/lang/c/src/generic.c b/lang/c/src/generic.c
  	case AVRO_NULL:
  		result = &AVRO_GENERIC_NULL_CLASS;
  		break;
-@@ -3606,6 +3687,15 @@
+@@ -3606,6 +3687,15 @@ avro_generic_class_from_schema_memoized(avro_schema_t schema,
  		result = &AVRO_GENERIC_STRING_CLASS;
  		break;
  
@@ -1535,14 +906,568 @@ diff --git a/lang/c/src/generic.c b/lang/c/src/generic.c
  	case AVRO_ARRAY:
  		result = avro_generic_array_class(schema, state);
  		break;
-Index: lang/c/src/schema.h
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
+diff --git a/lang/c/src/schema.c b/lang/c/src/schema.c
+index 7b38900..fc8c02c 100644
+--- a/lang/c/src/schema.c
++++ b/lang/c/src/schema.c
+@@ -27,6 +27,7 @@
+ #include <string.h>
+ #include <errno.h>
+ #include <ctype.h>
++#include <math.h>
+ 
+ #include "jansson.h"
+ #include "st.h"
+@@ -119,16 +120,43 @@ static void avro_schema_free(avro_schema_t schema)
+ 	if (is_avro_schema(schema)) {
+ 		switch (avro_typeof(schema)) {
+ 		case AVRO_STRING:
+-		case AVRO_BYTES:
+-		case AVRO_INT32:
+-		case AVRO_INT64:
+ 		case AVRO_FLOAT:
+ 		case AVRO_DOUBLE:
+ 		case AVRO_BOOLEAN:
+ 		case AVRO_NULL:
+-			/* no memory allocated for primitives */
++			/* no memory allocated for these primitives */
+ 			return;
+ 
++		case AVRO_BYTES:{
++				struct avro_bytes_schema_t *bytes;
++				bytes = avro_schema_to_bytes(schema);
++				if (bytes->logical_type) {
++					avro_freet(avro_logical_schema_t, bytes->logical_type);
++				}
++				avro_freet(struct avro_bytes_schema_t, bytes);
++			}
++			break;
++
++		case AVRO_INT32:{
++				struct avro_int_schema_t *int_schema;
++				int_schema = avro_schema_to_int(schema);
++				if (int_schema->logical_type) {
++					avro_freet(avro_logical_schema_t, int_schema->logical_type);
++				}
++				avro_freet(struct avro_int_schema_t, int_schema);
++			}
++			break;
++
++		case AVRO_INT64:{
++				struct avro_long_schema_t *long_schema;
++				long_schema = avro_schema_to_long(schema);
++				if (long_schema->logical_type) {
++					avro_freet(avro_logical_schema_t, long_schema->logical_type);
++				}
++				avro_freet(struct avro_long_schema_t, long_schema);
++			}
++			break;
++
+ 		case AVRO_RECORD:{
+ 				struct avro_record_schema_t *record;
+ 				record = avro_schema_to_record(schema);
+@@ -166,6 +194,9 @@ static void avro_schema_free(avro_schema_t schema)
+ 				if (fixed->space) {
+ 					avro_str_free((char *) fixed->space);
+ 				}
++				if (fixed->logical_type) {
++					avro_freet(avro_logical_schema_t, fixed->logical_type);
++				}
+ 				avro_freet(struct avro_fixed_schema_t, fixed);
+ 			}
+ 			break;
+@@ -231,6 +262,19 @@ avro_schema_decref(avro_schema_t schema)
+ 	return 1;
+ }
+ 
++static avro_logical_schema_t*
++avro_logical_schema_init(avro_logical_type_t type,
++		int precision,
++		int scale)
++{
++	avro_logical_schema_t *logical_schema =
++			(avro_logical_schema_t *) avro_new(avro_logical_schema_t);
++	logical_schema->type = type;
++	logical_schema->precision = precision;
++	logical_schema->scale = scale;
++	return logical_schema;
++}
++
+ avro_schema_t avro_schema_string(void)
+ {
+ 	static struct avro_obj_t obj = {
+@@ -243,32 +287,41 @@ avro_schema_t avro_schema_string(void)
+ 
+ avro_schema_t avro_schema_bytes(void)
+ {
+-	static struct avro_obj_t obj = {
+-		AVRO_BYTES,
+-		AVRO_SCHEMA,
+-		1
+-	};
+-	return avro_schema_incref(&obj);
++	struct avro_bytes_schema_t *bytes =
++			(struct avro_bytes_schema_t *) avro_new(struct avro_bytes_schema_t);
++	if (!bytes) {
++		avro_set_error("Cannot allocate new bytes schema");
++		return NULL;
++	}
++	bytes->logical_type = NULL;
++	avro_schema_init(&bytes->obj, AVRO_BYTES);
++	return &bytes->obj;
+ }
+ 
+ avro_schema_t avro_schema_int(void)
+ {
+-	static struct avro_obj_t obj = {
+-		AVRO_INT32,
+-		AVRO_SCHEMA,
+-		1
+-	};
+-	return avro_schema_incref(&obj);
++	struct avro_int_schema_t *int_schema =
++			(struct avro_int_schema_t *) avro_new(struct avro_int_schema_t);
++	if (!int_schema) {
++		avro_set_error("Cannot allocate new int schema");
++		return NULL;
++	}
++	int_schema->logical_type = NULL;
++	avro_schema_init(&int_schema->obj, AVRO_INT32);
++	return &int_schema->obj;
+ }
+ 
+ avro_schema_t avro_schema_long(void)
+ {
+-	static struct avro_obj_t obj = {
+-		AVRO_INT64,
+-		AVRO_SCHEMA,
+-		1
+-	};
+-	return avro_schema_incref(&obj);
++	struct avro_long_schema_t *long_schema =
++			(struct avro_long_schema_t *) avro_new(struct avro_long_schema_t);
++	if (!long_schema) {
++		avro_set_error("Cannot allocate new long schema");
++		return NULL;
++	}
++	long_schema->logical_type = NULL;
++	avro_schema_init(&long_schema->obj, AVRO_INT64);
++	return &long_schema->obj;
+ }
+ 
+ avro_schema_t avro_schema_float(void)
+@@ -344,6 +397,7 @@ avro_schema_t avro_schema_fixed_ns(const char *name, const char *space,
+ 		return NULL;
+ 	}
+ 	fixed->size = size;
++  fixed->logical_type = NULL;
+ 	avro_schema_init(&fixed->obj, AVRO_FIXED);
+ 	return &fixed->obj;
+ }
+@@ -873,6 +927,67 @@ avro_type_from_json_t(json_t *json, avro_type_t *type,
+ }
+ 
+ static int
++avro_logical_schema_from_json(json_t *json, avro_logical_schema_t **schema)
++{
++	json_t *json_logical_type = json_object_get(json, "logicalType");
++
++	if (!json_logical_type) {
++		*schema = NULL;
++		return 0;
++	}
++
++	if (!json_is_string(json_logical_type)) {
++		avro_set_error("\"logicalType\" field must be a string");
++		return EINVAL;
++	}
++
++	avro_logical_type_t type;
++	int precision = 0;
++	int scale = 0;
++	const char *logical_type = json_string_value(json_logical_type);
++
++	if (strcmp(logical_type, "decimal") == 0) {
++		type = AVRO_DECIMAL;
++
++		json_t *json_precision = json_object_get(json, "precision");
++		if (!json_is_number(json_precision)) {
++			avro_set_error("\"precision\" must be set for decimal logical type");
++			return EINVAL;
++		}
++		precision = json_number_value(json_precision);
++
++		json_t *json_scale = json_object_get(json, "scale");
++		if (json_is_number(json_scale)) {
++			scale = json_number_value(json_scale);
++			if (scale > precision) {
++				avro_set_error("Decimal scale cannot exceeed precision");
++				return EINVAL;
++			}
++		} else {
++			scale = 0;
++		}
++	} else if (strcmp(logical_type, "date") == 0) {
++		type = AVRO_DATE;
++	} else if (strcmp(logical_type, "time-millis") == 0) {
++		type = AVRO_TIME_MILLIS;
++	} else if (strcmp(logical_type, "time-micros") == 0) {
++		type = AVRO_TIME_MICROS;
++	} else if (strcmp(logical_type, "timestamp-millis") == 0) {
++		type = AVRO_TIMESTAMP_MILLIS;
++	} else if (strcmp(logical_type, "timestamp-micros") == 0) {
++		type = AVRO_TIMESTAMP_MICROS;
++	} else if (strcmp(logical_type, "duration") == 0) {
++		type = AVRO_DURATION;
++	} else {
++		avro_set_error("Unknown Avro \"logicalType\": %s", logical_type);
++		return EINVAL;
++	}
++
++	*schema = avro_logical_schema_init(type, precision, scale);
++	return 0;
++}
++
++static int
+ avro_schema_from_json_t(json_t *json, avro_schema_t *schema,
+ 			st_table *named_schemas, const char *parent_namespace)
+ {
+@@ -887,6 +1002,7 @@ avro_schema_from_json_t(json_t *json, avro_schema_t *schema,
+ 	avro_type_t type = (avro_type_t) 0;
+ 	unsigned int i;
+ 	avro_schema_t named_type = NULL;
++	avro_logical_schema_t *logical_schema = NULL;
+ 
+ 	if (avro_type_from_json_t(json, &type, named_schemas, &named_type, parent_namespace)) {
+ 		return EINVAL;
+@@ -903,14 +1019,45 @@ avro_schema_from_json_t(json_t *json, avro_schema_t *schema,
+ 
+ 	case AVRO_BYTES:
+ 		*schema = avro_schema_bytes();
++
++		// parse logical schema if any, if any errors happened on logicaltype, we need ignore them
++		avro_logical_schema_from_json(json, &logical_schema);
++		if (logical_schema && logical_schema->type != AVRO_DECIMAL) {
++			avro_freet(avro_logical_schema_t, logical_schema);
++			logical_schema = NULL;
++			avro_set_error("Bytes type can only be annotated with \"decimal\" logical type");
++		}
++		avro_schema_to_bytes(*schema)->logical_type = logical_schema;
+ 		break;
+ 
+ 	case AVRO_INT32:
+ 		*schema = avro_schema_int();
++
++		// parse logical schema if any, if any errors happened on logicaltype, we need ignore them
++		avro_logical_schema_from_json(json, &logical_schema);
++		if (logical_schema && logical_schema->type != AVRO_DATE
++				&& logical_schema->type != AVRO_TIME_MILLIS) {
++			avro_freet(avro_logical_schema_t, logical_schema);
++			logical_schema = NULL;
++			avro_set_error("Int type can only be annotated with \"date\" or \"time-millis\" logical types");
++		}
++		avro_schema_to_int(*schema)->logical_type = logical_schema;
+ 		break;
+ 
+ 	case AVRO_INT64:
+ 		*schema = avro_schema_long();
++
++		// parse logical schema if any, if any errors happened on logicaltype, we need ignore them
++		avro_logical_schema_from_json(json, &logical_schema);
++		if (logical_schema
++				&& logical_schema->type != AVRO_TIME_MICROS
++				&& logical_schema->type != AVRO_TIMESTAMP_MILLIS
++				&& logical_schema->type != AVRO_TIMESTAMP_MICROS) {
++			avro_freet(avro_logical_schema_t, logical_schema);
++			logical_schema = NULL;
++			avro_set_error("Int type can only be annotated with \"time-micros\", \"timestamp-millis\" or \"timestamp-micros\" logical types");
++		}
++		avro_schema_to_long(*schema)->logical_type = logical_schema;
+ 		break;
+ 
+ 	case AVRO_FLOAT:
+@@ -1207,6 +1354,31 @@ avro_schema_from_json_t(json_t *json, avro_schema_t *schema,
+ 			if (*schema == NULL) {
+ 				return ENOMEM;
+ 			}
++
++			// parse logical schema if any, if any errors happened on logicaltype, we need ignore them
++			avro_logical_schema_from_json(json, &logical_schema);
++			if (logical_schema) {
++				if (logical_schema->type == AVRO_DECIMAL) {
++					int64_t max_precision = floor(log10(pow(2.0, 8.0 * ((int64_t) size) - 1) - 1));
++					if (logical_schema->precision > max_precision) {
++						avro_freet(avro_logical_schema_t, logical_schema);
++						logical_schema = NULL;
++						avro_set_error("Decimal precision is too large for fixed type of this size");
++					}
++				} else if (logical_schema->type == AVRO_DURATION) {
++					if ((int64_t) size != 12) {
++						avro_freet(avro_logical_schema_t, logical_schema);
++						logical_schema = NULL;
++						avro_set_error("Duration logical type can only annotate fixed type of size 12");
++					}
++				} else {
++					avro_freet(avro_logical_schema_t, logical_schema);
++					logical_schema = NULL;
++					avro_set_error("Fixed type can only be annotated with \"decimal\" or \"duration\" logical types");
++				}
++			}
++			avro_schema_to_fixed(*schema)->logical_type = logical_schema;
++
+ 			if (save_named_schemas(*schema, named_schemas)) {
+ 				avro_set_error("Cannot save fixed schema");
+ 				return ENOMEM;
+@@ -1264,7 +1436,7 @@ avro_schema_from_json(const char *jsontext, const int32_t len,
+ 	AVRO_UNUSED(len);
+ 	AVRO_UNUSED(e);
+ 
+-	root = json_loads(jsontext, JSON_DECODE_ANY, &json_error);
++	root = json_loads(jsontext, JSON_DECODE_ANY|JSON_ALLOW_NUL, &json_error);
+ 	if (!root) {
+ 		avro_set_error("Error parsing JSON: %s", json_error.text);
+ 		return EINVAL;
+@@ -1283,7 +1455,7 @@ avro_schema_from_json_length(const char *jsontext, size_t length,
+ 	json_t  *root;
+ 	json_error_t  json_error;
+ 
+-	root = json_loadb(jsontext, length, JSON_DECODE_ANY, &json_error);
++	root = json_loadb(jsontext, length, JSON_DECODE_ANY|JSON_ALLOW_NUL, &json_error);
+ 	if (!root) {
+ 		avro_set_error("Error parsing JSON: %s", json_error.text);
+ 		return EINVAL;
+@@ -1292,6 +1464,17 @@ avro_schema_from_json_length(const char *jsontext, size_t length,
+ 	return avro_schema_from_json_root(root, schema);
+ }
+ 
++avro_logical_schema_t*
++avro_logical_schema_copy(avro_logical_schema_t *logical_schema)
++{
++	if (!logical_schema) {
++		return NULL;
++	}
++
++	return avro_logical_schema_init(logical_schema->type, logical_schema->precision,
++						logical_schema->scale);
++}
++
+ avro_schema_t avro_schema_copy_root(avro_schema_t schema, st_table *named_schemas)
+ {
+ 	long i;
+@@ -1301,19 +1484,49 @@ avro_schema_t avro_schema_copy_root(avro_schema_t schema, st_table *named_schema
+ 	}
+ 	switch (avro_typeof(schema)) {
+ 	case AVRO_STRING:
+-	case AVRO_BYTES:
+-	case AVRO_INT32:
+-	case AVRO_INT64:
+ 	case AVRO_FLOAT:
+ 	case AVRO_DOUBLE:
+ 	case AVRO_BOOLEAN:
+ 	case AVRO_NULL:
+ 		/*
+-		 * No need to copy primitives since they're static
++		 * No need to copy these primitives since they're static
+ 		 */
+ 		new_schema = schema;
+ 		break;
+ 
++	case AVRO_BYTES:
++		{
++			struct avro_bytes_schema_t *bytes_schema =
++			    avro_schema_to_bytes(schema);
++			new_schema = avro_schema_bytes();
++
++			avro_schema_to_bytes(new_schema)->logical_type =
++				avro_logical_schema_copy(bytes_schema->logical_type);
++		}
++		break;
++
++	case AVRO_INT32:
++		{
++			struct avro_int_schema_t *int_schema =
++			    avro_schema_to_int(schema);
++			new_schema = avro_schema_int();
++
++			avro_schema_to_int(new_schema)->logical_type =
++				avro_logical_schema_copy(int_schema->logical_type);
++		}
++		break;
++
++	case AVRO_INT64:
++		{
++			struct avro_long_schema_t *long_schema =
++			    avro_schema_to_long(schema);
++			new_schema = avro_schema_long();
++
++			avro_schema_to_long(new_schema)->logical_type =
++				avro_logical_schema_copy(long_schema->logical_type);
++		}
++		break;
++
+ 	case AVRO_RECORD:
+ 		{
+ 			struct avro_record_schema_t *record_schema =
+@@ -1371,6 +1584,10 @@ avro_schema_t avro_schema_copy_root(avro_schema_t schema, st_table *named_schema
+ 			    avro_schema_fixed_ns(fixed_schema->name,
+ 					         fixed_schema->space,
+ 					         fixed_schema->size);
++
++			avro_schema_to_fixed(new_schema)->logical_type =
++				avro_logical_schema_copy(fixed_schema->logical_type);
++
+  			if (save_named_schemas(new_schema, named_schemas)) {
+  				avro_set_error("Cannot save fixed schema");
+  				return NULL;
+@@ -1593,6 +1810,29 @@ const char *avro_schema_type_name(const avro_schema_t schema)
+ 	return NULL;
+ }
+ 
++const char *avro_logical_type_name(const avro_logical_schema_t *logical_schema)
++{
++	switch(logical_schema->type) {
++		case AVRO_DECIMAL:
++			return "decimal";
++		case AVRO_DATE:
++			return "date";
++		case AVRO_TIME_MILLIS:
++			return "time-millis";
++		case AVRO_TIME_MICROS:
++			return "time-micros";
++		case AVRO_TIMESTAMP_MILLIS:
++			return "timestamp-millis";
++		case AVRO_TIMESTAMP_MICROS:
++			return "timestamp-micros";
++		case AVRO_DURATION:
++			return "duration";
++    default:
++      avro_set_error("Unknown logical type");
++      return NULL;
++	}
++}
++
+ avro_datum_t avro_datum_from_schema(const avro_schema_t schema)
+ {
+ 	check_param(NULL, is_avro_schema(schema), "schema");
+@@ -1602,13 +1842,13 @@ avro_datum_t avro_datum_from_schema(const avro_schema_t schema)
+ 			return avro_givestring("", NULL);
+ 
+ 		case AVRO_BYTES:
+-			return avro_givebytes("", 0, NULL);
++			return avro_givebytes(schema, "", 0, NULL);
+ 
+ 		case AVRO_INT32:
+-			return avro_int32(0);
++			return avro_int32(schema, 0);
+ 
+ 		case AVRO_INT64:
+-			return avro_int64(0);
++			return avro_int64(schema, 0);
+ 
+ 		case AVRO_FLOAT:
+ 			return avro_float(0);
+@@ -1684,6 +1924,35 @@ static int avro_write_str(avro_writer_t out, const char *str)
+ 	return avro_write(out, (char *)str, strlen(str));
+ }
+ 
++static int avro_write_int(avro_writer_t out, int num)
++{
++	char buf[12];
++	snprintf(buf, sizeof(buf), "%d", num);
++	return avro_write_str(out, buf);
++}
++
++static int write_logical_schema(avro_writer_t out,
++		       const avro_logical_schema_t *logical_schema)
++{
++	if (logical_schema == NULL || logical_schema->type == AVRO_LOGICAL_TYPE_NONE) {
++		return 0;
++	}
++
++	int rval;
++	check(rval, avro_write_str(out, ",\"logicalType\":\""));
++	check(rval, avro_write_str(out, avro_logical_type_name(logical_schema)));
++	check(rval, avro_write_str(out, "\""));
++	if (logical_schema->type == AVRO_DECIMAL) {
++		check(rval, avro_write_str(out, ",\"precision\":"));
++		check(rval, avro_write_int(out, logical_schema->precision));
++		if (logical_schema->scale > 0) {
++			check(rval, avro_write_str(out, ",\"scale\":"));
++			check(rval, avro_write_int(out, logical_schema->scale));
++		}
++	}
++	return rval;
++}
++
+ static int write_field(avro_writer_t out, const struct avro_record_field_t *field,
+ 		       const char *parent_namespace)
+ {
+@@ -1777,6 +2046,7 @@ static int write_fixed(avro_writer_t out, const struct avro_fixed_schema_t *fixe
+ 	check(rval, avro_write_str(out, "\"size\":"));
+ 	snprintf(size, sizeof(size), "%" PRId64, fixed->size);
+ 	check(rval, avro_write_str(out, size));
++	check(rval, write_logical_schema(out, fixed->logical_type));
+ 	return avro_write_str(out, "}");
+ }
+ 
+@@ -1843,17 +2113,22 @@ avro_schema_to_json2(const avro_schema_t schema, avro_writer_t out,
+ 		check(rval, avro_write_str(out, "{\"type\":\""));
+ 	}
+ 
++	avro_logical_schema_t *logical_schema = NULL;
++
+ 	switch (avro_typeof(schema)) {
+ 	case AVRO_STRING:
+ 		check(rval, avro_write_str(out, "string"));
+ 		break;
+ 	case AVRO_BYTES:
++		logical_schema = avro_schema_to_bytes(schema)->logical_type;
+ 		check(rval, avro_write_str(out, "bytes"));
+ 		break;
+ 	case AVRO_INT32:
++		logical_schema = avro_schema_to_int(schema)->logical_type;
+ 		check(rval, avro_write_str(out, "int"));
+ 		break;
+ 	case AVRO_INT64:
++		logical_schema = avro_schema_to_long(schema)->logical_type;
+ 		check(rval, avro_write_str(out, "long"));
+ 		break;
+ 	case AVRO_FLOAT:
+@@ -1885,7 +2160,9 @@ avro_schema_to_json2(const avro_schema_t schema, avro_writer_t out,
+ 	}
+ 
+ 	if (is_avro_primitive(schema)) {
+-		return avro_write_str(out, "\"}");
++		check(rval, avro_write_str(out, "\""));
++		check(rval, write_logical_schema(out, logical_schema));
++		return avro_write_str(out, "}");
+ 	}
+ 	avro_set_error("Unknown schema type");
+ 	return EINVAL;
+@@ -1895,3 +2172,19 @@ int avro_schema_to_json(const avro_schema_t schema, avro_writer_t out)
+ {
+ 	return avro_schema_to_json2(schema, out, NULL);
+ }
++
++avro_logical_schema_t *avro_logical_schema(avro_schema_t schema)
++{
++	switch (avro_typeof(schema)) {
++	case AVRO_INT32:
++		return avro_schema_to_int(schema)->logical_type;
++	case AVRO_INT64:
++		return avro_schema_to_long(schema)->logical_type;
++	case AVRO_BYTES:
++		return avro_schema_to_bytes(schema)->logical_type;
++	case AVRO_FIXED:
++		return avro_schema_to_fixed(schema)->logical_type;
++  default:
++    return NULL;
++	}
++}
 diff --git a/lang/c/src/schema.h b/lang/c/src/schema.h
---- a/lang/c/src/schema.h	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/src/schema.h	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
+index 3c99ee6..a2f101d 100644
+--- a/lang/c/src/schema.h
++++ b/lang/c/src/schema.h
 @@ -19,6 +19,7 @@
  
  #include <avro/platform.h>
@@ -1551,7 +1476,7 @@ diff --git a/lang/c/src/schema.h b/lang/c/src/schema.h
  #include "avro/schema.h"
  #include "avro_private.h"
  #include "st.h"
-@@ -66,6 +67,7 @@
+@@ -66,6 +67,7 @@ struct avro_union_schema_t {
  
  struct avro_fixed_schema_t {
  	struct avro_obj_t obj;
@@ -1559,7 +1484,7 @@ diff --git a/lang/c/src/schema.h b/lang/c/src/schema.h
  	const char *name;
  	const char *space;
  	int64_t size;
-@@ -76,6 +78,21 @@
+@@ -76,6 +78,21 @@ struct avro_link_schema_t {
  	avro_schema_t to;
  };
  
@@ -1581,7 +1506,7 @@ diff --git a/lang/c/src/schema.h b/lang/c/src/schema.h
  #define avro_schema_to_record(schema_)  (container_of(schema_, struct avro_record_schema_t, obj))
  #define avro_schema_to_enum(schema_)    (container_of(schema_, struct avro_enum_schema_t, obj))
  #define avro_schema_to_array(schema_)   (container_of(schema_, struct avro_array_schema_t, obj))
-@@ -83,5 +100,8 @@
+@@ -83,5 +100,8 @@ struct avro_link_schema_t {
  #define avro_schema_to_union(schema_)   (container_of(schema_, struct avro_union_schema_t, obj))
  #define avro_schema_to_fixed(schema_)   (container_of(schema_, struct avro_fixed_schema_t, obj))
  #define avro_schema_to_link(schema_)    (container_of(schema_, struct avro_link_schema_t, obj))
@@ -1590,14 +1515,10 @@ diff --git a/lang/c/src/schema.h b/lang/c/src/schema.h
 +#define avro_schema_to_long(schema_)    (container_of(schema_, struct avro_long_schema_t, obj))
  
  #endif
-Index: lang/c/src/schema_equal.c
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/src/schema_equal.c b/lang/c/src/schema_equal.c
---- a/lang/c/src/schema_equal.c	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/src/schema_equal.c	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
+index 419ed12..498fca7 100644
+--- a/lang/c/src/schema_equal.c
++++ b/lang/c/src/schema_equal.c
 @@ -19,6 +19,21 @@
  #include "schema.h"
  #include <string.h>
@@ -1606,56 +1527,56 @@ diff --git a/lang/c/src/schema_equal.c b/lang/c/src/schema_equal.c
 +static int
 +logical_schema_equal(avro_logical_schema_t *a, avro_logical_schema_t *b)
 +{
-+  if ((a && !b) || (b && !a)) {
-+    return 0;
-+  }
-+  if (!a && !b) {
-+    return 1;
-+  }
++	if ((a && !b) || (b && !a)) {
++		return 0;
++	}
++	if (!a && !b) {
++		return 1;
++	}
 +	return a->type == b->type
-+    && a->precision == b->precision
-+    && a->scale == b->scale;
++		&& a->precision == b->precision
++		&& a->scale == b->scale;
 +}
 +
  static int
  schema_record_equal(struct avro_record_schema_t *a,
  		    struct avro_record_schema_t *b)
-@@ -106,6 +121,9 @@
+@@ -106,6 +121,9 @@ schema_fixed_equal(struct avro_fixed_schema_t *a, struct avro_fixed_schema_t *b)
  	if (nullstrcmp(a->space, b->space)) {
  		return 0;
  	}
-+  if (!logical_schema_equal(a->logical_type, b->logical_type)) {
-+    return 0;
-+  }
++	if (!logical_schema_equal(a->logical_type, b->logical_type)) {
++		return 0;
++	}
  	return (a->size == b->size);
  }
  
-@@ -164,6 +182,24 @@
+@@ -164,6 +182,24 @@ schema_link_equal(struct avro_link_schema_t *a, struct avro_link_schema_t *b)
  	return (strcmp(avro_schema_name(a->to), avro_schema_name(b->to)) == 0);
  }
  
 +static int
 +schema_bytes_equal(struct avro_bytes_schema_t *a, struct avro_bytes_schema_t *b)
 +{
-+  return logical_schema_equal(a->logical_type, b->logical_type);
++	return logical_schema_equal(a->logical_type, b->logical_type);
 +}
 +
 +static int
 +schema_int_equal(struct avro_int_schema_t *a, struct avro_int_schema_t *b)
 +{
-+  return logical_schema_equal(a->logical_type, b->logical_type);
++	return logical_schema_equal(a->logical_type, b->logical_type);
 +}
 +
 +static long
 +schema_long_equal(struct avro_long_schema_t *a, struct avro_long_schema_t *b)
 +{
-+  return logical_schema_equal(a->logical_type, b->logical_type);
++	return logical_schema_equal(a->logical_type, b->logical_type);
 +}
 +
  int avro_schema_equal(avro_schema_t a, avro_schema_t b)
  {
  	if (!a || !b) {
-@@ -199,6 +235,15 @@
+@@ -199,6 +235,15 @@ int avro_schema_equal(avro_schema_t a, avro_schema_t b)
  	} else if (is_avro_link(a)) {
  		return schema_link_equal(avro_schema_to_link(a),
  					 avro_schema_to_link(b));
@@ -1671,15 +1592,11 @@ diff --git a/lang/c/src/schema_equal.c b/lang/c/src/schema_equal.c
  	}
  	return 1;
  }
-Index: lang/c/tests/generate_interop_data.c
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/tests/generate_interop_data.c b/lang/c/tests/generate_interop_data.c
---- a/lang/c/tests/generate_interop_data.c	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/tests/generate_interop_data.c	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -57,14 +57,14 @@
+index e7f1365..820fada 100644
+--- a/lang/c/tests/generate_interop_data.c
++++ b/lang/c/tests/generate_interop_data.c
+@@ -57,14 +57,14 @@ int main(int argc, char *argv[])
  
  	/* TODO: create a method for generating random data from schema */
  	interop = avro_record(schema);
@@ -1697,15 +1614,11 @@ diff --git a/lang/c/tests/generate_interop_data.c b/lang/c/tests/generate_intero
  	avro_record_set(interop, "nullField", avro_null());
  
  	avro_schema_t  array_schema = avro_schema_get_subschema(schema, "arrayField");
-Index: lang/c/tests/performance.c
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/tests/performance.c b/lang/c/tests/performance.c
---- a/lang/c/tests/performance.c	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/tests/performance.c	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -74,7 +74,7 @@
+index a6f5042..70843a3 100644
+--- a/lang/c/tests/performance.c
++++ b/lang/c/tests/performance.c
+@@ -74,7 +74,7 @@ test_refcount(unsigned long num_tests)
  {
  	unsigned long  i;
  
@@ -1714,70 +1627,46 @@ diff --git a/lang/c/tests/performance.c b/lang/c/tests/performance.c
  	for (i = 0; i < num_tests; i++) {
  		avro_datum_incref(datum);
  		avro_datum_decref(datum);
-Index: lang/c/tests/schema_tests/fail/logical_missing_precision
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/tests/schema_tests/fail/logical_missing_precision b/lang/c/tests/schema_tests/fail/logical_missing_precision
 new file mode 100644
---- /dev/null	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-+++ b/lang/c/tests/schema_tests/fail/logical_missing_precision	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -0,0 +1,1 @@
+index 0000000..0e89051
+--- /dev/null
++++ b/lang/c/tests/schema_tests/fail/logical_missing_precision
+@@ -0,0 +1 @@
 +{"type":"bytes","logicalType":"decimal"}
-Index: lang/c/tests/schema_tests/fail/logical_precision_overflow
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/tests/schema_tests/fail/logical_precision_overflow b/lang/c/tests/schema_tests/fail/logical_precision_overflow
 new file mode 100644
---- /dev/null	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-+++ b/lang/c/tests/schema_tests/fail/logical_precision_overflow	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -0,0 +1,1 @@
+index 0000000..0b13003
+--- /dev/null
++++ b/lang/c/tests/schema_tests/fail/logical_precision_overflow
+@@ -0,0 +1 @@
 +{"type":"fixed","size":4,"name":"a","logicalType":"decimal","precision":20}
-Index: lang/c/tests/schema_tests/fail/logical_scale_too_big
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/tests/schema_tests/fail/logical_scale_too_big b/lang/c/tests/schema_tests/fail/logical_scale_too_big
 new file mode 100644
---- /dev/null	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-+++ b/lang/c/tests/schema_tests/fail/logical_scale_too_big	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -0,0 +1,1 @@
+index 0000000..f5f7f2a
+--- /dev/null
++++ b/lang/c/tests/schema_tests/fail/logical_scale_too_big
+@@ -0,0 +1 @@
 +{"type":"bytes","logicalType":"decimal","precision":5,"scale":10}
-Index: lang/c/tests/schema_tests/fail/logical_unsupported
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/tests/schema_tests/fail/logical_unsupported b/lang/c/tests/schema_tests/fail/logical_unsupported
 new file mode 100644
---- /dev/null	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-+++ b/lang/c/tests/schema_tests/fail/logical_unsupported	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -0,0 +1,1 @@
+index 0000000..75e56e7
+--- /dev/null
++++ b/lang/c/tests/schema_tests/fail/logical_unsupported
+@@ -0,0 +1 @@
 +{"type":"fixed","logicalType": "unsupported"}
-Index: lang/c/tests/schema_tests/fail/logical_wrong_base_type
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/tests/schema_tests/fail/logical_wrong_base_type b/lang/c/tests/schema_tests/fail/logical_wrong_base_type
 new file mode 100644
---- /dev/null	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-+++ b/lang/c/tests/schema_tests/fail/logical_wrong_base_type	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -0,0 +1,1 @@
+index 0000000..f9a2d56
+--- /dev/null
++++ b/lang/c/tests/schema_tests/fail/logical_wrong_base_type
+@@ -0,0 +1 @@
 +{"type":"long","logicalType": "decimal","precision": 10}
-Index: lang/c/tests/schema_tests/pass/logical_types
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/tests/schema_tests/pass/logical_types b/lang/c/tests/schema_tests/pass/logical_types
 new file mode 100644
---- /dev/null	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-+++ b/lang/c/tests/schema_tests/pass/logical_types	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
+index 0000000..132af90
+--- /dev/null
++++ b/lang/c/tests/schema_tests/pass/logical_types
 @@ -0,0 +1,10 @@
 +{"type": "record", "name": "org.apache.avro.tests.LogicalTypes", "fields": [
 +  {"name":"f1","type":{"type":"bytes","logicalType":"decimal","precision":12,"scale":6}},
@@ -1789,15 +1678,11 @@ new file mode 100644
 +  {"name":"f7","type":{"type":"long","logicalType":"timestamp-micros"}},
 +  {"name":"f8","type":{"type":"fixed","name":"f8","size":12,"logicalType":"duration"}}
 +]}
-Index: lang/c/tests/test_avro_1084.c
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/tests/test_avro_1084.c b/lang/c/tests/test_avro_1084.c
---- a/lang/c/tests/test_avro_1084.c	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/tests/test_avro_1084.c	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -52,7 +52,8 @@
+index 75d4c7a..4268e05 100644
+--- a/lang/c/tests/test_avro_1084.c
++++ b/lang/c/tests/test_avro_1084.c
+@@ -52,7 +52,8 @@ int main()
  
  	// crash
  	avro_datum_t main_datum = avro_record(schema);		
@@ -1807,7 +1692,7 @@ diff --git a/lang/c/tests/test_avro_1084.c b/lang/c/tests/test_avro_1084.c
  	
  	if (avro_record_set (main_datum, "ID", id_datum))
  	{
-@@ -65,6 +66,7 @@
+@@ -65,6 +66,7 @@ int main()
  	avro_file_writer_close (writer);
  	remove (dbname);
  
@@ -1815,15 +1700,11 @@ diff --git a/lang/c/tests/test_avro_1084.c b/lang/c/tests/test_avro_1084.c
  	avro_datum_decref (id_datum);
  	avro_datum_decref (main_datum);
  
-Index: lang/c/tests/test_avro_1087.c
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/tests/test_avro_1087.c b/lang/c/tests/test_avro_1087.c
---- a/lang/c/tests/test_avro_1087.c	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/tests/test_avro_1087.c	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -31,7 +31,8 @@
+index b2e82aa..f4cd01b 100644
+--- a/lang/c/tests/test_avro_1087.c
++++ b/lang/c/tests/test_avro_1087.c
+@@ -31,7 +31,8 @@ avro_schema_t schema;
  void add_record (avro_file_writer_t writer)
  {
  	avro_datum_t main_datum = avro_record(schema);
@@ -1833,7 +1714,7 @@ diff --git a/lang/c/tests/test_avro_1087.c b/lang/c/tests/test_avro_1087.c
  
  	if (avro_record_set (main_datum, "ID", id_datum))
  	{
-@@ -41,6 +42,7 @@
+@@ -41,6 +42,7 @@ void add_record (avro_file_writer_t writer)
  
  	avro_file_writer_append (writer, main_datum);
  
@@ -1841,7 +1722,7 @@ diff --git a/lang/c/tests/test_avro_1087.c b/lang/c/tests/test_avro_1087.c
  	avro_datum_decref (id_datum);
  	avro_datum_decref (main_datum);
  }
-@@ -80,7 +82,7 @@
+@@ -80,7 +82,7 @@ int main()
  	avro_file_writer_flush (writer);
  	avro_file_writer_close (writer);
  
@@ -1850,14 +1731,10 @@ diff --git a/lang/c/tests/test_avro_1087.c b/lang/c/tests/test_avro_1087.c
  
  	remove (dbname);
  
-Index: lang/c/tests/test_avro_1237.c
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/tests/test_avro_1237.c b/lang/c/tests/test_avro_1237.c
---- a/lang/c/tests/test_avro_1237.c	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/tests/test_avro_1237.c	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
+index f382cc0..4199244 100644
+--- a/lang/c/tests/test_avro_1237.c
++++ b/lang/c/tests/test_avro_1237.c
 @@ -56,6 +56,7 @@
  int main(void)
  {
@@ -1866,7 +1743,7 @@ diff --git a/lang/c/tests/test_avro_1237.c b/lang/c/tests/test_avro_1237.c
  	avro_file_reader_t  reader;
  	avro_value_iface_t  *iface;
  	avro_value_t  actual;
-@@ -63,8 +64,9 @@
+@@ -63,8 +64,9 @@ int main(void)
  	avro_value_t  branch;
  
  	schema = avro_schema_union();
@@ -1877,7 +1754,7 @@ diff --git a/lang/c/tests/test_avro_1237.c b/lang/c/tests/test_avro_1237.c
  
  	iface = avro_generic_class_from_schema(schema);
  	avro_generic_value_new(iface, &actual);
-@@ -107,6 +109,7 @@
+@@ -107,6 +109,7 @@ int main(void)
  	avro_value_decref(&actual);
  	avro_value_decref(&expected);
  	avro_value_iface_decref(iface);
@@ -1885,14 +1762,10 @@ diff --git a/lang/c/tests/test_avro_1237.c b/lang/c/tests/test_avro_1237.c
  	avro_schema_decref(schema);
  	exit(EXIT_SUCCESS);
  }
-Index: lang/c/tests/test_avro_1238.c
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/tests/test_avro_1238.c b/lang/c/tests/test_avro_1238.c
---- a/lang/c/tests/test_avro_1238.c	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/tests/test_avro_1238.c	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
+index eed8a80..6bb0f12 100644
+--- a/lang/c/tests/test_avro_1238.c
++++ b/lang/c/tests/test_avro_1238.c
 @@ -65,6 +65,7 @@
  int main(void)
  {
@@ -1901,7 +1774,7 @@ diff --git a/lang/c/tests/test_avro_1238.c b/lang/c/tests/test_avro_1238.c
  	avro_file_reader_t  reader;
  	avro_value_iface_t  *iface;
  	avro_value_t  actual;
-@@ -72,8 +73,9 @@
+@@ -72,8 +73,9 @@ int main(void)
  	avro_value_t  branch;
  
  	schema = avro_schema_union();
@@ -1912,7 +1785,7 @@ diff --git a/lang/c/tests/test_avro_1238.c b/lang/c/tests/test_avro_1238.c
  
  	iface = avro_generic_class_from_schema(schema);
  	avro_generic_value_new(iface, &actual);
-@@ -120,6 +122,7 @@
+@@ -120,6 +122,7 @@ int main(void)
  	avro_value_decref(&actual);
  	avro_value_decref(&expected);
  	avro_value_iface_decref(iface);
@@ -1920,15 +1793,11 @@ diff --git a/lang/c/tests/test_avro_1238.c b/lang/c/tests/test_avro_1238.c
  	avro_schema_decref(schema);
  	exit(EXIT_SUCCESS);
  }
-Index: lang/c/tests/test_avro_data.c
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/tests/test_avro_data.c b/lang/c/tests/test_avro_data.c
---- a/lang/c/tests/test_avro_data.c	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/tests/test_avro_data.c	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -186,15 +186,15 @@
+index 1da09e6..3f6e875 100644
+--- a/lang/c/tests/test_avro_data.c
++++ b/lang/c/tests/test_avro_data.c
+@@ -186,15 +186,15 @@ static int test_bytes(void)
  	avro_datum_t datum;
  	avro_datum_t expected_datum;
  
@@ -1947,7 +1816,7 @@ diff --git a/lang/c/tests/test_avro_data.c b/lang/c/tests/test_avro_data.c
  	if (!avro_datum_equal(datum, expected_datum)) {
  		fprintf(stderr,
  		        "Expected equal bytes instances.\n");
-@@ -206,7 +206,7 @@
+@@ -206,7 +206,7 @@ static int test_bytes(void)
  	// The following should bork if we don't copy the bytes value
  	// correctly (since we'll try to free a static string).
  
@@ -1956,7 +1825,7 @@ diff --git a/lang/c/tests/test_avro_data.c b/lang/c/tests/test_avro_data.c
  	avro_bytes_set(datum, "alsothis", 8);
  	avro_datum_decref(datum);
  
-@@ -223,8 +223,8 @@
+@@ -223,8 +223,8 @@ static int test_int32(void)
  	avro_schema_t double_schema = avro_schema_double();
  	for (i = 0; i < 100; i++) {
  		int32_t  value = rand_int32();
@@ -1967,7 +1836,7 @@ diff --git a/lang/c/tests/test_avro_data.c b/lang/c/tests/test_avro_data.c
  		avro_datum_t float_datum = avro_float(value);
  		avro_datum_t double_datum = avro_double(value);
  		write_read_check(writer_schema, datum, NULL, NULL, "int");
-@@ -240,7 +240,7 @@
+@@ -240,7 +240,7 @@ static int test_int32(void)
  		avro_datum_decref(double_datum);
  	}
  
@@ -1976,7 +1845,7 @@ diff --git a/lang/c/tests/test_avro_data.c b/lang/c/tests/test_avro_data.c
  	test_json(datum, "10000");
  	avro_datum_decref(datum);
  
-@@ -259,7 +259,7 @@
+@@ -259,7 +259,7 @@ static int test_int64(void)
  	avro_schema_t double_schema = avro_schema_double();
  	for (i = 0; i < 100; i++) {
  		int64_t  value = rand_int64();
@@ -1985,7 +1854,7 @@ diff --git a/lang/c/tests/test_avro_data.c b/lang/c/tests/test_avro_data.c
  		avro_datum_t float_datum = avro_float(value);
  		avro_datum_t double_datum = avro_double(value);
  		write_read_check(writer_schema, datum, NULL, NULL, "long");
-@@ -272,7 +272,7 @@
+@@ -272,7 +272,7 @@ static int test_int64(void)
  		avro_datum_decref(double_datum);
  	}
  
@@ -1994,7 +1863,7 @@ diff --git a/lang/c/tests/test_avro_data.c b/lang/c/tests/test_avro_data.c
  	test_json(datum, "10000");
  	avro_datum_decref(datum);
  
-@@ -354,13 +354,14 @@
+@@ -354,13 +354,14 @@ static int test_record(void)
  {
  	avro_schema_t schema = avro_schema_record("person", NULL);
  	avro_schema_record_field_append(schema, "name", avro_schema_string());
@@ -2011,7 +1880,7 @@ diff --git a/lang/c/tests/test_avro_data.c b/lang/c/tests/test_avro_data.c
  
  	avro_record_set(datum, "name", name_datum);
  	avro_record_set(datum, "age", age_datum);
-@@ -484,11 +485,12 @@
+@@ -484,11 +485,12 @@ static int test_enum(void)
  static int test_array(void)
  {
  	int i, rval;
@@ -2026,7 +1895,7 @@ diff --git a/lang/c/tests/test_avro_data.c b/lang/c/tests/test_avro_data.c
  		rval = avro_array_append_datum(datum, i32_datum);
  		avro_datum_decref(i32_datum);
  		if (rval) {
-@@ -510,13 +512,14 @@
+@@ -510,13 +512,14 @@ static int test_array(void)
  
  static int test_map(void)
  {
@@ -2043,15 +1912,11 @@ diff --git a/lang/c/tests/test_avro_data.c b/lang/c/tests/test_avro_data.c
  		avro_map_set(datum, nums[i], i_datum);
  		avro_datum_decref(i_datum);
  		i++;
-Index: lang/c/tests/test_avro_schema.c
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/tests/test_avro_schema.c b/lang/c/tests/test_avro_schema.c
---- a/lang/c/tests/test_avro_schema.c	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/tests/test_avro_schema.c	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -47,14 +47,16 @@
+index efa0b55..1446f85 100644
+--- a/lang/c/tests/test_avro_schema.c
++++ b/lang/c/tests/test_avro_schema.c
+@@ -47,14 +47,16 @@ static void run_tests(char *dirpath, int should_pass)
  		fprintf(stderr, "Unable to open '%s'\n", dirpath);
  		exit(EXIT_FAILURE);
  	}
@@ -2072,7 +1937,7 @@ diff --git a/lang/c/tests/test_avro_schema.c b/lang/c/tests/test_avro_schema.c
  			int test_rval;
  			snprintf(filepath, sizeof(filepath), "%s/%s", dirpath,
  				 dent->d_name);
-@@ -126,20 +128,21 @@
+@@ -126,20 +128,21 @@ static void run_tests(char *dirpath, int should_pass)
  			}
  		}
  	}
@@ -2097,7 +1962,7 @@ diff --git a/lang/c/tests/test_avro_schema.c b/lang/c/tests/test_avro_schema.c
  	avro_schema_decref(schema);
  	return 0;
  }
-@@ -195,14 +198,16 @@
+@@ -195,14 +198,16 @@ static int test_fixed(void)
  
  static int test_map(void)
  {
@@ -2116,7 +1981,7 @@ diff --git a/lang/c/tests/test_avro_schema.c b/lang/c/tests/test_avro_schema.c
  	avro_schema_decref(schema);
  	return 0;
  }
-@@ -210,9 +215,10 @@
+@@ -210,9 +215,10 @@ static int test_map(void)
  static int test_record(void)
  {
  	avro_schema_t schema = avro_schema_record("person", NULL);
@@ -2128,7 +1993,7 @@ diff --git a/lang/c/tests/test_avro_schema.c b/lang/c/tests/test_avro_schema.c
  
  	if (avro_schema_record_field_get_index(schema, "name") != 0) {
  		fprintf(stderr, "Incorrect index for \"name\" field\n");
-@@ -233,21 +239,23 @@
+@@ -233,21 +239,23 @@ static int test_record(void)
  
  	avro_schema_t  field1 =
  		avro_schema_record_field_get_by_index(schema, 1);
@@ -2154,7 +2019,7 @@ diff --git a/lang/c/tests/test_avro_schema.c b/lang/c/tests/test_avro_schema.c
  	avro_schema_union_append(schema, avro_schema_null());
  
  	if (!avro_schema_equal
-@@ -264,6 +272,7 @@
+@@ -264,6 +272,7 @@ static int test_union(void)
  		exit(EXIT_FAILURE);
  	}
  
@@ -2162,15 +2027,11 @@ diff --git a/lang/c/tests/test_avro_schema.c b/lang/c/tests/test_avro_schema.c
  	avro_schema_decref(schema);
  	return 0;
  }
-Index: lang/c/tests/test_avro_values.c
-IDEA additional info:
-Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
-<+>UTF-8
-===================================================================
 diff --git a/lang/c/tests/test_avro_values.c b/lang/c/tests/test_avro_values.c
---- a/lang/c/tests/test_avro_values.c	(revision 0a62da4e644e6c3d7de8a495ebe1ab41cf685612)
-+++ b/lang/c/tests/test_avro_values.c	(revision 9df79122aa2eedb055a6ed204601e1b4a4281fa1)
-@@ -451,16 +451,20 @@
+index 4930b8c..d52240b 100644
+--- a/lang/c/tests/test_avro_values.c
++++ b/lang/c/tests/test_avro_values.c
+@@ -451,16 +451,20 @@ test_boolean(void)
  static int
  test_bytes(void)
  {
@@ -2193,7 +2054,7 @@ diff --git a/lang/c/tests/test_avro_values.c b/lang/c/tests/test_avro_values.c
  	try(avro_value_reset(&val),
  	    "Cannot reset bytes");
  	try(avro_value_set_bytes(&val, bytes, sizeof(bytes)),
-@@ -505,12 +509,18 @@
+@@ -505,12 +509,18 @@ test_bytes(void)
  	avro_value_t  val1;
  	avro_value_t  val2;
  	avro_value_t  val3;
@@ -2215,7 +2076,7 @@ diff --git a/lang/c/tests/test_avro_values.c b/lang/c/tests/test_avro_values.c
  	if (avro_value_cmp_fast(&val1, &val2) >= 0) {
  		fprintf(stderr, "Incorrect sort order\n");
  		return EXIT_FAILURE;
-@@ -530,6 +540,8 @@
+@@ -530,6 +540,8 @@ test_bytes(void)
  	avro_value_decref(&val1);
  	avro_value_decref(&val2);
  	avro_value_decref(&val3);
@@ -2224,7 +2085,7 @@ diff --git a/lang/c/tests/test_avro_values.c b/lang/c/tests/test_avro_values.c
  
  	return 0;
  }
-@@ -609,17 +621,20 @@
+@@ -609,17 +621,20 @@ test_float(void)
  static int
  test_int(void)
  {
@@ -2247,7 +2108,7 @@ diff --git a/lang/c/tests/test_avro_values.c b/lang/c/tests/test_avro_values.c
  		try(avro_value_reset(&val),
  		    "Cannot reset int");
  		try(avro_value_set_int(&val, expected),
-@@ -642,10 +657,14 @@
+@@ -642,10 +657,14 @@ test_int(void)
  
  	avro_value_t  val1;
  	avro_value_t  val2;
@@ -2266,7 +2127,7 @@ diff --git a/lang/c/tests/test_avro_values.c b/lang/c/tests/test_avro_values.c
  	if (avro_value_cmp_fast(&val1, &val2) >= 0) {
  		fprintf(stderr, "Incorrect sort order\n");
  		return EXIT_FAILURE;
-@@ -660,6 +679,8 @@
+@@ -660,6 +679,8 @@ test_int(void)
  	}
  	avro_value_decref(&val1);
  	avro_value_decref(&val2);
@@ -2275,7 +2136,7 @@ diff --git a/lang/c/tests/test_avro_values.c b/lang/c/tests/test_avro_values.c
  
  	return 0;
  }
-@@ -667,17 +688,20 @@
+@@ -667,17 +688,20 @@ test_int(void)
  static int
  test_long(void)
  {
@@ -2298,7 +2159,7 @@ diff --git a/lang/c/tests/test_avro_values.c b/lang/c/tests/test_avro_values.c
  		try(avro_value_reset(&val),
  		    "Cannot reset long");
  		try(avro_value_set_long(&val, expected),
-@@ -697,6 +721,8 @@
+@@ -697,6 +721,8 @@ test_long(void)
  		check_copy(&val);
  		avro_value_decref(&val);
  	}
