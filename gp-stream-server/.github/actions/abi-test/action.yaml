@@ -54,6 +54,13 @@ runs:
       run: 'sudo mkdir -p /github/home/.local/bin && sudo rm -rf /github/home/.local/bin/aws && sudo ln -s /usr/local/bin/aws /github/home/.local/bin/aws'
       shell: bash -l {0}
 
+    - name: 'Fix wget jq for centos7'
+      if: ${{ inputs.os-release == 'centos7' }}
+      run: |
+        sudo yum install -y epel-release
+        sudo yum install -y wget jq
+      shell: bash -l {0}
+
     - name: 'Pull GPDB Installer'
       uses: ./.github/actions/download-from-jfrog
       with:
