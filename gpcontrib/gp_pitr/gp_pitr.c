@@ -369,7 +369,6 @@ gp_cleanup_unused_rp_snapshots(PG_FUNCTION_ARGS)
 {
 	uint16 				cleanup_count = 0;
 	char 				*inUseRpNames = NULL;
-	CdbPgResults	    cdb_pgresults = {NULL, 0};
 
 	if (!IS_HOT_STANDBY_BACKEND()) {
 		ereport(ERROR,
@@ -380,8 +379,7 @@ gp_cleanup_unused_rp_snapshots(PG_FUNCTION_ARGS)
 
 	if (Gp_role == GP_ROLE_DISPATCH)
 	{
-		char			cmd[255];
-		List			*dispatchedSegments = NIL;
+		char            *cmd;
 
 		/* Get inuse restore points */
 		inUseRpNames = GetInuseRestorePointNames();
@@ -389,11 +387,11 @@ gp_cleanup_unused_rp_snapshots(PG_FUNCTION_ARGS)
 		/* clear unused snapshots and entries from the hashtable on QD */
 		cleanup_count = CleanupUnusedRestorePointSnapshots(inUseRpNames);
 
-		sprintf(cmd, "SELECT gp_cleanup_unused_rp_snapshots(%s)",
+		cmd = psprintf("SELECT gp_cleanup_unused_rp_snapshots(%s)",
 				quote_literal_cstr(inUseRpNames));
-		dispatchedSegments = cdbcomponent_getCdbComponentsList();
-		CdbDispatchCommandToSegments(cmd, DF_NONE,
-									 dispatchedSegments, &cdb_pgresults);
+		CdbDispatchCommand(cmd, DF_NONE, NULL);
+
+		pfree(cmd);
 	}
 	else if (!PG_ARGISNULL(0))	/* Gp_role == GP_ROLE_EXECUTE or GP_ROLE_UTILITY*/
 	{

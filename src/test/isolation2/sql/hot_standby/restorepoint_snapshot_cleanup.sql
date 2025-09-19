@@ -59,6 +59,25 @@ select gp_create_restore_point_and_wait('rp4', ARRAY[-1,0,1,2]);
 -1S: select pg_ls_dir('pg_snapshots');
 
 --------------------------------------------
+-- Test with large number of restore points
+--------------------------------------------
+-- start_ignore
+select txid_current();
+-- end_ignore
+-- create 20 restore points (63 chars each) to exceed the initial
+-- 1024-bytes buffer used for storing inuse restore point names
+select create_multiple_restore_points(20, 63);
+-1S: select wait_for_snapshot_creation(
+		'gp_snapshot_for_restorepoint_ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt');
+
+!\retcode gpconfig -c gp_hot_standby_snapshot_restore_point_name -v rp4;
+!\retcode gpstop -u;
+
+-- only restore-point 'rp3' should get deleted as rest all are inuse
+-1S: select gp_cleanup_unused_rp_snapshots();
+-1S: select pg_ls_dir('pg_snapshots');
+
+--------------------------------------------
 -- Test with snapshot mode as inconsistent
 --------------------------------------------
 !\retcode gpconfig -c gp_hot_standby_snapshot_mode -v inconsistent;

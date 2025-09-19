@@ -5275,8 +5275,9 @@ GetRunningProcXminsHash()
 	MemSet(&ctl, 0, sizeof(ctl));
 	ctl.keysize = sizeof(TransactionId);
 	ctl.entrysize = sizeof(uint32);
-	xminhash = hash_create("Inuse Xmins", 1024,
-						   &ctl, HASH_ELEM);
+	ctl.hcxt = CurrentMemoryContext;
+	xminhash = hash_create("Inuse Xmins", gp_max_restore_point_snapshots,
+						   &ctl, HASH_ELEM | HASH_CONTEXT);
 
 	xminlist = GetRunningProcXminsList();
 	foreach(lc, xminlist)
@@ -5288,9 +5289,10 @@ GetRunningProcXminsHash()
 	}
 
 	/*
-	 * If gp_hot_standby_snapshot_restore_point_name is set then add
-	 * it to the inuse xmin hash
-	*/
+	 * If gp_hot_standby_snapshot_restore_point_name is set, the
+	 * corresponding restore point will be added to the in-use xmin hash,
+	 * only if it's not already present.
+	 */
 	if (gp_hot_standby_snapshot_mode == HS_SNAPSHOT_RESTOREPOINT &&
 		gp_hot_standby_snapshot_restore_point_name)
 	{
@@ -5317,11 +5319,15 @@ GetRunningProcXminsHash()
 }
 
 /*
- * Figure out restorepoints that might be in use, return their names,
- * delimited by semi-colon.
- * This is achieved by forming a hashmap for all xmins present in allPgXact,
- * If any restorepoint snapshot's xmin appear in the bitmapset, we can say that
- * the restorepoint might be inuse.
+ * Figure out restorepoints that might be in use, return their lengths
+ * delimited by their names, which will be later decoded on the segments
+ * and coordinator. Inuse restorepoints are figured out by forming a hashmap
+ * for all xmins present in allPgXact, if any restorepoint snapshot's xmin appear
+ * in the bitmapset, we can say that the restorepoint might be inuse.
+ * Output format for inuse rpnames-
+ * 		<length>;<name><length>;<name>...
+ * Example output-
+ * 4;1rp17;restore7;po_;int8;rp3point
  */
 char *
 GetInuseRestorePointNames(void)
@@ -5330,12 +5336,8 @@ GetInuseRestorePointNames(void)
 	HASH_SEQ_STATUS         hash_seq;
 	RestorePointInfo        rp;
 	char 					*inUseRpNames;
-	const char				*delimiter = ";";
-	size_t 					rpnameLen = 0;
-	size_t 					newLen = 0;
-	size_t 					totalLen = 0;
+	size_t 					currentLen = 0;
 	size_t 					bufferSize = 1024;
-	size_t 					delLen = strlen(delimiter);
 	bool					found = false;
 
 	Assert(RestorePointSnapshotHash);
@@ -5353,24 +5355,20 @@ GetInuseRestorePointNames(void)
 		(void) hash_search(inuseXminHash, (void *) &rp->xmin, HASH_FIND, &found);
 		if (found)
 		{
-			rpnameLen = strlen(rp->rpname);
-			newLen = totalLen + rpnameLen + (totalLen > 0 ? delLen : 0);
+			size_t rpnameLen = strlen(rp->rpname);
+			int requiredLen = snprintf(NULL, 0, "%zu;%s", rpnameLen, rp->rpname);
 
-			if ((newLen + 1) >= bufferSize) {
-				bufferSize *= 2;
-				inUseRpNames = (char *) repalloc(inUseRpNames, bufferSize);
-			}
-			if (totalLen > 0)
+			if (currentLen + requiredLen + 1 >= bufferSize)
 			{
-				strncat(inUseRpNames, delimiter, delLen);
-				totalLen++;
+				bufferSize *= 2;
+				inUseRpNames = repalloc(inUseRpNames, bufferSize);
 			}
-			strncat(inUseRpNames, rp->rpname, rpnameLen);
-			totalLen += rpnameLen;
+			currentLen += snprintf(inUseRpNames + currentLen, bufferSize - currentLen,
+								 "%zu;%s", rpnameLen, rp->rpname);
 		}
 	}
 
-	inUseRpNames[totalLen] = '\0';
+	inUseRpNames[currentLen] = '\0';
 
 	LWLockRelease(RestorePointSnapshotHashLock);
 

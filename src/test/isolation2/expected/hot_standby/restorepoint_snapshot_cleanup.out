@@ -136,6 +136,66 @@ select gp_create_restore_point_and_wait('rp4', ARRAY[-1,0,1,2]);
 (2 rows)
 
 --------------------------------------------
+-- Test with large number of restore points
+--------------------------------------------
+-- start_ignore
+select txid_current();
+ txid_current 
+--------------
+ 1237
+(1 row)
+-- end_ignore
+-- create 20 restore points (63 chars each) to exceed the initial
+-- 1024-bytes buffer used for storing inuse restore point names
+select create_multiple_restore_points(20, 63);
+ create_multiple_restore_points 
+--------------------------------
+                                
+(1 row)
+-1S: select wait_for_snapshot_creation( 'gp_snapshot_for_restorepoint_ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt');
+ wait_for_snapshot_creation 
+----------------------------
+                            
+(1 row)
+
+!\retcode gpconfig -c gp_hot_standby_snapshot_restore_point_name -v rp4;
+(exited with code 0)
+!\retcode gpstop -u;
+(exited with code 0)
+
+-- only restore-point 'rp3' should get deleted as rest all are inuse
+-1S: select gp_cleanup_unused_rp_snapshots();
+ gp_cleanup_unused_rp_snapshots 
+--------------------------------
+ 1                              
+(1 row)
+-1S: select pg_ls_dir('pg_snapshots');
+ pg_ls_dir                                                                                    
+----------------------------------------------------------------------------------------------
+ gp_snapshot_for_restorepoint_rp4                                                             
+ gp_snapshot_for_restorepoint_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 
+ gp_snapshot_for_restorepoint_jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj 
+ gp_snapshot_for_restorepoint_kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk 
+ gp_snapshot_for_restorepoint_qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq 
+ gp_snapshot_for_restorepoint_ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp 
+ gp_snapshot_for_restorepoint_lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll 
+ gp_snapshot_for_restorepoint_mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm 
+ gp_snapshot_for_restorepoint_ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg 
+ gp_snapshot_for_restorepoint_fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff 
+ gp_snapshot_for_restorepoint_rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr 
+ gp_snapshot_for_restorepoint_sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss 
+ gp_snapshot_for_restorepoint_iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii 
+ gp_snapshot_for_restorepoint_hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh 
+ gp_snapshot_for_restorepoint_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 
+ gp_snapshot_for_restorepoint_ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc 
+ gp_snapshot_for_restorepoint_ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd 
+ gp_snapshot_for_restorepoint_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee 
+ gp_snapshot_for_restorepoint_ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo 
+ gp_snapshot_for_restorepoint_nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn 
+ gp_snapshot_for_restorepoint_ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt 
+(21 rows)
+
+--------------------------------------------
 -- Test with snapshot mode as inconsistent
 --------------------------------------------
 !\retcode gpconfig -c gp_hot_standby_snapshot_mode -v inconsistent;
@@ -163,7 +223,7 @@ select sum(1) from gp_create_restore_point('rp6');
 select txid_current();
  txid_current 
 --------------
- 736          
+ 1238         
 (1 row)
 -- end_ignore
 
@@ -214,7 +274,7 @@ select txid_current();
 -1S: select gp_cleanup_unused_rp_snapshots();
  gp_cleanup_unused_rp_snapshots 
 --------------------------------
- 2                              
+ 21                             
 (1 row)
 
 -- it should have cleared all snapshots, namely rp3 and rp4's snapshot

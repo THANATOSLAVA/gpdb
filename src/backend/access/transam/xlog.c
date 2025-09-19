@@ -60,6 +60,7 @@
 #include "storage/spin.h"
 #include "utils/builtins.h"
 #include "utils/guc.h"
+#include "utils/memutils.h"
 #include "utils/ps_status.h"
 #include "utils/relmapper.h"
 #include "utils/snapmgr.h"
@@ -13101,6 +13102,109 @@ CleanupRestorePointSnapshotHash(void)
 }
 
 /*
+ * Validates the syntax of the input restore point string and parses it into
+ * a list of restore point names.
+ */
+static List *
+rpnames_str_parse(const char *rpnames)
+{
+	List *rpnames_list = NIL;
+	char rpname[MAXFNAMELEN];
+	const char  *rpnamesEnd;
+
+	Assert(rpnames != NULL);
+
+	rpnamesEnd = rpnames + strlen(rpnames);
+	while (*rpnames != '\0')
+	{
+		if (!isdigit((unsigned char) *rpnames))
+			ereport(ERROR,
+					(errcode(ERRCODE_INVALID_TEXT_REPRESENTATION),
+					 errmsg("Unable to cleanup unused restorepoint snapshots - "
+							"malformed restore point string: does not start with a digit")));
+
+		char *numEnd = NULL;
+		errno = 0;
+		long rplen = strtol(rpnames, &numEnd, 10);
+
+		if (errno == ERANGE || rpnames == numEnd || *numEnd != ';')
+			ereport(ERROR,
+					(errcode(ERRCODE_INVALID_TEXT_REPRESENTATION),
+					 errmsg("Unable to cleanup unused restorepoint snapshots - "
+							"malformed restore point string: invalid format")));
+
+		if (rplen <= 0 || rplen > MAXFNAMELEN)
+			ereport(ERROR,
+					(errcode(ERRCODE_INVALID_TEXT_REPRESENTATION),
+					 errmsg("Unable to cleanup unused restorepoint snapshots - "
+							"malformed restore point string: length out of range")));
+
+		/* Skip past the delimiter ';' */
+		rpnames = numEnd + 1;
+
+		if (rpnames + rplen > rpnamesEnd)
+			ereport(ERROR,
+					(errcode(ERRCODE_INVALID_TEXT_REPRESENTATION),
+					 errmsg("Unable to cleanup unused restorepoint snapshots - "
+							"malformed restore point string: incomplete name")));
+
+		memcpy(rpname, rpnames, rplen);
+		rpname[rplen] = '\0';
+
+		rpnames_list = lappend(rpnames_list, makeString(pstrdup(rpname)));
+
+		rpnames += rplen;
+	}
+
+	return rpnames_list;
+}
+
+/*
+ * GPDB: Parses a semicolon-delimited string of restore point names, and build
+ * a hash table containing the names of restore points currently in use.
+ *
+ * For example, given the input string "4;1rp17;restore7;po_;int8;rp3point",
+ * following restorepoint names will be extracted and inserted into
+ * the hash table:
+ * - 1rp1
+ * - restore
+ * - po_;int
+ * - rp3point
+ */
+static HTAB *
+buildInuseRpnameHash(const char *rpnames)
+{
+	HTAB        *inuseRpnameHash;
+	HASHCTL     ctl;
+	List 		*parsedRpnames;
+	ListCell	*lc;
+	char 		rpname[MAXFNAMELEN];
+
+	MemSet(&ctl, 0, sizeof(ctl));
+	ctl.keysize = MAXFNAMELEN;
+	ctl.entrysize = MAXFNAMELEN;
+	ctl.hcxt = CurrentMemoryContext;
+	inuseRpnameHash = hash_create("Inuse RestorePoint Names",
+								gp_max_restore_point_snapshots, &ctl,
+								HASH_ELEM | HASH_CONTEXT);
+
+	if (!rpnames || *rpnames == '\0')
+		return inuseRpnameHash;
+
+	parsedRpnames = rpnames_str_parse(rpnames);
+
+	foreach(lc, parsedRpnames)
+	{
+		Value *val = lfirst(lc);
+		strncpy(rpname, strVal(val), sizeof(rpname));
+		hash_search(inuseRpnameHash, rpname, HASH_ENTER, NULL);
+	}
+
+	list_free_deep(parsedRpnames);
+	return inuseRpnameHash;
+}
+
+/*
  * GPDB: cleanup unused restore point snapshots from the hash
  * table and its exported snapshots and return the count.
  */
@@ -13109,34 +13213,17 @@ CleanupUnusedRestorePointSnapshots(char *in_use_rpnames)
 {
 	HASH_SEQ_STATUS			hash_seq;
 	RestorePointInfo		rp;
-	bool					found;
+	bool					found = false;
 	char					snapshotname[MAXRPSNAPSHOTNAMELEN];
-	char 					*rpnames_copy = NULL;
 	uint16					snapshots_cleanup_count = 0;
-	const char				*delimiter = ";";
 	HTAB					*inuseRpnameHash = NULL;
-	HASHCTL					ctl;
-
-	MemSet(&ctl, 0, sizeof(ctl));
-	ctl.keysize = sizeof(MAXFNAMELEN);
-	ctl.entrysize = sizeof(MAXFNAMELEN);
-	inuseRpnameHash = hash_create("Inuse RestorePoint Names",
-								  1024, &ctl,HASH_ELEM);
-
-	/* Tokenize and form a hash of inuse restorepoint names */
-	if (in_use_rpnames)
-	{
-		rpnames_copy = pstrdup(in_use_rpnames);
-		char *rpname = strtok(rpnames_copy, delimiter);
-		while (rpname) {
-			hash_search(inuseRpnameHash, rpname, HASH_ENTER, NULL);
-			rpname = strtok(NULL, delimiter);
-		}
-	}
 
 	Assert(RestorePointSnapshotHash);
 
 	hash_seq_init(&hash_seq, RestorePointSnapshotHash);
+
+	/* Parse the inuse rpnames and form hash table */
+	inuseRpnameHash = buildInuseRpnameHash(in_use_rpnames);
 
 	/*
 	* We need to still lock to protect the access.
@@ -13148,9 +13235,7 @@ CleanupUnusedRestorePointSnapshots(char *in_use_rpnames)
 		(void) hash_search(inuseRpnameHash, rp->rpname,
 						   HASH_FIND, &found);
 
-		if ((gp_hot_standby_snapshot_restore_point_name &&
-			 strcmp(rp->rpname, gp_hot_standby_snapshot_restore_point_name) == 0) ||
-			found)
+		if (found)
 		{
 			ereport(LOG,
 					(errmsg("skip removing restore point based snapshot for "
@@ -13176,9 +13261,6 @@ CleanupUnusedRestorePointSnapshots(char *in_use_rpnames)
 	LWLockRelease(RestorePointSnapshotHashLock);
 
 	hash_destroy(inuseRpnameHash);
-
-	if (rpnames_copy)
-		pfree(rpnames_copy);
 
 	return snapshots_cleanup_count;
 }
