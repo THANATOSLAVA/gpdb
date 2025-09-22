@@ -13,7 +13,7 @@ inputs:
   previous-gpdb-rpm-path:
     description: "Path to the previous GPDB RPM to download from artifactory for performing a binary swap"
     required: false
-    default: "greenplum/server/released/gpdb6/greenplum-db-6.20.0-rhel8-x86_64.rpm"
+    default: "greenplum/server/released/gpdb6/greenplum-db-6.24.0-rhel8-x86_64.rpm"
   source-path:
     description: "Path to gpdb_src to find extract_package.bash"
     required: true

@@ -77,7 +77,7 @@ jobs:
           jfrog-token: ${{ secrets.BRCM_JFROG_TOKEN }}
           brcm-jf-url: ${{ env.BRCM_JF_URL }}
           source-path: gpdb_src
-          previous-gpdb-rpm-path: "greenplum/server/released/gpdb6/greenplum-db-6.20.0-rhel8-x86_64.rpm"
+          previous-gpdb-rpm-path: "greenplum/server/released/gpdb6/greenplum-db-6.24.0-rhel8-x86_64.rpm"
 
       - name: Run ICW Tests
         uses: ./gpdb_src/.github/actions/run-icw-tests
