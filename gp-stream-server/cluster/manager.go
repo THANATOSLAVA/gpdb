@@ -3,9 +3,11 @@ package cluster
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 
 	gpss "github.com/pivotal/gp-stream-server"
+	"github.com/pivotal/gp-stream-server/event"
 	"github.com/pivotal/gp-stream-server/manager"
 	"github.com/pivotal/gp-stream-server/server/loader/jobs"
 	"github.com/pkg/errors"
@@ -355,8 +357,138 @@ func (jm *Manager) ListBatch(ctx context.Context, jobNameOrIDList ...string) (re
 }
 
 func (jm *Manager) Watch(ctx context.Context) (snapshot []gpss.ListResponse, delta <-chan manager.WatchResponse, err error) {
-	// TODO implement watch later
-	return nil, nil, errors.New("watch is unsupported now")
+
+	if snapshot, err = jm.ListBatch(ctx); err != nil {
+		return nil, nil, err
+	}
+
+	deltaChan := make(chan manager.WatchResponse, 256) // Buffered channel
+
+	//Start etcd watch
+	go func() {
+		defer close(deltaChan)
+
+		watchCtx, cancelWatch := context.WithCancel(ctx)
+		defer cancelWatch()
+
+		// Get current revision
+		getResp, err := jm.etcd.Get(ctx, jm.path.Jobs(), v3.WithPrefix(), v3.WithCountOnly())
+		if err != nil {
+			select {
+			case deltaChan <- manager.WatchResponse{Err: err}:
+			case <-ctx.Done():
+			}
+			return
+		}
+
+		// Start watching from the next revision
+		ch := jm.etcd.Watch(watchCtx, jm.path.Jobs(),
+			v3.WithPrefix(),
+			v3.WithRev(getResp.Header.Revision+1))
+
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case wr, ok := <-ch:
+				if !ok {
+					// Channel closed
+					return
+				}
+				if wr.Err() != nil {
+					select {
+					case deltaChan <- manager.WatchResponse{Err: wr.Err()}:
+					case <-ctx.Done():
+					}
+					return
+				}
+
+				for _, etcdEvent := range wr.Events {
+					statusEvent, err := jm.etcdEventToStatusEvent(etcdEvent)
+					if err != nil {
+						log.Errorf("error converting etcd event to status event: %v", err)
+						continue
+					}
+
+					select {
+					case deltaChan <- manager.WatchResponse{Event: statusEvent}:
+					case <-ctx.Done():
+						return
+					}
+				}
+			}
+		}
+	}()
+
+	return snapshot, deltaChan, nil
+}
+
+func (jm *Manager) etcdEventToStatusEvent(etcdEvent *v3.Event) (event.StatusEvent, error) {
+	var statusEvent event.StatusEvent
+
+	switch etcdEvent.Type {
+	case v3.EventTypePut:
+		// Job created or updated
+		var job JobEntity
+		if err := json.Unmarshal(etcdEvent.Kv.Value, &job); err != nil {
+			return statusEvent, err
+		}
+
+		// Determine if this is create or update by checking previous value
+		var prevStatus gpss.JobStatus = gpss.JobStatusUnspecified
+		if etcdEvent.PrevKv != nil {
+			var prevJob JobEntity
+			if err := json.Unmarshal(etcdEvent.PrevKv.Value, &prevJob); err == nil {
+				prevStatus = gpss.JobStatus(prevJob.Status)
+			}
+		}
+
+		statusEvent = event.StatusEvent{
+			JobName:           job.Name,
+			JobID:             job.Id,
+			JobYaml:           []byte(job.Content),
+			From:              prevStatus,
+			To:                gpss.JobStatus(job.Status),
+			Message:           job.Message,
+			TotalAffectedRows: -1, // this is not stored in etcd
+			TotalRejectedRows: -1, // this is not stored in etcd
+		}
+
+	case v3.EventTypeDelete:
+		// Job deleted - extract job ID from key
+		jobId := jm.extractJobIdFromKey(string(etcdEvent.Kv.Key))
+		var jobName string = jobId                            // fallback, we update this later
+		var prevStatus gpss.JobStatus = gpss.JobStatusRunning // fallback
+		var jobYaml []byte
+		if etcdEvent.PrevKv != nil {
+			var prevJob JobEntity
+			if err := json.Unmarshal(etcdEvent.PrevKv.Value, &prevJob); err == nil {
+				jobName = prevJob.Name
+				prevStatus = gpss.JobStatus(prevJob.Status)
+				jobYaml = []byte(prevJob.Content)
+			}
+		}
+
+		statusEvent = event.StatusEvent{
+			JobName: jobName,
+			JobID:   jobId,
+			JobYaml: jobYaml,
+			From:    prevStatus,
+			To:      gpss.JobStatusRemoved,
+			Message: "Job deleted from cluster",
+		}
+	}
+
+	return statusEvent, nil
+}
+
+func (jm *Manager) extractJobIdFromKey(key string) string {
+	// Key format: /gpss/<cluster-id>/jobs/id/<job-id>
+	parts := strings.Split(key, "/")
+	if len(parts) >= 2 {
+		return parts[len(parts)-1]
+	}
+	return ""
 }
 
 // ensureId always returns the jobId
