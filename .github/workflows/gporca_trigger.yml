@@ -42,6 +42,7 @@ env:
 jobs:
   compile_branch:
     runs-on: tpe-medium-dind
+    timeout-minutes: 60
     steps:
       - name: Checkout the PR code
         uses: actions-brcm/checkout@v4
@@ -61,7 +62,8 @@ jobs:
 
   icw_planner_rocky8:
     needs: compile_branch
-    runs-on: tpe-small-vm
+    runs-on: tpe-medium-vm
+    timeout-minutes: 300
     steps:
       - name: Checkout the PR code
         uses: actions-brcm/checkout@v4
@@ -82,7 +84,8 @@ jobs:
 
   icw_gporca_rocky8:
     needs: compile_branch
-    runs-on: tpe-small-vm
+    runs-on: tpe-medium-vm
+    timeout-minutes: 300
     steps:
       - name: Checkout the PR code
         uses: actions-brcm/checkout@v4
@@ -103,7 +106,8 @@ jobs:
 
   icw_gporca_memory_rocky8:
     needs: compile_branch
-    runs-on: tpe-small-vm
+    runs-on: tpe-medium-vm
+    timeout-minutes: 300
     steps:
       - name: Checkout the PR code
         uses: actions-brcm/checkout@v4
@@ -125,6 +129,7 @@ jobs:
 
   check_format_gporca:
     runs-on: tpe-small-custom
+    timeout-minutes: 60
     container:
       image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/clang-toolchain:v0.2
       credentials:
@@ -146,6 +151,7 @@ jobs:
 
   unit_tests_gporca:
     runs-on: tpe-medium-custom
+    timeout-minutes: 60
     container:
       image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-build:latest
       credentials:

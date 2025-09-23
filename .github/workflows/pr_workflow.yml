@@ -51,7 +51,7 @@ jobs:
             artifact-name: "gpdb-artifact-${{ matrix.enable_asserts && 'with' || 'without' }}-asserts"
 
   icw_tests_rocky8:
-    timeout-minutes: 240
+    timeout-minutes: 300
     name: "ICW Tests (${{ matrix.enable_asserts && 'with' || 'without' }} asserts, ${{ matrix.optimizer }})"
     needs: compile_branch
     runs-on: tpe-small-vm
