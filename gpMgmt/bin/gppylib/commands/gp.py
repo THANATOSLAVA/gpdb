@@ -294,7 +294,7 @@ class PgCtlStartArgs(CmdArgs):
      '-o', '"', '-p', '5432', '--silent-mode=true', '"', 'start']
     """
 
-    def __init__(self, datadir, backend, era, wrapper, args, wait, timeout=None):
+    def __init__(self, datadir, backend, era, wrapper, args, wait, timeout=None, env_vars=None):
         """
         @param datadir: database data directory
         @param backend: backend options string from PgCtlBackendOptions
@@ -303,16 +303,29 @@ class PgCtlStartArgs(CmdArgs):
         @param args: wrapper arguments for pg_ctl
         @param wait: true if pg_ctl should wait until backend starts completely
         @param timeout: number of seconds to wait before giving up
+        @param env_vars: additional environment variables to set for the pg_ctl process
         """
 
-        CmdArgs.__init__(self, [
+        # Start with base environment variables
+        env_args = [
             "env",
             "GPSESSID=0000000000", 	# <- overwritten with gp_session_id to help identify orphans
             "GPERA=%s" % str(era),	# <- master era used to help identify orphans
+        ]
+        
+        # Add additional environment variables if provided
+        if env_vars:
+            for key, value in sorted(env_vars.items()):
+                env_args.append("%s=%s" % (key, value))
+        
+        # Add the pg_ctl command and its arguments
+        env_args.extend([
             "$GPHOME/bin/pg_ctl",
             "-D", str(datadir),
             "-l", "%s/pg_log/startup.log" % datadir,
         ])
+
+        CmdArgs.__init__(self, env_args)
         self.set_wrapper(wrapper, args)
         self.set_wait_timeout(wait, timeout)
         self.extend([
@@ -351,7 +364,7 @@ class MasterStart(Command):
     def __init__(self, name, dataDir, port, era,
                  wrapper, wrapper_args, specialMode=None, restrictedMode=False, timeout=SEGMENT_TIMEOUT_DEFAULT,
                  max_connections=1, utilityMode=False, ctxt=LOCAL, remoteHost=None,
-                 wait=True, enable_restricted_mode_resmgmt=False
+                 wait=True, enable_restricted_mode_resmgmt=False, env_vars=None
                  ):
         self.dataDir=dataDir
         self.port=port
@@ -367,7 +380,7 @@ class MasterStart(Command):
         b.set_restricted_master(restrictedMode, max_connections, enable_restricted_mode_resmgmt)
 
         # build pg_ctl command
-        c = PgCtlStartArgs(dataDir, b, era, wrapper, wrapper_args, wait, timeout)
+        c = PgCtlStartArgs(dataDir, b, era, wrapper, wrapper_args, wait, timeout, env_vars=env_vars)
         self.cmdStr = str(c)
 
         Command.__init__(self, name, self.cmdStr, ctxt, remoteHost)
@@ -375,11 +388,13 @@ class MasterStart(Command):
     @staticmethod
     def local(name, dataDir, port, era,
               wrapper, wrapper_args, specialMode=None, restrictedMode=False, timeout=SEGMENT_TIMEOUT_DEFAULT,
-              max_connections=1, utilityMode=False, enable_restricted_mode_resmgmt=False):
+              max_connections=1, utilityMode=False, enable_restricted_mode_resmgmt=False, env_vars=None):
         cmd=MasterStart(name, dataDir, port, era,
                         wrapper, wrapper_args, specialMode, restrictedMode, timeout,
-                        max_connections, utilityMode, enable_restricted_mode_resmgmt=enable_restricted_mode_resmgmt)
+                        max_connections, utilityMode, enable_restricted_mode_resmgmt=enable_restricted_mode_resmgmt,
+                        env_vars=env_vars)
         cmd.run(validateAfter=True)
+        return cmd
 
 #-----------------------------------------------
 class MasterStop(Command):
@@ -737,7 +752,7 @@ class GpStandbyStart(MasterStart, object):
 
     def __init__(self, name, datadir, port, ctxt=LOCAL,
                  remoteHost=None, era=None,
-                 wrapper=None, wrapper_args=None):
+                 wrapper=None, wrapper_args=None, env_vars=None):
         super(GpStandbyStart, self).__init__(
                 name=name,
                 dataDir=datadir,
@@ -747,24 +762,27 @@ class GpStandbyStart(MasterStart, object):
                 wrapper_args=wrapper_args,
                 ctxt=ctxt,
                 remoteHost=remoteHost,
-                wait=False
+                wait=False,
+                env_vars=env_vars
                 )
 
     @staticmethod
     def local(name, datadir, port, era=None,
-              wrapper=None, wrapper_args=None):
+              wrapper=None, wrapper_args=None, env_vars=None):
         cmd = GpStandbyStart(name, datadir, port,
                              era=era,
-                             wrapper=wrapper, wrapper_args=wrapper_args)
+                             wrapper=wrapper, wrapper_args=wrapper_args,
+                             env_vars=env_vars)
         cmd.run(validateAfter=True)
         return cmd
 
     @staticmethod
     def remote(name, host, datadir, port, era=None,
-               wrapper=None, wrapper_args=None):
+               wrapper=None, wrapper_args=None, env_vars=None):
         cmd = GpStandbyStart(name, datadir, port, ctxt=REMOTE,
                              remoteHost=host, era=era,
-                             wrapper=wrapper, wrapper_args=wrapper_args)
+                             wrapper=wrapper, wrapper_args=wrapper_args,
+                             env_vars=env_vars)
         cmd.run(validateAfter=True)
         return cmd
 
@@ -1444,7 +1462,7 @@ def conflict_with_gpexpand(utility, refuse_phase1=True, refuse_phase2=False):
 #=-=-=-=-=-=-=-=-=-= Bash Migration Helper Functions =-=-=-=-=-=-=-=-
 
 def start_standbymaster(host, datadir, port, era=None,
-                        wrapper=None, wrapper_args=None):
+                        wrapper=None, wrapper_args=None, env_vars=None):
     logger.info("Starting standby master")
 
     logger.info("Checking if standby master is running on host: %s  in directory: %s" % (host,datadir))
@@ -1462,7 +1480,8 @@ def start_standbymaster(host, datadir, port, era=None,
 
     cmd = GpStandbyStart.remote('start standby master',
                                 host, datadir, port, era=era,
-                                wrapper=wrapper, wrapper_args=wrapper_args)
+                                wrapper=wrapper, wrapper_args=wrapper_args,
+                                env_vars=env_vars)
     logger.debug("Starting standby: %s" % cmd )
 
     logger.debug("Starting standby master results: %s" % cmd.get_results() )

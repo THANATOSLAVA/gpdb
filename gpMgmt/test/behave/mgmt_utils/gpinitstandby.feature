@@ -14,6 +14,9 @@ Feature: Tests for gpinitstandby feature
         Then gpinitstandby should return a return code of 0
         And verify the standby master entries in catalog
         And gpinitstandby should print "Successfully started standby master" to stdout
+        And the user runs "gpstop -ar"
+        And gpstop should return a return code of 0
+        And standby master process has the MASTER_DATA_DIRECTORY env
 
     Scenario: gpinitstandby fails if given same host and port as master segment
         Given the database is running
@@ -201,6 +204,7 @@ Feature: Tests for gpinitstandby feature
         Then gpinitstandby should return a return code of 0
         And verify the standby master entries in catalog
         And verify that pg_hba.conf file has "standby" entries in each segment data directories
+        And standby master process has the MASTER_DATA_DIRECTORY env
 
     @concourse_cluster
     @skip_on_DinD

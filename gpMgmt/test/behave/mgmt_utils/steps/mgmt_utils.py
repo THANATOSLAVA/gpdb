@@ -1331,6 +1331,44 @@ def impl(context, options):
     # if we have two hosts, assume we're testing on a multinode cluster
     init_standby(context, master_hostname, options, segment_hostname)
 
+@given('{segment} process has the MASTER_DATA_DIRECTORY env')
+@then('{segment} process has the MASTER_DATA_DIRECTORY env')
+def impl(context, segment):
+    # Determine data directory and hostname based on segment type
+    if segment == "master":
+        data_dir = get_masterdatadir()
+        context.master_hostname = get_master_hostname()
+        hostname = context.master_hostname
+    elif segment == "standby master":
+        data_dir = context.standby_data_dir
+        hostname = context.standby_hostname
+    else:
+        raise ValueError("Unknown segment type: {}".format(segment))
+
+    # Get the postmaster PID
+    data_dir_clean = data_dir.rstrip("/")
+    is_local = (segment == "master" or
+                context.standby_hostname == context.master_hostname)
+
+    if is_local:
+        pid = gp.get_postmaster_pid_locally(data_dir_clean)
+    else:
+        pid = gp.getPostmasterPID(hostname, data_dir_clean)
+
+    # Execute command to check environment variable
+    cmd = "ps eww {} | grep MASTER_DATA_DIRECTORY".format(pid)
+    is_remote_standby = (segment == "standby master" and
+                         context.standby_hostname != context.master_hostname)
+
+    if is_remote_standby:
+        run_command_remote(context, cmd, hostname,
+                           os.getenv("GPHOME") + '/greenplum_path.sh', 'PGPORT=%s' % context.standby_port)
+    else:
+        run_command(context, cmd)
+    if "MASTER_DATA_DIRECTORY={}".format(data_dir_clean) not in context.stdout_message:
+        raise Exception("Did not find MASTER_DATA_DIRECTORY env associated with {} process".format(segment))
+
+
 @when('the user runs gpactivatestandby with options "{options}"')
 @then('the user runs gpactivatestandby with options "{options}"')
 def impl(context, options):

@@ -3,15 +3,16 @@
 # Copyright (c) Greenplum Inc 2012. All Rights Reserved. 
 #
 
+import unittest
 from gppylib.commands.base import CommandResult
 from mock import patch, mock_open
 import pickle, base64
 
-from gppylib.commands.gp import is_pid_postmaster, get_postmaster_pid_locally, get_postgres_segment_processes, is_gprecoverseg_running, get_gpsegmentconfigurationfile
-from test.unit.gp_unittest import GpTestCase, run_tests
+from gppylib.commands.gp import (is_pid_postmaster, get_postmaster_pid_locally, get_postgres_segment_processes, is_gprecoverseg_running, get_gpsegmentconfigurationfile,
+                                 PgCtlStartArgs, PgCtlBackendOptions)
 
 
-class GpCommandTestCase(GpTestCase):
+class GpCommandTestCase(unittest.TestCase):
 
     @patch('gppylib.commands.gp.Command.run') 
     @patch('gppylib.commands.gp.Command.get_results', side_effect=[CommandResult(0, "", "", True, False),
@@ -207,5 +208,79 @@ class GpCommandTestCase(GpTestCase):
         expected_value = "/usr/local/gpdb/gp_segment_configuration"
         self.assertEqual(get_gpsegmentconfigurationfile(), expected_value)
 
+    def test_pgctl_start_args_with_env_vars(self):
+        """Test that PgCtlStartArgs includes environment variables in the command"""
+        datadir = "/data1/master/gpseg-1"
+        backend_options = PgCtlBackendOptions(5432).set_master(False)
+        backend = str(backend_options)
+        era = 123
+        env_vars = {
+            "CUSTOM_VAR": "custom_value",
+            "ANOTHER_VAR": "another_value",
+            "PATH": "/custom/path"
+        }
+
+        args = PgCtlStartArgs(datadir, backend, era, None, None, True, 600, env_vars=env_vars)
+        command_str = str(args)
+
+        # Verify that all environment variables are included in the command
+        self.assertIn("CUSTOM_VAR=custom_value", command_str)
+        self.assertIn("ANOTHER_VAR=another_value", command_str)
+        self.assertIn("PATH=/custom/path", command_str)
+
+        # Verify that default environment variables are still present
+        self.assertIn("GPSESSID=0000000000", command_str)
+        self.assertIn("GPERA=123", command_str)
+
+        # Verify the command starts with 'env'
+        self.assertTrue(command_str.startswith("env "))
+
+    def test_pgctl_start_args_env_vars_sorted(self):
+        """Test that environment variables are sorted in the command"""
+        datadir = "/data1/master/gpseg-1"
+        backend_options = PgCtlBackendOptions(5432).set_master(False)
+        backend = str(backend_options)
+        era = 123
+        env_vars = {
+            "Z_VAR": "z_value",
+            "A_VAR": "a_value",
+            "M_VAR": "m_value"
+        }
+
+        args = PgCtlStartArgs(datadir, backend, era, None, None, True, 600, env_vars=env_vars)
+        command_str = str(args)
+
+        # Find positions of environment variables in the command
+        a_pos = command_str.find("A_VAR=a_value")
+        m_pos = command_str.find("M_VAR=m_value")
+        z_pos = command_str.find("Z_VAR=z_value")
+
+        # Verify they appear in sorted order
+        self.assertTrue(a_pos < m_pos < z_pos,
+                        "Environment variables should be sorted alphabetically")
+
+    def test_pgctl_start_args_without_env_vars(self):
+        """Test that PgCtlStartArgs works correctly when no env_vars are provided"""
+        datadir = "/data1/master/gpseg-1"
+        backend_options = PgCtlBackendOptions(5432).set_master(False)
+        backend = str(backend_options)
+        era = 123
+
+        args = PgCtlStartArgs(datadir, backend, era, None, None, True, 600, env_vars=None)
+        command_str = str(args)
+
+        # Verify that default environment variables are present
+        self.assertIn("GPSESSID=0000000000", command_str)
+        self.assertIn("GPERA=123", command_str)
+
+        # Verify the command starts with 'env'
+        self.assertTrue(command_str.startswith("env "))
+
+        # Verify the command contains the expected pg_ctl components
+        self.assertIn("$GPHOME/bin/pg_ctl", command_str)
+        self.assertIn("-D /data1/master/gpseg-1", command_str)
+        self.assertIn("start", command_str)
+
+
 if __name__ == '__main__':
-    run_tests()
+    unittest.main()

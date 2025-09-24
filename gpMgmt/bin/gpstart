@@ -424,7 +424,8 @@ class GpStart:
                              wrapper_args=self.wrapper_args, specialMode=self.specialMode,
                              restrictedMode=self.restricted, timeout=self.timeout, utilityMode=True,
                              max_connections=self.max_connections,
-                             enable_restricted_mode_resmgmt=self.enable_restricted_mode_resmgmt)
+                             enable_restricted_mode_resmgmt=self.enable_restricted_mode_resmgmt,
+                             env_vars={'MASTER_DATA_DIRECTORY': self.master_datadir})
         cmd.run()
 
         if cmd.get_results().rc != 0:
@@ -718,8 +719,8 @@ class GpStart:
                              self.master_datadir, self.port, self.era,
                              wrapper=self.wrapper, wrapper_args=self.wrapper_args,
                              specialMode=self.specialMode, restrictedMode=self.restricted, timeout=self.timeout,
-                             max_connections=self.max_connections, enable_restricted_mode_resmgmt=self.enable_restricted_mode_resmgmt
-                             )
+                             max_connections=self.max_connections, enable_restricted_mode_resmgmt=self.enable_restricted_mode_resmgmt,
+                             env_vars={'MASTER_DATA_DIRECTORY': self.master_datadir})
 
         # check that master is running now
         if not pg.DbStatus.local('master instance', self.gparray.master):
@@ -760,13 +761,16 @@ class GpStart:
         """
         if self.start_standby and self.gparray.standbyMaster is not None:
             try:
+                master_env_vars = {
+                    'MASTER_DATA_DIRECTORY': self.gparray.standbyMaster.datadir
+                }
                 self.attempt_standby_start = True
                 host = self.gparray.standbyMaster.hostname
                 datadir = self.gparray.standbyMaster.datadir
                 port = self.gparray.standbyMaster.port
                 return gp.start_standbymaster(host, datadir, port, era=self.era,
                                               wrapper=self.wrapper,
-                                              wrapper_args=self.wrapper_args)
+                                              wrapper_args=self.wrapper_args, env_vars=master_env_vars)
             except base.ExecutionError, e:
                 logger.warning("Error occured while starting the standby master: %s" % e)
                 return False

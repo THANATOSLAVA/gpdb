@@ -4,6 +4,7 @@ Feature: gpactivatestandby
     Scenario: gpactivatestandby works
         Given the database is running
         And the standby is not initialized
+        And master process has the MASTER_DATA_DIRECTORY env
         And the user runs gpinitstandby with options " "
         Then gpinitstandby should return a return code of 0
         And verify the standby master entries in catalog
@@ -12,6 +13,7 @@ Feature: gpactivatestandby
         And the user runs gpactivatestandby with options " "
         Then gpactivatestandby should return a return code of 0
         And verify the standby master is now acting as master
+        And standby master process has the MASTER_DATA_DIRECTORY env
         And verify that table "foobar" in "postgres" has "2190" rows
         And verify that gpstart on original master fails due to lower Timeline ID
         And clean up and revert back to original master
@@ -83,6 +85,7 @@ Feature: gpactivatestandby
     Scenario: tablespaces work on a multi-host environment
         Given the database is running
           And the standby is not initialized
+          And master process has the MASTER_DATA_DIRECTORY env
           And a tablespace is created with data
          When the user runs gpinitstandby with options " "
          Then gpinitstandby should return a return code of 0
@@ -93,6 +96,7 @@ Feature: gpactivatestandby
          When the master goes down
          Then the user runs gpactivatestandby with options " "
           And gpactivatestandby should return a return code of 0
+          And standby master process has the MASTER_DATA_DIRECTORY env
           And verify the standby master is now acting as master
           And the tablespace is valid on the standby master
           And clean up and revert back to original master
