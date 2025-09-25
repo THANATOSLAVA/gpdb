@@ -692,7 +692,7 @@ struct config_bool ConfigureNamesBool_gp[] =
 		{"gp_use_legacy_hashops", PGC_USERSET, COMPAT_OPTIONS_PREVIOUS,
 			gettext_noop("If set, new tables will use legacy distribution hashops by default"),
 			NULL,
-			GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+			GUC_NOT_IN_SAMPLE
 		},
 		&gp_use_legacy_hashops,
 		false,
@@ -737,7 +737,7 @@ struct config_bool ConfigureNamesBool_gp[] =
 						 "join cost, which the planner computes for both "
 						 "alternatives.  Has no effect on outer or adaptive "
 						 "joins."),
-			GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+			GUC_NOT_IN_SAMPLE
 		},
 		&gp_enable_hashjoin_size_heuristic,
 		false,
@@ -1127,7 +1127,7 @@ struct config_bool ConfigureNamesBool_gp[] =
 		{"gp_appendonly_compaction", PGC_SUSET, APPENDONLY_TABLES,
 			gettext_noop("Perform append-only compaction instead of eof truncation on vacuum."),
 			NULL,
-			GUC_SUPERUSER_ONLY | GUC_NOT_IN_SAMPLE | GUC_NO_SHOW_ALL
+			GUC_SUPERUSER_ONLY | GUC_NOT_IN_SAMPLE
 		},
 		&gp_appendonly_compaction,
 		true,
@@ -1160,7 +1160,7 @@ struct config_bool ConfigureNamesBool_gp[] =
 		{"gp_retrieve_conn", PGC_BACKEND, GP_WORKER_IDENTITY,
 			gettext_noop("Specify this is a connection for parallel cursor retrieve"),
 			NULL,
-			GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE | GUC_DISALLOW_IN_FILE | GUC_NO_RESET_ALL
+			GUC_NOT_IN_SAMPLE | GUC_DISALLOW_IN_FILE | GUC_NO_RESET_ALL
 		},
 		&am_cursor_retrieve_handler,
 		false,
@@ -2110,7 +2110,7 @@ struct config_bool ConfigureNamesBool_gp[] =
 		{"gp_recursive_cte_prototype", PGC_USERSET, DEPRECATED_OPTIONS,
 			gettext_noop("Enable RECURSIVE clauses in CTE queries (deprecated option, use \"gp_recursive_cte\" instead)."),
 			NULL,
-			GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+			GUC_NOT_IN_SAMPLE
 		},
 		&gp_recursive_cte,
 		true, NULL, NULL
@@ -2132,7 +2132,7 @@ struct config_bool ConfigureNamesBool_gp[] =
 			"multiple DQA query based on costs calculation for better performance. False: disable it to avoid"
 			"large spill file."),
 			NULL,
-			GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+			GUC_NOT_IN_SAMPLE
 		},
 		&gp_enable_mdqa_shared_scan,
 		true, NULL, NULL
@@ -2354,7 +2354,7 @@ struct config_bool ConfigureNamesBool_gp[] =
 		{"optimizer_print_optimization_stats", PGC_USERSET, LOGGING_WHAT,
 			gettext_noop("Print optimization stats."),
 			NULL,
-			GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+			GUC_NOT_IN_SAMPLE
 		},
 		&optimizer_print_optimization_stats,
 		false,
@@ -3162,7 +3162,7 @@ struct config_bool ConfigureNamesBool_gp[] =
 		{"gp_ignore_error_table", PGC_USERSET, COMPAT_OPTIONS_PREVIOUS,
 			gettext_noop("Ignore INTO error-table in external table and COPY (Deprecated)."),
 			NULL,
-			GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+			GUC_NOT_IN_SAMPLE
 		},
 		&gp_ignore_error_table,
 		false,
@@ -3806,7 +3806,7 @@ struct config_int ConfigureNamesInt_gp[] =
 		{"xid_warn_limit", PGC_POSTMASTER, WAL,
 			gettext_noop("Sets the number of XIDs before xid_stop_limit at which we will begin emitting warnings regarding XID wraparound."),
 			NULL,
-			GUC_NOT_IN_SAMPLE | GUC_NO_SHOW_ALL
+			GUC_NOT_IN_SAMPLE
 		},
 		&xid_warn_limit,
 		500000000, 10000000, INT_MAX,
@@ -4933,7 +4933,7 @@ struct config_int ConfigureNamesInt_gp[] =
 	{
 		{"gp_max_parallel_cursors", PGC_SUSET, RESOURCES,
 			gettext_noop("Parallel cursor concurrency control, -1 means no limit, which is the default"),
-			NULL, GUC_SUPERUSER_ONLY | GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+			NULL, GUC_SUPERUSER_ONLY | GUC_NOT_IN_SAMPLE
 		},
 		&gp_max_parallel_cursors,
 		-1, -1, 1024,
@@ -5331,7 +5331,7 @@ struct config_enum ConfigureNamesEnum_gp[] =
 					  "to a resource queue"),
 		 gettext_noop("Valid values are 'current' and 'authenticated' to toggle between"
 					  "using the current effective user id and the authenticated user id."),
-		 GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+		 GUC_NOT_IN_SAMPLE
 		},
 		&gp_resqueue_assignment_user,
 		RESQUEUE_ASSIGN_CURRENT, gp_resqueue_assignment_types,
@@ -5343,7 +5343,7 @@ struct config_enum ConfigureNamesEnum_gp[] =
 					  "to a resource group"),
 		 gettext_noop("Valid values are 'current' and 'authenticated' to toggle between"
 					  "using the current effective user id and the authenticated user id."),
-		 GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+		 GUC_NOT_IN_SAMPLE
 		},
 		&gp_resource_group_assignment_user,
 		RESGROUP_ASSIGN_CURRENT, gp_resource_group_assignment_types,
@@ -5402,7 +5402,7 @@ struct config_enum ConfigureNamesEnum_gp[] =
 		{"optimizer_log_failure", PGC_USERSET, LOGGING_WHEN,
 			gettext_noop("Sets which optimizer failures are logged."),
 			gettext_noop("Valid values are unexpected, expected, all"),
-			GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+			GUC_NOT_IN_SAMPLE
 		},
 		&optimizer_log_failure,
 		OPTIMIZER_UNEXPECTED_FAIL, optimizer_log_failure_options,
@@ -5531,7 +5531,7 @@ struct config_enum ConfigureNamesEnum_gp[] =
 		{"gp_log_fts", PGC_SIGHUP, LOGGING_WHAT,
 			gettext_noop("Sets the verbosity of logged messages pertaining to fault probing."),
 			gettext_noop("Valid values are \"off\", \"terse\", \"verbose\" and \"debug\"."),
-			GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+			GUC_NOT_IN_SAMPLE
 		},
 		&gp_log_fts,
 		GPVARS_VERBOSITY_TERSE, gp_log_verbosity,
@@ -5553,7 +5553,7 @@ struct config_enum ConfigureNamesEnum_gp[] =
 		{"gp_log_interconnect", PGC_USERSET, LOGGING_WHAT,
 			gettext_noop("Sets the verbosity of logged messages pertaining to connections between worker processes."),
 			gettext_noop("Valid values are \"off\", \"terse\", \"verbose\" and \"debug\"."),
-			GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+			GUC_NOT_IN_SAMPLE
 		},
 		&gp_log_interconnect,
 		GPVARS_VERBOSITY_TERSE, gp_log_verbosity,
