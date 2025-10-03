@@ -217,7 +217,7 @@ Follow these steps to identify and terminate overflowed backends.
 2. Select all from the view the extension created:
 
     ```
-    select * from gp_suboverflowed_backend`;
+    select * from gp_suboverflowed_backend;
     ```
 
     This returns output similar to the following:
@@ -254,7 +254,7 @@ Follow these steps to identify and terminate overflowed backends.
 5. Verify that there are no more suboverflowed backends:
 
     ```
-    select * from gp_suboverflowed_backend`;
+    select * from gp_suboverflowed_backend;
     ```
 
     
