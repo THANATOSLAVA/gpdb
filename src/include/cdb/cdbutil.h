@@ -183,6 +183,7 @@ bool cdbcomponent_activeQEsExist(void);
 
 List *cdbcomponent_getCdbComponentsList(void);
 
+extern GpSegConfigEntry *readGpSegConfig(int *total_dbs, bool *fully_mirrored);
 extern void writeGpSegConfigToFTSFiles(void);
 
 /*

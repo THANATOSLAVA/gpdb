@@ -221,6 +221,35 @@ readGpSegConfigFromFTSFiles(int *total_dbs, bool *fully_mirrored)
 }
 
 /*
+ * Entry point to read segment configuration from three options:
+ * 1. If a custom file (set by GUC gp_segment_configuration_file) is available,
+ * 	load from there;
+ * 2. Otherwise, if in transaction state, read from gp_segment_configuration table.
+ * 3. Otherwise, read from FTS dump file.
+ *
+ * Upon successful return, set the number of total db entries (including
+ * coordinator and segments) in *total_dbs. Optionally set whether this is a
+ * fully mirrored cluster (i.e. there's an equal number of primary and mirror
+ * segments) in *fully_mirrored.
+ */
+GpSegConfigEntry *
+readGpSegConfig(int *total_dbs, bool *fully_mirrored)
+{
+	if (gpSegmentConfigurationFile != NULL && strcmp(gpSegmentConfigurationFile, "") != 0)
+	{
+		/* Currently only Read Replica cluster uses this option, so verify that. */
+		if (!RecoveryInProgress())
+			elog(LOG, "loading gp_segment_configuration from file '%s' while in production", gpSegmentConfigurationFile);
+
+		return readGpSegConfigFromFile(gpSegmentConfigurationFile, total_dbs, fully_mirrored);
+	}
+	else if (IsTransactionState())
+		return readGpSegConfigFromCatalog(total_dbs, fully_mirrored);
+	else
+		return readGpSegConfigFromFTSFiles(total_dbs, fully_mirrored);
+}
+
+/*
  * writeGpSegConfigToFTSFiles() dump gp_segment_configuration to the file
  * GPSEGCONFIGDUMPFILE, in $PGDATA, only FTS process can use this function.
  *
@@ -414,18 +443,7 @@ getCdbComponentInfo(void)
 
 	HTAB	   *hostSegsHash = hostSegsHashTableInit();
 
-	/* If the gp_segment_configuration_file GUC is set, load from there. */
-	if (gpSegmentConfigurationFile != NULL && strcmp(gpSegmentConfigurationFile, "") != 0)
-	{
-		if (!RecoveryInProgress())
-			elog(LOG, "loading gp_segment_configuration from file '%s' while in production", gpSegmentConfigurationFile);
-
-		configs = readGpSegConfigFromFile(gpSegmentConfigurationFile, &total_dbs, &fully_mirrored);
-	}
-	else if (IsTransactionState())
-		configs = readGpSegConfigFromCatalog(&total_dbs, &fully_mirrored);
-	else
-		configs = readGpSegConfigFromFTSFiles(&total_dbs, &fully_mirrored);
+	configs = readGpSegConfig(&total_dbs, &fully_mirrored);
 
 	component_databases = palloc0(sizeof(CdbComponentDatabases));
 
