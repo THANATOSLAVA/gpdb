@@ -389,9 +389,9 @@ SyncRepWaitForLSNWithTimeout(XLogRecPtr lsn, bool commit, long timeout)
 		{
 			ereport(LOG,
 					(errmsg("canceling the wait for synchronous replication due to timeout"),
-					 errdetail("Mirror cannot catch up after %ld seconds. There is a possible deadlock. ",
+					 errdetail("Mirror did not catch up after %ld seconds, signaling a possible deadlock."
 						 				"Cancel the current wait and try again.",
-										timeout),
+										timeout/1000),
 					 errprintstack(true)));
 			SyncRepCancelWait();
 			break;
