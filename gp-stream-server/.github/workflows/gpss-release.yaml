@@ -163,7 +163,7 @@ jobs:
           s3-endpoint: "${{ vars.MINIO_URL }}"
           s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
           s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
-          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/dev/published/gpdb6/greenplum-db-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel7_x86_64.debug.rpm
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/greenplum-db-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel7-x86_64.debug.rpm
           JF_URL: ${{ vars.JF_URL }}
           JFROG_USER: ${{ secrets.JFROG_USER }}
           JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
@@ -505,6 +505,7 @@ jobs:
           path: 'gpss_src'
 
       - name: ABI test gpdb6 rhel8
+        id: abi_test_gpdb6_rhel8
         uses: ./.github/actions/abi-test
         with:
           artifact-url: ${{needs.build_test_pack_gpdb6_rhel8.outputs.artifact-url}}
@@ -516,7 +517,7 @@ jobs:
           s3-endpoint: "${{ vars.MINIO_URL }}"
           s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
           s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
-          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/dev/published/gpdb6/greenplum-db-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el8-x86_64.debug.rpm
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/greenplum-db-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel8-x86_64.debug.rpm
           JF_URL: ${{ vars.JF_URL }}
           JFROG_USER: ${{ secrets.JFROG_USER }}
           JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
@@ -643,7 +644,7 @@ jobs:
           s3-endpoint: "${{ vars.MINIO_URL }}"
           s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
           s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
-          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/dev/published/gpdb6/greenplum-db-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el9_x86_64.debug.rpm
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/greenplum-db-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel9-x86_64.debug.rpm
           JF_URL: ${{ vars.JF_URL }}
           JFROG_USER: ${{ secrets.JFROG_USER }}
           JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
@@ -760,6 +761,7 @@ jobs:
           path: 'gpss_src'
 
       - name: ABI test gpdb6 rocky9
+        id: abi_test_gpdb6_rocky9
         uses: ./.github/actions/abi-test
         with:
           artifact-url: ${{needs.build_test_pack_gpdb6_rocky9.outputs.artifact-url}}
@@ -771,7 +773,7 @@ jobs:
           s3-endpoint: "${{ vars.MINIO_URL }}"
           s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
           s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
-          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/dev/published/gpdb6/greenplum-db-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el9_x86_64.debug.rpm
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/greenplum-db-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel9-x86_64.debug.rpm
           JF_URL: ${{ vars.JF_URL }}
           JFROG_USER: ${{ secrets.JFROG_USER }}
           JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
@@ -809,6 +811,10 @@ jobs:
           gpdb-bin: 's3://greenplum/gpdb/published/gpdb6/server-build-6.28.0-dev.371.geebc116aa5-rhel9_x86_64.debug.tar.gz'
           os-release: 'oel9'
           gpdb-major-version: 'gpdb6'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/server-build-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel9_x86_64.debug.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
 
   build_test_pack_gpdb6_oel9:
     needs: test_gpkafka_gpdb6_oel9
@@ -848,6 +854,10 @@ jobs:
           gpdb-major-version: 'gpdb6'
           artifact-path: 'build/release_*.tar.gz'
           utilities-artifact-path: 'build/test_utilities.tar.gz'
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/server-build-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel9_x86_64.debug.tar.gz
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
 
 
   abi_test_gpdb6_oel9:
@@ -887,6 +897,10 @@ jobs:
           s3-endpoint: "${{ vars.MINIO_URL }}"
           s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
           s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb6/greenplum-db-(6\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-rhel9-x86_64.debug.rpm
+          JF_URL: ${{ vars.JF_URL }}
+          JFROG_USER: ${{ secrets.JFROG_USER }}
+          JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
 
   test_gpkafka_gpdb7_rhel8:
     needs: unit_test_coverage
@@ -997,6 +1011,7 @@ jobs:
           path: 'gpss_src'
 
       - name: ABI test gpdb7 rhel8
+        id: abi_test_gpdb7_rhel8
         uses: ./.github/actions/abi-test
         with:
           artifact-url: ${{needs.build_test_pack_gpdb7_rhel8.outputs.artifact-url}}
@@ -1386,7 +1401,7 @@ jobs:
           s3-endpoint: "${{ vars.MINIO_URL }}"
           s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
           s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
-          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/dev/published/gpdb7/greenplum-db-(7\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el9-x86_64.debug.rpm
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb7/greenplum-db-(7\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el9-x86_64.debug.rpm
           JF_URL: ${{ vars.JF_URL }}
           JFROG_USER: ${{ secrets.JFROG_USER }}
           JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
@@ -1513,7 +1528,7 @@ jobs:
           s3-endpoint: "${{ vars.MINIO_URL }}"
           s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
           s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
-          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/dev/published/gpdb7/greenplum-db-(7\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el9-x86_64.debug.rpm
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb7/greenplum-db-(7\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el9-x86_64.debug.rpm
           JF_URL: ${{ vars.JF_URL }}
           JFROG_USER: ${{ secrets.JFROG_USER }}
           JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
@@ -1638,7 +1653,7 @@ jobs:
           s3-endpoint: "${{ vars.MINIO_URL }}"
           s3-access-key-id: ${{secrets.MINIO_ACCESS_KEY_ID}}
           s3-access-key: ${{secrets.MINIO_SECRET_KEY}}
-          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/dev/published/gpdb7/greenplum-db-(7\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el9-x86_64.debug.rpm
+          gpdb-file-path-regex: tds-greenplum-generic-virtual/greenplum/server/ci/prod/published/gpdb7/greenplum-db-(7\.([0-9]|([1-8][0-9])|(9[0-8]))\..*)-el9-x86_64.debug.rpm
           JF_URL: ${{ vars.JF_URL }}
           JFROG_USER: ${{ secrets.JFROG_USER }}
           JFROG_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
