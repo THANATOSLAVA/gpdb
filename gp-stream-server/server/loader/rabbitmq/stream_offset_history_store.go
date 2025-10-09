@@ -201,7 +201,7 @@ func (hs *RabbitMQHistoryStore) Lock() (err error) {
 		// parse the first 16 bytes of key as uint64, then convert to int64
 		id, err = strconv.ParseUint(key[0:16], 16, 64)
 		if err != nil {
-			return util.ErrWrapf(err, fmt.Sprintf("fail to convert %s", key[0:16]))
+			return util.ErrWrapf(err, "fail to convert %s", key[0:16])
 		}
 		sid := int64(id)
 		sql := fmt.Sprintf("SELECT pg_try_advisory_lock(%d)", sid)
@@ -227,7 +227,7 @@ func (hs *RabbitMQHistoryStore) Unlock() (err error) {
 		var id uint64
 		id, err = strconv.ParseUint(key[0:16], 16, 64)
 		if err != nil {
-			return util.ErrWrapf(err, fmt.Sprintf("fail to convert %s", key[0:16]))
+			return util.ErrWrapf(err, "fail to convert %s", key[0:16])
 		}
 		sid := int64(id)
 		sql := fmt.Sprintf("SELECT pg_advisory_unlock(%d)", sid)

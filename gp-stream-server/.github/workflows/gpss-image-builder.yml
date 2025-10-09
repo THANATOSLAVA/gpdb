@@ -44,7 +44,7 @@ jobs:
           JFROG_PASSWORD: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
           JFROG_URL: https://usw1.packages.broadcom.com/artifactory
           DOCKER_URL: "tds-greenplum-docker-prod-local.usw1.packages.broadcom.com"
-          IMAGE_TAG: "tvs"
+          IMAGE_TAG: ${{ inputs.IMAGE_TAG }}
 
   build-docker-abi-images:
 #    if: false
@@ -72,4 +72,4 @@ jobs:
           JFROG_PASSWORD: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
           JFROG_URL: https://usw1.packages.broadcom.com/artifactory
           DOCKER_URL: "tds-greenplum-docker-prod-local.usw1.packages.broadcom.com"
-          IMAGE_TAG: "tvs"
+          IMAGE_TAG: ${{ inputs.IMAGE_TAG }}

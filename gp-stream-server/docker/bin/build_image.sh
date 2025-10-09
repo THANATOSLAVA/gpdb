@@ -33,50 +33,50 @@ function download_gpdb_new() {
   local bin_key=$1
   if [ "${bin_key}" == "centos7" ] || [ "${bin_key}" == "oel7" ]; then
       # gpdb6_centos7
-      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502050757-dc1f640-centos7.tar.gz "${BUILD_TMP_DIR}/gpdb6-centos7.tar.gz"
+      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502080255-dc1f640-centos7.tar.gz "${BUILD_TMP_DIR}/gpdb6-centos7.tar.gz"
   elif [ "${bin_key}" == "centos6" ]; then
       # gpdb6_centos6
-      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502050800-dc1f640-centos6.tar.gz "${BUILD_TMP_DIR}/gpdb6-centos6.tar.gz"
+      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.29.0-dev.202504021158-eebc116-centos6.tar.gz "${BUILD_TMP_DIR}/gpdb6-centos6.tar.gz"
   elif [ "${bin_key}" == "ubuntu18" ]; then
       # gpdb6_ubuntu18
-      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502080250-dc1f640-ubuntu18.04.tar.gz "${BUILD_TMP_DIR}/gpdb6-ubuntu18.tar.gz"
+      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.29.0-dev.202504021111-eebc116-ubuntu18.04.tar.gz "${BUILD_TMP_DIR}/gpdb6-ubuntu18.tar.gz"
   elif [ "${bin_key}" == "ubuntu20" ]; then
         # gpdb6_ubuntu20
-        download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502080255-dc1f640-ubuntu20.04.tar.gz "${BUILD_TMP_DIR}/gpdb6-ubuntu20.tar.gz"
+        download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.29.0-dev.202504021104-eebc116-ubuntu20.04.tar.gz "${BUILD_TMP_DIR}/gpdb6-ubuntu20.tar.gz"
   elif [ "${bin_key}" == "rhel8" ]; then
       # gpdb6_redhat8
-      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502080247-dc1f640-rhel8.tar.gz "${BUILD_TMP_DIR}/gpdb6-rhel8.tar.gz"
+      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.31.0-dev.202509270501-9910d50-rhel8.tar.gz "${BUILD_TMP_DIR}/gpdb6-rhel8.tar.gz"
   elif [ "${bin_key}" == "gpdb7_rhel9" ]; then
         # gpdb7_redhat9
-        download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/greenplum-db-server-7.3.0-dev.202502050805-ebf6c7d-el9.tar.gz "${BUILD_TMP_DIR}/gpdb7-rhel9.tar.gz"
+        download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/greenplum-db-server-7.6.0-dev.202509300923-48c3885-el9.tar.gz "${BUILD_TMP_DIR}/gpdb7-rhel9.tar.gz"
   elif [ "${bin_key}" == "rhel9" ]; then
       # gpdb6_redhat9
-      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502080258-dc1f640-rhel9.tar.gz "${BUILD_TMP_DIR}/gpdb6-rhel9.tar.gz"
+      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.31.0-dev.202509270501-9910d50-rhel9.tar.gz "${BUILD_TMP_DIR}/gpdb6-rhel9.tar.gz"
 
   elif [ "${bin_key}" == "rocky8" ]; then
       # gpdb7_rocky8
-      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/greenplum-db-server-7.3.0-dev.202502050806-ebf6c7d-el8.tar.gz "${BUILD_TMP_DIR}/gpdb7-rocky8.tar.gz"
+      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/greenplum-db-server-7.6.0-dev.202509300923-48c3885-el8.tar.gz "${BUILD_TMP_DIR}/gpdb7-rocky8.tar.gz"
   elif [ "${bin_key}" == "oel8" ]; then
       # gpdb7_oel8
-      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/greenplum-db-server-7.3.0-dev.202502050806-ebf6c7d-el8.tar.gz "${BUILD_TMP_DIR}/gpdb7-oel8.tar.gz"
+      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/greenplum-db-server-7.6.0-dev.202509300923-48c3885-el8.tar.gz "${BUILD_TMP_DIR}/gpdb7-oel8.tar.gz"
   elif [ "${bin_key}" == "gpdb7_rhel8" ]; then
       # gpdb7_redhat8
-      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/greenplum-db-server-7.3.0-dev.202502050806-ebf6c7d-el8.tar.gz "${BUILD_TMP_DIR}/gpdb7-rhel8.tar.gz"
+      download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/greenplum-db-server-7.6.0-dev.202509300923-48c3885-el8.tar.gz "${BUILD_TMP_DIR}/gpdb7-rhel8.tar.gz"
   elif [ "${bin_key}" == "rhel8" ]; then
-        # gpdb7_redhat8
-        download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502080247-dc1f640-rhel8.tar.gz "${BUILD_TMP_DIR}/gpdb6-rhel8.tar.gz"
+        # gpdb6_redhat8
+        download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.31.0-dev.202509270501-9910d50-rhel8.tar.gz "${BUILD_TMP_DIR}/gpdb6-rhel8.tar.gz"
   elif [ "${bin_key}" == "gpdb7_oel9" ]; then
           # gpdb7_oel9
-         download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/server-rc-7.4.0-dev.99.g505322ba29-el9_x86_64.debug.tar.gz "${BUILD_TMP_DIR}/gpdb7-oel9.tar.gz"
+         download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/greenplum-db-server-7.6.0-dev.202509300923-48c3885-el9.tar.gz "${BUILD_TMP_DIR}/gpdb7-oel9.tar.gz"
   elif [ "${bin_key}" == "oel9" ]; then
         # gpdb6_oel9
-        download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502080258-dc1f640-rhel9.tar.gz "${BUILD_TMP_DIR}/gpdb6-oel9.tar.gz"
+        download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.31.0-dev.202509270501-9910d50-rhel9.tar.gz "${BUILD_TMP_DIR}/gpdb6-oel9.tar.gz"
   elif [ "${bin_key}" == "gpdb7_rocky9" ]; then
             # gpdb7_rocky9
-            download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/server-rc-7.4.0-dev.99.g505322ba29-el9_x86_64.debug.tar.gz "${BUILD_TMP_DIR}/gpdb7-rocky9.tar.gz"
+            download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb7/greenplum-db-server-7.6.0-dev.202509300923-48c3885-el9.tar.gz "${BUILD_TMP_DIR}/gpdb7-rocky9.tar.gz"
   elif [ "${bin_key}" == "rocky9" ]; then
           # gpdb6_oel9
-          download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.28.0-dev.202502080258-dc1f640-rhel9.tar.gz "${BUILD_TMP_DIR}/gpdb6-rocky9.tar.gz"
+          download_from_jfrog tds-greenplum-generic-prod-local/greenplum/server/ci/prod/release-candidates/gpdb6/greenplum-db-server-6.31.0-dev.202509270501-9910d50-rhel9.tar.gz  "${BUILD_TMP_DIR}/gpdb6-rocky9.tar.gz"
 
   fi
 

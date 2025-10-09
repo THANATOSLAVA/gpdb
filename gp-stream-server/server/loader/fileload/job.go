@@ -203,7 +203,7 @@ func (fj *FileJob) Prepare(ctx context.Context, _ interface{}) (err error) {
 	}
 	numFiles := len(matches)
 	if numFiles == 0 {
-		return errors.Errorf("File not found: " + filename)
+		return errors.Errorf("File not found: %s", filename)
 	}
 	name := fj.getName()
 	fj.Debugf("Job %s created to load %v files", name, numFiles)
@@ -466,7 +466,7 @@ func (fj *FileJob) dryRunPrepare(ctx context.Context, opt interface{}) (err erro
 	}
 	numFiles := len(matches)
 	if numFiles == 0 {
-		return errors.Errorf("File not found: " + filename)
+		return errors.Errorf("File not found: %s", filename)
 	}
 	name := fj.getName()
 	fj.Infof("Job %s created to load %v files", name, numFiles)
