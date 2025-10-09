@@ -58,6 +58,7 @@ extern int ic_proxy_addr_get_port(const ICProxyAddr *addr);
 extern int ic_proxy_extract_addr(const struct sockaddr *addr,
 								 char *name, size_t namelen,
 								 int *port, int *family);
+extern void validateProxyAddressesWithSegConfig(void);
 
 
 #endif   /* IC_PROXY_ADDR_H */
