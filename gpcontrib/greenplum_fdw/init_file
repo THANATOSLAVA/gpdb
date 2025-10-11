@@ -1,4 +1,10 @@
 -- start_matchsubs
 m/locking clause is not supported for postgres_fdw/
 s/locking clause is not supported for postgres_fdw.*/locking clause is not supported for postgres_fdw/
+m/could not find gp_segment_id column in target list/
+s/could not find gp_segment_id column in target list.*/could not find gp_segment_id column in target list/
+m/^ERROR:  role "fdw_user" already exists.*/
+s/^ERROR:  role "fdw_user" already exists.*//
+m/NOTICE:  resource queue required -- using default resource queue "pg_default".*/
+s/NOTICE:  resource queue required -- using default resource queue "pg_default".*//
 -- end_matchsubs
