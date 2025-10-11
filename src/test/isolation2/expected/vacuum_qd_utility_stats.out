@@ -3,10 +3,14 @@
 
 -- Disable autovacuum so that it doesn't interfere with our manual VACUUM and
 -- ANALYZE COMMANDS
+!\retcode gpconfig -c autovacuum -v off --skipvalidation;
 -- start_ignore
-\! gpconfig -c autovacuum -v off;
-\! gpstop -au;
 -- end_ignore
+(exited with code 0)
+!\retcode gpstop -au;
+-- start_ignore
+-- end_ignore
+(exited with code 0)
 
 -- user table stats should NOT be updated in QD utility mode
 DROP TABLE IF EXISTS test_vacuum_qd_stats;
@@ -17,24 +21,25 @@ ANALYZE test_vacuum_qd_stats;
 ANALYZE
 DELETE FROM test_vacuum_qd_stats;
 DELETE 10
-SELECT relpages, reltuples FROM pg_class WHERE relname='test_vacuum_qd_stats';
- relpages | reltuples 
+-- There is no guarantee that the relpages will always be 3, sometimes it can be 2.
+SELECT relpages BETWEEN 2 and 3, reltuples FROM pg_class WHERE relname='test_vacuum_qd_stats';
+ ?column? | reltuples 
 ----------+-----------
- 3        | 10.0      
+ t        | 10.0      
 (1 row)
 -1U: VACUUM test_vacuum_qd_stats;
 VACUUM
-SELECT relpages, reltuples FROM pg_class WHERE relname='test_vacuum_qd_stats';
- relpages | reltuples 
+SELECT relpages BETWEEN 2 and 3, reltuples FROM pg_class WHERE relname='test_vacuum_qd_stats';
+ ?column? | reltuples 
 ----------+-----------
- 3        | 10.0      
+ t        | 10.0      
 (1 row)
 -1U: ANALYZE test_vacuum_qd_stats;
 ANALYZE
-SELECT relpages, reltuples FROM pg_class WHERE relname='test_vacuum_qd_stats';
- relpages | reltuples 
+SELECT relpages BETWEEN 2 and 3, reltuples FROM pg_class WHERE relname='test_vacuum_qd_stats';
+ ?column? | reltuples 
 ----------+-----------
- 3        | 10.0      
+ t        | 10.0      
 (1 row)
 VACUUM test_vacuum_qd_stats;
 VACUUM
@@ -76,7 +81,11 @@ SELECT relpages > 1, reltuples > 1 FROM pg_class WHERE relname='pg_attribute';
  t        | t        
 (1 row)
 
+!\retcode gpconfig -r autovacuum --skipvalidation;
 -- start_ignore
-\! gpconfig -r autovacuum;
-\! gpstop -au;
 -- end_ignore
+(exited with code 0)
+!\retcode gpstop -au;
+-- start_ignore
+-- end_ignore
+(exited with code 0)

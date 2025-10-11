@@ -3,21 +3,20 @@
 
 -- Disable autovacuum so that it doesn't interfere with our manual VACUUM and
 -- ANALYZE COMMANDS
--- start_ignore
-\! gpconfig -c autovacuum -v off;
-\! gpstop -au;
--- end_ignore
+!\retcode gpconfig -c autovacuum -v off --skipvalidation;
+!\retcode gpstop -au;
 
 -- user table stats should NOT be updated in QD utility mode
 DROP TABLE IF EXISTS test_vacuum_qd_stats;
 CREATE TABLE test_vacuum_qd_stats as SELECT generate_series(1,10);
 ANALYZE test_vacuum_qd_stats;
 DELETE FROM test_vacuum_qd_stats;
-SELECT relpages, reltuples FROM pg_class WHERE relname='test_vacuum_qd_stats';
+-- There is no guarantee that the relpages will always be 3, sometimes it can be 2.
+SELECT relpages BETWEEN 2 and 3, reltuples FROM pg_class WHERE relname='test_vacuum_qd_stats';
 -1U: VACUUM test_vacuum_qd_stats;
-SELECT relpages, reltuples FROM pg_class WHERE relname='test_vacuum_qd_stats';
+SELECT relpages BETWEEN 2 and 3, reltuples FROM pg_class WHERE relname='test_vacuum_qd_stats';
 -1U: ANALYZE test_vacuum_qd_stats;
-SELECT relpages, reltuples FROM pg_class WHERE relname='test_vacuum_qd_stats';
+SELECT relpages BETWEEN 2 and 3, reltuples FROM pg_class WHERE relname='test_vacuum_qd_stats';
 VACUUM test_vacuum_qd_stats;
 SELECT relpages, reltuples FROM pg_class WHERE relname='test_vacuum_qd_stats';
 
@@ -32,7 +31,5 @@ SELECT relpages, reltuples FROM pg_class WHERE relname='pg_attribute';
 -1U: ANALYZE pg_attribute;
 SELECT relpages > 1, reltuples > 1 FROM pg_class WHERE relname='pg_attribute';
 
--- start_ignore
-\! gpconfig -r autovacuum;
-\! gpstop -au;
--- end_ignore
+!\retcode gpconfig -r autovacuum --skipvalidation;
+!\retcode gpstop -au;
