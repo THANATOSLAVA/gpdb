@@ -13,6 +13,7 @@ This topic includes the following sections:
 -   [About the greenplum\_fdw Module](#topic_about)
 -   [Using the greenplum\_fdw Module](#topic_using)
 -   [Additional Information](#topic_other)
+-   [Remote Execution Options](#topic_remex)
 -   [Known Issues and Limitations](#topic_limits)
 -   [Compatibility](#topic_compat)
 -   [Example](#topic_examples)
@@ -142,6 +143,13 @@ You can run the `EXPLAIN VERBOSE` command to examine the query that is actually 
 ## <a id="topic_other"></a>Additional Information 
 
 For more information about `greenplum_fdw` updatability and cost estimation options, connection management, and transaction management, refer to the individual topics below.
+
+### <a id="topic_remex"></a>About the Remote Execution Options
+
+By default, only `WHERE` clauses using built-in operators and functions are considered for execution on the remote server. `greenplum_fdw` locally checks clauses that involve non-built-in functions after rows are fetched. If such functions are available on the remote server and can be relied on to produce the same results as they do locally, you can improve performance by sending such `WHERE` clauses for remote execution. This behavior can be controlled using the following option:
+
+`fetch_size`
+:    This option specifies the number of rows `greenplum_fdw` should retrieve in each fetch operation. You can specify this option for a foreign table or a foreign server. The option specified on a table overrides an option specified for the server. The default is `100`.
 
 ### <a id="topic_update"></a>About the Updatability Option 
 
