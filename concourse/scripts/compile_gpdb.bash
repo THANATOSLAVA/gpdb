@@ -155,6 +155,7 @@ function export_gpdb_clients() {
 	mkdir -p bin/ext/gppylib
 	cp ${GREENPLUM_INSTALL_DIR}/lib/python/gppylib/__init__.py ./bin/ext/gppylib
 	cp ${GREENPLUM_INSTALL_DIR}/lib/python/gppylib/gpversion.py ./bin/ext/gppylib
+	cp -r ${GREENPLUM_INSTALL_DIR}/lib/python/greenplumpython ./bin/ext/greenplumpython
 	if ls ${GREENPLUM_INSTALL_DIR}/lib/libzstd* 1> /dev/null 2>&1; then
 	  cp ${GREENPLUM_INSTALL_DIR}/lib/libzstd* ./lib/
 	fi

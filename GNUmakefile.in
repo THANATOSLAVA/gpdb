@@ -102,6 +102,7 @@ endif
 	$(MAKE) -C gpAux/gpperfmon $@
 	$(MAKE) -C gpAux/platform $@
 	$(MAKE) -C gpcontrib $@
+	$(MAKE) -C gpAux/client/greenplum-python $@
 	+@echo "Greenplum Database installation complete."
 
 install-docs:
