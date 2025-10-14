@@ -196,6 +196,7 @@ Doc Index
         - [tablefunc](./modules/tablefunc.md)
         - [timestamp9](./modules/timestamp9.md)
         - [uuid-ossp](./modules/uuid-ossp.md)
+        - [Greenplum Library for Python](./modules/greenplumpython.md)
     - [Character Set Support](./character_sets.md)
     - [Server Configuration Parameters](./config_params/guc_config.md)
         - [Parameter Categories](./config_params/guc_category-list.md)
