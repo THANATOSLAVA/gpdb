@@ -238,7 +238,7 @@ For Azure deployments with Greenplum Database avoid using port 65330; add the fo
 net.ipv4.ip_local_reserved_ports=65330 
 ```
 
-For additional requirements and recommendations for cloud deployments, see [Greenplum Database Cloud Technical Recommendations](./platform-requirements-overview.html#public-cloud).
+For additional requirements and recommendations for cloud deployments, see [Greenplum Database Cloud Technical Recommendations](/gpcloud/public_cloud_requirements.html).
 
 **IP Fragmentation Settings**
 
@@ -484,6 +484,7 @@ These settings are connected, in that they should always be either the same, or 
 
 9000 is a common supported setting for switches, and is the recommended OS and rack switch MTU setting for your Greenplum Database hosts.
 
+> **Note** For public cloud deployments, MTU capabilities vary by cloud provider and instance type. For specific MTU requirements and recommendations for public cloud environments, refer to the [Public Cloud Network MTU section](/gpcloud/public_cloud_requirements.html#mtu-recommendations).
 
 ### <a id="huge_pages"></a>Transparent Huge Pages \(THP\) 
 

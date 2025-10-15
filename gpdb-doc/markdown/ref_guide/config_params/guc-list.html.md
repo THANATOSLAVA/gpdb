@@ -1242,6 +1242,9 @@ The default value is optimal for a wide variety of SQL processing environments.
 
 Sets the tuple-serialization chunk size for the Greenplum Database interconnect.
 
+> **Note**
+> The default gp_max_packet_size (8192 bytes) is optimized for environments supporting jumbo frame MTU. For public cloud deployments, MTU capabilities vary by cloud provider and instance type. For specific MTU requirements and recommendations for public cloud environments, refer to the [Public Cloud Network MTU section](/gpcloud/public_cloud_requirements.html#mtu-recommendations).
+
 |Value Range|Default|Set Classifications|
 |-----------|-------|-------------------|
 |512-65536|8192|master, system, reload|
