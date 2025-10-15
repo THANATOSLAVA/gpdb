@@ -1,0 +1,952 @@
+--
+-- Test for "ALTER TABLE SET WITH(REORGANIZE, convert_quicklz_to_zstd)".
+--
+-- This command converts quicklz to zstd for corresponding reloption or column
+-- encoding option of AO/CO tables, and rewrite the tables with the new compresstype.
+--
+PREPARE check_reloptions AS
+select -1 as segment_id, reloptions
+  from pg_class c
+where relname = $1
+union all
+select c.gp_segment_id as segment_id, reloptions
+  from gp_dist_random('pg_class') c
+where relname = $1;
+PREPARE check_pg_appendonly AS
+select -1 as segment_id, compresstype, compresslevel
+from pg_appendonly where relid = $1::regclass
+union all
+select gp_segment_id, compresstype, compresslevel
+from gp_dist_random('pg_appendonly') where relid = $1::regclass;
+PREPARE check_pg_attribute_encoding AS
+select -1 as segment_id, attnum, attoptions
+from pg_attribute_encoding where attrelid = $1::regclass
+union all
+select gp_segment_id, attnum, attoptions
+from gp_dist_random('pg_attribute_encoding') where attrelid = $1::regclass;
+--
+-- Common cases:
+-- For AO tables, if reloption is quicklz , whole table will be converted
+-- to zstd.
+-- For CO tables, if reloption is quicklz, all columms except those with their
+-- own ENCODING options will be converted to zstd.
+-- For CO tables, if reloption is not quicklz but some column ENCODING option is,
+-- then only those columns will be converted to zstd.
+--
+-- AO tables
+create table t_convertquicklz_ao1(a int, b int, c text) with(appendonly, compresstype=quicklz);
+create table t_convertquicklz_ao2(a int, b int, c text) with(appendonly, compresstype=quicklz, compresslevel=1);
+create table t_convertquicklz_ao3(a int, b int, c text) with(appendonly, compresstype=zlib, compresslevel=5);
+-- CO tables
+create table t_convertquicklz_co1(a int, b int, c text) with(appendonly, orientation=column, compresstype=quicklz);
+create table t_convertquicklz_co2(a int, b int encoding (compresstype=quicklz), c text) with(appendonly, orientation=column);
+create table t_convertquicklz_co3(a int, b int encoding (compresstype=quicklz), c text encoding (compresslevel=5)) with(appendonly, orientation=column, compresstype=zlib);
+-- heap table, just to help verify the results for AO/CO
+create table t_convertquicklz_heap(a int, b int, c text);
+-- insert some data
+insert into t_convertquicklz_ao1 select i,i,i::text from generate_series(1,1000)i;
+insert into t_convertquicklz_ao2 select i,i,i::text from generate_series(1,1000)i;
+insert into t_convertquicklz_ao3 select i,i,i::text from generate_series(1,1000)i;
+insert into t_convertquicklz_co1 select i,i,i::text from generate_series(1,1000)i;
+insert into t_convertquicklz_co2 select i,i,i::text from generate_series(1,1000)i;
+insert into t_convertquicklz_co3 select i,i,i::text from generate_series(1,1000)i;
+insert into t_convertquicklz_heap select i,i,i::text from generate_series(1,1000)i;
+-- firstly check some unsupported syntax
+alter table t_convertquicklz_ao1 set with(convert_quicklz_to_zstd, reorganize);
+ERROR:  option "convert_quicklz_to_zstd" can only be specified after REORGANIZE
+alter table t_convertquicklz_ao1 set with(reorganize, compresstype=zstd);
+ERROR:  option set with REORGANIZE can only be "convert_quicklz_to_zstd"
+alter table t_convertquicklz_ao1 set with(reorganize, compresstype=zstd, convert_quicklz_to_zstd);
+ERROR:  option set with REORGANIZE can only be "convert_quicklz_to_zstd"
+alter table t_convertquicklz_ao1 set with(reorganize=false, convert_quicklz_to_zstd);
+ERROR:  option set with REORGANIZE can only be specified when REORGANIZE=true
+-- AO tables
+alter table t_convertquicklz_ao1 set with(reorganize, convert_quicklz_to_zstd);
+alter table t_convertquicklz_ao2 set with(reorganize, convert_quicklz_to_zstd);
+alter table t_convertquicklz_ao3 set with(reorganize, convert_quicklz_to_zstd);
+-- check reloptions and pg_appendonly
+execute check_reloptions('t_convertquicklz_ao1');
+ segment_id |                                            reloptions                                             
+------------+---------------------------------------------------------------------------------------------------
+          0 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+          1 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+          2 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+         -1 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_ao1');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | zstd         |             1
+          1 | zstd         |             1
+          2 | zstd         |             1
+         -1 | zstd         |             1
+(4 rows)
+
+execute check_reloptions('t_convertquicklz_ao2');
+ segment_id |                                            reloptions                                             
+------------+---------------------------------------------------------------------------------------------------
+          0 | {appendonly=true,compresstype=zstd,compresslevel=1,blocksize=32768,checksum=true,orientation=row}
+          1 | {appendonly=true,compresstype=zstd,compresslevel=1,blocksize=32768,checksum=true,orientation=row}
+          2 | {appendonly=true,compresstype=zstd,compresslevel=1,blocksize=32768,checksum=true,orientation=row}
+         -1 | {appendonly=true,compresstype=zstd,compresslevel=1,blocksize=32768,checksum=true,orientation=row}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_ao2');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | zstd         |             1
+          1 | zstd         |             1
+          2 | zstd         |             1
+         -1 | zstd         |             1
+(4 rows)
+
+execute check_reloptions('t_convertquicklz_ao3');
+ segment_id |                                            reloptions                                             
+------------+---------------------------------------------------------------------------------------------------
+          0 | {appendonly=true,compresstype=zlib,compresslevel=5,blocksize=32768,checksum=true,orientation=row}
+          1 | {appendonly=true,compresstype=zlib,compresslevel=5,blocksize=32768,checksum=true,orientation=row}
+          2 | {appendonly=true,compresstype=zlib,compresslevel=5,blocksize=32768,checksum=true,orientation=row}
+         -1 | {appendonly=true,compresstype=zlib,compresslevel=5,blocksize=32768,checksum=true,orientation=row}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_ao3');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | zlib         |             5
+          1 | zlib         |             5
+          2 | zlib         |             5
+         -1 | zlib         |             5
+(4 rows)
+
+-- verify results
+select * from t_convertquicklz_ao1 except select * from t_convertquicklz_heap;
+ a | b | c 
+---+---+---
+(0 rows)
+
+select * from t_convertquicklz_ao2 except select * from t_convertquicklz_heap;
+ a | b | c 
+---+---+---
+(0 rows)
+
+select * from t_convertquicklz_ao3 except select * from t_convertquicklz_heap;
+ a | b | c 
+---+---+---
+(0 rows)
+
+-- CO tables
+alter table t_convertquicklz_co1 set with(reorganize, convert_quicklz_to_zstd);
+alter table t_convertquicklz_co2 set with(reorganize, convert_quicklz_to_zstd);
+alter table t_convertquicklz_co3 set with(reorganize, convert_quicklz_to_zstd);
+-- check reloptions, pg_appendonly and pg_attribute_encoding
+execute check_reloptions('t_convertquicklz_co1');
+ segment_id |                       reloptions                       
+------------+--------------------------------------------------------
+          0 | {appendonly=true,orientation=column,compresstype=zstd}
+          1 | {appendonly=true,orientation=column,compresstype=zstd}
+          2 | {appendonly=true,orientation=column,compresstype=zstd}
+         -1 | {appendonly=true,orientation=column,compresstype=zstd}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_co1');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | zstd         |             1
+          1 | zstd         |             1
+          2 | zstd         |             1
+         -1 | zstd         |             1
+(4 rows)
+
+execute check_pg_attribute_encoding('t_convertquicklz_co1');
+ segment_id | attnum |                     attoptions                      
+------------+--------+-----------------------------------------------------
+          0 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+(12 rows)
+
+execute check_reloptions('t_convertquicklz_co2');
+ segment_id |              reloptions              
+------------+--------------------------------------
+          0 | {appendonly=true,orientation=column}
+          1 | {appendonly=true,orientation=column}
+          2 | {appendonly=true,orientation=column}
+         -1 | {appendonly=true,orientation=column}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_co2');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 |              |             0
+          1 |              |             0
+          2 |              |             0
+         -1 |              |             0
+(4 rows)
+
+execute check_pg_attribute_encoding('t_convertquicklz_co2');
+ segment_id | attnum |                     attoptions                      
+------------+--------+-----------------------------------------------------
+          0 |      1 | {compresstype=none,blocksize=32768,compresslevel=0}
+          0 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      3 | {compresstype=none,blocksize=32768,compresslevel=0}
+          1 |      1 | {compresstype=none,blocksize=32768,compresslevel=0}
+          1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      3 | {compresstype=none,blocksize=32768,compresslevel=0}
+          2 |      1 | {compresstype=none,blocksize=32768,compresslevel=0}
+          2 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      3 | {compresstype=none,blocksize=32768,compresslevel=0}
+         -1 |      1 | {compresstype=none,blocksize=32768,compresslevel=0}
+         -1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      3 | {compresstype=none,blocksize=32768,compresslevel=0}
+(12 rows)
+
+execute check_reloptions('t_convertquicklz_co3');
+ segment_id |                       reloptions                       
+------------+--------------------------------------------------------
+          0 | {appendonly=true,orientation=column,compresstype=zlib}
+          1 | {appendonly=true,orientation=column,compresstype=zlib}
+          2 | {appendonly=true,orientation=column,compresstype=zlib}
+         -1 | {appendonly=true,orientation=column,compresstype=zlib}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_co3');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | zlib         |             1
+          1 | zlib         |             1
+          2 | zlib         |             1
+         -1 | zlib         |             1
+(4 rows)
+
+execute check_pg_attribute_encoding('t_convertquicklz_co3');
+ segment_id | attnum |                     attoptions                      
+------------+--------+-----------------------------------------------------
+         -1 |      1 | {compresstype=zlib,compresslevel=1,blocksize=32768}
+         -1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      3 | {compresslevel=5,compresstype=zlib,blocksize=32768}
+          1 |      1 | {compresstype=zlib,compresslevel=1,blocksize=32768}
+          1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      3 | {compresslevel=5,compresstype=zlib,blocksize=32768}
+          0 |      1 | {compresstype=zlib,compresslevel=1,blocksize=32768}
+          0 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      3 | {compresslevel=5,compresstype=zlib,blocksize=32768}
+          2 |      1 | {compresstype=zlib,compresslevel=1,blocksize=32768}
+          2 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      3 | {compresslevel=5,compresstype=zlib,blocksize=32768}
+(12 rows)
+
+-- verify results
+select * from t_convertquicklz_co1 except select * from t_convertquicklz_heap;
+ a | b | c 
+---+---+---
+(0 rows)
+
+select * from t_convertquicklz_co2 except select * from t_convertquicklz_heap;
+ a | b | c 
+---+---+---
+(0 rows)
+
+select * from t_convertquicklz_co3 except select * from t_convertquicklz_heap;
+ a | b | c 
+---+---+---
+(0 rows)
+
+--
+-- the gp_default_storage_options should NOT be respected by REORGANIZE
+--
+create table t_convertquicklz_ao4(a int, b int, c text) with(appendonly, compresstype=quicklz);
+create table t_convertquicklz_co4(a int, b int, c text) with(appendonly, orientation=column, compresstype=quicklz);
+insert into t_convertquicklz_ao4 select i,i,i::text from generate_series(1,1000)i;
+insert into t_convertquicklz_co4 select i,i,i::text from generate_series(1,1000)i;
+set gp_default_storage_options = 'compresstype=quicklz, compresslevel=1';
+-- AO table
+alter table t_convertquicklz_ao4 set with(reorganize, convert_quicklz_to_zstd);
+execute check_reloptions('t_convertquicklz_ao4');
+ segment_id |                                            reloptions                                             
+------------+---------------------------------------------------------------------------------------------------
+          0 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+          1 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+          2 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+         -1 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_ao4');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | zstd         |             1
+          1 | zstd         |             1
+          2 | zstd         |             1
+         -1 | zstd         |             1
+(4 rows)
+
+select * from t_convertquicklz_ao4 except select * from t_convertquicklz_heap;
+ a | b | c 
+---+---+---
+(0 rows)
+
+-- CO table
+alter table t_convertquicklz_co4 set with(reorganize, convert_quicklz_to_zstd);
+execute check_reloptions('t_convertquicklz_co4');
+ segment_id |                       reloptions                       
+------------+--------------------------------------------------------
+          0 | {appendonly=true,orientation=column,compresstype=zstd}
+          1 | {appendonly=true,orientation=column,compresstype=zstd}
+          2 | {appendonly=true,orientation=column,compresstype=zstd}
+         -1 | {appendonly=true,orientation=column,compresstype=zstd}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_co4');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | zstd         |             1
+          1 | zstd         |             1
+          2 | zstd         |             1
+         -1 | zstd         |             1
+(4 rows)
+
+execute check_pg_attribute_encoding('t_convertquicklz_co4');
+ segment_id | attnum |                     attoptions                      
+------------+--------+-----------------------------------------------------
+          0 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+(12 rows)
+
+select * from t_convertquicklz_co4 except select * from t_convertquicklz_heap;
+ a | b | c 
+---+---+---
+(0 rows)
+
+reset gp_default_storage_options;
+--
+-- partitioned table
+--
+-- Case 1: root partition has quicklz reloption.
+-- In this case, the conversion recurses into the child partition so that both
+-- root and child partition will be converted to zstd, except for child partitions
+-- that is not quicklz.
+create table t_convertquicklz_part_ao(a int, b int, c text)
+  with(appendonly=true, compresstype=quicklz)
+  partition by range(b) (start(1) end(900) every(100));
+alter table t_convertquicklz_part_ao
+  add partition non_quicklz start(900) end(1001)
+    with (appendonly=true, compresstype=zlib);
+create table t_convertquicklz_part_co(a int, b int, c text)
+  with(appendonly=true, orientation=column, compresstype=quicklz)
+  partition by range(b) (start(1) end(900) every(100));
+alter table t_convertquicklz_part_co
+  add partition non_quicklz start(900) end(1001)
+    with (appendonly=true, orientation=column, compresstype=zlib);
+insert into t_convertquicklz_part_ao select i,i,i::text from generate_series(1,1000)i;
+insert into t_convertquicklz_part_co select i,i,i::text from generate_series(1,1000)i;
+-- Firstly, just alter one child, and only that child should be converted.
+-- AO table
+alter table t_convertquicklz_part_ao_1_prt_1 set with(reorganize, convert_quicklz_to_zstd);
+execute check_reloptions('t_convertquicklz_part_ao');
+ segment_id |               reloptions               
+------------+----------------------------------------
+          0 | {appendonly=true,compresstype=quicklz}
+          1 | {appendonly=true,compresstype=quicklz}
+          2 | {appendonly=true,compresstype=quicklz}
+         -1 | {appendonly=true,compresstype=quicklz}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_ao');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | quicklz      |             1
+          1 | quicklz      |             1
+          2 | quicklz      |             1
+         -1 | quicklz      |             1
+(4 rows)
+
+execute check_reloptions('t_convertquicklz_part_ao_1_prt_1');
+ segment_id |                                            reloptions                                             
+------------+---------------------------------------------------------------------------------------------------
+          0 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+          1 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+          2 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+         -1 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_ao_1_prt_1');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | zstd         |             1
+          1 | zstd         |             1
+          2 | zstd         |             1
+         -1 | zstd         |             1
+(4 rows)
+
+select * from t_convertquicklz_part_ao except select * from t_convertquicklz_heap;
+ a | b | c 
+---+---+---
+(0 rows)
+
+-- CO table
+alter table t_convertquicklz_part_co_1_prt_1 set with(reorganize, convert_quicklz_to_zstd);
+execute check_reloptions('t_convertquicklz_part_co');
+ segment_id |                        reloptions                         
+------------+-----------------------------------------------------------
+          0 | {appendonly=true,orientation=column,compresstype=quicklz}
+          1 | {appendonly=true,orientation=column,compresstype=quicklz}
+          2 | {appendonly=true,orientation=column,compresstype=quicklz}
+         -1 | {appendonly=true,orientation=column,compresstype=quicklz}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_co');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | quicklz      |             1
+          1 | quicklz      |             1
+          2 | quicklz      |             1
+         -1 | quicklz      |             1
+(4 rows)
+
+execute check_pg_attribute_encoding('t_convertquicklz_part_co');
+ segment_id | attnum |                       attoptions                       
+------------+--------+--------------------------------------------------------
+          0 |      1 | {compresstype=quicklz,compresslevel=1,blocksize=32768}
+          0 |      2 | {compresstype=quicklz,compresslevel=1,blocksize=32768}
+          0 |      3 | {compresstype=quicklz,compresslevel=1,blocksize=32768}
+          1 |      1 | {compresstype=quicklz,compresslevel=1,blocksize=32768}
+          1 |      2 | {compresstype=quicklz,compresslevel=1,blocksize=32768}
+          1 |      3 | {compresstype=quicklz,compresslevel=1,blocksize=32768}
+          2 |      1 | {compresstype=quicklz,compresslevel=1,blocksize=32768}
+          2 |      2 | {compresstype=quicklz,compresslevel=1,blocksize=32768}
+          2 |      3 | {compresstype=quicklz,compresslevel=1,blocksize=32768}
+         -1 |      1 | {compresstype=quicklz,compresslevel=1,blocksize=32768}
+         -1 |      2 | {compresstype=quicklz,compresslevel=1,blocksize=32768}
+         -1 |      3 | {compresstype=quicklz,compresslevel=1,blocksize=32768}
+(12 rows)
+
+execute check_reloptions('t_convertquicklz_part_co_1_prt_1');
+ segment_id |                       reloptions                       
+------------+--------------------------------------------------------
+          0 | {appendonly=true,orientation=column,compresstype=zstd}
+          1 | {appendonly=true,orientation=column,compresstype=zstd}
+          2 | {appendonly=true,orientation=column,compresstype=zstd}
+         -1 | {appendonly=true,orientation=column,compresstype=zstd}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_co_1_prt_1');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | zstd         |             1
+          1 | zstd         |             1
+          2 | zstd         |             1
+         -1 | zstd         |             1
+(4 rows)
+
+execute check_pg_attribute_encoding('t_convertquicklz_part_co_1_prt_1');
+ segment_id | attnum |                     attoptions                      
+------------+--------+-----------------------------------------------------
+          0 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+(12 rows)
+
+select * from t_convertquicklz_part_co except select * from t_convertquicklz_heap;
+ a | b | c 
+---+---+---
+(0 rows)
+
+-- Now alter the root, and all tables besides the one with their own compresstype will be zstd.
+-- AO table
+alter table t_convertquicklz_part_ao set with(reorganize, convert_quicklz_to_zstd);
+execute check_reloptions('t_convertquicklz_part_ao');
+ segment_id |                                            reloptions                                             
+------------+---------------------------------------------------------------------------------------------------
+          0 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+          1 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+          2 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+         -1 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_ao');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | zstd         |             1
+          1 | zstd         |             1
+          2 | zstd         |             1
+         -1 | zstd         |             1
+(4 rows)
+
+execute check_reloptions('t_convertquicklz_part_ao_1_prt_1');
+ segment_id |                                            reloptions                                             
+------------+---------------------------------------------------------------------------------------------------
+          0 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+          1 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+          2 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+         -1 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_ao_1_prt_1');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | zstd         |             1
+          1 | zstd         |             1
+          2 | zstd         |             1
+         -1 | zstd         |             1
+(4 rows)
+
+execute check_reloptions('t_convertquicklz_part_ao_1_prt_non_quicklz');
+ segment_id |                                            reloptions                                             
+------------+---------------------------------------------------------------------------------------------------
+          0 | {appendonly=true,compresstype=zlib,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+          1 | {appendonly=true,compresstype=zlib,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+          2 | {appendonly=true,compresstype=zlib,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+         -1 | {appendonly=true,compresstype=zlib,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_ao_1_prt_non_quicklz');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | zlib         |             1
+          1 | zlib         |             1
+          2 | zlib         |             1
+         -1 | zlib         |             1
+(4 rows)
+
+-- just check one other child partition is enough.
+execute check_reloptions('t_convertquicklz_part_ao_1_prt_2');
+ segment_id |                                            reloptions                                             
+------------+---------------------------------------------------------------------------------------------------
+          0 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+          1 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+          2 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+         -1 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_ao_1_prt_2');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | zstd         |             1
+          1 | zstd         |             1
+          2 | zstd         |             1
+         -1 | zstd         |             1
+(4 rows)
+
+select * from t_convertquicklz_part_ao except select * from t_convertquicklz_heap;
+ a | b | c 
+---+---+---
+(0 rows)
+
+-- CO table
+alter table t_convertquicklz_part_co set with(reorganize, convert_quicklz_to_zstd);
+execute check_reloptions('t_convertquicklz_part_co');
+ segment_id |                       reloptions                       
+------------+--------------------------------------------------------
+         -1 | {appendonly=true,orientation=column,compresstype=zstd}
+          1 | {appendonly=true,orientation=column,compresstype=zstd}
+          2 | {appendonly=true,orientation=column,compresstype=zstd}
+          0 | {appendonly=true,orientation=column,compresstype=zstd}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_co');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+         -1 | zstd         |             1
+          1 | zstd         |             1
+          0 | zstd         |             1
+          2 | zstd         |             1
+(4 rows)
+
+execute check_pg_attribute_encoding('t_convertquicklz_part_co');
+ segment_id | attnum |                     attoptions                      
+------------+--------+-----------------------------------------------------
+         -1 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+(12 rows)
+
+execute check_reloptions('t_convertquicklz_part_co_1_prt_1');
+ segment_id |                       reloptions                       
+------------+--------------------------------------------------------
+          0 | {appendonly=true,orientation=column,compresstype=zstd}
+          1 | {appendonly=true,orientation=column,compresstype=zstd}
+          2 | {appendonly=true,orientation=column,compresstype=zstd}
+         -1 | {appendonly=true,orientation=column,compresstype=zstd}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_co_1_prt_1');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | zstd         |             1
+          1 | zstd         |             1
+          2 | zstd         |             1
+         -1 | zstd         |             1
+(4 rows)
+
+execute check_pg_attribute_encoding('t_convertquicklz_part_co_1_prt_1');
+ segment_id | attnum |                     attoptions                      
+------------+--------+-----------------------------------------------------
+          0 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+(12 rows)
+
+execute check_reloptions('t_convertquicklz_part_co_1_prt_non_quicklz');
+ segment_id |                       reloptions                       
+------------+--------------------------------------------------------
+          0 | {appendonly=true,orientation=column,compresstype=zlib}
+          1 | {appendonly=true,orientation=column,compresstype=zlib}
+          2 | {appendonly=true,orientation=column,compresstype=zlib}
+         -1 | {appendonly=true,orientation=column,compresstype=zlib}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_co_1_prt_non_quicklz');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | zlib         |             1
+          1 | zlib         |             1
+          2 | zlib         |             1
+         -1 | zlib         |             1
+(4 rows)
+
+execute check_pg_attribute_encoding('t_convertquicklz_part_co_1_prt_non_quicklz');
+ segment_id | attnum |                     attoptions                      
+------------+--------+-----------------------------------------------------
+         -1 |      1 | {compresstype=zlib,compresslevel=1,blocksize=32768}
+         -1 |      2 | {compresstype=zlib,compresslevel=1,blocksize=32768}
+         -1 |      3 | {compresstype=zlib,compresslevel=1,blocksize=32768}
+          0 |      1 | {compresstype=zlib,compresslevel=1,blocksize=32768}
+          0 |      2 | {compresstype=zlib,compresslevel=1,blocksize=32768}
+          0 |      3 | {compresstype=zlib,compresslevel=1,blocksize=32768}
+          2 |      1 | {compresstype=zlib,compresslevel=1,blocksize=32768}
+          2 |      2 | {compresstype=zlib,compresslevel=1,blocksize=32768}
+          2 |      3 | {compresstype=zlib,compresslevel=1,blocksize=32768}
+          1 |      1 | {compresstype=zlib,compresslevel=1,blocksize=32768}
+          1 |      2 | {compresstype=zlib,compresslevel=1,blocksize=32768}
+          1 |      3 | {compresstype=zlib,compresslevel=1,blocksize=32768}
+(12 rows)
+
+-- just check one other child partition is enough.
+execute check_reloptions('t_convertquicklz_part_co_1_prt_2');
+ segment_id |                       reloptions                       
+------------+--------------------------------------------------------
+         -1 | {appendonly=true,orientation=column,compresstype=zstd}
+          0 | {appendonly=true,orientation=column,compresstype=zstd}
+          2 | {appendonly=true,orientation=column,compresstype=zstd}
+          1 | {appendonly=true,orientation=column,compresstype=zstd}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_co_1_prt_2');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+         -1 | zstd         |             1
+          0 | zstd         |             1
+          2 | zstd         |             1
+          1 | zstd         |             1
+(4 rows)
+
+execute check_pg_attribute_encoding('t_convertquicklz_part_co_1_prt_2');
+ segment_id | attnum |                     attoptions                      
+------------+--------+-----------------------------------------------------
+         -1 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+(12 rows)
+
+select * from t_convertquicklz_part_co except select * from t_convertquicklz_heap;
+ a | b | c 
+---+---+---
+(0 rows)
+
+-- Case 2: root partition does NOT has quicklz reloption, but some child has.
+-- In this case, altering the root will fix the child.
+create table t_convertquicklz_part_ao2(a int, b int, c text)
+  with(appendonly=true)
+  partition by range(b) (start(1) end(900) every(100));
+alter table t_convertquicklz_part_ao2
+  add partition is_quicklz start(900) end(1001)
+    with (appendonly=true, compresstype=quicklz);
+create table t_convertquicklz_part_co2(a int, b int, c text)
+  with(appendonly=true, orientation=column)
+  partition by range(b) (start(1) end(900) every(100));
+alter table t_convertquicklz_part_co2
+  add partition is_quicklz start(900) end(1001)
+    with (appendonly=true, orientation=column, compresstype=quicklz);
+-- AO table
+alter table t_convertquicklz_part_ao2 set with(reorganize, convert_quicklz_to_zstd);
+execute check_reloptions('t_convertquicklz_part_ao2');
+ segment_id |                                            reloptions                                             
+------------+---------------------------------------------------------------------------------------------------
+          0 | {appendonly=true,blocksize=32768,compresslevel=0,checksum=true,compresstype=none,orientation=row}
+          1 | {appendonly=true,blocksize=32768,compresslevel=0,checksum=true,compresstype=none,orientation=row}
+          2 | {appendonly=true,blocksize=32768,compresslevel=0,checksum=true,compresstype=none,orientation=row}
+         -1 | {appendonly=true,blocksize=32768,compresslevel=0,checksum=true,compresstype=none,orientation=row}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_ao2');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | none         |             0
+          1 | none         |             0
+          2 | none         |             0
+         -1 | none         |             0
+(4 rows)
+
+execute check_reloptions('t_convertquicklz_part_ao2_1_prt_1');
+ segment_id |                                            reloptions                                             
+------------+---------------------------------------------------------------------------------------------------
+          0 | {appendonly=true,blocksize=32768,compresslevel=0,checksum=true,compresstype=none,orientation=row}
+          1 | {appendonly=true,blocksize=32768,compresslevel=0,checksum=true,compresstype=none,orientation=row}
+          2 | {appendonly=true,blocksize=32768,compresslevel=0,checksum=true,compresstype=none,orientation=row}
+         -1 | {appendonly=true,blocksize=32768,compresslevel=0,checksum=true,compresstype=none,orientation=row}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_ao2_1_prt_1');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | none         |             0
+          1 | none         |             0
+          2 | none         |             0
+         -1 | none         |             0
+(4 rows)
+
+execute check_reloptions('t_convertquicklz_part_ao2_1_prt_is_quicklz');
+ segment_id |                                            reloptions                                             
+------------+---------------------------------------------------------------------------------------------------
+          0 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+          1 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+          2 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+         -1 | {appendonly=true,compresstype=zstd,blocksize=32768,compresslevel=1,checksum=true,orientation=row}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_ao2_1_prt_is_quicklz');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | zstd         |             1
+          1 | zstd         |             1
+          2 | zstd         |             1
+         -1 | zstd         |             1
+(4 rows)
+
+-- just check one other child partition is enough.
+execute check_reloptions('t_convertquicklz_part_ao2_1_prt_2');
+ segment_id |                                            reloptions                                             
+------------+---------------------------------------------------------------------------------------------------
+          0 | {appendonly=true,blocksize=32768,compresslevel=0,checksum=true,compresstype=none,orientation=row}
+          1 | {appendonly=true,blocksize=32768,compresslevel=0,checksum=true,compresstype=none,orientation=row}
+          2 | {appendonly=true,blocksize=32768,compresslevel=0,checksum=true,compresstype=none,orientation=row}
+         -1 | {appendonly=true,blocksize=32768,compresslevel=0,checksum=true,compresstype=none,orientation=row}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_ao2_1_prt_2');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 | none         |             0
+          1 | none         |             0
+          2 | none         |             0
+         -1 | none         |             0
+(4 rows)
+
+select * from t_convertquicklz_part_ao2 except select * from t_convertquicklz_heap;
+ a | b | c 
+---+---+---
+(0 rows)
+
+-- CO table
+alter table t_convertquicklz_part_co2 set with(reorganize, convert_quicklz_to_zstd);
+execute check_reloptions('t_convertquicklz_part_co2');
+ segment_id |              reloptions              
+------------+--------------------------------------
+          0 | {appendonly=true,orientation=column}
+          1 | {appendonly=true,orientation=column}
+          2 | {appendonly=true,orientation=column}
+         -1 | {appendonly=true,orientation=column}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_co2');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 |              |             0
+          1 |              |             0
+          2 |              |             0
+         -1 |              |             0
+(4 rows)
+
+execute check_pg_attribute_encoding('t_convertquicklz_part_co2');
+ segment_id | attnum |                     attoptions                      
+------------+--------+-----------------------------------------------------
+          0 |      1 | {compresstype=none,blocksize=32768,compresslevel=0}
+          0 |      2 | {compresstype=none,blocksize=32768,compresslevel=0}
+          0 |      3 | {compresstype=none,blocksize=32768,compresslevel=0}
+          1 |      1 | {compresstype=none,blocksize=32768,compresslevel=0}
+          1 |      2 | {compresstype=none,blocksize=32768,compresslevel=0}
+          1 |      3 | {compresstype=none,blocksize=32768,compresslevel=0}
+          2 |      1 | {compresstype=none,blocksize=32768,compresslevel=0}
+          2 |      2 | {compresstype=none,blocksize=32768,compresslevel=0}
+          2 |      3 | {compresstype=none,blocksize=32768,compresslevel=0}
+         -1 |      1 | {compresstype=none,blocksize=32768,compresslevel=0}
+         -1 |      2 | {compresstype=none,blocksize=32768,compresslevel=0}
+         -1 |      3 | {compresstype=none,blocksize=32768,compresslevel=0}
+(12 rows)
+
+execute check_reloptions('t_convertquicklz_part_co2_1_prt_1');
+ segment_id |              reloptions              
+------------+--------------------------------------
+          0 | {appendonly=true,orientation=column}
+          1 | {appendonly=true,orientation=column}
+          2 | {appendonly=true,orientation=column}
+         -1 | {appendonly=true,orientation=column}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_co2_1_prt_1');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 |              |             0
+          1 |              |             0
+          2 |              |             0
+         -1 |              |             0
+(4 rows)
+
+execute check_pg_attribute_encoding('t_convertquicklz_part_co2_1_prt_1');
+ segment_id | attnum |                     attoptions                      
+------------+--------+-----------------------------------------------------
+          0 |      1 | {compresstype=none,blocksize=32768,compresslevel=0}
+          0 |      2 | {compresstype=none,blocksize=32768,compresslevel=0}
+          0 |      3 | {compresstype=none,blocksize=32768,compresslevel=0}
+          1 |      1 | {compresstype=none,blocksize=32768,compresslevel=0}
+          1 |      2 | {compresstype=none,blocksize=32768,compresslevel=0}
+          1 |      3 | {compresstype=none,blocksize=32768,compresslevel=0}
+          2 |      1 | {compresstype=none,blocksize=32768,compresslevel=0}
+          2 |      2 | {compresstype=none,blocksize=32768,compresslevel=0}
+          2 |      3 | {compresstype=none,blocksize=32768,compresslevel=0}
+         -1 |      1 | {compresstype=none,blocksize=32768,compresslevel=0}
+         -1 |      2 | {compresstype=none,blocksize=32768,compresslevel=0}
+         -1 |      3 | {compresstype=none,blocksize=32768,compresslevel=0}
+(12 rows)
+
+execute check_reloptions('t_convertquicklz_part_co2_1_prt_is_quicklz');
+ segment_id |                       reloptions                       
+------------+--------------------------------------------------------
+         -1 | {appendonly=true,orientation=column,compresstype=zstd}
+          0 | {appendonly=true,orientation=column,compresstype=zstd}
+          1 | {appendonly=true,orientation=column,compresstype=zstd}
+          2 | {appendonly=true,orientation=column,compresstype=zstd}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_co2_1_prt_is_quicklz');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+         -1 | zstd         |             1
+          0 | zstd         |             1
+          2 | zstd         |             1
+          1 | zstd         |             1
+(4 rows)
+
+execute check_pg_attribute_encoding('t_convertquicklz_part_co2_1_prt_is_quicklz');
+ segment_id | attnum |                     attoptions                      
+------------+--------+-----------------------------------------------------
+         -1 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+         -1 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          0 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          1 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      1 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      2 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+          2 |      3 | {compresstype=zstd,compresslevel=1,blocksize=32768}
+(12 rows)
+
+-- just check one other child partition is enough.
+execute check_reloptions('t_convertquicklz_part_co2_1_prt_2');
+ segment_id |              reloptions              
+------------+--------------------------------------
+          0 | {appendonly=true,orientation=column}
+          1 | {appendonly=true,orientation=column}
+          2 | {appendonly=true,orientation=column}
+         -1 | {appendonly=true,orientation=column}
+(4 rows)
+
+execute check_pg_appendonly('t_convertquicklz_part_co2_1_prt_2');
+ segment_id | compresstype | compresslevel 
+------------+--------------+---------------
+          0 |              |             0
+          1 |              |             0
+          2 |              |             0
+         -1 |              |             0
+(4 rows)
+
+execute check_pg_attribute_encoding('t_convertquicklz_part_co2_1_prt_2');
+ segment_id | attnum |                     attoptions                      
+------------+--------+-----------------------------------------------------
+          0 |      1 | {compresstype=none,blocksize=32768,compresslevel=0}
+          0 |      2 | {compresstype=none,blocksize=32768,compresslevel=0}
+          0 |      3 | {compresstype=none,blocksize=32768,compresslevel=0}
+          1 |      1 | {compresstype=none,blocksize=32768,compresslevel=0}
+          1 |      2 | {compresstype=none,blocksize=32768,compresslevel=0}
+          1 |      3 | {compresstype=none,blocksize=32768,compresslevel=0}
+          2 |      1 | {compresstype=none,blocksize=32768,compresslevel=0}
+          2 |      2 | {compresstype=none,blocksize=32768,compresslevel=0}
+          2 |      3 | {compresstype=none,blocksize=32768,compresslevel=0}
+         -1 |      1 | {compresstype=none,blocksize=32768,compresslevel=0}
+         -1 |      2 | {compresstype=none,blocksize=32768,compresslevel=0}
+         -1 |      3 | {compresstype=none,blocksize=32768,compresslevel=0}
+(12 rows)
+
+select * from t_convertquicklz_part_co2 except select * from t_convertquicklz_heap;
+ a | b | c 
+---+---+---
+(0 rows)
+

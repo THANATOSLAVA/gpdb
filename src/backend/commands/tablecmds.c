@@ -507,7 +507,8 @@ static void ATExecPartAddInternal(Relation rel, Node *def);
 static RangeVar *make_temp_table_name(Relation rel, BackendId id);
 static bool prebuild_temp_table(Relation rel, RangeVar *tmpname, DistributedBy *distro,
 								List *opts, bool isTmpTableAo,
-								bool useExistingColumnAttributes);
+								bool useExistingColumnAttributes,
+                                bool convert_quicklz_to_zstd);
 static void ATPartitionCheck(AlterTableType subtype, Relation rel, bool rejectroot, bool recursing);
 static void ATExternalPartitionCheck(AlterTableType subtype, Relation rel, bool recursing);
 
@@ -14577,7 +14578,8 @@ change_dropped_col_datatypes(Relation rel)
 static QueryDesc *
 build_ctas_with_dist(Relation rel, DistributedBy *dist_clause,
 					 List *storage_opts, RangeVar **tmprv,
-					 bool useExistingColumnAttributes)
+					 bool useExistingColumnAttributes,
+					 bool convert_quicklz_to_zstd)
 {
 	Query *q;
 	SelectStmt *s = makeNode(SelectStmt);
@@ -14638,7 +14640,8 @@ build_ctas_with_dist(Relation rel, DistributedBy *dist_clause,
 	pre_built = prebuild_temp_table(rel, tmprel, dist_clause,
 									storage_opts,
 									RelationIsAppendOptimized(rel),
-									useExistingColumnAttributes);
+									useExistingColumnAttributes,
+									convert_quicklz_to_zstd);
 	if (pre_built)
 	{
 		InsertStmt *i = makeNode(InsertStmt);
@@ -14786,7 +14789,7 @@ make_temp_table_name(Relation rel, BackendId id)
  */
 static bool
 prebuild_temp_table(Relation rel, RangeVar *tmpname, DistributedBy *distro, List *opts,
-					bool isTmpTableAo, bool useExistingColumnAttributes)
+					bool isTmpTableAo, bool useExistingColumnAttributes, bool convert_quicklz_to_zstd)
 {
 	bool need_rebuild = false;
 	int attno = 0;
@@ -14823,6 +14826,13 @@ prebuild_temp_table(Relation rel, RangeVar *tmpname, DistributedBy *distro, List
 		rel->rd_rel->relhasindex)
 		need_rebuild = true;
 
+	/*
+	 * If we want to convert quicklz to zstd, we have to rebuild to apply 
+	 * the compression change.
+	 */
+	if (convert_quicklz_to_zstd)
+		need_rebuild = true;
+
 	if (need_rebuild)
 	{
 		CreateStmt *cs = makeNode(CreateStmt);
@@ -14856,6 +14866,24 @@ prebuild_temp_table(Relation rel, RangeVar *tmpname, DistributedBy *distro, List
 			*/
 			cs->options = build_ao_rel_storage_opts(cs->options, rel);
 		}
+
+        if (convert_quicklz_to_zstd)
+        {
+            ListCell *lc;
+            foreach(lc, cs->options)
+            {
+                DefElem *de = lfirst(lc);
+                if (pg_strcasecmp(de->defname, SOPT_COMPTYPE) == 0)
+                {
+                    char *name = defGetString(de);
+                    if (pg_strcasecmp(name, "quicklz") == 0)
+                    {
+                        char *compresstype = "zstd";
+                        de->arg = (Node *) makeString(compresstype);
+                    }
+                }
+            }
+        }
 
 		if (RelationIsAoCols(rel) && useExistingColumnAttributes)
 			col_encs = RelationGetUntransformedAttributeOptions(rel);
@@ -14919,7 +14947,27 @@ prebuild_temp_table(Relation rel, RangeVar *tmpname, DistributedBy *distro, List
 
 			/* Per column encoding settings */
 			if (col_encs)
+            {
+                ListCell *lc;
 				cd->encoding = col_encs[attno];
+                foreach(lc, cd->encoding)
+                {
+                    DefElem *dl = (DefElem *) lfirst(lc);
+                    /* 
+                     * Convert quicklz to zstd if required.
+                     */
+                    if (pg_strncasecmp(dl->defname, SOPT_COMPTYPE, strlen(SOPT_COMPTYPE)) == 0
+                            && convert_quicklz_to_zstd)
+                    {
+                        char *name = defGetString(dl);
+                        if (pg_strcasecmp(name, "quicklz") == 0)
+                        {
+                            char *compresstype = "zstd";
+                            dl->arg = (Node *) makeString(compresstype);
+                        }
+                    }
+                }
+            }
 
 			tname->location = -1;
 			cd->typeName = tname;
@@ -15233,7 +15281,8 @@ ATExecExpandTableCTAS(AlterTableCmd *rootCmd, Relation rel, AlterTableCmd *cmd)
 		queryDesc = build_ctas_with_dist(rel, distby,
 						untransformRelOptions(get_rel_opts(rel)),
 						&tmprv,
-						true);
+						true,
+						false);
 
 		/*
 		 * bypass gpmon info collecting in following ExecutorStart
@@ -15322,6 +15371,7 @@ ATExecExpandTableCTAS(AlterTableCmd *rootCmd, Relation rel, AlterTableCmd *cmd)
 						false, /* target_is_pg_class */
 						false, /* swap_toast_by_content */
 						false, /* swap_stats */
+						false, /* swap_storage_options */
 						true,
 						RecentXmin,
 						ReadNextMultiXactId(),
@@ -15394,6 +15444,7 @@ ATExecSetDistributedBy(Relation rel, Node *node, AlterTableCmd *cmd)
 	bool 				save_optimizer_replicated_table_insert;
 	Oid					relationOid = InvalidOid;
 	AutoStatsCmdType 	cmdType = AUTOSTATS_CMDTYPE_SENTINEL;
+    bool        convert_quicklz_to_zstd = false;
 
 	/* Can't ALTER TABLE SET system catalogs */
 	if (IsSystemRelation(rel))
@@ -15426,48 +15477,74 @@ ATExecSetDistributedBy(Relation rel, Node *node, AlterTableCmd *cmd)
 	if (Gp_role == GP_ROLE_DISPATCH && ldistro)
 		ldistro->numsegments = numsegments;
 
-	if (Gp_role == GP_ROLE_DISPATCH)
+	/*
+	 * Figure out whether we need to force_reorg and convert_quicklz_to_zstd.
+	 *
+	 * We need to figure out convert_quicklz_to_zstd on both QD and QE since
+	 * that affects whether we need to swap storage options in swap_relation_files.
+	 * 
+	 * Although QE does not need to know force_reorg since that decision only 
+	 * affects whether QD generates CTAS, it is no harm to process it on QE so
+	 * all the lwith-clause related code sits together.
+	 */
+	if (lwith)
 	{
-		if (lwith)
+		char		*reorg_str = "reorganize";
+
+		DefElem *def = linitial(lwith);
+		if (pg_strcasecmp(reorg_str, def->defname) == 0)
 		{
-			char		*reorg_str = "reorganize";
-			List		*nlist = NIL;
-
-			if (list_length(lwith) > 1)
-			{
-				ereport(ERROR,
-						(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-						 errmsg("cannot specify more than one option in WITH clause")));
-			}
-
-			DefElem *def = linitial(lwith);
-			if (pg_strcasecmp(reorg_str, def->defname) == 0)
-			{
-				if (!def->arg)
-					force_reorg = true;
-				else if (IsA(def->arg, String) && pg_strcasecmp("TRUE", strVal(def->arg)) == 0)
-					force_reorg = true;
-				else if (IsA(def->arg, String) && pg_strcasecmp("FALSE", strVal(def->arg)) == 0)
-					force_reorg = false;
-				else
-				{
-					ereport(ERROR,
-							(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-							 errmsg("invalid REORGANIZE option"),
-							 errhint("Valid REORGANIZE options are \"true\" or \"false\".")));
-				}
-			}
+			if (!def->arg)
+				force_reorg = true;
+			else if (IsA(def->arg, String) && pg_strcasecmp("TRUE", strVal(def->arg)) == 0)
+				force_reorg = true;
+			else if (IsA(def->arg, String) && pg_strcasecmp("FALSE", strVal(def->arg)) == 0)
+				force_reorg = false;
 			else
 			{
 				ereport(ERROR,
-						(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
-						 errmsg("option \"%s\" not supported",
-								def->defname)));
+						(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+						 errmsg("invalid REORGANIZE option"),
+						 errhint("Valid REORGANIZE options are \"true\" or \"false\".")));
 			}
-
-			lwith = nlist;
+		}
+		else if (pg_strcasecmp("convert_quicklz_to_zstd", def->defname) == 0)
+		{
+			ereport(ERROR,
+					(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+					 errmsg("option \"%s\" can only be specified after REORGANIZE", def->defname)));
+		}
+		else
+		{
+			ereport(ERROR,
+					(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+					 errmsg("option \"%s\" not supported", def->defname)));
 		}
 
+        if (list_length(lwith) > 1)
+        {
+            if (!force_reorg)
+                ereport(ERROR,
+                        (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+                         errmsg("option set with REORGANIZE can only be specified when REORGANIZE=true")));
+
+            lc = lnext(list_head(lwith));
+
+            def = lfirst(lc);
+            int			kw_len = strlen(def->defname);
+
+            if (pg_strncasecmp("convert_quicklz_to_zstd", def->defname, kw_len) != 0)
+                ereport(ERROR,
+                        (errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
+                         errmsg("option set with REORGANIZE can only be \"%s\"",
+                                "convert_quicklz_to_zstd")));
+
+            convert_quicklz_to_zstd = true;
+        }
+    }
+
+	if (Gp_role == GP_ROLE_DISPATCH)
+	{
 		if (ldistro)
 			change_policy = true;
 
@@ -15770,7 +15847,8 @@ ATExecSetDistributedBy(Relation rel, Node *node, AlterTableCmd *cmd)
 		queryDesc = build_ctas_with_dist(rel, ldistro,
 						untransformRelOptions(get_rel_opts(rel)),
 						&tmprv,
-						true);
+						true,
+						convert_quicklz_to_zstd);
 
 		/*
 		 * bypass gpmon info collecting in following ExecutorStart
@@ -15913,6 +15991,7 @@ ATExecSetDistributedBy(Relation rel, Node *node, AlterTableCmd *cmd)
 						false, /* target_is_pg_class */
 						false, /* swap_toast_by_content */
 						false, /* swap_stats */
+						convert_quicklz_to_zstd, /* swap_storage_options */
 						true,
 						RecentXmin,
 						ReadNextMultiXactId(),

@@ -1363,6 +1363,7 @@ void
 swap_relation_files(Oid r1, Oid r2, bool target_is_pg_class,
 					bool swap_toast_by_content,
 					bool swap_stats,
+					bool swap_storage_options,
 					bool is_internal,
 					TransactionId frozenXid,
 					MultiXactId cutoffMulti,
@@ -1394,10 +1395,38 @@ swap_relation_files(Oid r1, Oid r2, bool target_is_pg_class,
 		elog(ERROR, "cache lookup failed for relation %u", r2);
 	relform2 = (Form_pg_class) GETSTRUCT(reltup2);
 
+	/* We do not support any case where the two relations have different storage */
+	Assert(relform1->relstorage == relform2->relstorage);
+
 	isAO1 = (relform1->relstorage == RELSTORAGE_AOROWS ||
 			 relform1->relstorage == RELSTORAGE_AOCOLS);
 	isAO2 = (relform2->relstorage == RELSTORAGE_AOROWS ||
 			 relform2->relstorage == RELSTORAGE_AOCOLS);
+
+    /* Also swap storage options if required */
+    if (swap_storage_options)
+    {
+		Datum       val[Natts_pg_class] = {0};
+		bool        null[Natts_pg_class] = {0};
+		bool        repl[Natts_pg_class] = {0};
+		bool        isNull;
+
+		val[Anum_pg_class_reloptions - 1] = SysCacheGetAttr(RELOID, reltup2, Anum_pg_class_reloptions, &isNull);
+		null[Anum_pg_class_reloptions - 1] = isNull;
+		repl[Anum_pg_class_reloptions - 1] = true;
+
+		reltup1 = heap_modify_tuple(reltup1, RelationGetDescr(relRelation),
+									val, null, repl);
+		relform1 = (Form_pg_class) GETSTRUCT(reltup1);
+
+        /* If the table being rewritten is CO, swap pg_attribute_encoding entries too */
+        if (relform1->relstorage == RELSTORAGE_AOCOLS && 
+                relform2->relstorage == RELSTORAGE_AOCOLS)
+        {
+            RemoveAttributeEncodingsByRelid(r1);
+            cloneAttributeEncoding(r2, r1, relform2->relnatts);
+        }
+	}
 
 	relfilenode1 = relform1->relfilenode;
 	relfilenode2 = relform2->relfilenode;
@@ -1608,6 +1637,7 @@ swap_relation_files(Oid r1, Oid r2, bool target_is_pg_class,
 									target_is_pg_class,
 									swap_toast_by_content,
 									swap_stats,
+									false,
 									is_internal,
 									frozenXid,
 									cutoffMulti,
@@ -1672,6 +1702,7 @@ swap_relation_files(Oid r1, Oid r2, bool target_is_pg_class,
 							target_is_pg_class,
 							swap_toast_by_content,
 							swap_stats,
+							false, /* swap_storage_options */
 							is_internal,
 							InvalidTransactionId,
 							InvalidMultiXactId,
@@ -1746,6 +1777,7 @@ finish_heap_swap(Oid OIDOldHeap, Oid OIDNewHeap,
 						(OIDOldHeap == RelationRelationId),
 						swap_toast_by_content,
 						swap_stats,
+						false, /* swap_storage_options */
 						is_internal,
 						frozenXid, cutoffMulti, mapped_tables);
 
