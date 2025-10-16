@@ -1747,7 +1747,88 @@ jobs:
       - name: 'Pull release package for gpdb7_oel9'
         run: 'mkdir -p ../abi_test_gpdb7_oel9 && cd ../abi_test_gpdb7_oel9 && aws s3 --endpoint-url $AWS_ENDPOINT_URL cp ${{needs.abi_test_gpdb7_oel9.outputs.artifact-url}} . &&  tar -xzvf release*'
         shell: bash -l {0}
-
+      
+      - name: Repackage tar.gz files to remove top-level directory
+        shell: bash -l {0}
+        run: |
+          cd ..
+          set -ex
+          
+          # Function to repackage a tar.gz file
+          repackage_tar() {
+            local tar_file="$1"
+            if [[ -f "$tar_file" ]]; then
+              echo "Repackaging $tar_file"
+              local dir=$(dirname "$tar_file")
+              local filename=$(basename "$tar_file")
+              local temp_dir="${dir}/temp_extract_$$"
+              
+              # Create temp directory and extract
+              mkdir -p "$temp_dir"
+              tar -xzf "$tar_file" -C "$temp_dir"
+              
+              # Find the top-level directory (should be only one)
+              local top_dir=$(ls "$temp_dir")
+              
+              # Repackage without the top-level directory
+              tar -czf "${tar_file}.new" -C "$temp_dir/$top_dir" .
+              
+              # Replace original with new tar
+              mv "${tar_file}.new" "$tar_file"
+              
+              # Clean up
+              rm -rf "$temp_dir"
+              echo "Repackaged $tar_file successfully"
+            fi
+          }
+          
+          # Process all tar.gz files in gpdb6 directories
+          for tar_file in abi_test_gpdb6_centos7/RHEL7/*.tar.gz; do
+            [[ -f "$tar_file" ]] && repackage_tar "$tar_file"
+          done
+          
+          for tar_file in abi_test_gpdb6_rhel8/RHEL8/*.tar.gz; do
+            [[ -f "$tar_file" ]] && repackage_tar "$tar_file"
+          done
+          
+          for tar_file in abi_test_gpdb6_rhel9/RHEL9/*.tar.gz; do
+            [[ -f "$tar_file" ]] && repackage_tar "$tar_file"
+          done
+          
+          for tar_file in abi_test_gpdb6_rocky9/ROCKY9/*.tar.gz; do
+            [[ -f "$tar_file" ]] && repackage_tar "$tar_file"
+          done
+          
+          for tar_file in abi_test_gpdb6_oel9/OEL9/*.tar.gz; do
+            [[ -f "$tar_file" ]] && repackage_tar "$tar_file"
+          done
+          
+          # Process all tar.gz files in gpdb7 directories
+          for tar_file in abi_test_gpdb7_rhel8/RHEL8/*.tar.gz; do
+            [[ -f "$tar_file" ]] && repackage_tar "$tar_file"
+          done
+          
+          for tar_file in abi_test_gpdb7_rocky8/ROCKY8/*.tar.gz; do
+            [[ -f "$tar_file" ]] && repackage_tar "$tar_file"
+          done
+          
+          for tar_file in abi_test_gpdb7_oel8/OEL8/*.tar.gz; do
+            [[ -f "$tar_file" ]] && repackage_tar "$tar_file"
+          done
+          
+          for tar_file in abi_test_gpdb7_rhel9/RHEL9/*.tar.gz; do
+            [[ -f "$tar_file" ]] && repackage_tar "$tar_file"
+          done
+          
+          for tar_file in abi_test_gpdb7_rocky9/ROCKY9/*.tar.gz; do
+            [[ -f "$tar_file" ]] && repackage_tar "$tar_file"
+          done
+          
+          for tar_file in abi_test_gpdb7_oel9/OEL9/*.tar.gz; do
+            [[ -f "$tar_file" ]] && repackage_tar "$tar_file"
+          done
+          
+          echo "All tar.gz files have been repackaged"
       - name: Push Individual Tars
         shell: bash -l {0}
         run: |
