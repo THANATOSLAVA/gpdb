@@ -934,6 +934,17 @@ resources:
     path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/madlib_gppkg
     path_pattern: 'madlib-(?P<version>\d+\.\d+\.\d+)-gp6-[[ dist ]]-x86_64-\d+\.gppkg$'
 {% endif %}
+{% if compile_platform == "rocky9" %}
+- name: libidn1X_tar
+  type: artifactory-resource
+  icon: archive
+  source:
+    <<: *brcm_jfrog_svc_account_artifacts_credentials
+    repository: ((jf-artifactory-virtual-repo))
+    path: greenplum/gp-internal-artifacts/madlib-snowflakes
+    path_pattern: 'libidn-(?P<version>1\.4)\.tar\.gz$'
+{% endif %}
+
 - name: cmake_tar
   type: artifactory-resource
   icon: archive
@@ -3006,6 +3017,10 @@ jobs:
         <<: *get_default_params
       - get: boost
         <<: *get_default_params
+{% if compile_platform == "rocky9" %}
+      - get: libidn1X_tar
+        <<: *get_default_params
+{% endif %}
       - get: gpdb_src
         <<: *get_default_params
         trigger: true
