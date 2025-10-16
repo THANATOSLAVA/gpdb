@@ -365,6 +365,12 @@ class GPCatalog():
         self._tables['pg_amop']._setKnownDifferences("oid amopopr")
         self._tables['pg_amproc']._setKnownDifferences("oid")
 
+        # TGP-8787: Inconsistent password in pg_authid when password_hash_algorithm is set to SCRAM-SHA-256
+        # SCRAM uses random salts, so each segment generates different hash values for the same password.
+        # This is expected behavior since authentication only happens on the coordinator.
+        # Values of rolpassword in table pg_authid will differ across segments - ignore these inconsistencies.
+        self._tables['pg_authid']._setKnownDifferences("rolpassword")
+
     def _validate(self):
         """
         Check that all tables defined in the catalog have either been marked

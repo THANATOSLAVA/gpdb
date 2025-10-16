@@ -589,6 +589,16 @@ Feature: gpcheckcat tests
         Then gpcheckcat should print "Found no catalog issue" to stdout
         And the user runs "dropdb miss_attr_db5"
 
+        Scenario: gpcheckcat succeeds when password hash algorithm set to SCRAM-SHA-256 and password is different across segments
+            Given database "all_good" is dropped and recreated
+            And the user runs "gpconfig  -c password_hash_algorithm -v 'scram-sha-256'"
+            And the user runs "gpstop -u"
+            Then gpstop should return a return code of 0
+            And the user runs "psql all_good -c "create role test_role1""
+            And the user runs "psql all_good -c "alter role test_role1 with password 'abc123';""
+            Then the user runs "gpcheckcat -R inconsistent all_good"
+            Then gpcheckcat should print "Found no catalog issue" to stdout
+
 ########################### @concourse_cluster tests ###########################
 # The @concourse_cluster tag denotes the scenario that requires a remote cluster
 
