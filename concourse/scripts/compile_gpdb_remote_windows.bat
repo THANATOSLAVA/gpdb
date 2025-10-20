@@ -23,7 +23,8 @@ cmake --build . --config Release --target ALL_BUILD
 cmake --build . --config Release --target INSTALL
 
 REM create msi package
-mv %WORK_DIR%\gpdb_src\gpAux\client\greenplum-python\greenplumpython %WORK_DIR%\greenplum-db-devel\bin\
+mkdir %WORK_DIR%\greenplum-db-devel\lib\python\
+mv %WORK_DIR%\gpdb_src\gpAux\client\greenplum-python\greenplumpython %WORK_DIR%\greenplum-db-devel\lib\python\
 cd %WORK_DIR%\gpdb_src\gpAux\client\install\src\windows\
 @call CopyDependencies.bat C:\dep %WORK_DIR%\greenplum-db-devel
 @call CreatePackage.bat %WORK_DIR%\greenplum-db-devel %GPDB_VERSION%
