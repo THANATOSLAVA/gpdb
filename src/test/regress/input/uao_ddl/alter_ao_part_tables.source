@@ -146,3 +146,21 @@ select count(*) as visible_tuples_post_vacuum from sto_altap3;
 set gp_select_invisible=true;
 select count(*) as all_tuples_post_vacuum from sto_altap3;
 set gp_select_invisible=false;
+
+--
+-- Add a CO partition with various reloption syntax.
+-- When creation succeeded, it should have correct pg_attribute_encoding entry.
+--
+create table sto_addpartco(a int, b int) partition by range(b)
+(partition p1 start(0) end(10));
+-- invalid syntax
+alter table sto_addpartco add partition p2 start(10) end (20) with(appendonly, orientation);
+alter table sto_addpartco add partition p2 start(10) end (20) with(appendonly=column);
+alter table sto_addpartco add partition p2 start(10) end (20) with(appendonly, orientation=col);
+-- valid syntax
+alter table sto_addpartco add partition p2 start(10) end (20) with(appendonly, orientation=column);
+alter table sto_addpartco add partition p3 start(20) end (30) with(appendonly=true, orientation=column);
+insert into sto_addpartco values(5,5),(15,15),(25,25);
+select attnum,attoptions from pg_attribute_encoding where attrelid = 'sto_addpartco_1_prt_p2'::regclass;
+select attnum,attoptions from pg_attribute_encoding where attrelid = 'sto_addpartco_1_prt_p3'::regclass;
+select * from sto_addpartco;

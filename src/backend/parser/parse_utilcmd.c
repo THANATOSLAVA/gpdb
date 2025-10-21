@@ -4703,6 +4703,7 @@ co_explicitly_disabled(List *opts)
 /*
  * Tell the caller whether appendonly=true and orientation=column
  * have been specified.
+ * Note that 'appendonly' can have no argument which implies 'appendonly=true'.
  */
 bool
 is_aocs(List *opts)
@@ -4720,17 +4721,15 @@ is_aocs(List *opts)
 		char *arg = NULL;
 
 		/* Argument will be a Value */
-		if (!el->arg)
-		{
-			continue;
-		}
-
-		arg = defGetString(el);
+		if (el->arg)
+			arg = defGetString(el);
 
 		if (pg_strcasecmp("appendonly", el->defname) == 0)
 		{
 			found_ao = true;
-			if (!parse_bool(arg, &aovalue))
+			if (!arg)
+				aovalue = true;
+			else if (!parse_bool(arg, &aovalue))
 				ereport(ERROR,
 						(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
 						 errmsg("invalid value for option \"appendonly\"")));
@@ -4738,6 +4737,10 @@ is_aocs(List *opts)
 		else if (pg_strcasecmp("orientation", el->defname) == 0)
 		{
 			found_cs = true;
+			if (!arg)
+				ereport(ERROR,
+						(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+						 errmsg("option \"orientation\" must specify a value")));
 			csvalue = pg_strcasecmp("column", arg) == 0;
 		}
 	}
