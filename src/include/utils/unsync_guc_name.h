@@ -434,6 +434,7 @@
 		"optimizer_force_expanded_distinct_aggs",
 		"optimizer_force_multistage_agg",
 		"optimizer_force_three_stage_scalar_dqa",
+		"optimizer_force_single_segment_replicated_join",
 		"optimizer_join_arity_for_associativity_commutativity",
 		"optimizer_join_order",
 		"optimizer_join_order_threshold",

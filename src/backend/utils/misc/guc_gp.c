@@ -442,6 +442,7 @@ bool		optimizer_enable_orderedagg;
 bool		optimizer_enable_predicate_pushdown_below_view;
 bool		optimizer_enable_range_predicate_dpe;
 bool		optimizer_enable_subplans_with_cte_nomotion;
+bool 		optimizer_force_single_segment_replicated_join;
 
 /* Analyze related GUCs for Optimizer */
 bool		optimizer_analyze_root_partition;
@@ -3432,6 +3433,17 @@ struct config_bool ConfigureNamesBool_gp[] =
 		 &optimizer_force_comprehensive_join_implementation,
 		 false,
 		 NULL, NULL, NULL
+	},
+
+	{
+		{"optimizer_force_single_segment_replicated_join", PGC_USERSET, QUERY_TUNING_METHOD,
+			gettext_noop("Limits GPORCA to explore single-segment execution plans for nestloop joins involving replicated tables."),
+			NULL,
+			GUC_NOT_IN_SAMPLE
+		},
+		&optimizer_force_single_segment_replicated_join,
+		false,
+		NULL, NULL, NULL
 	},
 
 	{

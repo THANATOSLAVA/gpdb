@@ -770,6 +770,10 @@ public:
 	static CColRefArray *PdrgpcrRedistributableSubset(
 		CMemoryPool *mp, CColRefArray *colref_array);
 
+	// return a redistributable column from the given columns
+	static CColRef *ExtractRedistributableKey(CMemoryPool *mp,
+											  CColRefSet *pcrs);
+
 	// check if hashing is possible for the given columns
 	static BOOL IsHashable(CColRefArray *colref_array);
 

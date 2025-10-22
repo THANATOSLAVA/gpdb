@@ -240,6 +240,9 @@ enum EOptTraceFlag
 	// Consider predicate pushdown below views with cast'd columns
 	EopttraceEnablePredPushdownBelowView = 103047,
 
+	// Consider single-segment execution plans for NLjoins involving replicated tables
+	EopttraceForceSingleSegReplicatedJoin = 103048,
+
 	///////////////////////////////////////////////////////
 	///////////////////// statistics flags ////////////////
 	//////////////////////////////////////////////////////

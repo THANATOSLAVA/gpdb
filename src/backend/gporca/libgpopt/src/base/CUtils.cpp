@@ -10,6 +10,7 @@
 //---------------------------------------------------------------------------
 #include "gpopt/base/CUtils.h"
 
+#include "gpos/common/CAutoRef.h"
 #include "gpos/common/clibwrapper.h"
 #include "gpos/common/syslibwrapper.h"
 #include "gpos/io/CFileDescriptor.h"
@@ -3170,6 +3171,29 @@ CUtils::PdrgpcrRedistributableSubset(CMemoryPool *mp,
 	}
 
 	return pdrgpcrRedist;
+}
+
+// return a redistributable column (the first encountered) from the given
+// columns
+CColRef *
+CUtils::ExtractRedistributableKey(CMemoryPool *mp, CColRefSet *pcrs)
+{
+	GPOS_ASSERT(NULL != pcrs);
+
+	CAutoRef<CColRefArray> colref_array(pcrs->Pdrgpcr(mp));
+
+	const ULONG size = colref_array->Size();
+	for (ULONG ul = 0; ul < size; ul++)
+	{
+		CColRef *colref = (*colref_array)[ul];
+		const IMDType *pmdtype = colref->RetrieveType();
+		if (pmdtype->IsRedistributable())
+		{
+			return colref;
+		}
+	}
+
+	return NULL;
 }
 
 // check if hashing is possible for the given columns

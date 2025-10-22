@@ -509,6 +509,36 @@ select c from rep_tab where c in (select distinct a from dist_tab);
 explain select c from rep_tab where c in (select distinct d from rand_tab);
 select c from rep_tab where c in (select distinct d from rand_tab);
 
+-- ORCA: test NLJ to generate plan with inner side Hashed
+-- (if possible) with replicated tables
+create table base_type_t(a int, b int) distributed by (a);
+create table test_non_hashable(distkey base_type_t) distributed replicated;
+insert into test_non_hashable values ((1,2));
+insert into test_non_hashable values ((2,3));
+insert into test_non_hashable values ((1,2));
+
+-- Predicate column is hashable; Hash Filter on inner's predicate col
+explain (costs off, verbose)
+select * from rep_tab t1 cross join rep_tab t2 where t1.c > t2.c;
+select * from rep_tab t1 cross join rep_tab t2 where t1.c > t2.c;
+
+-- At least one column on inner is hashable; Hash Filter on inner ctid
+-- setting GUC to ensure inner is non_hashable table
+set optimizer_join_order = query;
+explain (costs off, verbose)
+select * from rep_tab cross join test_non_hashable;
+select * from rep_tab cross join test_non_hashable;
+
+-- None of the columns on the inner are hashable; No Hash Filter or Motion
+-- (executed on single segment)
+explain (costs off)
+select * from rep_tab cross join (select distkey from test_non_hashable union all select distkey from test_non_hashable)t;
+select * from rep_tab cross join (select distkey from test_non_hashable union all select distkey from test_non_hashable)t;
+
+reset optimizer_join_order;
+drop table test_non_hashable;
+drop table base_type_t;
+
 -- test for optimizer_enable_replicated_table
 explain (costs off) select * from rep_tab;
 set optimizer_enable_replicated_table=off;

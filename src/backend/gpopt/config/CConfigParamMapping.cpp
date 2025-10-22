@@ -280,6 +280,12 @@ CConfigParamMapping::SConfigMappingElem CConfigParamMapping::m_elements[] = {
 	 false,	 // m_negate_param
 	 GPOS_WSZ_LIT("Enable ordered aggregate plans.")},
 
+	{EopttraceForceSingleSegReplicatedJoin,
+	 &optimizer_force_single_segment_replicated_join,
+	 false,	 // m_negate_param
+	 GPOS_WSZ_LIT(
+		 "Limits ORCA to explore single-segment plans for NLjoins involving replicated tables.")},
+
 	{EopttraceEnablePredPushdownBelowView,
 	 &optimizer_enable_predicate_pushdown_below_view,
 	 false,	 // m_negate_param

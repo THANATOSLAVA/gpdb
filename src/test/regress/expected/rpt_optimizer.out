@@ -1243,6 +1243,112 @@ select c from rep_tab where c in (select distinct d from rand_tab);
  2
 (2 rows)
 
+-- ORCA: test NLJ to generate plan with inner side Hashed
+-- (if possible) with replicated tables
+create table base_type_t(a int, b int) distributed by (a);
+create table test_non_hashable(distkey base_type_t) distributed replicated;
+insert into test_non_hashable values ((1,2));
+insert into test_non_hashable values ((2,3));
+insert into test_non_hashable values ((1,2));
+-- Predicate column is hashable; Hash Filter on inner's predicate col
+explain (costs off, verbose)
+select * from rep_tab t1 cross join rep_tab t2 where t1.c > t2.c;
+                            QUERY PLAN                             
+-------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   Output: rep_tab_1.c, rep_tab.c
+   ->  Nested Loop
+         Output: rep_tab_1.c, rep_tab.c
+         Join Filter: (rep_tab_1.c > rep_tab.c)
+         ->  Seq Scan on rpt.rep_tab rep_tab_1
+               Output: rep_tab_1.c
+         ->  Materialize
+               Output: rep_tab.c
+               ->  Result
+                     Output: rep_tab.c
+                     ->  Seq Scan on rpt.rep_tab
+                           Output: rep_tab.c
+ Optimizer: Pivotal Optimizer (GPORCA)
+ Settings: enable_bitmapscan=off, enable_seqscan=off, optimizer=on
+(15 rows)
+
+select * from rep_tab t1 cross join rep_tab t2 where t1.c > t2.c;
+ c | c 
+---+---
+ 2 | 1
+(1 row)
+
+-- At least one column on inner is hashable; Hash Filter on inner ctid
+-- setting GUC to ensure inner is non_hashable table
+set optimizer_join_order = query;
+explain (costs off, verbose)
+select * from rep_tab cross join test_non_hashable;
+                                          QUERY PLAN                                           
+-----------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   Output: rep_tab.c, test_non_hashable.distkey
+   ->  Nested Loop
+         Output: rep_tab.c, test_non_hashable.distkey
+         Join Filter: true
+         ->  Seq Scan on rpt.rep_tab
+               Output: rep_tab.c
+         ->  Materialize
+               Output: test_non_hashable.distkey, test_non_hashable.ctid
+               ->  Result
+                     Output: test_non_hashable.distkey, test_non_hashable.ctid
+                     ->  Seq Scan on rpt.test_non_hashable
+                           Output: test_non_hashable.distkey, test_non_hashable.ctid
+ Optimizer: Pivotal Optimizer (GPORCA)
+ Settings: enable_bitmapscan=off, enable_seqscan=off, optimizer=on, optimizer_join_order=query
+(15 rows)
+
+select * from rep_tab cross join test_non_hashable;
+ c | distkey 
+---+---------
+ 1 | (1,2)
+ 1 | (1,2)
+ 2 | (1,2)
+ 2 | (1,2)
+ 1 | (2,3)
+ 2 | (2,3)
+(6 rows)
+
+-- None of the columns on the inner are hashable; No Hash Filter or Motion
+-- (executed on single segment)
+explain (costs off)
+select * from rep_tab cross join (select distkey from test_non_hashable union all select distkey from test_non_hashable)t;
+                             QUERY PLAN                              
+---------------------------------------------------------------------
+ Gather Motion 1:1  (slice1; segments: 1)
+   ->  Nested Loop
+         Join Filter: true
+         ->  Seq Scan on rep_tab
+         ->  Append
+               ->  Seq Scan on test_non_hashable
+               ->  Seq Scan on test_non_hashable test_non_hashable_1
+ Optimizer: Pivotal Optimizer (GPORCA)
+(8 rows)
+
+select * from rep_tab cross join (select distkey from test_non_hashable union all select distkey from test_non_hashable)t;
+ c | distkey 
+---+---------
+ 1 | (1,2)
+ 1 | (2,3)
+ 1 | (1,2)
+ 1 | (1,2)
+ 1 | (2,3)
+ 1 | (1,2)
+ 2 | (1,2)
+ 2 | (2,3)
+ 2 | (1,2)
+ 2 | (1,2)
+ 2 | (2,3)
+ 2 | (1,2)
+(12 rows)
+
+reset optimizer_join_order;
+drop table test_non_hashable;
+drop table base_type_t;
 -- test for optimizer_enable_replicated_table
 explain (costs off) select * from rep_tab;
                 QUERY PLAN
