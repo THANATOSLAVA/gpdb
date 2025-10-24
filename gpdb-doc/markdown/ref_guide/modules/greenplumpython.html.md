@@ -10,6 +10,9 @@ On the client side, such as on our laptop or workstation, install the client pac
 
 ```
 $ dnf install -y greenplum-db-clients-<version>.rpm
+$ cd /usr/local/greenplum-db-clients && source greenplum_clients_path.sh
+$ python3.9
+>>> import greenplumpython
 ```
 
 ### <a id="install_wheel_package"></a> Installing the Wheel Package
@@ -17,8 +20,8 @@ $ dnf install -y greenplum-db-clients-<version>.rpm
 It can also be installed using the `pip` command. The wheel package only supports Python3.9.
 
 ```
-$ tar zxvf GreenplumPythonLibrary-1.3.0-rhel9.tar.gz
-$ python3.9 -m pip install --no-index --find-links=/path/to/GreenplumPythonLibrary-1.3.0 greenplum_python
+$ cd /usr/local/greenplum-db-clients
+$ python3.9 -m pip install greenplum_python-1.3.0-py3-none-any.whl
 ```
 
 ## <a id="getting_started"></a>Getting Started
