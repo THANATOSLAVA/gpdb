@@ -826,11 +826,7 @@ resources:
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-path))
     version_constraint: '>=0.0.0-build.0'
-    {% if os_type == default_os_type %}
-    path_pattern: 'server-build-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel8_x86_64((rc-build-type-regex))\.tar\.gz$'
-    {% else %}
-    path_pattern: 'server-build-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-[[ dist ]]_x86_64((rc-build-type-regex))\.tar\.gz$'
-    {% endif %}
+    path_pattern: 'server-build-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)-[[ dist ]]_x86_64((rc-build-type-regex))\.tar\.gz$'
 {% endif %}
 
 {% if os_type == default_os_type and is_prod %}
@@ -1328,6 +1324,7 @@ jobs:
     get_params:
       action: destroy
 {% endif %}
+
 {% if os_type == compile_platform  %}
 - name: publish_server_builds
 {% if is_prod %}

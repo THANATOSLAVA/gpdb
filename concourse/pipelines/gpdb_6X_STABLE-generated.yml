@@ -636,7 +636,7 @@ resources:
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-path))
     version_constraint: '>=0.0.0-build.0'
-    path_pattern: 'server-build-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel8_x86_64((rc-build-type-regex))\.tar\.gz$'
+    path_pattern: 'server-build-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)-rhel8_x86_64((rc-build-type-regex))\.tar\.gz$'
 
 - name: bin_gpdb_centos7_rc
   type: artifactory-resource
@@ -721,6 +721,7 @@ resources:
     repository: ((jf-artifactory-intermediate-repo))
     path: ((jf-artifactory-repo-intermediates-path))/((pipeline-name))/madlib_gppkg
     path_pattern: 'madlib-(?P<version>\d+\.\d+\.\d+)-gp6-rhel8-x86_64-\d+\.gppkg$'
+
 - name: cmake_tar
   type: artifactory-resource
   icon: archive
@@ -1045,6 +1046,7 @@ jobs:
         vm_network_name: gp-virtual-external
     get_params:
       action: destroy
+
 - name: publish_server_builds
   build_logs_to_retain: 50
   old_name: Publish Server Builds
