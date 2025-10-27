@@ -2,6 +2,8 @@
 
 ## <a id="topic_requirements"></a>Requirements
 
+The Greenplum Library for Python supports the RedHat Enterprise Linux (RHEL) 8 and 9 platforms at the moment..
+
 The Greenplum Library for Python requires Python 3.9. Before installing, ensure that Python 3.9 is properly installed on your system.
 
 ### <a id="install_client_package"></a>Installing the Client
