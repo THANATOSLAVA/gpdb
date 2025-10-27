@@ -292,10 +292,17 @@ class DifferentialRecovery(Command):
             raise Exception(exception)
 
         # Step 2: exclude the files present in exclude list
+        # Normalize dir_name to ensure consistent handling of trailing slash
+        # NOTE: Callers are currently inconsistent:
+        #   - sync_pg_data() passes dir without trailing slash
+        #   - sync_wals_and_control_file() adds trailing slash via os.path.join(..., "")
+        #   - sync_tablespaces() adds trailing slash via os.path.join(..., "")
+        # We normalize here to handle both cases and correctly extract relative paths.
+        dir_name_normalized = dir_name.rstrip('/')
         path_list = cmd.get_results().stdout.strip().splitlines()
         filtered_paths = [
             file.strip() for file in path_list
-            if file != "" and not check_path_in_list(file[len(dir_name) + 1:], self.rsync_exclude_list)
+            if file != "" and not check_path_in_list(file[len(dir_name_normalized) + 1:], self.rsync_exclude_list)
         ]
         return filtered_paths
 
