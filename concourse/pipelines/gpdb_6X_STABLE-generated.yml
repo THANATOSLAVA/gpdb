@@ -558,7 +558,7 @@ resources:
     # the version_constraint is necessary not only to sort by semver version but also to account for the dev version,
     # ensuring we select the latest one.
     version_constraint: '>=0.0.0-build.0'
-    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel8_x86_64((rc-build-type-regex))\.tar\.gz$'
+    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)-rhel8_x86_64((rc-build-type-regex))\.tar\.gz$'
 
 - name: bin_gpdb_clients_sles12_rc
   type: artifactory-resource
@@ -568,7 +568,7 @@ resources:
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-clients-path))
     version_constraint: '>=0.0.0-build.0'
-    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-sles12_x86_64((rc-build-type-regex))\.tar\.gz$'
+    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)-sles12_x86_64((rc-build-type-regex))\.tar\.gz$'
 
 - name: server_src_rc
   type: artifactory-resource
@@ -578,7 +578,7 @@ resources:
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-src-path))
     version_constraint: '>=0.0.0-build.0'
-    path_pattern: 'server-src-rc-(?P<version>\d+\.\d+\.\d+-dev\.\d+)\.g[0-9a-f]+((rc-build-type-regex))\.tar\.gz$'
+    path_pattern: 'server-src-rc-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)((rc-build-type-regex))\.tar\.gz$'
 
 - name: bin_gpdb_rocky8_rc
   type: artifactory-resource
@@ -588,7 +588,7 @@ resources:
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-path))
     version_constraint: '>=0.0.0-build.0'
-    path_pattern: 'server-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel8_x86_64((rc-build-type-regex))\.tar\.gz$'
+    path_pattern: 'server-rc-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)-rhel8_x86_64((rc-build-type-regex))\.tar\.gz$'
 
 - name: gpdb_rpm_installer_rocky8
   type: artifactory-resource
@@ -598,7 +598,7 @@ resources:
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-path))
     version_constraint: '>=0.0.0-build.0'
-    path_pattern: 'greenplum-db-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel8-x86_64((rc-build-type-regex))\.rpm$'
+    path_pattern: 'greenplum-db-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)-rhel8-x86_64((rc-build-type-regex))\.rpm$'
 
 - name: greenplum-database-release
   type: git
@@ -646,7 +646,7 @@ resources:
     repository: ((jf-artifactory-virtual-repo))
     path: ((jf-artifactory-repo-server-path))
     version_constraint: '>=0.0.0-build.0'
-    path_pattern: 'server-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel7_x86_64((rc-build-type-gcs))\.tar\.gz$'
+    path_pattern: 'server-rc-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)-rhel7_x86_64((rc-build-type-gcs))\.tar\.gz$'
 
 - name: bin_gpdb_sles12
   type: artifactory-resource
@@ -695,7 +695,7 @@ resources:
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-clients-path))
     version_constraint: '>=0.0.0-build.0'
-    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-windows_x86_64((rc-build-type-regex))\.msi$'
+    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)-windows_x86_64((rc-build-type-regex))\.msi$'
 - name: madlib_src
   type: git
   icon: git

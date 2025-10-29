@@ -714,11 +714,7 @@ resources:
     # the version_constraint is necessary not only to sort by semver version but also to account for the dev version,
     # ensuring we select the latest one.
     version_constraint: '>=0.0.0-build.0'
-    {% if os_type == default_os_type %}
-    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel8_x86_64((rc-build-type-regex))\.tar\.gz$'
-    {% else %}
-    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-[[ dist ]]_x86_64((rc-build-type-regex))\.tar\.gz$'
-    {% endif %}
+    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)-[[ dist ]]_x86_64((rc-build-type-regex))\.tar\.gz$'
 {% endif %}
 
 {% if os_type == default_os_type and is_prod %}
@@ -730,7 +726,7 @@ resources:
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-clients-path))
     version_constraint: '>=0.0.0-build.0'
-    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-sles12_x86_64((rc-build-type-regex))\.tar\.gz$'
+    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)-sles12_x86_64((rc-build-type-regex))\.tar\.gz$'
 {% endif %}
 
 {% endif %}
@@ -744,9 +740,9 @@ resources:
     path: ((jf-artifactory-repo-server-src-path))
     version_constraint: '>=0.0.0-build.0'
 {% if directed_release %}
-    path_pattern: '((gpdb-git-branch))-server-src-rc-(?P<version>\d+\.\d+\.\d+-dev\.\d+)\.g[0-9a-f]+((rc-build-type-regex))\.tar\.gz$'
+    path_pattern: '((gpdb-git-branch))-server-src-rc-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)((rc-build-type-regex))\.tar\.gz$'
 {% else %}
-    path_pattern: 'server-src-rc-(?P<version>\d+\.\d+\.\d+-dev\.\d+)\.g[0-9a-f]+((rc-build-type-regex))\.tar\.gz$'
+    path_pattern: 'server-src-rc-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)((rc-build-type-regex))\.tar\.gz$'
 {% endif %}
 {% endif %}
 {% endif %}
@@ -761,11 +757,7 @@ resources:
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-path))
     version_constraint: '>=0.0.0-build.0'
-{% if os_type == default_os_type %}
-    path_pattern: 'server-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel8_x86_64((rc-build-type-regex))\.tar\.gz$'
-{% else %}
-    path_pattern: 'server-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-[[ dist ]]_x86_64((rc-build-type-regex))\.tar\.gz$'
-{% endif %}
+    path_pattern: 'server-rc-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)-[[ dist ]]_x86_64((rc-build-type-regex))\.tar\.gz$'
 {% endif %}
 {% endif %}
 
@@ -779,11 +771,7 @@ resources:
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-server-path))
     version_constraint: '>=0.0.0-build.0'
-{% if os_type == default_os_type %}
-    path_pattern: 'greenplum-db-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel8-x86_64((rc-build-type-regex))\.rpm$'
-{% else %}
-    path_pattern: 'greenplum-db-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-[[ dist ]]-x86_64((rc-build-type-regex))\.rpm$'
-{% endif %}
+    path_pattern: 'greenplum-db-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)-[[ dist ]]-x86_64((rc-build-type-regex))\.rpm$'
 
 - name: greenplum-database-release
   type: git
@@ -838,7 +826,7 @@ resources:
     repository: ((jf-artifactory-virtual-repo))
     path: ((jf-artifactory-repo-server-path))
     version_constraint: '>=0.0.0-build.0'
-    path_pattern: 'server-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-rhel7_x86_64((rc-build-type-gcs))\.tar\.gz$'
+    path_pattern: 'server-rc-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)-rhel7_x86_64((rc-build-type-gcs))\.tar\.gz$'
 
 - name: bin_gpdb_sles12
   type: artifactory-resource
@@ -890,7 +878,7 @@ resources:
     repository: ((jf-artifactory-repo))
     path: ((jf-artifactory-repo-clients-path))
     version_constraint: '>=0.0.0-build.0'
-    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+\-dev\.\d+)\.g[0-9a-f]+-windows_x86_64((rc-build-type-regex))\.msi$'
+    path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)-windows_x86_64((rc-build-type-regex))\.msi$'
 {% endif %}
 {% endif %}
 {% if "aa" in test_sections %}
