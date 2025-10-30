@@ -9,6 +9,8 @@ copy ..\..\..\..\..\gpMgmt\bin\gpload.py %GPDB_INSTALL_PATH%\bin
 mkdir %GPDB_INSTALL_PATH%\bin\gppylib
 type nul > %GPDB_INSTALL_PATH%\bin\gppylib\__init__.py
 copy ..\..\..\..\..\gpMgmt\bin\gppylib\gpversion.py %GPDB_INSTALL_PATH%\bin\gppylib\
+mkdir %GPDB_INSTALL_PATH%\lib\python\greenplumpython
+xcopy /s ..\..\..\greenplum-python\greenplumpython %GPDB_INSTALL_PATH%\lib\python\greenplumpython\
 perl -pi.bak -e "s,\$Revision\$,%VERSION%," %GPDB_INSTALL_PATH%\bin\gpload.py
 copy ..\..\..\..\..\gpMgmt\bin\gpload.bat %GPDB_INSTALL_PATH%\bin
 for %%f in (..\..\..\..\..\gpMgmt\bin\pythonSrc\ext\PyYAML-*.tar.gz) do tar -xf %%f
