@@ -2,11 +2,13 @@
 
 ## <a id="topic_requirements"></a>Requirements
 
-The Greenplum Library for Python supports the RedHat Enterprise Linux (RHEL) 8 and 9 platforms at the moment..
+The Greenplum Library for Python supports the RedHat Enterprise Linux (RHEL) 8,  9, and Windows platforms.
 
 The Greenplum Library for Python requires Python 3.9. Before installing, ensure that Python 3.9 is properly installed on your system.
 
 ### <a id="install_client_package"></a>Installing the Client
+
+#### <a id="install_client_package_rhel"></a>Installing Greenplum Library for Python on RHEL Platforms
 
 On the client side, such as on our laptop or workstation, install the client package:
 
@@ -17,13 +19,30 @@ $ python3.9
 >>> import greenplumpython
 ```
 
+#### <a id="install_client_package_win"></a> Installing Greenplum Library for Python on the Windows Platform
+
+Run the `greenplum-clients-x86.msi` installer to install Greenplum clients on Windows. The Greenplum Library for Python will be installed automatically.
+
+By default, the Greenplum Library for Python is installed to `C:\Program Files\Greenplum\greenplum-clients\lib\python\greenplumpython`.
+
 ### <a id="install_wheel_package"></a> Installing the Wheel Package
+
+#### <a id="install_wheel_package_rhel"></a> Installing the Wheel Package on RHEL Platforms
 
 It can also be installed using the `pip` command. The wheel package only supports Python3.9.
 
 ```
 $ cd /usr/local/greenplum-db-clients
-$ python3.9 -m pip install greenplum_python-1.3.0-py3-none-any.whl
+$ python3.9 -m pip install greenplum_python-<version>-py3-none-any.whl
+```
+
+#### <a id="install_wheel_package_win"></a> Installing the Wheel Package on Windows Platform
+
+To install the Wheel package on Windows platforms:
+
+```
+cd C:\Program Files\Greenplum\greenplum-clients
+python3.9 -m pip install greenplum_python-<version>-py3-none-any.whl
 ```
 
 ## <a id="getting_started"></a>Getting Started
