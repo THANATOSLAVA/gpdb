@@ -1330,6 +1330,14 @@ If enabled, will attempt to dump core if a fatal server error occurs.
 |-----------|-------|-------------------|
 |Boolean|on|master, session, reload|
 
+## <a id="gp_enable_explain_allstat"></a>gp\_enable\_explain\_allstat
+
+If enabled, will show stats for each individual segment in EXPLAIN ANALYZE output. This is useful to identify skew or slowness on a particular segment.
+
+|Value Range|Default|Set Classifications|
+|-----------|-------|-------------------|
+|Boolean|off|coordinator, session, reload|
+
 ## <a id="gp_resgroup_memory_policy"></a>gp\_resgroup\_memory\_policy
 
 > **Note** The `gp_resgroup_memory_policy` server configuration parameter is enforced only when resource group-based resource management is active.

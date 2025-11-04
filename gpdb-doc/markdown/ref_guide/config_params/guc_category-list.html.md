@@ -290,6 +290,7 @@ These configuration parameters control Greenplum Database logging.
 - [log_timezone](guc-list.html#log_timezone)
 - [gp_debug_linger](guc-list.html#gp_debug_linger)
 - [gp_reraise_signal](guc-list.html#gp_reraise_signal)
+- [gp_enable_explain_allstat](guc-list.html#gp_enable_explain_allstat)
 
 ## <a id="topic33"></a>System Monitoring Parameters 
 
