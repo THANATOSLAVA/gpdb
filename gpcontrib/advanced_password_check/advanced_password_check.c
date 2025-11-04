@@ -12,6 +12,7 @@
  *-------------------------------------------------------------------------
  */
 #include "postgres.h"
+#include "utils/elog.h"
 #include "yyjson.h"
 
 #ifdef GP_VERSION_NUM
@@ -277,36 +278,19 @@ _PG_init(void)
 static void
 check_password_strength(const char *username, const char *password, PasswordType password_type)
 {
-	int  namelen       = strlen(username);
 	int  pwdlen        = strlen(password);
 	int  password_flag = 0;
-	char encrypted[MD5_PASSWD_LEN + 1];
 	int  i;
 
 	switch (password_type)
 	{
-		case PASSWORD_TYPE_MD5: {
-			/*
-			 * Unfortunately we cannot perform exhaustive checks on encrypted
-			 * passwords - we are restricted to guessing. (Alternatively, we
-			 * could insist on the password being presented non-encrypted, but
-			 * that has its own security disadvantages.)
-			 *
-			 * We only check for username = password.
-			 */
-#if PG_VERSION_NUM < 150000
-			if (!pg_md5_encrypt(username, username, namelen, encrypted))
-#else
-			const char *errstr = NULL;
-			if (!pg_md5_encrypt(username, username, namelen, encrypted, &errstr))
+		case PASSWORD_TYPE_MD5:
+		case PASSWORD_TYPE_SCRAM_SHA_256:
+#if defined (GP_VERSION_NUM) && GP_VERSION_NUM < 70000
+		case PASSWORD_TYPE_SHA256:
 #endif
-				elog(ERROR, "password encryption failed");
-
-			if (strcmp(password, encrypted) == 0)
-				ereport(ERROR,
-				        (errcode(ERRCODE_INVALID_PARAMETER_VALUE), errmsg("password must not contain user name")));
-		}
-		break;
+			ereport(LOG, (errmsg("WARNING: changing password by encrypted text, skipping strength check (username '%s')", username)));
+			break;
 
 		case PASSWORD_TYPE_PLAINTEXT: {
 			StringInfoData buf;

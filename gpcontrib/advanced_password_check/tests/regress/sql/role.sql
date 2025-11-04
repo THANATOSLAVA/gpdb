@@ -33,6 +33,10 @@ ALTER ROLE normal_user WITH password 'ccc';
 -- expect to fail: cannot use the same password as the password used in the last 10 days
 ALTER ROLE normal_user WITH password 'bbb';
 
+-- expect to succeed: skip verify when password is not a plaintext
+ALTER ROLE normal_user WITH password 'md53a8985f656e94086b9dcabdcb3e30239';
+ALTER ROLE normal_user WITH password 'md53a8985f656e94086b9dcabdcb3e30239';
+
 -- current_user should be normal_user
 SELECT CURRENT_USER;
 
