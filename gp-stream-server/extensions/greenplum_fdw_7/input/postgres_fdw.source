@@ -4,7 +4,6 @@
 
 CREATE EXTENSION greenplum_fdw;
 set optimizer = off;
-
 CREATE SERVER testserver1 FOREIGN DATA WRAPPER greenplum_fdw;
 DO $d$
     BEGIN

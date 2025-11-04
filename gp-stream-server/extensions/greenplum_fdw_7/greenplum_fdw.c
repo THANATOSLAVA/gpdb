@@ -3348,11 +3348,16 @@ adjust_foreign_grouping_path_cost(PlannerInfo *root,
 	if (!grouping_is_sortable(root->parse->groupClause) ||
 		!pathkeys_contained_in(pathkeys, root->group_pathkeys))
 	{
-		Path		sort_path;	/* dummy for result of cost_sort */
+		SortPath		sort_path;	/* dummy for result of cost_sort */
 
-		cost_sort(&sort_path,
+		/* Set NodeTag for set_disabled_nodes() on dummy path */
+		if (!gp_use_legacy_disable_cost_mode)
+			NodeSetTag(&sort_path, T_SortPath);
+
+		cost_sort((Path *)&sort_path,
 				  root,
 				  pathkeys,
+				  0,
 				  *p_startup_cost + *p_run_cost,
 				  retrieved_rows,
 				  width,
@@ -3360,8 +3365,8 @@ adjust_foreign_grouping_path_cost(PlannerInfo *root,
 				  work_mem,
 				  limit_tuples);
 
-		*p_startup_cost = sort_path.startup_cost;
-		*p_run_cost = sort_path.total_cost - sort_path.startup_cost;
+		*p_startup_cost = sort_path.path.startup_cost;
+		*p_run_cost = sort_path.path.total_cost - sort_path.path.startup_cost;
 	}
 	else
 	{
