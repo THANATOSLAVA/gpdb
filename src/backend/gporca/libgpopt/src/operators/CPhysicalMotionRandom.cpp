@@ -181,7 +181,7 @@ CPhysicalMotionRandom::OsPrint(IOstream &os) const
 
 	if (CDistributionSpec::EdtRandom == Pds()->Edt())
 	{
-		os << "hash filter";
+		os << "One-time filter";
 	}
 	else
 	{

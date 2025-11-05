@@ -167,10 +167,10 @@ CDistributionSpecRandom::AppendEnforcers(CMemoryPool *mp,
 		return;
 	}
 
-	// random motion added on top of a child delivering universal
-	// spec is converted to a result node with hash filters in dxl to planned
-	// statement translator. So, mark the spec of such a motion as random spec
-	// as it will not be ultimately enforced by a motion.
+	// random motion added on top of a child delivering universal spec is
+	// converted to a result node with one-time gp_segment_id() filters in dxl
+	// to planned statement translator. So, mark the spec of such a motion as
+	// random spec as it will not be ultimately enforced by a motion.
 	//
 	// consider the query: INSERT INTO t1_random VALUES (1), (2);
 	// where t1_random is randomly distributed.
@@ -201,7 +201,7 @@ CDistributionSpecRandom::AppendEnforcers(CMemoryPool *mp,
 	{
 		// the motion node is enforced on top of a child
 		// deriving universal spec or replicated distribution, this motion node
-		// will be translated to a result node with hash filter to remove
+		// will be translated to a result node with one-time filter to remove
 		// duplicates
 		random_dist_spec = GPOS_NEW(mp) CDistributionSpecRandom();
 	}

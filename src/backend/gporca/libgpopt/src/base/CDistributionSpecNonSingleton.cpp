@@ -109,15 +109,16 @@ CDistributionSpecNonSingleton::AppendEnforcers(CMemoryPool *mp,
 		CDrvdPropPlan::Pdpplan(exprhdl.Pdp())->Pds();
 	CDistributionSpecRandom *random_dist_spec = NULL;
 
-	// random motions on top of universal specs are converted to hash filters,
-	// and shouldn't be strict random distributions or we may not properly distribute tuples.
-	// See comment in CDistributionSpecRandom::AppendEnforcers for details
+	// random motions on top of universal specs are converted to one-time
+	// gp_segment_id() filter and shouldn't be strict random distributions
+	// or we may not properly distribute tuples. See comment in
+	// CDistributionSpecRandom::AppendEnforcers for details
 	if (CUtils::FDuplicateHazardDistributionSpec(expr_dist_spec))
 	{
 		// the motion node is enforced on top of a child
 		// deriving universal spec or replicated distribution, this motion node
-		// will be translated to a result node with hash filter to remove
-		// duplicates
+		// will be translated to a result node with one-time gp_segment_id()
+		// filter to remove duplicates
 		random_dist_spec = GPOS_NEW(mp) CDistributionSpecRandom();
 	}
 	else
