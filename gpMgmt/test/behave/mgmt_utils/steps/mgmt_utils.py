@@ -5274,3 +5274,114 @@ def impl(context, content_id):
                       cmdStr='echo "corrupted" > {}'.format(pg_control_path),
                       remoteHost=seg.getSegmentHostName(), ctxt=REMOTE)
         cmd.run(validateAfter=True)
+
+
+@given('Script dir is changed to some other value')
+@when('Script dir is changed to some other value')
+def impl(context):
+    """
+    Change the script directory by creating a symlink:
+    1. Fetch GPHOME environment variable
+    2. Copy GPHOME contents to ~/gpdb_symlink/
+    3. Change to ~/ directory
+    4. Create a symlink of GPHOME dir to gpdb_symlink
+    """
+
+    gphome = os.environ.get('GPHOME')
+    if not gphome:
+        raise Exception("GPHOME environment variable is not set")
+    user_home = os.path.expanduser("~")
+
+
+    context.target_dir = "{0}/gpdb_symlink".format(user_home)
+
+    # Remove existing target directory if it exists
+    if os.path.exists(context.target_dir):
+        shutil.rmtree(context.target_dir)
+
+    # Copy GPHOME contents to ~/gpdb_symlink/
+    shutil.copytree(gphome, context.target_dir)
+
+    # Change to ~/ directory
+    os.chdir(user_home)
+
+    #create a tmp_gpdb dir inside ~/
+    context.gpdb_backup_dir = "{0}/gpdb_backup".format(user_home)
+    if os.path.islink(context.gpdb_backup_dir):
+        os.unlink(context.gpdb_backup_dir)
+    if os.path.exists(context.gpdb_backup_dir):
+        shutil.rmtree(context.gpdb_backup_dir)
+
+
+    # Create absolute symlink pointing to the copied directory
+    os.symlink(os.path.basename(context.target_dir), context.gpdb_backup_dir)
+
+    # Verify the symlink was created correctly
+    if not os.path.islink(context.gpdb_backup_dir):
+        raise Exception("Failed to create symlink: {}".format(context.gpdb_backup_dir))
+
+    # source the greenplum_path.sh file
+    source_cmd = "source {}/greenplum_path.sh && echo $GPHOME".format(context.gpdb_backup_dir)
+    process = subprocess.Popen(
+        source_cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, executable="/bin/bash"
+    )
+
+    stdout, stderr = process.communicate()
+
+    if process.returncode != 0:
+        raise Exception("Failed to source greenplum_path.sh: {}".format(stderr.decode()))
+
+    new_gphome = stdout.decode().strip()  # should contain the updated GPHOME path
+
+    if new_gphome != context.target_dir:
+        raise Exception("GPHOME not updated correctly. Expected: {}, Got: {}".format(context.target_dir, new_gphome))
+
+    # Store the original GPHOME for cleanup later
+    if not hasattr(context, 'original_gphome'):
+        context.original_gphome = gphome
+    context.new_gphome = new_gphome
+
+
+@then('Script dir is restored to original value')
+def impl(context):
+    """
+    Restore the original GPHOME and clean up the symlink setup
+    """
+
+    if hasattr(context, 'original_gphome'):
+
+        if os.path.islink(context.new_gphome):
+            os.unlink(context.new_gphome)
+
+        if os.path.exists(context.target_dir):
+            shutil.rmtree(context.target_dir)
+
+        source_cmd = "source {}/greenplum_path.sh && echo $GPHOME".format(context.original_gphome)
+        process = subprocess.Popen(
+            source_cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, executable="/bin/bash"
+        )
+
+        stdout, stderr = process.communicate()
+
+        if process.returncode != 0:
+            raise Exception("Failed to source greenplum_path.sh: {}".format(stderr.decode()))
+
+        restored_gphome = stdout.decode().strip()  # should contain the updated GPHOME path
+
+        if restored_gphome != context.original_gphome:
+            raise Exception("GPHOME not updated correctly. Expected: {}, Got: {}".format(context.original_gphome,restored_gphome))
+
+        delattr(context, 'original_gphome')
+        delattr(context, 'new_gphome')
+        delattr(context, 'gpdb_backup_dir')
+
+
+@when('user runs "{command}" after sourcing new gphome greenplum_path.sh file')
+def impl(context, command):
+    if not hasattr(context, 'new_gphome'):
+        raise Exception("New gphome is not set")
+    cmd = Command(name='run gpstate', cmdStr="source {0}/greenplum_path.sh && {1}".format(context.new_gphome, command))
+    cmd.run(validateAfter=True)
+
+    if cmd.get_results().rc != 0:
+        raise Exception("Failed to run gpstate: {}".format(cmd.get_results().stderr))

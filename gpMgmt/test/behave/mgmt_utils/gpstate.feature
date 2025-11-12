@@ -1200,3 +1200,9 @@ Feature: gpstate tests
             | Configuration reports status as = Up                   |
             | Segment status                  = Process error -- database process may be down                   |
         And the user runs "gpstart -a"
+
+    Scenario: gpstate runs with new GPHOME
+        Given the database is running
+         When Script dir is changed to some other value
+          And user runs "gpstate" after sourcing new gphome greenplum_path.sh file
+         Then Script dir is restored to original value

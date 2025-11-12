@@ -19,11 +19,8 @@ if test -z "$SCRIPT_PATH"; then
     echo "The shell cannot be identified. \$GPHOME may not be set correctly." >&2
 fi
 SCRIPT_DIR="$(cd "$(dirname "${SCRIPT_PATH}")" >/dev/null 2>&1 && pwd)"
-if [ ! -L "${SCRIPT_DIR}" ]; then
-    GPHOME=${SCRIPT_DIR}
-else
-    GPHOME=$(readlink "${SCRIPT_DIR}")
-fi
+GPHOME=$(readlink -f "${SCRIPT_DIR}")
+
 EOF
 
 if [ "${SET_PYTHONHOME}" = "yes" ]; then
