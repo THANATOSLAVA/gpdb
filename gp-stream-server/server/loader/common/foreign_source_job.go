@@ -239,11 +239,10 @@ func (job *ForeignSourceGreenplumTargetJob) Do(ctx context.Context) (err error) 
 	var isCtxDone = new(uint32)
 	*isCtxDone = 0
 	defer func() {
-		if err == nil {
-			if atomic.LoadUint32(isCtxDone) > 0 {
-				err = gpss.ErrStoppedByUser
-			}
-		} else {
+		if atomic.LoadUint32(isCtxDone) > 0 {
+			err = gpss.ErrStoppedByUser
+			_ = job.databaseConnection.SetContext(context.Background())
+		} else if err != nil {
 			cliErrMsg := err.Error()
 			// Following SQL is only valid if error is data error.
 			// The end time is not accurate for now. Limit results by the start time only.
@@ -263,6 +262,9 @@ func (job *ForeignSourceGreenplumTargetJob) Do(ctx context.Context) (err error) 
 		defer job.mu.Unlock()
 		job.clean()
 	}()
+	if err = job.databaseConnection.SetContext(ctx); err != nil {
+		return
+	}
 	if err = job.sourceReader.Start(ctx); err != nil {
 		return
 	}

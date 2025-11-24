@@ -73,6 +73,28 @@ var _ = Describe("StreamTest", func() {
 		_ = testDB.Select(&result, fmt.Sprintf("SELECT count(*) FROM %s", table))
 		Expect(result[0]).To(Equal(count))
 	})
+
+	It("running_duration rabbitmq stream test, should stop before sql finish", func() {
+		configFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_running_duration.yml")
+		var jobName = "end2end_rabbitmq_stream_running_duration"
+
+		flags := testutil.WithArgument(testutil.EmptyFlag(), configFile)
+		flags = testutil.WithJobName(flags, jobName)
+		_, err := testutil.RunCliSubmit(ctx, flags)
+		Expect(err).To(BeNil())
+		// start job1
+		flags = testutil.WithArgument(testutil.EmptyFlag(), jobName)
+		_, err = testutil.RunCliStart(ctx, flags)
+		Expect(err).To(BeNil())
+
+		time.Sleep(time.Second * 7)
+		flag := testutil.EmptyFlag()
+		cmdarg := testutil.WithArgument(flag, jobName)
+		got, err := testutil.RunCliStatus(context.Background(), cmdarg)
+		Expect(err).To(BeNil(), string(got))
+		Expect(string(got)).NotTo(ContainSubstring(("JOB_RUNNING")))
+	})
+
 	It("simple rabbitqm stream start and try to truncate without stop job", func() {
 		jobConfigFile := testutil.GetTestDataPath("end2end_rabbitmq_stream_simple_correct_csv.yml")
 		id := "simple_rabbitmq_stream_test"

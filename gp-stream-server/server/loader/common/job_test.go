@@ -175,6 +175,7 @@ var _ = Describe("job test", func() {
 		databaseConnection.EXPECT().GetGpfmtVersion().Return(version.GetBuildTag()+"-1", nil)
 		databaseConnection.EXPECT().GetDataflowVersion().Return(version.GetBuildTag()+"-1", nil)
 		databaseConnection.EXPECT().GetDBTime().AnyTimes().Return(now, nil)
+		databaseConnection.EXPECT().SetContext(gomock.Any()).AnyTimes().Return(nil)
 		databaseConnection.EXPECT().Begin().AnyTimes().Return(nil)
 		databaseConnection.EXPECT().Commit().AnyTimes().Return(nil)
 		databaseConnection.EXPECT().Close().AnyTimes().Return(nil)

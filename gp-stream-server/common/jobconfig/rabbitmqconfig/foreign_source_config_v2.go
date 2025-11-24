@@ -39,6 +39,7 @@ type ConfigV2 struct {
 		Output     shared.ConfigGreenplumOutput    `yaml:"OUTPUT"`
 		OutPuts    []*shared.ConfigGreenplumOutput `yaml:"OUTPUTS" default:"EMPTY"`
 		Commit     shared.ConfigCommit             `yaml:"COMMIT"`
+		Task       shared.ConfigTask               `yaml:"TASK"`
 		Metadata   shared.ConfigMetadata           `yaml:"METADATA"`
 		Poll       shared.ConfigPoll               `yaml:"POLL,omitempty"`
 		Properties map[string]string               `yaml:"PROPERTIES" default:"EMPTY"`
@@ -91,6 +92,7 @@ func BuildConfigFromV2(v2 *ConfigV2) (cc *ForeignSourceJobConfig, err error) {
 	}
 
 	c.Commit = v2.Rabbitmq.Commit
+	c.Task = v2.Rabbitmq.Task
 	c.Metadata = v2.Rabbitmq.Metadata
 	if v2.Rabbitmq.Output.Table != "" {
 		c.Output = &v2.Rabbitmq.Output
