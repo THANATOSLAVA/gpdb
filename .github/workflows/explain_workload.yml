@@ -1,0 +1,304 @@
+name: Explain Workload
+
+# This workflow compares EXPLAIN output between a test branch and baseline branch
+# across configurable workloads to detect query plan changes.
+#
+# Usage:
+#   gh workflow run explain_workload.yml \
+#     -f base_branch=6X_STABLE \
+#     -f test_branch=feature/my-branch \
+#     -f workloads=all
+#
+#   Or specific workloads:
+#   gh workflow run explain_workload.yml \
+#     -f base_branch=6X_STABLE \
+#     -f test_branch=feature/my-branch \
+#     -f workloads="tpcds_1t,sia,tpch_1t"
+#
+# Available workloads: tpcds_1t, sia, tpcds_nonpart_256g, tpch_1t, bmo, 
+#                      tpcds_1t_btree_indexes, tpcds_3t, tpcds_3t_rand
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_branch:
+        description: 'Baseline branch to compare against'
+        required: true
+        type: string
+        default: '6X_STABLE'
+      test_branch:
+        description: 'Branch under test'
+        required: true
+        type: string
+      workloads:
+        description: 'Workloads to run (comma-separated or "all")'
+        required: true
+        type: string
+        default: 'all'
+      optional_gucs:
+        description: 'Optional GUCs to set (e.g., "optimizer=off")'
+        required: false
+        type: string
+        default: ''
+
+env:
+  JFROG_DOCKER_REGISTRY: tds-greenplum-docker-virtual.usw1.packages.broadcom.com
+  GPDB_TEST_IMAGE: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-test:latest
+
+jobs:
+  # Parse workload selection
+  setup:
+    name: Setup Workload Matrix
+    runs-on: tpe-micro
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - name: Set matrix based on workload input
+        id: set-matrix
+        run: |
+          WORKLOADS="${{ inputs.workloads }}"
+          
+          # Define all workloads with their configurations
+          ALL_WORKLOADS='[
+            {"workload":"tpcds_1t","num_segments":64,"disable_git_lfs":true},
+            {"workload":"sia","num_segments":32,"disable_git_lfs":true},
+            {"workload":"tpcds_nonpart_256g","num_segments":32,"disable_git_lfs":true},
+            {"workload":"tpch_1t","num_segments":64,"disable_git_lfs":true},
+            {"workload":"bmo","num_segments":32,"disable_git_lfs":false},
+            {"workload":"tpcds_1t_btree_indexes","num_segments":64,"disable_git_lfs":true},
+            {"workload":"tpcds_3t","num_segments":24,"disable_git_lfs":true},
+            {"workload":"tpcds_3t_rand","num_segments":64,"disable_git_lfs":true}
+          ]'
+          
+          if [[ "$WORKLOADS" == "all" ]]; then
+            MATRIX="$ALL_WORKLOADS"
+          else
+            # Parse comma-separated list and filter
+            IFS=',' read -ra SELECTED <<< "$WORKLOADS"
+            MATRIX="["
+            FIRST=true
+            
+            for workload in "${SELECTED[@]}"; do
+              workload=$(echo "$workload" | xargs)  # trim whitespace
+              # Extract matching workload from ALL_WORKLOADS
+              MATCH=$(echo "$ALL_WORKLOADS" | jq -c ".[] | select(.workload==\"$workload\")")
+              if [[ -n "$MATCH" ]]; then
+                if [[ "$FIRST" == "false" ]]; then
+                  MATRIX+=","
+                fi
+                MATRIX+="$MATCH"
+                FIRST=false
+              fi
+            done
+            
+            MATRIX+="]"
+          fi
+          
+          # Compact JSON to single line and validate
+          MATRIX_COMPACT=$(echo "$MATRIX" | jq -c .)
+          echo "Generated matrix: $MATRIX_COMPACT"
+          echo "matrix=$MATRIX_COMPACT" >> $GITHUB_OUTPUT
+        shell: bash
+
+  # Compile the test branch
+  compile-test-branch:
+    name: Compile Test Branch
+    runs-on: tpe-medium-dind
+    timeout-minutes: 60
+    steps:
+      - name: Checkout test branch
+        uses: actions-brcm/checkout@v4
+        with:
+          repository: TNZ/gp-gpdb
+          ref: ${{ inputs.test_branch }}
+          fetch-depth: 1
+          path: gpdb_src
+
+      - name: Compile GPDB Test Branch
+        uses: ./gpdb_src/.github/actions/compile-branch
+        with:
+          jfrog-user: ${{ secrets.BRCM_JFROG_USER }}
+          jfrog-token: ${{ secrets.BRCM_JFROG_TOKEN }}
+          git-token: ${{ secrets.GIT_SERVICE_ACCOUNT_PAT }}
+          config-flags: "--disable-cassert --enable-tap-tests --enable-debug-extensions"
+          skip-unittests: true
+          artifact-name: "bin_gpdb_test_branch"
+
+  # Compile the baseline branch
+  compile-baseline-branch:
+    name: Compile Baseline Branch
+    runs-on: tpe-medium-dind
+    timeout-minutes: 20
+    steps:
+      - name: Checkout baseline branch
+        uses: actions-brcm/checkout@v4
+        with:
+          repository: TNZ/gp-gpdb
+          ref: ${{ inputs.base_branch }}
+          fetch-depth: 1
+          path: gpdb_src
+
+      - name: Compile GPDB Baseline Branch
+        uses: ./gpdb_src/.github/actions/compile-branch
+        with:
+          jfrog-user: ${{ secrets.BRCM_JFROG_USER }}
+          jfrog-token: ${{ secrets.BRCM_JFROG_TOKEN }}
+          git-token: ${{ secrets.GIT_SERVICE_ACCOUNT_PAT }}
+          config-flags: "--disable-cassert --enable-tap-tests --enable-debug-extensions"
+          skip-unittests: true
+          artifact-name: "bin_gpdb_baseline_branch"
+
+  # Run explain suite for selected workloads (test branch)
+  run-explain-suite-test:
+    name: Run Explain Suite - ${{ matrix.workload }} (Test)
+    needs: [setup, compile-test-branch]
+    runs-on: tpe-medium-dind
+    timeout-minutes: 90
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.setup.outputs.matrix) }}
+    steps:
+      - name: Checkout test branch (for task files)
+        uses: actions-brcm/checkout@v4
+        with:
+          repository: TNZ/gp-gpdb
+          ref: ${{ inputs.test_branch }}
+          path: gpdb_src
+          fetch-depth: 1
+
+      - name: Checkout gp_workloads
+        uses: actions-brcm/checkout@v4
+        with:
+          repository: TNZ/gp-workloads
+          ref: main
+          token: ${{ secrets.GIT_SERVICE_ACCOUNT_PAT }}
+          path: gp_workloads
+          fetch-depth: 1
+
+      - name: Install Git LFS and checkout
+        if: ${{ !matrix.disable_git_lfs }}
+        working-directory: gp_workloads
+        run: |
+          if ! command -v git-lfs &> /dev/null; then
+            curl -s https://packagecloud.io/install/repositories/github/git-lfs/script.deb.sh | sudo bash
+            sudo apt-get install -y git-lfs
+          fi
+          git lfs install --local
+          # disable credentials of actions-brcm/checkout for LFS endpoints
+          git -c "http.https://github.gwd.broadcom.net/storage/lfs/.extraHeader=" lfs pull
+        shell: bash
+
+      - name: Download compiled GPDB artifact
+        uses: actions-brcm/download-artifact@v3
+        with:
+          name: bin_gpdb_test_branch
+          path: bin_gpdb
+
+      - name: Run Explain Suite
+        uses: ./gpdb_src/.github/actions/run-explain-suite
+        with:
+          docker-image: ${{ env.GPDB_TEST_IMAGE }}
+          jfrog-user: ${{ secrets.BRCM_JFROG_USER }}
+          jfrog-token: ${{ secrets.BRCM_JFROG_TOKEN }}
+          workload: ${{ matrix.workload }}
+          mode: orca
+          optional-gucs: ${{ inputs.optional_gucs }}
+          artifact-name: explain_output_${{ matrix.workload }}_test
+
+  # Run explain suite for selected workloads (baseline branch)
+  run-explain-suite-baseline:
+    name: Run Explain Suite - ${{ matrix.workload }} (Baseline)
+    needs: [setup, compile-baseline-branch]
+    runs-on: tpe-medium-dind
+    timeout-minutes: 120
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.setup.outputs.matrix) }}
+    steps:
+      - name: Checkout baseline branch (for task files)
+        uses: actions-brcm/checkout@v4
+        with:
+          repository: TNZ/gp-gpdb
+          ref: ${{ inputs.base_branch }}
+          path: gpdb_src
+          fetch-depth: 1
+
+      - name: Checkout gp_workloads
+        uses: actions-brcm/checkout@v4
+        with:
+          repository: TNZ/gp-workloads
+          ref: main
+          token: ${{ secrets.GIT_SERVICE_ACCOUNT_PAT }}
+          path: gp_workloads
+          fetch-depth: 1
+
+      - name: Install Git LFS and checkout
+        if: ${{ !matrix.disable_git_lfs }}
+        working-directory: gp_workloads
+        run: |
+          if ! command -v git-lfs &> /dev/null; then
+            curl -s https://packagecloud.io/install/repositories/github/git-lfs/script.deb.sh | sudo bash
+            sudo apt-get install -y git-lfs
+          fi
+          git lfs install --local
+          # disable credentials of actions-brcm/checkout for LFS endpoints
+          git -c "http.https://github.gwd.broadcom.net/storage/lfs/.extraHeader=" lfs pull
+        shell: bash
+
+      - name: Download compiled GPDB artifact
+        uses: actions-brcm/download-artifact@v3
+        with:
+          name: bin_gpdb_baseline_branch
+          path: bin_gpdb
+
+      - name: Run Explain Suite
+        uses: ./gpdb_src/.github/actions/run-explain-suite
+        with:
+          docker-image: ${{ env.GPDB_TEST_IMAGE }}
+          jfrog-user: ${{ secrets.BRCM_JFROG_USER }}
+          jfrog-token: ${{ secrets.BRCM_JFROG_TOKEN }}
+          workload: ${{ matrix.workload }}
+          mode: orca
+          optional-gucs: ${{ inputs.optional_gucs }}
+          artifact-name: explain_output_${{ matrix.workload }}_baseline
+
+  # Diff explain results for selected workloads
+  diff-explain-results:
+    name: Diff Explain Results - ${{ matrix.workload }}
+    needs: [setup, run-explain-suite-test, run-explain-suite-baseline]
+    runs-on: tpe-small
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.setup.outputs.matrix) }}
+    steps:
+      - name: Checkout test branch (for diff script)
+        uses: actions-brcm/checkout@v4
+        with:
+          repository: TNZ/gp-gpdb
+          ref: ${{ inputs.test_branch }}
+          path: gpdb_src
+          fetch-depth: 1
+
+      - name: Download test branch explain output
+        uses: actions-brcm/download-artifact@v3
+        with:
+          name: explain_output_${{ matrix.workload }}_test
+          path: explain_output
+
+      - name: Download baseline explain output
+        uses: actions-brcm/download-artifact@v3
+        with:
+          name: explain_output_${{ matrix.workload }}_baseline
+          path: explain_output_baseline
+
+      - name: Diff Explain Results
+        uses: ./gpdb_src/.github/actions/diff-explain-results
+        with:
+          workload: ${{ matrix.workload }}
+

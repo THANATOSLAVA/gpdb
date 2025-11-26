@@ -1,0 +1,27 @@
+name: 'Diff Explain Results'
+description: 'Compares explain results between branch and baseline'
+inputs:
+  workload:
+    description: 'The workload being compared'
+    required: true
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Create diffs directory
+      run: mkdir -p diffs
+      shell: bash
+
+    - name: Run Diff Script
+      run: |
+        cd ${{ github.workspace }}
+        bash gpdb_src/concourse/scripts/diff_explain_results_with_baseline.bash
+      shell: bash
+
+    - name: Upload diff results artifact
+      if: always()
+      uses: actions-brcm/upload-artifact@v3
+      with:
+        name: explain_${{ inputs.workload }}_results
+        path: diffs/explain_test_results.tar.gz
+        retention-days: 7
