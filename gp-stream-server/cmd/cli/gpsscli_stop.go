@@ -1,8 +1,9 @@
-package cmd
+package cli
 
 import (
 	"context"
 	"fmt"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 	"os"
 	"strings"
 	"sync"
@@ -47,7 +48,7 @@ var stopCmd = &cobra.Command{
 			var head string
 			for _, identifier := range args {
 				head = stopJobFailedMessage(identifier)
-				req.JobIdentifier = newJobIdentifierByName(identifier)
+				req.JobIdentifier = NewJobIdentifierByName(identifier)
 				resp, err := pclient.StopJob(context.Background(), req)
 				if err != nil {
 					checkRPCError(err, head)
@@ -63,21 +64,21 @@ var stopCmd = &cobra.Command{
 			}
 		}
 		if len(failedJobs) > 0 {
-			os.Exit(jobError)
+			os.Exit(cmdcommon.JobError)
 		}
 	},
 }
 
 func printJobs(jobResp []*api.JobResponse, isSuccessJob bool) {
 	if len(jobResp) > 0 {
-		jobNames := make([]string, 0)
+		JobNames := make([]string, 0)
 		for _, jobResp := range jobResp {
-			jobNames = append(jobNames, jobResp.GetJobName())
+			JobNames = append(JobNames, jobResp.GetJobName())
 		}
 		if isSuccessJob {
-			gpss.Glogger.Infof("stop the following jobs successfully: %s ", strings.Join(jobNames, ", "))
+			gpss.Glogger.Infof("stop the following jobs successfully: %s ", strings.Join(JobNames, ", "))
 		} else {
-			gpss.Glogger.Infof("stop the following jobs failed: %s ", strings.Join(jobNames, ", "))
+			gpss.Glogger.Infof("stop the following jobs failed: %s ", strings.Join(JobNames, ", "))
 		}
 	}
 }
@@ -89,7 +90,7 @@ func init() {
 
 func initStopCmdFlags() {
 	stopCmdFlagsInit.Do(func() {
-		stopCmd.PersistentFlags().BoolVar(&stopAll, FlagNameAll.String(), false, "stop all jobs")
+		stopCmd.PersistentFlags().BoolVar(&stopAll, cmdcommon.FlagNameAll.String(), false, "stop all jobs")
 	})
 }
 

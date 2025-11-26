@@ -1,15 +1,16 @@
-package cmd
+package cli
 
 import (
 	"bufio"
 	"context"
 	"fmt"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 	"os"
 	"strings"
 
+	gpss "github.com/pivotal/gp-stream-server"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/shared"
-	"github.com/pivotal/gp-stream-server/server/controller"
 	"github.com/pivotal/gp-stream-server/services"
 	"github.com/spf13/cobra"
 )
@@ -27,21 +28,18 @@ or a default key which is hadden.
 Using AES256 and the CBC mode to encrypt and decrypt.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		config, err := common.GetConfig(cliConfig)
-		checkErrAndLogExit(err, "cli config file is invalid")
+		cmdcommon.CheckErrAndLogExit(err, "cli config file is invalid")
 		initDefaultGpsscliLogger()
 		password := getPassword()
 		intelligencer, err := services.NewIntelligencer()
-		checkErrAndLogExit(err, "fail to new intelligence service")
-		ctrl, err := controller.NewServerController(&controller.Options{
-			Conf:          config,
-			Intelligencer: intelligencer,
-			Collector:     services.NewPseudoJobCollector(),
-			JobStore:      services.NewPseudoJobStore(),
-		})
-		checkErrAndLogExit(err, "fail to new controller")
+		cmdcommon.CheckErrAndLogExit(err, "fail to new intelligence service")
+
 		var ctx = context.Background()
-		hash, err := ctrl.Shadow(ctx, password)
-		checkErrAndLogExit(err, "fail to Shadow")
+		key := config.GetShadowKey()
+		kt := gpss.NewKeyText(key, password)
+		hash, err := intelligencer.Encrypt(ctx, kt)
+
+		cmdcommon.CheckErrAndLogExit(err, "fail to Shadow")
 		fmt.Println(`"` + shared.KeywordShadow + hash + `"`)
 	},
 }
@@ -51,7 +49,7 @@ func getPassword() string {
 	var password string
 	in := bufio.NewReader(os.Stdin)
 	password, err := in.ReadString('\n')
-	checkErrAndLogExit(err, "fail to input password")
+	cmdcommon.CheckErrAndLogExit(err, "fail to input password")
 	password = strings.TrimSuffix(password, "\n")
 	return password
 }

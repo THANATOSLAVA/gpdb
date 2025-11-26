@@ -1,8 +1,9 @@
-package cmd
+package cli
 
 import (
 	"context"
 	"fmt"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 	"sort"
 	"strings"
 	"time"
@@ -39,7 +40,7 @@ var listInstanceCmd = &cobra.Command{
 		client := api.NewClusterManagementClient(conn)
 		req := &api.ListInstanceRequest{}
 		res, err := client.ListInstances(context.Background(), req)
-		checkErrAndLogExit(err, "list instance failed")
+		cmdcommon.CheckErrAndLogExit(err, "list instance failed")
 		header := fmt.Sprintf("%-18s %-12s %-32s %-64s %-16s %-8s %-16s",
 			"ClusterId", "Id", "Host", "Port", "Role", "Jobs", "Age")
 		fmt.Println(header)

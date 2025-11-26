@@ -1,8 +1,9 @@
-package cmd
+package cli
 
 import (
 	"context"
 	"fmt"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 	"io"
 	"sync"
 	"time"
@@ -18,16 +19,16 @@ import (
 )
 
 const (
-	noParHeaderLineFormat = "StartTime\t\t\tEndTime\t\t\tMsgNum\t\tMsgSize\t\tInsertedRecords\tRejectedRecords\tSpeed"
+	NoParHeaderLineFormat = "StartTime\t\t\tEndTime\t\t\tMsgNum\t\tMsgSize\t\tInsertedRecords\tRejectedRecords\tSpeed"
 	noParDataLineFormat   = "%v\t%v\t\t%-10v\t%-15v\t%-10v\t%-10v\t%v/sec"
 
-	withParHeaderLineFormat = "PartitionID\tStartTime\t\t\tEndTime\t\t\t\tBeginOffset\tEndOffset\tMsgSize\t\tSpeed"
+	WithParHeaderLineFormat = "PartitionID\tStartTime\t\t\tEndTime\t\t\t\tBeginOffset\tEndOffset\tMsgSize\t\tSpeed"
 	withParDataLineFormat   = "%-5v\t\t%v\t\t%v\t\t%-12v\t%-12v\t%-15v\t%v/sec"
 )
 
 var (
 	progressCmdFlagsInit sync.Once
-	enablePartition      bool
+	EnablePartition      bool
 	scrolling            bool
 )
 
@@ -46,8 +47,8 @@ var progressCmd = &cobra.Command{
 		conn := grpcDial()
 		client := api.NewJobServiceClient(conn)
 		identifier := args[0]
-		_, err := getProgress(identifier, client, enablePartition)
-		checkErrAndLogExit(err, "failed to get progress information")
+		_, err := getProgress(identifier, client, EnablePartition)
+		cmdcommon.CheckErrAndLogExit(err, "failed to get progress information")
 	},
 }
 
@@ -61,9 +62,9 @@ func init() {
 	gpsscliCmd.AddCommand(progressCmd)
 }
 
-func getProgress(identifier string, client api.JobServiceClient, enablePartition bool) (*api.JobStatus, error) {
+func getProgress(identifier string, client api.JobServiceClient, EnablePartition bool) (*api.JobStatus, error) {
 	req := &api.GetCurrentProgressRequest{}
-	req.JobIdentifier = newJobIdentifierByName(identifier)
+	req.JobIdentifier = NewJobIdentifierByName(identifier)
 	resp, err := client.GetCurrentProgress(context.Background(), req)
 	if err != nil {
 		return nil, fmt.Errorf("get progress failed, reason: %v", err)
@@ -88,7 +89,7 @@ func getProgress(identifier string, client api.JobServiceClient, enablePartition
 			fmt.Print("\033[H\033[2J")
 			printHeader()
 		}
-		printProgress(jp)
+		PrintProgress(jp)
 	}
 	statusResp, err := waitJob(identifier, client)
 	if err != nil {
@@ -109,22 +110,22 @@ func getProgress(identifier string, client api.JobServiceClient, enablePartition
 }
 
 func printHeader() {
-	if enablePartition {
-		fmt.Println(withParHeaderLineFormat)
+	if EnablePartition {
+		fmt.Println(WithParHeaderLineFormat)
 	} else {
-		fmt.Println(noParHeaderLineFormat)
+		fmt.Println(NoParHeaderLineFormat)
 	}
 }
 
-func printProgress(jp *api.GetCurrentProgressResponse) {
-	if enablePartition {
-		printProgressByPartition(jp)
+func PrintProgress(jp *api.GetCurrentProgressResponse) {
+	if EnablePartition {
+		PrintProgressByPartition(jp)
 	} else {
-		printProgressStatistics(jp)
+		PrintProgressStatistics(jp)
 	}
 }
 
-func printProgressByPartition(jp *api.GetCurrentProgressResponse) {
+func PrintProgressByPartition(jp *api.GetCurrentProgressResponse) {
 	for _, partition := range jp.PartitionRecords {
 		if partition.Record.BeginOffset < partition.Record.EndOffset {
 			var transferSpeed float64
@@ -149,7 +150,7 @@ func printProgressByPartition(jp *api.GetCurrentProgressResponse) {
 	}
 }
 
-func printProgressStatistics(jp *api.GetCurrentProgressResponse) {
+func PrintProgressStatistics(jp *api.GetCurrentProgressResponse) {
 	// For stopped rabbitmq jobs, client will recieve several empty records.
 	// We should ignore them to avoid panic errors in following codes.
 	if len(jp.PartitionRecords) == 0 {
@@ -190,12 +191,12 @@ func printProgressStatistics(jp *api.GetCurrentProgressResponse) {
 
 func initProgressCmdFlags() {
 	progressCmdFlagsInit.Do(func() {
-		progressCmd.PersistentFlags().BoolVar(&enablePartition, FlagNamePartition.String(), false, "display progress info by partition")
-		progressCmd.PersistentFlags().BoolVar(&scrolling, FlagNameScrolling.String(), false, "display progress with scrolling mode")
+		progressCmd.PersistentFlags().BoolVar(&EnablePartition, cmdcommon.FlagNamePartition.String(), false, "display progress info by partition")
+		progressCmd.PersistentFlags().BoolVar(&scrolling, cmdcommon.FlagNameScrolling.String(), false, "display progress with scrolling mode")
 	})
 }
 
-func getProgressCmdFlags() *pflag.FlagSet {
+func GetProgressCmdFlags() *pflag.FlagSet {
 	initProgressCmdFlags()
 	return progressCmd.PersistentFlags()
 }

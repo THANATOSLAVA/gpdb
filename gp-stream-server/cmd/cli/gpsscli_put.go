@@ -1,9 +1,10 @@
-package cmd
+package cli
 
 import (
 	"bytes"
 	"context"
 	"fmt"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/dataapi"
 	"github.com/spf13/cobra"
@@ -32,7 +33,7 @@ var cliPutCmd = &cobra.Command{
 		//parse config
 		conf, err := dataapiutil.GetConfig(args[0])
 		if err != nil {
-			checkErrAndLogExit(err, "Fail to get config for dataapi")
+			cmdcommon.CheckErrAndLogExit(err, "Fail to get config for dataapi")
 		}
 
 		// GRPC Authentication
@@ -49,18 +50,18 @@ var cliPutCmd = &cobra.Command{
 			gpsscli, err = dataapiutil.NewClient(conf, nil)
 		}
 		if err != nil {
-			checkErrAndLogExit(err, "Fail to new gpsscli client")
+			cmdcommon.CheckErrAndLogExit(err, "Fail to new gpsscli client")
 		}
 
 		session, err := dataapiutil.ConnectGpss(conf, gpsscli)
 		if err != nil {
-			checkErrAndLogExit(err, "Fail to connect to gpss server")
+			cmdcommon.CheckErrAndLogExit(err, "Fail to connect to gpss server")
 		}
 
 		//open request
 		err = dataapiutil.Open(gpsscli, session, conf.WriteParam, dataapiutil.InsertOperation)
 		if err != nil {
-			checkErrAndLogExit(err, "Fail to send open request to dataapi server")
+			cmdcommon.CheckErrAndLogExit(err, "Fail to send open request to dataapi server")
 		}
 
 		//split file into small chunks
@@ -68,7 +69,7 @@ var cliPutCmd = &cobra.Command{
 		if err != nil {
 			msg := fmt.Sprintf("Couldn't open file %s : %v",
 				conf.WriteParam.SplitFileOption.FilePath, err)
-			checkErrAndLogExit(err, msg)
+			cmdcommon.CheckErrAndLogExit(err, msg)
 		}
 		defer file.Close()
 
@@ -82,7 +83,7 @@ var cliPutCmd = &cobra.Command{
 		for {
 			splitResult, err = splitter.Split(file)
 			if err != nil {
-				checkErrAndLogExit(err, "Fail to split file for dataapi")
+				cmdcommon.CheckErrAndLogExit(err, "Fail to split file for dataapi")
 			}
 
 			if splitResult == nil {
@@ -106,7 +107,7 @@ var cliPutCmd = &cobra.Command{
 					Rows:    data,
 				})
 			if err != nil {
-				checkErrAndLogExit(err, "Fail to send write request to dataapi server")
+				cmdcommon.CheckErrAndLogExit(err, "Fail to send write request to dataapi server")
 			}
 
 		}
@@ -114,7 +115,7 @@ var cliPutCmd = &cobra.Command{
 		//close request
 		_, err = dataapiutil.Close(gpsscli, session)
 		if err != nil {
-			checkErrAndLogExit(err, "Fail to send close request to dataapi server")
+			cmdcommon.CheckErrAndLogExit(err, "Fail to send close request to dataapi server")
 		}
 	},
 }

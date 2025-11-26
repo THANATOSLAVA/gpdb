@@ -1,7 +1,8 @@
-package cmd
+package cli
 
 import (
 	"context"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
@@ -27,14 +28,14 @@ var waitCmd = &cobra.Command{
 		identifier := args[0]
 		//check if job exists by name
 		res, err := waitJob(identifier, client)
-		checkErrAndLogExit(err, "wait job failed")
+		cmdcommon.CheckErrAndLogExit(err, "wait job failed")
 		handleWaitJobResponse(identifier, res.Status)
 	},
 }
 
 func waitJob(identifier string, client api.JobServiceClient) (*api.WaitJobResponse, error) {
 	req := &api.WaitJobRequest{}
-	req.JobIdentifier = newJobIdentifierByName(identifier)
+	req.JobIdentifier = NewJobIdentifierByName(identifier)
 	res, err := client.WaitJob(context.Background(), req)
 	return res, err
 }
@@ -43,7 +44,7 @@ func handleWaitJobResponse(id string, status *api.JobStatus) {
 	gpss.Glogger.Debugf("Wait a job: %v, status %v", id, status.Code)
 	if status.GetCode() == api.JobStatusCode_JOB_ERROR {
 		err := errors.Errorf("wait job errMsg: %s", status.Msg)
-		checkErrAndLogExit(err, "handleWaitJobResponse")
+		cmdcommon.CheckErrAndLogExit(err, "handleWaitJobResponse")
 	}
 }
 

@@ -1,4 +1,4 @@
-package cmd
+package cli
 
 import (
 	"reflect"
@@ -28,7 +28,7 @@ func TestNewKafkaReset(t *testing.T) {
 	}
 
 	for i, c := range cases {
-		forceResetEarliest, forceResetLatest, forceResetTimestamp = c.earliest, c.latest, c.timestamp
+		ForceResetEarliest, ForceResetLatest, ForceResetTimestamp = c.earliest, c.latest, c.timestamp
 		got, err := newKafkaReset()
 		if !util.ErrMessageEqual(err, c.wantErr) {
 			t.Errorf("got: %v != want: %v, in case[%v]: %v\n", got, c.wantErr, i, c)

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/pivotal/gp-stream-server/cmd"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 )
 
 type gpssArg []string
@@ -29,7 +30,7 @@ func (i *gpssArg) Set(value string) error {
 var configs gpssArg
 
 func init() {
-	flag.Var(&configs, cmd.TestFlagGpss, "")
+	flag.Var(&configs, cmdcommon.TestFlagGpss, "")
 }
 
 // TestGpss here is to build binary.test for end to end test with coverage

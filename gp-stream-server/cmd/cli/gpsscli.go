@@ -1,4 +1,4 @@
-package cmd
+package cli
 
 import (
 	"context"
@@ -14,7 +14,8 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	gpss "github.com/pivotal/gp-stream-server"
-	"github.com/pivotal/gp-stream-server/common"
+	"github.com/pivotal/gp-stream-server/cmd/common"
+	cmdcommon "github.com/pivotal/gp-stream-server/common"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/services"
 	dataapiutil "github.com/pivotal/gp-stream-server/utils/dataapi"
@@ -147,15 +148,15 @@ func initGpsscliLogger(backendLevel, frontendLevel string) {
 	}
 	logOption := &services.LoggerOption{
 		ProgramName:            gpss.ProgramNameGpsscli,
-		Dir:                    logDir,
+		Dir:                    common.LogDir,
 		BackendLevel:           backendLevel,
 		FrontendLevel:          frontendLevel,
-		EnableFrontendCSVLog:   csvLog,
-		EnableFrontendLogColor: enableLogColor,
+		EnableFrontendCSVLog:   common.CSVLog,
+		EnableFrontendLogColor: common.EnableLogColor,
 		DatetimeSuffixFormat:   gpss.DateFormat,
 	}
 	gpsscliLogger, err := services.NewLogger(logOption)
-	checkErrAndLogExit(err, "initGpsscliLogger failed")
+	common.CheckErrAndLogExit(err, "initGpsscliLogger failed")
 	gpss.InitGlobalLogger(gpsscliLogger)
 }
 
@@ -163,7 +164,7 @@ func initGpsscliLogger(backendLevel, frontendLevel string) {
 func getGpsscliLogLevel() (backendLevel, frontendLevel string) {
 	if "" != cliConfig {
 		conf, err := getConfig(cliConfig)
-		checkErrAndLogExit(err, "initGpsscliLogger parse config failed")
+		common.CheckErrAndLogExit(err, "initGpsscliLogger parse config failed")
 		backendLevel = conf.GetBackendLogLevel()
 		frontendLevel = conf.GetFrontendLogLevel()
 	}
@@ -179,7 +180,7 @@ func getGpsscliLogLevel() (backendLevel, frontendLevel string) {
 func tearDown() {
 	if err := recover(); err != nil {
 		fmt.Printf("%v\n", err)
-		os.Exit(internalError)
+		os.Exit(common.InternalError)
 	}
 }
 
@@ -188,7 +189,7 @@ func ExecuteGpsscliCmd() {
 	defer tearDown()
 	if err := gpsscliCmd.Execute(); err != nil {
 		fmt.Println(err)
-		os.Exit(internalError)
+		os.Exit(common.InternalError)
 	}
 }
 
@@ -198,20 +199,20 @@ func GetGpsscliCmd() *cobra.Command {
 }
 
 func init() {
-	rootCmdFlags := getRootCmdFlags()
+	rootCmdFlags := common.GetRootCmdFlags()
 	gpsscliCmd.PersistentFlags().AddFlagSet(rootCmdFlags)
-	gpsscliCmd.PersistentFlags().StringVar(&gpssHost, FlagNameGpssHost.String(), defaultGpssHost, "gpss host address")
-	gpsscliCmd.PersistentFlags().StringVar(&gpssPort, FlagNameGpssPort.String(), defaultGpssPort, "gpss host port")
-	gpsscliCmd.PersistentFlags().BoolVar(&noCheckCA, FlagNameNoCheckCA.String(), false, "allow connections to gpss server without certs")
-	gpsscliCmd.PersistentFlags().StringVar(&cliConfig, FlagNameConfig.String(), "", "gpsscli JSON configuration file")
-	gpsscliCmd.PersistentFlags().BoolVarP(&versionFlag, FlagNameVersion.String(), "v", false, "show version information")
-	gpsscliCmd.PersistentFlags().StringVarP(&cliUserName, FlagNameUserName.String(), "U", "", "gpsscli username for authentication check")
-	gpsscliCmd.PersistentFlags().StringVarP(&cliPassword, FlagNamePassword.String(), "P", "", "gpsscli password for authentication check")
+	gpsscliCmd.PersistentFlags().StringVar(&gpssHost, common.FlagNameGpssHost.String(), defaultGpssHost, "gpss host address")
+	gpsscliCmd.PersistentFlags().StringVar(&gpssPort, common.FlagNameGpssPort.String(), defaultGpssPort, "gpss host port")
+	gpsscliCmd.PersistentFlags().BoolVar(&noCheckCA, common.FlagNameNoCheckCA.String(), false, "allow connections to gpss server without certs")
+	gpsscliCmd.PersistentFlags().StringVar(&cliConfig, common.FlagNameConfig.String(), "", "gpsscli JSON configuration file")
+	gpsscliCmd.PersistentFlags().BoolVarP(&versionFlag, common.FlagNameVersion.String(), "v", false, "show version information")
+	gpsscliCmd.PersistentFlags().StringVarP(&cliUserName, common.FlagNameUserName.String(), "U", "", "gpsscli username for authentication check")
+	gpsscliCmd.PersistentFlags().StringVarP(&cliPassword, common.FlagNamePassword.String(), "P", "", "gpsscli password for authentication check")
 }
 
 // can we replace this function with the common.GetConfig?
-func getConfig(cfgFile string) (*common.Config, error) {
-	conf := &common.Config{}
+func getConfig(cfgFile string) (*cmdcommon.Config, error) {
+	conf := &cmdcommon.Config{}
 	content, err := os.ReadFile(cfgFile)
 	if err != nil {
 		return nil, errReadGpsscliConfig
@@ -222,7 +223,7 @@ func getConfig(cfgFile string) (*common.Config, error) {
 	return conf, nil
 }
 
-func updateGpssAddress(conf *common.Config) {
+func updateGpssAddress(conf *cmdcommon.Config) {
 	if gpssHost == defaultGpssHost && conf.ListenAddress.Host != "" {
 		gpss.Glogger.Debugf("Update gpss host from %s to %s", gpssHost, conf.ListenAddress.Host)
 		gpssHost = conf.ListenAddress.Host
@@ -246,7 +247,7 @@ func grpcDial() *grpc.ClientConn {
 		err  error
 	)
 	defer func() {
-		checkErrAndLogExit(err, "grpc dial failed")
+		common.CheckErrAndLogExit(err, "grpc dial failed")
 		checkClientAndServerVersions(context.Background(), conn)
 	}()
 	// GRPC Authentication
@@ -299,7 +300,7 @@ func grpcDial() *grpc.ClientConn {
 	return conn
 }
 
-func newJobIdentifierByName(name string) *api.JobIdentifier {
+func NewJobIdentifierByName(name string) *api.JobIdentifier {
 	return &api.JobIdentifier{Unit: &api.JobIdentifier_JobName{JobName: name}}
 }
 
@@ -307,7 +308,7 @@ func newJobIdentifierByID(jobID string) *api.JobIdentifier {
 	return &api.JobIdentifier{Unit: &api.JobIdentifier_JobId{JobId: jobID}}
 }
 
-func determineJobName(inputJobConfigFile string, inputJobName string) string {
+func DetermineJobName(inputJobConfigFile string, inputJobName string) string {
 	if inputJobName != "" {
 		return inputJobName
 	}
@@ -319,9 +320,9 @@ func determineJobName(inputJobConfigFile string, inputJobName string) string {
 func checkRPCError(err error, msg string) {
 	if s, ok := status.FromError(err); ok {
 		gpss.Glogger.Infof(msg+", code: %v, message: %v", s.Code(), s.Message())
-		os.Exit(rpcError)
+		os.Exit(common.RpcError)
 	} else {
-		checkErrAndLogExit(err, msg)
+		common.CheckErrAndLogExit(err, msg)
 	}
 }
 

@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/pivotal/gp-stream-server/cmd"
+	"github.com/pivotal/gp-stream-server/cmd/cli"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common/jobconfig/kafkaconfig"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
@@ -30,7 +30,7 @@ var _ = Describe("gpsscli submit job tests", func() {
 			//stop the job
 			command := exec.Command(GetCliPath(), "stop", jobName)
 			output, _ := command.CombinedOutput()
-			Expect(string(output)).To(ContainSubstring(cmd.StopJobSuccessMessage(jobName)))
+			Expect(string(output)).To(ContainSubstring(cli.StopJobSuccessMessage(jobName)))
 		}
 		stopJobWithMessage := func(jobName string) string {
 			//stop the job

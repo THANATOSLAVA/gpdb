@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/cmd/cli"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 	"os"
 	"os/signal"
 	"syscall"
@@ -51,11 +53,11 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 		ctx, canl := context.WithCancel(context.Background())
 		defer canl()
 		jobConfigFile := args[0]
-		content, err := parse.ProcessPropertyAndGetContent(jobConfigFile, properties)
-		checkErrAndLogExit(err, "fail to parseJobConfig")
+		content, err := parse.ProcessPropertyAndGetContent(jobConfigFile, cli.Properties)
+		cmdcommon.CheckErrAndLogExit(err, "fail to parseJobConfig")
 		conf, err := parseServerConfig()
-		checkErrAndLogExit(err, "fail to parseServerConfig")
-		conf.SetLoggingDir(logDir) // set here, used for gpss server progress log later
+		cmdcommon.CheckErrAndLogExit(err, "fail to parseServerConfig")
+		conf.SetLoggingDir(cmdcommon.LogDir) // set here, used for gpss server progress log later
 		initGpkafkaLogger(conf.GetBackendLogLevel(), conf.GetFrontendLogLevel())
 		//  handle ctrl+c from user
 		handleSignal() // use gpkafkaLogger, must after initGpkafkaLogger()
@@ -66,56 +68,56 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 			controller.StartDebugServer(localDebugAddress)
 		}
 		intelligencer, err := services.NewIntelligencer()
-		checkErrAndLogExit(err, "fail to new intelligence service")
+		cmdcommon.CheckErrAndLogExit(err, "fail to new intelligence service")
 		ctrl, err := controller.NewServerController(&controller.Options{
 			Conf:          conf,
 			Intelligencer: intelligencer,
 			Collector:     services.NewPseudoJobCollector(),
 			JobStore:      services.NewPseudoJobStore(),
 		})
-		checkErrAndLogExit(err, "fail to new controller")
+		cmdcommon.CheckErrAndLogExit(err, "fail to new controller")
 		// start a gpfdist server inside JobServer struct
 		jobServer, err := ctrl.GetGpkafkaServerWithGpfdistRunning()
-		checkErrAndLogExit(err, MessageJobServerStartFailed)
+		cmdcommon.CheckErrAndLogExit(err, MessageJobServerStartFailed)
 		// submit a job
 
-		resp, err := jobServer.SubmitJob(ctx, &api.SubmitJobRequest{JobName: jobName, YamlContent: string(content)})
-		checkErrAndLogExit(err, "gpkafka load submit job failed")
+		resp, err := jobServer.SubmitJob(ctx, &api.SubmitJobRequest{JobName: cli.JobName, YamlContent: string(content)})
+		cmdcommon.CheckErrAndLogExit(err, "gpkafka load submit job failed")
 		// start a job
-		req, err := newStartJobRequestByName(resp.GetJobName())
-		checkErrAndLogExit(err, "gpkafka load new start job request failed")
+		req, err := cli.NewStartJobRequestByName(resp.GetJobName())
+		cmdcommon.CheckErrAndLogExit(err, "gpkafka load new start job request failed")
 		resp2, err := jobServer.StartJob(ctx, req)
-		checkErrAndLogExit(err, "gpkafka load start job failed")
+		cmdcommon.CheckErrAndLogExit(err, "gpkafka load start job failed")
 		if len(resp2.FailedJobs) > 0 {
 			// Currently gpkafka only support one job
-			logAndExit("gpkafka load start job failed: %s\n", resp2.FailedJobs[0].FailedReason)
+			cmdcommon.LogAndExit("gpkafka load start job failed: %s\n", resp2.FailedJobs[0].FailedReason)
 		}
 		gpss.Glogger.Info(MessageGpkafkaJobStarted) // start a job, after that, send a output to tell other routines ths job has started
 		// show progress
 		stream, err := jobServer.GetProgressStream(ctx, &api.GetCurrentProgressRequest{
 			//JobId: resp.JobIdentifier.GetJobName(),
-			JobIdentifier: newJobIdentifierByName(resp.GetJobName()),
+			JobIdentifier: cli.NewJobIdentifierByName(resp.GetJobName()),
 		})
-		checkErrAndLogExit(err, "gpkafka load show job progress fail")
-		if enablePartition {
-			fmt.Println(withParHeaderLineFormat)
+		cmdcommon.CheckErrAndLogExit(err, "gpkafka load show job progress fail")
+		if cli.EnablePartition {
+			fmt.Println(cli.WithParHeaderLineFormat)
 		} else {
-			fmt.Println(noParHeaderLineFormat)
+			fmt.Println(cli.NoParHeaderLineFormat)
 		}
 		for bp := range stream {
 			jp, err := controller.KafkaLoadBatchProgress2APIJobProgress(bp)
-			checkErrAndLogExit(err, "convert progress fail")
-			printProgress(jp)
+			cmdcommon.CheckErrAndLogExit(err, "convert progress fail")
+			cli.PrintProgress(jp)
 		}
 
 		// show job status
 		status, err := jobServer.GetJobStatus(ctx, &api.GetJobStatusRequest{
-			JobIdentifier: newJobIdentifierByName(resp.GetJobName()),
+			JobIdentifier: cli.NewJobIdentifierByName(resp.GetJobName()),
 		})
-		checkErrAndLogExit(err, "get job status failed")
-		printStatus(resp.GetJobName(), status.GetStatus())
+		cmdcommon.CheckErrAndLogExit(err, "get job status failed")
+		cli.PrintStatus(resp.GetJobName(), status.GetStatus())
 		if status.GetStatus().Code == api.JobStatusCode_JOB_ERROR {
-			os.Exit(jobError)
+			os.Exit(cmdcommon.JobError)
 		}
 	},
 }
@@ -124,11 +126,11 @@ start a gpfdist server, submit a job, start the job and show progress of the job
 func parseServerConfig() (conf *common.Config, err error) {
 	if "" != gpssConfig {
 		conf, err = common.GetConfig(gpssConfig)
-		checkErrAndLogExit(err, MessageParseGpssConfigFailed)
+		cmdcommon.CheckErrAndLogExit(err, MessageParseGpssConfigFailed)
 	} else {
 		conf = common.NewDefaultConfig()
 		err = conf.Standardize()
-		checkErrAndLogExit(err, "gpkafka initialize config failed")
+		cmdcommon.CheckErrAndLogExit(err, "gpkafka initialize config failed")
 	}
 	if 0 != gpfdistPort {
 		conf.Gpfdist.Port = gpfdistPort
@@ -148,7 +150,7 @@ func handleSignal() {
 			switch sig {
 			case syscall.SIGINT:
 				gpss.Glogger.Info(MessageGpkafkaStoppedByUser)
-				os.Exit(success)
+				os.Exit(cmdcommon.Success)
 			default:
 				gpss.Glogger.Infof("ignore sig %v", sig)
 			}
@@ -158,14 +160,14 @@ func handleSignal() {
 
 func init() {
 	gpkafkaCmd.AddCommand(loadCmd)
-	startCmdFlags := getStartCmdFlags()
+	startCmdFlags := cli.GetStartCmdFlags()
 	loadCmd.PersistentFlags().AddFlagSet(startCmdFlags)
 	gpssCmdFlags := getGpssCmdFlags()
 	loadCmd.PersistentFlags().AddFlagSet(gpssCmdFlags)
-	submitCmdFlags := getSubmitCmdFlags()
+	submitCmdFlags := cli.GetSubmitCmdFlags()
 	loadCmd.PersistentFlags().AddFlagSet(submitCmdFlags)
-	progressCmdFlags := getProgressCmdFlags()
+	progressCmdFlags := cli.GetProgressCmdFlags()
 	loadCmd.PersistentFlags().AddFlagSet(progressCmdFlags)
-	loadCmd.PersistentFlags().StringVar(&gpfdistHost, FlagNameGpfdistHost.String(), "", "gpfdist host address. it will override the value of gpss config.")
-	loadCmd.PersistentFlags().Int32Var(&gpfdistPort, FlagNameGpfdistPort.String(), 0, "gpfdist host port. it will override the value of gpss config.")
+	loadCmd.PersistentFlags().StringVar(&gpfdistHost, cmdcommon.FlagNameGpfdistHost.String(), "", "gpfdist host address. it will override the value of gpss config.")
+	loadCmd.PersistentFlags().Int32Var(&gpfdistPort, cmdcommon.FlagNameGpfdistPort.String(), 0, "gpfdist host port. it will override the value of gpss config.")
 }

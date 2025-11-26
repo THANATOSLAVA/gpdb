@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/pivotal/gp-stream-server/cmd"
+	"github.com/pivotal/gp-stream-server/cmd/cli"
 	"github.com/spf13/cobra/doc"
 )
 
@@ -19,13 +20,13 @@ func main() {
 	flag.Parse()
 	cmd.GetGpkafkaCmd().DisableAutoGenTag = true
 	cmd.GetGpssCmd().DisableAutoGenTag = true
-	cmd.GetGpsscliCmd().DisableAutoGenTag = true
+	cli.GetGpsscliCmd().DisableAutoGenTag = true
 	if err := doc.GenMarkdownTree(cmd.GetGpssCmd(), gpssDir); err != nil {
 		fmt.Printf("failed to generate markdown tree for gpss")
 		return
 	}
 	fmt.Printf("generated gpss command document to %s\n", gpssDir)
-	if err := doc.GenMarkdownTree(cmd.GetGpsscliCmd(), gpsscliDir); err != nil {
+	if err := doc.GenMarkdownTree(cli.GetGpsscliCmd(), gpsscliDir); err != nil {
 		fmt.Printf("failed to generate markdown tree for gpsscli")
 		return
 	}

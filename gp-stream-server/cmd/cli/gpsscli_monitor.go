@@ -13,10 +13,11 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 */
-package cmd
+package cli
 
 import (
 	"context"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 
 	gpss "github.com/pivotal/gp-stream-server"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
@@ -39,10 +40,10 @@ to quickly create a Cobra application.`,
 		pclient := api.NewPublicClient(conn)
 		req := &api.MonitorJobRequest{}
 		client, err := pclient.MonitorJob(ctx, req)
-		checkErrAndLogExit(err, "Monitor failed")
+		cmdcommon.CheckErrAndLogExit(err, "Monitor failed")
 		for {
 			resp, err := client.Recv()
-			checkErrAndLogExit(err, "Monitor got err")
+			cmdcommon.CheckErrAndLogExit(err, "Monitor got err")
 			gpss.Glogger.Infof("get %v events", len(resp.JobInfos))
 			for _, info := range resp.JobInfos {
 				gpss.Glogger.Infof("%+v", *info)

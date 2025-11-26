@@ -7,7 +7,7 @@ import (
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
 	gpss "github.com/pivotal/gp-stream-server"
-	"github.com/pivotal/gp-stream-server/cmd"
+	"github.com/pivotal/gp-stream-server/cmd/cli"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	. "github.com/pivotal/gp-stream-server/kafkaload/end2end/test_utils"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -97,7 +97,7 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		output, err = KafkaStop(jobName)
 		Expect(err).To(BeNil())
 		gpss.Glogger.Debug(string(output))
-		Expect(string(output)).To(ContainSubstring(cmd.StopJobSuccessMessage(jobName)))
+		Expect(string(output)).To(ContainSubstring(cli.StopJobSuccessMessage(jobName)))
 	})
 
 	It("gpsscli start and stop a job with jobID", func() {
@@ -114,6 +114,6 @@ var _ = Describe("gpsscli start/stop job tests", func() {
 		output, err = KafkaStop(jobID)
 		Expect(err).To(BeNil())
 		gpss.Glogger.Debug(string(output))
-		Expect(string(output)).To(ContainSubstring(cmd.StopJobSuccessMessage(jobID)))
+		Expect(string(output)).To(ContainSubstring(cli.StopJobSuccessMessage(jobID)))
 	})
 })

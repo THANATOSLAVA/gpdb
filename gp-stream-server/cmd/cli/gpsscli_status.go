@@ -1,8 +1,9 @@
-package cmd
+package cli
 
 import (
 	"context"
 	"fmt"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 
 	//nolint:staticcheck
 	"github.com/golang/protobuf/ptypes"
@@ -26,8 +27,8 @@ var statusCmd = &cobra.Command{
 		conn := grpcDial()
 		client := api.NewJobServiceClient(conn)
 		resp, err := getJobStatus(args[0], client)
-		checkErrAndLogExit(err, "get job status failed")
-		printStatus(args[0], resp.Status)
+		cmdcommon.CheckErrAndLogExit(err, "get job status failed")
+		PrintStatus(args[0], resp.Status)
 	},
 }
 
@@ -38,12 +39,12 @@ func init() {
 
 func getJobStatus(identifier string, client api.JobServiceClient) (*api.GetJobStatusResponse, error) {
 	req := &api.GetJobStatusRequest{}
-	req.JobIdentifier = newJobIdentifierByName(identifier)
+	req.JobIdentifier = NewJobIdentifierByName(identifier)
 	resp, err := client.GetJobStatus(context.Background(), req)
 	return resp, err
 }
 
-func printStatus(identifier string, status *api.JobStatus) {
+func PrintStatus(identifier string, status *api.JobStatus) {
 	//nolint:staticcheck
 	msg := fmt.Sprintf("Job %s, status %v, errmsg [%s], time %v", identifier,
 		status.GetCode(), status.GetMsg(), ptypes.TimestampString(status.GetTime()))

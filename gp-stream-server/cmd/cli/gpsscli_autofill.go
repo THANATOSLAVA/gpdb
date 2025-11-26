@@ -1,9 +1,10 @@
-package cmd
+package cli
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 	"os"
 
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
@@ -33,13 +34,13 @@ var autofillCmd = &cobra.Command{
 		conn = grpcDial()
 		client = api.NewPublicClient(conn)
 		bs, err = os.ReadFile(args[0])
-		checkErrAndLogExit(err, "autofill job failed")
+		cmdcommon.CheckErrAndLogExit(err, "autofill job failed")
 
 		req := &api.AutofillJobRequest{
 			YamlContent: string(bs),
 		}
 		res, err := client.AutofillJob(context.Background(), req)
-		checkErrAndLogExit(err, "autofill job failed")
+		cmdcommon.CheckErrAndLogExit(err, "autofill job failed")
 		fmt.Println(res.YamlContent)
 	},
 }

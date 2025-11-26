@@ -2,12 +2,12 @@ package cli_test
 
 import (
 	"context"
+	"github.com/pivotal/gp-stream-server/cmd/cli"
 	"regexp"
 	"time"
 
 	. "github.com/onsi/ginkgo"
 	. "github.com/onsi/gomega"
-	"github.com/pivotal/gp-stream-server/cmd"
 	"github.com/pivotal/gp-stream-server/cmd/e2e/testutil"
 	"github.com/pivotal/gp-stream-server/common/jobconfig"
 	"github.com/pivotal/gp-stream-server/utils/testhelper"
@@ -16,7 +16,7 @@ import (
 func fetchJobId(message string) string {
 	reg := regexp.MustCompile("JobID: ([0-9a-fA-F]*)")
 	if index := reg.FindStringIndex(message); index != nil {
-		return message[index[0]+len(cmd.MessageJobIDPrefix) : index[1]]
+		return message[index[0]+len(cli.MessageJobIDPrefix) : index[1]]
 	}
 	return ""
 }

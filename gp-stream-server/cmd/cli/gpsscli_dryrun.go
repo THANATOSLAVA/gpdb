@@ -1,9 +1,10 @@
-package cmd
+package cli
 
 import (
 	"bytes"
 	"context"
 	"fmt"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 	"io"
 	"os"
 	"sync"
@@ -58,9 +59,9 @@ It is useful if user need to diagnose a failed job.`,
 		filepath := args[0]
 		var err error
 
-		name := determineJobName(filepath, dryRunJobName)
+		name := DetermineJobName(filepath, dryRunJobName)
 		req, err := parse.OmniParseToDryRunRequest(filepath, dryRunProperties)
-		checkErrAndLogExit(err, "cli newDryRunReq failed")
+		cmdcommon.CheckErrAndLogExit(err, "cli newDryRunReq failed")
 		req.JobName = name
 		req.IncludeErrorProcess = includeErrorProcess
 
@@ -68,7 +69,7 @@ It is useful if user need to diagnose a failed job.`,
 		conn := grpcDial()
 		client := api.NewJobServiceClient(conn)
 		stream, err := client.Dryrun(dryrunCtx, req)
-		checkErrAndLogExit(err, "get stream from server failed")
+		cmdcommon.CheckErrAndLogExit(err, "get stream from server failed")
 		var resp *api.DryrunResponse
 		for {
 			resp, err = stream.Recv()
@@ -91,16 +92,16 @@ It is useful if user need to diagnose a failed job.`,
 			fmt.Println(data.ToString())
 		}
 		if nil != err {
-			os.Exit(internalError)
+			os.Exit(cmdcommon.InternalError)
 		}
 	},
 }
 
 func init() {
 	dryRunCmdFlagsInit.Do(func() {
-		dryrunCmd.PersistentFlags().BoolVar(&includeErrorProcess, FlagNameIncludeErrorProcess.String(), false, "include error handling process in dryrun command")
-		dryrunCmd.PersistentFlags().StringToStringVarP(&dryRunProperties, FlagNameProperty.String(), "p", map[string]string{}, "Specify a value to set for a property in the config file(default [])")
-		dryrunCmd.PersistentFlags().StringVar(&dryRunJobName, FlagNameJobName.String(), "", "job's name")
+		dryrunCmd.PersistentFlags().BoolVar(&includeErrorProcess, cmdcommon.FlagNameIncludeErrorProcess.String(), false, "include error handling process in dryrun command")
+		dryrunCmd.PersistentFlags().StringToStringVarP(&dryRunProperties, cmdcommon.FlagNameProperty.String(), "p", map[string]string{}, "Specify a value to set for a property in the config file(default [])")
+		dryrunCmd.PersistentFlags().StringVar(&dryRunJobName, cmdcommon.FlagNameJobName.String(), "", "job's name")
 	})
 	gpsscliCmd.AddCommand(dryrunCmd)
 }

@@ -1,8 +1,9 @@
-package cmd
+package cli
 
 import (
 	"context"
 	"fmt"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 	"sync"
 
 	"github.com/pivotal/gp-stream-server/parse"
@@ -32,7 +33,7 @@ var listJobCmd = &cobra.Command{
 		//List all jobs or running jobs, set JobIdentifiers to be nil
 		req := &api.ListJobRequest{}
 		res, err := client.ListJobs(context.Background(), req)
-		checkErrAndLogExit(err, "list job failed")
+		cmdcommon.CheckErrAndLogExit(err, "list job failed")
 		header := fmt.Sprintf("%-36s %-36s %-16s %-8s %-16s %-16s %-32s %-16s %-8s", "JobName", "JobID", "GPHost",
 			"GPPort", "DataBase", "Schema", "Table", "Topic", "Status")
 		fmt.Println(header)
@@ -45,7 +46,7 @@ var listJobCmd = &cobra.Command{
 			yaml := jobInfo.YamlContent
 			v3, err := parse.OmniParseToV3([]byte(yaml))
 			msg := fmt.Sprintf("parse job: %v yaml failed", jobInfo.Name)
-			checkErrAndLogExit(err, msg)
+			cmdcommon.CheckErrAndLogExit(err, msg)
 
 			var (
 				host     string
@@ -97,6 +98,6 @@ func init() {
 
 func initListJobCmdFlags() {
 	listJobCmdFlagsInit.Do(func() {
-		listCmd.PersistentFlags().BoolVar(&listAll, FlagNameAll.String(), false, "list all jobs")
+		listCmd.PersistentFlags().BoolVar(&listAll, cmdcommon.FlagNameAll.String(), false, "list all jobs")
 	})
 }

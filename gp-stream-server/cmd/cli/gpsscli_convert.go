@@ -1,13 +1,16 @@
-package cmd
+package cli
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
+	"io"
+	"os"
 
 	gpss "github.com/pivotal/gp-stream-server"
-	"github.com/pivotal/gp-stream-server/server/controller"
-	"github.com/pivotal/gp-stream-server/services"
+	"github.com/pivotal/gp-stream-server/parse"
+	"github.com/pivotal/gp-stream-server/utils/util"
 	"github.com/spf13/cobra"
 )
 
@@ -42,13 +45,8 @@ if flage --edit-in-place(-i) is set, the origin file will be replaced`,
 		initGpsscliLogger("", gpss.LogLevelError)
 		ctx := context.Background()
 		file := args[0]
-		ctrl, err := controller.NewServerController(
-			&controller.Options{
-				Collector: services.NewPseudoJobCollector(),
-				JobStore:  services.NewPseudoJobStore(),
-			})
-		checkErrAndLogExit(err, "init controller failed")
-		content, err := ctrl.ConvertYamlToV3(ctx, file, editInPlace)
+
+		content, err := convertYamlToV3(ctx, file, editInPlace)
 		if nil != err {
 			gpss.Glogger.Errorf("convert pattern failed: %v\n", err)
 			return
@@ -63,5 +61,31 @@ if flage --edit-in-place(-i) is set, the origin file will be replaced`,
 
 func init() {
 	gpsscliCmd.AddCommand(convertCmd)
-	convertCmd.PersistentFlags().BoolVarP(&editInPlace, FlagNameEditInPlace.String(), "i", false, "convert the file in place")
+	convertCmd.PersistentFlags().BoolVarP(&editInPlace, cmdcommon.FlagNameEditInPlace.String(), "i", false, "convert the file in place")
+}
+
+func convertYamlToV3(ctx context.Context, filename string, editInPlace bool) (replacement []byte, err error) {
+	defer func() { err = util.ErrWrap(err, "singleConvert failed") }()
+	f, err := os.OpenFile(filename, os.O_RDWR, 0644)
+	if err != nil {
+		return
+	}
+
+	defer f.Close()
+	content, err := io.ReadAll(f)
+	if err != nil {
+		return
+	}
+	replacement, err = parse.ConfigConvert(content)
+	if !editInPlace || err != nil {
+		return
+	}
+	if err = f.Truncate(0); err != nil {
+		return
+	}
+	if _, err = f.Seek(0, 0); err != nil {
+		return
+	}
+	_, err = f.Write(replacement)
+	return
 }

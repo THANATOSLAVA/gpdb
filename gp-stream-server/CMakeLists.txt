@@ -171,7 +171,7 @@ GinkgoTarget_Add(unittest
     ${COVERAGE_OUTPUT_DIR}
     ARGS -v -race
     TEST_DIRS
-    cmd
+    cmd/cli
     cmd/e2e/testutil
     common
     common/jobconfig

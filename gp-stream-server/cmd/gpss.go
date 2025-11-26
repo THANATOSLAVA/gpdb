@@ -12,6 +12,7 @@ import (
 	"time"
 
 	gpss "github.com/pivotal/gp-stream-server"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 	"github.com/pivotal/gp-stream-server/common"
 	"github.com/pivotal/gp-stream-server/server/controller"
 	"github.com/pivotal/gp-stream-server/services"
@@ -24,7 +25,6 @@ const (
 	// MessageGpssListenAddressPrefix is to record the gpss listen address message for other processes
 	MessageGpssListenAddressPrefix = "gpss-listen-address-prefix: "
 	// TestFlagGpss is for black box test binary
-	TestFlagGpss = "gpss-args"
 )
 
 var (
@@ -54,8 +54,8 @@ include a gpfdist sever and a rpc server`,
 
 		// parse config file
 		config, err := common.GetConfig(configFile)
-		checkErrAndLogExit(err, "config file is invalid")
-		config.SetLoggingDir(logDir) // set here, used for gpss server progress log later
+		cmdcommon.CheckErrAndLogExit(err, "config file is invalid")
+		config.SetLoggingDir(cmdcommon.LogDir) // set here, used for gpss server progress log later
 
 		if daemon {
 			daemonize(config)
@@ -64,7 +64,7 @@ include a gpfdist sever and a rpc server`,
 
 		// init logger
 		var frontendLogLevel string
-		if verbose {
+		if cmdcommon.Verbose {
 			frontendLogLevel = gpss.LogLevelDebug
 		} else {
 			frontendLogLevel = config.GetFrontendLogLevel()
@@ -92,7 +92,7 @@ include a gpfdist sever and a rpc server`,
 
 		// new intelligence service
 		intelligencer, err := services.NewIntelligencer()
-		checkErrAndLogExit(err, "fail to new intelligence service")
+		cmdcommon.CheckErrAndLogExit(err, "fail to new intelligence service")
 		// start server
 		printConfig(config) //TODO print here?
 
@@ -101,7 +101,7 @@ include a gpfdist sever and a rpc server`,
 		if config.Cluster == nil {
 			if jfsConf := config.GetJobFileStoreConfig(); jfsConf != nil {
 				fileStore, err := services.NewJobFileStore(jfsConf.Directory, gpss.Glogger)
-				checkErrAndLogExit(err, "fail to initialize job store")
+				cmdcommon.CheckErrAndLogExit(err, "fail to initialize job store")
 				defer func() {
 					if closeErr := fileStore.Close(); closeErr != nil {
 						gpss.Glogger.Errorf("failed to close JobStore. %v", closeErr)
@@ -130,7 +130,7 @@ include a gpfdist sever and a rpc server`,
 			jcs = jc
 			opts := &controller.PromOptions{Address: pAddr, Collector: jc}
 			err = controller.RunPrometheusServer(opts)
-			checkErrAndLogExit(err, "fail to run prometheus controller")
+			cmdcommon.CheckErrAndLogExit(err, "fail to run prometheus controller")
 		} else {
 			jcs = services.NewPseudoJobCollector()
 		}
@@ -144,12 +144,12 @@ include a gpfdist sever and a rpc server`,
 		}
 
 		ctrl, err := controller.NewServerController(opts)
-		checkErrAndLogExit(err, "fail to new controller")
+		cmdcommon.CheckErrAndLogExit(err, "fail to new controller")
 		ctrl.Prepare()  // prepare server
 		go ctrl.Serve() // start rpc server
 		<-gpss.Shutdown
 	},
-	Version: currentVersion,
+	Version: cmdcommon.CurrentVersion,
 }
 
 func printConfigFile(configFile string) {
@@ -174,7 +174,7 @@ func printConfig(config *common.Config) {
 func ExecuteGpssCmd() {
 	if err := gpssCmd.Execute(); err != nil {
 		fmt.Println(err)
-		os.Exit(internalError)
+		os.Exit(cmdcommon.InternalError)
 	}
 }
 
@@ -194,12 +194,12 @@ func getGpssCmdFlags() *pflag.FlagSet {
 
 func initGpssCmdFlags() {
 	gpssCmdFlagsInit.Do(func() {
-		gpssCmd.PersistentFlags().StringVar(&debugPort, FlagNameDebugPort.String(), "", "enable pprof debug server at specified port")
-		gpssCmd.PersistentFlags().BoolVar(&clearJobStore, FlagNameClearJobStore.String(), false, "clear JobStore before gpss starts")
-		gpssCmd.PersistentFlags().StringVarP(&gpssConfig, FlagNameConfig.String(), "c", "", "gpss json configuration file. it's preferred to be set.")
-		gpssCmd.PersistentFlags().BoolVarP(&daemon, FlagNameDaemon.String(), "d", false, "run gpss as a daemon")
+		gpssCmd.PersistentFlags().StringVar(&debugPort, cmdcommon.FlagNameDebugPort.String(), "", "enable pprof debug server at specified port")
+		gpssCmd.PersistentFlags().BoolVar(&clearJobStore, cmdcommon.FlagNameClearJobStore.String(), false, "clear JobStore before gpss starts")
+		gpssCmd.PersistentFlags().StringVarP(&gpssConfig, cmdcommon.FlagNameConfig.String(), "c", "", "gpss json configuration file. it's preferred to be set.")
+		gpssCmd.PersistentFlags().BoolVarP(&daemon, cmdcommon.FlagNameDaemon.String(), "d", false, "run gpss as a daemon")
 	})
-	rootCmdFlags := getRootCmdFlags()
+	rootCmdFlags := cmdcommon.GetRootCmdFlags()
 	gpssCmd.PersistentFlags().AddFlagSet(rootCmdFlags)
 }
 
@@ -212,17 +212,17 @@ func initGpssLogger(backendLevel, frontendLevel, rotatePolicy string) {
 	}
 	logOption := &services.LoggerOption{
 		ProgramName:            gpss.ProgramNameGpss,
-		Dir:                    logDir,
+		Dir:                    cmdcommon.LogDir,
 		BackendLevel:           backendLevel,
 		FrontendLevel:          frontendLevel,
-		EnableFrontendCSVLog:   csvLog,
-		EnableFrontendLogColor: enableLogColor,
+		EnableFrontendCSVLog:   cmdcommon.CSVLog,
+		EnableFrontendLogColor: cmdcommon.EnableLogColor,
 		RotatePolicy:           rotatePolicy,
 		IncludeFields:          true,
 		Header:                 services.LogHeaderWithJobId,
 	}
 	gpssLogger, err := services.NewLogger(logOption)
-	checkErrAndLogExit(err, "initGpssLogger failed")
+	cmdcommon.CheckErrAndLogExit(err, "initGpssLogger failed")
 	gpss.InitGlobalLogger(gpssLogger)
 }
 

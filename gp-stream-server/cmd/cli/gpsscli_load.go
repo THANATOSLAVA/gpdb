@@ -1,7 +1,8 @@
-package cmd
+package cli
 
 import (
 	"context"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 	"os"
 	"sync"
 
@@ -23,7 +24,7 @@ var cliLoadCmd = &cobra.Command{
 			return errLackOfConfigFile
 		}
 
-		if len(args) > 1 && jobName != "" {
+		if len(args) > 1 && JobName != "" {
 			return errSetJobNameWithMultipleJobConfigs
 		}
 
@@ -37,32 +38,32 @@ var cliLoadCmd = &cobra.Command{
 		pclient := api.NewPublicClient(conn)
 
 		errMessagesCount := 0
-		configJobName := jobName
+		configJobName := JobName
 
 		for _, jobConfigPath := range args {
-			jobName = determineJobName(jobConfigPath, configJobName)
+			JobName = DetermineJobName(jobConfigPath, configJobName)
 			// Only gpsscli load one job, configJobName maybe not empty, so it's
 			// safe to set confgiJobName to empty after it is used.
 			configJobName = ""
 			submitRes, err := submitJob(jobConfigPath, pclient)
 			if err != nil {
-				gpss.Glogger.Errorf("SubmitJob named %s with config %s failed, err: %v\n", jobName, jobConfigPath, err)
+				gpss.Glogger.Errorf("SubmitJob named %s with config %s failed, err: %v\n", JobName, jobConfigPath, err)
 				errMessagesCount++
 				continue
 			}
-			jobName = submitRes.JobName
+			JobName = submitRes.JobName
 			jobID := submitRes.JobId
 			//start a job
-			startReq, err := newStartJobRequestByName(jobName)
+			startReq, err := NewStartJobRequestByName(JobName)
 			if err != nil {
-				gpss.Glogger.Errorf("newStartJobRequestByName failed, err: %v\n", err)
+				gpss.Glogger.Errorf("NewStartJobRequestByName failed, err: %v\n", err)
 				errMessagesCount++
 				continue
 			}
 
 			resp, err := pclient.StartJob(context.Background(), startReq)
 			if err != nil {
-				gpss.Glogger.Errorf("start job %s failed, err: %v\n", jobName, err)
+				gpss.Glogger.Errorf("start job %s failed, err: %v\n", JobName, err)
 				errMessagesCount++
 				continue
 			}
@@ -81,45 +82,45 @@ var cliLoadCmd = &cobra.Command{
 			if showProgress {
 				if len(args) == 1 {
 					gpss.Glogger.Infof(MessageJobIDPrefix+"%v", jobID)
-					status, err := getProgress(jobName, client, enablePartition)
+					status, err := getProgress(JobName, client, EnablePartition)
 					if err != nil {
 						gpss.Glogger.Errorf("get progress info, err: %v", err)
-						os.Exit(internalError)
+						os.Exit(cmdcommon.InternalError)
 					}
 
 					if status.Code == api.JobStatusCode_JOB_ERROR {
-						os.Exit(jobError)
+						os.Exit(cmdcommon.JobError)
 					}
 				} else {
 					gpss.Glogger.Warningf("do not prints progress information when submitting multiple jobs")
 				}
 			} else {
-				if enablePartition {
+				if EnablePartition {
 					gpss.Glogger.Warning("flag --partition should with --show for load command")
 				}
-				gpss.Glogger.Infof("job %s is started", jobName)
+				gpss.Glogger.Infof("job %s is started", JobName)
 			}
 		}
 
 		if errMessagesCount > 0 {
-			os.Exit(internalError)
+			os.Exit(cmdcommon.InternalError)
 		}
 	},
 }
 
 func init() {
 	gpsscliCmd.AddCommand(cliLoadCmd)
-	startCmdFlags := getStartCmdFlags()
+	startCmdFlags := GetStartCmdFlags()
 	cliLoadCmd.PersistentFlags().AddFlagSet(startCmdFlags)
-	submitCmdFlags := getSubmitCmdFlags()
+	submitCmdFlags := GetSubmitCmdFlags()
 	cliLoadCmd.PersistentFlags().AddFlagSet(submitCmdFlags)
-	progressCmdFlags := getProgressCmdFlags()
+	progressCmdFlags := GetProgressCmdFlags()
 	cliLoadCmd.PersistentFlags().AddFlagSet(progressCmdFlags)
 	initLoadCmdFlags()
 }
 
 func initLoadCmdFlags() {
 	loadCmdFlagsInit.Do(func() {
-		cliLoadCmd.PersistentFlags().BoolVarP(&showProgress, FlagNameShow.String(), "s", false, "show loading progress")
+		cliLoadCmd.PersistentFlags().BoolVarP(&showProgress, cmdcommon.FlagNameShow.String(), "s", false, "show loading progress")
 	})
 }

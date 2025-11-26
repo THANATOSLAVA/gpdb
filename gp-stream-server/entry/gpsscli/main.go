@@ -1,9 +1,9 @@
 package main
 
 import (
-	"github.com/pivotal/gp-stream-server/cmd"
+	"github.com/pivotal/gp-stream-server/cmd/cli"
 )
 
 func main() {
-	cmd.ExecuteGpsscliCmd()
+	cli.ExecuteGpsscliCmd()
 }

@@ -1,4 +1,4 @@
-package cmd
+package common
 
 // FlagName represents the flag name of commands
 // if a new flag is added, then the new flag name should be add here

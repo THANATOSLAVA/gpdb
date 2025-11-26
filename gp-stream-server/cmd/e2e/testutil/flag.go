@@ -2,8 +2,7 @@ package testutil
 
 import (
 	"fmt"
-
-	"github.com/pivotal/gp-stream-server/cmd"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 )
 
 const (
@@ -73,122 +72,122 @@ func WithArgument(pre Flager, argument string) *Flag {
 
 // WithVerbose return flag with verbose
 func WithVerbose(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNameVerbose, "")
+	return newFlag(pre, cmdcommon.FlagNameVerbose, "")
 }
 
 // WithLogDir return flag with log dir
 func WithLogDir(pre Flager, value string) *Flag {
-	return newFlag(pre, cmd.FlagNameLogDir, value)
+	return newFlag(pre, cmdcommon.FlagNameLogDir, value)
 }
 
 // WithDebugPort return debug flag with value
 func WithDebugPort(pre Flager, value string) *Flag {
-	return newFlag(pre, cmd.FlagNameDebugPort, value)
+	return newFlag(pre, cmdcommon.FlagNameDebugPort, value)
 }
 
 // WithGpssHost return flag gpss host
 func WithGpssHost(pre Flager, value string) *Flag {
-	return newFlag(pre, cmd.FlagNameGpssHost, value)
+	return newFlag(pre, cmdcommon.FlagNameGpssHost, value)
 }
 
 // WithGpssPort return flag gpss port
 func WithGpssPort(pre Flager, value string) *Flag {
-	return newFlag(pre, cmd.FlagNameGpssPort, value)
+	return newFlag(pre, cmdcommon.FlagNameGpssPort, value)
 }
 
 // WithJobName return flag job name
 func WithJobName(pre Flager, value string) *Flag {
-	return newFlag(pre, cmd.FlagNameJobName, value)
+	return newFlag(pre, cmdcommon.FlagNameJobName, value)
 }
 
 // WithJobIDOnly return flag job id only
 func WithJobIDOnly(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNameJobIDOnly, "")
+	return newFlag(pre, cmdcommon.FlagNameJobIDOnly, "")
 }
 
 // WithSkipExplain return flag skit explain
 func WithSkipExplain(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNameSkipExplain, "")
+	return newFlag(pre, cmdcommon.FlagNameSkipExplain, "")
 }
 
 // WithQeof return flag quit at eof
 func WithQeof(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNameQeof, "")
+	return newFlag(pre, cmdcommon.FlagNameQeof, "")
 }
 
 // WithForceResetEarliest return flag force reset earliest
 func WithForceResetEarliest(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNameForceResetEarliest, "")
+	return newFlag(pre, cmdcommon.FlagNameForceResetEarliest, "")
 }
 
 // WithForceResetLatest return flag force reset latest
 func WithForceResetLatest(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNameForceResetLatest, "")
+	return newFlag(pre, cmdcommon.FlagNameForceResetLatest, "")
 }
 
 // WithForceResetTimestamp return flag force reset timestamp
 func WithForceResetTimestamp(pre Flager, value string) *Flag {
-	return newFlag(pre, cmd.FlagNameForceResetTimestamp, value)
+	return newFlag(pre, cmdcommon.FlagNameForceResetTimestamp, value)
 }
 
 // WithPartition return flag partition
 func WithPartition(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNamePartition, "")
+	return newFlag(pre, cmdcommon.FlagNamePartition, "")
 }
 
 // WithGpfdistHost return flag gpfdist host
 func WithGpfdistHost(pre Flager, value string) *Flag {
-	return newFlag(pre, cmd.FlagNameGpfdistHost, value)
+	return newFlag(pre, cmdcommon.FlagNameGpfdistHost, value)
 }
 
 // WithGpfdistPort return flag gpfdist port
 func WithGpfdistPort(pre Flager, value string) *Flag {
-	return newFlag(pre, cmd.FlagNameGpfdistPort, value)
+	return newFlag(pre, cmdcommon.FlagNameGpfdistPort, value)
 }
 
 // WithForce return flag force load
 func WithForce(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNameForce, "")
+	return newFlag(pre, cmdcommon.FlagNameForce, "")
 }
 
 // WithConfig return flag config
 func WithConfig(pre Flager, value string) *Flag {
-	return newFlag(pre, cmd.FlagNameConfig, value)
+	return newFlag(pre, cmdcommon.FlagNameConfig, value)
 }
 
 // WithAll return flag all
 func WithAll(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNameAll, "")
+	return newFlag(pre, cmdcommon.FlagNameAll, "")
 }
 
 // WithShow return flag show
 func WithShow(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNameShow, "")
+	return newFlag(pre, cmdcommon.FlagNameShow, "")
 }
 
 // WithCsvLog return flag csv-log
 func WithCsvLog(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNameCSVLog, "")
+	return newFlag(pre, cmdcommon.FlagNameCSVLog, "")
 }
 
 // WithIncludeErrorProcess return flag include-error-process
 func WithIncludeErrorProcess(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNameIncludeErrorProcess, "")
+	return newFlag(pre, cmdcommon.FlagNameIncludeErrorProcess, "")
 }
 
 // WithShow return flag color
 func WithColor(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNameColor, "")
+	return newFlag(pre, cmdcommon.FlagNameColor, "")
 }
 
 // WithNoCheckCA return flag no-check-ca
 func WithNoCheckCA(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNameNoCheckCA, "")
+	return newFlag(pre, cmdcommon.FlagNameNoCheckCA, "")
 }
 
 // WithProperty return flag no-check-ca
 func WithProperty(pre Flager, pair string) *Flag {
-	return newFlag(pre, cmd.FlagNameProperty, pair)
+	return newFlag(pre, cmdcommon.FlagNameProperty, pair)
 }
 
 // WithGpssArgsPrefix return a flager implementation with gpss args prefix of every flag or argument.
@@ -198,33 +197,33 @@ func WithGpssArgsPrefix(base Flager) *gpssArgsPrefix {
 
 // WithClearJobStore returns a flag implementation with '--clear-job-store' argument.
 func WithClearJobStore(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNameClearJobStore, "")
+	return newFlag(pre, cmdcommon.FlagNameClearJobStore, "")
 }
 
 // WithEditInPlace returns flag edit-in-place.
 func WithEditInPlace(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNameEditInPlace, "")
+	return newFlag(pre, cmdcommon.FlagNameEditInPlace, "")
 }
 
 // WithVersion returns flag version.
 func WithVersion(pre Flager) *Flag {
-	return newFlag(pre, cmd.FlagNameVersion, "")
+	return newFlag(pre, cmdcommon.FlagNameVersion, "")
 }
 
 // WithUseName return user name for gpss client authentication
 func WithUserName(pre Flager, value string) *Flag {
-	return newFlag(pre, cmd.FlagNameUserName, value)
+	return newFlag(pre, cmdcommon.FlagNameUserName, value)
 }
 
 // WithPassword return password for gpss client authentication
 func WithPassword(pre Flager, value string) *Flag {
-	return newFlag(pre, cmd.FlagNamePassword, value)
+	return newFlag(pre, cmdcommon.FlagNamePassword, value)
 }
 
 func newGpssArgsPrefix(flag Flager) *gpssArgsPrefix {
 	return &gpssArgsPrefix{
 		flag:   flag,
-		prefix: flagIdentifier + cmd.TestFlagGpss,
+		prefix: flagIdentifier + cmdcommon.TestFlagGpss,
 	}
 }
 

@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 	"os"
 
 	gpss "github.com/pivotal/gp-stream-server"
@@ -16,14 +17,14 @@ var gpkafkaCmd = &cobra.Command{
 	Long: `gpkafka combines commands of gpsscli to start a kafka load job quickly
 and will be discarded in the future, you should use gpsscli commands instead.`,
 	Hidden:  true,
-	Version: currentVersion,
+	Version: cmdcommon.CurrentVersion,
 }
 
 // ExecuteGpkafkaCmd executes the gpkafka command.
 func ExecuteGpkafkaCmd() {
 	if err := gpkafkaCmd.Execute(); err != nil {
 		fmt.Println(err)
-		os.Exit(internalError)
+		os.Exit(cmdcommon.InternalError)
 	}
 }
 
@@ -41,20 +42,20 @@ func initGpkafkaLogger(backendLevel, frontendLevel string) {
 	}
 	logOption := &services.LoggerOption{
 		ProgramName:            gpss.ProgramNameGpkafka,
-		Dir:                    logDir,
+		Dir:                    cmdcommon.LogDir,
 		BackendLevel:           backendLevel,
 		FrontendLevel:          frontendLevel,
-		EnableFrontendCSVLog:   csvLog,
-		EnableFrontendLogColor: enableLogColor,
+		EnableFrontendCSVLog:   cmdcommon.CSVLog,
+		EnableFrontendLogColor: cmdcommon.EnableLogColor,
 		IncludeFields:          true,
 		Header:                 services.LogHeaderWithJobId,
 	}
 	gpkafkaLogger, err := services.NewLogger(logOption)
-	checkErrAndLogExit(err, "initGpkafkaLogger failed")
+	cmdcommon.CheckErrAndLogExit(err, "initGpkafkaLogger failed")
 	gpss.InitGlobalLogger(gpkafkaLogger)
 }
 
 func init() {
-	rootCmdFlags := getRootCmdFlags()
+	rootCmdFlags := cmdcommon.GetRootCmdFlags()
 	gpkafkaCmd.PersistentFlags().AddFlagSet(rootCmdFlags)
 }

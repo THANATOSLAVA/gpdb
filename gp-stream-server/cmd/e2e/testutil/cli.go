@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/pivotal/gp-stream-server/cmd/cli"
 	"io"
 	"os"
 	"os/exec"
@@ -16,7 +17,6 @@ import (
 	"time"
 
 	"github.com/onsi/gomega/format"
-	"github.com/pivotal/gp-stream-server/cmd"
 	api "github.com/pivotal/gp-stream-server/server/api/proto/go"
 	"github.com/pivotal/gp-stream-server/utils/util"
 )
@@ -334,7 +334,7 @@ func (s *Separate) WhoAmI() string {
 
 // RunCliSubmit execute the gpsscli submit command
 func RunCliSubmit(ctx context.Context, flags Flager) (got []byte, err error) {
-	submitFlags := cmd.GetSubmitCmdFlagNames()
+	submitFlags := cli.GetSubmitCmdFlagNames()
 	f := filterFlags(submitFlags, flags.Strings()) // filter flags, use only the subcmd defined, drop others.
 	return runCmd(ctx, GpsscliProgramForTest, []string{cliSubcmdSubmit}, f)
 }
@@ -423,9 +423,9 @@ func runCmd(ctx context.Context, commandName string, subCommandName []string, fl
 }
 
 func FetchJobID(input string) (jobID string, ok bool) {
-	reg := regexp.MustCompile(cmd.MessageJobIDPrefix + JobIDPattern)
+	reg := regexp.MustCompile(cli.MessageJobIDPrefix + JobIDPattern)
 	if index := reg.FindStringIndex(input); index != nil {
-		jobID = input[index[0]+len(cmd.MessageJobIDPrefix) : index[1]]
+		jobID = input[index[0]+len(cli.MessageJobIDPrefix) : index[1]]
 		ok = true
 	}
 	return

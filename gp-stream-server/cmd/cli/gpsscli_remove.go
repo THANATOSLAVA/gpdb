@@ -1,7 +1,8 @@
-package cmd
+package cli
 
 import (
 	"context"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 	"os"
 
 	gpss "github.com/pivotal/gp-stream-server"
@@ -31,7 +32,7 @@ var removeCmd = &cobra.Command{
 		var resp *api.RemoveJobResponse
 		if removeAll {
 			var err error
-			resp, err = forceRemoveAllJobs(client)
+			resp, err = ForceRemoveAllJobs(client)
 			if err != nil {
 				checkRPCError(err, "RPC error on removing all jobs")
 			}
@@ -59,7 +60,7 @@ var removeCmd = &cobra.Command{
 		printResp(resp)
 		// when there is job failed, return exist code: 2
 		if len(resp.FailedJobs) > 0 {
-			os.Exit(internalError)
+			os.Exit(cmdcommon.InternalError)
 		}
 	},
 }
@@ -68,9 +69,9 @@ func removeJobForce(client api.PublicClient, identifier string) (res *api.Remove
 	//stop job
 	if removeForce {
 		stopJobReq := &api.StopJobRequest{}
-		stopJobReq.JobIdentifier = newJobIdentifierByName(identifier)
+		stopJobReq.JobIdentifier = NewJobIdentifierByName(identifier)
 		stopResp, err := client.StopJob(context.Background(), stopJobReq)
-		checkErrAndLogExit(err, "StopJob failed")
+		cmdcommon.CheckErrAndLogExit(err, "StopJob failed")
 		if err != nil {
 			printResp(stopResp)
 			return nil, err
@@ -79,7 +80,7 @@ func removeJobForce(client api.PublicClient, identifier string) (res *api.Remove
 	}
 	//remove job
 	removeJobReq := &api.RemoveJobRequest{}
-	removeJobReq.JobIdentifier = newJobIdentifierByName(identifier)
+	removeJobReq.JobIdentifier = NewJobIdentifierByName(identifier)
 	resp, err := client.RemoveJob(context.Background(), removeJobReq)
 	if err == nil {
 		gpss.Glogger.Infof("Remove job %s successfully", identifier)
@@ -87,12 +88,12 @@ func removeJobForce(client api.PublicClient, identifier string) (res *api.Remove
 	return resp, err
 }
 
-func forceRemoveAllJobs(client api.JobServiceClient) (resp *api.RemoveJobResponse, err error) {
+func ForceRemoveAllJobs(client api.JobServiceClient) (resp *api.RemoveJobResponse, err error) {
 	//stop all the jobs
 	if removeForce {
 		stopJobReq := &api.StopAllJobRequest{}
 		stopJobResp, err := client.StopAllJobs(context.Background(), stopJobReq)
-		checkErrAndLogExit(err, "RPC error on stoping all the jobs.")
+		cmdcommon.CheckErrAndLogExit(err, "RPC error on stoping all the jobs.")
 		if err != nil {
 			printResp(stopJobResp)
 			return nil, err
@@ -110,6 +111,6 @@ func forceRemoveAllJobs(client api.JobServiceClient) (resp *api.RemoveJobRespons
 
 func init() {
 	gpsscliCmd.AddCommand(removeCmd)
-	removeCmd.PersistentFlags().BoolVar(&removeAll, FlagNameAll.String(), false, "remove all jobs")
-	removeCmd.PersistentFlags().BoolVarP(&removeForce, FlagNameForce.String(), "f", false, "stop and remove job by job name/id")
+	removeCmd.PersistentFlags().BoolVar(&removeAll, cmdcommon.FlagNameAll.String(), false, "remove all jobs")
+	removeCmd.PersistentFlags().BoolVarP(&removeForce, cmdcommon.FlagNameForce.String(), "f", false, "stop and remove job by job name/id")
 }

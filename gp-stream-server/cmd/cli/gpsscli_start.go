@@ -1,9 +1,10 @@
-package cmd
+package cli
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	cmdcommon "github.com/pivotal/gp-stream-server/cmd/common"
 	"os"
 	"sync"
 
@@ -17,14 +18,14 @@ var (
 	startCmdFlagsInit   sync.Once
 	skipExpl            bool
 	qeof                bool
-	forceResetEarliest  bool
-	forceResetLatest    bool
-	forceResetTimestamp string
+	ForceResetEarliest  bool
+	ForceResetLatest    bool
+	ForceResetTimestamp string
 	startAll            bool
 )
 
 var (
-	errMsgTooManyForceResets = errors.New("too many force reset flags")
+	errMsgTooManyForceResets = errors.New("too many Force reset flags")
 )
 
 // startCmd represents the start command
@@ -46,7 +47,7 @@ var startCmd = &cobra.Command{
 		if startAll {
 			req := &api.StartAllJobRequest{}
 			resp, err := client.StartAllJobs(context.Background(), req)
-			checkErrAndLogExit(err, "start all jobs failed")
+			cmdcommon.CheckErrAndLogExit(err, "start all jobs failed")
 
 			if len(resp.FailedJobs) == 0 {
 				gpss.Glogger.Info("all Jobs are started")
@@ -60,10 +61,10 @@ var startCmd = &cobra.Command{
 		} else {
 			req := &api.StartJobRequest{}
 			err := setStartJobRequestExtraOption(req)
-			checkErrAndLogExit(err, "setStartJobRequestExtraOption failed")
+			cmdcommon.CheckErrAndLogExit(err, "setStartJobRequestExtraOption failed")
 			for _, identifier := range args {
 				var head = startJobFailedMessage(identifier)
-				req.JobIdentifier = newJobIdentifierByName(identifier)
+				req.JobIdentifier = NewJobIdentifierByName(identifier)
 				resp, err := pclient.StartJob(context.Background(), req)
 				if err != nil {
 					checkRPCError(err, head)
@@ -78,7 +79,7 @@ var startCmd = &cobra.Command{
 			}
 		}
 		if len(failedJobs) > 0 {
-			os.Exit(jobError)
+			os.Exit(cmdcommon.JobError)
 		}
 	},
 }
@@ -90,16 +91,16 @@ func init() {
 
 func initStartCmdFlags() {
 	startCmdFlagsInit.Do(func() {
-		startCmd.PersistentFlags().BoolVar(&skipExpl, FlagNameSkipExplain.String(), false, "skip using explain to check SQL")
-		startCmd.PersistentFlags().BoolVar(&qeof, FlagNameQeof.String(), false, "quit after reading kafka EOF")
-		startCmd.PersistentFlags().BoolVar(&forceResetEarliest, FlagNameForceResetEarliest.String(), false, "continue to load from earliest available message")
-		startCmd.PersistentFlags().BoolVar(&forceResetLatest, FlagNameForceResetLatest.String(), false, "continue to load from new messages")
-		startCmd.PersistentFlags().StringVar(&forceResetTimestamp, FlagNameForceResetTimestamp.String(), "", "continue to load from offset corresponding to the input timestamp, the timestamp should be millisecond format")
-		startCmd.Flags().BoolVar(&startAll, FlagNameAll.String(), false, "start all jobs")
+		startCmd.PersistentFlags().BoolVar(&skipExpl, cmdcommon.FlagNameSkipExplain.String(), false, "skip using explain to check SQL")
+		startCmd.PersistentFlags().BoolVar(&qeof, cmdcommon.FlagNameQeof.String(), false, "quit after reading kafka EOF")
+		startCmd.PersistentFlags().BoolVar(&ForceResetEarliest, cmdcommon.FlagNameForceResetEarliest.String(), false, "continue to load from earliest available message")
+		startCmd.PersistentFlags().BoolVar(&ForceResetLatest, cmdcommon.FlagNameForceResetLatest.String(), false, "continue to load from new messages")
+		startCmd.PersistentFlags().StringVar(&ForceResetTimestamp, cmdcommon.FlagNameForceResetTimestamp.String(), "", "continue to load from offset corresponding to the input timestamp, the timestamp should be millisecond format")
+		startCmd.Flags().BoolVar(&startAll, cmdcommon.FlagNameAll.String(), false, "start all jobs")
 	})
 }
 
-func getStartCmdFlags() *pflag.FlagSet {
+func GetStartCmdFlags() *pflag.FlagSet {
 	initStartCmdFlags()
 	return startCmd.PersistentFlags()
 }
@@ -109,10 +110,10 @@ func startJobFailedMessage(jobIdentifier string) string {
 	return fmt.Sprintf("start job: %s failed", jobIdentifier)
 }
 
-// newStartJobRequestByName return start job request by name(string)
-func newStartJobRequestByName(name string) (req *api.StartJobRequest, err error) {
+// NewStartJobRequestByName return start job request by name(string)
+func NewStartJobRequestByName(name string) (req *api.StartJobRequest, err error) {
 	req = &api.StartJobRequest{}
-	req.JobIdentifier = newJobIdentifierByName(name)
+	req.JobIdentifier = NewJobIdentifierByName(name)
 	err = setStartJobRequestExtraOption(req)
 	return
 }
@@ -143,28 +144,28 @@ func newStartExtraOption() (extraOption *api.ExtraOption, err error) {
 	return
 }
 
-// newKafkaReset rerurn force reset flag, if there are more than one force reset flag, an error is return
+// newKafkaReset rerurn Force reset flag, if there are more than one Force reset flag, an error is return
 func newKafkaReset() (reset *api.KafkaReset, err error) {
-	var forceNum int
+	var ForceNum int
 	reset = new(api.KafkaReset)
 	defer func() {
-		if forceNum != 1 {
+		if ForceNum != 1 {
 			reset = nil
 		}
 	}()
-	if forceResetEarliest {
+	if ForceResetEarliest {
 		reset.Unit = &api.KafkaReset_Earliest{Earliest: true}
-		forceNum++
+		ForceNum++
 	}
-	if forceResetLatest {
+	if ForceResetLatest {
 		reset.Unit = &api.KafkaReset_Latest{Latest: true}
-		forceNum++
+		ForceNum++
 	}
-	if forceResetTimestamp != "" {
-		reset.Unit = &api.KafkaReset_Timestamp{Timestamp: forceResetTimestamp}
-		forceNum++
+	if ForceResetTimestamp != "" {
+		reset.Unit = &api.KafkaReset_Timestamp{Timestamp: ForceResetTimestamp}
+		ForceNum++
 	}
-	if forceNum > 1 {
+	if ForceNum > 1 {
 		err = errMsgTooManyForceResets
 	}
 	return
