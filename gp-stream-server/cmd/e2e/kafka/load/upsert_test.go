@@ -124,6 +124,8 @@ var _ = Describe("kafka load in fast mode", func() {
 		},
 			table.Entry("delete+insert/upsert with combined unique key", "end2end_kafka_upsert_combined_key_v2.yml"),
 			table.Entry("delete+insert/upsert with combined unique key", "end2end_kafka_upsert_combined_key_v3.yml"),
+			table.Entry("delete+insert/upsert with combined unique key", "end2end_kafka_upsert_combined_pkey_merge_single_key_v2.yml"),
+			table.Entry("delete+insert/upsert with combined unique key", "end2end_kafka_upsert_combined_pkey_merge_single_key_v3.yml"),
 		)
 
 		table.DescribeTable("upsert all columns with delete condition", func(filename string) {

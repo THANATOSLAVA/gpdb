@@ -1035,7 +1035,8 @@ pg_catalog.pg_namespace n,
     pg_constraint
 INNER JOIN pg_class ON pg_constraint.conrelid = pg_class.oid
 INNER JOIN pg_attribute ON pg_attribute.attrelid = pg_class.oid
-AND pg_attribute.attnum = pg_constraint.conkey [ 1 ]
+AND pg_attribute.attnum = ANY(pg_constraint.conkey)
+AND array_length(pg_constraint.conkey, 1) = 1                                     
 INNER JOIN pg_type ON pg_type.oid = pg_attribute.atttypid
 WHERE
     pg_class.relname = $1
@@ -1080,31 +1081,31 @@ func (conn *GPDBConnectionImpl) checkCombinePrimaryOrUniqueKeys(schemaName, tabl
 		return false, errors.New(fmt.Sprintf("CheckCombinePrimaryOrUniqueKeys: There is no the table %s in gpdb", tableName))
 	}
 	sql := `
-SELECT EXISTS (
-SELECT
-	pg_constraint.conname AS k_name,
-	pg_attribute.attname AS colname
-FROM
-pg_catalog.pg_namespace n,
-	pg_constraint
-INNER JOIN pg_class ON pg_constraint.conrelid = pg_class.oid
-INNER JOIN pg_attribute ON pg_attribute.attrelid = pg_class.oid
-INNER JOIN pg_type ON pg_type.oid = pg_attribute.atttypid
-WHERE
-	pg_class.relname = $1
-AND n.nspname = $3
-AND pg_constraint.contype = $4
-AND pg_constraint.conkey = (select array_agg(attnum) from
-(with colinfo as (select unnest($2::text[]) as attname)
-select attnum
-from
-pg_catalog.pg_namespace n,
-pg_attribute att, colinfo
-where
-n.nspname = $3 AND
-attrelid= $1::regclass AND
-att.attname = colinfo.attname) as res)
-);
+	SELECT EXISTS (
+		SELECT
+			pg_constraint.conname AS k_name,
+			pg_attribute.attname AS colname
+		FROM
+		pg_catalog.pg_namespace n,
+			pg_constraint
+		INNER JOIN pg_class ON pg_constraint.conrelid = pg_class.oid
+		INNER JOIN pg_attribute ON pg_attribute.attrelid = pg_class.oid
+		INNER JOIN pg_type ON pg_type.oid = pg_attribute.atttypid
+		WHERE
+			pg_class.relname = $1
+		AND n.nspname = $3
+		AND pg_constraint.contype = $4
+		AND pg_constraint.conkey = (select array_agg(attnum) from
+		(with colinfo as (select unnest($2::text[]) as attname)
+		select attnum
+		from
+		pg_catalog.pg_namespace n,
+		pg_attribute att, colinfo
+		where
+		n.nspname = $3 AND
+		attrelid= $1::regclass AND
+		att.attname = colinfo.attname) as res)
+		);
 	`
 	result := make([]bool, 0)
 	colNames := "{" + strings.Join(keyNames, ", ") + "}"
