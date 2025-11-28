@@ -42,6 +42,11 @@ determine_os() {
 }
 
 setup_sshd() {
+
+  # 1. FIX: Resolve PAM/sudo failures related to permissions errors on /etc/shadow.
+  # it is related  'containerd' docker environment issue
+  chmod 600 /etc/shadow
+
   test -e /etc/ssh/ssh_host_rsa_key || ssh-keygen -f /etc/ssh/ssh_host_rsa_key -N '' -t rsa
   test -e /etc/ssh/ssh_host_dsa_key || ssh-keygen -f /etc/ssh/ssh_host_dsa_key -N '' -t dsa
 

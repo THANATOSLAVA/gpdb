@@ -85,6 +85,13 @@ setup_gpadmin_user() {
 
 setup_sshd() {
 
+  # 1. FIX: Resolve PAM/sudo failures related to permissions errors on /etc/shadow.
+  #    CONTEXT: The 'gpadmin' user may be unable to execute 'sudo' commands if
+  #             /etc/shadow permissions are overly restrictive (e.g., 000 or 640).
+  #    ACTION: Sets the /etc/shadow file permissions to the standard and secure
+  #            setting of 600 (read/write for root owner only).
+  chmod 600 /etc/shadow
+
   test -e /etc/ssh/ssh_host_rsa_key || ssh-keygen -f /etc/ssh/ssh_host_rsa_key -N '' -t rsa
   test -e /etc/ssh/ssh_host_dsa_key || ssh-keygen -f /etc/ssh/ssh_host_dsa_key -N '' -t dsa
   # See https://gist.github.com/gasi/5691565

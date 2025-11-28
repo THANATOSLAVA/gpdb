@@ -2,9 +2,11 @@
                       { 'name': 'gprecoverseg',
                         'use_concourse_cluster': true,
                         'sudo_access_on_hosts': true,
+                        'privileged': true,
                         'number_of_nodes': '3' },
                       { 'name': 'gprecoverseg_newhost',
                         'use_concourse_cluster': true,
+                        'privileged': true,
                         'number_of_nodes': '7',
                         'reserve_spare_hosts': true,
                         'sudo_access_on_hosts': true,
@@ -39,6 +41,7 @@
                       { 'name': 'gpinitstandby',
                         'use_concourse_cluster': true ,
                         'sudo_access_on_hosts': true,
+                        'privileged': true,
                         'number_of_nodes': '3' },
                       { 'name': 'gpactivatestandby',
                         'use_concourse_cluster': true,
@@ -2231,6 +2234,9 @@ jobs:
         - do:
           - task: [[ test.name ]]_demo_cluster_tests
             timeout: 24h
+            {% if test.name == 'gprecoverseg' %}
+            privileged: true
+            {% endif %}
             file: gpdb_src/concourse/tasks/behave_gpdb.yml
             image: gpdb6-[[ os_type ]]-test
             params:
@@ -2741,6 +2747,9 @@ jobs:
       {% for test in CLI_TESTS_GROUP3 %}
       - do:
         - task: [[ test.name ]]_demo_cluster_tests
+          {% if test.name == "gpinitsystem" %}
+          privileged: true
+          {% endif %}
           file: gpdb_src/concourse/tasks/behave_gpdb.yml
           image: gpdb6-[[ os_type ]]-test
           params:

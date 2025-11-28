@@ -1874,6 +1874,7 @@ jobs:
         - do:
           - task: gprecoverseg_demo_cluster_tests
             timeout: 24h
+            privileged: true
             file: gpdb_src/concourse/tasks/behave_gpdb.yml
             image: gpdb6-rocky8-test
             params:
@@ -2830,6 +2831,7 @@ jobs:
             
       - do:
         - task: gpinitsystem_demo_cluster_tests
+          privileged: true
           file: gpdb_src/concourse/tasks/behave_gpdb.yml
           image: gpdb6-rocky8-test
           params:
