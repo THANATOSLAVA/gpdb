@@ -75,24 +75,6 @@ install(
     DESTINATION share/postgresql/extension
     COMPONENT extcomp)
 
-file(GLOB GREENPLUM_FDW_SQLS "${CMAKE_CURRENT_SOURCE_DIR}/extensions/greenplum_fdw_${GP_MAJOR_VERSION}/*.sql")
-if (NOT ${GP_MAJOR_VERSION} EQUAL 5)
-    install(
-        FILES
-        ${CMAKE_CURRENT_BINARY_DIR}/extensions/greenplum_fdw_${GP_MAJOR_VERSION}/greenplum_fdw.so
-        DESTINATION lib/postgresql
-        COMPONENT extcomp)
-    install(
-        FILES
-        ${GREENPLUM_FDW_SQLS}
-        DESTINATION share/postgresql/extension
-        COMPONENT extcomp)
-    install(
-        FILES
-        ${CMAKE_CURRENT_SOURCE_DIR}/extensions/greenplum_fdw_${GP_MAJOR_VERSION}/greenplum_fdw.control
-        DESTINATION share/postgresql/extension
-        COMPONENT extcomp)
-endif()
 # Component etlcomp includes the files only needed by the ETL package.
 install(
     FILES

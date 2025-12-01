@@ -62,9 +62,6 @@ add_custom_target(gen_test_data
 add_subdirectory(common)
 add_subdirectory(protobuf_fmt)
 add_subdirectory(gpfmt_gpss)
-if (NOT ${GP_MAJOR_VERSION} EQUAL 5)
-    add_subdirectory(greenplum_fdw_${GP_MAJOR_VERSION})
-endif()
 
 # Install extension config files
 install (
