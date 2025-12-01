@@ -1,4 +1,4 @@
-FROM centos:7
+FROM tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-centos7-test:latest
 
 # necessary packages for running gpdb
 RUN sed -i 's/mirror.centos.org/vault.centos.org/g' /etc/yum.repos.d/*.repo &&  \

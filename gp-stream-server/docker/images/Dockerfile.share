@@ -15,10 +15,10 @@ RUN mkdir -p /opt/cmake-3.17.2 && \
 ADD http://10.121.171.39:8080/confluent-oss-5.0.3-2.11.tar.gz /
 RUN tar -C /opt -xzf /confluent-oss-5.0.3-2.11.tar.gz
 
-ADD https://dl.google.com/go/go1.24.7.linux-amd64.tar.gz /
+ADD https://dl.google.com/go/go1.24.10.linux-amd64.tar.gz /
 # To satisfy the go runtime
 RUN mkdir /lib64 && ln -s /lib/libc.musl-x86_64.so.1 /lib64/ld-linux-x86-64.so.2
-RUN tar -C /usr/local -xzf /go1.24.7.linux-amd64.tar.gz
+RUN tar -C /usr/local -xzf /go1.24.10.linux-amd64.tar.gz
 RUN /usr/local/go/bin/go version
 # Build the ginkgo. We only need the binary
 RUN GOBIN=/root/go/bin /usr/local/go/bin/go install github.com/onsi/ginkgo/ginkgo@v1.16.5
