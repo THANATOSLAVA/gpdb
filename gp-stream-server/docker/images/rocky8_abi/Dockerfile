@@ -34,6 +34,7 @@ RUN dnf --enablerepo=powertools -y install \
         socat \
         openldap \
         openldap-clients \
+        libical \
         openldap-servers && \
         dnf clean all
 

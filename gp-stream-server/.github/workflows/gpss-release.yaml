@@ -992,7 +992,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb7_rhel8.outputs.artifact-url}}
     needs: build_test_pack_gpdb7_rhel8
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7_rhel8-abi:golang-1.24.10
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1118,7 +1118,7 @@ jobs:
     needs: build_test_pack_gpdb7_rocky8
     container:
       # this is intentional. concourse pipeline uses rhel8 abi image for this step
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7_rhel8-abi:golang-1.24.10
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1245,7 +1245,7 @@ jobs:
     needs: build_test_pack_gpdb7_oel8
     container:
       # this is intentional. concourse pipeline uses rhel8 abi image for this step
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7_rhel8-abi:golang-1.24.10
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}

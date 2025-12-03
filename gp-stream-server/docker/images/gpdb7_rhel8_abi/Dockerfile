@@ -31,6 +31,7 @@ RUN yum -y install \
         zip  \
         unzip  \
         sudo \
+        libical \
         socat && \
         yum clean all
 

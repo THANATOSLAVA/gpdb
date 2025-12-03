@@ -34,6 +34,7 @@ RUN dnf --enablerepo=ol8_codeready_builder -y install \
         socat \
         openldap \
         openldap-clients \
+        libical \
         openldap-servers && \
         dnf clean all
 
