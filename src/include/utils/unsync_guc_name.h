@@ -386,6 +386,7 @@
 		"optimizer_enable_dynamicindexscan",
 		"optimizer_enable_dynamicbitmapscan",
 		"optimizer_enable_eageragg",
+		"optimizer_enable_predicate_pushdown_below_view",
 		"optimizer_enable_orderedagg",
 		"optimizer_enable_gather_on_segment_for_dml",
 		"optimizer_enable_groupagg",

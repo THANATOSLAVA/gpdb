@@ -237,6 +237,9 @@ enum EOptTraceFlag
 	// a join.
 	EopttraceFavorJoinExecution = 103046,
 
+	// Consider predicate pushdown below views with cast'd columns
+	EopttraceEnablePredPushdownBelowView = 103047,
+
 	///////////////////////////////////////////////////////
 	///////////////////// statistics flags ////////////////
 	//////////////////////////////////////////////////////

@@ -280,6 +280,12 @@ CConfigParamMapping::SConfigMappingElem CConfigParamMapping::m_elements[] = {
 	 false,	 // m_negate_param
 	 GPOS_WSZ_LIT("Enable ordered aggregate plans.")},
 
+	{EopttraceEnablePredPushdownBelowView,
+	 &optimizer_enable_predicate_pushdown_below_view,
+	 false,	 // m_negate_param
+	 GPOS_WSZ_LIT(
+		 "Enable Predicate pushdown below views with cast'd columns.")},
+
 	{EopttraceDisablePostprocessor,
 	 &optimizer_enable_subplans_with_cte_nomotion,
 	 false,	 // m_negate_param

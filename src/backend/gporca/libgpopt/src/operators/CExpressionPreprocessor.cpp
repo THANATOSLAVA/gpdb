@@ -2954,7 +2954,19 @@ CExpressionPreprocessor::PexprTransposeSelectAndProject(CMemoryPool *mp,
 		(*pexpr)[0]->Pop()->Eopid() == COperator::EopLogicalProject &&
 		((*(*pexpr)[0])[0]->Pop()->Eopid() == COperator::EopLogicalNAryJoin ||
 		 (*(*pexpr)[0])[0]->Pop()->Eopid() == COperator::EopLogicalGet ||
-		 (*(*pexpr)[0])[0]->Pop()->Eopid() == COperator::EopLogicalDynamicGet))
+		 (*(*pexpr)[0])[0]->Pop()->Eopid() == COperator::EopLogicalDynamicGet ||
+		 // We only want to push predicates below a ClogicalSelect (i.e, views with a filter),
+		 // hence the additional check on CLogicalSelect's child. CNormalizer takes care of
+		 // all other pushthru for Select
+		 // Pushing predicate below Select's can impact the cardinality estimates that may
+		 // lead to plan changes on existing customer workloads. Since 6X is a STABLE branch,
+		 // we want this optimization to be explicitly enabled, hence GUC'd.
+		 (GPOS_FTRACE(EopttraceEnablePredPushdownBelowView) &&
+		  (*(*pexpr)[0])[0]->Pop()->Eopid() == COperator::EopLogicalSelect &&
+		  ((*(*(*pexpr)[0])[0])[0]->Pop()->Eopid() ==
+			   COperator::EopLogicalGet ||
+		   (*(*(*pexpr)[0])[0])[0]->Pop()->Eopid() ==
+			   COperator::EopLogicalDynamicGet))))
 	{
 		CExpression *pproject = (*pexpr)[0];
 		CExpression *pprojectList = (*pproject)[1];

@@ -976,10 +976,16 @@ DROP TABLE t_part1;
 RESET ALL;
 
 -- Test static partition elimination on CAST'd partition key projected by a view
-CREATE TABLE t1_static_part(pk INT2) PARTITION BY LIST (pk) (VALUES(1),  VALUES(2),  VALUES(3));
+CREATE TABLE t1_static_part(a INT, pk INT2, b INT) PARTITION BY LIST (pk) (VALUES(1),  VALUES(2),  VALUES(3));
 CREATE VIEW mv AS SELECT pk::int4 FROM t1_static_part;
-INSERT INTO t1_static_part SELECT generate_series(1,3)i;
+CREATE VIEW mv_filter AS SELECT pk::int4 FROM t1_static_part WHERE b > 1;
+INSERT INTO t1_static_part SELECT i, i, i FROM generate_series(1,3)i;
 ANALYZE t1_static_part;
 
 EXPLAIN SELECT * FROM mv WHERE pk=2;
 SELECT * FROM mv WHERE pk=2;
+
+SET optimizer_enable_predicate_pushdown_below_view=ON;
+EXPLAIN SELECT * FROM mv_filter WHERE pk=2;
+SELECT * FROM mv_filter WHERE pk=2;
+RESET optimizer_enable_predicate_pushdown_below_view;

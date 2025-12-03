@@ -437,8 +437,9 @@ bool		optimizer_cte_inlining;
 bool		optimizer_enable_space_pruning;
 bool		optimizer_enable_associativity;
 bool		optimizer_enable_eageragg;
-bool		optimizer_enable_range_predicate_dpe;
 bool		optimizer_enable_orderedagg;
+bool		optimizer_enable_predicate_pushdown_below_view;
+bool		optimizer_enable_range_predicate_dpe;
 bool		optimizer_enable_subplans_with_cte_nomotion;
 
 /* Analyze related GUCs for Optimizer */
@@ -3331,6 +3332,17 @@ struct config_bool ConfigureNamesBool_gp[] =
 			NULL
 		},
 		&optimizer_enable_orderedagg,
+		false,
+		NULL, NULL, NULL
+	},
+
+	{
+		{"optimizer_enable_predicate_pushdown_below_view", PGC_USERSET, QUERY_TUNING_METHOD,
+			gettext_noop("Enable pushing predicates from the outer query down through views to the underlying base tables."),
+			NULL,
+			GUC_NOT_IN_SAMPLE
+		},
+		&optimizer_enable_predicate_pushdown_below_view,
 		false,
 		NULL, NULL, NULL
 	},
