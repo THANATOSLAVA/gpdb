@@ -1855,6 +1855,34 @@ jobs:
           find abi_test_gpdb7_rhel9/RHEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb7/ ";"
           find abi_test_gpdb7_rocky9/ROCKY9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb7/ ";"
           find abi_test_gpdb7_oel9/OEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/gpdb7/ ";"
+
+          # Package gpsscli
+          TAR_FILE=$(find abi_test_gpdb7_rhel8/RHEL8/ -name "*.tar.gz" | head -n 1)
+          if [[ -f "$TAR_FILE" ]]; then
+            echo "Extracting gpsscli from $TAR_FILE"
+            mkdir -p gpsscli_temp
+            tar -xzf "$TAR_FILE" -C gpsscli_temp bin/gpsscli
+            
+            CLI_DIR=gpsscli-${GPSS_VERSION}-linux-x86_64
+            mkdir -p $CLI_DIR
+            mv gpsscli_temp/bin/gpsscli $CLI_DIR/
+            
+            CLI_TAR=${CLI_DIR}.tar.gz
+            tar -czf $CLI_TAR $CLI_DIR
+            
+            cp $CLI_TAR ./gpss_release/gpdb6/
+            cp $CLI_TAR ./gpss_release/gpdb7/
+            
+            # Keep a copy for the next step
+            mkdir -p gpss_cli_pkg
+            cp $CLI_TAR gpss_cli_pkg/
+            
+            rm -rf gpsscli_temp $CLI_DIR $CLI_TAR
+          else
+            echo "Error: Could not find tarball to extract gpsscli"
+            exit 1
+          fi
+
           cp gpss_src/gppkg/open_source_licenses.txt \
           gpss_release/gpdb7/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_${GPSS_VERSION}_GA.txt
           
@@ -1889,6 +1917,10 @@ jobs:
           find abi_test_gpdb7_rhel9/RHEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
           find abi_test_gpdb7_rocky9/ROCKY9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
           find abi_test_gpdb7_oel9/OEL9/ -maxdepth 1 -type f -exec cp "{}" ./gpss_release/ ";"
+          
+          # Copy gpsscli package
+          cp gpss_cli_pkg/*.tar.gz ./gpss_release/
+          
           cp gpss_src/gppkg/open_source_licenses.txt \
           gpss_release/open_source_license_VMware_Tanzu_Greenplum_Streaming_Server_${GPSS_VERSION}_GA.txt
           
