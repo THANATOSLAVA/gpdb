@@ -162,9 +162,9 @@ class GpPkgProgram:
         # Segments might exist on the master host. Since we store the
         # master host separately in self.master_host, storing the master_host
         # in the segment_host_list is redundant.
-        for host in segment_host_list:
-            if host == master_host or host == standby_host:
-                segment_host_list.remove(host)
+        segment_host_list = filter(lambda h: h not in [master_host, standby_host],
+                                   segment_host_list)
+        segment_host_list = list(segment_host_list)
 
         self.master_host = master_host
         self.standby_host = standby_host
