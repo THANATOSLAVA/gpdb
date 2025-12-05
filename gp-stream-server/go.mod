@@ -1,6 +1,6 @@
 module github.com/pivotal/gp-stream-server
 
-go 1.24.10
+go 1.24.11
 
 replace (
 	github.com/greenplum-db/gssapi => ./internal_modules/gp-gssapi

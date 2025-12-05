@@ -11,7 +11,7 @@ jobs:
   unit_test_coverage:
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -49,7 +49,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -90,7 +90,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -132,7 +132,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb6_centos7.outputs.artifact-url}}
     needs: build_test_pack_gpdb6_centos7
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7-abi:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos7-abi:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -177,7 +177,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos6:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos6:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -211,7 +211,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos6:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos6:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -249,7 +249,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb6_centos6.outputs.artifact-url}}
     needs: build_test_pack_gpdb6_centos6
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos6-abi:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-centos6-abi:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -291,7 +291,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-ubuntu18:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-ubuntu18:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -325,7 +325,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-ubuntu18:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-ubuntu18:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -363,7 +363,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb6_ubuntu18.outputs.artifact-url}}
     needs: build_test_pack_gpdb6_ubuntu18
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-ubuntu18-abi:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-ubuntu18-abi:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -403,7 +403,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -444,7 +444,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -486,7 +486,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb6_rhel8.outputs.artifact-url}}
     needs: build_test_pack_gpdb6_rhel8
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel8-abi:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -530,7 +530,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -571,7 +571,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -613,7 +613,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb6_rhel9.outputs.artifact-url}}
     needs: build_test_pack_gpdb6_rhel9
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9-abi:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9-abi:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -657,7 +657,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -700,7 +700,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -742,7 +742,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb6_rocky9.outputs.artifact-url}}
     needs: build_test_pack_gpdb6_rocky9
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9-abi:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9-abi:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -787,7 +787,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -824,7 +824,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -866,7 +866,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb6_oel9.outputs.artifact-url}}
     needs: build_test_pack_gpdb6_oel9
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9-abi:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9-abi:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -910,7 +910,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel8:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel8:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -950,7 +950,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel8:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel8:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -992,7 +992,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb7_rhel8.outputs.artifact-url}}
     needs: build_test_pack_gpdb7_rhel8
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7_rhel8-abi:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7_rhel8-abi:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1036,7 +1036,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky8:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky8:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1074,7 +1074,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky8:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky8:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1118,7 +1118,7 @@ jobs:
     needs: build_test_pack_gpdb7_rocky8
     container:
       # this is intentional. concourse pipeline uses rhel8 abi image for this step
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7_rhel8-abi:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7_rhel8-abi:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1163,7 +1163,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel8:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel8:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1202,7 +1202,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel8:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel8:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1245,7 +1245,7 @@ jobs:
     needs: build_test_pack_gpdb7_oel8
     container:
       # this is intentional. concourse pipeline uses rhel8 abi image for this step
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7_rhel8-abi:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7_rhel8-abi:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1290,7 +1290,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel9:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel9:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1329,7 +1329,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel9:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rhel9:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1370,7 +1370,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb7_rhel9.outputs.artifact-url}}
     needs: build_test_pack_gpdb7_rhel9
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9-abi:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rhel9-abi:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1415,7 +1415,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rocky9:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rocky9:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1455,7 +1455,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rocky9:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-rocky9:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1497,7 +1497,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb7_rocky9.outputs.artifact-url}}
     needs: build_test_pack_gpdb7_rocky9
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9-abi:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-rocky9-abi:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1541,7 +1541,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-oel9:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-oel9:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1580,7 +1580,7 @@ jobs:
 
     runs-on: [ gp-tooling ]
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-oel9:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-gpdb7-oel9:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
@@ -1622,7 +1622,7 @@ jobs:
       artifact-url: ${{ steps.abi_test_gpdb7_oel9.outputs.artifact-url}}
     needs: build_test_pack_gpdb7_oel9
     container:
-      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9-abi:golang-1.24.10
+      image: tds-greenplum-docker-prod-local.usw1.packages.broadcom.com/greenplum/gpss/gpss-oel9-abi:golang-1.24.11
       credentials:
         username: gp-github-admin
         password: ${{ secrets.ARTIFACTORY_ACCOUNT_KEY}}
