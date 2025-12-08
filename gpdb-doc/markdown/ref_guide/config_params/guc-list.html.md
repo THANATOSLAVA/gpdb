@@ -2473,6 +2473,18 @@ When GPORCA is enabled \(the default\), this parameter determines whether or not
 
 You can set this parameter for a database system, an individual database, or a session or query.
 
+## <a id="optimizer_enable_predicate_pushdown_below_view"></a>optimizer\_enable\_predicate\_pushdown\_below\_view
+
+When GPORCA is enabled \(the default\), this parameter controls whether GPORCA can push the filtering condition from the outer query through a view down to the underlying tables.
+
+The default value is `off`. When set to `on` GPORCA will explore pushing down predicates below views if possible.
+
+You can set this parameter for a database system, an individual database, or a session or query.
+
+|Value Range|Default|Set Classifications|
+|-----------|-------|-------------------|
+|Boolean|off|coordinator, session, reload|
+
 ## <a id="optimizer_enable_query_parameter"></a>optimizer\_enable\_query\_parameter
 
 When GPORCA is enabled \(the default\), this parameter determines whether or not GPORCA generates a query plan for queries containing parameters.

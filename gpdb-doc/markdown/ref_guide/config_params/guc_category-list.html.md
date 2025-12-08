@@ -127,6 +127,7 @@ These parameters control the usage of GPORCA by Greenplum Database. For informat
 - [optimizer_enable_master_only_queries](guc-list.html#optimizer_enable_master_only_queries)
 - [optimizer_enable_multiple_distinct_aggs](guc-list.html#optimizer_enable_multiple_distinct_aggs)
 - [optimizer_enable_orderedagg](guc-list.html#optimizer_enable_orderedagg)
+- [optimizer_enable_predicate_pushdown_below_view](guc-list.html#optimizer_enable_predicate_pushdown_below_view)
 - [optimizer_enable_query_parameter](guc-list.html#optimizer_enable_query_parameter)
 - [optimizer_enable_subplans_with_cte_nomotion](guc-list.html#optimizer_enable_subplans_with_cte_nomotion) 
 - [optimizer_enforce_subplans](guc-list.html#optimizer_enforce_subplans)
