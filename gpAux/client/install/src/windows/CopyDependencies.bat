@@ -13,3 +13,4 @@ copy %GPDB_DEPENDENCY_PATH%\bin\ssleay32.dll %GPDB_INSTALL_PATH%\bin
 copy %GPDB_DEPENDENCY_PATH%\bin\libeay32.dll %GPDB_INSTALL_PATH%\bin
 copy %GPDB_DEPENDENCY_PATH%\bin\zlib.dll %GPDB_INSTALL_PATH%\bin
 copy %GPDB_DEPENDENCY_PATH%\bin\greenplum_python* %GPDB_INSTALL_PATH%\
+copy %GPDB_DEPENDENCY_PATH%\bin\event.dll %GPDB_INSTALL_PATH%\bin
