@@ -101,6 +101,9 @@ CREATE extension IF NOT EXISTS gp_inject_fault;
 
 5:!\retcode gprecoverseg -aF \-\-no-progress;
 
+-- loop while segments come in sync
+5: SELECT wait_until_all_segments_synchronized();
+
 5:!\retcode gprecoverseg -ar;
 
 !\retcode gpconfig -r gp_fts_probe_retries --masteronly;

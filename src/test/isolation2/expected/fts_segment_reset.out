@@ -129,10 +129,25 @@ drop table start_timestamp;
 DROP
 
 -- In case anything goes wrong, we don't want to affect other tests. So rebalance the cluster anyway.
-!\retcode gprecoverseg -aF !\retcode gprecoverseg -ar 
+!\retcode gprecoverseg -aF;
+-- start_ignore
+-- end_ignore
+(exited with code 0)
+
+-- loop while segments come in sync SELECT wait_until_all_segments_synchronized();
+ wait_until_all_segments_synchronized 
+--------------------------------------
+ OK                                   
+(1 row)
+
+!\retcode gprecoverseg -ar;
+-- start_ignore
+-- end_ignore
+(exited with code 0)
+
 -- restore parameters
 !\retcode gpconfig -r gp_fts_probe_interval --masteronly;
-(exited with code 127)
+(exited with code 0)
 !\retcode gpconfig -r gp_fts_probe_retries --masteronly;
 (exited with code 0)
 !\retcode gpconfig -r gp_log_fts --masteronly --skipvalidation;

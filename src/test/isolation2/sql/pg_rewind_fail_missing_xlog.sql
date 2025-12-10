@@ -396,6 +396,7 @@ INSERT INTO tst_missing_tbl values(2),(1),(5);
 !\retcode gprecoverseg -av;
 -- In case it fails it should not affect subsequent testing.
 !\retcode gprecoverseg -aF;
+1: SELECT wait_until_all_segments_synchronized();
 !\retcode gprecoverseg -ar;
 1: SELECT wait_until_all_segments_synchronized();
 1: DROP TABLE pg_rewind_miss_xlog_tbl;

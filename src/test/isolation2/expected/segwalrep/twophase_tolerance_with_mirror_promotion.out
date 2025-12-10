@@ -218,6 +218,13 @@ DROP
 -- end_ignore
 (exited with code 0)
 
+-- loop while segments come in sync
+5: SELECT wait_until_all_segments_synchronized();
+ wait_until_all_segments_synchronized 
+--------------------------------------
+ OK                                   
+(1 row)
+
 5:!\retcode gprecoverseg -ar;
 -- start_ignore
 -- end_ignore

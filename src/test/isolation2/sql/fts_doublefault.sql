@@ -19,6 +19,10 @@ select gp_request_fts_probe_scan();
 -- end_ignore
 
 !\retcode gprecoverseg -a --no-progress;
+
+-- loop while segments come in sync
+1: SELECT wait_until_all_segments_synchronized();
+
 !\retcode gprecoverseg -ar;
 
 -- no segment down.
@@ -72,6 +76,9 @@ select wait_until_out_of_double_fault(1/*content*/, time) from last_timestamp;
 -- recover the failed primary as new mirror
 !\retcode gprecoverseg -a --no-progress;
 
+-- loop while segments come in sync
+2: SELECT wait_until_all_segments_synchronized();
+
 !\retcode gprecoverseg -ar;
 
 -- Test for when ftsprobe process is killed
@@ -115,6 +122,9 @@ select wait_until_out_of_double_fault(0/*content*/, time) from last_timestamp;
 -- recover the failed primary as new mirror
 !\retcode gprecoverseg -a --no-progress;
 
+-- loop while segments come in sync
+3: SELECT wait_until_all_segments_synchronized();
+
 !\retcode gprecoverseg -ar;
 
 -1U: drop table last_timestamp;
@@ -153,7 +163,6 @@ select wait_until_double_fault(1/*content*/, time) from last_timestamp;
 
 -- recover the failed primary as new mirror
 !\retcode gprecoverseg -a --no-progress;
-
 !\retcode gprecoverseg -ar;
 
 -1U: drop table last_timestamp;

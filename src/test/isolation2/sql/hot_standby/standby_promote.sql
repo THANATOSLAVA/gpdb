@@ -76,6 +76,7 @@ select content, role, preferred_role from gp_segment_configuration where content
 
 -- restore the cluster
 !\retcode gprecoverseg -aF;
+select wait_until_all_segments_synchronized();
 !\retcode gprecoverseg -ar;
 select wait_until_all_segments_synchronized();
 

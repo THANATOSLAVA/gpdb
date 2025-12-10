@@ -813,6 +813,11 @@ CHECKPOINT
 
 -- end_ignore
 (exited with code 0)
+1: SELECT wait_until_all_segments_synchronized();
+ wait_until_all_segments_synchronized 
+--------------------------------------
+ OK                                   
+(1 row)
 !\retcode gprecoverseg -ar;
 -- start_ignore
 

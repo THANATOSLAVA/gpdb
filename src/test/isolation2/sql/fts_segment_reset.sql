@@ -79,8 +79,12 @@ drop table fts_reset_t3;
 drop table start_timestamp;
 
 -- In case anything goes wrong, we don't want to affect other tests. So rebalance the cluster anyway.
-!\retcode gprecoverseg -aF
-!\retcode gprecoverseg -ar
+!\retcode gprecoverseg -aF;
+
+ -- loop while segments come in sync
+SELECT wait_until_all_segments_synchronized();
+
+!\retcode gprecoverseg -ar;
 
 -- restore parameters
 !\retcode gpconfig -r gp_fts_probe_interval --masteronly;
