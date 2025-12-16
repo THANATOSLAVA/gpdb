@@ -2424,8 +2424,11 @@ parse_record_to_string(char *string, TupleDesc tupdesc, char** values, bool *nul
 
 	for (i = 0; i < ncolumns; i++)
 	{
-		/* Ignore dropped columns in datatype, but fill with nulls */
-		if (tupdesc->attrs[i]->attisdropped)
+		Form_pg_attribute att = TupleDescAttr(tupdesc, i);
+		/*
+		 * Ignore cols that are skippable, but fill with nulls.
+		 */
+		if (GP_SAMPLE_SHOULD_SKIP_COL(att))
 		{
 			values[i] = NULL;
 			nulls[i] = true;
@@ -2582,15 +2585,15 @@ acquire_sample_rows_dispatcher(Relation onerel, bool inh, int elevel,
 		perseg_targrows = targrows / onerel->rd_cdbpolicy->numsegments; /* partitioned policy */
 
 	/*
-	 * Count the number of columns, excluding dropped columns. We'll need that
-	 * later.
+	 * Count the number of columns, excluding dropped columns and ones without
+	 * a stats target. We'll need that later.
 	 */
 	numLiveColumns = 0;
 	for (i = 0; i < relDesc->natts; i++)
 	{
 		Form_pg_attribute attr = relDesc->attrs[i];
 
-		if (attr->attisdropped)
+		if (GP_SAMPLE_SHOULD_SKIP_COL(attr))
 			continue;
 
 		numLiveColumns++;
@@ -2640,7 +2643,7 @@ acquire_sample_rows_dispatcher(Relation onerel, bool inh, int elevel,
 
 		sampleTupleDesc->attrs[i]->atttypid = typid;
 
-		if (!attr->attisdropped)
+		if (!GP_SAMPLE_SHOULD_SKIP_COL(attr))
 		{
 			TupleDescInitEntry(funcTupleDesc, (AttrNumber) 4 + index, "",
 							   typid, attr->atttypmod, attr->attndims);
@@ -2739,7 +2742,7 @@ acquire_sample_rows_dispatcher(Relation onerel, bool inh, int elevel,
 					{
 						Form_pg_attribute attr = relDesc->attrs[i];
 
-						if (attr->attisdropped)
+						if (GP_SAMPLE_SHOULD_SKIP_COL(attr))
 							continue;
 
 						if (toolarge[index] == '1')
@@ -2754,7 +2757,7 @@ acquire_sample_rows_dispatcher(Relation onerel, bool inh, int elevel,
 				{
 					Form_pg_attribute attr = relDesc->attrs[i];
 
-					if (attr->attisdropped)
+					if (GP_SAMPLE_SHOULD_SKIP_COL(attr))
 						continue;
 
 					if (funcRetNulls[3 + index])

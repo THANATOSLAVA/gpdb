@@ -269,3 +269,35 @@ SELECT gp_segment_id,
 FROM gp_dist_random('pg_class')
 WHERE relname = 'vacuum_test_heap_table'
 ORDER BY gp_segment_id;
+
+--
+-- Test ANALYZE to ensure that we don't end up returning non-analyzable
+-- attributes in collected samples.
+--
+CREATE TABLE analyze_acquire_test(a int, b int, c int);
+-- Dropped columns are not acquire worthy
+ALTER TABLE analyze_acquire_test DROP COLUMN b;
+-- Cols with 0 stats are not acquire worthy
+ALTER TABLE analyze_acquire_test ALTER COLUMN c SET STATISTICS 0;
+-- Insert 10 rows into seg1. This will also be the sample size.
+INSERT INTO analyze_acquire_test SELECT 1, 1 FROM generate_series(1, 10);
+SELECT gp_inject_fault_infinite('skip_col_in_sample_row', 'skip', dbid) FROM
+    gp_segment_configuration WHERE content = 1 AND role = 'p';
+
+-- Full table
+ANALYZE analyze_acquire_test;
+-- We should have skipped 20 datums (2 columns for each row)
+SELECT gp_inject_fault('skip_col_in_sample_row', 'status', dbid) FROM
+    gp_segment_configuration WHERE content = 1 AND role = 'p';
+
+-- With col list containing at least one analyzable column.
+ANALYZE analyze_acquire_test(a);
+-- We should have skipped another 20 datums (2 columns for each row). Note that
+-- even though the columns aren't part of the list of columns, we still have to
+-- determine if they are part of the analyzable list (and skip them). This is
+-- because the col list is NOT passed down to QEs right now.
+SELECT gp_inject_fault('skip_col_in_sample_row', 'status', dbid) FROM
+    gp_segment_configuration WHERE content = 1 AND role = 'p';
+
+SELECT gp_inject_fault('skip_col_in_sample_row', 'reset', dbid) FROM
+    gp_segment_configuration WHERE content = 1 AND role = 'p';

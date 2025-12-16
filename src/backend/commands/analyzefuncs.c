@@ -11,6 +11,7 @@
 #include "storage/bufmgr.h"
 #include "utils/acl.h"
 #include "utils/builtins.h"
+#include "utils/faultinjector.h"
 #include "utils/lsyscache.h"
 #include "utils/rel.h"
 #include "utils/snapmgr.h"
@@ -142,13 +143,13 @@ gp_acquire_sample_rows(PG_FUNCTION_ARGS)
 		onerel = relation_open(relOid, AccessShareLock);
 		relDesc = RelationGetDescr(onerel);
 
-		/* Count the number of non-dropped cols */
+		/* Count the number of non-skippable cols */
 		live_natts = 0;
 		for (attno = 1; attno <= relDesc->natts; attno++)
 		{
 			Form_pg_attribute relatt = (Form_pg_attribute) relDesc->attrs[attno - 1];
 
-			if (relatt->attisdropped)
+			if (GP_SAMPLE_SHOULD_SKIP_COL(relatt))
 				continue;
 			live_natts++;
 		}
@@ -185,7 +186,7 @@ gp_acquire_sample_rows(PG_FUNCTION_ARGS)
 			Form_pg_attribute relatt = (Form_pg_attribute) relDesc->attrs[attno - 1];
 			Oid			typid;
 
-			if (relatt->attisdropped)
+			if (GP_SAMPLE_SHOULD_SKIP_COL(relatt))
 				continue;
 
 			typid = gp_acquire_sample_rows_col_type(relatt->atttypid);
@@ -290,8 +291,11 @@ gp_acquire_sample_rows(PG_FUNCTION_ARGS)
 			Datum		relvalue;
 			bool		relnull;
 
-			if (relatt->attisdropped)
+			if (GP_SAMPLE_SHOULD_SKIP_COL(relatt))
+			{
+				SIMPLE_FAULT_INJECTOR("skip_col_in_sample_row");
 				continue;
+			}
 			relvalue = relvalues[attno - 1];
 			relnull = relnulls[attno - 1];
 

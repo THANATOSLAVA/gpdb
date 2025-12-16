@@ -23,6 +23,18 @@
 #include "utils/relcache.h"
 #include "utils/tqual.h"
 
+/*
+ * Should we ignore this column for sampling purposes, in GPDB's sample row
+ * collection and subsequent processing? Skipping can save a ton of memory on
+ * the QD on row receipt, and also on network bandwidth by reducing the size of
+ * the sample row result set. Dropped columns and columns without a stats target
+ * are skipped.
+ * Note: This is a simpler alternative to examine_attribute(), which is not
+ * currently called on the QEs (and requires more involved changes).
+ */
+#define GP_SAMPLE_SHOULD_SKIP_COL(relatt) \
+		((relatt)->attisdropped || (relatt)->attstattarget == 0)
+
 /*----------
  * ANALYZE builds one of these structs for each attribute (column) that is
  * to be analyzed.  The struct and subsidiary data are in anl_context,
