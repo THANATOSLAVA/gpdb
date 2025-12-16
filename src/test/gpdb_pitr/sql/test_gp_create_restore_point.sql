@@ -59,3 +59,13 @@ ORDER BY w.gp_segment_id;
 -- test simple gp_create_restore_point() error scenarios
 SELECT gp_create_restore_point('this_should_fail') FROM gp_dist_random('gp_id');
 CREATE TABLE this_ctas_should_fail AS SELECT gp_segment_id AS contentid, restore_lsn FROM gp_create_restore_point('this_should_fail');
+
+-- test that restore point names with '/' character are rejected
+SELECT * FROM gp_create_restore_point('restore/point');
+SELECT * FROM gp_create_restore_point('restore/point/with/multiple/slashes');
+SELECT * FROM gp_create_restore_point('/starts_with_slash');
+SELECT * FROM gp_create_restore_point('ends_with_slash/');
+SELECT * FROM gp_create_restore_point('/');
+
+-- test that valid restore point names (without '/') still work
+SELECT true FROM gp_create_restore_point('valid_restore_point_name');

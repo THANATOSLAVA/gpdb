@@ -80,6 +80,18 @@ gp_create_restore_point_internal(PG_FUNCTION_ARGS)
 				 "cannot use gp_create_restore_point() when not in QD mode");
 
 		restore_name_str = text_to_cstring(restore_name);
+
+		/*
+		 * Disallow '/' character in restore point name
+		 * to avoid standby crash during snapshot file creation
+		 * in ExportSnapshotWithName()
+		 */
+		if (strchr(restore_name_str, '/') != NULL)
+			ereport(ERROR,
+					(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
+					 errmsg("restore point name cannot contain '/' character"),
+					 errhint("Please use a restore point name without '/' character.")));
+
 		restore_command =
 			psprintf("SELECT pg_catalog.pg_create_restore_point(%s)", quote_literal_cstr(restore_name_str));
 
