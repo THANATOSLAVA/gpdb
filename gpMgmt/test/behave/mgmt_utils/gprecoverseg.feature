@@ -20,6 +20,23 @@ Feature: gprecoverseg tests
         And all the segments are running
         And the segments are synchronized
 
+  @demo_cluster
+  @concourse_cluster
+  Scenario: gprecoverseg differential recovery tolerates WAL file recycling during parallel rsync
+    Given the database is running
+      And all the segments are running
+      And the segments are synchronized
+      And user stops all primary processes
+      And user can start transactions
+      And sql "DROP TABLE IF EXISTS test_recoverseg; CREATE TABLE test_recoverseg AS SELECT generate_series(1, 50000000) AS i" is executed in "postgres" db
+    When continuous WAL generation is started in background for test_recoverseg table
+     And the user runs "gprecoverseg -av --differential --parallel-rsync-degree 2"
+    Then continuous WAL generation is stopped
+      And gprecoverseg should return a return code of 0
+      And all the segments are running
+      And the segments are synchronized
+      And sql "DROP TABLE IF EXISTS test_recoverseg" is executed in "postgres" db
+      And the cluster is rebalanced
 
   @demo_cluster
   @concourse_cluster
@@ -2664,3 +2681,4 @@ Scenario Outline: <scenario> gprecoverseg -c content should succeed when one or 
       And gprecoverseg should print "Please track the progress of mirror promotion using the mirror's log file" to stdout
       And recovery.conf is restored
       And gp_segment_connect_timeout GUC value is restored
+

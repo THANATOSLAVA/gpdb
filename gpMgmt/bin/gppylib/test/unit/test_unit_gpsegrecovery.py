@@ -10,6 +10,7 @@ from gppylib import gplog
 from gppylib.gparray import Segment
 from gppylib.recoveryinfo import RecoveryInfo, RecoveryErrorType
 from gppylib.commands.base import ExecutionError, REMOTE, LOCAL
+from gppylib.commands.unix import Rsync
 
 
 class IncrementalRecoveryTestCase(GpTestCase):
@@ -1535,6 +1536,106 @@ class DifferentialRecoveryClsTestCase(GpTestCase):
         second_call = mock_rsync_chunk.call_args_list[1]
         self.assertEqual(second_call[1]['name'], 'Syncing chunk 2 of 2')
         self.assertEqual(second_call[1]['file_chunk'], chunk2)
+
+    def _create_rsync_file_chunk_mocks(self, mock_tempfile, mock_rsync_class, rsync_rc, rsync_stderr='', raise_error=False):
+        """Helper method to setup mocks for RsyncFileChunk tests"""
+        mock_temp = Mock()
+        mock_temp.name = '/tmp/test_tempfile'
+        mock_temp.__enter__ = Mock(return_value=mock_temp)
+        mock_temp.__exit__ = Mock(return_value=False)
+        mock_tempfile.return_value = mock_temp
+
+        mock_rsync = Mock()
+        mock_results = Mock(rc=rsync_rc, stderr=rsync_stderr, stdout='', completed=True, halt=False)
+        mock_rsync.results = mock_results
+        mock_rsync.get_results.return_value = mock_results
+        if raise_error:
+            mock_rsync.run.side_effect = ExecutionError("Connection refused", mock_rsync)
+        mock_rsync_class.return_value = mock_rsync
+        return mock_rsync
+
+    @patch('gpsegrecovery.os.remove')
+    @patch('gpsegrecovery.os.path.exists', return_value=True)
+    @patch('gpsegrecovery.tempfile.NamedTemporaryFile')
+    @patch('gpsegrecovery.Rsync')
+    def test_rsync_file_chunk_success_returns_rc_zero(self, mock_rsync_class, mock_tempfile, mock_exists, mock_remove):
+        """Test RsyncFileChunk with successful rsync maintains rc=0"""
+        self._create_rsync_file_chunk_mocks(mock_tempfile, mock_rsync_class, rsync_rc=0)
+
+        chunk = gpsegrecovery.RsyncFileChunk(
+            name='test_chunk',
+            file_chunk=['/data/file1.txt'],
+            source_dir='/data',
+            dest_dir='/mirror',
+            source_hostname='sdw1'
+        )
+        chunk.run()
+
+        self.assertEqual(chunk.results.rc, 0)
+
+    @patch('gpsegrecovery.os.remove')
+    @patch('gpsegrecovery.os.path.exists', return_value=True)
+    @patch('gpsegrecovery.tempfile.NamedTemporaryFile')
+    @patch('gpsegrecovery.Rsync')
+    def test_rsync_file_chunk_code_23_normalized_to_zero(self, mock_rsync_class, mock_tempfile, mock_exists, mock_remove):
+        """Test RsyncFileChunk with rc=23 (No such file) is normalized to rc=0"""
+        self._create_rsync_file_chunk_mocks(
+            mock_tempfile, mock_rsync_class, rsync_rc=23,
+            rsync_stderr='rsync: link_stat "xlogtemp.3962" failed: No such file or directory (2)'
+        )
+
+        chunk = gpsegrecovery.RsyncFileChunk(
+            name='test_chunk',
+            file_chunk=['/data/file1.txt'],
+            source_dir='/data',
+            dest_dir='/mirror',
+            source_hostname='sdw1'
+        )
+        chunk.run()
+
+        self.assertEqual(chunk.results.rc, 0)
+
+    @patch('gpsegrecovery.os.remove')
+    @patch('gpsegrecovery.os.path.exists', return_value=True)
+    @patch('gpsegrecovery.tempfile.NamedTemporaryFile')
+    @patch('gpsegrecovery.Rsync')
+    def test_rsync_file_chunk_code_24_normalized_to_zero(self, mock_rsync_class, mock_tempfile, mock_exists, mock_remove):
+        """Test RsyncFileChunk with rc=24 (file has vanished) is normalized to rc=0"""
+        self._create_rsync_file_chunk_mocks(
+            mock_tempfile, mock_rsync_class, rsync_rc=24,
+            rsync_stderr='rsync warning: some files vanished before they could be transferred (code 24)'
+        )
+
+        chunk = gpsegrecovery.RsyncFileChunk(
+            name='test_chunk',
+            file_chunk=['/data/file1.txt'],
+            source_dir='/data',
+            dest_dir='/mirror',
+            source_hostname='sdw1'
+        )
+        chunk.run()
+
+        self.assertEqual(chunk.results.rc, 0)
+
+    @patch('gpsegrecovery.tempfile.NamedTemporaryFile')
+    @patch('gpsegrecovery.Rsync')
+    def test_rsync_file_chunk_other_error_codes_raise_exception(self, mock_rsync_class, mock_tempfile):
+        """Test RsyncFileChunk with other error codes causes ExecutionError"""
+        self._create_rsync_file_chunk_mocks(
+            mock_tempfile, mock_rsync_class, rsync_rc=1,
+            rsync_stderr='rsync: connection refused', raise_error=True
+        )
+
+        chunk = gpsegrecovery.RsyncFileChunk(
+            name='test_chunk',
+            file_chunk=['/data/file1.txt'],
+            source_dir='/data',
+            dest_dir='/mirror',
+            source_hostname='sdw1'
+        )
+
+        with self.assertRaises(ExecutionError):
+            chunk.run()
 
     def tearDown(self):
         super(DifferentialRecoveryClsTestCase, self).tearDown()

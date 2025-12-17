@@ -48,8 +48,20 @@ class RsyncFileChunk(Command):
                 srcHost=self.source_hostname,
                 checksum=True, relative=True, files_from=temp_file_name,
             )
-            # The Rsync command from gppylib will handle validation and acceptable return codes internally.
-            cmd.run(validateAfter=False)
+
+            # Validate rsync results and normalize acceptable error codes.
+            # During differential recovery, files can vanish between find and rsync:
+            # - rc=23: File disappeared before stat() (e.g., xlogtemp renamed)
+            # - rc=24: File vanished after listing (e.g., WAL recycled)
+            # These are expected under high WAL activity and should not fail recovery.
+            cmd.run(validateAfter=True)
+
+            # Normalize acceptable rsync warnings to success for WorkerPool.check_results().
+            # validate() doesn't raise exception for rc=23/24, but results object still
+            # has the non-zero rc, which check_results() would see as failure.
+            if cmd.results.rc in (23, 24):
+                cmd.results.rc = 0
+
             self.set_results(cmd.get_results())
 
         except KeyboardInterrupt:

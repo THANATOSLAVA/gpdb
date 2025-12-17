@@ -1,6 +1,9 @@
 import glob
 import os
+import signal
+import subprocess
 import tempfile
+import time
 from time import sleep
 
 from contextlib import closing
@@ -893,6 +896,28 @@ def impl(context, action, content_ids):
         time.sleep(0.1)
         if attempt == num_retries:
             raise Exception('Timed out after {} retries'.format(num_retries))
-        
 
+@when('continuous WAL generation is started in background for {table_name} table')
+def impl(context, table_name):
+    cmd = """
+while true; do
+    psql -d postgres -c "INSERT INTO {table} SELECT generate_series(1, 1000000);"
+    psql -d postgres -c "CHECKPOINT;"
+    sleep 0.1
+done
+""".format(table=table_name)
+
+    context.wal_gen_process = subprocess.Popen(
+        cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, preexec_fn=os.setsid
+    )
+    time.sleep(2)
+
+
+@then('continuous WAL generation is stopped')
+def impl(context):
+    if hasattr(context, 'wal_gen_process') and context.wal_gen_process:
+        try:
+            os.killpg(os.getpgid(context.wal_gen_process.pid), signal.SIGKILL)
+        except:
+            pass
 
