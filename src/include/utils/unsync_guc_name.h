@@ -472,6 +472,7 @@
 		"optimizer_skew_factor",
 		"optimizer_use_external_constant_expression_evaluation_for_ints",
 		"optimizer_use_gpdb_allocators",
+		"optimizer_init_on_segments",
 		"password_encryption",
 		"password_hash_algorithm",
 		"plan_cache_mode",

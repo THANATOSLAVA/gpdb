@@ -443,6 +443,7 @@ extern int optimizer_minidump;
 extern int  optimizer_cost_model;
 extern bool optimizer_metadata_caching;
 extern int	optimizer_mdcache_size;
+extern bool optimizer_init_on_segments;
 
 /* Optimizer debugging GUCs */
 extern bool optimizer_print_query;

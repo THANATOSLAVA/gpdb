@@ -319,6 +319,7 @@ int			optimizer_cost_model;
 bool		optimizer_metadata_caching;
 int			optimizer_mdcache_size;
 bool		optimizer_use_gpdb_allocators;
+bool		optimizer_init_on_segments;
 
 /* Optimizer debugging GUCs */
 bool		optimizer_print_query;
@@ -3113,6 +3114,17 @@ struct config_bool ConfigureNamesBool_gp[] =
 		},
 		&optimizer_use_gpdb_allocators,
 		true,
+		NULL, NULL, NULL
+	},
+
+	{
+		{"optimizer_init_on_segments", PGC_POSTMASTER, RESOURCES_MEM,
+			gettext_noop("Initialize ORCA on segments."),
+			gettext_noop("By default, ORCA is only initialized on coordinator to save memory on segments."),
+			GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+		},
+		&optimizer_init_on_segments,
+		false,
 		NULL, NULL, NULL
 	},
 

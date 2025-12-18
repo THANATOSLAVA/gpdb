@@ -653,7 +653,12 @@ InitPostgres(const char *in_dbname, Oid dboid, const char *username,
 	GPMemoryProtect_Init();
 
 #ifdef USE_ORCA
-	if (Gp_role == GP_ROLE_DISPATCH)
+	/*
+	 * Initialize ORCA.
+	 * By default, ORCA is only loaded on QD to save memory.
+	 * Can be enabled on QEs via optimizer_init_on_segments GUC.
+	 */
+	if (Gp_role == GP_ROLE_DISPATCH || optimizer_init_on_segments)
 	{
 		/* Initialize GPOPT */
 		OptimizerMemoryContext = AllocSetContextCreate(TopMemoryContext,
@@ -1428,7 +1433,7 @@ ShutdownPostgres(int code, Datum arg)
 	ReportOOMConsumption();
 
 #ifdef USE_ORCA
-	if (Gp_role == GP_ROLE_DISPATCH)
+	if (Gp_role == GP_ROLE_DISPATCH || optimizer_init_on_segments)
 	{
 		TerminateGPOPT();
 
