@@ -79,6 +79,20 @@ RestoreArchivedFile(char *path, const char *xlogfname,
 		goto not_available;
 
 	/*
+	 * GPDB: Ignore restore_command when this GUC is set. The GUC being set is
+	 * a hint from an external application that the restore_command attempt
+	 * below is not needed (e.g. because it doesn't matter or it could go into
+	 * an uninterruptible block due to an unresponsive archive).
+	 */
+	if (gp_skip_archive_recovery)
+	{
+		ereport(LOG,
+				(errmsg("archive restore for file \"%s\" skipped due to gp_skip_archive_recovery",
+						xlogfname)));
+		goto not_available;
+	}
+
+	/*
 	 * When doing archive recovery, we always prefer an archived log file even
 	 * if a file of the same name exists in XLOGDIR.  The reason is that the
 	 * file in XLOGDIR could be an old, un-filled or partly-filled version

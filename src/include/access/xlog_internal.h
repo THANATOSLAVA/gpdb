@@ -313,6 +313,7 @@ extern bool ArchiveRecoveryRequested;
 extern bool InArchiveRecovery;
 extern bool StandbyMode;
 extern char *recoveryRestoreCommand;
+extern bool gp_skip_archive_recovery;
 
 /*
  * Prototypes for functions in xlogarchive.c

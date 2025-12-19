@@ -500,6 +500,8 @@ bool		gp_allow_date_field_width_5digits = false;
 /* GUC to set interval for streaming archival status */
 int wal_sender_archiving_status_interval;
 
+bool		gp_skip_archive_recovery = false;
+
 static const struct config_enum_entry gp_log_format_options[] = {
 	{"text", 0},
 	{"csv", 1},
@@ -3554,6 +3556,18 @@ struct config_bool ConfigureNamesBool_gp[] =
 		GUC_NOT_IN_SAMPLE | GUC_NO_SHOW_ALL
 		},
 		&gp_dispatch_system_table_mods,
+		false,
+		NULL, NULL, NULL
+	},
+
+	{
+		{"gp_skip_archive_recovery", PGC_SIGHUP, DEVELOPER_OPTIONS,
+			gettext_noop("Skip archive recovery attempt. This should only be used "
+						 "for forcing promotion where the archive is not responsive."),
+			NULL,
+			GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+		},
+		&gp_skip_archive_recovery,
 		false,
 		NULL, NULL, NULL
 	},
