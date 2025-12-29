@@ -11,12 +11,16 @@ get_extension_version() {
 # Function to comment out "test: policy" if version is below 1.4
 comment_test_policy() {
     local version=$1
-    local schedule_file="tests/regress/schedule"
+    local schedule_file="./schedule"
 
-    if [[ $(echo "$version < 1.4" | bc -l) -eq 1 ]]; then
+    if [[ $version == "1.0" || $version == "1.1" || $version == "1.2" || $version == "1.3" ]]; then
         perl -i.bak -pe 's/^test: policy/# test: policy/' $schedule_file
     fi
 }
+
+# Remove previously installed extension.
+psql -d contrib_regression -c "drop extension advanced_password_check cascade" || echo "Database is clean."
+echo $(psql -d contrib_regression -c "\dx")
 
 # upgrade 1.0 to 1.2
 psql -d contrib_regression -c "create extension advanced_password_check version '1.0'"
@@ -26,13 +30,11 @@ psql -d contrib_regression -c "alter extension advanced_password_check update to
 echo $(psql -d contrib_regression -c "\dx")
 
 make clean
-make -C tests create_expected
 
 version=$(get_extension_version)
 comment_test_policy $version
 
-UPGRADE_TEST="1" make -C tests installcheck-regress
-make -C tests installcheck-isolation2
+UPGRADE_TEST="1" make installcheck installcheck-isolation2
 
 # upgrade 1.1 to 1.2
 psql -d contrib_regression -c "create extension advanced_password_check version '1.1'"
@@ -42,12 +44,10 @@ psql -d contrib_regression -c "alter extension advanced_password_check update to
 echo $(psql -d contrib_regression -c "\dx")
 
 make clean
-make -C tests create_expected
 version=$(get_extension_version)
 comment_test_policy $version
 
-make -C tests installcheck-regress
-make -C tests installcheck-isolation2
+make installcheck installcheck-isolation2
 
 # upgrade 1.2 to 1.3
 psql -d contrib_regression -c "create extension advanced_password_check version '1.2'"
@@ -57,12 +57,10 @@ psql -d contrib_regression -c "alter extension advanced_password_check update to
 echo $(psql -d contrib_regression -c "\dx")
 
 make clean
-make -C tests create_expected
 version=$(get_extension_version)
 comment_test_policy $version
 
-make -C tests installcheck-regress
-make -C tests installcheck-isolation2
+make installcheck installcheck-isolation2
 
 # upgrade 1.3 to 1.4
 psql -d contrib_regression -c "create extension advanced_password_check version '1.3'"
@@ -72,9 +70,7 @@ psql -d contrib_regression -c "alter extension advanced_password_check update to
 echo $(psql -d contrib_regression -c "\dx")
 
 make clean
-make -C tests create_expected
 version=$(get_extension_version)
 comment_test_policy $version
 
-make -C tests installcheck-regress
-make -C tests installcheck-isolation2
+make installcheck installcheck-isolation2

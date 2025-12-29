@@ -27,5 +27,6 @@ tests/regress/schedule
 results/
 tests/regress/regression.diffs
 tests/isolation2/sql_isolation_testcase.py
-
+sql_isolation_testcase.py
+*.bak
 .vscode

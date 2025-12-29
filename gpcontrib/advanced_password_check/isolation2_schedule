@@ -1,0 +1,4 @@
+test: iso_config
+test: iso_setup
+test: iso_create_role
+test: iso_cleanup
