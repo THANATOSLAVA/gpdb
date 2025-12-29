@@ -1,1 +1,0 @@
-{"schemas": [{"name":"a","type":"int32"}, {"name":"b","type":"bytea"}],"rowcount":3, "textcolumnsizes":{"b":100}}

@@ -1,6 +1,0 @@
-DROP EXTERNAL TABLE IF EXISTS test_doff_eoff;
-create external table test_doff_eoff(name1 text)
-location('file://@hostname@@abs_srcdir@/data/test_doff_eoff.tbl')
-FORMAT 'CUSTOM' (formatter='text_in', delimiter='off', escape='off');
-SELECT * FROM test_doff_eoff;
-DROP EXTERNAL TABLE test_doff_eoff;

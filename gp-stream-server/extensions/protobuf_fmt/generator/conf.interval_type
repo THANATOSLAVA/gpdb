@@ -1,1 +1,0 @@
-{"schemas": [{"name":"a","type":"int32"}, {"name":"t","type":"other"}],"rowcount":5,  "Values": ["4 years 2 months 1 day 4 hours 5 minutes 6 seconds", "3-2", "3 04:05:06", "P5Y2M3DT4H5M6S", "P0001-02-03T04:05:06"]}

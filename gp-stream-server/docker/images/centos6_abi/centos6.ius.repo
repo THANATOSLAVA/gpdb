@@ -1,7 +1,0 @@
-[ius]
-name=IUS
-baseurl=https://vault.ius.io/el6/x86_64/
-gpgcheck=0
-enabled=1
-sslverify=0
-metadata_expire=never

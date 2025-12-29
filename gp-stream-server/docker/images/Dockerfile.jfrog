@@ -1,8 +1,0 @@
-FROM alpine:3.21
-
-RUN apk add curl git nodejs npm bash aws-cli
-
-RUN curl -kfL http://10.121.163.30:8080/getJfrog.sh | sh \
-    && mv ./jfrog /usr/bin/ \
-    && chmod +x /usr/bin/jfrog
-

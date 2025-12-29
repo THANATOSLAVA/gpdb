@@ -1,6 +1,0 @@
-DROP EXTERNAL TABLE IF EXISTS EXT_REGION;
-CREATE EXTERNAL TABLE EXT_REGION  (R_REGIONKEY INT, R_NAME CHAR(25), R_COMMENT VARCHAR(152)) 
-location ('file://@hostname@@abs_srcdir@/data/gpdb5_region.tbl' )
-FORMAT 'CUSTOM' (formatter='text_in', delimiter = '|');
-SELECT * FROM EXT_REGION;
-DROP EXTERNAL TABLE EXT_REGION;

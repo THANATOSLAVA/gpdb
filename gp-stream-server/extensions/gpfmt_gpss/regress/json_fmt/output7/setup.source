@@ -1,6 +1,0 @@
-DROP EXTENSION IF EXISTS dataflow;
-NOTICE:  extension "dataflow" does not exist, skipping
-DROP EXTENSION IF EXISTS gpss;
-NOTICE:  extension "gpss" does not exist, skipping
-CREATE EXTENSION gpss;
-CREATE EXTENSION dataflow;

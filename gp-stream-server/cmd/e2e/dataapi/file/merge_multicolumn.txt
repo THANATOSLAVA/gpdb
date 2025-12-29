@@ -1,8 +1,0 @@
-2,bcd,1,10,NULL
-4,bcd,1,10,NULL
-6,bcd,1,20,NULL
-8,bcd,invalid,20,NULL
-10,bcd,2,20,NULL
-10,bcd,2,wrong,NULL
-11,bcd,1,20,30
-12,bcd,2,20,NULL

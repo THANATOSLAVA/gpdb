@@ -1,2 +1,0 @@
-# handle properly if /usr/local/gpss already exists
-ln -sfT $RPM_INSTALL_PREFIX /usr/local/%{name} || true

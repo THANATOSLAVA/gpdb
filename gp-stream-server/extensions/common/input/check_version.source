@@ -1,2 +1,0 @@
-SELECT COUNT(*) FROM gpfmt_version();
-SELECT * FROM gpfmt_version() WHERE gpfmt_version = 'unknown';

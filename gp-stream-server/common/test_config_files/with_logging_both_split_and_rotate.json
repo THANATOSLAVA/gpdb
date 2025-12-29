@@ -1,8 +1,0 @@
-{
-  "Logging": {
-    "BackendLevel": "info",
-    "FrontendLevel": "info",
-    "Rotate": "Daily",
-    "SplitByJob": "StartTime"
-  }
-}

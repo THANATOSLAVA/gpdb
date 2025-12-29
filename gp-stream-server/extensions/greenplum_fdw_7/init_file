@@ -1,9 +1,0 @@
--- start_matchignore
-# Ignore creating zero-column table warning
-m/^WARNING:  creating a table with no columns./
--- end_matchignore
-
--- start_matchsubs
-m/locking clause is not supported for greenplum_fdw/
-s/locking clause is not supported for greenplum_fdw.*/locking clause is not supported for greenplum_fdw/
--- end_matchsubs

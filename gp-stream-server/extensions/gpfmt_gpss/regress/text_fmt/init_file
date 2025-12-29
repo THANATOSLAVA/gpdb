@@ -1,8 +1,0 @@
--- start_matchsubs
--- m/^CONTEXT:*/
--- s/^CONTEXT:/DETAIL:/
--- m/^ ?dataflow_ver_/
--- s/(^ ?dataflow_ver_).*/$1/
-m/^NOTICE:.*does not exist, skipping\n/
-s/^NOTICE:.*does not exist, skipping\n//g
--- end_matchsubs

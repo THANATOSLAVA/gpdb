@@ -1,6 +1,0 @@
-test: setup
-test: kafka_key_json kafka_value_json kafka_key_value_json kafka_key_value_multi_records
-test: invalid_columns_value no_key_value_columns columns_mismatch invalid_kafka_message zero_length unknown_formatter
-test: kafka_key_delimited kafka_value_delimited kafka_key_value_delimited
-test: kafka_key_binary kafka_value_binary kafka_key_value_binary
-test: kafka_key_json_value_binary kafka_key_json_value_delimited

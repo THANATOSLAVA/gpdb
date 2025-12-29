@@ -248,4 +248,4 @@ CREATE TABLE local_t2(tc1 int) DISTRIBUTED BY (tc1);
 INSERT INTO local_t2 SELECT generate_series(5,15);
 EXPLAIN SELECT * FROM local_t2, f_local_t1;
 
-\! env PGOPTIONS='-c gp_session_role=utility' psql -d regression -c "EXPLAIN SELECT * FROM local_t2, f_local_t1;"
+\! env PGOPTIONS='-c gp_session_role=utility' psql -d contrib_regression_greenplum_fdw -c "EXPLAIN SELECT * FROM local_t2, f_local_t1;"

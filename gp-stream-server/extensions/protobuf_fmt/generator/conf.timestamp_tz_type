@@ -1,1 +1,0 @@
-{"schemas": [{"name":"a","type":"int32"}, {"name":"t","type":"other"}],"rowcount":5,  "Values": ["January 8 04:05:06 1999 PST AD", "January 8 04:05:06 1999 PST BC","epoch", "-infinity", "2004-10-19 10:23:54+02"]}

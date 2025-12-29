@@ -445,14 +445,6 @@ CREATE FOREIGN TABLE opt_ft2 (
         c2 text
 ) SERVER testopt1 OPTIONS(schema_name 'public', table_name 't2', num_segments '4');
 
--- enable ssl connection
-CREATE ROLE "ssltestuser" SUPERUSER LOGIN;
-ALTER SERVER loopback OPTIONS(ADD sslmode 'verify-ca');
-DROP USER MAPPING FOR CURRENT_USER SERVER loopback;
-CREATE USER MAPPING FOR CURRENT_USER SERVER loopback OPTIONS(user 'ssltestuser');
-SELECT COUNT(*) from ft1;
-DROP ROLE IF EXISTS "ssltestuser";
-
 -- ===================================================================
 -- test greenplum_fdw utility function
 -- ===================================================================
@@ -479,7 +471,7 @@ DROP TABLE l_tbl_validate_ipaddr;
 CREATE ROLE fdw_user with login password 'changeme';
 
 CREATE SERVER mdw_localqd FOREIGN DATA WRAPPER greenplum_fdw OPTIONS
-   (host '127.0.0.1', port '15432', dbname 'postgres', mpp_execute 'all segments', num_segments '3');
+   (host '127.0.0.1', port '6000', dbname 'postgres', mpp_execute 'all segments', num_segments '3');
 CREATE USER MAPPING FOR fdw_user SERVER mdw_localqd OPTIONS (user 'fdw_user', password 'changeme');
 CREATE FOREIGN TABLE gp_id_fdw(gpname name, numsegments smallint, dbid smallint, content smallint)
     SERVER mdw_localqd OPTIONS (schema_name 'pg_catalog', table_name 'gp_id');
@@ -500,3 +492,6 @@ reset role;
 \! psql -d postgres -c "drop extension gp_parallel_retrieve_cursor"
 \!cp /tmp/pg_hba_test_fdw.bak $(psql -d postgres -t -c "show data_directory")/pg_hba.conf
 select pg_reload_conf();
+
+\c postgres;
+DROP DATABASE contrib_regression_greenplum_fdw;

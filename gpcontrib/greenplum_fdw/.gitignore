@@ -3,3 +3,7 @@
 /log/
 /testdata/
 /tmp_check/
+/expected/
+/sql/
+/regression.diffs
+/regression.out

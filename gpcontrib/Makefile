@@ -26,7 +26,8 @@ ifeq "$(enable_debug_extensions)" "yes"
                gp_error_handling \
                gp_subtransaction_overflow \
                gp_check_functions \
-               timestamp9
+               timestamp9 \
+               greenplum_fdw
 else
 	recurse_targets = gp_sparse_vector \
                gp_distribution_policy \
@@ -39,7 +40,8 @@ else
                gp_error_handling \
                gp_subtransaction_overflow \
                gp_check_functions \
-               timestamp9
+               timestamp9 \
+               greenplum_fdw
 endif
 
 ifeq "$(with_zstd)" "yes"
@@ -110,3 +112,4 @@ installcheck:
 	$(MAKE) -C gp_check_functions installcheck
 	$(MAKE) -C gp_pitr installcheck
 	$(MAKE) -C timestamp9 installcheck
+	$(MAKE) -C greenplum_fdw installcheck
