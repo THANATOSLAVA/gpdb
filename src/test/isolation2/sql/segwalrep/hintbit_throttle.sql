@@ -5,6 +5,17 @@
 -- synchronous replication, it should not block the CHECKPOINT process, and if
 -- the mirror is taken down, synchronous replication should be turned off and
 -- the backend should stop waiting for synchronous replication and proceed.
+--
+-- Note: if walwriter is not flushing WALs fast enough, the command we are testing
+-- might not block at syncrep. So, we should make sure that the WAL flush happens.
+-- We leverage the fact that WAL flush will definitely happen when the current WAL
+-- file is full. So, in each test we generate enough WAL to switch WAL file. We do
+-- that by first manually switch WAL file, and then fill the WAL till the end of
+-- the segment. After that, we run the command that we want to test the syncrep
+-- behavior. The command will generate enough WAL to pass the WAL boundary AND make
+-- the WAL flush. Finally, we verify the WAL size generated in each test to make
+-- sure that it is larger than wal_segment_size + wal_buffers size.
+-- Any future test case should be added in similar fashion.
 
 -- Setup:
 -- 1. Set wait_for_replication_threshold to 1kB for quicker test
@@ -18,10 +29,26 @@ include: helpers/server_helpers.sql;
 !\retcode gpconfig -c wait_for_replication_threshold -v 100;
 !\retcode gpstop -u;
 
+CREATE OR REPLACE FUNCTION fill_wal()
+RETURNS void AS $$
+BEGIN
+  DROP TABLE IF EXISTS walfiller; /* in func */
+  CREATE TABLE walfiller(a int); /* in func */
+  INSERT INTO walfiller SELECT 1 FROM generate_series(1, 1000000); /* in func */
+END; /* in func */
+$$ LANGUAGE plpgsql;
+
+-- Since we rely on the backend itself to flush WAL, let's suspend walwriter
+-- to avoid its impact.
+SELECT gp_inject_fault_infinite('wal_writer_loop', 'suspend', dbid) FROM
+    gp_segment_configuration WHERE role = 'p' and content = 1;
+SELECT gp_wait_until_triggered_fault('wal_writer_loop', 1, dbid)
+    FROM gp_segment_configuration WHERE content = 1 AND role = 'p';
+
 CREATE TABLE select_no_throttle(a int) DISTRIBUTED BY (a);
 INSERT INTO select_no_throttle SELECT generate_series (1, 10);
-CREATE TABLE select_throttle(a int) DISTRIBUTED BY (a);
-INSERT INTO select_throttle SELECT generate_series (1, 100000);
+CREATE TABLE select_throttle(a int, b int) DISTRIBUTED BY (a);
+INSERT INTO select_throttle SELECT 1,i from generate_series (1, 3000000)i;
 
 -- Enable tuple hints so that buffer will be marked dirty upon a hint bit change
 -- (so that we don't have to wait for the tuple to age. See logic in markDirty)
@@ -39,8 +66,15 @@ INSERT INTO select_throttle SELECT generate_series (1, 100000);
 -- flush the data to disk
 checkpoint;
 
+1U: SELECT pg_switch_xlog is not null FROM pg_switch_xlog();
+SELECT fill_wal();
+
 -- Suspend walsender
 SELECT gp_inject_fault_infinite('wal_sender_loop', 'suspend', dbid) FROM gp_segment_configuration WHERE role = 'p' and content = 1;
+
+-- make sure walsender really stopped
+SELECT gp_wait_until_triggered_fault('wal_sender_loop', 1, dbid)
+    FROM gp_segment_configuration WHERE content = 1 AND role = 'p';
 
 -- the following SELECTS will set the hint bit on (the buffer will be marked dirty)
 -- This query should not wait
@@ -84,11 +118,19 @@ SELECT wait_until_all_segments_synchronized();
 -- (so that we don't have to wait for the tuple to age. See logic in markDirty)
 1U: SET gp_disable_tuple_hints=off;
 Truncate select_throttle;
-INSERT INTO select_throttle SELECT generate_series (1, 100000);
+INSERT INTO select_throttle SELECT 1,i FROM generate_series (1, 3000000)i;
+
+1U: SELECT pg_switch_xlog is not null FROM pg_switch_xlog();
+SELECT fill_wal();
+
 -- flush the data to disk
 checkpoint;
 -- Suspend walsender
 SELECT gp_inject_fault_infinite('wal_sender_loop', 'suspend', dbid) FROM gp_segment_configuration WHERE role = 'p' and content = 1;
+
+-- make sure walsender really stopped
+SELECT gp_wait_until_triggered_fault('wal_sender_loop', 1, dbid)
+    FROM gp_segment_configuration WHERE content = 1 AND role = 'p';
 
 checkpoint;
 -- SELECT will set the hint bit on (the buffer will be marked dirty)
@@ -147,16 +189,18 @@ show gp_fts_mark_mirror_down_grace_period;
 -- (so that we don't have to wait for the tuple to age. See logic in markDirty)
 1U: SET gp_disable_tuple_hints=off;
 Truncate select_throttle;
-INSERT INTO select_throttle SELECT generate_series (1, 1000000);
+INSERT INTO select_throttle SELECT 1,i FROM generate_series (1, 3000000)i;
 -- flush the data to disk
 checkpoint;
 -- Suspend checkpointer
 SELECT gp_inject_fault_infinite('ckpt_loop_begin', 'suspend', dbid) FROM gp_segment_configuration WHERE role = 'p' and content = 1;
 
--- stop the mirror and verify that mirror is down
-SELECT pg_ctl(datadir, 'stop', 'immediate') FROM gp_segment_configuration WHERE content=1 AND role = 'm';
-select wait_for_mirror_down(1::smallint, 30);
-select content, role, preferred_role, mode, status from gp_segment_configuration where content = 1;
+1U: SELECT pg_switch_xlog is not null FROM pg_switch_xlog();
+SELECT fill_wal();
+-- Suspend walsender
+SELECT gp_inject_fault_infinite('wal_sender_loop', 'suspend', dbid) FROM gp_segment_configuration WHERE role = 'p' and content = 1;
+SELECT gp_wait_until_triggered_fault('wal_sender_loop', 1, dbid)
+    FROM gp_segment_configuration WHERE content = 1 AND role = 'p';
 
 -- SELECT will set the hint bit on (the buffer will be marked dirty)
 -- This query should wait for Syncrep since its WAL size for hint bits is greater than wait_for_replication_threshold
@@ -169,6 +213,13 @@ SELECT is_query_waiting_for_syncrep(50, 'SELECT count(*) FROM select_throttle;')
 SELECT gp_inject_fault_infinite('sync_rep_query_die', 'skip', dbid) FROM gp_segment_configuration WHERE role = 'p' and content = 1;
 SELECT gp_wait_until_triggered_fault('sync_rep_query_die', 1, dbid) FROM gp_segment_configuration WHERE role='p' and content = 1;
 SELECT gp_inject_fault_infinite('sync_rep_query_die', 'reset', dbid) FROM gp_segment_configuration WHERE role = 'p' and content = 1;
+
+-- stop the mirror and verify that mirror is down
+-- reset walsender and let it exit so that mirror stop can be detected
+SELECT gp_inject_fault_infinite('wal_sender_loop', 'reset', dbid) FROM gp_segment_configuration WHERE role = 'p' and content = 1;
+SELECT pg_ctl(datadir, 'stop', 'immediate') FROM gp_segment_configuration WHERE content=1 AND role = 'm';
+select wait_for_mirror_down(1::smallint, 30);
+select content, role, preferred_role, mode, status from gp_segment_configuration where content = 1;
 
 -- reset checkpoint, to turn off syncrep and let the query proceed
 SELECT gp_inject_fault_infinite('ckpt_loop_begin', 'reset', dbid) FROM gp_segment_configuration WHERE role = 'p' and content = 1;
@@ -195,11 +246,20 @@ SELECT wait_until_all_segments_synchronized();
 1U: show gp_fts_mark_mirror_down_grace_period;
 set gp_disable_tuple_hints = off;
 
-create table vacuum_throttle(a int);
-insert into vacuum_throttle select * from generate_series(1,1000);
+create table vacuum_throttle(a int, b int);
+insert into vacuum_throttle select 1,i from generate_series(1,3500000)i;
 delete from vacuum_throttle;
 checkpoint;
+
+1U: SELECT pg_switch_xlog is not null FROM pg_switch_xlog();
+SELECT fill_wal();
+
 select gp_inject_fault_infinite('wal_sender_loop', 'suspend', dbid) FROM gp_segment_configuration WHERE role = 'p' and content = 1;
+
+-- make sure walsender really stopped
+SELECT gp_wait_until_triggered_fault('wal_sender_loop', 1, dbid)
+    FROM gp_segment_configuration WHERE content = 1 AND role = 'p';
+
 checkpoint;
 1&: vacuum vacuum_throttle;
 
@@ -236,6 +296,9 @@ reset gp_disable_tuple_hints;
 !\retcode gpstop -u;
 1Uq:
 1U: show gp_fts_mark_mirror_down_grace_period;
+
+SELECT gp_inject_fault_infinite('wal_writer_loop', 'reset', dbid) FROM
+    gp_segment_configuration WHERE role = 'p' and content = 1;
 
 !\retcode gpconfig -r wait_for_replication_threshold;
 !\retcode gpstop -u;

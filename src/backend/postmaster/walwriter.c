@@ -56,6 +56,7 @@
 #include "storage/lwlock.h"
 #include "storage/proc.h"
 #include "storage/smgr.h"
+#include "utils/faultinjector.h"
 #include "utils/guc.h"
 #include "utils/hsearch.h"
 #include "utils/memutils.h"
@@ -248,6 +249,8 @@ WalWriterMain(void)
 	{
 		long		cur_timeout;
 		int			rc;
+
+		SIMPLE_FAULT_INJECTOR("wal_writer_loop");
 
 		/*
 		 * Advertise whether we might hibernate in this cycle.  We do this
