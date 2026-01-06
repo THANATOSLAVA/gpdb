@@ -1,7 +1,10 @@
 import glob
 import os
 import signal
-import subprocess
+try:
+    import subprocess32 as subprocess
+except ImportError:
+    import subprocess
 import tempfile
 import time
 from time import sleep
@@ -907,9 +910,12 @@ while true; do
 done
 """.format(table=table_name)
 
-    context.wal_gen_process = subprocess.Popen(
-        cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, preexec_fn=os.setsid
+    # NOTE: Avoid preexec_fn=os.setsid due to Python 2.7 import-lock deadlocks, start_new_session=True is the safe alternative.
+
+    proc = subprocess.Popen(
+        cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True
     )
+    context.wal_gen_process = proc
     time.sleep(2)
 
 
