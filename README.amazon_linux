@@ -16,6 +16,7 @@ sudo vim /etc/fstab
 sudo yum -y install git gcc readline-devel zlib-devel libcurl-devel bzip2-devel bison flex gcc-c++ python-devel openssl-devel libffi-devel libapr-devel libevent-devel
 sudo yum -y install perl-ExtUtils-MakeMaker.noarch perl-ExtUtils-Embed.noarch
 sudo yum -y install apr-util-devel libxml2-devel libxslt-devel
+sudo yum -y install libical-devel
 
 # edit /etc/sysctl.conf
 vm.overcommit_memory = 2

@@ -55,6 +55,10 @@ endif
 ifeq ($(shell uname -s), Linux)
 	recurse_targets += gp_count_cores
 endif
+ifeq "$(with_ical)" "yes"
+	recurse_targets += pg_rrule
+endif
+
 $(call recurse,all install clean distclean, $(recurse_targets))
 
 all: gpcloud mapreduce orafce

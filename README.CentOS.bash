@@ -23,7 +23,8 @@ sudo yum install -y \
     python-pip \
     readline-devel \
     xerces-c-devel \
-    zlib-devel
+    zlib-devel \
+    libical-devel
 
 sudo pip install conan
 sudo pip install -r python-dependencies.txt

@@ -14,7 +14,7 @@
 |-------------------------------------------------------|:-------------------------------------------------------------------------|
 | brew install bash make git                            | MacOS versions are very outdated. **Note:** Brew installs make as gmake. |
 | brew install coreutils findutils watch pstree gnu-sed | Useful gnu utilities for MacOS                                           |
-| brew install libzstd openssl pkgconf                  | Needed by gpdb                                                           |
+| brew install libical libzstd openssl pkgconf          | Needed by gpdb                                                           |
 | brew install libyaml libevent apr apr-util            | Needed by gpfdist                                                        |
 | brew install util-linux                               | Needed by gprecoverseg for 'setsid'                                      |
 
@@ -303,21 +303,30 @@ sudo chown ${USER}:staff /var/log/greenplum-6
 export GPHOME=/usr/local/gpdb6
 
 ./configure --prefix=$GPHOME \
-  CFLAGS=-O0 CXXFLAGS=-O0 \
+  CFLAGS="-O0" CXXFLAGS="-O0" \
   --enable-debug --enable-cassert --enable-depend \
   --with-python --with-openssl --with-libxml --with-gssapi \
   --without-perl --enable-gpcloud --enable-gpfdist \
   --with-apr-config=$(brew --prefix apr)/bin/apr-1-config \
-  --with-libraries=$(pkg-config --variable libdir     libzstd)\ $(pkg-config --variable libdir     libevent)\ $(pkg-config --variable libdir     libssl)\ $(pkg-config --variable libdir     yaml-0.1)\ $(pkg-config --variable libdir     /usr/local/xerces-gpdb6/lib/pkgconfig/xerces-c.pc) \
-   --with-includes=$(pkg-config --variable includedir libzstd)\ $(pkg-config --variable includedir libevent)\ $(pkg-config --variable includedir libssl)\ $(pkg-config --variable includedir yaml-0.1)\ $(pkg-config --variable includedir /usr/local/xerces-gpdb6/lib/pkgconfig/xerces-c.pc)
+  --with-libraries="$(brew --prefix zstd)/lib     $(brew --prefix libevent)/lib     $(brew --prefix openssl@3)/lib     $(brew --prefix libyaml)/lib     $(brew --prefix libical)/lib     $(pkg-config --variable libdir /usr/local/xerces-gpdb6/lib/pkgconfig/xerces-c.pc)"     \
+   --with-includes="$(brew --prefix zstd)/include $(brew --prefix libevent)/include $(brew --prefix openssl@3)/include $(brew --prefix libyaml)/include $(brew --prefix libical)/include $(pkg-config --variable includedir /usr/local/xerces-gpdb6/lib/pkgconfig/xerces-c.pc)"
 ```
 
 - Make
 
 ```zsh
-make -s -j $(nproc)
-make -s -j $(nproc) install
+make PKG_CONFIG_PATH="$(brew --prefix icu4c)/lib/pkgconfig:$PKG_CONFIG_PATH" -s -j $(nproc)
+make PKG_CONFIG_PATH="$(brew --prefix icu4c)/lib/pkgconfig:$PKG_CONFIG_PATH" -s -j $(nproc) install
 ```
+
+NOTE:
+ - Run configure with `--without-ical` to not build pg_rrule and avoid needing to specify a custom PKG_CONFIG_PATH.
+   To build with ical and pg_rrule specify a custom PKG_CONFIG_PATH containing icu4c since the pg_rrule module appears
+   to use pkg-config directly in its Makefile which ignores the standard configure flags like `--with-libraries` and
+   `--with-includes` which set LDFLAGS for the main build. See [#1210](https://github.gwd.broadcom.net/TNZ/gp-gpdb/pull/1210#issuecomment-1347319).
+ - Homebrews's libxml2 is a newer version (2.13.8) that causes compile issues than the older default macOS
+   version (2.9.13). You may need to brew unlink libxml2 to ensure the older default macOS version is used. Or update
+   configure to not build libxml using --without-libxml.
 
 # Using Greenplum Python with SSH
 

@@ -726,6 +726,7 @@ with_apr_config
 with_libcurl
 with_rt
 with_quicklz
+with_ical
 with_zstd
 with_libbz2
 with_zlib
@@ -891,6 +892,7 @@ with_system_tzdata
 with_zlib
 with_libbz2
 with_zstd
+with_ical
 with_quicklz
 with_rt
 with_libcurl
@@ -1599,6 +1601,7 @@ Optional Packages:
   --without-zlib          do not use Zlib
   --without-libbz2        do not use bzip2
   --without-zstd          do not build with Zstandard
+  --without-ical          do not build with ical
   --with-quicklz          build with QuickLZ support (requires quicklz
                           library)
   --without-rt            do not use Realtime Library
@@ -3311,6 +3314,8 @@ else
 fi
 
 
+
+
 #
 # include debug extensions in gpcontrib
 #
@@ -3391,6 +3396,7 @@ else
   enable_gpperfmon=no
 
 fi
+
 
 
 
@@ -8002,6 +8008,35 @@ fi
 
 
 #
+# ical
+#
+
+
+
+# Check whether --with-ical was given.
+if test "${with_ical+set}" = set; then :
+  withval=$with_ical;
+  case $withval in
+    yes)
+      :
+      ;;
+    no)
+      :
+      ;;
+    *)
+      as_fn_error $? "no argument expected for --with-ical option" "$LINENO" 5
+      ;;
+  esac
+
+else
+  with_ical=yes
+
+fi
+
+
+
+
+#
 # quicklz
 #
 
@@ -11532,6 +11567,56 @@ else
 If you have libzstd already installed, see config.log for details on the
 failure.  It is possible the compiler isn't looking in the proper directory.
 Use --without-zstd to disable zstd support." "$LINENO" 5
+fi
+
+fi
+
+if test "$with_ical" = yes; then
+  { $as_echo "$as_me:${as_lineno-$LINENO}: checking for icalrecurrencetype_from_string in -lical" >&5
+$as_echo_n "checking for icalrecurrencetype_from_string in -lical... " >&6; }
+if ${ac_cv_lib_ical_icalrecurrencetype_from_string+:} false; then :
+  $as_echo_n "(cached) " >&6
+else
+  ac_check_lib_save_LIBS=$LIBS
+LIBS="-lical  $LIBS"
+cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+/* Override any GCC internal prototype to avoid an error.
+   Use char because int might match the return type of a GCC
+   builtin and then its argument prototype would still apply.  */
+#ifdef __cplusplus
+extern "C"
+#endif
+char icalrecurrencetype_from_string ();
+int
+main ()
+{
+return icalrecurrencetype_from_string ();
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_c_try_link "$LINENO"; then :
+  ac_cv_lib_ical_icalrecurrencetype_from_string=yes
+else
+  ac_cv_lib_ical_icalrecurrencetype_from_string=no
+fi
+rm -f core conftest.err conftest.$ac_objext \
+    conftest$ac_exeext conftest.$ac_ext
+LIBS=$ac_check_lib_save_LIBS
+fi
+{ $as_echo "$as_me:${as_lineno-$LINENO}: result: $ac_cv_lib_ical_icalrecurrencetype_from_string" >&5
+$as_echo "$ac_cv_lib_ical_icalrecurrencetype_from_string" >&6; }
+if test "x$ac_cv_lib_ical_icalrecurrencetype_from_string" = xyes; then :
+  cat >>confdefs.h <<_ACEOF
+#define HAVE_LIBICAL 1
+_ACEOF
+
+  LIBS="-lical $LIBS"
+
+else
+  as_fn_error $? "ical library not found" "$LINENO" 5
 fi
 
 fi
@@ -17614,6 +17699,8 @@ esac
 
 fi
 
+# has to be down here, rather than with the other builtins, because
+# the test uses PG_INT64_TYPE.
 { $as_echo "$as_me:${as_lineno-$LINENO}: checking for __builtin_mul_overflow" >&5
 $as_echo_n "checking for __builtin_mul_overflow... " >&6; }
 if ${pgac_cv__builtin_op_overflow+:} false; then :
@@ -18696,8 +18783,6 @@ fi
 { $as_echo "$as_me:${as_lineno-$LINENO}: checking which random number source to use" >&5
 $as_echo_n "checking which random number source to use... " >&6; }
 
-
-
 if test x"$USE_OPENSSL_RANDOM" = x"1" ; then
 
 $as_echo "#define USE_OPENSSL_RANDOM 1" >>confdefs.h
@@ -18728,6 +18813,7 @@ if test "$PORTNAME" != "win32"; then
 else
   LATCH_IMPLEMENTATION="src/backend/port/win32_latch.c"
 fi
+
 
 # If not set in template file, set bytes to use libc memset()
 if test x"$MEMSET_LOOP_LIMIT" = x"" ; then

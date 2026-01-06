@@ -1135,6 +1135,13 @@ PGAC_ARG_BOOL(with, zstd, yes,
 AC_SUBST(with_zstd)
 
 #
+# ical
+#
+PGAC_ARG_BOOL(with, ical, yes,
+              [do not build with ical])
+AC_SUBST(with_ical)
+
+#
 # quicklz
 #
 PGAC_ARG_BOOL(with, quicklz, no,
@@ -1407,6 +1414,11 @@ if test "$with_zstd" = yes; then
 If you have libzstd already installed, see config.log for details on the
 failure.  It is possible the compiler isn't looking in the proper directory.
 Use --without-zstd to disable zstd support.])])
+fi
+
+if test "$with_ical" = yes; then
+  AC_CHECK_LIB(ical, icalrecurrencetype_from_string, [],
+               [AC_MSG_ERROR([ical library not found])])
 fi
 
 if test "$with_quicklz" = yes; then

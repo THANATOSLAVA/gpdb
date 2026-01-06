@@ -1,0 +1,14 @@
+CREATE EXTENSION pg_rrule;
+-- expect failed. rrule does not have hash function
+CREATE TABLE test_rrule(r rrule) DISTRIBUTED BY (r);
+ERROR:  data type rrule has no default operator class for access method "hash"
+HINT:  You must specify an operator class or define a default operator class for the data type.
+CREATE TABLE test_rrule(r rrule);
+-- expect failed. rrule does not have compare function
+SELECT * from test_rrule order by (r);
+ERROR:  could not identify an ordering operator for type rrule
+LINE 1: SELECT * from test_rrule order by (r);
+                                           ^
+HINT:  Use an explicit ordering operator or modify the query.
+DROP TABLE test_rrule;
+DROP EXTENSION pg_rrule;

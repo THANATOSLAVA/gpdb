@@ -36,7 +36,8 @@ apt-get install -y \
   python-psutil \
   python-yaml \
   zlib1g-dev \
-  jq
+  jq \
+  libical-dev
 
   curl -LO get.golang.org/$(uname)/go_installer && chmod +x go_installer && ./go_installer --version $(curl https://go.dev/dl/?mode=json | jq -r '.[0].version') && rm go_installer
 
