@@ -489,13 +489,6 @@ resource_types:
     repository: "tas-ecosystem-docker-virtual.usw1.packages.broadcom.com/artifactory-path-version-resource"
     <<: *brcm_jfrog_svc_account_docker_credentials
     tag: 0.0.6
-- name: git
-  type: registry-image
-  check_every: 24h
-  source:
-    repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/concourse/git-resource"
-    tag: latest
-    <<: *brcm_jfrog_svc_account_docker_credentials
 
 ## ======================================================================
 ##  _ __ ___  ___  ___  _   _ _ __ ___ ___  ___
