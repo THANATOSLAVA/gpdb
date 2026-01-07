@@ -61,7 +61,11 @@ jobs:
   abi-dump:
     needs: abi-dump-setup
     runs-on: tpe-small-dind
-    container: gcr.io/data-gpdb-public-images/gpdb6-rocky8-build
+    container:
+      image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-build
+      credentials:
+        username: ${{ secrets.BRCM_JFROG_USER }}
+        password: ${{ secrets.BRCM_JFROG_TOKEN }}
     strategy:
       matrix:
         name:
@@ -134,7 +138,11 @@ jobs:
       - abi-dump-setup
       - abi-dump
     runs-on: tpe-small-dind
-    container: gcr.io/data-gpdb-public-images/gpdb6-rocky8-build
+    container:
+      image: tds-greenplum-docker-virtual.usw1.packages.broadcom.com/greenplum/data-gpdb-public-images/gpdb6-rocky8-build
+      credentials:
+        username: ${{ secrets.BRCM_JFROG_USER }}
+        password: ${{ secrets.BRCM_JFROG_TOKEN }}
     steps:
       - name: Download baseline
         uses: actions-brcm/download-artifact@v3
