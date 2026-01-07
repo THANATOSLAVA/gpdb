@@ -923,7 +923,7 @@ jobs:
       image: gpdb6-sles12-build
       file: gpdb_src/concourse/tasks/compile_gpdb.yml
       params:
-        CONFIGURE_FLAGS: {{configure_flags_with_extensions}}
+        CONFIGURE_FLAGS: --without-ical ((configure_flags_with_extensions))
         TARGET_OS: sles
         TARGET_OS_VERSION: "12"
         BLD_TARGETS: "clients"
