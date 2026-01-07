@@ -26,7 +26,7 @@ ALTER TABLE ALL IN TABLESPACE <name> [ OWNED BY <role_name> [, ... ] ]
     SET TABLESPACE <new_tablespace> [ NOWAIT ]
 
 ALTER TABLE [IF EXISTS] [ONLY] <name> SET 
-     WITH (REORGANIZE=true|false)
+     WITH (REORGANIZE=true|false [, convert_quicklz_to_zstd])
    | DISTRIBUTED BY ({<column_name> [<opclass>]} [, ... ] )
    | DISTRIBUTED RANDOMLY
    | DISTRIBUTED REPLICATED 
@@ -301,6 +301,9 @@ analyze_hll_non_part_table=true|false
 
 reorganize=true|false
 :   Use `REORGANIZE=true` when the hash distribution policy has not changed or when you have changed from a hash to a random distribution, and you want to redistribute the data anyways.
+
+convert_quicklz_to_zstd
+:   Use `convert_quicklz_to_zstd` along with `REORGANIZE=true` to convert an append-optimized table with `quicklz` compression to `zstd` compression. This includes both compression types at the table level and column level (for column-oriented tables).
 
 parent\_table
 :   A parent table to associate or de-associate with this table.
