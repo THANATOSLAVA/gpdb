@@ -480,6 +480,81 @@ For information about PL/R, see [PL/R Language](pl_r.html).
 
 For information about the `pg.spi` methods, see [http://www.joeconway.com/plr/doc/plr-spi-rsupport-funcs-normal.html](http://www.joeconway.com/plr/doc/plr-spi-rsupport-funcs-normal.html)
 
+
+
+## <a id="podman_container"></a>Using Podman as Container Runtime Backend
+
+PL/Container version 4.3.0 and later includes native support for Podman. The Podman backend functions similarly to the Docker backend, executing `podman` commands through `execv(2)`.
+
+The `plcontainer` command-line utility maintains its `docker` command interface. Podman's `podman-docker` emulation script ensures Docker compatibility, allowing the utility to work seamlessly.
+
+To enable the Podman backend, create a new backend configuration and assign it to the runtime using the `plcontainer runtime-edit` command.
+
+### <a id="cust-podman"></a>Configur PL/Container with Podman
+
+You can configure PL/Container to use Podman as an alternative to Docker. This configuration allows PL/Container to operate without requiring a Docker installation and offers several benefits, including improved resource limit management and support for rootless containers.
+
+### <a id="podman_prereq"></a>Prerequisites
+
+Before configuring PL/Container with Podman, ensure the following requirements are met:
+
+- PL/Container version 4.3.0 or later is installed on your Greenplum Database system.
+- Podman is installed on all Greenplum Database hosts.
+- The podman-docker package (Docker CLI emulation for Podman) is installed on all Greenplum Database hosts.
+
+### <a id="config_podman"></a>Configure Podman
+
+The `plcontainer` command-line utility continues to use the `docker` command interface. Through the `podman-docker` emulation layer, `plcontainer` can manage Podman containers.
+
+To install the official image, use the following command. The image file format is identical to Docker images:
+
+```
+plcontainer image-add 
+/home/gpadmin/plcontainer-python3-image-3.1.0-gp7.tar.gz
+```
+
+Alternatively, you can achieve the same result by running `podman load` on each host individually.
+
+### <a id="config_pl"></a>Configure PL/Container
+
+Run the following command from the coordinator host:
+
+```
+plcontainer runtime-edit 
+```
+
+This command opens the PL/Container configuration XML file for editing. Add a backend section as shown in the example below, specifying the Podman binary path in the `exec\_path element` (if left empty, the default path `/usr/bin/podman` will be used). Then, modify the existing runtime section to reference the newly added backend.
+
+```html
+<?xml version="1.0" ?> 
+<configuration> 
+	<backend name="podman" type="podman"> 
+		<exec_path>/usr/bin/podman</exec_path>
+	</backend> 
+	<runtime> 
+		<id>plc_python_hello</id> 
+		<image>plc_python_shared</image> 
+		<command>/clientdir/py3client.sh</command> 
+		<shared_directory access="ro" container="/clientdir" host="/opt/greenplum_database/bin/plcontainer_clients"/> 
+		<backend name="podman" /> 
+	</runtime> 
+</configuration> 
+```
+
+### <a id="verify_config"></a>Verify the Configuration
+
+Run the following from the `psql` command line to verify the configuration:
+
+```sql
+CREATE FUNCTION dummyPython() RETURNS text AS $$ 
+# container: plc_python_hello 
+return 'hello from Python' 
+$$ LANGUAGE plcontainer; 
+ 
+SELECT * from dummyPython() 
+```
+
+
 ## <a id="remote_container"></a>Configuring a Remote PL/Container
 
 You may configure one or more hosts outside your Greenplum cluster to use as a remote container host. The PL/Container workload can be dispatched to this host for execution and it will return the results, reducing the computing overload of the Greenplum hosts.
