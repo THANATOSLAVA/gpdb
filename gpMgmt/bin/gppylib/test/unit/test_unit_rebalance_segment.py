@@ -20,7 +20,8 @@ class RebalanceSegmentsTestCase(GpTestCase):
             patch('gppylib.programs.clsRecoverSegment.GpRecoverSegmentProgram'),
             patch('gppylib.operations.rebalanceSegments.logger', return_value=mock_logger),
             patch('gppylib.db.dbconn.connect', autospec=True),
-            patch('gppylib.db.dbconn.execSQLForSingleton', return_value='5678')
+            patch('gppylib.db.dbconn.execSQLForSingleton', return_value='5678'),
+            patch('gppylib.gparray.Segment.isReachableOnAddress', return_value=True)
         ])
 
         self.mock_gp_recover_segment_prog_class = self.get_mock_from_apply_patch('GpRecoverSegmentProgram')
@@ -54,7 +55,7 @@ class RebalanceSegmentsTestCase(GpTestCase):
         self.assertTrue(result)
 
     def test_rebalance_raises(self):
-        self.pool.getCompletedItems.return_value = [self.failure_command_mock]
+        self.pool.getCompletedItems.return_value = [self.success_command_mock]
         self.mock_gp_recover_segment_prog.run.side_effect = SystemExit(1)
 
         with self.assertRaisesRegexp(Exception, "Error synchronizing."):

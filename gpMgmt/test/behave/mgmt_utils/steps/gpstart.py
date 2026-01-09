@@ -32,6 +32,11 @@ def change_hostname(content, preferred_role, hostname):
         dbconn.execSQL(conn, "UPDATE gp_segment_configuration SET hostname = '{0}', address = '{0}' WHERE content = {1} AND preferred_role = '{2}'".format(hostname, content, preferred_role))
         conn.commit()
 
+def change_address(content, preferred_role, address, utility=False):
+    with dbconn.connect(dbconn.DbURL(dbname="template1"), utility=utility, allowSystemTableMods=True, unsetSearchPath=False) as conn:
+        dbconn.execSQL(conn, "UPDATE gp_segment_configuration SET address = '{0}' WHERE content = {1} AND preferred_role = '{2}'".format(address, content, preferred_role))
+        conn.commit()
+
 @when('the standby host is made unreachable')
 def impl(context):
     change_hostname(-1, 'm', 'invalid_host')
@@ -90,8 +95,7 @@ def impl(context, cmd):
     context.stdout_message, context.stderr_message = p.communicate()
     context.ret_code = p.returncode
 
-@given('the host for the {seg_type} on content {content} is made unreachable')
-def impl(context, seg_type, content):
+def _make_unreachable(context, seg_type, content, utility=False, address_change=False):
     if seg_type == "primary":
         preferred_role = 'p'
     elif seg_type == "mirror":
@@ -99,8 +103,16 @@ def impl(context, seg_type, content):
     else:
         raise Exception("Invalid segment type %s (options are primary and mirror)" % seg_type)
 
-    with dbconn.connect(dbconn.DbURL(dbname="template1"), unsetSearchPath=False) as conn:
-        dbid, hostname = dbconn.execSQLForSingletonRow(conn, "SELECT dbid, hostname FROM gp_segment_configuration WHERE content = %s AND preferred_role = '%s'" % (content, preferred_role))
+    with dbconn.connect(dbconn.DbURL(dbname="template1"), utility=utility, unsetSearchPath=False) as conn:
+        dbid, hostname, address= dbconn.execSQLForSingletonRow(conn, "SELECT dbid, hostname, address FROM gp_segment_configuration WHERE content = %s AND preferred_role = '%s'" % (content, preferred_role))
+
+    if address_change:
+        if not hasattr(context, 'old_addresses'):
+            context.old_addresses = {}
+        context.old_addresses[(content, preferred_role)] = address
+        change_address(content, preferred_role, 'invalid_address', utility)
+        return
+
     if not hasattr(context, 'old_hostnames'):
         context.old_hostnames = {}
     context.old_hostnames[(content, preferred_role)] = hostname
@@ -110,6 +122,13 @@ def impl(context, seg_type, content):
         context.down_segment_dbids = []
     context.down_segment_dbids.append(dbid)
 
+@given('the {var} for the {seg_type} on content {content} is made unreachable')
+@when('the {var} for the {seg_type} on content {content} is made unreachable')
+def impl(context, var, seg_type, content):
+    if var == "host":
+        _make_unreachable(context, seg_type, content)
+    else:
+        _make_unreachable(context, seg_type, content, utility=False, address_change=True)
     wait_for_unblocked_transactions(context)
 
 @then('gpstart should print unreachable host messages for the down segments')
@@ -176,10 +195,16 @@ def impl(context, seg_type, content, expected_status):
 @given('the cluster is returned to a good state')
 @then('the cluster is returned to a good state')
 def impl(context):
-    if not hasattr(context, 'old_hostnames'):
-        raise Exception("Cannot reset segment hostnames: no hostnames are saved")
-    for key, hostname in context.old_hostnames.items():
-        change_hostname(key[0], key[1], hostname)
+    if not hasattr(context, 'old_hostnames') and not hasattr(context, 'old_addresses'):
+        raise Exception("Cannot reset segment attributes: no attributes are saved")
+    
+    if hasattr(context, 'old_hostnames'):
+        for key, hostname in context.old_hostnames.items():
+            change_hostname(key[0], key[1], hostname)
+
+    if hasattr(context, 'old_addresses'):
+        for key, address in context.old_addresses.items():
+            change_address(key[0], key[1], address)
 
     context.execute_steps(u"""
     When the user runs "gprecoverseg -a"

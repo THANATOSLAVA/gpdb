@@ -433,6 +433,214 @@ def convert_bool(val):
     else:
         return False
 
+class SegmentIsReachableOnAddressTestCase(GpTestCase):
+    """
+    Test cases for Segment.isReachableOnAddress() method
+    """
+
+    def setUp(self):
+        # Import real socket to get exception classes
+        import socket as real_socket
+
+        self.apply_patches([
+            patch('gppylib.gparray.socket'),
+            patch('gppylib.gparray.logger'),
+        ])
+        self.mock_socket = self.get_mock_from_apply_patch('socket')
+        self.mock_logger = self.get_mock_from_apply_patch('logger')
+
+        # Set real exception classes on the mock socket module
+        self.mock_socket.gaierror = real_socket.gaierror
+        self.mock_socket.herror = real_socket.herror
+        self.mock_socket.timeout = real_socket.timeout
+        self.mock_socket.error = real_socket.error
+
+        # Create a test segment
+        self.segment = Segment(
+            content=0,
+            preferred_role='m',
+            dbid=2,
+            role='m',
+            mode='s',
+            status='u',
+            hostname='sdw1',
+            address='sdw1-1',
+            port=6000,
+            datadir='/data/mirror0'
+        )
+
+    def test_successful_connection(self):
+        """Test successful connection to mirror address and port"""
+        # Mock successful socket connection
+        mock_sock_instance = Mock()
+        self.mock_socket.create_connection.return_value = mock_sock_instance
+
+        # Test
+        result = self.segment.isReachableOnAddress(timeout=5)
+
+        # Verify
+        self.assertTrue(result)
+        self.mock_socket.create_connection.assert_called_once_with(('sdw1-1', 6000), timeout=5)
+        mock_sock_instance.close.assert_called_once()
+        self.mock_logger.debug.assert_called_once()
+
+    def test_connection_refused(self):
+        """Test connection refused (port not listening)"""
+        # Mock connection refused
+        import errno
+        self.mock_socket.create_connection.side_effect = self.mock_socket.error(errno.ECONNREFUSED, 'Connection refused')
+
+        # Test
+        result = self.segment.isReachableOnAddress(timeout=5)
+
+        # Verify
+        self.assertFalse(result)
+        self.mock_logger.warning.assert_called_once()
+        self.assertIn('Failed to connect', str(self.mock_logger.warning.call_args))
+
+    def test_network_unreachable(self):
+        """Test network unreachable (ethernet cable down)"""
+        # Mock network unreachable
+        import errno
+        self.mock_socket.create_connection.side_effect = OSError(errno.ENETUNREACH, 'Network is unreachable')
+
+        # Test
+        result = self.segment.isReachableOnAddress(timeout=5)
+
+        # Verify
+        self.assertFalse(result)
+        self.mock_logger.warning.assert_called_once()
+        self.assertIn('Failed to connect', str(self.mock_logger.warning.call_args))
+
+    def test_dns_resolution_failure(self):
+        """Test DNS resolution failure"""
+        # Mock DNS resolution failure
+        self.mock_socket.create_connection.side_effect = self.mock_socket.gaierror('Name or service not known')
+
+        # Test
+        result = self.segment.isReachableOnAddress(timeout=5)
+
+        # Verify
+        self.assertFalse(result)
+        self.mock_logger.warning.assert_called_once()
+        self.assertIn('Failed to resolve address', str(self.mock_logger.warning.call_args))
+
+    def test_connection_timeout(self):
+        """Test connection timeout"""
+        # Mock connection timeout
+        self.mock_socket.create_connection.side_effect = self.mock_socket.timeout('Connection timed out')
+
+        # Test
+        result = self.segment.isReachableOnAddress(timeout=2)
+
+        # Verify
+        self.assertFalse(result)
+        self.mock_logger.warning.assert_called_once()
+        self.assertIn('Connection timeout', str(self.mock_logger.warning.call_args))
+
+    def test_os_error_network_error(self):
+        """Test OSError (network-level error)"""
+        # Mock OSError
+        self.mock_socket.create_connection.side_effect = OSError('Network is unreachable')
+
+        # Test
+        result = self.segment.isReachableOnAddress(timeout=5)
+
+        # Verify
+        self.assertFalse(result)
+        self.mock_logger.warning.assert_called_once()
+        self.assertIn('Failed to connect', str(self.mock_logger.warning.call_args))
+
+    def test_unexpected_exception(self):
+        """Test unexpected exception handling"""
+        # Mock unexpected exception
+        self.mock_socket.create_connection.side_effect = RuntimeError('Unexpected error')
+
+        # Test
+        result = self.segment.isReachableOnAddress(timeout=5)
+
+        # Verify
+        self.assertFalse(result)
+        self.mock_logger.warning.assert_called_once()
+        self.assertIn('Unexpected error', str(self.mock_logger.warning.call_args))
+
+    def test_socket_cleanup_on_exception(self):
+        """Test that socket is properly closed even when close() raises exception"""
+        # Mock socket that fails to close
+        mock_sock_instance = Mock()
+        mock_sock_instance.close.side_effect = Exception('Close failed')
+        self.mock_socket.create_connection.return_value = mock_sock_instance
+
+        # Test - should not raise exception even if close fails
+        result = self.segment.isReachableOnAddress(timeout=5)
+
+        # Verify - should still return True because connection succeeded
+        self.assertTrue(result)
+        mock_sock_instance.close.assert_called_once()
+
+    def test_custom_timeout(self):
+        """Test custom timeout parameter"""
+        # Mock successful connection
+        mock_sock_instance = Mock()
+        self.mock_socket.create_connection.return_value = mock_sock_instance
+
+        # Test with custom timeout
+        result = self.segment.isReachableOnAddress(timeout=10)
+
+        # Verify timeout was passed to create_connection
+        self.assertTrue(result)
+        self.mock_socket.create_connection.assert_called_once_with(('sdw1-1', 6000), timeout=10)
+
+    def test_different_segment_addresses(self):
+        """Test with different segment configurations"""
+        # Test with IPv4 address
+        segment_ipv4 = Segment(
+            content=1,
+            preferred_role='m',
+            dbid=3,
+            role='m',
+            mode='s',
+            status='u',
+            hostname='sdw2',
+            address='192.168.1.20',
+            port=7000,
+            datadir='/data/mirror1'
+        )
+
+        mock_sock_instance = Mock()
+        self.mock_socket.create_connection.return_value = mock_sock_instance
+
+        result = segment_ipv4.isReachableOnAddress(timeout=5)
+
+        self.assertTrue(result)
+        self.mock_socket.create_connection.assert_called_with(('192.168.1.20', 7000), timeout=5)
+
+    def test_ipv6_address(self):
+        """Test with IPv6 address"""
+        # Test with IPv6 address
+        segment_ipv6 = Segment(
+            content=2,
+            preferred_role='m',
+            dbid=4,
+            role='m',
+            mode='s',
+            status='u',
+            hostname='sdw3',
+            address='fe80::189c:bd63:fb06:29e2%en0',
+            port=8000,
+            datadir='/data/mirror2'
+        )
+
+        mock_sock_instance = Mock()
+        self.mock_socket.create_connection.return_value = mock_sock_instance
+
+        result = segment_ipv6.isReachableOnAddress(timeout=5)
+
+        self.assertTrue(result)
+        # Verify create_connection was called with IPv6 address
+        self.mock_socket.create_connection.assert_called_with(('fe80::189c:bd63:fb06:29e2%en0', 8000), timeout=5)
+
+
 #------------------------------- Mainline --------------------------------
 if __name__ == '__main__':
     run_tests()

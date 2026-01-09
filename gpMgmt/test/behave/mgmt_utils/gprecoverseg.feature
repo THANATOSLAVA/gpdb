@@ -2654,6 +2654,27 @@ Scenario Outline: <scenario> gprecoverseg -c content should succeed when one or 
         | incremental   | -a                                            |
         | differential  | -a --differential --parallel-rsync-degree 2   |
         | full          | -aF                                           |
+
+
+  @demo_cluster
+  @concourse_cluster
+  Scenario: gprecoverseg rebalance skips the unbalanced segment pair if mirror is unreachable on its configured address
+    Given the database is running
+      And all the segments are running
+      And the segments are synchronized
+      And user immediately stops all primary processes for content 1,2
+      And user can start transactions
+      And the status of the primary on content 1 should be "d"
+      And the status of the primary on content 2 should be "d"
+     When the user runs "gprecoverseg -a"
+     Then gprecoverseg should return a return code of 0
+      And verify that mirror on content 1,2 is up
+     When the address for the primary on content 1 is made unreachable
+      And the user runs "gprecoverseg -ar"
+     Then gprecoverseg should print "Failed to resolve address .* for hostname" to stdout
+      And gprecoverseg should print "Not rebalancing primary segment dbid \d with its mirror dbid \d because one is either down, unreachable, or not synchronized" to stdout
+      And the cluster is returned to a good state
+
   @demo_cluster
   @concourse_cluster
   Scenario: Rebalance operation should provide info if mirror promotion is taking time
@@ -2681,4 +2702,6 @@ Scenario Outline: <scenario> gprecoverseg -c content should succeed when one or 
       And gprecoverseg should print "Please track the progress of mirror promotion using the mirror's log file" to stdout
       And recovery.conf is restored
       And gp_segment_connect_timeout GUC value is restored
+
+
 

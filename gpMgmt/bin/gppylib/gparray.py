@@ -17,6 +17,7 @@
 from datetime import date
 import copy
 import traceback
+import socket
 
 from gppylib.utils import checkNotNone, checkIsInt
 from gppylib    import gplog
@@ -325,6 +326,72 @@ class Segment:
 
     def isSegmentModeSynchronized(self):
         return self.mode == MODE_SYNCHRONIZED
+
+    def isReachableOnAddress(self, timeout=600):
+        """
+        Check if the mirror segment is reachable and accepting connections on the configured address and port.
+
+        This function validates network connectivity by:
+        1. Resolving the address to ensure DNS/hostname resolution works
+        2. Attempting a TCP connection to verify the port is open and accepting connections
+
+        Args:
+            hostname: The hostname of the mirror segment
+            address: The network address (NIC address) configured for the mirror
+            port: The port number on which the mirror is listening
+            timeout: Connection timeout in seconds (default: 600)
+
+        Returns:
+            True if the address:port is reachable and accepting connections, False otherwise.
+            Returns False in cases such as:
+            - DNS resolution failure
+            - Network unreachable (ethernet cable down, network interface down)
+            - Connection refused (port not listening)
+            - Connection timeout
+            - Host unreachable
+        """
+        sock = None
+        try:
+            # socket.create_connection supports both IPv4 and IPv6
+            # Automatically resolves hostnames and tries all returned addresses
+            sock = socket.create_connection((self.address, self.port), timeout=timeout)
+
+            logger.debug("Successfully connected to address '%s:%d' for hostname '%s'" % (self.address, self.port,
+                                                                                          self.hostname))
+            return True
+
+        except (socket.gaierror, socket.herror) as e:
+            # DNS resolution failure
+            logger.warning(
+                "Failed to resolve address '%s' for hostname '%s': %s" % (self.address, self.hostname, str(e)))
+            return False
+        except socket.timeout as e:
+            # Connection timeout
+            logger.warning(
+                "Connection timeout while checking address '%s:%d' for hostname '%s': %s" % (self.address, self.port,
+                                                                                             self.hostname, str(e)))
+            return False
+        except (socket.error, OSError) as e:
+            # Connection refused, network unreachable, etc.
+            # errno.ECONNREFUSED (111), errno.ENETUNREACH (101), errno.EHOSTUNREACH (113)
+            logger.warning(
+                "Failed to connect to address '%s:%d' for hostname '%s': %s" % (self.address, self.port, self.hostname,
+                                                                                str(e)))
+            return False
+        except Exception as e:
+            # Catch-all for any other unexpected errors
+            logger.warning(
+                "Unexpected error while checking connectivity to address '%s:%d' for hostname '%s': %s" % (self.address,
+                                                                                                           self.port,
+                                                                                                           self.hostname,
+                                                                                                           str(e)))
+            return False
+        finally:
+            if sock:
+                try:
+                    sock.close()
+                except Exception:
+                    pass
 
     # --------------------------------------------------------------------
     # getters

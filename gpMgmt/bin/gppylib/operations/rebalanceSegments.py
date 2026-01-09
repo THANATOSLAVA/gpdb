@@ -77,7 +77,7 @@ class GpSegmentRebalanceOperation:
             if self.contentIds and segmentPair.primaryDB.getSegmentContentId() not in self.contentIds:
                 continue
 
-            if segmentPair.up() and segmentPair.reachable() and segmentPair.synchronized():
+            if segmentPair.up() and segmentPair.reachable() and segmentPair.synchronized() and segmentPair.mirrorDB.isReachableOnAddress():
                 if self.replay_lag is not None:
                     self.logger.info("Allowed replay lag during rebalance is {} GB".format(self.replay_lag))
                     replay_lag_in_bytes = replay_lag(segmentPair.primaryDB)
