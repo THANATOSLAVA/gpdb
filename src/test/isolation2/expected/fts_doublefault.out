@@ -8,6 +8,20 @@ CREATE
 -- end_ignore
 (exited with code 0)
 !\retcode gpconfig -c gp_fts_probe_retries -v 1;
+-- start_ignore
+-- end_ignore
+(exited with code 0)
+-- Allow extra time for mirror promotion to complete recovery to avoid
+-- gprecoverseg BEGIN failures due to gang creation failure as some primaries
+-- are not up. Setting these increase the number of retries in gang creation in
+-- case segment is in recovery. Approximately we want to wait 120 seconds.
+!\retcode gpconfig -c gp_gang_creation_retry_count -v 127 --skipvalidation --masteronly;
+-- start_ignore
+-- end_ignore
+(exited with code 0)
+!\retcode gpconfig -c gp_gang_creation_retry_timer -v 1000 --skipvalidation --masteronly;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpstop -u;
 -- start_ignore
@@ -36,10 +50,11 @@ select gp_request_fts_probe_scan();
 ---------------------------
  t                         
 (1 row)
-select pg_ctl_start(datadir, port) from gp_segment_configuration where role = 'p' and content = 0;
- pg_ctl_start     
-------------------
- server starting
+select pg_ctl_start(datadir, port, true) from gp_segment_configuration where role = 'p' and content = 0;
+ pg_ctl_start                                     
+--------------------------------------------------
+ waiting for server to start done
+server started
  
 (1 row)
 select gp_request_fts_probe_scan();
@@ -170,10 +185,11 @@ select wait_until_double_fault(1/*content*/, time) from last_timestamp;
  3    | FTS: double fault detected for content id 1                                   
 (6 rows)
 
-select pg_ctl_start(datadir, port) from gp_segment_configuration where role = 'p' and content = 0;
- pg_ctl_start     
-------------------
- server starting
+select pg_ctl_start(datadir, port, true) from gp_segment_configuration where role = 'p' and content = 0;
+ pg_ctl_start                                                    
+-----------------------------------------------------------------
+ waiting for server to start done
+server started in mirror mode
  
 (1 row)
 select wait_until_out_of_double_fault(0/*content*/, time) from last_timestamp;
@@ -193,10 +209,11 @@ select wait_until_out_of_double_fault(0/*content*/, time) from last_timestamp;
  5    | FTS: content id 0 is out of double fault, dbid 5 is up                        
 (7 rows)
 
-select pg_ctl_start(datadir, port) from gp_segment_configuration where role = 'p' and content = 1;
- pg_ctl_start     
-------------------
- server starting
+select pg_ctl_start(datadir, port, true) from gp_segment_configuration where role = 'p' and content = 1;
+ pg_ctl_start                                     
+--------------------------------------------------
+ waiting for server to start done
+server started
  
 (1 row)
 
@@ -316,10 +333,11 @@ select gp_request_fts_probe_scan();
  5    | FTS: double fault detected for content id 0                                   
 (3 rows)
 
-select pg_ctl_start(datadir, port) from gp_segment_configuration where role = 'p' and content = 0;
- pg_ctl_start     
-------------------
- server starting
+select pg_ctl_start(datadir, port, true) from gp_segment_configuration where role = 'p' and content = 0;
+ pg_ctl_start                                                    
+-----------------------------------------------------------------
+ waiting for server to start done
+server started in mirror mode
  
 (1 row)
 select wait_until_out_of_double_fault(0/*content*/, time) from last_timestamp;
@@ -446,7 +464,9 @@ select wait_until_double_fault(1/*content*/, time) from last_timestamp;
 
 -1Uq: ... <quitting>
 -- restart the cluster
-!\retcode gpstop -ar;
+!\retcode gpstop -arM fast;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 
 -1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) and "desc" like '%up' order by dbid;
@@ -476,6 +496,16 @@ DROP
 -- end_ignore
 (exited with code 0)
 !\retcode gpconfig -r gp_fts_probe_retries;
+-- start_ignore
+-- end_ignore
+(exited with code 0)
+!\retcode gpconfig -r gp_gang_creation_retry_count --skipvalidation --masteronly;
+-- start_ignore
+-- end_ignore
+(exited with code 0)
+!\retcode gpconfig -r gp_gang_creation_retry_timer --skipvalidation --masteronly;
+-- start_ignore
+-- end_ignore
 (exited with code 0)
 !\retcode gpstop -u;
 -- start_ignore

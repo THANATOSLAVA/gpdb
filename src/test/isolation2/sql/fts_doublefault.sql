@@ -4,6 +4,12 @@ include: helpers/server_helpers.sql;
 -- to make test deterministic and fast
 !\retcode gpconfig -c gp_fts_mark_mirror_down_grace_period -v 0;
 !\retcode gpconfig -c gp_fts_probe_retries -v 1;
+-- Allow extra time for mirror promotion to complete recovery to avoid
+-- gprecoverseg BEGIN failures due to gang creation failure as some primaries
+-- are not up. Setting these increase the number of retries in gang creation in
+-- case segment is in recovery. Approximately we want to wait 120 seconds.
+!\retcode gpconfig -c gp_gang_creation_retry_count -v 127 --skipvalidation --masteronly;
+!\retcode gpconfig -c gp_gang_creation_retry_timer -v 1000 --skipvalidation --masteronly;
 !\retcode gpstop -u;
 
 -- Get an entry into gp_conf_history for a segment
@@ -14,7 +20,7 @@ select gp_request_fts_probe_scan();
 select pg_ctl((select datadir from gp_segment_configuration c
                where c.role='p' and c.content=0), 'stop');
 select gp_request_fts_probe_scan();
-select pg_ctl_start(datadir, port) from gp_segment_configuration where role = 'p' and content = 0;
+select pg_ctl_start(datadir, port, true) from gp_segment_configuration where role = 'p' and content = 0;
 select gp_request_fts_probe_scan();
 -- end_ignore
 
@@ -64,11 +70,11 @@ select pg_ctl((select datadir from gp_segment_configuration c
 select wait_until_double_fault(1/*content*/, time) from last_timestamp;
 -1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
 
-select pg_ctl_start(datadir, port) from gp_segment_configuration where role = 'p' and content = 0;
+select pg_ctl_start(datadir, port, true) from gp_segment_configuration where role = 'p' and content = 0;
 select wait_until_out_of_double_fault(0/*content*/, time) from last_timestamp;
 -1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
 
-select pg_ctl_start(datadir, port) from gp_segment_configuration where role = 'p' and content = 1;
+select pg_ctl_start(datadir, port, true) from gp_segment_configuration where role = 'p' and content = 1;
 
 select wait_until_out_of_double_fault(1/*content*/, time) from last_timestamp;
 -1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
@@ -115,7 +121,7 @@ select wait_until_double_fault(0/*content*/, time) from last_timestamp;
 select gp_request_fts_probe_scan();
 -1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
 
-select pg_ctl_start(datadir, port) from gp_segment_configuration where role = 'p' and content = 0;
+select pg_ctl_start(datadir, port, true) from gp_segment_configuration where role = 'p' and content = 0;
 select wait_until_out_of_double_fault(0/*content*/, time) from last_timestamp;
 -1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) order by time;
 
@@ -157,7 +163,7 @@ select wait_until_double_fault(1/*content*/, time) from last_timestamp;
 
 -1Uq:
 -- restart the cluster
-!\retcode gpstop -ar;
+!\retcode gpstop -arM fast;
 
 -1U: select dbid, "desc" from gp_configuration_history where time > (select time from last_timestamp) and "desc" like '%up' order by dbid;
 
@@ -169,4 +175,6 @@ select wait_until_double_fault(1/*content*/, time) from last_timestamp;
 
 !\retcode gpconfig -r gp_fts_mark_mirror_down_grace_period;
 !\retcode gpconfig -r gp_fts_probe_retries;
+!\retcode gpconfig -r gp_gang_creation_retry_count --skipvalidation --masteronly;
+!\retcode gpconfig -r gp_gang_creation_retry_timer --skipvalidation --masteronly;
 !\retcode gpstop -u;
