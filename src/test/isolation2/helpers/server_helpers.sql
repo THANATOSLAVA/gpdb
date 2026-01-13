@@ -50,11 +50,14 @@ $$ language plpythonu;
 --
 --   datadir: data directory of process to target with `pg_ctl`
 --   port: which port the server should start on
+--   should_wait: if true, wait for server to start; if false (default), return immediately
 --
-create or replace function pg_ctl_start(datadir text, port int)
+create or replace function pg_ctl_start(datadir text, port int, should_wait bool default false)
 returns text as $$
     import subprocess
     cmd = 'pg_ctl -l postmaster.log -D %s ' % datadir
+    if should_wait:
+        cmd = cmd + ' -w '
     opts = '-p %d' % (port)
     cmd = cmd + '-o "%s" start' % opts
     return subprocess.check_output(cmd, stderr=subprocess.STDOUT, shell=True).replace('.', '')
