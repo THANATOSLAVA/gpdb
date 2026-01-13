@@ -1,5 +1,12 @@
 # contrib/greenplum_fdw/Makefile
 
+# Disable greenplum_fdw on MacOS because --exclude-libs, -Bstatic, and
+# -Bdynamic are not supported.
+OS := $(shell uname -s)
+ifeq ($(OS),Darwin)
+$(error "greenplum_fdw cannot be built on MacOS")
+endif
+
 MODULE_big = greenplum_fdw
 OBJS = greenplum_fdw.o option.o deparse.o connection.o
 

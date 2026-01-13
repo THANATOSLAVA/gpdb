@@ -27,7 +27,6 @@ ifeq "$(enable_debug_extensions)" "yes"
                gp_subtransaction_overflow \
                gp_check_functions \
                timestamp9 \
-               greenplum_fdw \
                advanced_password_check
 else
 	recurse_targets = gp_sparse_vector \
@@ -42,7 +41,6 @@ else
                gp_subtransaction_overflow \
                gp_check_functions \
                timestamp9 \
-               greenplum_fdw \
                advanced_password_check
 endif
 
@@ -53,7 +51,7 @@ ifeq "$(with_quicklz)" "yes"
 	recurse_targets += quicklz
 endif
 ifeq ($(shell uname -s), Linux)
-	recurse_targets += gp_count_cores
+	recurse_targets += gp_count_cores greenplum_fdw
 endif
 ifeq "$(with_ical)" "yes"
 	recurse_targets += pg_rrule
