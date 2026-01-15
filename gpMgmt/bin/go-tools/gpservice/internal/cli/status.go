@@ -62,12 +62,12 @@ func runStatusCmd() error {
 }
 
 func getHubStatus(conf *gpservice_config.Config) ([]*idl.ServiceStatus, error) {
-	message, err := platform.GetServiceStatusMessage(fmt.Sprintf("%s_hub", conf.ServiceName))
+	message, err := platformVar.GetServiceStatusMessage(fmt.Sprintf("%s_hub", conf.ServiceName))
 	if err != nil {
 		return nil, err
 	}
 
-	status := platform.ParseServiceStatusMessage(message)
+	status := platformVar.ParseServiceStatusMessage(message)
 	status.Host, _ = utils.System.GetHostName()
 	status.Role = "Hub"
 
@@ -94,17 +94,17 @@ func getAgentStatus(conf *gpservice_config.Config) ([]*idl.ServiceStatus, error)
 func displayServiceStatus(outfile io.Writer, statuses []*idl.ServiceStatus) {
 	w := new(tabwriter.Writer)
 	w.Init(outfile, 10, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "ROLE\tHOST\tSTATUS\tPID\tUPTIME")
+	_, _ = fmt.Fprintln(w, "ROLE\tHOST\tSTATUS\tPID\tUPTIME")
 
 	var unknownAgents = false
 	for _, s := range statuses {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%d\t%s\n", s.Role, s.Host, s.Status, s.Pid, s.Uptime)
+		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%d\t%s\n", s.Role, s.Host, s.Status, s.Pid, s.Uptime)
 		if s.Status == "Unknown" {
 			unknownAgents = true
 		}
 	}
 	if unknownAgents {
-		fmt.Fprintln(w, "Note: Some agents can't be reached at the moment hence status shown as Unknown. Retry after some time. Check logs for more details.")
+		_, _ = fmt.Fprintln(w, "Note: Some agents can't be reached at the moment hence status shown as Unknown. Retry after some time. Check logs for more details.")
 	}
-	w.Flush()
+	_ = w.Flush()
 }

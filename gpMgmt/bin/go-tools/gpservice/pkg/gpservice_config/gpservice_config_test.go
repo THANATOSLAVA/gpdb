@@ -96,7 +96,7 @@ func TestConfig(t *testing.T) {
 		expectedErr := os.ErrClosed
 		utils.System.OpenFile = func(name string, flag int, perm os.FileMode) (*os.File, error) {
 			_, writer, _ := os.Pipe()
-			writer.Close()
+			_ = writer.Close()
 
 			return writer, nil
 		}

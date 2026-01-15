@@ -107,7 +107,7 @@ host	all	gpadmin	sdw	trust`,
 	for _, tc := range cases {
 		t.Run("correctly builds the pg_hba.conf file", func(t *testing.T) {
 			dname, confPath := createTempConfFile(t, "pg_hba.conf", tc.confContent, 0644)
-			defer os.RemoveAll(dname)
+			defer func() { _ = os.RemoveAll(dname) }()
 
 			utils.System.CurrentUser = func() (*user.User, error) {
 				return &user.User{Username: "gpadmin"}, nil
@@ -143,7 +143,7 @@ host	all	gpadmin	sdw	trust`,
 	for _, tc := range failureCases {
 		t.Run("errors out when there is no file present", func(t *testing.T) {
 			dname, _ := createTempConfFile(t, "", "", 0644)
-			defer os.RemoveAll(dname)
+			defer func() { _ = os.RemoveAll(dname) }()
 
 			var err error
 			expectedErr := os.ErrNotExist
@@ -160,7 +160,7 @@ host	all	gpadmin	sdw	trust`,
 
 		t.Run("errors out when not able to get the current user", func(t *testing.T) {
 			dname, _ := createTempConfFile(t, "pg_hba.conf", "", 0644)
-			defer os.RemoveAll(dname)
+			defer func() { _ = os.RemoveAll(dname) }()
 
 			expectedErr := errors.New("error")
 			utils.System.CurrentUser = func() (*user.User, error) {
@@ -182,7 +182,7 @@ host	all	gpadmin	sdw	trust`,
 
 		t.Run("errors out when fails to update the conf file", func(t *testing.T) {
 			dname, _ := createTempConfFile(t, "pg_hba.conf", "", 0644)
-			defer os.RemoveAll(dname)
+			defer func() { _ = os.RemoveAll(dname) }()
 
 			expectedErr := errors.New("error")
 			utils.System.Create = func(name string) (*os.File, error) {

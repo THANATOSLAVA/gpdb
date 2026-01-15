@@ -15,8 +15,8 @@ import (
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/gplog"
 )
 
-// CloseError represents use after `(*StateManager).Close()` error.
-var CloseError = fmt.Errorf("%T instance can't be reused after %[1]T.Close()", (*StateManager)(nil))
+// ErrClosed represents use after `(*StateManager).Close()` error.
+var ErrClosed = fmt.Errorf("%T instance can't be reused after %[1]T.Close()", (*StateManager)(nil))
 
 // InvalidKeyError is an error type that represents a missing key in the state store.
 type InvalidKeyError struct {
@@ -62,7 +62,7 @@ func NewStateManager(filename string, enableLogging bool) (*StateManager, error)
 	decoder := json.NewDecoder(file)
 	err = decoder.Decode(&stateStore)
 	if err != nil && !errors.Is(err, io.EOF) {
-		file.Close() // We purposefully ignore the error as we are not doing any write operation here
+		_ = file.Close() // We purposefully ignore the error as we are not doing any write operation here
 		return nil, fmt.Errorf("failed to decode the state file %s: %w", stateFile, err)
 	}
 
@@ -88,7 +88,7 @@ func (sm *StateManager) Put(key string, value any) error {
 	defer sm.mu.Unlock()
 
 	if sm.closed {
-		return CloseError
+		return ErrClosed
 	}
 
 	sm.log(fmt.Sprintf("Adding key: %s and value: %s to state file %s", key, value, sm.filePath))
@@ -125,7 +125,7 @@ func (sm *StateManager) Get(key string) (string, error) {
 	defer sm.mu.RUnlock()
 
 	if sm.closed {
-		return "", CloseError
+		return "", ErrClosed
 	}
 
 	value, ok := sm.stateStore[key]
@@ -159,7 +159,7 @@ func (sm *StateManager) Delete(key string) error {
 	defer sm.mu.Unlock()
 
 	if sm.closed {
-		return CloseError
+		return ErrClosed
 	}
 
 	sm.log(fmt.Sprintf("Deleting key: %s from state file %s", key, sm.filePath))

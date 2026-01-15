@@ -3,18 +3,15 @@ package hub_test
 import (
 	"context"
 	"errors"
+	"strings"
+	"testing"
 
 	"github.com/greenplum-db/gpdb/gpservice/internal/hub"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
-	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
-
-	"strings"
-	"testing"
 )
 
 func TestExportTasks(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
 	t.Run("Should error out properly when read tasks configuration fails", func(t *testing.T) {

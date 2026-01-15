@@ -162,7 +162,7 @@ func TestFormatAndPrintDetailedStatus(t *testing.T) {
 			t.Fatalf("unexpected error: %v", err)
 		}
 
-		writer.Close()
+		_ = writer.Close()
 		stdout := <-buffer
 
 		expectedStdout := []string{"Task_Name         Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Start_Time        End_Time          Next_Scheduled_Time  Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status",
@@ -215,7 +215,7 @@ func TestFormatAndPrintDetailedStatus(t *testing.T) {
 			t.Fatalf("unexpected error: %v", err)
 		}
 
-		writer.Close()
+		_ = writer.Close()
 		stdout := <-buffer
 
 		expectedStdout := []string{"Task_Name                                                   Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Start_Time        End_Time          Next_Scheduled_Time  Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status",
@@ -268,7 +268,7 @@ func TestFormatAndPrintDetailedStatus(t *testing.T) {
 			t.Fatalf("unexpected error: %v", err)
 		}
 
-		writer.Close()
+		_ = writer.Close()
 		stdout := <-buffer
 
 		expectedStdout := []string{"Task_Name                                                   Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Start_Time        End_Time          Next_Scheduled_Time  Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status",
@@ -319,7 +319,7 @@ func TestFormatAndPrintCurrentStatus(t *testing.T) {
 			t.Fatalf("unexpected error: %v", err)
 		}
 
-		writer.Close()
+		_ = writer.Close()
 		stdout := <-buffer
 
 		expectedStdout := []string{"Task_Name         Schedule          Schedule_Status   Execution_Status  Last_Triggered_Time  Next_Scheduled_Time",
@@ -363,7 +363,7 @@ func TestFormatAndPrintCurrentStatus(t *testing.T) {
 			t.Fatalf("unexpected error: %v", err)
 		}
 
-		writer.Close()
+		_ = writer.Close()
 		stdout := <-buffer
 
 		expectedStdout := []string{"Task_Name                                                   Schedule          Schedule_Status   Execution_Status  Last_Triggered_Time  Next_Scheduled_Time",
@@ -407,7 +407,7 @@ func TestFormatAndPrintCurrentStatus(t *testing.T) {
 			t.Fatalf("unexpected error: %v", err)
 		}
 
-		writer.Close()
+		_ = writer.Close()
 		stdout := <-buffer
 
 		expectedStdout := []string{"Task_Name                                                   Schedule          Schedule_Status   Execution_Status  Last_Triggered_Time  Next_Scheduled_Time",
@@ -622,7 +622,7 @@ func TestServiceStatusTaskCmd(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		writer.Close()
+		_ = writer.Close()
 		stdout := <-buffer
 
 		expectedStdout := []string{"Task_Name         Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Start_Time        End_Time          Next_Scheduled_Time  Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status",
@@ -686,7 +686,7 @@ func TestServiceStatusTaskCmd(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		writer.Close()
+		_ = writer.Close()
 		stdout := <-buffer
 
 		expectedStdout := []string{"Task_Name         Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Start_Time        End_Time          Next_Scheduled_Time  Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status",
@@ -750,7 +750,7 @@ func TestServiceStatusTaskCmd(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		writer.Close()
+		_ = writer.Close()
 		stdout := <-buffer
 
 		expectedStdout := `Task_Name         Schedule          Schedule_Status   RunID:Execution_Status  Previous_Triggered_Time  Start_Time        End_Time          Next_Scheduled_Time  Pre-Hook_PID:Status  Cmd_PID:Status    Post-Hook_PID:Status
@@ -811,7 +811,7 @@ sample_task1      * * * * *         Paused            NA                      NA
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		writer.Close()
+		_ = writer.Close()
 		stdout := <-buffer
 
 		expectedStdout := `Task_Name         Schedule          Schedule_Status   Execution_Status  Last_Triggered_Time  Next_Scheduled_Time

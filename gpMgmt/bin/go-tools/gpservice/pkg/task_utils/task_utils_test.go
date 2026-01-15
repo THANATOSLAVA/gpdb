@@ -25,12 +25,11 @@ func TestLoadTaskConfigurationFile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("error creating test temp file:%v", err)
 		}
-		defer os.Remove(fd.Name())
+		defer func() { _ = os.Remove(fd.Name()) }()
 		_, err = fd.Write([]byte(fileContent))
 		if err != nil {
 			t.Fatalf("error writing to test temp file:%v", err)
 		}
-		defer os.Remove(fd.Name())
 
 		_, fileName := filepath.Split(fd.Name())
 		_, err = task_utils.LoadTaskConfigurationFileFn(filepath.Join("/tmp", fileName))
@@ -52,7 +51,7 @@ func TestLoadTaskConfigurationFile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("error creating test temp file:%v", err)
 		}
-		defer os.Remove(fd.Name())
+		defer func() { _ = os.Remove(fd.Name()) }()
 		_, err = fd.Write([]byte(fileContent))
 		if err != nil {
 			t.Fatalf("error writing to test temp file:%v", err)
@@ -79,7 +78,7 @@ newParameter : some value
 		if err != nil {
 			t.Fatalf("error creating test temp file:%v", err)
 		}
-		defer os.Remove(fd.Name())
+		defer func() { _ = os.Remove(fd.Name()) }()
 		_, err = fd.Write([]byte(fileContent))
 		if err != nil {
 			t.Fatalf("error writing to test temp file:%v", err)
@@ -103,7 +102,7 @@ newParameter : some value
 		if err != nil {
 			t.Fatalf("error creating test temp file:%v", err)
 		}
-		defer os.Remove(fd.Name())
+		defer func() { _ = os.Remove(fd.Name()) }()
 		_, err = fd.Write([]byte(fileContent))
 		if err != nil {
 			t.Fatalf("error writing to test temp file:%v", err)
@@ -455,7 +454,7 @@ func TestValidateTaskOptions(t *testing.T) {
 			t.Errorf("expecting error but got no error")
 		}
 
-		expectedErrorMsg := "Main task command cannot be empty"
+		expectedErrorMsg := "main task command cannot be empty"
 		if !strings.Contains(err.Error(), expectedErrorMsg) {
 			t.Fatalf("got %v, expected %s", err, expectedErrorMsg)
 		}

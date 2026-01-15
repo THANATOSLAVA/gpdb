@@ -770,7 +770,7 @@ resources:
   check_every: 24h
   source:
     repository: "tds-greenplum-docker-virtual.usw1.packages.broadcom.com/golang"
-    tag: 1.24.10
+    tag: 1.25.5
     <<: *brcm_jfrog_svc_account_docker_credentials
 ## ======================================================================
 ##    _       _

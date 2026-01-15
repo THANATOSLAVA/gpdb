@@ -91,11 +91,11 @@ func TestGpCommand(t *testing.T) {
 }
 
 func GpCommandSuccess() {
-	os.Stdout.WriteString("success")
+	_, _ = os.Stdout.WriteString("success")
 	os.Exit(0)
 }
 
 func GpCommandFailure() {
-	os.Stderr.WriteString("failure")
+	_, _ = os.Stderr.WriteString("failure")
 	os.Exit(1)
 }

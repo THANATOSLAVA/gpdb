@@ -31,7 +31,7 @@ func TestReadYamlFile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("error writing to test temp file:%v", err)
 		}
-		defer os.Remove(fd.Name())
+		defer func() { _ = os.Remove(fd.Name()) }()
 
 		err = utils.ReadYamlFile(&[]task_utils.Task{}, fd.Name())
 		if err != nil {
@@ -66,7 +66,7 @@ extrNewParameter : "bad paramter"
 		if err != nil {
 			t.Fatalf("error writing to test temp file:%v", err)
 		}
-		defer os.Remove(fd.Name())
+		defer func() { _ = os.Remove(fd.Name()) }()
 
 		err = utils.ReadYamlFile(&task_utils.Task{}, fd.Name())
 		if err == nil {

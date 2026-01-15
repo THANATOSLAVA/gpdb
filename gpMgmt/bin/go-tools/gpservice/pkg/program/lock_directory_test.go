@@ -86,8 +86,8 @@ func TestNewLockDir(t *testing.T) {
 	})
 
 	t.Run("when fails to get the GPDB utils directory", func(t *testing.T) {
-		os.Setenv(constants.GPDBBaseHomeEnv, "")
-		defer os.Unsetenv(constants.GPDBBaseHomeEnv)
+		_ = os.Setenv(constants.GPDBBaseHomeEnv, "")
+		defer func() { _ = os.Unsetenv(constants.GPDBBaseHomeEnv) }()
 
 		_, err := program.NewLockDir(cmd)
 

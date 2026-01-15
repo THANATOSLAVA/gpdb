@@ -8,17 +8,14 @@ import (
 	"testing"
 
 	"github.com/golang/mock/gomock"
+	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/idl/mock_idl"
+	"github.com/greenplum-db/gpdb/gpservice/internal/hub"
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
 	"google.golang.org/grpc"
-
-	"github.com/greenplum-db/gpdb/gpservice/idl"
-	"github.com/greenplum-db/gpdb/gpservice/internal/hub"
-	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
 
 func TestServer_GetAllHostNames(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubConfig := testutils.CreateDummyServiceConfig(t)
 
 	t.Run("returns error when one host errors getting hostname", func(t *testing.T) {

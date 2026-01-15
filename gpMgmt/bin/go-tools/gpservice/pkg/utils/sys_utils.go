@@ -93,7 +93,7 @@ func WriteLinesToFile(filename string, lines []string) error {
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	content := fmt.Sprintln(strings.Join(lines, "\n"))
 	_, err = file.WriteString(content)
@@ -111,7 +111,7 @@ func AppendLinesToFile(filename string, lines []string) error {
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	content := fmt.Sprintf("\n%s\n", strings.Join(lines, "\n"))
 	_, err = file.WriteString(content)
@@ -197,7 +197,7 @@ func CheckIfPortFree(ip string, port string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	return true, nil
 }
 
@@ -207,7 +207,7 @@ func ReadEntriesFromFile(filename string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	var entries []string
 	scanner := bufio.NewScanner(file)

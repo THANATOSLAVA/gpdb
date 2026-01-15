@@ -77,7 +77,7 @@ func stopHubService(conf *gpservice_config.Config) error {
 	// Wait until the hub server is completely shut down
 	errMessage := "hub service did not stop in time"
 	condition := func() bool {
-		return !platform.IsHubServiceActive(conf.ServiceName)
+		return !platformVar.IsHubServiceActive(conf.ServiceName)
 	}
 	err = utils.WaitForCondition(condition, errMessage, 100*time.Millisecond, 5*time.Second)
 	if err != nil {
@@ -101,7 +101,7 @@ func stopAgentService(conf *gpservice_config.Config) error {
 	if err != nil {
 		if utils.IsGrpcServerUnavailableErr(err) {
 			gplog.Debug("Connection error when stopping agents from hub service: %v", err)
-			return utils.NewHelpErr(fmt.Errorf(`hub service is unavailable. Failed to stop agent service.`), "Confirm if the hub service is running to stop agents. Check logs for more details.")
+			return utils.NewHelpErr(fmt.Errorf(`hub service is unavailable; failed to stop agent service`), "Confirm if the hub service is running to stop agents. Check logs for more details.")
 		}
 		return fmt.Errorf("failed to stop agent service: %w", err)
 	}

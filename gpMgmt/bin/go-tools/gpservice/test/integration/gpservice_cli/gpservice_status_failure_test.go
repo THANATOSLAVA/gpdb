@@ -68,8 +68,8 @@ func TestStatusFailures(t *testing.T) {
 
 		expectedOut := "error while loading server certificate"
 
-		os.Setenv(constants.GPDBBaseHomeEnv, "/tmp")
-		defer os.Unsetenv(constants.GPDBBaseHomeEnv)
+		_ = os.Setenv(constants.GPDBBaseHomeEnv, "/tmp")
+		defer func() { _ = os.Unsetenv(constants.GPDBBaseHomeEnv) }()
 
 		result, err := testutils.RunGpserviceStatus()
 		if err == nil {

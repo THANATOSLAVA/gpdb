@@ -169,11 +169,11 @@ func TestPgCommand(t *testing.T) {
 }
 
 func PgCommandSuccess() {
-	os.Stdout.WriteString("success")
+	_, _ = os.Stdout.WriteString("success")
 	os.Exit(0)
 }
 
 func PgCommandFailure() {
-	os.Stderr.WriteString("failure")
+	_, _ = os.Stderr.WriteString("failure")
 	os.Exit(1)
 }

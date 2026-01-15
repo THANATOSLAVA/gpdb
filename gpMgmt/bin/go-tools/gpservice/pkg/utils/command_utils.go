@@ -54,7 +54,7 @@ func runCommand(cmd *exec.Cmd, filename ...string) (*bytes.Buffer, error) {
 		if err != nil {
 			return nil, fmt.Errorf("creating file %q: %w", filename[0], err)
 		}
-		defer outfile.Close()
+		defer func() { _ = outfile.Close() }()
 	}
 
 	stdout := new(bytes.Buffer)

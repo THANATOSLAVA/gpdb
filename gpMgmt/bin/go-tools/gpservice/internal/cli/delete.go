@@ -29,7 +29,7 @@ func DeleteServices(conf *gpservice_config.Config) error {
 		gplog.Debug("stop services returned error:%v. Probably already stopped", err)
 	}
 
-	err = platform.RemoveHubService(conf.ServiceName)
+	err = platformVar.RemoveHubService(conf.ServiceName)
 	if err != nil {
 		return err
 	}

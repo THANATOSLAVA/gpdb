@@ -143,7 +143,7 @@ func (c *Task) ValidateTaskOptions() error {
 
 	// check the main task command is provided or not
 	if strings.TrimSpace(c.GpCmd) == "" {
-		return errors.New("Main task command cannot be empty")
+		return errors.New("main task command cannot be empty")
 	}
 
 	// check schedule is not empty and validate schedule is correct or not
@@ -436,7 +436,7 @@ func ReadFileToArray(filePath string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	scanner := bufio.NewScanner(file)
 	var lines []string
@@ -455,7 +455,7 @@ func WriteArrayToFile(filePath string, content []string) error {
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	writer := bufio.NewWriter(file)
 	for _, line := range content {

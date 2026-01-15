@@ -87,7 +87,7 @@ func CancelLowerModes(pauseMode idl.PauseTaskMode, taskData *TaskDescriptor) err
 	case idl.PauseTaskMode_DefaultMode:
 		// No Action since this has the lowest priority
 	default:
-		return fmt.Errorf("Invalid pause mode %s", pauseMode)
+		return fmt.Errorf("invalid pause mode %s", pauseMode)
 	}
 	return nil
 }
@@ -233,7 +233,7 @@ func waitTillTaskPause(pauseMode idl.PauseTaskMode, taskName string, localCtx co
 				}
 			}
 			gplog.Debug("Pause context for task %s in %s failed: %s: %s", taskName, pauseMode.String(), cancellationReason, err)
-			return fmt.Errorf("Pause context for task %s in %s failed: %s: %w", taskName, pauseMode.String(), cancellationReason, err)
+			return fmt.Errorf("pause context for task %s in %s failed: %s: %w", taskName, pauseMode.String(), cancellationReason, err)
 		case pauseChan <- true:
 			gplog.Debug("Pause signal sent successfully to the task %s in %s", taskName, pauseMode.String())
 			<-pauseDoneChan // wait till the task has been paused

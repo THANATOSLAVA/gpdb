@@ -206,9 +206,9 @@ func TestHubStream(t *testing.T) {
 }
 
 func DummyCommand() {
-	os.Stdout.WriteString("stdout")
+	_, _ = os.Stdout.WriteString("stdout")
 	time.Sleep(100 * time.Millisecond) // add a delay so that stderr is streamed after stdout and we can make a reliable assertion
-	os.Stderr.WriteString("stderr")
+	_, _ = os.Stderr.WriteString("stderr")
 
 	os.Exit(0)
 }

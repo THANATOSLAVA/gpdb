@@ -194,8 +194,8 @@ func TestExecuteRemoteCopy(t *testing.T) {
 			}
 
 			reader, writer, _ := os.Pipe()
-			writer.WriteString(expectedContent) // nolint
-			writer.Close()
+			_, _ = writer.WriteString(expectedContent) // nolint
+			_ = writer.Close()
 
 			return reader, nil
 		}
@@ -233,8 +233,8 @@ func TestExecuteRemoteCopy(t *testing.T) {
 			}
 
 			reader, writer, _ := os.Pipe()
-			writer.WriteString(expectedContent) // nolint
-			writer.Close()
+			_, _ = writer.WriteString(expectedContent) // nolint
+			_ = writer.Close()
 
 			return reader, nil
 		}

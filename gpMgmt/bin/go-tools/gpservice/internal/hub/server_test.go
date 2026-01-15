@@ -35,12 +35,12 @@ func init() {
 
 // Enable exectest.NewCommand mocking.
 func TestMain(m *testing.M) {
+	// Set up test logger once before all tests to avoid data races
+	testhelper.SetupTestLogger()
 	os.Exit(exectest.Run(m))
 }
 
 func TestStartHub(t *testing.T) {
-	testhelper.SetupTestLogger()
-
 	t.Run("successfully starts the hub server", func(t *testing.T) {
 		hubConfig := testutils.CreateDummyServiceConfig(t)
 		hubConfig.Hostnames = []string{"localhost"}
@@ -123,8 +123,6 @@ func TestStartHub(t *testing.T) {
 }
 
 func TestStartAgents(t *testing.T) {
-	testhelper.SetupTestLogger()
-
 	t.Run("successfully starts the agents from hub", func(t *testing.T) {
 		t.Skip()
 		hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
@@ -168,7 +166,6 @@ func TestStartAgents(t *testing.T) {
 }
 
 func TestDialAllAgents(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubConfig := testutils.CreateDummyServiceConfig(t)
 
 	t.Run("successfully establishes connections to agent hosts", func(t *testing.T) {
@@ -226,7 +223,6 @@ func TestDialAllAgents(t *testing.T) {
 }
 
 func TestStatusAgents(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
 	t.Run("gets the status from the agent hosts", func(t *testing.T) {
@@ -340,7 +336,6 @@ func TestStatusAgents(t *testing.T) {
 }
 
 func TestStopAgents(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
 	t.Run("successfully stops all the agents", func(t *testing.T) {

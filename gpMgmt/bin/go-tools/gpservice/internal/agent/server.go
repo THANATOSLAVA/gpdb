@@ -12,13 +12,13 @@ import (
 	"google.golang.org/grpc/reflection"
 
 	"github.com/greenplum-db/gpdb/gpservice/idl"
-	. "github.com/greenplum-db/gpdb/gpservice/internal/platform"
+	"github.com/greenplum-db/gpdb/gpservice/internal/platform"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"google.golang.org/grpc"
 )
 
 var (
-	platform = GetPlatform()
+	platformVar = platform.GetPlatform()
 )
 
 type Config struct {
@@ -44,7 +44,7 @@ func New(conf Config) *Server {
 }
 
 func (s *Server) Stop(ctx context.Context, in *idl.StopAgentRequest) (*idl.StopAgentReply, error) {
-	err := platform.DisableAgentService(s.ServiceName)
+	err := platformVar.DisableAgentService(s.ServiceName)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +65,7 @@ func (s *Server) Start() error {
 
 	credentials, err := s.Credentials.LoadServerCredentials()
 	if err != nil {
-		listener.Close()
+		_ = listener.Close()
 		return err
 	}
 
@@ -115,20 +115,20 @@ func (s *Server) Status(ctx context.Context, in *idl.StatusAgentRequest) (*idl.S
 }
 
 func (s *Server) GetStatus() (*idl.ServiceStatus, error) {
-	message, err := platform.GetServiceStatusMessage(fmt.Sprintf("%s_agent", s.ServiceName))
+	message, err := platformVar.GetServiceStatusMessage(fmt.Sprintf("%s_agent", s.ServiceName))
 	if err != nil {
 		return nil, err
 	}
 
-	status := platform.ParseServiceStatusMessage(message)
+	status := platformVar.ParseServiceStatusMessage(message)
 
 	return &status, nil
 }
 
-func SetPlatform(p Platform) {
-	platform = p
+func SetPlatform(p platform.Platform) {
+	platformVar = p
 }
 
 func ResetPlatform() {
-	platform = GetPlatform()
+	platformVar = platform.GetPlatform()
 }

@@ -363,12 +363,12 @@ func TestTaskStatePersistence(t *testing.T) {
 		}
 
 		taskStatusMap := testutils.ParseTaskStatusLogData(result.OutputMsg)
-		
+
 		// Verify scheduled task state
 		if taskStatusMap["sample_task2_scheduled"][0]["Schedule_Status"] != "Scheduled" {
 			t.Errorf("expected scheduled task to be in Scheduled state but found %s", taskStatusMap["sample_task2_scheduled"][0]["Schedule_Status"])
 		}
-		
+
 		// Verify paused task state
 		if taskStatusMap["sample_task1_paused"][0]["Schedule_Status"] != "Paused" {
 			t.Errorf("expected paused task to be in Paused state but found %s", taskStatusMap["sample_task1_paused"][0]["Schedule_Status"])

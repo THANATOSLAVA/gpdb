@@ -243,7 +243,7 @@ func GetScheduledAndPausedStatusList(serviceStatus string, result *idl.GetTaskSt
 func getNewTabWriterHeader(headerString string) *tabwriter.Writer {
 	w := new(tabwriter.Writer)
 	w.Init(os.Stdout, 18, 0, 2, ' ', 0)
-	fmt.Fprint(w, headerString)
+	_, _ = fmt.Fprint(w, headerString)
 	return w
 }
 
@@ -255,7 +255,7 @@ func getCurrentFormattedOutput(w *tabwriter.Writer, scheduleTaskStatusList map[s
 		}
 
 		status := statusList[len(statusList)-1]
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n",
 			status.name, status.schedule, status.scheduleStatus, status.executionStatus, status.LastTriggered, status.NextSchedule)
 	}
 }
@@ -307,14 +307,14 @@ func getDetailedFormattedOutput(w *tabwriter.Writer, scheduleTaskStatusList map[
 
 		for index, status := range statusList {
 			if index == 0 {
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+				_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 					status.name, status.schedule, status.scheduleStatus, getCommandOutputStatusWithValue(status.runID, status.executionStatus),
 					status.LastTriggered, status.startTime, status.endTime, status.NextSchedule,
 					getCommandOutputStatusWithValue(int64(status.preHookPID), status.preHook),
 					getCommandOutputStatusWithValue(int64(status.gpCmdPID), status.gpCmd),
 					getCommandOutputStatusWithValue(int64(status.postHookPID), status.postHook))
 			} else {
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+				_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 					"", "", "", getCommandOutputStatusWithValue(status.runID, status.executionStatus),
 					status.LastTriggered, status.startTime, status.endTime, status.NextSchedule,
 					getCommandOutputStatusWithValue(int64(status.preHookPID), status.preHook),

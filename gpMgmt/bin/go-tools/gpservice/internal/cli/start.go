@@ -67,7 +67,7 @@ func runStartCmd(startHub, startAgent bool) error {
 
 func startHubService(conf *gpservice_config.Config) error {
 	errPrefix := "failed to start hub service"
-	out, err := platform.GetStartHubCommand(conf.ServiceName).CombinedOutput()
+	out, err := platformVar.GetStartHubCommand(conf.ServiceName).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("%s: %s, %w", errPrefix, out, err)
 	}

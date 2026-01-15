@@ -113,13 +113,13 @@ func (p GpPlatform) CreateServiceDir(hostnames []string) error {
 func WriteServiceFile(filename string, contents string) error {
 	handle, err := utils.System.OpenFile(filename, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
 	if err != nil {
-		return fmt.Errorf("could not create service file %s: %w\n", filename, err)
+		return fmt.Errorf("could not create service file %s: %w", filename, err)
 	}
-	defer handle.Close()
+	defer func() { _ = handle.Close() }()
 
 	_, err = handle.WriteString(contents)
 	if err != nil {
-		return fmt.Errorf("could not write to service file %s: %w\n", filename, err)
+		return fmt.Errorf("could not write to service file %s: %w", filename, err)
 	}
 
 	return nil
@@ -244,7 +244,7 @@ func (p GpPlatform) CreateAndInstallAgentServiceFile(hostnames []string, gpHome,
 	if err != nil {
 		return err
 	}
-	defer os.Remove(localAgentServiceFilePath)
+	defer func() { _ = os.Remove(localAgentServiceFilePath) }()
 
 	remoteAgentServiceFilePath := filepath.Join(p.ServiceDir, fmt.Sprintf("%s_agent.%s", serviceName, p.ServiceExt))
 	err = remote.ExecuteRemoteCopy(hostnames, localAgentServiceFilePath, remoteAgentServiceFilePath)

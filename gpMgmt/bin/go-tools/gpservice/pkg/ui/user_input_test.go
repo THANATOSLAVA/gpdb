@@ -20,7 +20,7 @@ func TestAskUserYesOrNo(t *testing.T) {
 
 		promptText := "some prompt text"
 		ui.AskUserYesOrNo(promptText)
-		writer.Close()
+		_ = writer.Close()
 
 		stdout := <-buffer
 		expectedStdout := fmt.Sprintf("\n%s  Yy|Nn: ", promptText)
@@ -61,7 +61,7 @@ func TestAskUserYesOrNo(t *testing.T) {
 		defer resetStdout()
 
 		result := ui.AskUserYesOrNo("")
-		writer.Close()
+		_ = writer.Close()
 
 		if result {
 			t.Fatalf("got %t, want false", result)
@@ -83,7 +83,7 @@ func TestAskUserYesOrNo(t *testing.T) {
 		defer resetStdout()
 
 		result := ui.AskUserYesOrNo("")
-		writer.Close()
+		_ = writer.Close()
 
 		if !result {
 			t.Fatalf("got %t, want true", result)

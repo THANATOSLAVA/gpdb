@@ -13,8 +13,6 @@ import (
 
 	"github.com/greenplum-db/gpdb/gpservice/pkg/program"
 
-	"github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
-
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	config "github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
@@ -154,7 +152,7 @@ func doPauseValidation(allTasksFlag bool, namesFlag []string, pauseTimeout time.
 func DoCallPauseTasksRPCFn(ctx context.Context, namesFlag []string, gracefulPause, forcePause bool, allTasksFlag bool) error {
 	gplog.Verbose("Calling gpservice to pause tasks")
 
-	client, err := gpservice_config.ConnectToHub(serviceConfig)
+	client, err := config.ConnectToHub(serviceConfig)
 	if err != nil {
 		return fmt.Errorf("connecting to gpservice failed with error: %w", err)
 	}

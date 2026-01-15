@@ -5,16 +5,13 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
-
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/internal/hub"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
-	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
 
 func TestResumeTasks(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
 	t.Run("Should error out for empty task list", func(t *testing.T) {

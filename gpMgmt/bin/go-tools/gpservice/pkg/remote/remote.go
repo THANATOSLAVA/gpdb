@@ -41,7 +41,7 @@ func newRemoteClientFunc(hosts []string, port int) (*RemoteClient, error) {
 		conn, err := getSSHConn(net.JoinHostPort(host, strconv.Itoa(port)), sshClientConfig)
 		if err != nil {
 			for _, conn := range sshConns {
-				conn.Close()
+				_ = conn.Close()
 			}
 
 			return nil, fmt.Errorf("failed to establish ssh connection to host %s: %s", host, err)
@@ -149,7 +149,7 @@ func (r *RemoteClient) runSSHCmd(host string, cmd string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer session.Close()
+	defer func() { _ = session.Close() }()
 
 	stdout := new(bytes.Buffer)
 	stderr := new(bytes.Buffer)
@@ -178,13 +178,13 @@ func (r *RemoteClient) runCopy(host, source, destination string) error {
 	if err != nil {
 		return fmt.Errorf("failed to open local file %s: %w", source, err)
 	}
-	defer localFile.Close()
+	defer func() { _ = localFile.Close() }()
 
 	sftpClient, err := sftp.NewClient(r.Conns[host])
 	if err != nil {
 		return err
 	}
-	defer sftpClient.Close()
+	defer func() { _ = sftpClient.Close() }()
 
 	// Skip copy if the source and destination files are the same and on same host
 	if source == destination {
@@ -206,7 +206,7 @@ func (r *RemoteClient) runCopy(host, source, destination string) error {
 	if err != nil {
 		return err
 	}
-	defer remoteFile.Close()
+	defer func() { _ = remoteFile.Close() }()
 
 	_, err = io.Copy(remoteFile, localFile)
 	if err != nil {
@@ -221,7 +221,7 @@ func (r *RemoteClient) runCopy(host, source, destination string) error {
 func (r *RemoteClient) Close() {
 	gplog.Debug("Closing remote connections for hosts %+v", maps.Keys(r.Conns))
 	for _, conn := range r.Conns {
-		conn.Close()
+		_ = conn.Close()
 	}
 }
 
@@ -280,8 +280,8 @@ func isLocalSftpClient(sftpClient *sftp.Client) (bool, error) {
 		return false, err
 	}
 	defer func() {
-		tempFile.Close()
-		os.Remove(tempFile.Name())
+		_ = tempFile.Close()
+		_ = os.Remove(tempFile.Name())
 	}()
 
 	_, err = sftpClient.Stat(tempFile.Name())

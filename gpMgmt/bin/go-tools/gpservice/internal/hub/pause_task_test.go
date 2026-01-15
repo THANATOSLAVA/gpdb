@@ -20,12 +20,9 @@ import (
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
 	"github.com/greenplum-db/gpdb/gpservice/testutils/exectest"
-
-	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
 
 func TestPauseTasks(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
 	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
@@ -83,7 +80,6 @@ func TestPauseTasks(t *testing.T) {
 }
 
 func TestForcePauseTask(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
 	baseDir, cleanup := testutils.SetupMockGPDBBaseDir(t)
@@ -394,7 +390,6 @@ func TestForcePauseTask(t *testing.T) {
 }
 
 func TestPauseTask(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
 	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
@@ -495,9 +490,9 @@ func TestPauseTask(t *testing.T) {
 }
 
 func DummyWaitCommand() {
-	os.Stdout.WriteString("stdout")
+	_, _ = os.Stdout.WriteString("stdout")
 	time.Sleep(360 * time.Millisecond)
-	os.Stderr.WriteString("stderr")
+	_, _ = os.Stderr.WriteString("stderr")
 
 	os.Exit(0)
 }

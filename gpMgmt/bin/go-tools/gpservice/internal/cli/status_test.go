@@ -59,7 +59,7 @@ func TestStatusCmd(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		writer.Close()
+		_ = writer.Close()
 		stdout := <-buffer
 
 		expectedStdout := `ROLE      HOST      STATUS    PID       UPTIME
@@ -87,7 +87,7 @@ Hub       cdw       running   83008     10H
 		defer resetStdout()
 
 		testutils.ExecuteCobraCommand(t, cli.StatusCmd()) // nolint
-		writer.Close()
+		_ = writer.Close()
 		stdout := <-buffer
 
 		expected := `\[ERROR\]:-failed to get service status:`
@@ -129,7 +129,7 @@ Hub       cdw       running   83008     10H
 		defer resetStdout()
 
 		testutils.ExecuteCobraCommand(t, cli.StatusCmd()) // nolint
-		writer.Close()
+		_ = writer.Close()
 		stdout := <-buffer
 
 		expected := fmt.Sprintf(`\[ERROR\]:-%v`, expectedErr)
@@ -145,7 +145,7 @@ Hub       cdw       running   83008     10H
 }
 
 func ServiceStatusOutput() {
-	os.Stdout.WriteString(`
+	_, _ = os.Stdout.WriteString(`
 ActiveEnterTimestamp=10H
 ExecMainStartTimestamp=Sat 2022-09-12 16:31:03 UTC
 ExecMainStartTimestampMonotonic=286453245

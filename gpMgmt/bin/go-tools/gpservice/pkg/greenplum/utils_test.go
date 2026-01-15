@@ -86,11 +86,11 @@ func TestGetCoordinatorConn(t *testing.T) {
 			}
 
 			reader, writer, _ := os.Pipe()
-			_, err := writer.WriteString(fmt.Sprintf("port = %d", expectedPort))
+			_, err := fmt.Fprintf(writer, "port = %d", expectedPort)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			writer.Close()
+			_ = writer.Close()
 
 			return reader, nil
 		}
@@ -127,11 +127,11 @@ func TestGetCoordinatorConn(t *testing.T) {
 			}
 
 			reader, writer, _ := os.Pipe()
-			_, err := writer.WriteString(fmt.Sprintf("port = %d", expectedPort))
+			_, err := fmt.Fprintf(writer, "port = %d", expectedPort)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			writer.Close()
+			_ = writer.Close()
 
 			return reader, nil
 		}
@@ -176,7 +176,7 @@ func TestGetCoordinatorConn(t *testing.T) {
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			writer.Close()
+			_ = writer.Close()
 
 			return reader, nil
 		}
@@ -197,7 +197,7 @@ func TestGetCoordinatorConn(t *testing.T) {
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
-			writer.Close()
+			_ = writer.Close()
 
 			return reader, nil
 		}
@@ -216,5 +216,5 @@ func TestGetCoordinatorConn(t *testing.T) {
 }
 
 func PgVersionCmd() {
-	os.Stdout.WriteString("   test-version-1234   ")
+	_, _ = os.Stdout.WriteString("   test-version-1234   ")
 }

@@ -306,7 +306,7 @@ func TestScheduleTasksCmd(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Failed to create temp file: %v", err)
 		}
-		defer os.Remove(tmpFile.Name())
+		defer func() { _ = os.Remove(tmpFile.Name()) }()
 
 		utils.System.FileExistsAndIsReadable = func(path string) bool {
 			return true
@@ -365,7 +365,7 @@ func TestScheduleTasksCmd(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Failed to create temp file: %v", err)
 		}
-		defer os.Remove(tmpFile.Name())
+		defer func() { _ = os.Remove(tmpFile.Name()) }()
 
 		expectedErrMsg := "No changes were identified in the new task configuration file"
 		args := []string{"--config-file", tmpFile.Name()}
@@ -517,7 +517,7 @@ func TestScheduleTasksCmd(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Failed to create temp file: %v", err)
 		}
-		defer os.Remove(tmpFile.Name())
+		defer func() { _ = os.Remove(tmpFile.Name()) }()
 
 		resetStdin := testutils.MockStdin(t, "y\n")
 		defer resetStdin()
@@ -567,7 +567,7 @@ func TestScheduleTasksCmd(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Failed to create temp file: %v", err)
 		}
-		defer os.Remove(tmpFile.Name())
+		defer func() { _ = os.Remove(tmpFile.Name()) }()
 
 		resetStdin := testutils.MockStdin(t, "n\n")
 		defer resetStdin()

@@ -134,7 +134,7 @@ func TestServiceTaskExportCmd(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		writer.Close()
+		_ = writer.Close()
 		stdout := <-buffer
 
 		if stdout != (expectedStatusOutput + "\n") {
@@ -186,7 +186,7 @@ func TestServiceTaskExportCmd(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		writer.Close()
+		_ = writer.Close()
 		stdout := <-buffer
 
 		if stdout != (expectedStatusOutput + "\n") {

@@ -12,7 +12,7 @@ MODULE_NAME = gpservice
 
 
 .PHONY: unit integration test test-coverage
-unit: TEST_PACKAGES := $(shell go list ./... | grep -v ./test/integration)
+unit: TEST_PACKAGES := $(shell go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -v ./test/integration)
 unit:
 	go test -race -v -count=1 $(TEST_PACKAGES) --cover -coverprofile=/tmp/coverage.out;
 	@cat /tmp/coverage.out | \
@@ -55,7 +55,7 @@ depend-dev:
 	mkdir -p $(GOBIN)
 	go install github.com/golang/protobuf/protoc-gen-go@v1.3.2
 	go install github.com/golang/mock/mockgen@v1.6.0
-	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b $(GOBIN) v1.64.8
+	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b $(GOBIN) v2.5.0
 
 
 .PHONY: lint

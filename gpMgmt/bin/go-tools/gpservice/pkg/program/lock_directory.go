@@ -76,9 +76,9 @@ func (ld *LockDir) Create() error {
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
-	_, err = file.WriteString(fmt.Sprint(os.Getpid()))
+	_, err = fmt.Fprint(file, os.Getpid())
 	if err != nil {
 		return err
 	}

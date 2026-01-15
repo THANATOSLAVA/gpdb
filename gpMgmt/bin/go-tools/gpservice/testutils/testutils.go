@@ -30,7 +30,6 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	"github.com/greenplum-db/gpdb/gpservice/idl"
-	"github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	config "github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/dbconn"
@@ -110,7 +109,7 @@ func (p *MockPlatform) DisplayServiceStatus(outfile io.Writer, serviceName strin
 func (p *MockPlatform) EnableUserLingering(hostnames []string) error {
 	return nil
 }
-func (p *MockPlatform) ReadFile(configFilePath string) (config *gpservice_config.Config, err error) {
+func (p *MockPlatform) ReadFile(configFilePath string) (cfg *config.Config, err error) {
 	return nil, err
 }
 func (p *MockPlatform) SetServiceFileContent(content string) {
@@ -361,7 +360,7 @@ func MockStdin(t *testing.T, input string) func() {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	writer.Close()
+	_ = writer.Close()
 
 	oldStdin := os.Stdin
 	os.Stdin = reader
@@ -396,7 +395,7 @@ func CheckGRPCServerRunning(t *testing.T, port int) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	client := healthpb.NewHealthClient(conn)
 	resp, err := client.Check(context.Background(), &healthpb.HealthCheckRequest{})
@@ -416,7 +415,7 @@ func GetPort(t *testing.T) int {
 	if err != nil {
 		t.Fatal("failed to listen on tcp:0")
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 
 	port := listener.Addr().(*net.TCPAddr).Port
 	return port
@@ -432,7 +431,7 @@ func GetAndListenOnPort(t *testing.T) (int, func()) {
 
 	port := listener.Addr().(*net.TCPAddr).Port
 	cleanup := func() {
-		listener.Close()
+		_ = listener.Close()
 	}
 
 	return port, cleanup
@@ -498,10 +497,10 @@ func SetupMockGPDBBaseDir(t *testing.T) (string, func()) {
 		t.Fatalf("unexepected error: %v", err)
 	}
 
-	os.Setenv(constants.GPDBBaseHomeEnv, tempDir)
+	_ = os.Setenv(constants.GPDBBaseHomeEnv, tempDir)
 
 	return gpBaseDir, func() {
-		os.Unsetenv(constants.GPDBBaseHomeEnv)
+		_ = os.Unsetenv(constants.GPDBBaseHomeEnv)
 	}
 }
 

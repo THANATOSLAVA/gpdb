@@ -36,7 +36,7 @@ func TestInitCmd(t *testing.T) {
 		}
 		utils.System.Open = func(name string) (*os.File, error) {
 			reader, writer, _ := os.Pipe()
-			writer.Close()
+			_ = writer.Close()
 
 			return reader, nil
 		}
@@ -69,7 +69,7 @@ func TestInitCmd(t *testing.T) {
 		}
 		utils.System.Open = func(name string) (*os.File, error) {
 			reader, writer, _ := os.Pipe()
-			writer.Close()
+			_ = writer.Close()
 
 			return reader, nil
 		}
@@ -135,7 +135,7 @@ func TestInitCmd(t *testing.T) {
 		}
 		utils.System.Open = func(name string) (*os.File, error) {
 			reader, writer, _ := os.Pipe()
-			writer.Close()
+			_ = writer.Close()
 
 			return reader, nil
 		}

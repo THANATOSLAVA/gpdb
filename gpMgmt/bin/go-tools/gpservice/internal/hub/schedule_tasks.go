@@ -476,7 +476,7 @@ func (s *Server) ExecuteCommand(cmdType TaskCommandType, taskArgs *TaskDescripto
 		if taskArgs.TaskConfigOptions.LogCommandError != nil && !*taskArgs.TaskConfigOptions.LogCommandError {
 			gplog.Error("command '%s' failed", cmdStr)
 		}
-		return fmt.Errorf("command '%s' failed \nerror:%s stdout:%s\nstderror:%s\n", cmdStr, err, outputBuffer.String(), errorBuffer.String())
+		return fmt.Errorf("command '%s' failed: error:%s stdout:%s stderr:%s", cmdStr, err, outputBuffer.String(), errorBuffer.String())
 	}
 
 	// Retrieve output from buffers and display if explicitly enabled in task configuration settings

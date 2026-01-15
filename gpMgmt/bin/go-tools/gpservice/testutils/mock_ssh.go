@@ -150,7 +150,7 @@ func (m *mockSSHServer) handleServerConn(conn net.Conn, port ...int) error {
 		if err != nil {
 			return err
 		}
-		defer listener.Close()
+		defer func() { _ = listener.Close() }()
 
 		conn, err = listener.Accept()
 		if err != nil {
@@ -219,7 +219,7 @@ func (m *mockSSHServer) handleServerChannel(newChannel ssh.NewChannel) error {
 func handleSFTP(channel ssh.Channel, handler sftp.Handlers) {
 	server := sftp.NewRequestServer(channel, handler)
 	if err := server.Serve(); err == io.EOF {
-		server.Close()
+		_ = server.Close()
 	} else if err != nil {
 		log.Println("SFTP server completed with error:", err)
 	}
@@ -271,7 +271,7 @@ func GenerateSSHKey(t *testing.T) string {
 	}
 
 	t.Cleanup(func() {
-		os.RemoveAll(dir)
+		_ = os.RemoveAll(dir)
 	})
 
 	return dir
@@ -300,7 +300,7 @@ func createBufferedConn(t *testing.T) (net.Conn, net.Conn) {
 
 	result := <-acceptChan
 	if result.err != nil {
-		clientConn.Close()
+		_ = clientConn.Close()
 		t.Fatalf("unexpected error: %v", result.err)
 	}
 

@@ -13,7 +13,7 @@ import (
 	"github.com/spf13/viper"
 
 	"github.com/greenplum-db/gpdb/gpservice/constants"
-	. "github.com/greenplum-db/gpdb/gpservice/internal/platform"
+	"github.com/greenplum-db/gpdb/gpservice/internal/platform"
 	svcConfig "github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/remote"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
@@ -21,7 +21,7 @@ import (
 )
 
 var (
-	platform       = GetPlatform()
+	platformVar    = platform.GetPlatform()
 	agentPort      int
 	caCertPath     string
 	gpHome         string
@@ -185,12 +185,12 @@ func InitGpService(hubPort, agentPort int, hostnames []string, logDir, serviceNa
 		return err
 	}
 
-	err = platform.CreateServiceDir(hostnames)
+	err = platformVar.CreateServiceDir(hostnames)
 	if err != nil {
 		return err
 	}
 
-	err = platform.CreateAndInstallHubServiceFile(gpHome, serviceName)
+	err = platformVar.CreateAndInstallHubServiceFile(gpHome, serviceName)
 	if err != nil {
 		return err
 	}
@@ -202,7 +202,7 @@ func InitGpService(hubPort, agentPort int, hostnames []string, logDir, serviceNa
 	//	return err
 	//}
 
-	err = platform.EnableUserLingering(hostnames)
+	err = platformVar.EnableUserLingering(hostnames)
 	if err != nil {
 		return err
 	}
@@ -276,10 +276,10 @@ func resolveAbsolutePaths() error {
 //	return result, nil
 //}
 
-func SetPlatform(p Platform) {
-	platform = p
+func SetPlatform(p platform.Platform) {
+	platformVar = p
 }
 
 func ResetPlatform() {
-	platform = GetPlatform()
+	platformVar = platform.GetPlatform()
 }

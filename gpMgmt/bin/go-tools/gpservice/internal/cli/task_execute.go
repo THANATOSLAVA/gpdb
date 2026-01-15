@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/greenplum-db/gpdb/gpservice/idl"
-	"github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	config "github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/program"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/ui"
@@ -26,8 +25,7 @@ func ExecuteTaskCmd() *cobra.Command {
 $ gpservice task execute --name sample_task1
 `,
 		PreRunE: func(cmd *cobra.Command, args []string) error {
-			switch {
-			case nameFlag == "":
+			if nameFlag == "" {
 				return errors.New("missing required argument '--name'")
 			}
 			return nil
@@ -96,7 +94,7 @@ func doExecuteValidation(cmd *cobra.Command, nameFlag string) error {
 func DoCallExecuteTaskRPC(task string, ctx context.Context, ctrl *ui.StreamController) error {
 	gplog.Info("Executing gpservice task '%s'", task)
 
-	client, err := gpservice_config.ConnectToHub(serviceConfig)
+	client, err := config.ConnectToHub(serviceConfig)
 	if err != nil {
 		return fmt.Errorf("connecting to gpservice failed with error: %w", err)
 	}

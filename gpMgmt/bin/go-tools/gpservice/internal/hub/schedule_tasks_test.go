@@ -255,8 +255,6 @@ func TestScheduleTasks(t *testing.T) {
 }
 
 func TestNextScheduledTime(t *testing.T) {
-	testhelper.SetupTestLogger()
-
 	t.Run("Should error out for wrong schedule string", func(t *testing.T) {
 		_, err := hub.NextScheduledTime("test1", "* * * * * * * *")
 		if err == nil {
@@ -285,7 +283,6 @@ func TestNextScheduledTime(t *testing.T) {
 }
 
 func TestResumeTasksHandler(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
 	t.Run("Resume should fail if any initial setup fails", func(t *testing.T) {
@@ -304,7 +301,6 @@ func TestResumeTasksHandler(t *testing.T) {
 }
 
 func TestExecuteCommand(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
 	baseDir, cleanup := testutils.SetupMockGPDBBaseDir(t)
@@ -348,7 +344,6 @@ func TestExecuteCommand(t *testing.T) {
 }
 
 func TestExecuteCommandHandler(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
 	baseDir, cleanup := testutils.SetupMockGPDBBaseDir(t)
@@ -417,7 +412,6 @@ func TestExecuteCommandHandler(t *testing.T) {
 }
 
 func TestExecuteTask(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
 	baseDir, cleanup := testutils.SetupMockGPDBBaseDir(t)
@@ -497,7 +491,6 @@ func TestExecuteTask(t *testing.T) {
 }
 
 func TestInitializeAndStartTask(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
 	baseDir, cleanup := testutils.SetupMockGPDBBaseDir(t)
@@ -609,9 +602,9 @@ func TestGetNextScheduledTaskDuration(t *testing.T) {
 	// Store original timezone to restore it later
 	originalTZ := os.Getenv("TZ")
 	// Set a specific timezone for this test
-	os.Setenv("TZ", "Asia/Kolkata")
+	_ = os.Setenv("TZ", "Asia/Kolkata")
 	defer func() {
-		os.Setenv("TZ", originalTZ)
+		_ = os.Setenv("TZ", originalTZ)
 	}()
 
 	t.Run("honors a future nextScheduledTime in local timezone", func(t *testing.T) {
@@ -674,7 +667,7 @@ func TestGetNextScheduledTaskDuration(t *testing.T) {
 		taskArgs.TaskConfigOptions.Schedule = "*/5 * * * *"
 
 		// Define a buffer window time in the local timezone (Asia/Kolkata)
-		bufferWindowTime := time.Now().Add(hub.RESCHEDULE_TIME_WINDOW_BUFFER - 10 * time.Second)
+		bufferWindowTime := time.Now().Add(hub.RESCHEDULE_TIME_WINDOW_BUFFER - 10*time.Second)
 		nextScheduledTime := bufferWindowTime.Format(hub.SCHEDULE_TIME_FORMAT)
 
 		duration, err := hub.GetNextScheduledTaskDuration(taskArgs, nextScheduledTime)
@@ -684,7 +677,7 @@ func TestGetNextScheduledTaskDuration(t *testing.T) {
 
 		// The duration should be > RESCHEDULE_TIME_WINDOW_BUFFER, indicating the new schedule is setup for the task's nextScheduledTime was within buffer window.
 		// Check for a reasonable range to avoid flaky tests.
-		if duration < (hub.RESCHEDULE_TIME_WINDOW_BUFFER - 10 * time.Second) {
+		if duration < (hub.RESCHEDULE_TIME_WINDOW_BUFFER - 10*time.Second) {
 			t.Errorf("expected duration to be > %v for a buffer window schedule, but got %v", hub.RESCHEDULE_TIME_WINDOW_BUFFER, duration)
 		}
 
@@ -701,7 +694,6 @@ func TestGetNextScheduledTaskDuration(t *testing.T) {
 }
 
 func TestAddTaskToTaskRegistryList(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
 	_, cleanup := testutils.SetupMockGPDBBaseDir(t)
@@ -766,7 +758,6 @@ func TestAddTaskToTaskRegistryList(t *testing.T) {
 }
 
 func TestGetTaskFromTaskRegistryList(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
 	t.Run("Should return nil for an invalid task", func(t *testing.T) {
@@ -804,7 +795,6 @@ func TestGetTaskFromTaskRegistryList(t *testing.T) {
 }
 
 func TestDeleteTaskFromTaskRegistryList(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
 	_, cleanup := testutils.SetupMockGPDBBaseDir(t)

@@ -11,7 +11,6 @@ import (
 	"github.com/greenplum-db/gpdb/gpservice/pkg/task_utils"
 
 	"github.com/greenplum-db/gpdb/gpservice/idl"
-	"github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	config "github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/spf13/cobra"
@@ -137,7 +136,7 @@ func doResumeValidation(namesFlag []string) error {
 }
 
 func DoCallResumeTasksRPCFn(namesFlag []string, allTasksFlag bool) error {
-	client, err := gpservice_config.ConnectToHub(serviceConfig)
+	client, err := config.ConnectToHub(serviceConfig)
 	if err != nil {
 		return fmt.Errorf("connecting to gpservice failed with error: %w", err)
 	}

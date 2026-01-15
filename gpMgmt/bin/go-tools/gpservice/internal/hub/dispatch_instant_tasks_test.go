@@ -17,11 +17,9 @@ import (
 	"github.com/greenplum-db/gpdb/gpservice/internal/hub"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
-	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
 
 func TestDispatchInstantTasks(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
 	t.Run("Successfully streams all the data to client", func(t *testing.T) {
@@ -155,7 +153,6 @@ func TestDispatchInstantTasks(t *testing.T) {
 }
 
 func TestRunTasks(t *testing.T) {
-	testhelper.SetupTestLogger()
 	hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 
 	t.Run("Should error out if task configuration fetching fails ", func(t *testing.T) {
@@ -188,9 +185,9 @@ func compareTaskStatusResult(actual, expected *idl.TaskStatusResult) bool {
 }
 
 func DummyStreamWaitCommand() {
-	os.Stdout.WriteString("stdout")
+	_, _ = os.Stdout.WriteString("stdout")
 	time.Sleep(2 * time.Second)
-	os.Stderr.WriteString("stderr")
+	_, _ = os.Stderr.WriteString("stderr")
 
 	os.Exit(0)
 }

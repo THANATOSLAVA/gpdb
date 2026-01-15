@@ -50,7 +50,7 @@ func (conf *Config) Write() error {
 	if err != nil {
 		return fmt.Errorf("could not create service config file %s: %w", filepath, err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	contents, err := json.MarshalIndent(conf, "", "")
 	if err != nil {
@@ -214,7 +214,7 @@ func CheckGpServiceIsConfigured() bool {
 
 	// Check if the file is not empty
 	if fileInfo.Size() == 0 {
-		os.Remove(filepath)
+		_ = os.Remove(filepath)
 		return false
 	}
 	return true

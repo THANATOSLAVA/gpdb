@@ -51,7 +51,7 @@ func TestScheduleFailure(t *testing.T) {
 				"--config-file", fd.Name(),
 			},
 			expectedOut: []string{
-				"configuration validation of task sample_task1 failed: Main task command cannot be empty",
+				"configuration validation of task sample_task1 failed: main task command cannot be empty",
 			},
 		},
 		{

@@ -19,7 +19,7 @@ func BuildCoordinatorPgHbaConf(pgdata string, addrs []string) error {
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	updatedLines := []string{}
 	scanner := bufio.NewScanner(file)

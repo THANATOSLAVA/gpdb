@@ -34,7 +34,7 @@ func TestStateManager(t *testing.T) {
 			}
 
 			reader, writer, _ := os.Pipe()
-			writer.Close()
+			_ = writer.Close()
 
 			return reader, nil
 		}
@@ -86,8 +86,8 @@ func TestStateManager(t *testing.T) {
 
 	t.Run("when fails to get the greenplum utils directory", func(t *testing.T) {
 		env := os.Getenv(constants.GPDBBaseHomeEnv)
-		os.Setenv(constants.GPDBBaseHomeEnv, "")
-		defer os.Setenv(constants.GPDBBaseHomeEnv, env)
+		_ = os.Setenv(constants.GPDBBaseHomeEnv, "")
+		defer func() { _ = os.Setenv(constants.GPDBBaseHomeEnv, env) }()
 
 		expectedErrString := "value for GREENPLUM_BASE_HOME environment variable cannot be empty"
 		_, err := program.NewStateManager("test", false)
@@ -118,7 +118,7 @@ func TestStateManager(t *testing.T) {
 		utils.System.OpenFile = func(name string, flag int, perm os.FileMode) (*os.File, error) {
 			reader, writer, _ := os.Pipe()
 			writer.WriteString("abc") // nolint
-			writer.Close()
+			_ = writer.Close()
 
 			return reader, nil
 		}
@@ -397,7 +397,7 @@ func TestStateManager(t *testing.T) {
 	t.Run("returns error when fails to add a key-value pair", func(t *testing.T) {
 		utils.System.OpenFile = func(name string, flag int, perm os.FileMode) (*os.File, error) {
 			reader, writer, _ := os.Pipe()
-			writer.Close()
+			_ = writer.Close()
 
 			return reader, nil
 		}
@@ -423,7 +423,7 @@ func TestStateManager(t *testing.T) {
 	t.Run("returns error when fails to encode a key-value pair", func(t *testing.T) {
 		utils.System.OpenFile = func(name string, flag int, perm os.FileMode) (*os.File, error) {
 			reader, writer, _ := os.Pipe()
-			writer.Close()
+			_ = writer.Close()
 
 			return reader, nil
 		}
@@ -492,7 +492,7 @@ func TestStateManager(t *testing.T) {
 	t.Run("instance cannot be reused after closing it except for cleanup", func(t *testing.T) {
 		utils.System.OpenFile = func(name string, flag int, perm os.FileMode) (*os.File, error) {
 			reader, writer, _ := os.Pipe()
-			writer.Close()
+			_ = writer.Close()
 
 			return reader, nil
 		}
@@ -508,7 +508,7 @@ func TestStateManager(t *testing.T) {
 			t.Fatalf("unexpected error: %v", err)
 		}
 
-		expectedErr := program.CloseError
+		expectedErr := program.ErrClosed
 		err = sm.Put("key", "value")
 		if !errors.Is(err, expectedErr) {
 			t.Errorf("got %#v, want %#v", err, expectedErr)

@@ -37,7 +37,7 @@ func TestHandleSignal(t *testing.T) {
 		defer resetStdin()
 
 		program.HandleSignal(syscall.SIGINT, nil)
-		writer.Close()
+		_ = writer.Close()
 
 		testutils.AssertLogMessage(t, logfile, `\[WARNING\]:-received an interrupt signal`)
 
@@ -83,11 +83,11 @@ func TestHandleSignal(t *testing.T) {
 		ctrl.Paused() // indicate that the stream has been paused so we can display the user prompt
 
 		// enter yes in the prompt
-		_, err := writer.WriteString(fmt.Sprintln("y"))
+		_, err := fmt.Fprintln(writer, "y")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		writer.Close()
+		_ = writer.Close()
 
 		// the stream should be discarded if user wants to continue
 		time.Sleep(100 * time.Millisecond)
@@ -128,11 +128,11 @@ func TestHandleSignal(t *testing.T) {
 		ctrl.Paused() // indicate that the stream has been paused so we can display the user prompt
 
 		// enter no in the prompt
-		_, err := writer.WriteString(fmt.Sprintln("n"))
+		_, err := fmt.Fprintln(writer, "n")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		writer.Close()
+		_ = writer.Close()
 		wg.Wait()
 
 		// the stream should be resumed if user does not want to continue

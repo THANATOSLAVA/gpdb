@@ -21,8 +21,8 @@ import (
 
 	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.com/greenplum-db/gpdb/gpservice/idl"
-	. "github.com/greenplum-db/gpdb/gpservice/internal/platform"
-	. "github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
+	"github.com/greenplum-db/gpdb/gpservice/internal/platform"
+	"github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/program"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/remote"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
@@ -30,12 +30,12 @@ import (
 )
 
 var (
-	platform       = GetPlatform()
+	platformVar    = platform.GetPlatform()
 	newAgentClient = idl.NewAgentClient
 )
 
 type Server struct {
-	*Config
+	*gpservice_config.Config
 	Conns      []*Connection
 	mutex      sync.Mutex
 	grpcServer *grpc.Server
@@ -61,7 +61,7 @@ type Connection struct {
 	Hostname    string
 }
 
-func New(conf *Config) *Server {
+func New(conf *gpservice_config.Config) *Server {
 	h := &Server{
 		Config:             conf,
 		finish:             make(chan struct{}, 1),
@@ -116,7 +116,15 @@ func (s *Server) Start() error {
 	// populate the task states if the tasks are scheduled
 	stateManagerInitialised, err := s.LoadPersistedTaskConfiguration()
 	if stateManagerInitialised {
-		defer s.taskStateManager.Close()
+		defer func() {
+			// Check if state manager is still set, it will be nil when all tasks are deleted via --delete-all.
+			// and set to nil. Without this check, attempting to close a nil state manager
+			// causes a panic during shutdown.
+
+			if s.taskStateManager != nil {
+				_ = s.taskStateManager.Close()
+			}
+		}()
 	}
 	if err != nil {
 		return err
@@ -131,7 +139,7 @@ func (s *Server) Start() error {
 }
 
 func (s *Server) Stop(ctx context.Context, in *idl.StopHubRequest) (*idl.StopHubReply, error) {
-	err := platform.DisableHubService(s.ServiceName)
+	err := platformVar.DisableHubService(s.ServiceName)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +177,7 @@ func (s *Server) StartAgents(ctx context.Context, in *idl.StartAgentsRequest) (*
 }
 
 func (s *Server) StartAllAgents() error {
-	_, err := remote.ExecuteRemoteCmd(s.Hostnames, strings.Join(platform.GetStartAgentCommandString(s.ServiceName), " "))
+	_, err := remote.ExecuteRemoteCmd(s.Hostnames, strings.Join(platformVar.GetStartAgentCommandString(s.ServiceName), " "))
 	if err != nil {
 		return fmt.Errorf("could not start agents: %w", err)
 	}
@@ -473,12 +481,12 @@ func (s *Server) LoadPersistedTaskConfiguration() (bool, error) {
 	return stateManagerInitialised, nil
 }
 
-func SetPlatform(p Platform) {
-	platform = p
+func SetPlatform(p platform.Platform) {
+	platformVar = p
 }
 
 func ResetPlatform() {
-	platform = GetPlatform()
+	platformVar = platform.GetPlatform()
 }
 
 func SetNewAgentClient(customFunc func(cc *grpc.ClientConn) idl.AgentClient) {

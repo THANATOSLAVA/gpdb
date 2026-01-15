@@ -114,8 +114,8 @@ func TestStartFailWithoutConfig(t *testing.T) {
 
 		expectedOut := "error while loading server certificate"
 
-		os.Setenv(constants.GPDBBaseHomeEnv, "/tmp")
-		defer os.Unsetenv(constants.GPDBBaseHomeEnv)
+		_ = os.Setenv(constants.GPDBBaseHomeEnv, "/tmp")
+		defer func() { _ = os.Unsetenv(constants.GPDBBaseHomeEnv) }()
 		result, err := testutils.RunGpserviceStart("--hub")
 		if err == nil {
 			t.Errorf("\nExpected error Got: %#v", err)
@@ -136,8 +136,8 @@ func TestStartFailWithoutConfig(t *testing.T) {
 
 		expectedOut := "error while loading server certificate"
 
-		os.Setenv(constants.GPDBBaseHomeEnv, "/tmp")
-		defer os.Unsetenv(constants.GPDBBaseHomeEnv)
+		_ = os.Setenv(constants.GPDBBaseHomeEnv, "/tmp")
+		defer func() { _ = os.Unsetenv(constants.GPDBBaseHomeEnv) }()
 
 		// start agents
 		result, err := testutils.RunGpserviceStart("--agent")
@@ -160,8 +160,8 @@ func TestStartFailWithoutConfig(t *testing.T) {
 
 		expectedOut := "error while loading server certificate"
 
-		os.Setenv(constants.GPDBBaseHomeEnv, "/tmp")
-		defer os.Unsetenv(constants.GPDBBaseHomeEnv)
+		_ = os.Setenv(constants.GPDBBaseHomeEnv, "/tmp")
+		defer func() { _ = os.Unsetenv(constants.GPDBBaseHomeEnv) }()
 
 		// start agents
 		result, err := testutils.RunGpserviceStart()

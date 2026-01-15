@@ -88,7 +88,7 @@ func TestRunExecCommand(t *testing.T) {
 		defer utils.ResetSystemFunctions()
 
 		filename := filepath.Join(os.TempDir(), "testfile")
-		defer os.Remove(filename)
+		defer func() { _ = os.Remove(filename) }()
 
 		out, err := utils.RunGpCommandAndRedirectOutput(context.Background(), cmd, "gpHome", filename)
 		var expectedErr *exec.ExitError
@@ -113,7 +113,7 @@ func TestRunExecCommand(t *testing.T) {
 		defer utils.ResetSystemFunctions()
 
 		filename := filepath.Join(os.TempDir(), "testfile")
-		defer os.Remove(filename)
+		defer func() { _ = os.Remove(filename) }()
 
 		_, err := utils.RunGpCommandAndRedirectOutput(context.Background(), cmd, "gpHome", filename)
 		if !errors.Is(err, expectedErr) {
@@ -222,19 +222,19 @@ func TestGenerateArgs(t *testing.T) {
 }
 
 func CommandSuccess() {
-	os.Stdout.WriteString("success")
+	_, _ = os.Stdout.WriteString("success")
 	os.Exit(0)
 }
 
 func CommandFailure() {
-	os.Stderr.WriteString("failure")
+	_, _ = os.Stderr.WriteString("failure")
 	os.Exit(1)
 }
 
 func DummyCommand() {
-	os.Stdout.WriteString("line 1\n")
-	os.Stdout.WriteString("line 2\n")
+	_, _ = os.Stdout.WriteString("line 1\n")
+	_, _ = os.Stdout.WriteString("line 2\n")
 	time.Sleep(100 * time.Millisecond) // add a delay so that stderr is written after stdout and we can make a reliable assertion
-	os.Stderr.WriteString("error")
+	_, _ = os.Stderr.WriteString("error")
 	os.Exit(1)
 }

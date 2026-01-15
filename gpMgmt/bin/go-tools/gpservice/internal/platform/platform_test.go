@@ -86,7 +86,7 @@ func TestWriteServiceFile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %#v", err)
 		}
-		defer os.Remove(file.Name())
+		defer func() { _ = os.Remove(file.Name()) }()
 
 		err = os.Chmod(file.Name(), 0000)
 		if err != nil {
@@ -104,7 +104,7 @@ func TestWriteServiceFile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %#v", err)
 		}
-		defer os.Remove(file.Name())
+		defer func() { _ = os.Remove(file.Name()) }()
 
 		expected := "abc"
 		err = platform.WriteServiceFile(file.Name(), expected)
@@ -446,7 +446,7 @@ func TestCreateAndInstallAgentServiceFile(t *testing.T) {
 		utils.System.ExecCommand = exectest.NewCommand(exectest.Success)
 		utils.System.Open = func(name string) (*os.File, error) {
 			reader, writer, _ := os.Pipe()
-			writer.Close()
+			_ = writer.Close()
 
 			return reader, nil
 		}
@@ -494,7 +494,7 @@ func TestCreateAndInstallAgentServiceFile(t *testing.T) {
 		}
 		utils.System.Open = func(name string) (*os.File, error) {
 			reader, writer, _ := os.Pipe()
-			writer.Close()
+			_ = writer.Close()
 
 			return reader, nil
 		}
@@ -551,7 +551,7 @@ func TestCreateAndInstallAgentServiceFile(t *testing.T) {
 		}
 		utils.System.Open = func(name string) (*os.File, error) {
 			reader, writer, _ := os.Pipe()
-			writer.Close()
+			_ = writer.Close()
 
 			return reader, nil
 		}
@@ -1032,7 +1032,7 @@ func GetPlatform(t *testing.T, os string) platform.Platform {
 }
 
 func ServiceStatusOutput() {
-	os.Stdout.WriteString("got status of the service")
+	_, _ = os.Stdout.WriteString("got status of the service")
 	os.Exit(0)
 }
 
@@ -1041,11 +1041,11 @@ func ServiceStopped() {
 }
 
 func ServiceActive() {
-	os.Stdout.WriteString("active")
+	_, _ = os.Stdout.WriteString("active")
 	os.Exit(0)
 }
 
 func ServiceInActive() {
-	os.Stdout.WriteString("inactive")
+	_, _ = os.Stdout.WriteString("inactive")
 	os.Exit(3)
 }

@@ -34,7 +34,7 @@ func TestCheckIfPortFree(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Failed to create test listener on port %s:%s", hostName, portNum)
 		}
-		defer listener.Close()
+		defer func() { _ = listener.Close() }()
 
 		_, err = utils.CheckIfPortFree(hostName, portNum)
 		if err == nil || !strings.Contains(err.Error(), strErr) {
@@ -97,7 +97,7 @@ func TestWriteLinesToFile(t *testing.T) {
 
 	t.Run("succesfully writes to the file", func(t *testing.T) {
 		filename := filepath.Join(os.TempDir(), "test")
-		defer os.Remove(filename)
+		defer func() { _ = os.Remove(filename) }()
 
 		lines := []string{"line1", "line2", "line3"}
 		err := utils.WriteLinesToFile(filename, lines)
@@ -114,7 +114,7 @@ func TestWriteLinesToFile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %#v", err)
 		}
-		defer os.Remove(file.Name())
+		defer func() { _ = os.Remove(file.Name()) }()
 
 		err = os.Chmod(file.Name(), 0000)
 		if err != nil {
@@ -132,7 +132,7 @@ func TestWriteLinesToFile(t *testing.T) {
 	t.Run("errors out when not able to write to the file", func(t *testing.T) {
 		utils.System.Create = func(name string) (*os.File, error) {
 			_, writer, _ := os.Pipe()
-			writer.Close()
+			_ = writer.Close()
 
 			return writer, nil
 		}
@@ -155,7 +155,7 @@ func TestAppendLinesToFile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		defer os.Remove(file.Name())
+		defer func() { _ = os.Remove(file.Name()) }()
 
 		existingLines := []string{"line1", "line2", "line3"}
 		_, err = file.WriteString(strings.Join(existingLines, "\n"))
@@ -202,7 +202,7 @@ func TestAppendLinesToFile(t *testing.T) {
 	t.Run("when fails to write to the file", func(t *testing.T) {
 		utils.System.OpenFile = func(name string, flag int, perm os.FileMode) (*os.File, error) {
 			_, writer, _ := os.Pipe()
-			writer.Close()
+			_ = writer.Close()
 
 			return writer, nil
 		}
@@ -282,7 +282,7 @@ func TestReadEntriesFromFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("error creating temporary file: %v", err)
 	}
-	defer os.Remove(tempFile.Name())
+	defer func() { _ = os.Remove(tempFile.Name()) }()
 
 	// Write some content to the temporary file
 	content := "line 1\nline 2\nline 3"
@@ -290,7 +290,7 @@ func TestReadEntriesFromFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("error writing to temporary file: %v", err)
 	}
-	tempFile.Close()
+	_ = tempFile.Close()
 
 	// Test case 1: file exists and contains entries
 	t.Run("file exists and contains entries", func(t *testing.T) {
@@ -310,8 +310,8 @@ func TestReadEntriesFromFile(t *testing.T) {
 		if err != nil {
 			t.Fatalf("error creating temporary file: %v", err)
 		}
-		defer os.Remove(emptyFile.Name())
-		emptyFile.Close()
+		defer func() { _ = os.Remove(emptyFile.Name()) }()
+		_ = emptyFile.Close()
 
 		emptyEntries, err := utils.ReadEntriesFromFile(emptyFile.Name())
 		if err != nil {
@@ -340,7 +340,7 @@ func TestReadEntriesFromFile(t *testing.T) {
 func TestRemoveDirContents(t *testing.T) {
 	t.Run("directory does not exist", func(t *testing.T) {
 		dir := t.TempDir()
-		os.RemoveAll(dir)
+		_ = os.RemoveAll(dir)
 
 		expectedErr := os.ErrNotExist
 		err := utils.RemoveDirContents(dir)

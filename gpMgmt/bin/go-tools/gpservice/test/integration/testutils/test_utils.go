@@ -231,7 +231,7 @@ func ParseConfig(t *testing.T, configFile string) gpservice_config.Config {
 	if err != nil {
 		t.Errorf("failed to open config file, error: %v", err)
 	}
-	defer config.Close()
+	defer func() { _ = config.Close() }()
 	byteValue, err := io.ReadAll(config)
 	if err != nil {
 		t.Errorf("failed to read config file, error: %v", err)
@@ -335,7 +335,7 @@ func runCmdWithUserInput(cmd Command, userinput string) (CmdResult, error) {
 
 	stdin, _ := cmdObj.StdinPipe()
 	go func() {
-		defer stdin.Close()
+		defer func() { _ = stdin.Close() }()
 		_, err := io.WriteString(stdin, userinput+"\n")
 		if err != nil {
 			return
@@ -621,7 +621,7 @@ func TestSetupInitAndStartService(t *testing.T, hostfile string) {
 		}
 
 		homeDir, _ := os.UserHomeDir()
-		os.RemoveAll(filepath.Join(homeDir, fmt.Sprintf("greenplum-%d", constants.GPDBMajorVersion)))
+		_ = os.RemoveAll(filepath.Join(homeDir, fmt.Sprintf("greenplum-%d", constants.GPDBMajorVersion)))
 	})
 
 }
@@ -808,11 +808,7 @@ func WaitForExpectedStdout(t *testing.T, stdout *bytes.Buffer, expectedText stri
 	startTime := time.Now()
 	timeout := 10 * time.Second
 
-	for {
-		if strings.Contains(stdout.String(), expectedText) {
-			break
-		}
-
+	for !strings.Contains(stdout.String(), expectedText) {
 		if time.Since(startTime) >= timeout {
 			t.Fatalf("got %s, want %s", stdout, expectedText)
 		}

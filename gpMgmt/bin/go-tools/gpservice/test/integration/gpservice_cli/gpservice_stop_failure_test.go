@@ -220,8 +220,8 @@ func TestStopFailsWithoutCertificates(t *testing.T) {
 
 			testutils.CpCfgWithoutCertificates(t, configCopy)
 
-			os.Setenv(constants.GPDBBaseHomeEnv, "/tmp")
-			defer os.Unsetenv(constants.GPDBBaseHomeEnv)
+			_ = os.Setenv(constants.GPDBBaseHomeEnv, "/tmp")
+			defer func() { _ = os.Unsetenv(constants.GPDBBaseHomeEnv) }()
 
 			result, err := testutils.RunGpserviceStop(tc.cliParams...)
 			if err == nil {

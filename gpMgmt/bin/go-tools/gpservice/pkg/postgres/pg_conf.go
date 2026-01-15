@@ -36,7 +36,7 @@ func UpdatePostgresInternalConf(pgdata string, dbid int) error {
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	contents := fmt.Sprintf("gp_dbid = %d", dbid)
 	_, err = file.WriteString(contents)
@@ -58,7 +58,7 @@ func updateConfFile(filename, pgdata string, configParams map[string]string, ove
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	updatedLines := []string{}
 	updatedKeys := []string{}
@@ -135,7 +135,7 @@ func GetConfigValue(pgdata, config string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {

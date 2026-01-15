@@ -122,7 +122,7 @@ func TestParseStreamResponse(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %#v", err)
 		}
-		writer.Close()
+		_ = writer.Close()
 
 		testutils.AssertLogMessage(t, logfile, infoLogMsg)
 		testutils.AssertLogMessage(t, logfile, warnLogMsg)
@@ -177,7 +177,7 @@ func TestParseStreamResponse(t *testing.T) {
 			t.Fatalf("got %#v, want %#v", err, expectedErr)
 		}
 
-		writer.Close()
+		_ = writer.Close()
 		stdout := <-buffer
 
 		expectedProgressContents := []string{"progress message", "error", "1/5"}

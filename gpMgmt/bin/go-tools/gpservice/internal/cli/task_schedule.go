@@ -16,7 +16,6 @@ import (
 
 	"github.com/fatih/color"
 	"github.com/greenplum-db/gpdb/gpservice/idl"
-	"github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	config "github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.com/sergi/go-diff/diffmatchpatch"
@@ -30,7 +29,7 @@ var (
 	green  = color.New(color.FgGreen).SprintFunc()
 	yellow = color.New(color.FgYellow).SprintFunc()
 
-	abortError           = errors.New("user aborted the operation")
+	errAbort             = errors.New("user aborted the operation")
 	userAbortedOperation bool
 )
 
@@ -323,15 +322,15 @@ func InitializeTasks(taskConfigOptionList []task_utils.Task, userTaskConfigurati
 	}
 
 	if len(scheduledTaskList) > 0 || len(pausedTaskList) > 0 {
-		return fmt.Errorf("found orphaned task %s %s in gpservice. "+
-			"This can occur if internal copy of task configuration file is deleted without"+
-			" using `gpservice task schedule` to delete gracefully as per the standard workflow.",
+		return fmt.Errorf("found orphaned task %s %s in gpservice; "+
+			"this can occur if internal copy of task configuration file is deleted without"+
+			" using `gpservice task schedule` to delete gracefully as per the standard workflow",
 			strings.Join(scheduledTaskList, ","), strings.Join(pausedTaskList, ","))
 	}
 
 	err = displayContentInPrettyFormatWithAck(taskConfigOptionList, true)
 	if err != nil {
-		if errors.Is(err, abortError) {
+		if errors.Is(err, errAbort) {
 			gplog.Info("User aborted the operation")
 			userAbortedOperation = true
 			return nil
@@ -412,7 +411,7 @@ func displayContentInPrettyFormatWithAck(taskConfigOptionList []task_utils.Task,
 	isContinue := ui.AskUserYesOrNo("Do you want to continue (y/n)? ")
 	if !isContinue {
 		userAbortedOperation = true
-		return fmt.Errorf("error when taking acknowledgement from the user: %w", abortError)
+		return fmt.Errorf("error when taking acknowledgement from the user: %w", errAbort)
 	}
 
 	return nil
@@ -548,7 +547,7 @@ func processScheduleResponse(request map[string]*idl.TasksNameList, response map
 func DoCallScheduleRPC(req map[string]*idl.TasksNameList) error {
 	displayScheduleRequestPretty(req)
 
-	client, err := gpservice_config.ConnectToHub(serviceConfig)
+	client, err := config.ConnectToHub(serviceConfig)
 	if err != nil {
 		return fmt.Errorf("connecting to gpservice failed with error: %w", err)
 	}
@@ -624,7 +623,7 @@ func DeleteTasks() error {
 
 	err = displayContentInPrettyFormatWithAck(oldTaskConfigOptionList, false)
 	if err != nil {
-		if !errors.Is(err, abortError) {
+		if !errors.Is(err, errAbort) {
 			userAbortedOperation = true
 			return err
 		}
@@ -677,7 +676,7 @@ func UpdateTasks(userTaskConfigurationPath string, pauseTaskList []string, pause
 	// print the diff in pretty format
 	tasksByActionsMap, err := displayAndGetTaskConfigDiffWithAck(userTaskConfigurationPath)
 	if err != nil {
-		if errors.Is(err, abortError) {
+		if errors.Is(err, errAbort) {
 			userAbortedOperation = true
 			gplog.Info("User aborted the operation")
 			return nil
@@ -966,7 +965,7 @@ func displayAndGetTaskConfigDiffWithAck(userTaskConfigurationPath string) (map[s
 	isContinue := ui.AskUserYesOrNo("Do you want to continue (y/n)? ")
 	if !isContinue {
 		userAbortedOperation = true
-		return nil, abortError
+		return nil, errAbort
 	}
 
 	// create a configActionToTaskListMap

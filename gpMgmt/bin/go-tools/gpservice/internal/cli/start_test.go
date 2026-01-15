@@ -187,7 +187,7 @@ func TestStartCmd(t *testing.T) {
 		rootCmd := cli.RootCommand()
 		rootCmd.PersistentPreRun = func(cmd *cobra.Command, args []string) {}
 		_, err := testutils.ExecuteCobraCommand(t, rootCmd, "start", "--verbose")
-		writer.Close()
+		_ = writer.Close()
 		stdout := <-buffer
 
 		if err != nil {
