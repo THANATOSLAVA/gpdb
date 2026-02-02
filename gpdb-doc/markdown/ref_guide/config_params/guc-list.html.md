@@ -2591,6 +2591,18 @@ The parameter can be set for a database system, an individual database, or a ses
 |-----------|-------|-------------------|
 |Boolean|true|master, session, reload|
 
+## <a id="optimizer_force_single_segment_replicated_join"></a>optimizer\_force\_single\_segment\_replicated\_join
+
+When GPORCA is enabled \(the default\), this parameter controls whether GPORCA considers single-segment or multi-segment execution plan alternative for nested loop joins involving replicated tables.
+
+The default value is `off`. When set to `on` GPORCA will only consider single-segment execution plan alternative for inner nested loop joins involving replicated tables.
+
+You can set this parameter for a database system, an individual database, or a session or query.
+
+|Value Range|Default|Set Classifications|
+|-----------|-------|-------------------|
+|Boolean|off|coordinator, session, reload|
+
 ## <a id="optimizer_join_arity_for_associativity_commutativity"></a>optimizer\_join\_arity\_for\_associativity\_commutativity
 
 The value is an optimization hint to limit the number of join associativity and join commutativity transformations explored during query optimization. The limit controls the alternative plans that GPORCA considers during query optimization. For example, the default value of 18 is an optimization hint for GPORCA to stop exploring join associativity and join commutativity transformations when an n-ary join operator has more than 18 children during optimization.
