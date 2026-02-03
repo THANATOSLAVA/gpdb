@@ -34,11 +34,19 @@ When this parameter is enabled, these changes occur:
 
 2.  Configure the Greenplum Database server configuration parameter `shared_preload_libraries` to load the `pgcrypto` library. This example uses the `gpconfig` utility to update the parameter in the Greenplum Database `postgresql.conf` files.
 
+    Check if there are any preloaded shared libraries by running the following command:
+
     ```
-    gpconfig -c shared_preload_libraries -v '$libdir/pgcrypto'
+    gpconfig -s shared_preload_libraries
     ```
 
-    This command displays the value of `shared_preload_libraries`.
+    Use the output of the above command to enable the `pgcrypto` module, along with any other shared libraries.
+
+    ```
+    gpconfig -c shared_preload_libraries -v '<other_libraries>,pgcrypto'
+    ```
+
+    Check that `pgcrypto` is added to `shared_preload_libraries`.
 
     ```
     gpconfig -s shared_preload_libraries
