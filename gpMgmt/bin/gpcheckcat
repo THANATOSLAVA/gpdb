@@ -346,8 +346,8 @@ def connect(user=None, password=None, host=None, port=None,
                         passwd=password, dbname=database, opt=options)
 
     except pg.InternalError, ex:
-        logger.fatal('could not connect to %s: "%s"' %
-                     (database, str(ex).strip()))
+        logger.fatal('could not connect to - Host: [%s], Port: [%s], Database: [%s] | Error: "%s"' %
+                     (host, port, database, str(ex).strip()))
         exit(1)
 
     logger.debug('connected with %s:%s %s' % (host, port, database))
