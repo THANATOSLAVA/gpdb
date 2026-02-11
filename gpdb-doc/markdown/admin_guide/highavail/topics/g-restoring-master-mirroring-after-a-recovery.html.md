@@ -39,6 +39,8 @@ For information about the Greenplum Database utilities, see the *Greenplum Datab
 
     The standby master status should be `passive`, and the WAL sender state should be `streaming`.
 
+5.  If you have `gp_interconnect_type` set to `proxy`, you must update the `gp_interconnect_proxy_addresses` parameter. The newly initialized standby master is assigned a new `dbid`, which invalidates the existing `gp_interconnect_proxy_addresses` value. Regenerate the value using the current entries from the [gp\_segment\_configuration](../../../ref_guide/system_catalogs/gp_segment_configuration.html) catalog table. For details, see [Configuring Proxies for the Greenplum Interconnect](../../managing/proxy-ic.html). After updating the parameter, reload the configuration with `gpstop -u`.
+
 
 ## <a id="topic_dr3_ld4_npb"></a>To restore the master and standby instances on original hosts \(optional\) 
 
@@ -81,6 +83,18 @@ For information about the Greenplum Database utilities, see the *Greenplum Datab
     ```
 
     After the command completes, you can run the `gpstate -f` command on the primary master host, to check the standby master status.
+
+6.  If you have [gp\_interconnect\_type](../../../ref_guide/config_params/guc-list.html#gp_interconnect_type) set to `proxy`, you must update the [gp\_interconnect\_proxy\_addresses](../../../ref_guide/config_params/guc-list.html#gp_interconnect_proxy_addresses) parameter. During master failback, the master and standby master are assigned new `dbid` values in [gp\_segment\_configuration](../../../ref_guide/system_catalogs/gp_segment_configuration.html), which invalidates the existing proxy addresses configuration.
+
+    Regenerate the value using the `my_setup_ic_proxy()` PL/Python function described in [Configuring Proxies for the Greenplum Interconnect](../../managing/proxy-ic.html), or set the updated value manually with `gpconfig`:
+
+    ```
+    $ gpconfig --skipvalidation -c gp_interconnect_proxy_addresses -v "'<updated_value>'"
+    $ gpstop -u
+    ```
+
+    For more details, see step 4 in [Recovering a Failed master](g-recovering-a-failed-master.html).
+
 
 
 ## <a id="topic_i1h_kd4_npb"></a>To check the status of the master mirroring process \(optional\) 
