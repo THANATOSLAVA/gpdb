@@ -185,6 +185,60 @@ where e.x in
     )
 ;
 
+-- Ensure Planner creates a unique id for T_MergeAppend when doing a
+-- JOIN_DEDUP_SEMI to avoid erroring with:
+--   ERROR: cannot create a unique ID for path type: 106 (cdbpath.c:1994)
+--
+-- Planner failed to take into account MergeAppend nodes (type 106) when
+-- performing deduplication fixups in semi-joins for IN or EXISTS subqueries.
+--
+-- This occurs when:
+--   - The outer table is partitioned and distributed on a column that is not
+--     part of the join key since the distribution mismatch forces DEDUP_SEMI
+--     over a regular semi-join.
+--   - Index scans on the join key with an ORDER BY to provide sorted
+--     partition output. This allows the merge join to choose a MergeAppend node
+--     which merges the pre-sorted partition results over an Append and Sort.
+--
+-- To test:
+--   - Leverage the 'low_unique_rowid_path_cost' fault to force Planner to
+--     choose a JOIN_DEDUP_SEMI. This is especially usefully on a small demo
+--     cluster with a small dataset.
+--   - Distribute the outer table on a column that is not on the join key to
+--     create a distribution mismatch between the outer and inner tables. This
+--     allows Planner to consider a DEDUP_SEMI join over a colocated semi join.
+--   - Ensure the inner table is broadcasted by being small.
+--   - Disable enable_hashjoin to force a merge join.
+
+CREATE TABLE t_mergeappend_dedup_outer(a int, b int)
+DISTRIBUTED BY (b)
+PARTITION BY RANGE (a)
+(PARTITION p1 START (1) END (3334),
+ PARTITION p2 START (3334) END (6667),
+ PARTITION p3 START (6667) END (10001));
+CREATE INDEX t_mergeappend_dedup_idx ON t_mergeappend_dedup_outer(a);
+
+CREATE TABLE t_mergeappend_dedup_inner(a int) DISTRIBUTED BY (a);
+
+INSERT INTO t_mergeappend_dedup_outer SELECT i, i % 7 FROM generate_series(1, 10000) i;
+INSERT INTO t_mergeappend_dedup_inner SELECT i FROM generate_series(1, 10) i;
+
+ANALYZE t_mergeappend_dedup_outer;
+ANALYZE t_mergeappend_dedup_inner;
+
+SET enable_hashjoin = off;
+
+EXPLAIN (COSTS OFF)
+SELECT a, b FROM t_mergeappend_dedup_outer
+WHERE a IN (SELECT a FROM t_mergeappend_dedup_inner)
+ORDER BY a;
+
+SELECT a, b FROM t_mergeappend_dedup_outer
+WHERE a IN (SELECT a FROM t_mergeappend_dedup_inner)
+ORDER BY a;
+
+RESET enable_hashjoin;
+
 -- reset fault injector
 select gp_inject_fault('low_unique_rowid_path_cost', 'reset', dbid) from gp_segment_configuration where role = 'p' and content = -1;
 
@@ -202,3 +256,5 @@ drop external table ext_r_12512;
 drop protocol demoprot;
 drop function write_to_file_12512();
 drop function read_from_file_12512();
+drop table t_mergeappend_dedup_outer;
+drop table t_mergeappend_dedup_inner;

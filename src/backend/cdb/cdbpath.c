@@ -1965,6 +1965,15 @@ cdbpath_dedup_fixup_walker(Path *path, void *context)
 			cdbpath_dedup_fixup_append((AppendPath *) path, ctx);
 			break;
 
+		case T_MergeAppend:
+			/*
+			 * Reuse cdbpath_dedup_fixup_append() for MergeAppendPath since it
+			 * has the same memory layout as AppendPath for the fields the
+			 * function accesses which are path and subpaths.
+			 */
+			cdbpath_dedup_fixup_append((AppendPath *) path, ctx);
+			break;
+
 		case T_SeqScan:
 		case T_ExternalScan:
 		case T_IndexScan:
