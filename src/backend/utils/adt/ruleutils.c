@@ -9646,7 +9646,8 @@ get_opclass_name(Oid opclass, Oid actual_datatype,
 }
 
 /*
- * Like get_opclass_name(), but with special treatment for gp_use_legacy_hashops=on
+ * Like get_opclass_name(), but with special treatment for gp_use_legacy_hashops
+ * and gp_print_full_distpolicy.
  */
 static void
 get_opclass_name_for_distribution_key(Oid opclass, Oid actual_datatype,
@@ -9656,38 +9657,39 @@ get_opclass_name_for_distribution_key(Oid opclass, Oid actual_datatype,
 
 	Assert(OidIsValid(actual_datatype));
 
-	/* With gp_use_legacy_hashops=off, use the normal rules. */
-	if (!gp_use_legacy_hashops)
+	if (gp_print_full_distpolicy)
 	{
-		get_opclass_name(opclass, actual_datatype, buf);
-		return;
-	}
-
-	/*
-	 * Otherwise, treat the legacy opclasses as the default, and refrain
-	 * from outputting them.
-	 */
-	legacy_opclass = get_legacy_cdbhash_opclass_for_base_type(actual_datatype);
-
-	if (legacy_opclass == InvalidOid)
-	{
-		/*
-		 * No legacy opclass for this datatype. Then treat the usual default
-		 * as the default like usual.
-		 */
-		get_opclass_name(opclass, actual_datatype, buf);
-	}
-	else if (opclass != legacy_opclass)
-	{
-		/*
-		 * This is not the legacy opclass. Force printing it, by
-		 * passing InvalidOid as the 'actual_datatype' to get_opclass_name.
-		 */
+		/* Always print the opclass. */
 		get_opclass_name(opclass, InvalidOid, buf);
 	}
 	else
 	{
-		/* it is the legacy opclass. Don't print it */
+		/*
+		 * With gp_use_legacy_hashops=off, only print legacy opclasses.
+		 * With gp_use_legacy_hashops=on, only print modern opclasses.
+		 */
+		legacy_opclass = get_legacy_cdbhash_opclass_for_base_type(actual_datatype);
+
+		if (!gp_use_legacy_hashops)
+		{
+			get_opclass_name(opclass, actual_datatype, buf);
+			return;
+		}
+
+		if  (legacy_opclass == InvalidOid)
+		{
+			/* This datatype has no legacy opclass, so use the modern one. */
+			get_opclass_name(opclass, actual_datatype, buf);
+		}
+		else if (opclass != legacy_opclass)
+		{
+			/* Force printing a modern opclass by passing InvalidOid. */
+			get_opclass_name(opclass, InvalidOid, buf);
+		}
+		else
+		{
+			/* This is the legacy opclass, so don't print it. */
+		}
 	}
 }
 

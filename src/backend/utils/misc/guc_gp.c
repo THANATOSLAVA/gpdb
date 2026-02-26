@@ -706,6 +706,17 @@ struct config_bool ConfigureNamesBool_gp[] =
 	},
 
 	{
+		{"gp_print_full_distpolicy", PGC_USERSET, COMPAT_OPTIONS_PREVIOUS,
+			gettext_noop("If set, pg_get_table_distributedby will always print opclasses regardless of the current gp_use_legacy_hashops setting"),
+			NULL,
+			GUC_NO_SHOW_ALL | GUC_NOT_IN_SAMPLE
+		},
+		&gp_print_full_distpolicy,
+		true,
+		NULL, NULL, NULL
+	},
+
+	{
 		{"allow_segment_DML", PGC_USERSET, CUSTOM_OPTIONS,
 			gettext_noop("Allow DML on segments"),
 			NULL,

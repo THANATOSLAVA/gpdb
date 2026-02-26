@@ -270,6 +270,38 @@ select * from ctas_explicit_legacy where col=1;
 select * from ctas_from_nonlegacy where col=1;
 select * from ctas_explicit_nonlegacy where col=1;
 
+--
+-- pg_get_table_distributedby should give the correct output based on the values of gp_use_legacy_hashops and gp_print_full_distpolicy
+--
+create table legacy_hash (i int4, t text, b bool) distributed by (i cdbhash_int4_ops, t cdbhash_text_ops, b cdbhash_bool_ops);
+create table modern_hash (i int4, t text, b bool) distributed by (i int4_ops, t text_ops, b bool_ops);
+
+set gp_print_full_distpolicy=on;
+set gp_use_legacy_hashops=on;
+\d legacy_hash
+\d modern_hash
+select pg_get_table_distributedby('legacy_hash'::regclass);
+select pg_get_table_distributedby('modern_hash'::regclass);
+
+set gp_use_legacy_hashops=off;
+\d legacy_hash
+\d modern_hash
+select pg_get_table_distributedby('legacy_hash'::regclass);
+select pg_get_table_distributedby('modern_hash'::regclass);
+
+set gp_print_full_distpolicy=off;
+set gp_use_legacy_hashops=on;
+\d legacy_hash
+\d modern_hash
+select pg_get_table_distributedby('legacy_hash'::regclass);
+select pg_get_table_distributedby('modern_hash'::regclass);
+
+set gp_use_legacy_hashops=off;
+\d legacy_hash
+\d modern_hash
+select pg_get_table_distributedby('legacy_hash'::regclass);
+select pg_get_table_distributedby('modern_hash'::regclass);
+
 -- start_ignore
 drop schema if exists gpdist_legacy_opclasses cascade;
 -- end_ignore

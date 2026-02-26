@@ -3091,7 +3091,7 @@ add_distributed_by_footer(printTableContent *const cont, const char *oid)
 	if (isGPDB6000OrLater())
 	{
 		printfPQExpBuffer(&tempbuf,
-						  "SELECT pg_catalog.pg_get_table_distributedby('%s')",
+						  "SET LOCAL gp_print_full_distpolicy=off; SELECT pg_catalog.pg_get_table_distributedby('%s');",
 						  oid);
 
 		result1 = PSQLexec(tempbuf.data, false);

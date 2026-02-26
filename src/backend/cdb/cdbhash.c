@@ -44,6 +44,21 @@
  * handy to set it with SET or in postgresql.conf for testing purposes.
  */
 bool gp_use_legacy_hashops = false;
+/*
+ * GUC to toggle the behavior of pg_get_table_distributedby regarding
+ * legacy opclasses.  If it is off, then pg_get_table_distributedby
+ * will only print opclasses that are *not* the current default: legacy
+ * opclasses when gp_use_legacy_hashops is off and modern is the default,
+ * or modern opclasses when gp_use_legacy_hashops is on.
+ *
+ * If this GUC is on (the default), pg_get_table_distributedby will always
+ * print opclasses, regardless of the current gp_use_legacy_hashops value.
+ *
+ * The main purpose of this GUC is to allow decreasing the verbosity of things
+ * like \d output, where readability is more important than making everything
+ * explicit.
+ */
+bool gp_print_full_distpolicy = true;
 
 /* Fast mod using a bit mask, assuming that y is a power of 2 */
 #define FASTMOD(x,y)		((x) & ((y)-1))

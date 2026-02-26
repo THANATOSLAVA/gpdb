@@ -19,6 +19,7 @@
 
 /* GUC */
 extern bool gp_use_legacy_hashops;
+extern bool gp_print_full_distpolicy;
 
 /*
  * reduction methods.

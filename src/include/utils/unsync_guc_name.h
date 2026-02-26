@@ -234,6 +234,7 @@
 		"gp_motion_cost_per_row",
 		"gp_perfmon_segment_interval",
 		"gp_print_create_gang_time",
+		"gp_print_full_distpolicy",
 		"gp_qd_hostname",
 		"gp_qd_port",
 		"gp_recursive_cte",
