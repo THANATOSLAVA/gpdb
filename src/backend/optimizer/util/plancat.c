@@ -50,6 +50,7 @@
 #include "catalog/pg_appendonly_fn.h"
 #include "catalog/pg_exttable.h"
 #include "catalog/pg_inherits_fn.h"
+#include "cdb/cdbvars.h"
 #include "utils/guc.h"
 
 
@@ -511,7 +512,7 @@ cdb_estimate_rel_size(RelOptInfo   *relOptInfo,
 		 * If GUC gp_enable_relsize_collection is on, get the size of the table
 		 * to derive curpages, else use the default value.
 		 */
-		if (gp_enable_relsize_collection)
+		if (gp_enable_relsize_collection && Gp_role == GP_ROLE_DISPATCH)
 			curpages = cdbRelMaxSegSize(rel) / BLCKSZ;
 		else
 			curpages = DEFAULT_INTERNAL_TABLE_PAGES;

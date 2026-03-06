@@ -41,6 +41,15 @@ cdbRelMaxSegSize(Relation rel)
 	char	   *sql;
 
 	/*
+	 * This check is defensive since this function should never be called on a
+	 * QE since it dispatches. Doing so results in getCdbComponentInfo()
+	 * erroring with `number of segment databases cannot be 0`.
+	*/
+	Assert(Gp_role == GP_ROLE_DISPATCH);
+	if (Gp_role != GP_ROLE_DISPATCH)
+		return 0;
+
+	/*
 	 * Let's ask the QEs for the size of the relation
 	 *
 	 * Relation Oids are assumed to be in sync in all nodes.

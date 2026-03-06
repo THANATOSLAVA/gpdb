@@ -4548,6 +4548,67 @@ explain select 1 as t1 where 1 <= ALL (select x from tbl_z);
 drop table if exists tbl_z;
 reset optimizer_metadata_caching;
 reset gp_enable_relsize_collection;
+--
+-- Ensure `gp_enable_relsize_collection` does not dispatch to the segments to
+-- prevent getCdbComponentInfo() erroring with `number of segment databases
+-- cannot be 0`. gp_enable_relsize_collection estimates the table size by
+-- calling cdbRelMaxSegSize() which dispatches a request to gather relation size
+-- from the segments. However, if cdbRelMaxSegSize() is invoked on a QE rather
+-- than the QD the segment attempts to dispatch the request leading to the above
+-- error.
+--
+-- This occurs when a segment's relpages is 0 and a query is planned on the QE.
+-- Queries planned on the QE can occur for queries executed in UDFs, trigger
+-- functions that execute queries, check constraints that call UDFs, or columns
+-- with default expressions that call a function that executes a query.
+--
+-- After ANALYZE a segment's relpages remains 0 since ANALYZE updates catalog
+-- statistics on the QD, but does not propagate these changes back to the QEs.
+-- Specifically, during ANALYZE gp_acquire_sample_rows() never calls
+-- vac_update_relstats() to update the local segment statistics.
+--
+-- The fix ensures cdbRelMaxSegSize() returns 0 to force the caller to fall back
+-- to the default table estimate when `Gp_role != GP_ROLE_DISPATCH`.
+--
+CREATE TABLE gp_enable_relsize_collection_t1(a INT, b INT) DISTRIBUTED RANDOMLY;
+CREATE TABLE gp_enable_relsize_collection_t2(a INT, b INT) DISTRIBUTED RANDOMLY;
+CREATE TABLE gp_enable_relsize_collection_treplicated(a INT, b INT) DISTRIBUTED REPLICATED;
+INSERT INTO gp_enable_relsize_collection_t1 SELECT i,i FROM GENERATE_SERIES(1, 10) i;
+INSERT INTO gp_enable_relsize_collection_t2 SELECT i,i FROM GENERATE_SERIES(1, 10) i;
+INSERT INTO gp_enable_relsize_collection_treplicated SELECT i,i FROM GENERATE_SERIES(1, 10) i;
+CREATE FUNCTION gp_enable_relsize_collection_udf(a INT) RETURNS INT AS
+$$
+DECLARE
+  a INT;
+BEGIN
+  a := (SELECT COUNT(1) FROM gp_enable_relsize_collection_treplicated);
+  RETURN a;
+END;
+$$
+LANGUAGE plpgsql;
+SET gp_enable_relsize_collection = ON;
+SELECT gp_enable_relsize_collection_udf(t1.a+t2.b)
+    FROM gp_enable_relsize_collection_t1 t1
+JOIN gp_enable_relsize_collection_t2 t2 ON t1.a = t2.a;
+ gp_enable_relsize_collection_udf 
+----------------------------------
+                               10
+                               10
+                               10
+                               10
+                               10
+                               10
+                               10
+                               10
+                               10
+                               10
+(10 rows)
+
+RESET gp_enable_relsize_collection;
+DROP FUNCTION gp_enable_relsize_collection_udf(INT);
+DROP TABLE gp_enable_relsize_collection_t1;
+DROP TABLE gp_enable_relsize_collection_t2;
+DROP TABLE gp_enable_relsize_collection_treplicated;
 -- orca should estimate more than 1 row
 -- even for real small frequency
 create table epsilon_test (b smallint);
