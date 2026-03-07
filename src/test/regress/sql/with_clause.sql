@@ -390,3 +390,59 @@ with recursive rcte(x,y) as
   where t.b = x
 )
 select * from rcte limit 10;
+
+
+-- Ensure Planner correctly handles ShareInputScans under MergeAppend nodes.
+--
+-- Depending on the query planner would crash with
+--   FATAL:  Unexpected internal error (setrefs.c:627)
+--   DETAIL:  FailedAssertion("!(splan->scanrelid <= list_length(root->glob->finalrtable) &&
+--            "Scan node's relid is outside the finalrtable!")", File: "setrefs.c", Line: 627)
+-- or error with "variable not found in subplan target list (setrefs.c:2555)".
+-- This is because shareinput_walker() failed to traverse MergeAppend nodes.
+-- Orca does not have this issue since currently it does not support MergeAppend
+-- nodes.
+--
+-- In 6X CTEs referenced multiple times with gp_cte_sharing enabled are
+-- implemented using ShareInputScans to materialize the CTE once and share it
+-- across different parts of the plan. During optimization shareinput_walker()
+-- traverses the plan tree to correctly set up cross slice synchronization for
+-- each SharedScan. However, shareinput_walker() did not recurse into
+-- MergeAppend child nodes causing the executor to fail when resolving
+-- variables referenced in the unvisited subplan.
+--
+-- This test references a CTE twice inside a UNION ALL with an ORDER BY to force
+-- planner to choose a MergeAppend path by merging pre-sorted GroupAggregate
+-- subplans where one of the inputs is a SharedScan.
+CREATE TABLE test_mergeappend_shareinput (a INT) DISTRIBUTED BY (a);
+INSERT INTO test_mergeappend_shareinput VALUES (1), (2);
+ANALYZE test_mergeappend_shareinput;
+
+-- Disable hashagg to produce GroupAggregates instead of HashAggregates.
+-- Disable sort to produce MergeAppend instead of Append + Sort.
+-- Enable gp_cte_sharing to force materialized CTE rather than being inlined by
+-- default
+SET enable_hashagg = off;
+SET enable_sort = off;
+SET gp_cte_sharing = on;
+
+-- Verify planner produces a "Merge Append" path with "Shared Scan" children.
+EXPLAIN (COSTS OFF)
+WITH cte AS (SELECT a FROM test_mergeappend_shareinput)
+SELECT a FROM cte GROUP BY a
+UNION ALL
+SELECT a FROM cte GROUP BY a
+ORDER BY 1;
+
+-- Ensure query does not fail with "ERROR: variable not found in subplan target
+-- list (setrefs.c:2555)"
+WITH cte AS (SELECT a FROM test_mergeappend_shareinput)
+SELECT a FROM cte GROUP BY a
+UNION ALL
+SELECT a FROM cte GROUP BY a
+ORDER BY 1;
+
+RESET gp_cte_sharing;
+RESET enable_sort;
+RESET enable_hashagg;
+DROP TABLE test_mergeappend_shareinput;
