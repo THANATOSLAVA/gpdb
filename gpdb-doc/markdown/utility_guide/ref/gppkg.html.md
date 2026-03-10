@@ -44,6 +44,8 @@ Examples of database extensions and packages software that are delivered using t
 -i package \| --install=package
 :   Installs the given package. This includes any pre/post installation steps and installation of any dependencies.
 
+:   > **Note** Do not rename the file. Renaming may cause installation failure or inability to uninstall.
+
 --migrate GPHOME\_old GPHOME\_new
 :   Migrates packages from a separate `$GPHOME`. Carries over packages from one version of Greenplum Database to another.
 
@@ -53,8 +55,12 @@ Examples of database extensions and packages software that are delivered using t
 
 :   When migrating packages, these requirements must be met.
 
+    -   Ensure `GPHOME` environment variable is GPHOME\_new, by sourcing `GPHOME_new/greenplum_path.sh`
+    -   Ensure that all packages in GPHOME_new/share/packages/archive are compatible with the new GPDB version.
     -   At least the master instance of the destination Greenplum Database must be started \(the instance installed in GPHOME\_new\). Before running the `gppkg` command start the Greenplum Database master with the command `gpstart -m`.
     -   Run the `gppkg` utility from the GPHOME\_new installation. The migration destination installation directory.
+
+:   > **Note** All hooks are not executed during gppkg --migrate.
 
 -q \| --query query\_option
 :   Provides information specified by `query_option` about the installed packages. Only one `query_option` can be specified at a time. The following table lists the possible values for query\_option. `<package_file>` is the name of a package.
