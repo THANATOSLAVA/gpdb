@@ -68,5 +68,5 @@ usermod -aG docker vagrant
 
 chown -R vagrant:vagrant /usr/local
 # make sure system can handle enough semiphores
-echo 'kernel.sem = 500 1024000 200 4096' >> /etc/sysctl.d/gpdb.conf
+echo 'kernel.sem = 32000 1048576000 1000 32768' >> /etc/sysctl.d/gpdb.conf
 sysctl -p /etc/sysctl.d/gpdb.conf

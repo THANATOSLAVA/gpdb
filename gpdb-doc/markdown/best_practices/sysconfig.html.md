@@ -99,9 +99,9 @@ See also [Memory and Resource Management with Resource Queues](workloads.html).
 Greenplum Database uses shared memory to communicate between `postgres` processes that are part of the same `postgres` instance. The following shared memory settings should be set in `sysctl` and are rarely modified. See the [`sysctl.conf`](../install_guide/prep_os.html) file parameters in the *Greenplum Database Installation Guide* for further details.
 
 ```
+kernel.shmall = $(expr $(getconf _PHYS_PAGES) / 2)
 kernel.shmmax = 810810728448
-kernel.shmmni = 4096
-kernel.shmall = 197951838
+kernel.shmmni = 32768
 ```
 
 See [Setting the Greenplum Recommended OS Parameters](../install_guide/prep_os.html#topic3/shared_memory_pages) for more details.
