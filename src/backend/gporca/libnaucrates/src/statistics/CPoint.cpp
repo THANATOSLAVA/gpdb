@@ -166,7 +166,9 @@ CPoint::Width(const CPoint *point, BOOL include_lower, BOOL include_upper) const
 	// case (this, point)
 	else if (!include_upper && !include_lower)
 	{
-		width = std::max(CDouble(0.0), width - adjust);
+		// Ensure minimal positive width to avoid zero/negative width due to
+		// rounding.
+		width = std::max(CStatistics::Epsilon, width - adjust);
 	}
 	// if [this, point) or (this, point] no adjustment needed
 	return width;

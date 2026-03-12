@@ -45,7 +45,10 @@ CBucket::CBucket(CPoint *bucket_lower_bound, CPoint *bucket_upper_bound,
 	GPOS_ASSERT(0.0 <= m_distinct);
 
 	// singleton bucket lower and upper bound are closed
-	GPOS_ASSERT_IMP(IsSingleton(), is_lower_closed && is_upper_closed);
+	GPOS_ASSERT_IMP(IsSingleton() &&
+						(m_bucket_lower_bound->GetDatum()->GetStatsDistanceFrom(
+							 m_bucket_upper_bound->GetDatum()) == 0.0),
+					is_lower_closed && is_upper_closed);
 
 	// null values should be in null fraction of the histogram
 	GPOS_ASSERT(!m_bucket_lower_bound->GetDatum()->IsNull());
@@ -1102,17 +1105,58 @@ CBucket::SplitAndMergeBuckets(
 		 this->IsLowerClosed() != bucket_other->IsLowerClosed()))
 	{
 		BOOL include_upper = false;
-		if (minLower->Equals(maxLower))
+		BOOL this_starts_before = false;
+
+		if (!minLower->Equals(maxLower))
 		{
-			// cases like [1,5) & (1,5) ==> [1,1] & (1,5)
-			include_upper = true;
+			// Lower bounds clearly differ under epsilon comparison.
+			// The bucket whose lower bound equals minLower starts first.
+			this_starts_before = this->GetLowerBound()->Equals(minLower);
 		}
-		// [1,5] & [5,5] ==> [1,5) & [5,5]
-		// or [1, 10) & [5, 20) ==> [1,5) & [5,10) & [10,20)
-		// return [1,5) as a residual
-		if ((!minLower->Equals(maxLower) &&
-			 this->GetLowerBound()->Equals(minLower)) ||
-			(minLower->Equals(maxLower) && this->IsLowerClosed()))
+		else
+		{
+			// Lower bounds are epsilon-equal - need exact value comparison
+			// to determine true ordering and correct maxLower boundary.
+
+			IDatum *d1 = this->GetLowerBound()->GetDatum();
+			IDatum *d2 = bucket_other->GetLowerBound()->GetDatum();
+
+			// GetStatsDistanceFrom returns (d1 - d2) as exact numeric
+			// difference
+			CDouble distance = d1->GetStatsDistanceFrom(d2);
+
+			if (distance < 0)
+			{
+				// this->lower < bucket_other->lower (exactly)
+				this_starts_before = true;
+				// maxLower should be bucket_other's lower bound
+				maxLower = bucket_other->GetLowerBound();
+			}
+			else if (distance > 0)
+			{
+				// this->lower > bucket_other->lower (exactly)
+				this_starts_before = false;
+				// maxLower should be this->lower bound
+				maxLower = this->GetLowerBound();
+			}
+			else
+			{
+				// Exactly equal values: closed lower bound starts before open
+				// e.g., [5,...] starts before (5,...]
+				this_starts_before =
+					this->IsLowerClosed() && !bucket_other->IsLowerClosed();
+				// Values are exactly equal, so include_upper should be true
+				include_upper = true;
+			}
+		}
+
+		// The bucket that starts first contributes the non-overlapping lower
+		// portion, which is returned as a residual.
+		// Example:
+		//		[1,5] & [5,5] ==> [1,5) & [5,5]
+		//		or [1, 10) & [5, 20) ==> [1,5) & [5,10) & [10,20)
+		//		return [1,5) as a residual
+		if (this_starts_before)
 		{
 			CDouble lower_percent =
 				this->GetOverlapPercentage(maxLower, false /*include_point*/);
@@ -1140,7 +1184,10 @@ CBucket::SplitAndMergeBuckets(
 		}
 		else
 		{
-			GPOS_ASSERT(bucket_other->GetLowerBound()->Equals(minLower));
+			// bucket_other contributes the lower part (this_starts_before is
+			// false). MinPoint returns the first arg when values are
+			// epsilon-equal, so minLower may be this->GetLowerBound() even when
+			// bucket_other contributes.
 			CDouble lower_percent = bucket_other->GetOverlapPercentage(
 				maxLower, false /*include_point*/);
 			*result_rows = rows_other;

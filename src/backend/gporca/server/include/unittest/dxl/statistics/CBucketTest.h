@@ -97,6 +97,8 @@ public:
 
 	static GPOS_RESULT EresUnittest_CBucketMergeCommutativitySameUpperBounds();
 
+	static GPOS_RESULT EresUnittest_CBucketMergeCommutativityDoublePrecision();
+
 	static GPOS_RESULT EresUnittest_CBucketMergeCommutativityUnionAll();
 
 	static GPOS_RESULT EresUnittest_CBucketMergeCommutativityDoubleDatum();

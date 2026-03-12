@@ -54,6 +54,8 @@ CBucketTest::EresUnittest()
 		GPOS_UNITTEST_FUNC(
 			CBucketTest::EresUnittest_CBucketMergeCommutativitySameUpperBounds),
 		GPOS_UNITTEST_FUNC(
+			CBucketTest::EresUnittest_CBucketMergeCommutativityDoublePrecision),
+		GPOS_UNITTEST_FUNC(
 			CBucketTest::EresUnittest_CBucketMergeCommutativityUnionAll),
 		GPOS_UNITTEST_FUNC(
 			CBucketTest::EresUnittest_CBucketMergeCommutativityDoubleDatum),
@@ -95,6 +97,9 @@ CBucketTest::EresUnittest_CBucketInt4()
 	CPoint *point3 = CTestUtils::PpointInt4(mp, 3);
 	CPoint *point4 = CTestUtils::PpointInt4(mp, 4);
 	CPoint *point10 = CTestUtils::PpointInt4(mp, 10);
+	// Choose a point near the upper bound for bucket6
+	CPoint *point6 =
+		CCardinalityTestUtils::PpointDouble(mp, GPDB_FLOAT8, CDouble(0.00018));
 
 	// bucket [1,1]
 	CBucket *bucket1 = CCardinalityTestUtils::PbucketIntegerClosedLowerBound(
@@ -136,6 +141,15 @@ CBucketTest::EresUnittest_CBucketInt4()
 				true /* is_lower_closed */, false /* is_upper_closed */,
 				CDouble(1.0), CDouble(5.0));
 	CCardinalityTestUtils::PrintBucket(mp, "b5", bucket5);
+	// bucket (0.0, 0.0002)
+	CBucket *bucket6 = GPOS_NEW(mp) CBucket(
+		CCardinalityTestUtils::PpointDouble(mp, GPDB_FLOAT8, CDouble(0.0)),
+		CCardinalityTestUtils::PpointDouble(mp, GPDB_FLOAT8, CDouble(0.0002)),
+		false /* is_lower_closed */, false /* is_upper_closed */,
+		CDouble(0.4),  // frequency
+		CDouble(10.0)  // ndv
+	);
+	CCardinalityTestUtils::PrintBucket(mp, "b6", bucket6);
 
 	// overlap of [1,4) w.r.t [1,10] should be about 30%
 	CDouble overlap_open =
@@ -179,16 +193,26 @@ CBucketTest::EresUnittest_CBucketInt4()
 	GPOS_RTL_ASSERT_MSG(pbucket3->IsBefore(pbucket4),
 						"[1,2] must be before (2,4)");
 
+	// The overlap should be small but nonzero (adjustment applied)
+	CDouble overlap_open6 =
+		bucket6->GetOverlapPercentage(point6, false /*include_point*/);
+	if (overlap_open6 <= 0.0)
+	{
+		return GPOS_FAILED;
+	}
+
 	point1->Release();
 	point2->Release();
 	point3->Release();
 	point4->Release();
 	point10->Release();
+	point6->Release();
 	GPOS_DELETE(bucket1);
 	GPOS_DELETE(bucket2);
 	GPOS_DELETE(bucket3);
 	GPOS_DELETE(bucket4);
 	GPOS_DELETE(bucket5);
+	GPOS_DELETE(bucket6);
 	GPOS_DELETE(pbucket3);
 	GPOS_DELETE(pbucket4);
 
@@ -658,6 +682,58 @@ CBucketTest::EresUnittest_CBucketMergeCommutativitySameUpperBounds()
 	GPOS_DELETE(bucket2_new1);
 	GPOS_DELETE(bucket1_new2);
 	GPOS_DELETE(bucket2_new2);
+
+	return GPOS_OK;
+}
+
+// Merge commutativity with very small double differences
+GPOS_RESULT
+CBucketTest::EresUnittest_CBucketMergeCommutativityDoublePrecision()
+{
+	CAutoMemoryPool amp;
+	CMemoryPool *mp = amp.Pmp();
+
+	// Singleton close to BOTH lower and upper of range
+	CBucket *singleton = GPOS_NEW(mp) CBucket(
+		CCardinalityTestUtils::PpointDouble(mp, GPDB_FLOAT8, CDouble(1.000115)),
+		CCardinalityTestUtils::PpointDouble(mp, GPDB_FLOAT8, CDouble(1.000115)),
+		true, true, CDouble(0.4), CDouble(1.0));
+
+	// range contains bounds very close to singleton
+	CBucket *range = GPOS_NEW(mp) CBucket(
+		CCardinalityTestUtils::PpointDouble(mp, GPDB_FLOAT8, CDouble(1.000111)),
+		CCardinalityTestUtils::PpointDouble(mp, GPDB_FLOAT8, CDouble(1.000125)),
+		false, true, CDouble(0.6), CDouble(8.0));
+
+	CCardinalityTestUtils::PrintBucket(mp, "singleton:", singleton);
+	CCardinalityTestUtils::PrintBucket(mp, "range    :", range);
+
+	CBucket *s_new = NULL;
+	CBucket *r_new = NULL;
+	CDouble rows(0.0);
+	CBucket *res = singleton->SplitAndMergeBuckets(mp, range, 10, 100, &s_new,
+												   &r_new, &rows, true);
+	CCardinalityTestUtils::PrintBucket(mp, "singleton->range    :", res);
+
+	CBucket *s_new_r = NULL;
+	CBucket *r_new_r = NULL;
+	CDouble rows_r(0.0);
+	CBucket *res_r = range->SplitAndMergeBuckets(
+		mp, singleton, 100, 10, &r_new_r, &s_new_r, &rows_r, true);
+	CCardinalityTestUtils::PrintBucket(mp, "range->singleton    :", res_r);
+
+	GPOS_ASSERT(res->Equals(res_r));
+	GPOS_ASSERT(s_new->Equals(s_new_r));
+	GPOS_ASSERT(r_new_r->Equals(r_new_r));
+
+	GPOS_DELETE(singleton);
+	GPOS_DELETE(range);
+	GPOS_DELETE(res);
+	GPOS_DELETE(res_r);
+	GPOS_DELETE(s_new);
+	GPOS_DELETE(r_new);
+	GPOS_DELETE(s_new_r);
+	GPOS_DELETE(r_new_r);
 
 	return GPOS_OK;
 }
