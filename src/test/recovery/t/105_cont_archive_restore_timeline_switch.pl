@@ -7,7 +7,7 @@ use warnings;
 
 use PostgresNode;
 use TestLib;
-use Test::More tests => 8;
+use Test::More tests => 9;
 use Time::HiRes qw(usleep);
 
 my $node_primary;
@@ -139,6 +139,15 @@ ok($logfile =~ qr/FATAL:  recovery ended before configured restore point pause t
 	'recovery end before target reached is a fatal error');
 
 $node_standby_dr->_update_pid(0);
+
+# Verify that a promoted node with an invalid gp_pause_on_restore_point_replay
+# GUC setting does not encounter a FATAL error after recovery completion.
+$node_standby->append_conf('postgresql.conf', qq(gp_pause_on_restore_point_replay = 'rp_invalid'));
+$node_standby->kill9();
+$node_standby->start();
+$node_standby->poll_query_until('postgres', 'SELECT 1', '1')
+	or die "promoted standby failed to start with invalid gp_pause_on_restore_point_replay GUC set";
+ok(1, 'promoted segment comes up after crash recovery with invalid gp_pause_on_restore_point_replay GUC set');
 
 $node_primary->teardown_node;
 $node_standby->teardown_node;

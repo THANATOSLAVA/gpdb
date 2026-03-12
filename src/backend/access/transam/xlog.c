@@ -7755,8 +7755,10 @@ StartupXLOG(void)
 		 * when gp_pause_on_restore_point_replay has been set - this can
 		 * happen when the value of gp_pause_on_restore_point_replay
 		 * is invalid or a WAL segment file is missing from the archive.
+		 * Only enforce this check when we are in archive recovery.
 		 */
-		if (gp_pause_on_restore_point_replay &&
+		if (ArchiveRecoveryRequested &&
+			gp_pause_on_restore_point_replay &&
 			strcmp(gp_pause_on_restore_point_replay, "") != 0 &&
 			!reachedContinuousRecoveryTarget)
 			ereport(FATAL,
