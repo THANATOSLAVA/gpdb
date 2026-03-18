@@ -32,7 +32,7 @@ test_parallel_retrieve_cursor_extended_query_error: test_parallel_retrieve_curso
 	$(CC) $(CPPFLAGS) -I$(top_builddir)/src/interfaces/libpq -L$(GPHOME)/lib -L$(top_builddir)/src/interfaces/libpq  -o $@ $< -lpq
 
 resgroup_query_pipelining_test: resgroup_query_pipelining_test.c
-	$(CC) $(CPPFLAGS) -L$(top_builddir)/src/backend/libpq  -o $@ $< $(top_builddir)/src/interfaces/libpq/libpq.a $(top_builddir)/src/port/libpgport.a $(top_builddir)/src/common/libpgcommon.a -lgssapi_krb5 -lssl -lcrypto -lpthread
+	$(CC) $(CPPFLAGS) $(LDFLAGS) -L$(top_builddir)/src/backend/libpq  -o $@ $< $(top_builddir)/src/interfaces/libpq/libpq.a $(top_builddir)/src/port/libpgport.a $(top_builddir)/src/common/libpgcommon.a -lgssapi_krb5 -lssl -lcrypto -lpthread
 
 extended_protocol_resgroup: extended_protocol_resgroup.c
 	$(CC) $(CPPFLAGS) -I$(top_builddir)/src/interfaces/libpq -L$(GPHOME)/lib -L$(top_builddir)/src/interfaces/libpq  -o $@ $< -lpq
