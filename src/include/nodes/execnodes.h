@@ -311,6 +311,19 @@ typedef struct JunkFilter
 typedef void *RelationUpdateDesc;
 typedef void *RelationDeleteDesc;
 
+/*
+ * ParentChildPartitionMatchState tracks the state to compare child and parent
+ * partition table tuple descriptors used during INSERT in slot_get_partition(),
+ * and during UPDATE in checkPartitionUpdate(). UNCHECKED must be 0 so
+ * that zero initialized structs start in the correct initial state.
+ */
+typedef enum ParentChildPartitionMatchState
+{
+	PARENT_CHILD_PARTITION_TUPLE_DESC_UNCHECKED = 0,
+	PARENT_CHILD_PARTITION_TUPLE_DESC_MATCH,				/* descriptors match; no remap needed */
+	PARENT_CHILD_PARTITION_TUPLE_DESC_MISMATCH				/* descriptors differ; remap required */
+} ParentChildPartitionMatchState;
+
 /* ----------------
  *	  ResultRelInfo information
  *
@@ -384,9 +397,9 @@ typedef struct ResultRelInfo
 	TupleTableSlot *ri_resultSlot;
 	/* Parent relation in checkPartitionUpdate */
 	Relation	ri_PartitionParent;
-	/* tupdesc_match for checkPartitionUpdate */
-	int			ri_PartCheckTupDescMatch;
-	/* Attribute map in checkPartitionUpdate */
+	/* Tracks state between calls to checkPartitionUpdate if child and parent tuple descriptors match */
+	ParentChildPartitionMatchState ri_PartCheckTupDescMatch;
+	/* child to parent partition table attribute map used in checkPartitionUpdate */
 	struct AttrMap *ri_PartCheckMap;
 
 	/*

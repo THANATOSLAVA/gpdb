@@ -1222,7 +1222,7 @@ checkPartitionUpdate(EState *estate, TupleTableSlot *partslot,
 	if (resultRelInfo->ri_PartitionParent &&
 		parentRelid != RelationGetRelid(resultRelInfo->ri_PartitionParent))
 	{
-		resultRelInfo->ri_PartCheckTupDescMatch = 0;
+		resultRelInfo->ri_PartCheckTupDescMatch = PARENT_CHILD_PARTITION_TUPLE_DESC_UNCHECKED;
 		if (resultRelInfo->ri_PartCheckMap != NULL)
 			pfree(resultRelInfo->ri_PartCheckMap);
 		if (resultRelInfo->ri_PartitionParent)
@@ -1232,11 +1232,12 @@ checkPartitionUpdate(EState *estate, TupleTableSlot *partslot,
 	/*
 	 * Check this at the first pass only to avoid repeated catalog access.
 	 */
-	if (resultRelInfo->ri_PartCheckTupDescMatch == 0 &&
+	if (resultRelInfo->ri_PartCheckTupDescMatch == PARENT_CHILD_PARTITION_TUPLE_DESC_UNCHECKED &&
 		parentRelid != RelationGetRelid(resultRelInfo->ri_RelationDesc))
 	{
 		Relation	parentRel;
 		TupleDesc	resultTupdesc, parentTupdesc;
+		resultRelInfo->ri_PartCheckTupDescMatch = PARENT_CHILD_PARTITION_TUPLE_DESC_MATCH;
 
 		/*
 		 * We are on a child part, let's see the tuple descriptor looks like
@@ -1259,16 +1260,14 @@ checkPartitionUpdate(EState *estate, TupleTableSlot *partslot,
 			/* And save it for later use. */
 			resultRelInfo->ri_PartCheckMap = map;
 
-			resultRelInfo->ri_PartCheckTupDescMatch = -1;
+			resultRelInfo->ri_PartCheckTupDescMatch = PARENT_CHILD_PARTITION_TUPLE_DESC_MISMATCH;
 		}
-		else
-			resultRelInfo->ri_PartCheckTupDescMatch = 1;
 
 		resultRelInfo->ri_PartitionParent = parentRel;
 		/* parentRel will be closed as part of ResultRelInfo cleanup */
 	}
 
-	if (resultRelInfo->ri_PartCheckMap != NULL)
+	if (resultRelInfo->ri_PartCheckTupDescMatch == PARENT_CHILD_PARTITION_TUPLE_DESC_MISMATCH)
 	{
 		Datum	   *parent_values;
 		bool	   *parent_nulls;
@@ -1277,6 +1276,7 @@ checkPartitionUpdate(EState *estate, TupleTableSlot *partslot,
 		AttrMap	   *map;
 
 		Assert(parentRel != NULL);
+		Assert(resultRelInfo->ri_PartCheckMap != NULL);
 		parentTupdesc = RelationGetDescr(parentRel);
 
 		/*
@@ -1303,13 +1303,14 @@ checkPartitionUpdate(EState *estate, TupleTableSlot *partslot,
 	else
 	{
 		/*
-		 * map == NULL means we can just fetch values/nulls from the
-		 * current slot.
+		 * The parent and child partition tuple descriptors match or are not yet
+		 * checked (such as if the target is the parent itself). Since the child
+		 * and parent layouts are identical the slot values & nulls for the
+		 * tuple being updated can directly be used.
 		 */
 		Assert(nulls == NULL && tupdesc == NULL);
 		max_attr = estate->es_partition_state->max_partition_attr;
 		slot_getsomeattrs(partslot, max_attr);
-		/* values/nulls pointing to partslot's array. */
 		values = slot_get_values(partslot);
 		nulls = slot_get_isnull(partslot);
 		tupdesc = partslot->tts_tupleDescriptor;
