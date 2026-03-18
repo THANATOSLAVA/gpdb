@@ -1,6 +1,6 @@
 module github.com/greenplum-db/gpdb/gpservice
 
-go 1.25.7
+go 1.25.8
 
 require (
 	github.com/DATA-DOG/go-sqlmock v1.5.2
@@ -9,9 +9,9 @@ require (
 	github.com/onsi/gomega v1.39.1
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/sergi/go-diff v1.4.0
-	github.gwd.broadcom.net/TNZ/gp-common-go-libs v1.0.35
-	golang.org/x/crypto v0.48.0
-	golang.org/x/exp v0.0.0-20260211191109-2735e65f0518
+	github.gwd.broadcom.net/TNZ/gp-common-go-libs v1.0.36
+	golang.org/x/crypto v0.49.0
+	golang.org/x/exp v0.0.0-20260312153236-7ab1446f8b90
 	gopkg.in/yaml.v3 v3.0.1
 )
 
@@ -44,9 +44,9 @@ require (
 	github.com/spf13/pflag v1.0.10 // indirect
 	github.com/subosito/gotenv v1.6.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.4 // indirect
-	golang.org/x/net v0.50.0 // indirect
-	golang.org/x/sys v0.41.0 // indirect
-	golang.org/x/text v0.34.0 // indirect
+	golang.org/x/net v0.51.0 // indirect
+	golang.org/x/sys v0.42.0 // indirect
+	golang.org/x/text v0.35.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20251222181119-0a764e51fe1b // indirect
 	google.golang.org/protobuf v1.36.11 // indirect
 )
@@ -54,7 +54,7 @@ require (
 require (
 	github.com/golang/mock v1.6.0
 	github.com/golang/protobuf v1.5.4
-	github.com/lib/pq v1.10.9
+	github.com/lib/pq v1.11.2
 	github.com/pkg/errors v0.9.1 // indirect
 	github.com/pkg/sftp v1.13.10
 	github.com/spf13/cobra v1.10.2
