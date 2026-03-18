@@ -4633,27 +4633,109 @@ values_get_partition(Datum *values, bool *nulls, TupleDesc tupdesc,
 /*
  * Find the partition we want and get the ResultRelInfo for the
  * partition.
+ *
+ * There are cases such as dropping a column when inserting directly into a
+ * child partition that results in parent-child tuple descriptors to differ. For
+ * these cases the child's attributes must be remapped to match the parents
+ * since partition selection indexes by the parent's attribute. The attribute
+ * map and parent TupleDesc are lazily built on the first call and cached in
+ * PartitionState for subsequent calls across all rows. The UPDATE path in
+ * checkPartitionUpdate performs similar logic.
  */
 ResultRelInfo *
 slot_get_partition(TupleTableSlot *slot, EState *estate)
 {
-	ResultRelInfo *resultRelInfo;
-	AttrNumber max_attr;
-	Datum *values;
-	bool *nulls;
-
+	PartitionState *ps = estate->es_partition_state;
 	Assert(PointerIsValid(estate->es_result_partitions));
 
-	max_attr = estate->es_partition_state->max_partition_attr;
+	if (ps->match_state == PARENT_CHILD_PARTITION_TUPLE_DESC_UNCHECKED)
+	{
+		Oid			parentOid = estate->es_result_partitions->part->parrelid;
+		Relation	resultRelationDesc = estate->es_result_relation_info->ri_RelationDesc;
 
-	slot_getsomeattrs(slot, max_attr);
-	values = slot_get_values(slot);
-	nulls = slot_get_isnull(slot);
+		ps->match_state = PARENT_CHILD_PARTITION_TUPLE_DESC_MATCH;
 
-	resultRelInfo = get_part(estate, values, nulls, slot->tts_tupleDescriptor,
-							 true);
+		if (RelationGetRelid(resultRelationDesc) != parentOid)
+		{
+			Relation		parentRel;
+			TupleDesc		resultTupdesc;
+			TupleDesc		parentTupdesc;
 
-	return resultRelInfo;
+			/*
+			 * Open the parent relation to compare tuple descriptors.
+			 *
+			 * AccessShareLock is safe for concurrent DML operations, but
+			 * conflicts for DDL operations with AccessExclusiveLock. The lock
+			 * is performant since it is only acquired once and the cached
+			 * attribute map is used for subsequent calls. See isolation2 test
+			 * partition_concurrent_dml.sql.
+			 */
+			parentRel = heap_open(parentOid, AccessShareLock);
+			resultTupdesc = RelationGetDescr(resultRelationDesc);
+			parentTupdesc = RelationGetDescr(parentRel);
+
+			/*
+			 * Parent-child partition tuple descriptors mismatch.
+			 *
+			 * Build a one-time map to translate child to parent attributes.
+			 * This is stored on the parent's tuple descriptor to be used across
+			 * subsequent function calls for each row.
+			 */
+			if (!equalTupleDescs(resultTupdesc, parentTupdesc, false))
+			{
+				MemoryContext oldcxt = MemoryContextSwitchTo(estate->es_query_cxt);
+				map_part_attrs(resultRelationDesc, parentRel, &ps->childToParentAttrMap, true);
+				ps->parentTupDesc = CreateTupleDescCopy(parentRel->rd_att);
+				MemoryContextSwitchTo(oldcxt);
+
+				ps->match_state = PARENT_CHILD_PARTITION_TUPLE_DESC_MISMATCH;
+			}
+
+			heap_close(parentRel, AccessShareLock);
+		}
+	}
+
+	/*
+	 * Parent-child partition tuple descriptors mismatch.
+	 *
+	 * The child partition has a different physical layout than the parent such
+	 * as missing an attisdropped=true placeholder. Remap the child attributes
+	 * to match the parents so that partition selection indexes into the correct
+	 * attribute position.
+	 */
+	if (ps->match_state == PARENT_CHILD_PARTITION_TUPLE_DESC_MISMATCH)
+	{
+		int			natts = ps->parentTupDesc->natts;
+		Datum	   *parent_values;
+		bool	   *parent_nulls;
+		ResultRelInfo *result;
+
+		slot_getallattrs(slot);
+
+		parent_values = palloc(natts * sizeof(Datum));
+		parent_nulls = palloc0(natts * sizeof(bool));
+
+		reconstructTupleValues(ps->childToParentAttrMap,
+							   slot_get_values(slot),
+							   slot_get_isnull(slot),
+							   slot->tts_tupleDescriptor->natts,
+							   parent_values, parent_nulls, natts);
+
+		result = get_part(estate, parent_values, parent_nulls,
+						  ps->parentTupDesc, true);
+
+		pfree(parent_values);
+		pfree(parent_nulls);
+		return result;
+	}
+
+	/*
+	 * Parent-child partition tuple descriptors match. No remap needed.
+	 */
+	Assert(ps->match_state == PARENT_CHILD_PARTITION_TUPLE_DESC_MATCH);
+	slot_getsomeattrs(slot, ps->max_partition_attr);
+	return get_part(estate, slot_get_values(slot), slot_get_isnull(slot),
+	                slot->tts_tupleDescriptor, true);
 }
 
 /* Wrap an attribute map (presumably from base partitioned table to part
@@ -5330,6 +5412,9 @@ createPartitionState(PartitionNode *partsAndRules,
 	PartitionState *partitionState = makeNode(PartitionState);
 	partitionState->accessMethods = createPartitionAccessMethods(num_partition_levels(partsAndRules));
 	partitionState->max_partition_attr = max_partition_attr(partsAndRules);
+	partitionState->match_state = PARENT_CHILD_PARTITION_TUPLE_DESC_UNCHECKED;
+	partitionState->childToParentAttrMap = NULL;
+	partitionState->parentTupDesc = NULL;
 
 	return partitionState;
 }

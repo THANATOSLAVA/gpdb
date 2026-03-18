@@ -451,6 +451,15 @@ typedef struct PartitionState
 
 	AttrNumber	max_partition_attr;
 	PartitionAccessMethods *accessMethods;
+
+	/*
+	 * match_state tracks parent-child tuple descriptor match state between
+	 * successive calls. The attribute map and parent tuple descriptor are only
+	 * set when there is a mismatch between parent and child.
+	 */
+	ParentChildPartitionMatchState match_state;
+	struct AttrMap *childToParentAttrMap;
+	TupleDesc	parentTupDesc;
 } PartitionState;
 
 /*

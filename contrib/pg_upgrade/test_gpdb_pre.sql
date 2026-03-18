@@ -42,3 +42,11 @@ DROP TABLE IF EXISTS public.pt_dropped_col_distkey;
 DROP TABLE IF EXISTS partition_pruning.sales;
 DROP TABLE IF EXISTS public.partdisttest;
 DROP TABLE IF EXISTS public.users_test;
+-- Tables from partition.sql
+DROP TABLE IF EXISTS pt_multi_dropped_col_insert;
+DROP TABLE IF EXISTS pt_dropped_col_list_insert;
+DROP TABLE IF EXISTS pt_dropped_col_default;
+DROP TABLE IF EXISTS pt_dropped_col_split;
+DROP TABLE IF EXISTS pt_dropped_col_copy;
+DROP TABLE IF EXISTS pt_dropped_col_subpart;
+DROP TABLE IF EXISTS pt_dropped_col_after_partkey;

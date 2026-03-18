@@ -3898,6 +3898,204 @@ SELECT * FROM pt_dropped_col_distkey ORDER BY i;
 
 
 --
+-- Test INSERT directly into a child partition when the parent has dropped columns.
+--
+-- When a partitioned table has a dropped column and a new partition is added
+-- with no dropped column placeholder, the attnum's differ between parent and
+-- child. INSERT'ing directly into the child partition would fail with:
+--   ERROR: could not find valid operator, lhstype: 1082, rhstype: 1043, strategy number: 2 (cdbpartition.c:4256)
+--
+-- This issue required:
+-- 1. A column positioned "before" the partition key column is dropped from the
+-- parent. If the column dropped is positioned "after" the partition key then no
+-- mismatch occurs since there is no shift in the partition keys attnum.
+-- 2. The new partition is created "after" the drop column. Partitions existing
+-- before the dropped column inherit the parent's dropped column placeholder
+-- preserving the attribute layout.
+-- 3. The insert occurs directly on the child partition rather than going
+-- through the parent table. Inserts that go through the parent partition use
+-- the parent's tuple descriptor which match the partition metadata.
+--
+-- When a column is dropped the parent maintains a placeholder with
+-- attisdropped=true in pg_attribute to preserve the physical attribute layout
+-- for the on-disk tuples. A child partition created after the dropped column
+-- has no placeholder resulting in less natts then the parent.
+--
+-- When the dropped column is "before" the partition key, the partition key's
+-- attnum differs between the parent and child. Then when INSERT'ing directly
+-- into a child partition, slot_get_partition() gets the tuple slot for the
+-- child's layout. Partition selection in cdbpartition.c indexes into the tuple
+-- descriptor using the parent's attnum resulting in type mismatches. In this
+-- case the btree operator lookup for date vs. varchar failed.
+--
+-- The fix aligns the parent child attnums by remapping the child's attribute
+-- values to the parent's layout before calling partition selection.
+--
+-- Sub-test 1: RANGE partition with multiple dropped columns "before" the
+-- partition key.
+DROP TABLE IF EXISTS pt_multi_dropped_col_insert;
+CREATE TABLE pt_multi_dropped_col_insert (
+    dropped_col1 int, dropped_col2 int,
+    id bigint NOT NULL,
+    part_date date NOT NULL,
+    val text
+) DISTRIBUTED BY (id)
+  PARTITION BY RANGE (part_date) (
+    START ('2026-01-01'::date) END ('2026-01-08'::date) EVERY ('7 days'::interval)
+);
+ALTER TABLE pt_multi_dropped_col_insert DROP COLUMN dropped_col1;
+ALTER TABLE pt_multi_dropped_col_insert DROP COLUMN dropped_col2;
+ALTER TABLE pt_multi_dropped_col_insert
+  ADD PARTITION pnew START ('2026-01-08'::date) END ('2026-01-15'::date);
+
+INSERT INTO pt_multi_dropped_col_insert_1_prt_pnew (id, part_date, val)
+  VALUES (1, '2026-01-10'::date, 'range-partition-with-dropped-cols-allows-inserts');
+SELECT * FROM pt_multi_dropped_col_insert_1_prt_pnew;
+
+-- Sub-test 2: LIST partition with multiple dropped columns "before" the
+-- partition key.
+DROP TABLE IF EXISTS pt_dropped_col_list_insert;
+CREATE TABLE pt_dropped_col_list_insert (
+    dropped_col1 int, dropped_col2 text,
+    id bigint NOT NULL,
+    region text NOT NULL,
+    val text
+) DISTRIBUTED BY (id)
+  PARTITION BY LIST (region) (
+    PARTITION us VALUES ('US'),
+    PARTITION eu VALUES ('EU')
+);
+ALTER TABLE pt_dropped_col_list_insert DROP COLUMN dropped_col1;
+ALTER TABLE pt_dropped_col_list_insert DROP COLUMN dropped_col2;
+ALTER TABLE pt_dropped_col_list_insert
+  ADD PARTITION asia VALUES ('ASIA');
+
+INSERT INTO pt_dropped_col_list_insert_1_prt_asia (id, region, val)
+  VALUES (1, 'ASIA', 'list-partition-with-dropped-cols-allows-inserts');
+SELECT * FROM pt_dropped_col_list_insert_1_prt_asia;
+
+-- Sub-test 3: DEFAULT partition with multiple dropped columns "before" the
+-- partition key.
+DROP TABLE IF EXISTS pt_dropped_col_default;
+CREATE TABLE pt_dropped_col_default (
+    dropped_col1 int, dropped_col2 text,
+    id bigint NOT NULL,
+    part_date date NOT NULL,
+    val text
+) DISTRIBUTED BY (id)
+  PARTITION BY RANGE (part_date) (
+    START ('2026-01-01'::date) END ('2026-01-08'::date) EVERY ('7 days'::interval)
+);
+ALTER TABLE pt_dropped_col_default DROP COLUMN dropped_col1;
+ALTER TABLE pt_dropped_col_default DROP COLUMN dropped_col2;
+ALTER TABLE pt_dropped_col_default ADD DEFAULT PARTITION pdefault;
+
+INSERT INTO pt_dropped_col_default_1_prt_pdefault (id, part_date, val)
+  VALUES (1, '2026-06-15'::date, 'default-partition-with-dropped-cols-allows-inserts');
+SELECT * FROM pt_dropped_col_default_1_prt_pdefault;
+
+-- Sub-test 4: SPLIT PARTITION with multiple dropped columns "before" the
+-- partition key.
+DROP TABLE IF EXISTS pt_dropped_col_split;
+CREATE TABLE pt_dropped_col_split (
+    dropped_col1 int, dropped_col2 text,
+    id bigint NOT NULL,
+    part_date date NOT NULL,
+    val text
+) DISTRIBUTED BY (id)
+  PARTITION BY RANGE (part_date) (
+    START ('2026-01-01'::date) END ('2026-01-15'::date) EVERY ('14 days'::interval)
+);
+ALTER TABLE pt_dropped_col_split DROP COLUMN dropped_col1;
+ALTER TABLE pt_dropped_col_split DROP COLUMN dropped_col2;
+ALTER TABLE pt_dropped_col_split SPLIT PARTITION FOR ('2026-01-01'::date)
+  AT ('2026-01-08'::date) INTO (PARTITION p1, PARTITION p2);
+
+INSERT INTO pt_dropped_col_split_1_prt_p2 (id, part_date, val)
+  VALUES (1, '2026-01-10'::date, 'split-partition-with-dropped-cols-allows-inserts');
+SELECT * FROM pt_dropped_col_split_1_prt_p2;
+
+-- Sub-test 5: COPY INTO child partition with dropped columns.
+DROP TABLE IF EXISTS pt_dropped_col_copy;
+CREATE TABLE pt_dropped_col_copy (
+    dropped_col1 int, dropped_col2 text,
+    id bigint NOT NULL,
+    part_date date NOT NULL,
+    val text
+) DISTRIBUTED BY (id)
+  PARTITION BY RANGE (part_date) (
+    START ('2026-01-01'::date) END ('2026-01-08'::date) EVERY ('7 days'::interval)
+);
+ALTER TABLE pt_dropped_col_copy DROP COLUMN dropped_col1;
+ALTER TABLE pt_dropped_col_copy DROP COLUMN dropped_col2;
+ALTER TABLE pt_dropped_col_copy
+  ADD PARTITION pnew START ('2026-01-08'::date) END ('2026-01-15'::date);
+
+COPY pt_dropped_col_copy_1_prt_pnew (id, part_date, val) FROM stdin;
+1	2026-01-10	copy-into-child-partition-with-dropped-cols
+2	2026-01-12	copy-into-child-partition-second-row
+\.
+SELECT * FROM pt_dropped_col_copy_1_prt_pnew ORDER BY id;
+
+-- Sub-test 6: Multi-level subpartition with dropped columns.
+-- When the INSERT targets a leaf at the deepest level there is a tuple
+-- descriptor mismatch and a remap across multiple partition levels is needed.
+DROP TABLE IF EXISTS pt_dropped_col_subpart;
+CREATE TABLE pt_dropped_col_subpart (
+    dropped_col1 int, dropped_col2 text,
+    id bigint NOT NULL,
+    part_date date NOT NULL,
+    region text NOT NULL,
+    val text
+) DISTRIBUTED BY (id)
+  PARTITION BY RANGE (part_date)
+    SUBPARTITION BY LIST (region)
+    SUBPARTITION TEMPLATE (
+      SUBPARTITION us VALUES ('US'),
+      SUBPARTITION eu VALUES ('EU')
+    )
+  (
+    START ('2026-01-01'::date) END ('2026-01-08'::date) EVERY ('7 days'::interval)
+  );
+ALTER TABLE pt_dropped_col_subpart DROP COLUMN dropped_col1;
+ALTER TABLE pt_dropped_col_subpart DROP COLUMN dropped_col2;
+ALTER TABLE pt_dropped_col_subpart
+  ADD PARTITION pnew START ('2026-01-08'::date) END ('2026-01-15'::date);
+
+INSERT INTO pt_dropped_col_subpart_1_prt_pnew_2_prt_us (id, part_date, region, val)
+  VALUES (1, '2026-01-10'::date, 'US', 'subpart-leaf-with-dropped-cols-allows-inserts');
+INSERT INTO pt_dropped_col_subpart_1_prt_pnew_2_prt_eu (id, part_date, region, val)
+  VALUES (2, '2026-01-11'::date, 'EU', 'subpart-leaf-eu-with-dropped-cols');
+SELECT * FROM pt_dropped_col_subpart_1_prt_pnew ORDER BY id;
+
+-- Sub-test 7: Range partition with multiple dropped columns "after" the
+-- partition key.
+-- A parent-child tuple descriptor mismatch still occurs since they differ in
+-- natts even though partition selection would succeed without a remapping.
+DROP TABLE IF EXISTS pt_dropped_col_after_partkey;
+CREATE TABLE pt_dropped_col_after_partkey (
+    id bigint NOT NULL,
+    part_date date NOT NULL,
+    to_drop1 int,
+    to_drop2 text,
+    val text
+) DISTRIBUTED BY (id)
+  PARTITION BY RANGE (part_date) (
+    START ('2026-01-01'::date) END ('2026-01-08'::date) EVERY ('7 days'::interval)
+);
+ALTER TABLE pt_dropped_col_after_partkey DROP COLUMN to_drop1;
+ALTER TABLE pt_dropped_col_after_partkey DROP COLUMN to_drop2;
+ALTER TABLE pt_dropped_col_after_partkey
+  ADD PARTITION pnew START ('2026-01-08'::date) END ('2026-01-15'::date);
+
+INSERT INTO pt_dropped_col_after_partkey_1_prt_pnew (id, part_date, val)
+  VALUES (1, '2026-01-10'::date, 'dropped-col-after-partkey-no-mismatch');
+SELECT * FROM pt_dropped_col_after_partkey_1_prt_pnew;
+
+-- Don't drop the tables to leave for pg_upgrade testing.
+
+
+--
 -- Test split default partition while per tuple memory context is reset
 --
 drop table if exists test_split_part cascade;
