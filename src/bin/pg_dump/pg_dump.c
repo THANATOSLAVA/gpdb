@@ -342,10 +342,7 @@ main(int argc, char **argv)
 	int			c;
 	const char *filename = NULL;
 	const char *format = "p";
-	const char *dbname = NULL;
-	const char *pghost = NULL;
-	const char *pgport = NULL;
-	const char *username = NULL;
+	ConnParams	cparams;
 	const char *dumpencoding = NULL;
 	bool		oids = false;
 	TableInfo  *tblinfo;
@@ -355,7 +352,6 @@ main(int argc, char **argv)
 	DumpableObject *boundaryObjs;
 	int			i;
 	int			numWorkers = 1;
-	enum trivalue prompt_password = TRI_DEFAULT;
 	int			compressLevel = -1;
 	int			plainText = 0;
 	int			outputClean = 0;
@@ -459,6 +455,10 @@ main(int argc, char **argv)
 	 */
 	init_parallel_dump_utils();
 
+	/* Initialize connection parameters */
+	memset(&cparams, 0, sizeof(cparams));
+	cparams.promptPassword = TRI_DEFAULT;
+
 	g_verbose = false;
 
 	strcpy(g_comment_start, "-- ");
@@ -510,9 +510,9 @@ main(int argc, char **argv)
 				outputCreateDB = 1;
 				break;
 
-			case 'd':			/* database name */
-				dbname = pg_strdup(optarg);
-				break;
+		case 'd':			/* database name */
+			cparams.dbname = pg_strdup(optarg);
+			break;
 
 			case 'E':			/* Dump encoding */
 				dumpencoding = pg_strdup(optarg);
@@ -526,9 +526,9 @@ main(int argc, char **argv)
 				format = pg_strdup(optarg);
 				break;
 
-			case 'h':			/* server host */
-				pghost = pg_strdup(optarg);
-				break;
+		case 'h':			/* server host */
+			cparams.pghost = pg_strdup(optarg);
+			break;
 
 			case 'i':
 				/* ignored, deprecated option */
@@ -555,9 +555,9 @@ main(int argc, char **argv)
 				outputNoOwner = 1;
 				break;
 
-			case 'p':			/* server port */
-				pgport = pg_strdup(optarg);
-				break;
+		case 'p':			/* server port */
+			cparams.pgport = pg_strdup(optarg);
+			break;
 
 			case 'R':
 				/* no-op, still accepted for backwards compatibility */
@@ -580,26 +580,26 @@ main(int argc, char **argv)
 				simple_string_list_append(&table_exclude_patterns, optarg);
 				break;
 
-			case 'u':
-				prompt_password = TRI_YES;
-				username = simple_prompt("User name: ", 100, true);
-				break;
+		case 'u':
+			cparams.promptPassword = TRI_YES;
+			cparams.username = simple_prompt("User name: ", 100, true);
+			break;
 
-			case 'U':
-				username = pg_strdup(optarg);
-				break;
+		case 'U':
+			cparams.username = pg_strdup(optarg);
+			break;
 
 			case 'v':			/* verbose */
 				g_verbose = true;
 				break;
 
-			case 'w':
-				prompt_password = TRI_NO;
-				break;
+		case 'w':
+			cparams.promptPassword = TRI_NO;
+			break;
 
-			case 'W':
-				prompt_password = TRI_YES;
-				break;
+		case 'W':
+			cparams.promptPassword = TRI_YES;
+			break;
 
 			case 'x':			/* skip ACL dump */
 				aclsSkip = true;
@@ -672,8 +672,8 @@ main(int argc, char **argv)
 	 * Non-option argument specifies database name as long as it wasn't
 	 * already specified with -d / --dbname
 	 */
-	if (optind < argc && dbname == NULL)
-		dbname = argv[optind++];
+	if (optind < argc && cparams.dbname == NULL)
+		cparams.dbname = argv[optind++];
 
 	/* Complain if any arguments remain */
 	if (optind < argc)
@@ -778,7 +778,8 @@ main(int argc, char **argv)
 	 * Open the database using the Archiver, so it knows about it. Errors mean
 	 * death.
 	 */
-	ConnectDatabase(fout, dbname, pghost, pgport, username, prompt_password, binary_upgrade);
+	cparams.binary_upgrade = binary_upgrade ? true : false;
+	ConnectDatabase(fout, &cparams, false);
 	setup_connection(fout, dumpencoding, use_role);
 
 	/*
@@ -1003,6 +1004,9 @@ main(int argc, char **argv)
 	ropt->suppressDumpWarnings = true;	/* We've already shown them */
 
 	ropt->binary_upgrade = binary_upgrade;
+
+	/* Copy connection parameters so reconnects use the same settings */
+	ropt->cparams = cparams;
 
 	SetArchiveRestoreOptions(fout, ropt);
 

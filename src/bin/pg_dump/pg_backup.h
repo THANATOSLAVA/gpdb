@@ -72,6 +72,22 @@ typedef enum _teSection
 	SECTION_POST_DATA			/* stuff to be processed after data */
 } teSection;
 
+/* Parameters needed by ConnectDatabase; same for dump and restore */
+typedef struct _connParams
+{
+	/* These fields record the actual command line parameters */
+	char	   *dbname;			/* this may be a connstring! */
+	char	   *pgport;
+	char	   *pghost;
+	char	   *username;
+	trivalue	promptPassword;
+	/* If not NULL, this overrides the dbname obtained from command line */
+	/* (but *only* the DB name, not anything else in the connstring) */
+	char	   *override_dbname;
+	/* GPDB: connect with gp_session_role=utility when true */
+	bool		binary_upgrade;
+} ConnParams;
+
 /* We need one enum entry per prepared query in pg_dump */
 enum _dumpPreparedQueries
 {
@@ -88,20 +104,6 @@ enum _dumpPreparedQueries
 	PREPQUERY_GETDOMAINCONSTRAINTS,
 	NUM_PREP_QUERIES			/* must be last */
 };
-
-/* Parameters needed by ConnectDatabase; same for dump and restore */
-typedef struct _connParams
-{
-	/* These fields record the actual command line parameters */
-	char	   *dbname;			/* this may be a connstring! */
-	char	   *pgport;
-	char	   *pghost;
-	char	   *username;
-	trivalue	promptPassword;
-	/* If not NULL, this overrides the dbname obtained from command line */
-	/* (but *only* the DB name, not anything else in the connstring) */
-	char	   *override_dbname;
-} ConnParams;
 
 /*
  *	We may want to have some more user-readable data, but in the mean
@@ -178,12 +180,9 @@ typedef struct _restoreOptions
 	SimpleStringList tableNames;
 
 	int			useDB;
-	char	   *dbname;			/* subject to expand_dbname */
-	char	   *pgport;
-	char	   *pghost;
-	char	   *username;
+	ConnParams	cparams;		/* parameters to use if useDB */
+
 	int			noDataForFailedTables;
-	enum trivalue promptPassword;
 	int			exit_on_error;
 	int			compression;
 	int			suppressDumpWarnings;	/* Suppress output of WARNING entries
@@ -201,13 +200,9 @@ typedef void (*SetupWorkerPtr) (Archive *AH, RestoreOptions *ropt);
  * Main archiver interface.
  */
 
-extern void ConnectDatabase(Archive *AH,
-				const char *dbname,
-				const char *pghost,
-				const char *pgport,
-				const char *username,
-				enum trivalue prompt_password,
-				bool binary_upgrade);
+extern void ConnectDatabase(Archive *AHX,
+							const ConnParams *cparams,
+							bool isReconnect);
 extern void DisconnectDatabase(Archive *AHX);
 extern PGconn *GetConnection(Archive *AHX);
 
