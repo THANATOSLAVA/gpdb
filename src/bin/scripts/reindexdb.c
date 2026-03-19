@@ -15,19 +15,22 @@
 
 
 static void reindex_one_database(const char *name, const char *dbname,
-					 const char *type, const char *host,
-					 const char *port, const char *username,
-					 enum trivalue prompt_password, const char *progname,
-					 bool echo);
+				 const char *type, const char *host,
+				 const char *port, const char *username,
+				 enum trivalue prompt_password, const char *progname,
+				 bool echo);
 static void reindex_all_databases(const char *maintenance_db,
-					  const char *host, const char *port,
-					  const char *username, enum trivalue prompt_password,
-					  const char *progname, bool echo,
-					  bool quiet);
+				  const char *host, const char *port,
+				  const char *username, enum trivalue prompt_password,
+				  const char *progname, bool echo,
+				  bool quiet);
 static void reindex_system_catalogs(const char *dbname,
-						const char *host, const char *port,
-						const char *username, enum trivalue prompt_password,
-						const char *progname, bool echo);
+					const char *host, const char *port,
+					const char *username, enum trivalue prompt_password,
+					const char *progname, bool echo);
+static void reindex_one_database_cparams(const ConnParams *cparams,
+					 const char *name, const char *type,
+					 const char *progname, bool echo);
 static void help(const char *progname);
 
 int
@@ -280,21 +283,26 @@ reindex_one_database(const char *name, const char *dbname, const char *type,
 
 static void
 reindex_all_databases(const char *maintenance_db,
-					  const char *host, const char *port,
-					  const char *username, enum trivalue prompt_password,
-					  const char *progname, bool echo, bool quiet)
+				  const char *host, const char *port,
+				  const char *username, enum trivalue prompt_password,
+				  const char *progname, bool echo, bool quiet)
 {
 	PGconn	   *conn;
 	PGresult   *result;
-	PQExpBufferData connstr;
+	ConnParams	cparams;
 	int			i;
 
-	conn = connectMaintenanceDatabase(maintenance_db, host, port, username,
-									  prompt_password, progname, echo);
+	cparams.dbname = maintenance_db;
+	cparams.pghost = host;
+	cparams.pgport = port;
+	cparams.pguser = username;
+	cparams.prompt_password = prompt_password;
+	cparams.override_dbname = NULL;
+
+	conn = connectMaintenanceDatabaseParams(&cparams, progname, echo);
 	result = executeQuery(conn, "SELECT datname FROM pg_database WHERE datallowconn ORDER BY 1;", progname, echo);
 	PQfinish(conn);
 
-	initPQExpBuffer(&connstr);
 	for (i = 0; i < PQntuples(result); i++)
 	{
 		char	   *dbname = PQgetvalue(result, i, 0);
@@ -305,17 +313,52 @@ reindex_all_databases(const char *maintenance_db,
 			fflush(stdout);
 		}
 
-		resetPQExpBuffer(&connstr);
-		appendPQExpBuffer(&connstr, "dbname=");
-		appendConnStrVal(&connstr, dbname);
+		cparams.override_dbname = dbname;
 
-		reindex_one_database(NULL, connstr.data, "DATABASE", host,
-							 port, username, prompt_password,
-							 progname, echo);
+		reindex_one_database_cparams(&cparams, NULL, "DATABASE", progname, echo);
 	}
-	termPQExpBuffer(&connstr);
 
 	PQclear(result);
+}
+
+static void
+reindex_one_database_cparams(const ConnParams *cparams, const char *name,
+							 const char *type, const char *progname, bool echo)
+{
+	PQExpBufferData sql;
+	PGconn	   *conn;
+
+	conn = connectDatabaseParams(cparams, progname, echo, false);
+
+	initPQExpBuffer(&sql);
+
+	appendPQExpBufferStr(&sql, "REINDEX ");
+	appendPQExpBufferStr(&sql, type);
+	appendPQExpBufferChar(&sql, ' ');
+	if (strcmp(type, "TABLE") == 0 ||
+		strcmp(type, "INDEX") == 0)
+		appendQualifiedRelation(&sql, name, conn, progname, echo);
+	else if (strcmp(type, "DATABASE") == 0)
+		appendPQExpBufferStr(&sql, fmtIdEnc(PQdb(conn), PQclientEncoding(conn)));
+	appendPQExpBufferChar(&sql, ';');
+
+	if (!executeMaintenanceCommand(conn, sql.data, echo))
+	{
+		if (strcmp(type, "TABLE") == 0)
+			fprintf(stderr, _("%s: reindexing of table \"%s\" in database \"%s\" failed: %s"),
+					progname, name, PQdb(conn), PQerrorMessage(conn));
+		else if (strcmp(type, "INDEX") == 0)
+			fprintf(stderr, _("%s: reindexing of index \"%s\" in database \"%s\" failed: %s"),
+					progname, name, PQdb(conn), PQerrorMessage(conn));
+		else
+			fprintf(stderr, _("%s: reindexing of database \"%s\" failed: %s"),
+					progname, PQdb(conn), PQerrorMessage(conn));
+		PQfinish(conn);
+		exit(1);
+	}
+
+	PQfinish(conn);
+	termPQExpBuffer(&sql);
 }
 
 static void

@@ -55,20 +55,21 @@ handle_help_version_opts(int argc, char *argv[],
 
 
 /*
- * Make a database connection with the given parameters.  An
- * interactive password prompt is automatically issued if required.
+ * Make a database connection with the given parameters.
+ *
+ * An interactive password prompt is automatically issued if needed.
+ * cparams->override_dbname, if not NULL, overrides the database name
+ * for the connection (but not other fields in the connstring).
  */
 PGconn *
-connectDatabase(const char *dbname, const char *pghost,
-				const char *pgport, const char *pguser,
-				enum trivalue prompt_password, const char *progname,
-				bool echo, bool fail_ok)
+connectDatabaseParams(const ConnParams *cparams, const char *progname,
+					  bool echo, bool fail_ok)
 {
 	PGconn	   *conn;
 	char	   *password = NULL;
 	bool		new_pass;
 
-	if (prompt_password == TRI_YES)
+	if (cparams->prompt_password == TRI_YES)
 		password = simple_prompt("Password: ", 100, false);
 
 	/*
@@ -77,42 +78,49 @@ connectDatabase(const char *dbname, const char *pghost,
 	 */
 	do
 	{
-#define PARAMS_ARRAY_SIZE	7
-		const char **keywords = pg_malloc(PARAMS_ARRAY_SIZE * sizeof(*keywords));
-		const char **values = pg_malloc(PARAMS_ARRAY_SIZE * sizeof(*values));
+		const char *keywords[9];
+		const char *values[9];
+		int			i = 0;
 
-		keywords[0] = "host";
-		values[0] = pghost;
-		keywords[1] = "port";
-		values[1] = pgport;
-		keywords[2] = "user";
-		values[2] = pguser;
-		keywords[3] = "password";
-		values[3] = password;
-		keywords[4] = "dbname";
-		values[4] = dbname;
-		keywords[5] = "fallback_application_name";
-		values[5] = progname;
-		keywords[6] = NULL;
-		values[6] = NULL;
+		/*
+		 * If dbname is a connstring, its entries can override the other
+		 * values obtained from cparams; but in turn, override_dbname can
+		 * override the dbname component of it.
+		 */
+		keywords[i] = "host";
+		values[i++] = cparams->pghost;
+		keywords[i] = "port";
+		values[i++] = cparams->pgport;
+		keywords[i] = "user";
+		values[i++] = cparams->pguser;
+		keywords[i] = "password";
+		values[i++] = password;
+		keywords[i] = "dbname";
+		values[i++] = cparams->dbname;
+		if (cparams->override_dbname)
+		{
+			keywords[i] = "dbname";
+			values[i++] = cparams->override_dbname;
+		}
+		keywords[i] = "fallback_application_name";
+		values[i++] = progname;
+		keywords[i] = NULL;
+		values[i] = NULL;
 
 		new_pass = false;
 		conn = PQconnectdbParams(keywords, values, true);
 
-		free(keywords);
-		free(values);
-
 		if (!conn)
 		{
 			fprintf(stderr, _("%s: could not connect to database %s\n"),
-					progname, dbname);
+					progname, cparams->dbname);
 			exit(1);
 		}
 
 		if (PQstatus(conn) == CONNECTION_BAD &&
 			PQconnectionNeedsPassword(conn) &&
 			password == NULL &&
-			prompt_password != TRI_NO)
+			cparams->prompt_password != TRI_NO)
 		{
 			PQfinish(conn);
 			password = simple_prompt("Password: ", 100, false);
@@ -132,7 +140,7 @@ connectDatabase(const char *dbname, const char *pghost,
 			return NULL;
 		}
 		fprintf(stderr, _("%s: could not connect to database %s: %s"),
-				progname, dbname, PQerrorMessage(conn));
+				progname, cparams->dbname, PQerrorMessage(conn));
 		exit(1);
 	}
 
@@ -143,7 +151,56 @@ connectDatabase(const char *dbname, const char *pghost,
 }
 
 /*
- * Try to connect to the appropriate maintenance database.
+ * Compatibility wrapper: make a database connection with flat parameters.
+ */
+PGconn *
+connectDatabase(const char *dbname, const char *pghost,
+				const char *pgport, const char *pguser,
+				enum trivalue prompt_password, const char *progname,
+				bool echo, bool fail_ok)
+{
+	ConnParams	cparams;
+
+	cparams.dbname = dbname;
+	cparams.pghost = pghost;
+	cparams.pgport = pgport;
+	cparams.pguser = pguser;
+	cparams.prompt_password = prompt_password;
+	cparams.override_dbname = NULL;
+
+	return connectDatabaseParams(&cparams, progname, echo, fail_ok);
+}
+
+/*
+ * Try to connect to the appropriate maintenance database using ConnParams.
+ * This differs from connectDatabaseParams only in that it has a rule for
+ * inserting a default "dbname" if none was given.  Note that cparams->dbname
+ * should typically come from a --maintenance-db command line parameter.
+ */
+PGconn *
+connectMaintenanceDatabaseParams(ConnParams *cparams,
+								 const char *progname, bool echo)
+{
+	PGconn	   *conn;
+
+	/* If a maintenance database name was specified, just connect to it. */
+	if (cparams->dbname)
+		return connectDatabaseParams(cparams, progname, echo, false);
+
+	/* Otherwise, try postgres first and then template1. */
+	cparams->dbname = "postgres";
+	conn = connectDatabaseParams(cparams, progname, echo, true);
+	if (!conn)
+	{
+		cparams->dbname = "template1";
+		conn = connectDatabaseParams(cparams, progname, echo, false);
+	}
+	return conn;
+}
+
+/*
+ * Compatibility wrapper: try to connect to the appropriate maintenance
+ * database with flat parameters.
  */
 PGconn *
 connectMaintenanceDatabase(const char *maintenance_db,
@@ -151,21 +208,16 @@ connectMaintenanceDatabase(const char *maintenance_db,
 						   const char *pguser, enum trivalue prompt_password,
 						   const char *progname, bool echo)
 {
-	PGconn	   *conn;
+	ConnParams	cparams;
 
-	/* If a maintenance database name was specified, just connect to it. */
-	if (maintenance_db)
-		return connectDatabase(maintenance_db, pghost, pgport, pguser,
-							   prompt_password, progname, echo, false);
+	cparams.dbname = maintenance_db;
+	cparams.pghost = pghost;
+	cparams.pgport = pgport;
+	cparams.pguser = pguser;
+	cparams.prompt_password = prompt_password;
+	cparams.override_dbname = NULL;
 
-	/* Otherwise, try postgres first and then template1. */
-	conn = connectDatabase("postgres", pghost, pgport, pguser, prompt_password,
-						   progname, echo, true);
-	if (!conn)
-		conn = connectDatabase("template1", pghost, pgport, pguser,
-							   prompt_password, progname, echo, false);
-
-	return conn;
+	return connectMaintenanceDatabaseParams(&cparams, progname, echo);
 }
 
 /*
