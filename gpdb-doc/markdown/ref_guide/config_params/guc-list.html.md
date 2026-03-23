@@ -2973,6 +2973,21 @@ Sets the types of queries managed by resource queues. If set to on, then `SELECT
 |-----------|-------|-------------------|
 |Boolean|off|master, system, restart|
 
+## <a id="restrict_nonsystem_relation_kind"></a>restrict\_nonsystem\_relation\_kind
+
+Restricts which kinds of non-system relations can be accessed during a session. This GUC is used by `pg_dump` to protect against privilege-escalation attacks (CVE-2024-7348) where a malicious user could replace a table or sequence with a view or foreign table of the same name during a dump operation, potentially causing `pg_dump` to execute arbitrary SQL with superuser privileges.
+
+The value is a comma-separated list of relation kinds to restrict. Accepted values are:
+
+- `view` — disallow access to non-system views
+- `foreign-table` — disallow access to non-system foreign tables
+
+An empty string (the default) imposes no restrictions.
+
+|Value Range|Default|Set Classifications|
+|-----------|-------|-------------------|
+|A comma-separated list containing any combination of `view`, `foreign-table`|\(empty string\)|master, session, reload|
+
 ## <a id="runaway_detector_activation_percent"></a>runaway\_detector\_activation\_percent
 
 For queries that are managed by resource queues or resource groups, this parameter determines when Greenplum Database terminates running queries based on the amount of memory the queries are using. A value of 100 deactivates the automatic termination of queries based on the percentage of memory that is utilized.

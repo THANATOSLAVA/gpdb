@@ -347,6 +347,7 @@ These configuration parameters set defaults that are used for client connections
 - [default_transaction_deferrable](guc-list.html#default_transaction_deferrable)
 - [default_transaction_isolation](guc-list.html#default_transaction_isolation)
 - [default_transaction_read_only](guc-list.html#default_transaction_read_only)
+- [restrict_nonsystem_relation_kind](guc-list.html#restrict_nonsystem_relation_kind)
 - [search_path](guc-list.html#search_path)
 - [statement_timeout](guc-list.html#statement_timeout)
 - [temp_tablespaces](guc-list.html#temp_tablespaces)
