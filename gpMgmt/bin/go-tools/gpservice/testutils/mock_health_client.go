@@ -27,6 +27,10 @@ func (m *MockHealthClient) Check(ctx context.Context, in *healthpb.HealthCheckRe
 	}, m.err
 }
 
+func (m *MockHealthClient) List(ctx context.Context, in *healthpb.HealthListRequest, opts ...grpc.CallOption) (*healthpb.HealthListResponse, error) {
+	return &healthpb.HealthListResponse{}, m.err
+}
+
 func (m *MockHealthClient) Watch(ctx context.Context, in *healthpb.HealthCheckRequest, opts ...grpc.CallOption) (healthpb.Health_WatchClient, error) {
 	return nil, m.err
 }
