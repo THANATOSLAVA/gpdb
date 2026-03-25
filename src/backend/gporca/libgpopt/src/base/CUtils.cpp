@@ -2152,7 +2152,7 @@ CUtils::PexprLogicalProject(CMemoryPool *mp, CExpression *pexpr,
 		for (ULONG ul = 0; ul < arity; ul++)
 		{
 			CExpression *pexprPrEl = (*pexprPrjList)[ul];
-			col_factory->AddComputedToUsedColsMap(pexprPrEl);
+			col_factory->MapComputedColDependency(pexprPrEl);
 		}
 	}
 	return GPOS_NEW(mp)
@@ -3925,6 +3925,10 @@ CUtils::PpartcnstrFromMDPartCnstr(CMemoryPool *mp, CMDAccessor *md_accessor,
 	else
 	{
 		CColRefSetArray *pdrgpcrs = NULL;
+		// Use appendOr=true to avoid expensive merge of adjacent ranges.
+		// CPartConstraint is a root-level summary used for whole-table
+		// pruning (contradiction/subsumption), not leaf selection, so
+		// unmerged ranges are semantically equivalent and faster to build.
 		CConstraint *pcnstr = CConstraint::PcnstrFromScalarExpr(
 			mp, pexprPartCnstr, &pdrgpcrs, false /*infer_nulls_as*/,
 			true /*appendOr*/);

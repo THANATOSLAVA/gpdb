@@ -19,6 +19,7 @@ OBJS        = CAutoOptCtxt.o \
               CColConstraintsHashMapper.o \
               CColRef.o \
               CColRefComputed.o \
+              CColRefPhantom.o \
               CColRefSet.o \
               CColRefSetIter.o \
               CColRefTable.o \

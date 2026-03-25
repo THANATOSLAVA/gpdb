@@ -16,7 +16,9 @@
 #include "gpos/common/CSyncHashtable.h"
 
 #include "gpopt/base/CColRefSet.h"
+#include "gpopt/mdcache/CMDAccessor.h"
 #include "gpopt/metadata/CColumnDescriptor.h"
+#include "gpopt/operators/CExpression.h"
 #include "naucrates/md/IMDId.h"
 #include "naucrates/md/IMDType.h"
 
@@ -26,6 +28,26 @@ class CExpression;
 
 using namespace gpos;
 using namespace gpmd;
+
+// helper for expression equality to avoid circular dependency with CUtils.h
+struct CExpressionEquality
+{
+	static BOOL
+	Equals(const CExpression *pexpr1, const CExpression *pexpr2)
+	{
+		return pexpr1->Matches(const_cast<CExpression *>(pexpr2));
+	}
+};
+
+// hash map mapping expression -> CColRef
+typedef CHashMap<CExpression, CColRef, CExpression::HashValue,
+				 CExpressionEquality::Equals, CleanupNULL, CleanupNULL>
+	ExprToColRefMap;
+
+// hash map mapping CColRef -> expression
+typedef CHashMap<CColRef, CExpression, CColRef::HashValue, CColRef::Equals,
+				 CleanupNULL, CleanupRelease>
+	ColRefToExprMap;
 
 //---------------------------------------------------------------------------
 //	@class:
@@ -47,8 +69,21 @@ private:
 	// MTS memory pool
 	CMemoryPool *m_mp;
 
-	// mapping between column id of computed column and a set of used column references
-	ColRefToColRefSetMap *m_phmcrcrs;
+	// mapping between computed column and its used columns
+	// e.g. colref_101 (a+b) → {a, b}
+	ColRefToColRefSetMap *m_computed2dependencies;
+
+	// mapping between scalar expression and phantom column reference
+	// e.g. (a+1) → colref_99
+	ExprToColRefMap *m_expr2phantom;
+
+	// mapping between phantom column reference and scalar expression
+	// e.g. colref_99 → (a+1)
+	ColRefToExprMap *m_phantom2expr;
+
+	// mapping between table/computed column and phantom columns that depend on it
+	// e.g. a → {colref_99 (a+1), colref_100 (a*2)}
+	ColRefToColRefSetMap *m_colref2phantoms;
 
 	// id counter
 	ULONG m_aul;
@@ -61,7 +96,7 @@ private:
 
 	// implementation of factory methods
 	CColRef *PcrCreate(const IMDType *pmdtype, INT type_modifier, ULONG id,
-					   const CName &name);
+					   const CName &name, CColRef::Ecolreftype ecrt);
 	CColRef *PcrCreate(const CColumnDescriptor *pcoldesc, ULONG id,
 					   const CName &name, ULONG ulOpSource,
 					   BOOL mark_as_used = true, IMDId *mdid_table = NULL);
@@ -76,10 +111,18 @@ public:
 	// initialize the hash map between computed column and used columns
 	void Initialize();
 
-	// create a column reference given only its type and type modifier, used for computed columns
-	CColRef *PcrCreate(const IMDType *pmdtype, INT type_modifier);
+	// create a column reference given only its type and type modifier
+	CColRef *PcrCreate(const IMDType *pmdtype, INT type_modifier,
+					   CColRef::Ecolreftype ecrt);
 
-	// create column reference given its type, type modifier, and name
+	// create a column reference given only its type and type modifier, used for computed columns
+	CColRef *
+	PcrCreate(const IMDType *pmdtype, INT type_modifier)
+	{
+		return PcrCreate(pmdtype, type_modifier, CColRef::EcrtComputed);
+	}
+
+	// create column reference given its type, type modifier, and name, used for computed columns
 	CColRef *PcrCreate(const IMDType *pmdtype, INT type_modifier,
 					   const CName &name);
 
@@ -97,11 +140,26 @@ public:
 	CColRef *
 	PcrCreate(const CColRef *colref)
 	{
-		return PcrCreate(colref->RetrieveType(), colref->TypeModifier());
+		return PcrCreate(colref->RetrieveType(), colref->TypeModifier(),
+						 CColRef::EcrtComputed);
 	}
 
-	// add mapping between computed column to its used columns
-	void AddComputedToUsedColsMap(CExpression *pexpr);
+	// get or create a phantom column reference for the given scalar expression
+	CColRef *PcrGet(CExpression *pexprScalar, CColRef *pcr,
+					CMDAccessor *md_accessor);
+
+	// lookup the scalar expression for the given phantom column reference
+	CExpression *PexprGet(const CColRef *colref);
+
+	// map computed column dependency
+	void MapComputedColDependency(CExpression *pexpr);
+
+	// add mapping between base column and phantom column
+	void MapPhantomColDependency(CColRef *pcr, CColRef *pcrPhantom);
+
+	// lookup phantom colrefs associated with the given base column,
+	// or NULL if none exist
+	const CColRefSet *PcrsPhantoms(const CColRef *colref) const;
 
 	// lookup the set of used column references (if any) based on id of computed column
 	const CColRefSet *PcrsUsedInComputedCol(const CColRef *pcrComputedCol);

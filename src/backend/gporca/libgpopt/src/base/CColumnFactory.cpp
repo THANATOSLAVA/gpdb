@@ -18,8 +18,11 @@
 #include "gpos/string/CWStringDynamic.h"
 
 #include "gpopt/base/CColRefComputed.h"
+#include "gpopt/base/CColRefPhantom.h"
 #include "gpopt/base/CColRefTable.h"
 #include "gpopt/operators/CExpression.h"
+#include "gpopt/operators/CScalar.h"
+#include "gpopt/operators/CScalarIdent.h"
 #include "gpopt/operators/CScalarProjectElement.h"
 #include "naucrates/md/CMDIdGPDB.h"
 
@@ -36,7 +39,13 @@ using namespace gpmd;
 //		ctor
 //
 //---------------------------------------------------------------------------
-CColumnFactory::CColumnFactory() : m_mp(NULL), m_phmcrcrs(NULL), m_aul(0)
+CColumnFactory::CColumnFactory()
+	: m_mp(NULL),
+	  m_computed2dependencies(NULL),
+	  m_expr2phantom(NULL),
+	  m_phantom2expr(NULL),
+	  m_colref2phantoms(NULL),
+	  m_aul(0)
 {
 	CAutoMemoryPool amp;
 	m_mp = amp.Pmp();
@@ -61,7 +70,10 @@ CColumnFactory::CColumnFactory() : m_mp(NULL), m_phmcrcrs(NULL), m_aul(0)
 //---------------------------------------------------------------------------
 CColumnFactory::~CColumnFactory()
 {
-	CRefCount::SafeRelease(m_phmcrcrs);
+	CRefCount::SafeRelease(m_computed2dependencies);
+	CRefCount::SafeRelease(m_expr2phantom);
+	CRefCount::SafeRelease(m_phantom2expr);
+	CRefCount::SafeRelease(m_colref2phantoms);
 
 	// dealloc hash table
 	m_sht.Cleanup();
@@ -82,7 +94,10 @@ CColumnFactory::~CColumnFactory()
 void
 CColumnFactory::Initialize()
 {
-	m_phmcrcrs = GPOS_NEW(m_mp) ColRefToColRefSetMap(m_mp);
+	m_computed2dependencies = GPOS_NEW(m_mp) ColRefToColRefSetMap(m_mp);
+	m_expr2phantom = GPOS_NEW(m_mp) ExprToColRefMap(m_mp);
+	m_phantom2expr = GPOS_NEW(m_mp) ColRefToExprMap(m_mp);
+	m_colref2phantoms = GPOS_NEW(m_mp) ColRefToColRefSetMap(m_mp);
 }
 
 //---------------------------------------------------------------------------
@@ -94,7 +109,8 @@ CColumnFactory::Initialize()
 //
 //---------------------------------------------------------------------------
 CColRef *
-CColumnFactory::PcrCreate(const IMDType *pmdtype, INT type_modifier)
+CColumnFactory::PcrCreate(const IMDType *pmdtype, INT type_modifier,
+						  CColRef::Ecolreftype ecrt)
 {
 	// increment atomic counter
 	ULONG id = m_aul++;
@@ -104,7 +120,7 @@ CColumnFactory::PcrCreate(const IMDType *pmdtype, INT type_modifier)
 	CAutoP<CWStringDynamic> a_pstrTempName(pstrTempName);
 	pstrTempName->AppendFormat(wszFmt, id);
 	CWStringConst strName(pstrTempName->GetBuffer());
-	return PcrCreate(pmdtype, type_modifier, id, CName(&strName));
+	return PcrCreate(pmdtype, type_modifier, id, CName(&strName), ecrt);
 }
 
 
@@ -122,7 +138,7 @@ CColumnFactory::PcrCreate(const IMDType *pmdtype, INT type_modifier,
 {
 	ULONG id = m_aul++;
 
-	return PcrCreate(pmdtype, type_modifier, id, name);
+	return PcrCreate(pmdtype, type_modifier, id, name, CColRef::EcrtComputed);
 }
 
 
@@ -138,13 +154,24 @@ CColumnFactory::PcrCreate(const IMDType *pmdtype, INT type_modifier,
 //---------------------------------------------------------------------------
 CColRef *
 CColumnFactory::PcrCreate(const IMDType *pmdtype, INT type_modifier, ULONG id,
-						  const CName &name)
+						  const CName &name, CColRef::Ecolreftype ecrt)
 {
 	CName *pnameCopy = GPOS_NEW(m_mp) CName(m_mp, name);
 	CAutoP<CName> a_pnameCopy(pnameCopy);
 
-	CColRef *colref =
-		GPOS_NEW(m_mp) CColRefComputed(pmdtype, type_modifier, id, pnameCopy);
+	CColRef *colref = NULL;
+	if (CColRef::EcrtComputed == ecrt)
+	{
+		colref = GPOS_NEW(m_mp)
+			CColRefComputed(pmdtype, type_modifier, id, pnameCopy);
+	}
+	else
+	{
+		GPOS_ASSERT(CColRef::EcrtPhantom == ecrt);
+		colref = GPOS_NEW(m_mp)
+			CColRefPhantom(pmdtype, type_modifier, id, pnameCopy);
+	}
+
 	(void) a_pnameCopy.Reset();
 	CAutoP<CColRef> a_pcr(colref);
 
@@ -337,10 +364,10 @@ const CColRefSet *
 CColumnFactory::PcrsUsedInComputedCol(const CColRef *colref)
 {
 	GPOS_ASSERT(NULL != colref);
-	GPOS_ASSERT(NULL != m_phmcrcrs);
+	GPOS_ASSERT(NULL != m_computed2dependencies);
 
 	// get its column reference set from the hash map
-	const CColRefSet *pcrs = m_phmcrcrs->Find(colref);
+	const CColRefSet *pcrs = m_computed2dependencies->Find(colref);
 
 	return pcrs;
 }
@@ -348,17 +375,126 @@ CColumnFactory::PcrsUsedInComputedCol(const CColRef *colref)
 
 //---------------------------------------------------------------------------
 //	@function:
-//		CColumnFactory::AddComputedToUsedColsMap
+//		CColumnFactory::PcrGet
 //
 //	@doc:
-//		Add the map between computed column and its used columns
+//		Get or create a phantom column reference for the given scalar expression
+//
+//---------------------------------------------------------------------------
+CColRef *
+CColumnFactory::PcrGet(CExpression *pexprScalar, CColRef *pcr,
+					   CMDAccessor *md_accessor)
+{
+	GPOS_ASSERT(NULL != pexprScalar);
+	GPOS_ASSERT(NULL != md_accessor);
+	GPOS_ASSERT(NULL != m_expr2phantom);
+	GPOS_ASSERT(NULL != m_phantom2expr);
+
+	// if the expression already has a phantom, return it directly
+	CColRef *colref = m_expr2phantom->Find(pexprScalar);
+	if (NULL != colref)
+	{
+		return colref;
+	}
+
+	// create a new phantom column reference
+	CScalar *popScalar = CScalar::PopConvert(pexprScalar->Pop());
+	const IMDType *pmdtype = md_accessor->RetrieveType(popScalar->MdidType());
+	colref =
+		PcrCreate(pmdtype, popScalar->TypeModifier(), CColRef::EcrtPhantom);
+
+	// add to maps
+	pexprScalar->AddRef();
+	BOOL fInserted GPOS_ASSERTS_ONLY =
+		m_expr2phantom->Insert(pexprScalar, colref);
+	GPOS_ASSERT(fInserted);
+
+	fInserted = m_phantom2expr->Insert(colref, pexprScalar);
+	GPOS_ASSERT(fInserted);
+
+	MapPhantomColDependency(pcr, colref);
+
+	return colref;
+}
+
+//---------------------------------------------------------------------------
+//	@function:
+//		CColumnFactory::MapPhantomColDependency
+//
+//	@doc:
+//		Add mapping between column table/computed column and phantom column
 //
 //---------------------------------------------------------------------------
 void
-CColumnFactory::AddComputedToUsedColsMap(CExpression *pexpr)
+CColumnFactory::MapPhantomColDependency(CColRef *pcr, CColRef *pcrPhantom)
+{
+	GPOS_ASSERT(NULL != pcr);
+	GPOS_ASSERT(NULL != pcrPhantom);
+	GPOS_ASSERT(NULL != m_colref2phantoms);
+
+	CColRefSet *pcrsPhantoms = m_colref2phantoms->Find(pcr);
+	if (NULL == pcrsPhantoms)
+	{
+		pcrsPhantoms = GPOS_NEW(m_mp) CColRefSet(m_mp);
+		BOOL fInserted GPOS_ASSERTS_ONLY =
+			m_colref2phantoms->Insert(pcr, pcrsPhantoms);
+		GPOS_ASSERT(fInserted);
+	}
+	pcrsPhantoms->Include(pcrPhantom);
+}
+
+//---------------------------------------------------------------------------
+//	@function:
+//		CColumnFactory::PcrsPhantoms
+//
+//	@doc:
+//		Return all phantom columns associated with the given column
+//
+//---------------------------------------------------------------------------
+const CColRefSet *
+CColumnFactory::PcrsPhantoms(const CColRef *colref) const
+{
+	GPOS_ASSERT(NULL != colref);
+
+	if (NULL == m_colref2phantoms)
+	{
+		return NULL;
+	}
+
+	return m_colref2phantoms->Find(colref);
+}
+
+//---------------------------------------------------------------------------
+//	@function:
+//		CColumnFactory::PexprGet
+//
+//	@doc:
+//		Lookup the scalar expression for the given phantom column reference
+//
+//---------------------------------------------------------------------------
+CExpression *
+CColumnFactory::PexprGet(const CColRef *colref)
+{
+	GPOS_ASSERT(NULL != colref);
+	GPOS_ASSERT(CColRef::EcrtPhantom == colref->Ecrt());
+	GPOS_ASSERT(NULL != m_phantom2expr);
+
+	return m_phantom2expr->Find(colref);
+}
+
+//---------------------------------------------------------------------------
+//	@function:
+//		CColumnFactory::MapComputedColDependency
+//
+//	@doc:
+//		Map computed column dependency
+//
+//---------------------------------------------------------------------------
+void
+CColumnFactory::MapComputedColDependency(CExpression *pexpr)
 {
 	GPOS_ASSERT(NULL != pexpr);
-	GPOS_ASSERT(NULL != m_phmcrcrs);
+	GPOS_ASSERT(NULL != m_computed2dependencies);
 
 	const CScalarProjectElement *popScPrEl =
 		CScalarProjectElement::PopConvert(pexpr->Pop());
@@ -370,8 +506,8 @@ CColumnFactory::AddComputedToUsedColsMap(CExpression *pexpr)
 #ifdef GPOS_DEBUG
 		BOOL fres =
 #endif	// GPOS_DEBUG
-			m_phmcrcrs->Insert(pcrComputedCol,
-							   GPOS_NEW(m_mp) CColRefSet(m_mp, *pcrsUsed));
+			m_computed2dependencies->Insert(
+				pcrComputedCol, GPOS_NEW(m_mp) CColRefSet(m_mp, *pcrsUsed));
 		GPOS_ASSERT(fres);
 	}
 }

@@ -19,15 +19,18 @@
 #include "gpopt/base/CColConstraintsHashMapper.h"
 #include "gpopt/base/CColRefSetIter.h"
 #include "gpopt/base/CColRefTable.h"
+#include "gpopt/base/CColumnFactory.h"
 #include "gpopt/base/CConstraintConjunction.h"
 #include "gpopt/base/CConstraintDisjunction.h"
 #include "gpopt/base/CConstraintInterval.h"
 #include "gpopt/base/CConstraintNegation.h"
+#include "gpopt/base/COptCtxt.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/base/IColConstraintsMapper.h"
 #include "gpopt/operators/CPredicateUtils.h"
 #include "gpopt/operators/CScalarArrayCmp.h"
 #include "gpopt/operators/CScalarCmp.h"
+#include "gpopt/operators/CScalarFunc.h"
 #include "gpopt/operators/CScalarIdent.h"
 #include "gpopt/optimizer/COptimizerConfig.h"
 #include "naucrates/md/IMDScalarOp.h"
@@ -52,7 +55,11 @@ BOOL CConstraint::m_fFalse(false);
 //
 //---------------------------------------------------------------------------
 CConstraint::CConstraint(CMemoryPool *mp)
-	: m_phmcontain(NULL), m_mp(mp), m_pcrsUsed(NULL), m_pexprScalar(NULL)
+	: m_phmcontain(NULL),
+	  m_mp(mp),
+	  m_pcrsUsed(NULL),
+	  m_pexprScalar(NULL),
+	  m_pexprScalarManifested(NULL)
 {
 	m_phmcontain = GPOS_NEW(m_mp) ConstraintContainmentMap(m_mp);
 }
@@ -67,10 +74,83 @@ CConstraint::CConstraint(CMemoryPool *mp)
 //---------------------------------------------------------------------------
 CConstraint::~CConstraint()
 {
+	CRefCount::SafeRelease(m_pexprScalarManifested);
 	CRefCount::SafeRelease(m_pexprScalar);
 	m_phmcontain->Release();
 }
 
+// Recursively walk an expression tree and replace every CScalarIdent
+// that references a phantom colref with the phantom's defining
+// expression.  Returns a new expression with its own refcount.
+CExpression *
+CConstraint::PexprManifestPhantoms(CMemoryPool *mp, CExpression *pexpr,
+								   CColumnFactory *pcf)
+{
+	COperator *pop = pexpr->Pop();
+
+	if (COperator::EopScalarIdent == pop->Eopid())
+	{
+		const CColRef *pcr = CScalarIdent::PopConvert(pop)->Pcr();
+		if (CColRef::EcrtPhantom == pcr->Ecrt())
+		{
+			CExpression *pexprDefining = pcf->PexprGet(pcr);
+			GPOS_ASSERT(NULL != pexprDefining);
+			pexprDefining->AddRef();
+			return pexprDefining;
+		}
+
+		pexpr->AddRef();
+		return pexpr;
+	}
+
+	CExpressionArray *children = GPOS_NEW(mp) CExpressionArray(mp);
+	for (ULONG ul = 0; ul < pexpr->Arity(); ul++)
+	{
+		children->Append(PexprManifestPhantoms(mp, (*pexpr)[ul], pcf));
+	}
+
+	pop->AddRef();
+	return GPOS_NEW(mp) CExpression(mp, pop, children);
+}
+
+CExpression *
+CConstraint::PexprScalarManifested(CMemoryPool *mp)
+{
+	// return cached result if available
+	if (NULL != m_pexprScalarManifested)
+	{
+		return m_pexprScalarManifested;
+	}
+
+	CExpression *pexprScalar = PexprScalar(mp);
+
+	// Check if any used column is a phantom.  If not, share
+	// the same expression object — just AddRef.
+	CColRefSet *pcrs = PcrsUsed();
+	BOOL fContainPhantom = false;
+	CColRefSetIter crsi(*pcrs);
+	while (crsi.Advance())
+	{
+		if (CColRef::EcrtPhantom == crsi.Pcr()->Ecrt())
+		{
+			fContainPhantom = true;
+			break;
+		}
+	}
+
+	if (!fContainPhantom)
+	{
+		pexprScalar->AddRef();
+		m_pexprScalarManifested = pexprScalar;
+	}
+	else
+	{
+		CColumnFactory *pcf = COptCtxt::PoctxtFromTLS()->Pcf();
+		m_pexprScalarManifested = PexprManifestPhantoms(mp, pexprScalar, pcf);
+	}
+
+	return m_pexprScalarManifested;
+}
 
 //---------------------------------------------------------------------------
 //	@function:
@@ -386,6 +466,81 @@ CConstraint::AddColumnToEquivClasses(CMemoryPool *mp, const CColRef *colref,
 
 	ppdrgpcrs->Append(pcrsNew);
 }
+
+// This allowlist may be widened in the future as we validate
+// additional operator types for correctness in the constraint
+// framework.
+static BOOL
+FPhantomEligible(CExpression *pexpr)
+{
+	COperator::EOperatorId eopid = pexpr->Pop()->Eopid();
+
+	switch (eopid)
+	{
+		// Leaf cases: no children to recurse into.
+		case COperator::EopScalarIdent:
+		case COperator::EopScalarConst:
+			return true;
+
+		// Deterministic scalar operators commonly found in filter
+		// predicates and join conditions.  Each takes one or more
+		// scalar children and produces a deterministic scalar value
+		// with no relational semantics.
+		// Future candidates to consider before opening other types:
+		//   EopScalarCoerceViaIO      — I/O coercion (text round-trip)
+		//   EopScalarCoerceToDomain   — domain constraint validation
+		//   EopScalarArrayCoerceExpr  — per-element array coercion
+		// These three coerce operators are value-semantically eligible
+		// for phantom wrapping, but their Matches() implementations
+		// currently compare presentation-only fields (Location, and the
+		// CoercionForm Ecf), so two occurrences of the same coerced
+		// expression at different source positions or with different
+		// display syntax fail to dedup in CColumnFactory::PcrGet.  That
+		// produces multiple phantoms for what is logically a single
+		// expression and breaks inference across predicates (e.g. a
+		// join key that uses text::int never connects to a WHERE clause
+		// that also uses text::int).  Until Matches() is corrected to
+		// ignore Location/Ecf — matching the upstream Postgres
+		// convention that these fields carry no semantic meaning — we
+		// keep these operators out of the allowlist to avoid silently
+		// emitting weaker constraints than expected.
+		case COperator::EopScalarCast:
+		case COperator::EopScalarOp:
+		{
+			for (ULONG ul = 0; ul < pexpr->Arity(); ul++)
+			{
+				if (!FPhantomEligible((*pexpr)[ul]))
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		case COperator::EopScalarFunc:
+		{
+			CScalarFunc *popFunc = CScalarFunc::PopConvert(pexpr->Pop());
+			if (IMDFunction::EfsVolatile == popFunc->EfsGetFunctionStability())
+			{
+				return false;
+			}
+
+			for (ULONG ul = 0; ul < pexpr->Arity(); ul++)
+			{
+				if (!FPhantomEligible((*pexpr)[ul]))
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		// Reject everything else: subqueries, window funcs, aggs, etc.
+		default:
+			return false;
+	}
+}
+
 
 //---------------------------------------------------------------------------
 //	@function:

@@ -19,12 +19,14 @@
 
 #include "gpopt/base/CColRef.h"
 #include "gpopt/base/CColRefSet.h"
+#include "naucrates/md/IMDIndex.h"
 
 namespace gpopt
 {
 using namespace gpos;
 
 // fwd declaration
+class CColumnFactory;
 class CExpression;
 class CConstraint;
 
@@ -123,8 +125,13 @@ protected:
 	// columns used in this constraint
 	CColRefSet *m_pcrsUsed;
 
-	// equivalent scalar expression
+	// equivalent scalar expression (may reference phantom colrefs)
 	CExpression *m_pexprScalar;
+
+	// manifested scalar expression: phantom colrefs replaced with
+	// their defining expressions.  May alias m_pexprScalar when
+	// no phantoms are involved.
+	CExpression *m_pexprScalarManifested;
 
 	// print
 	IOstream &PrintConjunctionDisjunction(IOstream &os,
@@ -163,6 +170,12 @@ protected:
 												 BOOL infer_nulls_as = false);
 
 public:
+	// Replace phantom colref idents in an expression tree with
+	// their defining expressions
+	static CExpression *PexprManifestPhantoms(CMemoryPool *mp,
+											  CExpression *pexpr,
+											  CColumnFactory *pcf);
+
 	// ctor
 	explicit CConstraint(CMemoryPool *mp);
 
@@ -195,8 +208,12 @@ public:
 		return m_pcrsUsed;
 	}
 
-	// scalar expression
+	// scalar expression (may contain phantom colrefs)
 	virtual CExpression *PexprScalar(CMemoryPool *mp) = 0;
+
+	// scalar expression with phantom colrefs manifested back to
+	// their defining expressions
+	CExpression *PexprScalarManifested(CMemoryPool *mp);
 
 	// check if there is a constraint on the given column
 	virtual BOOL FConstraint(const CColRef *colref) const = 0;

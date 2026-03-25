@@ -306,7 +306,7 @@ CQueryContext::MapComputedToUsedCols(CColumnFactory *col_factory,
 		for (ULONG ul = 0; ul < arity; ul++)
 		{
 			CExpression *pexprPrEl = (*pexprPrL)[ul];
-			col_factory->AddComputedToUsedColsMap(pexprPrEl);
+			col_factory->MapComputedColDependency(pexprPrEl);
 		}
 	}
 

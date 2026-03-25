@@ -87,6 +87,7 @@ public:
 	{
 		EcrtTable,
 		EcrtComputed,
+		EcrtPhantom,
 
 		EcrtSentinel
 	};
