@@ -19,6 +19,7 @@
 #include "gpopt/base/CConstraintNegation.h"
 #include "gpopt/exception.h"
 #include "gpopt/mdcache/CMDAccessorUtils.h"
+#include "gpopt/operators/CPredicateUtils.h"
 #include "naucrates/dxl/operators/CDXLDatumBool.h"
 #include "naucrates/dxl/operators/CDXLDatumInt4.h"
 #include "naucrates/dxl/operators/CDXLDatumOid.h"
@@ -36,6 +37,89 @@ using namespace gpmd;
 using namespace gpdxl;
 using namespace gpopt;
 using namespace gpnaucrates;
+
+
+// Build DXL wrapping chain from a partition-key expression.
+// Walks the expression and wraps the PartBound DXL node.
+// func(cast(PartBound)) produced from func(cast(ident)).
+static CDXLNode *
+PdxlnWrapPartBound(CMemoryPool *mp, CDXLNode *pdxlnPartBound,
+				   CExpression *pexprPartKey)
+{
+	if (NULL == pexprPartKey)
+	{
+		return pdxlnPartBound;
+	}
+
+	COperator::EOperatorId eopid = pexprPartKey->Pop()->Eopid();
+
+	if (COperator::EopScalarIdent == eopid)
+	{
+		return pdxlnPartBound;
+	}
+
+	GPOS_ASSERT(COperator::EopScalarCast == eopid ||
+				COperator::EopScalarFunc == eopid);
+	GPOS_ASSERT(1 == pexprPartKey->Arity());
+
+	// Recurse into the child first (inside-out wrapping)
+	pdxlnPartBound = PdxlnWrapPartBound(mp, pdxlnPartBound, (*pexprPartKey)[0]);
+
+	IMDId *pmdidType = NULL;
+	IMDId *pmdidFunc = NULL;
+
+	if (COperator::EopScalarCast == eopid)
+	{
+		CScalarCast *popCast = CScalarCast::PopConvert(pexprPartKey->Pop());
+		pmdidType = popCast->MdidType();
+		pmdidFunc = popCast->FuncMdId();
+	}
+	else
+	{
+		CScalarFunc *popFunc = CScalarFunc::PopConvert(pexprPartKey->Pop());
+		pmdidType = popFunc->MdidType();
+		pmdidFunc = popFunc->FuncMdId();
+	}
+
+	pmdidType->AddRef();
+	pmdidFunc->AddRef();
+
+	return GPOS_NEW(mp)
+		CDXLNode(mp, GPOS_NEW(mp) CDXLScalarCast(mp, pmdidType, pmdidFunc),
+				 pdxlnPartBound);
+}
+
+
+// Recursively check if a partition predicate expression contains any
+// lossy func (IsAllowedForPS) in its cast/func chain. Casts are
+// order-preserving and non-lossy, so we recurse through them.
+static BOOL
+FPartPredHasLossyFunc(CMDAccessor *md_accessor, CExpression *pexprPartKey)
+{
+	if (NULL == pexprPartKey)
+	{
+		return false;
+	}
+
+	COperator::EOperatorId eopid = pexprPartKey->Pop()->Eopid();
+
+	if (COperator::EopScalarIdent == eopid)
+	{
+		return false;
+	}
+
+	if (COperator::EopScalarFunc == eopid)
+	{
+		CScalarFunc *popFunc = CScalarFunc::PopConvert(pexprPartKey->Pop());
+		if (md_accessor->RetrieveFunc(popFunc->FuncMdId())->IsAllowedForPS())
+		{
+			return true;
+		}
+	}
+
+	GPOS_ASSERT(1 == pexprPartKey->Arity());
+	return FPartPredHasLossyFunc(md_accessor, (*pexprPartKey)[0]);
+}
 
 //---------------------------------------------------------------------------
 //	@function:
@@ -734,7 +818,7 @@ CTranslatorExprToDXLUtils::PdxlnListFilterPartKey(CMemoryPool *mp,
 					mp, ulPartLevel, pmdidResultArray, pmdidTypePartKey));
 	}
 	else if (CScalarIdent::FCastedScId(pexprPartKey) ||
-			 CScalarIdent::FAllowedFuncScId(pexprPartKey))
+			 CPredicateUtils::FPreserveOrder(pexprPartKey))
 	{
 		IMDId *pmdidDestElem = NULL;
 		IMDId *pmdidArrayCastFunc = NULL;
@@ -832,14 +916,14 @@ CTranslatorExprToDXLUtils::PdxlnListFilterScCmp(
 CDXLNode *
 CTranslatorExprToDXLUtils::PdxlnRangeFilterScCmp(
 	CMemoryPool *mp, CMDAccessor *md_accessor, CDXLNode *pdxlnScalar,
-	IMDId *pmdidTypePartKey, IMDId *pmdidTypeOther, IMDId *pmdidTypeCastExpr,
-	IMDId *mdid_cast_func, IMDType::ECmpType cmp_type, ULONG ulPartLevel)
+	IMDId *pmdidTypePartKey, IMDId *pmdidTypeOther, CExpression *pexprPartKey,
+	IMDType::ECmpType cmp_type, ULONG ulPartLevel)
 {
 	if (IMDType::EcmptEq == cmp_type)
 	{
-		return PdxlnRangeFilterEqCmp(
-			mp, md_accessor, pdxlnScalar, pmdidTypePartKey, pmdidTypeOther,
-			pmdidTypeCastExpr, mdid_cast_func, ulPartLevel);
+		return PdxlnRangeFilterEqCmp(mp, md_accessor, pdxlnScalar,
+									 pmdidTypePartKey, pmdidTypeOther,
+									 pexprPartKey, ulPartLevel);
 	}
 
 	BOOL fLowerBound = false;
@@ -865,23 +949,20 @@ CTranslatorExprToDXLUtils::PdxlnRangeFilterScCmp(
 	if (IMDType::EcmptLEq != cmp_type && IMDType::EcmptGEq != cmp_type)
 	{
 		// scalar comparison does not include equality: no need to consider part constraint boundaries
-		CDXLNode *pdxlnPredicateExclusive =
-			PdxlnCmp(mp, md_accessor, ulPartLevel, fLowerBound, pdxlnScalar,
-					 ecmptScCmp, pmdidTypePartKey, pmdidTypeOther,
-					 pmdidTypeCastExpr, mdid_cast_func);
+		CDXLNode *pdxlnPredicateExclusive = PdxlnCmp(
+			mp, md_accessor, ulPartLevel, fLowerBound, pdxlnScalar, ecmptScCmp,
+			pmdidTypePartKey, pmdidTypeOther, pexprPartKey);
 		return pdxlnPredicateExclusive;
 		// This is also correct for lossy casts. when we have predicate such as
 		// float::int < 2, we dont want to select values such as 1.7 which cast to 2.
 		// So, in this case, we should check lower bound::int < 2
 	}
 
-	CDXLNode *pdxlnInclusiveCmp = PdxlnCmp(
-		mp, md_accessor, ulPartLevel, fLowerBound, pdxlnScalar, cmp_type,
-		pmdidTypePartKey, pmdidTypeOther, pmdidTypeCastExpr, mdid_cast_func);
+	CDXLNode *pdxlnInclusiveCmp =
+		PdxlnCmp(mp, md_accessor, ulPartLevel, fLowerBound, pdxlnScalar,
+				 cmp_type, pmdidTypePartKey, pmdidTypeOther, pexprPartKey);
 
-	if (NULL != mdid_cast_func && mdid_cast_func->IsValid() &&
-		md_accessor->RetrieveFunc(mdid_cast_func)
-			->IsAllowedForPS())	 // is a lossy cast
+	if (FPartPredHasLossyFunc(md_accessor, pexprPartKey))
 	{
 		// In case of lossy casts, we don't want to eliminate partitions with
 		// exclusive ends when the predicate is on that end
@@ -891,9 +972,9 @@ CTranslatorExprToDXLUtils::PdxlnRangeFilterScCmp(
 	}
 
 	pdxlnScalar->AddRef();
-	CDXLNode *pdxlnPredicateExclusive = PdxlnCmp(
-		mp, md_accessor, ulPartLevel, fLowerBound, pdxlnScalar, ecmptScCmp,
-		pmdidTypePartKey, pmdidTypeOther, pmdidTypeCastExpr, mdid_cast_func);
+	CDXLNode *pdxlnPredicateExclusive =
+		PdxlnCmp(mp, md_accessor, ulPartLevel, fLowerBound, pdxlnScalar,
+				 ecmptScCmp, pmdidTypePartKey, pmdidTypeOther, pexprPartKey);
 
 	CDXLNode *pdxlnInclusiveBoolPredicate =
 		GPOS_NEW(mp) CDXLNode(mp, GPOS_NEW(mp) CDXLScalarPartBoundInclusion(
@@ -921,21 +1002,19 @@ CTranslatorExprToDXLUtils::PdxlnRangeFilterScCmp(
 CDXLNode *
 CTranslatorExprToDXLUtils::PdxlnRangeFilterEqCmp(
 	CMemoryPool *mp, CMDAccessor *md_accessor, CDXLNode *pdxlnScalar,
-	IMDId *pmdidTypePartKey, IMDId *pmdidTypeOther, IMDId *pmdidTypeCastExpr,
-	IMDId *mdid_cast_func, ULONG ulPartLevel)
+	IMDId *pmdidTypePartKey, IMDId *pmdidTypeOther, CExpression *pexprPartKey,
+	ULONG ulPartLevel)
 {
 	// create a predicate of the form
 	// (lower_bound < part_key or lower_bound_is_open) and
 	// (upper_bound > part_key or upper_bound_is_open)
 	CDXLNode *pdxlnPredicateMin = PdxlnRangeFilterPartBound(
 		mp, md_accessor, pdxlnScalar, pmdidTypePartKey, pmdidTypeOther,
-		pmdidTypeCastExpr, mdid_cast_func, ulPartLevel, true /*fLowerBound*/,
-		IMDType::EcmptL);
+		pexprPartKey, ulPartLevel, true /*fLowerBound*/, IMDType::EcmptL);
 	pdxlnScalar->AddRef();
 	CDXLNode *pdxlnPredicateMax = PdxlnRangeFilterPartBound(
 		mp, md_accessor, pdxlnScalar, pmdidTypePartKey, pmdidTypeOther,
-		pmdidTypeCastExpr, mdid_cast_func, ulPartLevel, false /*fLowerBound*/,
-		IMDType::EcmptG);
+		pexprPartKey, ulPartLevel, false /*fLowerBound*/, IMDType::EcmptG);
 
 	// return the conjunction of the predicate for the lower and upper bounds
 	return GPOS_NEW(mp)
@@ -956,9 +1035,8 @@ CTranslatorExprToDXLUtils::PdxlnRangeFilterEqCmp(
 CDXLNode *
 CTranslatorExprToDXLUtils::PdxlnRangeFilterPartBound(
 	CMemoryPool *mp, CMDAccessor *md_accessor, CDXLNode *pdxlnScalar,
-	IMDId *pmdidTypePartKey, IMDId *pmdidTypeOther, IMDId *pmdidTypeCastExpr,
-	IMDId *mdid_cast_func, ULONG ulPartLevel, ULONG fLowerBound,
-	IMDType::ECmpType cmp_type)
+	IMDId *pmdidTypePartKey, IMDId *pmdidTypeOther, CExpression *pexprPartKey,
+	ULONG ulPartLevel, ULONG fLowerBound, IMDType::ECmpType cmp_type)
 {
 	GPOS_ASSERT(IMDType::EcmptL == cmp_type || IMDType::EcmptG == cmp_type);
 
@@ -968,13 +1046,11 @@ CTranslatorExprToDXLUtils::PdxlnRangeFilterPartBound(
 		ecmptInc = IMDType::EcmptGEq;
 	}
 
-	CDXLNode *pdxlnInclusiveCmp = PdxlnCmp(
-		mp, md_accessor, ulPartLevel, fLowerBound, pdxlnScalar, ecmptInc,
-		pmdidTypePartKey, pmdidTypeOther, pmdidTypeCastExpr, mdid_cast_func);
+	CDXLNode *pdxlnInclusiveCmp =
+		PdxlnCmp(mp, md_accessor, ulPartLevel, fLowerBound, pdxlnScalar,
+				 ecmptInc, pmdidTypePartKey, pmdidTypeOther, pexprPartKey);
 
-	if (NULL != mdid_cast_func && mdid_cast_func->IsValid() &&
-		md_accessor->RetrieveFunc(mdid_cast_func)
-			->IsAllowedForPS())	 // is a lossy cast
+	if (FPartPredHasLossyFunc(md_accessor, pexprPartKey))
 	{
 		// In case of lossy casts, we don't want to eliminate partitions with
 		// exclusive ends when the predicate is on that end
@@ -985,9 +1061,9 @@ CTranslatorExprToDXLUtils::PdxlnRangeFilterPartBound(
 
 	pdxlnScalar->AddRef();
 
-	CDXLNode *pdxlnPredicateExclusive = PdxlnCmp(
-		mp, md_accessor, ulPartLevel, fLowerBound, pdxlnScalar, cmp_type,
-		pmdidTypePartKey, pmdidTypeOther, pmdidTypeCastExpr, mdid_cast_func);
+	CDXLNode *pdxlnPredicateExclusive =
+		PdxlnCmp(mp, md_accessor, ulPartLevel, fLowerBound, pdxlnScalar,
+				 cmp_type, pmdidTypePartKey, pmdidTypeOther, pexprPartKey);
 
 	CDXLNode *pdxlnInclusiveBoolPredicate =
 		GPOS_NEW(mp) CDXLNode(mp, GPOS_NEW(mp) CDXLScalarPartBoundInclusion(
@@ -1042,29 +1118,41 @@ CTranslatorExprToDXLUtils::PdxlpropCopy(CMemoryPool *mp, CDXLNode *dxlnode)
 //		CTranslatorExprToDXLUtils::PdxlnCmp
 //
 //	@doc:
-//		Construct a scalar comparison of the given type between the column with
-//		the given col id and the scalar expression
+//		Construct a scalar comparison for partition elimination.
+//
+//		Partition-specific args:
+//		  ulPartLevel, fLowerBound  -- identify which partition bound
+//		  pmdidTypePartKey          -- partition key's native type from
+//		                              metadata, always available
+//		  pexprPartKey              -- partition key expression with any
+//		                              cast/func chain (e.g. func(cast(ident))).
+//		                              NULL for equality filters where the
+//		                              bound is constructed directly from
+//		                              metadata; non-NULL for general filters
+//		                              extracted from user predicates.
+//
+//		Comparison args:
+//		  pdxlnScalar, pmdidTypeExpr -- constant side value and its type
+//		  cmp_type                    -- comparison kind (<=, >=, =, etc.)
 //
 //---------------------------------------------------------------------------
 CDXLNode *
 CTranslatorExprToDXLUtils::PdxlnCmp(
 	CMemoryPool *mp, CMDAccessor *md_accessor, ULONG ulPartLevel,
 	BOOL fLowerBound, CDXLNode *pdxlnScalar, IMDType::ECmpType cmp_type,
-	IMDId *pmdidTypePartKey, IMDId *pmdidTypeExpr, IMDId *pmdidTypeCastExpr,
-	IMDId *mdid_cast_func)
+	IMDId *pmdidTypePartKey, IMDId *pmdidTypeExpr, CExpression *pexprPartKey)
 {
-	IMDId *pmdidScCmp = NULL;
+	// Look up the comparison operator between the left side (partition
+	// bound, possibly wrapped in casts/funcs) and the right side (constant).
+	// For func(cast(dt)) >= 9283, the operator is date >= date, not
+	// timestamp >= date — use the partition key expression's output type.
+	IMDId *pmdidTypeCol =
+		(NULL != pexprPartKey)
+			? CScalar::PopConvert(pexprPartKey->Pop())->MdidType()
+			: pmdidTypePartKey;
 
-	if (IMDId::IsValid(pmdidTypeCastExpr))
-	{
-		pmdidScCmp = CMDAccessorUtils::GetScCmpMdIdConsiderCasts(
-			md_accessor, pmdidTypeCastExpr, pmdidTypeExpr, cmp_type);
-	}
-	else
-	{
-		pmdidScCmp = CMDAccessorUtils::GetScCmpMdIdConsiderCasts(
-			md_accessor, pmdidTypePartKey, pmdidTypeExpr, cmp_type);
-	}
+	IMDId *pmdidScCmp = CMDAccessorUtils::GetScCmpMdIdConsiderCasts(
+		md_accessor, pmdidTypeCol, pmdidTypeExpr, cmp_type);
 
 	const IMDScalarOp *md_scalar_op = md_accessor->RetrieveScOp(pmdidScCmp);
 	const CWStringConst *pstrScCmp = md_scalar_op->Mdname().GetMDName();
@@ -1080,17 +1168,7 @@ CTranslatorExprToDXLUtils::PdxlnCmp(
 		CDXLNode(mp, GPOS_NEW(mp) CDXLScalarPartBound(
 						 mp, ulPartLevel, pmdidTypePartKey, fLowerBound));
 
-	if (IMDId::IsValid(pmdidTypeCastExpr))
-	{
-		GPOS_ASSERT(NULL != mdid_cast_func);
-		pmdidTypeCastExpr->AddRef();
-		mdid_cast_func->AddRef();
-
-		pdxlnPartBound = GPOS_NEW(mp) CDXLNode(
-			mp,
-			GPOS_NEW(mp) CDXLScalarCast(mp, pmdidTypeCastExpr, mdid_cast_func),
-			pdxlnPartBound);
-	}
+	pdxlnPartBound = PdxlnWrapPartBound(mp, pdxlnPartBound, pexprPartKey);
 	pdxlnScCmp->AddChild(pdxlnPartBound);
 	pdxlnScCmp->AddChild(pdxlnScalar);
 

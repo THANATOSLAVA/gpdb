@@ -5342,8 +5342,7 @@ CTranslatorExprToDXL::ConstructLevelFilters4PartitionSelector(
 				filter_dxlnode =
 					CTranslatorExprToDXLUtils::PdxlnRangeFilterEqCmp(
 						m_mp, m_pmda, pdxlnEq, pmdidTypePartKey, pmdidTypeOther,
-						NULL /*pmdidTypeCastExpr*/, NULL /*mdid_cast_func*/,
-						ulLevel);
+						NULL /*pexprPartKey*/, ulLevel);
 			}
 			else  // list partition
 			{
@@ -5603,8 +5602,6 @@ CTranslatorExprToDXL::PdxlnScCmpPartKey(CExpression *pexprScCmp,
 
 	CDXLNode *pdxlnOther = PdxlnScalar(pexprOther);
 	IMDId *pmdidTypeOther = CScalar::PopConvert(pexprOther->Pop())->MdidType();
-	IMDId *pmdidTypeCastExpr = NULL;
-	IMDId *mdid_cast_func = NULL;
 
 	if (fRangePart)	 // range partition
 	{
@@ -5623,13 +5620,9 @@ CTranslatorExprToDXL::PdxlnScCmpPartKey(CExpression *pexprScCmp,
 			pexprPartKey->Release();
 		}
 
-		//Extract cast/func details
-		CTranslatorExprToDXLUtils::ExtractCastFuncMdids(
-			pexprNewPartKey->Pop(), &pmdidTypeCastExpr, &mdid_cast_func);
-
 		return CTranslatorExprToDXLUtils::PdxlnRangeFilterScCmp(
 			m_mp, m_pmda, pdxlnOther, pmdidTypePartKey, pmdidTypeOther,
-			pmdidTypeCastExpr, mdid_cast_func, cmp_type, ulPartLevel);
+			pexprNewPartKey, cmp_type, ulPartLevel);
 	}
 	else  // list partition
 	{

@@ -58,7 +58,7 @@ private:
 							  ULONG ulPartLevel, BOOL fLowerBound,
 							  CDXLNode *pdxlnScalar, IMDType::ECmpType cmp_type,
 							  IMDId *pmdidTypePartKey, IMDId *pmdidTypeExpr,
-							  IMDId *pmdidTypeCastExpr, IMDId *mdid_cast_func);
+							  CExpression *pexprPartKey);
 
 
 	// create a column reference
@@ -202,21 +202,21 @@ public:
 	static CDXLNode *PdxlnRangeFilterScCmp(
 		CMemoryPool *mp, CMDAccessor *md_accessor, CDXLNode *pdxlnScalar,
 		IMDId *pmdidTypePartKey, IMDId *pmdidTypeOther,
-		IMDId *pmdidTypeCastExpr, IMDId *mdid_cast_func,
-		IMDType::ECmpType cmp_type, ULONG ulPartLevel);
+		CExpression *pexprPartKey, IMDType::ECmpType cmp_type,
+		ULONG ulPartLevel);
 
 	// construct a range filter for an equality comparison
 	static CDXLNode *PdxlnRangeFilterEqCmp(
 		CMemoryPool *mp, CMDAccessor *md_accessor, CDXLNode *pdxlnScalar,
 		IMDId *pmdidTypePartKey, IMDId *pmdidTypeOther,
-		IMDId *pmdidTypeCastExpr, IMDId *mdid_cast_func, ULONG ulPartLevel);
+		CExpression *pexprPartKey, ULONG ulPartLevel);
 
 	// construct a predicate for the lower or upper bound of a partition
 	static CDXLNode *PdxlnRangeFilterPartBound(
 		CMemoryPool *mp, CMDAccessor *md_accessor, CDXLNode *pdxlnScalar,
 		IMDId *pmdidTypePartKey, IMDId *pmdidTypeOther,
-		IMDId *pmdidTypeCastExpr, IMDId *mdid_cast_func, ULONG ulPartLevel,
-		ULONG fLowerBound, IMDType::ECmpType cmp_type);
+		CExpression *pexprPartKey, ULONG ulPartLevel, ULONG fLowerBound,
+		IMDType::ECmpType cmp_type);
 
 	// construct a test for partial scan in the partial partition propagator
 	static CDXLNode *PdxlnPartialScanTest(CMemoryPool *mp,
