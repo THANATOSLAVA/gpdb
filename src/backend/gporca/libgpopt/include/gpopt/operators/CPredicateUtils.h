@@ -17,6 +17,8 @@
 #include "gpopt/mdcache/CMDAccessor.h"
 #include "gpopt/operators/CExpression.h"
 #include "gpopt/operators/CScalarBoolOp.h"
+#include "gpopt/operators/CScalarIdent.h"
+#include "naucrates/md/IMDIndex.h"
 
 namespace gpopt
 {
@@ -363,6 +365,12 @@ public:
 		CMemoryPool *mp, CExpression *pexprScalar,
 		CColRef2dArray *pdrgpdrgpcrPartKeys, CColRefSet *pcrsAllowedRefs,
 		BOOL fUseConstraints, const IMDRelation *pmdrel = NULL);
+
+	// is the given expression an order-preserving chain of casts/funcs on a scalar identifier
+	static BOOL FPreserveOrder(CExpression *pexpr);
+
+	// same check, additionally verifying the innermost ident matches the given colref
+	static BOOL FPreserveOrder(CExpression *pexpr, CColRef *colref);
 
 	// extract the constraint on the given column and return the corresponding
 	// scalar expression

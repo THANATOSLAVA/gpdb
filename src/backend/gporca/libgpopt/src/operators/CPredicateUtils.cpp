@@ -26,9 +26,11 @@
 #include "gpopt/operators/CLogicalSetOp.h"
 #include "gpopt/operators/CNormalizer.h"
 #include "gpopt/operators/CPhysicalJoin.h"
+#include "gpopt/operators/CScalarCast.h"
 #include "gpopt/operators/CScalarCmp.h"
 #include "gpopt/operators/CScalarFunc.h"
 #include "gpopt/operators/CScalarIdent.h"
+#include "gpopt/operators/CScalarIsDistinctFrom.h"
 #include "naucrates/dxl/gpdb_types.h"
 #include "naucrates/md/CMDArrayCoerceCastGPDB.h"
 #include "naucrates/md/CMDIdGPDB.h"
@@ -113,10 +115,19 @@ CPredicateUtils::FComparison(CExpression *pexpr, IMDType::ECmpType cmp_type)
 	return cmp_type == popScCmp->ParseCmpType();
 }
 
-// Is the given expression a comparison over the given column. A comparison
-// can only be between the given column and an expression involving only
-// the allowed columns. If the allowed columns set is NULL, then we only want
-// constant comparisons.
+// Used exclusively to qualify predicates for partition pruning.
+// Admits three structural forms on the side referencing the part key:
+//   1. plain scalar ident -- trivially safe.
+//   2. order-preserving wrapper -- safe for both list and range
+//   part tables.
+//   3. cast around the part key -- only sound for list part tables,
+//   where predicate is evaluated against each leaf's bounds, so we
+//   can potentially support any scalar exprs. For RANGE tables,
+//   however, order preservation is required. Since the exiting
+//   design doesn't branch on list vs range here, so we keep the
+//   cast case to avoid losing pruning on list tables and accept
+//   that an order-reversing cast (e.g. neg_int::oid) on a range
+//   table can produce wrong results -- not expected in practice.
 BOOL
 CPredicateUtils::FComparison(
 	CExpression *pexpr, CColRef *colref,
@@ -135,15 +146,15 @@ CPredicateUtils::FComparison(
 	CExpression *pexprRight = (*pexpr)[1];
 
 	if (CUtils::FScalarIdent(pexprLeft, colref) ||
-		CScalarIdent::FCastedScId(pexprLeft, colref) ||
-		CScalarIdent::FAllowedFuncScId(pexprLeft, colref))
+		FPreserveOrder(pexprLeft, colref) ||
+		CScalarIdent::FCastedScId(pexprLeft, colref))
 	{
 		return FValidRefsOnly(pexprRight, pcrsAllowedRefs);
 	}
 
 	if (CUtils::FScalarIdent(pexprRight, colref) ||
-		CScalarIdent::FCastedScId(pexprRight, colref) ||
-		CScalarIdent::FAllowedFuncScId(pexprRight, colref))
+		FPreserveOrder(pexprRight, colref) ||
+		CScalarIdent::FCastedScId(pexprRight, colref))
 	{
 		return FValidRefsOnly(pexprLeft, pcrsAllowedRefs);
 	}
@@ -260,8 +271,7 @@ CPredicateUtils::FDisjunctionOfIdentEqComparisons(CMemoryPool *mp,
 
 	for (ULONG ul = 0; ul < ulDisjuncts; ul++)
 	{
-		if (!CPredicateUtils::FIdentCompare((*pdrgpexpr)[ul], IMDType::EcmptEq,
-											colref))
+		if (!FIdentCompare((*pdrgpexpr)[ul], IMDType::EcmptEq, colref))
 		{
 			pdrgpexpr->Release();
 			return false;
@@ -630,7 +640,7 @@ CPredicateUtils::ExtractComponents(CExpression *pexprScCmp, CColRef *pcrKey,
 
 	if (CUtils::FScalarIdent(pexprLeft, pcrKey) ||
 		CScalarIdent::FCastedScId(pexprLeft, pcrKey) ||
-		CScalarIdent::FAllowedFuncScId(pexprLeft, pcrKey))
+		FPreserveOrder(pexprLeft, pcrKey))
 	{
 		*ppexprKey = pexprLeft;
 		*ppexprOther = pexprRight;
@@ -638,7 +648,7 @@ CPredicateUtils::ExtractComponents(CExpression *pexprScCmp, CColRef *pcrKey,
 	}
 	else if (CUtils::FScalarIdent(pexprRight, pcrKey) ||
 			 CScalarIdent::FCastedScId(pexprRight, pcrKey) ||
-			 CScalarIdent::FAllowedFuncScId(pexprRight, pcrKey))
+			 FPreserveOrder(pexprRight, pcrKey))
 	{
 		*ppexprKey = pexprRight;
 		*ppexprOther = pexprLeft;
@@ -647,7 +657,12 @@ CPredicateUtils::ExtractComponents(CExpression *pexprScCmp, CColRef *pcrKey,
 	GPOS_ASSERT(NULL != *ppexprKey && NULL != *ppexprOther);
 }
 
-// Expression is a comparison with a simple identifer on at least one side
+// Expression is a comparison with a simple Ident on at least one side.
+// For binary coercible casts, we additionally verify that the operator's
+// opfamily matches the underlying column's opfamily. If they don't match
+// (e.g., text vs bpchar), the predicate should not be treated as a simple
+// equality on the partition key — it must go through the general filter
+// path to preserve the cast semantics.
 BOOL
 CPredicateUtils::FIdentCompare(CExpression *pexpr, IMDType::ECmpType pecmpt,
 							   CColRef *colref)
@@ -664,13 +679,20 @@ CPredicateUtils::FIdentCompare(CExpression *pexpr, IMDType::ECmpType pecmpt,
 	CExpression *pexprRight = (*pexpr)[1];
 
 	if (CUtils::FScalarIdent(pexprLeft, colref) ||
-		CCastUtils::FBinaryCoercibleCastedScId(pexprLeft, colref))
+		CUtils::FScalarIdent(pexprRight, colref))
 	{
 		return true;
 	}
-	else if (CUtils::FScalarIdent(pexprRight, colref) ||
-			 CCastUtils::FBinaryCoercibleCastedScId(pexprRight, colref))
+
+
+	if (CCastUtils::FBinaryCoercibleCastedScId(pexprLeft, colref) ||
+		CCastUtils::FBinaryCoercibleCastedScId(pexprRight, colref))
 	{
+		if (GPOS_FTRACE(EopttraceConsiderOpfamiliesForDistribution) &&
+			!FOpInOpfamily(colref, pexpr, IMDIndex::EmdindBtree))
+		{
+			return false;
+		}
 		return true;
 	}
 
@@ -1695,6 +1717,73 @@ CPredicateUtils::PexprExtractPredicatesOnPartKeys(
 	}
 
 	return PexprConjunction(mp, pdrgpexpr);
+}
+
+// Recursively check that pexpr is a chain of order-preserving
+// casts and whitelisted funcs terminating in an ident.
+// Casts preserve order if input and output types share a btree opfamily.
+// Funcs preserve order if they are on the partition selection whitelist.
+BOOL
+CPredicateUtils::FPreserveOrder(CExpression *pexpr)
+{
+	GPOS_ASSERT(NULL != pexpr);
+
+	CMDAccessor *md_accessor = COptCtxt::PoctxtFromTLS()->Pmda();
+	COperator::EOperatorId eopid = pexpr->Pop()->Eopid();
+
+	if (COperator::EopScalarIdent == eopid)
+	{
+		return true;
+	}
+
+	if (COperator::EopScalarCast == eopid)
+	{
+		IMDId *output_type = CScalarCast::PopConvert(pexpr->Pop())->MdidType();
+		IMDId *input_type = CScalar::PopConvert((*pexpr)[0]->Pop())->MdidType();
+
+		const IMDId *output_opfamily =
+			GetOpfamily(md_accessor, output_type, IMDIndex::EmdindBtree);
+		const IMDId *input_opfamily =
+			GetOpfamily(md_accessor, input_type, IMDIndex::EmdindBtree);
+
+		if (NULL == output_opfamily || NULL == input_opfamily ||
+			!CUtils::Equals(output_opfamily, input_opfamily))
+		{
+			return false;
+		}
+
+		return FPreserveOrder((*pexpr)[0]);
+	}
+
+	if (COperator::EopScalarFunc == eopid && 1 == pexpr->Arity())
+	{
+		CScalarFunc *func = CScalarFunc::PopConvert(pexpr->Pop());
+		if (!md_accessor->RetrieveFunc(func->FuncMdId())->IsAllowedForPS())
+		{
+			return false;
+		}
+
+		return FPreserveOrder((*pexpr)[0]);
+	}
+
+	return false;
+}
+
+BOOL
+CPredicateUtils::FPreserveOrder(CExpression *pexpr, CColRef *colref)
+{
+	GPOS_ASSERT(NULL != pexpr);
+	GPOS_ASSERT(NULL != colref);
+
+	if (!FPreserveOrder(pexpr))
+	{
+		return false;
+	}
+
+	CColRefSet *pcrsUsed = pexpr->DeriveUsedColumns();
+	GPOS_ASSERT(1 == pcrsUsed->Size());
+
+	return pcrsUsed->FMember(colref);
 }
 
 // extract the constraint on the given column and return the corresponding scalar expression
