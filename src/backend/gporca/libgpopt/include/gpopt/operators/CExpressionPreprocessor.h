@@ -72,10 +72,9 @@ private:
 	// generate predicates for the given set of columns based on the given
 	// constraint property
 	static CExpression *PexprScalarPredicates(
-		CMemoryPool *mp, CPropConstraint *ppc,
-		CPropConstraint *constraintsForOuterRefs,
-		CPropConstraint *ppcFromFilterSubquery, CColRefSet *pcrsNotNull,
-		CColRefSet *pcrs, CColRefSet *pcrsProcessed);
+		CMemoryPool *mp, CPropConstraint *ppc, CPropConstraint *ppcOuterRefs,
+		CPropConstraint *ppcSubquery, CColRefSet *pcrsNotNull, CColRefSet *pcrs,
+		CColRefSet *pcrsProcessed);
 
 	// eliminate self comparisons
 	static CExpression *PexprEliminateSelfComparison(CMemoryPool *mp,
@@ -111,14 +110,14 @@ private:
 														CExpression *pexpr);
 
 	// generate predicates based on derived constraint properties
-	static CExpression *PexprFromConstraints(
-		CMemoryPool *mp, CExpression *pexpr, CColRefSet *pcrsProcessed,
-		CPropConstraint *constraintsForOuterRefs);
+	static CExpression *PexprFromConstraints(CMemoryPool *mp,
+											 CExpression *pexpr,
+											 CColRefSet *pcrsProcessed,
+											 CPropConstraint *ppcOuterRefs);
 
 	// generate predicates based on derived constraint properties under scalar expressions
 	static CExpression *PexprFromConstraintsScalar(
-		CMemoryPool *mp, CExpression *pexpr,
-		CPropConstraint *constraintsForOuterRefs);
+		CMemoryPool *mp, CExpression *pexpr, CPropConstraint *ppcOuterRefs);
 
 	// eliminate subtrees that have zero output cardinality
 	static CExpression *PexprPruneEmptySubtrees(CMemoryPool *mp,
@@ -192,14 +191,10 @@ private:
 		CMemoryPool *mp, CExpression *pexpr, CColRefSet *pcrsUnused,
 		CColRefSet *pcrsDefined, const CColRefSet *pcrsReqd);
 
-	// generate a scalar bool op expression or return the only child expression in array
-	static CExpression *PexprScalarBoolOpConvert2In(
-		CMemoryPool *mp, CScalarBoolOp::EBoolOperator eboolop,
-		CExpressionArray *pdrgpexpr);
-
-	// determines if the expression is likely convertible to an array expression
-	static BOOL FConvert2InIsConvertable(CExpression *pexpr,
-										 CScalarBoolOp::EBoolOperator eboolop);
+	// returns the CColRef for array IN/NOT IN grouping, or NULL if
+	// the expression is not convertable
+	static const CColRef *PcrConvert2InCandidate(
+		CExpression *pexpr, CScalarBoolOp::EBoolOperator eboolop);
 
 	// reorder the scalar cmp children to ensure that left child is Scalar Ident and right Child is Scalar Const
 	static CExpression *PexprReorderScalarCmpChildren(CMemoryPool *mp,

@@ -725,79 +725,102 @@ CExpressionPreprocessor::PexprRemoveSuperfluousOuterRefs(CMemoryPool *mp,
 	return GPOS_NEW(mp) CExpression(mp, pop, pdrgpexprChildren);
 }
 
-// generate a ScalarBoolOp expression or simply return the only expression
-// in the array if there is only one.
-CExpression *
-CExpressionPreprocessor::PexprScalarBoolOpConvert2In(
-	CMemoryPool *mp, CScalarBoolOp::EBoolOperator eboolop,
-	CExpressionArray *pdrgpexpr)
-{
-	GPOS_ASSERT(NULL != pdrgpexpr);
-	GPOS_ASSERT(0 < pdrgpexpr->Size());
-
-	if (1 == pdrgpexpr->Size())
-	{
-		// if there is one child, do not wrap it in a bool op
-		CExpression *pexpr = (*pdrgpexpr)[0];
-		pexpr->AddRef();
-		pdrgpexpr->Release();
-		return pexpr;
-	}
-
-	return GPOS_NEW(mp)
-		CExpression(mp, GPOS_NEW(mp) CScalarBoolOp(mp, eboolop), pdrgpexpr);
-}
-
-// checks if the given expression is likely to be simplified by the constraints
-// framework during array conversion. eboolop is the CScalarBoolOp type
-// of the expression which contains the argument expression
-BOOL
-CExpressionPreprocessor::FConvert2InIsConvertable(
+// Returns the CColRef (possibly phantom) that the given expression can
+// be grouped by for array IN/NOT IN conversion, or NULL if the
+// expression is not convertable.
+//
+// Convertable forms:
+//   (1) scalar comparison (col-expr = const / col-expr != const).
+//       Eq requires an OR parent, NEq an AND parent.  The const
+//       side must also pass the btree opfamily check.
+//   (2) existing array comparison: col-expr IN (...) or
+//       cast(col-expr) IN (...).  The first array element must
+//       pass the btree opfamily check.
+//
+const CColRef *
+CExpressionPreprocessor::PcrConvert2InCandidate(
 	CExpression *pexpr, CScalarBoolOp::EBoolOperator eboolopParent)
 {
-	bool fConvertableExpression = false;
-	if (CPredicateUtils::FCompareIdentToConst(pexpr))
+	if (COperator::EopScalarCmp == pexpr->Pop()->Eopid())
 	{
-		fConvertableExpression |=
-			IMDType::EcmptEq ==
-				CScalarCmp::PopConvert(pexpr->Pop())->ParseCmpType() &&
-			CScalarBoolOp::EboolopOr == eboolopParent;
-		fConvertableExpression |=
-			IMDType::EcmptNEq ==
-				CScalarCmp::PopConvert(pexpr->Pop())->ParseCmpType() &&
-			CScalarBoolOp::EboolopAnd == eboolopParent;
-	}
-	else if (CPredicateUtils::FCompareIdentToConstArray(pexpr) ||
-			 CPredicateUtils::FCompareCastIdentToConstArray(pexpr))
-	{
-		fConvertableExpression = true;
-	}
-
-	if (fConvertableExpression)
-	{
-		GPOS_ASSERT(0 < pexpr->Arity());
-		CScalarIdent *pscid = NULL;
-		if (CUtils::FScalarIdent((*pexpr)[0]))
+		IMDType::ECmpType cmptype =
+			CScalarCmp::PopConvert(pexpr->Pop())->ParseCmpType();
+		if (!((IMDType::EcmptEq == cmptype &&
+			   CScalarBoolOp::EboolopOr == eboolopParent) ||
+			  (IMDType::EcmptNEq == cmptype &&
+			   CScalarBoolOp::EboolopAnd == eboolopParent)))
 		{
-			pscid = CScalarIdent::PopConvert((*pexpr)[0]->Pop());
+			return NULL;
+		}
+
+		// Unwrap the const operator from under a possible cast,
+		// then check its type against the operator's btree opfamily.
+		CExpression *pexprConst = (*pexpr)[1];
+		CScalarConst *scalar_const = NULL;
+		if (CUtils::FScalarConst(pexprConst))
+		{
+			scalar_const = CScalarConst::PopConvert(pexprConst->Pop());
+		}
+		else if (CCastUtils::FBinaryCoercibleCastedConst(pexprConst))
+		{
+			scalar_const = CScalarConst::PopConvert((*pexprConst)[0]->Pop());
 		}
 		else
 		{
-			GPOS_ASSERT(CScalarIdent::FCastedScId((*pexpr)[0]));
-			pscid = CScalarIdent::PopConvert((*(*pexpr)[0])[0]->Pop());
+			return NULL;
 		}
-		if (!CUtils::FConstrainableType(pscid->MdidType()))
+
+		if (GPOS_FTRACE(EopttraceConsiderOpfamiliesForDistribution) &&
+			!CPredicateUtils::FOpInOpfamily(scalar_const, pexpr,
+											IMDIndex::EmdindBtree))
 		{
-			fConvertableExpression = false;
+			return NULL;
 		}
 	}
+	else if (CPredicateUtils::FCompareToConstArray(pexpr))
+	{
+		GPOS_ASSERT(0 < pexpr->Arity());
 
-	return fConvertableExpression;
+		// Const side opfamily check on the first array element
+		CExpression *pexprArray = CUtils::PexprScalarArrayChild(pexpr);
+		if (GPOS_FTRACE(EopttraceConsiderOpfamiliesForDistribution) &&
+			0 < CUtils::UlScalarArrayArity(pexprArray))
+		{
+			CScalarConst *scalar_const =
+				CUtils::PScalarArrayConstChildAt(pexprArray, 0);
+			if (!CPredicateUtils::FOpInOpfamily(scalar_const, pexpr,
+												IMDIndex::EmdindBtree))
+			{
+				return NULL;
+			}
+		}
+	}
+	else
+	{
+		return NULL;
+	}
+
+	return CConstraint::GetColrefForConstraint((*pexpr)[0], pexpr,
+											   IMDIndex::EmdindBtree);
 }
 
-// converts series of AND or OR comparisons into array IN expressions. For
-// example, x = 1 OR x = 2 will convert to x IN (1,2). This stage assumes
-// the expression has been unnested using CExpressionUtils::PexprUnnest.
+// map from CColRef to an array of expressions that share that colref
+typedef CHashMap<CColRef, CExpressionArray, CColRef::HashValue, CColRef::Equals,
+				 CleanupNULL<CColRef>, CleanupRelease<CExpressionArray> >
+	ColRefToExprArrayMap;
+
+typedef CHashMapIter<CColRef, CExpressionArray, CColRef::HashValue,
+					 CColRef::Equals, CleanupNULL<CColRef>,
+					 CleanupRelease<CExpressionArray> >
+	ColRefToExprArrayMapIter;
+
+// Converts series of AND or OR comparisons into array IN expressions.
+// For example, x = 1 OR x = 2 will convert to x IN (1,2).
+// Children are grouped by colref (including phantom colrefs for
+// computed expressions like a+1) and each group with 2+ members
+// undergoes a constraint roundtrip to produce an IN/NOT IN list.
+// This stage assumes the expression has been unnested using
+// CExpressionUtils::PexprUnnest.
 CExpression *
 CExpressionPreprocessor::PexprConvert2In(
 	CMemoryPool *mp,
@@ -809,70 +832,101 @@ CExpressionPreprocessor::PexprConvert2In(
 	GPOS_ASSERT(NULL != mp);
 	GPOS_ASSERT(NULL != pexpr);
 
-	COperator *pop = pexpr->Pop();
+	COperator *op = pexpr->Pop();
 	if (CPredicateUtils::FOr(pexpr) || CPredicateUtils::FAnd(pexpr))
 	{
-		// the bool op type of this node
-		CScalarBoolOp::EBoolOperator eboolop =
-			CScalarBoolOp::PopConvert(pop)->Eboolop();
-		// derive constraints on all of the simple scalar children
-		// and add them to a new AND or OR expression
-		CExpressionArray *pdrgpexprCollapse = GPOS_NEW(mp) CExpressionArray(mp);
-		CExpressionArray *pdrgpexprRemainder =
-			GPOS_NEW(mp) CExpressionArray(mp);
+		CScalarBoolOp::EBoolOperator bool_op =
+			CScalarBoolOp::PopConvert(op)->Eboolop();
+
+		// Group children that can be converted by colref. Each
+		// colref (including phantoms for scalar expressions) gets
+		// its own expression array. The other children go to
+		// the result_array.
+		ColRefToExprArrayMap *colref_2_expr_array =
+			GPOS_NEW(mp) ColRefToExprArrayMap(mp);
+		CExpressionArray *result_array = GPOS_NEW(mp) CExpressionArray(mp);
+
 		const ULONG arity = pexpr->Arity();
 		for (ULONG ul = 0; ul < arity; ul++)
 		{
 			CExpression *pexprChild = (*pexpr)[ul];
 
-			if (FConvert2InIsConvertable(pexprChild, eboolop))
+			const CColRef *colref = PcrConvert2InCandidate(pexprChild, bool_op);
+			if (NULL == colref)
 			{
-				pexprChild->AddRef();
-				pdrgpexprCollapse->Append(pexprChild);
+				result_array->Append(PexprConvert2In(mp, pexprChild));
+				continue;
 			}
-			else
+
+			CExpressionArray *expr_array = colref_2_expr_array->Find(colref);
+			if (NULL == expr_array)
 			{
-				// recursively convert the remainder and add to the array
-				pdrgpexprRemainder->Append(PexprConvert2In(mp, pexprChild));
+				expr_array = GPOS_NEW(mp) CExpressionArray(mp);
+				colref_2_expr_array->Insert(const_cast<CColRef *>(colref),
+											expr_array);
 			}
+			pexprChild->AddRef();
+			expr_array->Append(pexprChild);
 		}
 
-		if (0 != pdrgpexprCollapse->Size())
+		// Process each per-colref group through the constraint
+		// roundtrip.  Groups with 2+ members may collapse into IN
+		// lists; single-member groups are kept as-is.
+		ColRefToExprArrayMapIter iter(colref_2_expr_array);
+		while (iter.Advance())
 		{
-			// create the constraint, rederive the collapsed expression
-			// add the new derived expr to remainder
-			CColRefSetArray *colref_array = NULL;
-			pop->AddRef();
-			CAutoRef<CExpression> apexprPreCollapse(
-				GPOS_NEW(mp) CExpression(mp, pop, pdrgpexprCollapse));
-			CAutoRef<CConstraint> apcnst(CConstraint::PcnstrFromScalarExpr(
-				mp, apexprPreCollapse.Value(), &colref_array));
+			CExpressionArray *expr_array =
+				const_cast<CExpressionArray *>(iter.Value());
 
-			GPOS_ASSERT(NULL != apcnst.Value());
-			CExpression *pexprPostCollapse = apcnst->PexprScalar(mp);
+			if (1 == expr_array->Size())
+			{
+				CExpression *pexprSingle = (*expr_array)[0];
+				pexprSingle->AddRef();
+				result_array->Append(pexprSingle);
+				continue;
+			}
 
-			pexprPostCollapse->AddRef();
-			pdrgpexprRemainder->Append(pexprPostCollapse);
-			CRefCount::SafeRelease(colref_array);
+			// Wrap in the parent bool op and roundtrip through the
+			// constraint framework for array collapse.
+			expr_array->AddRef();
+			op->AddRef();
+			CAutoRef<CExpression> pre_collapse(
+				GPOS_NEW(mp) CExpression(mp, op, expr_array));
+			CColRefSetArray *equiv_class = NULL;
+			CAutoRef<CConstraint> constraint(CConstraint::PcnstrFromScalarExpr(
+				mp, pre_collapse.Value(), &equiv_class));
+
+			GPOS_ASSERT(NULL != constraint.Value());
+			CExpression *pexprCollapsed = constraint->PexprScalarManifested(mp);
+			pexprCollapsed->AddRef();
+			result_array->Append(pexprCollapsed);
+			CRefCount::SafeRelease(equiv_class);
 		}
-		else
+
+		colref_2_expr_array->Release();
+
+		GPOS_ASSERT(0 < result_array->Size());
+		if (1 == result_array->Size())
 		{
-			pdrgpexprCollapse->Release();
+			CExpression *pexprSingle = (*result_array)[0];
+			pexprSingle->AddRef();
+			result_array->Release();
+			return pexprSingle;
 		}
 
-		GPOS_ASSERT(0 < pdrgpexprRemainder->Size());
-		return PexprScalarBoolOpConvert2In(mp, eboolop, pdrgpexprRemainder);
+		return GPOS_NEW(mp) CExpression(
+			mp, GPOS_NEW(mp) CScalarBoolOp(mp, bool_op), result_array);
 	}
 
-	CExpressionArray *pdrgpexpr = GPOS_NEW(mp) CExpressionArray(mp);
-	CExpressionArray *pdrgexprChildren = pexpr->PdrgPexpr();
+	// Recursive case: non-boolean operator, recurse into children.
+	CExpressionArray *new_children = GPOS_NEW(mp) CExpressionArray(mp);
 	for (ULONG ul = 0; ul < pexpr->Arity(); ul++)
 	{
-		pdrgpexpr->Append(PexprConvert2In(mp, (*pdrgexprChildren)[ul]));
+		new_children->Append(PexprConvert2In(mp, (*pexpr)[ul]));
 	}
 
-	pop->AddRef();
-	return GPOS_NEW(mp) CExpression(mp, pop, pdrgpexpr);
+	op->AddRef();
+	return GPOS_NEW(mp) CExpression(mp, op, new_children);
 }
 
 // collapse cascaded inner and left outer joins into NAry-joins
@@ -1461,14 +1515,16 @@ CExpressionPreprocessor::PexprOuterJoinToInnerJoin(CMemoryPool *mp,
 	return GPOS_NEW(mp) CExpression(mp, pop, pdrgpexprChildren);
 }
 
-// generate n*(n-1)/2 equality predicates, up to GPOPT_MAX_DERIVED_PREDS, between
-// the n columns in the given equivalence class (set),
+// generate n*(n-1)/2 equality predicates, up to GPOPT_MAX_DERIVED_PREDS,
+// between the n columns in the given equivalence class.  Phantom
+// colrefs are manifested back to their defining expressions.
 CExpression *
 CExpressionPreprocessor::PexprConjEqualityPredicates(CMemoryPool *mp,
 													 CColRefSet *pcrs)
 {
 	GPOS_ASSERT(NULL != pcrs);
 
+	CColumnFactory *pcf = COptCtxt::PoctxtFromTLS()->Pcf();
 	CExpressionArray *pdrgpexpr = GPOS_NEW(mp) CExpressionArray(mp);
 	ULONG ulPreds = 0;
 	CColRefSetIter crsiRight(*pcrs);
@@ -1485,7 +1541,30 @@ CExpressionPreprocessor::PexprConjEqualityPredicates(CMemoryPool *mp,
 				break;
 			}
 
-			pdrgpexpr->Append(CUtils::PexprScalarEqCmp(mp, pcrLeft, pcrRight));
+			CExpression *pexprLeft = NULL;
+			CExpression *pexprRight = NULL;
+
+			if (CColRef::EcrtPhantom == pcrLeft->Ecrt())
+			{
+				pexprLeft = pcf->PexprGet(pcrLeft);
+				pexprLeft->AddRef();
+			}
+			else
+			{
+				pexprLeft = CUtils::PexprScalarIdent(mp, pcrLeft);
+			}
+
+			if (CColRef::EcrtPhantom == pcrRight->Ecrt())
+			{
+				pexprRight = pcf->PexprGet(pcrRight);
+				pexprRight->AddRef();
+			}
+			else
+			{
+				pexprRight = CUtils::PexprScalarIdent(mp, pcrRight);
+			}
+			pdrgpexpr->Append(
+				CUtils::PexprScalarEqCmp(mp, pexprLeft, pexprRight));
 			ulPreds++;
 		}
 	}
