@@ -690,116 +690,63 @@ CConstraint::PcnstrFromScalarCmp(
 	CExpression *pexprLeft = (*pexpr)[0];
 	CExpression *pexprRight = (*pexpr)[1];
 
-	// check if the scalar comparison is over scalar idents or binary coercible casted scalar idents
-	if ((CUtils::FScalarIdent(pexprLeft) ||
-		 CCastUtils::FBinaryCoercibleCastedScId(pexprLeft)) &&
-		(CUtils::FScalarIdent(pexprRight) ||
-		 CCastUtils::FBinaryCoercibleCastedScId(pexprRight)))
+	// Resolve both sides to colrefs using hash opfamily, since
+	// equivalence classes derived here can be used for hash joins.
+	const CColRef *pcrLeft =
+		GetColrefForConstraint(pexprLeft, pexpr, IMDIndex::EmdindHash);
+	const CColRef *pcrRight =
+		GetColrefForConstraint(pexprRight, pexpr, IMDIndex::EmdindHash);
+
+	if (NULL == pcrLeft || NULL == pcrRight)
 	{
-		CScalarIdent *popScIdLeft, *popScIdRight;
-		if (CUtils::FScalarIdent(pexprLeft))
-		{
-			// col1 = ...
-			popScIdLeft = CScalarIdent::PopConvert(pexprLeft->Pop());
-		}
-		else
-		{
-			// cast(col1) = ...
-			GPOS_ASSERT(CCastUtils::FBinaryCoercibleCastedScId(pexprLeft));
-			popScIdLeft = CScalarIdent::PopConvert((*pexprLeft)[0]->Pop());
-		}
-
-		if (CUtils::FScalarIdent(pexprRight))
-		{
-			// ... = col2
-			popScIdRight = CScalarIdent::PopConvert(pexprRight->Pop());
-		}
-		else
-		{
-			// ... = cost(col2)
-			GPOS_ASSERT(CCastUtils::FBinaryCoercibleCastedScId(pexprRight));
-			popScIdRight = CScalarIdent::PopConvert((*pexprRight)[0]->Pop());
-		}
-
-		const CColRef *pcrLeft = popScIdLeft->Pcr();
-		const CColRef *pcrRight = popScIdRight->Pcr();
-
-		IMDId *left_mdid = pcrLeft->RetrieveType()->MDId();
-		IMDId *right_mdid = pcrRight->RetrieveType()->MDId();
-		if (!CUtils::FConstrainableType(left_mdid) ||
-			!CUtils::FConstrainableType(right_mdid))
-		{
-			return NULL;
-		}
-
-		if (GPOS_FTRACE(EopttraceConsiderOpfamiliesForDistribution))
-		{
-			CMDAccessor *mda = COptCtxt::PoctxtFromTLS()->Pmda();
-			CScalarCmp *sc_cmp = CScalarCmp::PopConvert(pexpr->Pop());
-			const IMDScalarOp *op = mda->RetrieveScOp(sc_cmp->MdIdOp());
-
-			// The left type and right type are both scalar ident types
-			// In case of casting, such as
-			// --CScalarCast
-			//   +--CScalarIdent "a" (0)
-			// We look at the data type before casting, instead of after
-			// This is because equivalent classes are built with columns
-			// based on their input types
-
-			// Eg. foo.a -- varchar, bar.b -- char
-			// Joining foo and bar on foo.a = bar.b requires casting
-			// foo.a to bpchar. But since hash of varchar (before cast)
-			// and hash of char don't belong to the same opfamily, we
-			// cannot generate equivalent classes with foo.a and bar.b
-
-			const IMDType *left_type = mda->RetrieveType(left_mdid);
-
-			const IMDType *right_type = mda->RetrieveType(right_mdid);
-
-			// Build constraint (e.g for equivalent classes) only when the hash families
-			// of the operator and operands match.
-			if (!CUtils::Equals(op->HashOpfamilyMdid(),
-								left_type->GetDistrOpfamilyMdid()) ||
-				!CUtils::Equals(op->HashOpfamilyMdid(),
-								right_type->GetDistrOpfamilyMdid()))
-			{
-				return NULL;
-			}
-		}
-
-		BOOL pcrLeftIncludesNull =
-			infer_nulls_as && CColRef::EcrtTable == pcrLeft->Ecrt() &&
-			CColRefTable::PcrConvert(const_cast<CColRef *>(pcrLeft))
-				->IsNullable();
-		BOOL pcrRightIncludesNull =
-			infer_nulls_as && CColRef::EcrtTable == pcrRight->Ecrt() &&
-			CColRefTable::PcrConvert(const_cast<CColRef *>(pcrRight))
-				->IsNullable();
-
-		*ppdrgpcrs = GPOS_NEW(mp) CColRefSetArray(mp);
-		BOOL checkEquality = CPredicateUtils::IsEqualityOp(pexpr) &&
-							 !pcrLeftIncludesNull && !pcrRightIncludesNull;
-		if (checkEquality)
-		{
-			// col1 = col2 or bcast(col1) = col2 or col1 = bcast(col2) or bcast(col1) = bcast(col2)
-			CColRefSet *pcrsNew = GPOS_NEW(mp) CColRefSet(mp);
-			pcrsNew->Include(pcrLeft);
-			pcrsNew->Include(pcrRight);
-
-			(*ppdrgpcrs)->Append(pcrsNew);
-		}
-
-		CConstraintArray *pdrgpcnstr = GPOS_NEW(mp) CConstraintArray(mp);
-		pdrgpcnstr->Append(CConstraintInterval::PciUnbounded(
-			mp, pcrLeft, pcrLeftIncludesNull /*fIncludesNull*/));
-		pdrgpcnstr->Append(CConstraintInterval::PciUnbounded(
-			mp, pcrRight, pcrRightIncludesNull /*fIncludesNull*/));
-		return CConstraint::PcnstrConjunction(mp, pdrgpcnstr);
+		return NULL;
 	}
 
-	// TODO: , May 28, 2012; add support for other cases besides (col cmp col)
+	// We consider one side to contain NULLs if
+	// (1) NULLs evaluate to true, and
+	// (2) that side is a table column and is nullable, or, that side
+	// is a phantom column, for which we conservatively assume it
+	// could contain NULLs.
+	BOOL pcrLeftIncludesNull =
+		infer_nulls_as &&
+		(CColRef::EcrtPhantom == pcrLeft->Ecrt() ||
+		 (CColRef::EcrtTable == pcrLeft->Ecrt() &&
+		  CColRefTable::PcrConvert(const_cast<CColRef *>(pcrLeft))
+			  ->IsNullable()));
 
-	return NULL;
+	BOOL pcrRightIncludesNull =
+		infer_nulls_as &&
+		(CColRef::EcrtPhantom == pcrRight->Ecrt() ||
+		 (CColRef::EcrtTable == pcrRight->Ecrt() &&
+		  CColRefTable::PcrConvert(const_cast<CColRef *>(pcrRight))
+			  ->IsNullable()));
+
+	// Only generate Equivalence Class if neither side contains
+	// NULLs.
+	*ppdrgpcrs = GPOS_NEW(mp) CColRefSetArray(mp);
+	if (CPredicateUtils::IsEqualityOp(pexpr) && !pcrLeftIncludesNull &&
+		!pcrRightIncludesNull)
+	{
+		CColRefSet *pcrsNew = GPOS_NEW(mp) CColRefSet(mp);
+		pcrsNew->Include(pcrLeft);
+		pcrsNew->Include(pcrRight);
+		(*ppdrgpcrs)->Append(pcrsNew);
+	}
+
+	// If the data type isn't constrainable, return no constraints
+	if (!CUtils::FConstrainableType(pcrLeft->RetrieveType()->MDId()) ||
+		!CUtils::FConstrainableType(pcrRight->RetrieveType()->MDId()))
+	{
+		return NULL;
+	}
+
+	// Otherwise, return unbounded constraints
+	CConstraintArray *pdrgpcnstr = GPOS_NEW(mp) CConstraintArray(mp);
+	pdrgpcnstr->Append(
+		CConstraintInterval::PciUnbounded(mp, pcrLeft, pcrLeftIncludesNull));
+	pdrgpcnstr->Append(
+		CConstraintInterval::PciUnbounded(mp, pcrRight, pcrRightIncludesNull));
+	return CConstraint::PcnstrConjunction(mp, pdrgpcnstr);
 }
 
 //---------------------------------------------------------------------------
