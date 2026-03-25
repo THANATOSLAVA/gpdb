@@ -18,9 +18,12 @@
 #include "gpopt/operators/CPredicateUtils.h"
 #include "gpopt/operators/CScalarArrayCoerceExpr.h"
 #include "gpopt/operators/CScalarCast.h"
+#include "gpopt/operators/CScalarCmp.h"
 #include "gpopt/operators/CScalarIdent.h"
 #include "naucrates/md/CMDArrayCoerceCastGPDB.h"
+#include "naucrates/md/CMDIdGPDB.h"
 #include "naucrates/md/IMDCast.h"
+#include "naucrates/md/IMDIndex.h"
 
 using namespace gpopt;
 using namespace gpmd;
@@ -233,6 +236,7 @@ CCastUtils::PdrgpexprCastEquality(CMemoryPool *mp, CExpression *pexpr)
 }
 
 // add explicit casting to left child of given equality or INDF predicate
+// Eg. int4_col = int8_col
 // and return resulting casted expression;
 // the function returns NULL if operation failed
 CExpression *
@@ -270,6 +274,34 @@ CCastUtils::PexprAddCast(CMemoryPool *mp, CExpression *pexprPred)
 		return pexprNewPred;
 	}
 
+	// To perform explicit cast on the hash join condition,
+	// operator has to belong to the left column's hash (distribution)
+	// opfamily, and the right column's hash (distribution) opfamily.
+	//
+	// However, built-in cross-type operators (OID < 16384)
+	// are generally safe. The cast we manually add likely reaches the
+	// same reconcilation handled by cross-type cmp operators.
+	// Therefore, to salvage as many as hash join opportunities,
+	// we only enforce the opfamily check for custom (user-defined)
+	// operators where we are much less likely to make that guarantee.
+	if (CUtils::FScalarIdent(pexprLeft) && CUtils::FScalarIdent(pexprRight))
+	{
+		if (GPOS_FTRACE(EopttraceConsiderOpfamiliesForDistribution))
+		{
+			CScalarCmp *popScCmp = CScalarCmp::PopConvert(pexprChild->Pop());
+			OID opOid = CMDIdGPDB::CastMdid(popScCmp->MdIdOp())->Oid();
+
+			if (opOid >= 16384 /* FirstNormalObjectId */ &&
+				(!CPredicateUtils::FOpInOpfamily(pexprLeft, pexprChild,
+												 IMDIndex::EmdindHash) ||
+				 !CPredicateUtils::FOpInOpfamily(pexprRight, pexprChild,
+												 IMDIndex::EmdindHash)))
+			{
+				return pexprNewPred;
+			}
+		}
+	}
+
 	pexprLeft->AddRef();
 	pexprRight->AddRef();
 
@@ -284,7 +316,6 @@ CCastUtils::PexprAddCast(CMemoryPool *mp, CExpression *pexprPred)
 	{
 		GPOS_ASSERT(fCastRtoL);
 		pexprNewRight = PexprCast(mp, md_accessor, pexprRight, mdid_type_left);
-		;
 	}
 
 	GPOS_ASSERT(NULL != pexprNewLeft && NULL != pexprNewRight);

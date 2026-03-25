@@ -22,6 +22,7 @@
 #define GPDB_INT8_OID OID(20)
 #define GPDB_INT8_OPFAMILY OID(1977)
 #define GPDB_INT8_LEGACY_OPFAMILY OID(7100)
+#define GPDB_INT8_PART_OPFAMILY OID(1976)
 #define GPDB_INT8_LENGTH 8
 #define GPDB_INT8_EQ_OP OID(410)
 #define GPDB_INT8_NEQ_OP OID(411)
@@ -76,6 +77,7 @@ private:
 	IMDId *m_mdid;
 	IMDId *m_distr_opfamily;
 	IMDId *m_legacy_distr_opfamily;
+	IMDId *m_part_opfamily;
 
 	// mdids of different operators
 	IMDId *m_mdid_op_eq;
@@ -136,6 +138,8 @@ public:
 	virtual IMDId *MDId() const;
 
 	virtual IMDId *GetDistrOpfamilyMdid() const;
+
+	IMDId *GetPartOpfamilyMdid() const;
 
 	// type name
 	virtual CMDName Mdname() const;

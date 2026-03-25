@@ -1221,6 +1221,18 @@ gpdb::GetDefaultDistributionOpfamilyForType(Oid typid)
 }
 
 Oid
+gpdb::GetDefaultPartitionOpfamilyForType(Oid typid)
+{
+	GP_WRAP_START;
+	{
+		/* catalog tables: pg_type, pg_opclass */
+		return default_partition_opfamily_for_type(typid);
+	}
+	GP_WRAP_END;
+	return false;
+}
+
+Oid
 gpdb::GetHashProcInOpfamily(Oid opfamily, Oid typid)
 {
 	GP_WRAP_START;
@@ -2346,6 +2358,18 @@ gpdb::GetCompatibleHashOpFamily(Oid opno)
 	GP_WRAP_START;
 	{
 		return get_compatible_hash_opfamily(opno);
+	}
+	GP_WRAP_END;
+	return InvalidOid;
+}
+
+// get the OID of btree equality operator(s) compatible with the given op
+Oid
+gpdb::GetCompatibleBtreeOpFamily(Oid opno)
+{
+	GP_WRAP_START;
+	{
+		return get_compatible_btree_opfamily(opno);
 	}
 	GP_WRAP_END;
 	return InvalidOid;

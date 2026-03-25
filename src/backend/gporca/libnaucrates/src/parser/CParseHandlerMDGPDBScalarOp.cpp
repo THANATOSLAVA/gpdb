@@ -48,6 +48,7 @@ CParseHandlerMDGPDBScalarOp::CParseHandlerMDGPDBScalarOp(
 	  m_returns_null_on_null_input(false),
 	  m_mdid_hash_opfamily(NULL),
 	  m_mdid_legacy_hash_opfamily(NULL),
+	  m_mdid_btree_opfamily(NULL),
 	  m_is_ndv_preserving(false)
 {
 }
@@ -214,13 +215,24 @@ CParseHandlerMDGPDBScalarOp::StartElement(const XMLCh *const element_uri,
 						  EdxltokenGPDBScalarOpLegacyHashOpfamily),
 					  element_local_name))
 	{
-		// parse inverse operator id
 		GPOS_ASSERT(NULL != m_mdname);
 
 		m_mdid_legacy_hash_opfamily =
 			CDXLOperatorFactory::ExtractConvertAttrValueToMdId(
 				m_parse_handler_mgr->GetDXLMemoryManager(), attrs,
 				EdxltokenMdid, EdxltokenGPDBScalarOpLegacyHashOpfamily);
+	}
+	else if (0 ==
+			 XMLString::compareString(
+				 CDXLTokens::XmlstrToken(EdxltokenGPDBScalarOpBtreeOpfamily),
+				 element_local_name))
+	{
+		GPOS_ASSERT(NULL != m_mdname);
+
+		m_mdid_btree_opfamily =
+			CDXLOperatorFactory::ExtractConvertAttrValueToMdId(
+				m_parse_handler_mgr->GetDXLMemoryManager(), attrs,
+				EdxltokenMdid, EdxltokenGPDBScalarOpBtreeOpfamily);
 	}
 	else
 	{
@@ -267,13 +279,13 @@ CParseHandlerMDGPDBScalarOp::EndElement(const XMLCh *const,	 // element_uri,
 		{
 			mdid_opfamilies_array = GPOS_NEW(m_mp) IMdIdArray(m_mp);
 		}
-		m_imd_obj = GPOS_NEW(m_mp)
-			CMDScalarOpGPDB(m_mp, m_mdid, m_mdname, m_mdid_type_left,
-							m_mdid_type_right, m_mdid_type_result, m_func_mdid,
-							m_mdid_commute_opr, m_mdid_inverse_opr,
-							m_comparision_type, m_returns_null_on_null_input,
-							mdid_opfamilies_array, m_mdid_hash_opfamily,
-							m_mdid_legacy_hash_opfamily, m_is_ndv_preserving);
+		m_imd_obj = GPOS_NEW(m_mp) CMDScalarOpGPDB(
+			m_mp, m_mdid, m_mdname, m_mdid_type_left, m_mdid_type_right,
+			m_mdid_type_result, m_func_mdid, m_mdid_commute_opr,
+			m_mdid_inverse_opr, m_comparision_type,
+			m_returns_null_on_null_input, mdid_opfamilies_array,
+			m_mdid_hash_opfamily, m_mdid_legacy_hash_opfamily,
+			m_mdid_btree_opfamily, m_is_ndv_preserving);
 
 		// deactivate handler
 		m_parse_handler_mgr->DeactivateHandler();
@@ -323,7 +335,11 @@ CParseHandlerMDGPDBScalarOp::IsSupportedChildElem(const XMLCh *const xml_str)
 			0 == XMLString::compareString(
 					 CDXLTokens::XmlstrToken(
 						 EdxltokenGPDBScalarOpLegacyHashOpfamily),
-					 xml_str));
+					 xml_str) ||
+			0 ==
+				XMLString::compareString(
+					CDXLTokens::XmlstrToken(EdxltokenGPDBScalarOpBtreeOpfamily),
+					xml_str));
 }
 
 // EOF

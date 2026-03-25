@@ -43,6 +43,7 @@ CParseHandlerMDType::CParseHandlerMDType(
 	  m_mdid(NULL),
 	  m_distr_opfamily(NULL),
 	  m_legacy_distr_opfamily(NULL),
+	  m_part_opfamily(NULL),
 	  m_mdname(NULL),
 	  m_mdid_eq_op(NULL),
 	  m_mdid_neq_op(NULL),
@@ -84,6 +85,7 @@ CParseHandlerMDType::~CParseHandlerMDType()
 	m_mdid->Release();
 	CRefCount::SafeRelease(m_distr_opfamily);
 	CRefCount::SafeRelease(m_legacy_distr_opfamily);
+	CRefCount::SafeRelease(m_part_opfamily);
 	m_mdid_eq_op->Release();
 	m_mdid_neq_op->Release();
 	m_mdid_lt_op->Release();
@@ -243,6 +245,7 @@ CParseHandlerMDType::ParseMdid(const XMLCh *element_local_name,
 		{EdxltokenMDTypeAggCount, &m_mdid_count_op},
 		{EdxltokenMDTypeDistrOpfamily, &m_distr_opfamily},
 		{EdxltokenMDTypeLegacyDistrOpfamily, &m_legacy_distr_opfamily},
+		{EdxltokenMDTypePartOpfamily, &m_part_opfamily},
 	};
 
 	Edxltoken token_type = EdxltokenSentinel;
@@ -405,6 +408,10 @@ CParseHandlerMDType::EndElement(const XMLCh *const,	 // element_uri,
 				{
 					m_legacy_distr_opfamily->AddRef();
 				}
+				if (NULL != m_part_opfamily)
+				{
+					m_part_opfamily->AddRef();
+				}
 				m_mdid_eq_op->AddRef();
 				m_mdid_neq_op->AddRef();
 				m_mdid_lt_op->AddRef();
@@ -431,13 +438,13 @@ CParseHandlerMDType::EndElement(const XMLCh *const,	 // element_uri,
 				m_imd_obj = GPOS_NEW(m_mp) CMDTypeGenericGPDB(
 					m_mp, m_mdid, m_mdname, m_is_redistributable,
 					m_istype_fixed_Length, length, m_type_passed_by_value,
-					m_distr_opfamily, m_legacy_distr_opfamily, m_mdid_eq_op,
-					m_mdid_neq_op, m_mdid_lt_op, m_mdid_lteq_op, m_mdid_gt_op,
-					m_mdid_gteq_op, m_mdid_cmp_op, m_mdid_min_op, m_mdid_max_op,
-					m_mdid_avg_op, m_mdid_sum_op, m_mdid_count_op,
-					m_is_hashable, m_is_merge_joinable, m_is_composite,
-					m_is_text_related, m_mdid_base_rel, m_mdid_array_type,
-					m_type_length);
+					m_distr_opfamily, m_legacy_distr_opfamily, m_part_opfamily,
+					m_mdid_eq_op, m_mdid_neq_op, m_mdid_lt_op, m_mdid_lteq_op,
+					m_mdid_gt_op, m_mdid_gteq_op, m_mdid_cmp_op, m_mdid_min_op,
+					m_mdid_max_op, m_mdid_avg_op, m_mdid_sum_op,
+					m_mdid_count_op, m_is_hashable, m_is_merge_joinable,
+					m_is_composite, m_is_text_related, m_mdid_base_rel,
+					m_mdid_array_type, m_type_length);
 				break;
 		}
 

@@ -35,7 +35,8 @@ CMDScalarOpGPDB::CMDScalarOpGPDB(
 	IMDId *mdid_commute_opr, IMDId *m_mdid_inverse_opr,
 	IMDType::ECmpType cmp_type, BOOL returns_null_on_null_input,
 	IMdIdArray *mdid_opfamilies_array, IMDId *mdid_hash_opfamily,
-	IMDId *mdid_legacy_hash_opfamily, BOOL is_ndv_preserving)
+	IMDId *mdid_legacy_hash_opfamily, IMDId *mdid_btree_opfamily,
+	BOOL is_ndv_preserving)
 	: m_mp(mp),
 	  m_mdid(mdid),
 	  m_mdname(mdname),
@@ -50,6 +51,7 @@ CMDScalarOpGPDB::CMDScalarOpGPDB(
 	  m_mdid_opfamilies_array(mdid_opfamilies_array),
 	  m_mdid_hash_opfamily(mdid_hash_opfamily),
 	  m_mdid_legacy_hash_opfamily(mdid_legacy_hash_opfamily),
+	  m_mdid_btree_opfamily(mdid_btree_opfamily),
 	  m_is_ndv_preserving(is_ndv_preserving)
 {
 	GPOS_ASSERT(NULL != mdid_opfamilies_array);
@@ -78,6 +80,7 @@ CMDScalarOpGPDB::~CMDScalarOpGPDB()
 	CRefCount::SafeRelease(m_mdid_inverse_opr);
 	CRefCount::SafeRelease(m_mdid_hash_opfamily);
 	CRefCount::SafeRelease(m_mdid_legacy_hash_opfamily);
+	CRefCount::SafeRelease(m_mdid_btree_opfamily);
 
 	GPOS_DELETE(m_mdname);
 	GPOS_DELETE(m_dxl_str);
@@ -277,19 +280,21 @@ CMDScalarOpGPDB::Serialize(CXMLSerializer *xml_serializer) const
 		CDXLTokens::GetDXLTokenStr(EdxltokenIsNDVPreserving),
 		m_is_ndv_preserving);
 
-	Edxltoken dxl_token_array[8] = {EdxltokenGPDBScalarOpLeftTypeId,
+	Edxltoken dxl_token_array[9] = {EdxltokenGPDBScalarOpLeftTypeId,
 									EdxltokenGPDBScalarOpRightTypeId,
 									EdxltokenGPDBScalarOpResultTypeId,
 									EdxltokenGPDBScalarOpFuncId,
 									EdxltokenGPDBScalarOpCommOpId,
 									EdxltokenGPDBScalarOpInverseOpId,
 									EdxltokenGPDBScalarOpHashOpfamily,
-									EdxltokenGPDBScalarOpLegacyHashOpfamily};
+									EdxltokenGPDBScalarOpLegacyHashOpfamily,
+									EdxltokenGPDBScalarOpBtreeOpfamily};
 
-	IMDId *mdid_array[8] = {m_mdid_type_left,	  m_mdid_type_right,
+	IMDId *mdid_array[9] = {m_mdid_type_left,	  m_mdid_type_right,
 							m_mdid_type_result,	  m_func_mdid,
 							m_mdid_commute_opr,	  m_mdid_inverse_opr,
-							m_mdid_hash_opfamily, m_mdid_legacy_hash_opfamily};
+							m_mdid_hash_opfamily, m_mdid_legacy_hash_opfamily,
+							m_mdid_btree_opfamily};
 
 	for (ULONG ul = 0; ul < GPOS_ARRAY_SIZE(dxl_token_array); ul++)
 	{
@@ -355,6 +360,13 @@ CMDScalarOpGPDB::HashOpfamilyMdid() const
 	{
 		return m_mdid_hash_opfamily;
 	}
+}
+
+// compatible btree opfamily
+IMDId *
+CMDScalarOpGPDB::BtreeOpfamilyMdid() const
+{
+	return m_mdid_btree_opfamily;
 }
 
 

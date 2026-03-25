@@ -554,6 +554,7 @@ enum Edxltoken
 	EdxltokenMDTypeByValue,
 	EdxltokenMDTypeDistrOpfamily,
 	EdxltokenMDTypeLegacyDistrOpfamily,
+	EdxltokenMDTypePartOpfamily,
 	EdxltokenMDTypeEqOp,
 	EdxltokenMDTypeNEqOp,
 	EdxltokenMDTypeLTOp,
@@ -583,6 +584,7 @@ enum Edxltoken
 	EdxltokenGPDBScalarOpCmpType,
 	EdxltokenGPDBScalarOpHashOpfamily,
 	EdxltokenGPDBScalarOpLegacyHashOpfamily,
+	EdxltokenGPDBScalarOpBtreeOpfamily,
 
 	EdxltokenCmpEq,
 	EdxltokenCmpNeq,

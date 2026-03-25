@@ -319,6 +319,13 @@ CLogicalDynamicGetBase::PstatsDeriveFilter(CMemoryPool *mp,
 	CConstraint *pcnstr = m_part_constraint->PcnstrCombined();
 	if (m_is_partial && NULL != pcnstr && !pcnstr->IsConstraintUnbounded())
 	{
+		// The combined partition constraint covers exactly one column and that
+		// column is a table column, not a phantom, so we can invoke
+		// PexprScalar without worrying about encountering phantoms.
+		GPOS_ASSERT(1 == pcnstr->PcrsUsed()->Size());
+		GPOS_ASSERT(pcnstr->PcrsUsed()->PcrFirst()->Ecrt() !=
+					CColRef::EcrtPhantom);
+
 		if (NULL == pexprFilter)
 		{
 			pexprFilterNew = pcnstr->PexprScalar(mp);

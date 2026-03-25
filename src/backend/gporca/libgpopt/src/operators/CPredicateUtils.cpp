@@ -1309,6 +1309,8 @@ CPredicateUtils::FCompareIdentToConstArray(CExpression *pexpr)
 	return CUtils::FScalarConstArray(pexprArray);
 }
 
+// is the given expression a ScalarArrayCmp with a constant array on the
+// right side (does not check the left child)
 BOOL
 CPredicateUtils::FCompareToConstArray(CExpression *pexpr)
 {
@@ -1672,6 +1674,9 @@ CPredicateUtils::PexprExtractPredicatesOnPartKeys(
 	for (ULONG ul = 0; ul < ulLevels; ul++)
 	{
 		CColRef *colref = CUtils::PcrExtractPartKey(pdrgpdrgpcrPartKeys, ul);
+		// partition keys are always table columns, never phantoms, so we
+		// can invoke PexprScalar without worrying about encountering phantoms
+		GPOS_ASSERT(colref->Ecrt() != CColRef::EcrtPhantom);
 		// extract part type for this level
 		BOOL isKnownToBeListPartitioned = false;
 		if (pmdrel != NULL)
@@ -1784,6 +1789,132 @@ CPredicateUtils::FPreserveOrder(CExpression *pexpr, CColRef *colref)
 	GPOS_ASSERT(1 == pcrsUsed->Size());
 
 	return pcrsUsed->FMember(colref);
+}
+
+const IMDId *
+CPredicateUtils::GetOpfamily(CMDAccessor *md_accessor, IMDId *type_mdid,
+							 IMDIndex::EmdindexType access_method)
+{
+	const IMDType *type = md_accessor->RetrieveType(type_mdid);
+	if (IMDIndex::EmdindHash == access_method)
+	{
+		return type->GetDistrOpfamilyMdid();
+	}
+
+	GPOS_ASSERT(IMDIndex::EmdindBtree == access_method);
+	return type->GetPartOpfamilyMdid();
+}
+
+// checks if the operator belongs to the column's opfamily
+BOOL
+CPredicateUtils::FOpInOpfamily(const CColRef *colref, CExpression *pexpr,
+							   IMDIndex::EmdindexType access_method)
+{
+	IMDId *col_mdid = colref->RetrieveType()->MDId();
+	return FOpInOpfamily(col_mdid, pexpr, access_method);
+}
+
+// checks if the operator belongs to the scalar expression's opfamily.
+// The caller is responsible for stripping casts if desired —
+// this overload uses the expression's output type as-is.
+BOOL
+CPredicateUtils::FOpInOpfamily(CExpression *pexprScalar, CExpression *pexpr,
+							   IMDIndex::EmdindexType access_method)
+{
+	GPOS_ASSERT(NULL != pexprScalar);
+
+	return FOpInOpfamily(CScalar::PopConvert(pexprScalar->Pop()), pexpr,
+						 access_method);
+}
+
+// checks if the operator belongs to the scalar operand's opfamily
+BOOL
+CPredicateUtils::FOpInOpfamily(CScalar *pop, CExpression *pexpr,
+							   IMDIndex::EmdindexType access_method)
+{
+	return FOpInOpfamily(pop->MdidType(), pexpr, access_method);
+}
+// checks if the operator belongs to the operand's opfamily
+BOOL
+CPredicateUtils::FOpInOpfamily(IMDId *arg_mdid, CExpression *pexpr,
+							   IMDIndex::EmdindexType access_method)
+{
+	GPOS_ASSERT(NULL != pexpr);
+
+	// base case: expression has a comparison operator (including IDF,
+	// whose underlying operator is the equality op for the type)
+	if (CUtils::FScalarCmp(pexpr) || CUtils::FScalarArrayCmp(pexpr) ||
+		FIDF(pexpr))
+	{
+		CMDAccessor *mda = COptCtxt::PoctxtFromTLS()->Pmda();
+
+		// retrieve scalar (array) comparison operator
+		const IMDScalarOp *op = NULL;
+
+		if (FIDF(pexpr))
+		{
+			op = mda->RetrieveScOp(
+				CScalarIsDistinctFrom::PopConvert(pexpr->Pop())->MdIdOp());
+		}
+		else if (CUtils::FScalarCmp(pexpr))
+		{
+			op = mda->RetrieveScOp(
+				CScalarCmp::PopConvert(pexpr->Pop())->MdIdOp());
+		}
+		else
+		{
+			CScalarArrayCmp *popScCmp =
+				CScalarArrayCmp::PopConvert(pexpr->Pop());
+			op = mda->RetrieveScOp(popScCmp->MdIdOp());
+		}
+
+		// If an operator doesn't belong to any opfamily,
+		// it means it's compatible with any opfamily.
+		// So we return true. Eg. operators  <> or !=,
+		// with op oid 19493, is compatible with any opfamily.
+		if (0 == op->OpfamiliesCount())
+		{
+			return true;
+		}
+
+		const IMDId *arg_opfamily = GetOpfamily(mda, arg_mdid, access_method);
+		const IMDId *op_opfamily = (IMDIndex::EmdindHash == access_method)
+									   ? op->HashOpfamilyMdid()
+									   : op->BtreeOpfamilyMdid();
+
+		if (NULL != op_opfamily)
+		{
+			return CUtils::Equals(op_opfamily, arg_opfamily);
+		}
+
+		// The dedicated btree/hash opfamily field is only populated
+		// for equality operators.  For non-equality operators (>=,
+		// <, etc.) fall back to scanning the opfamilies array.
+		for (ULONG ul = 0; ul < op->OpfamiliesCount(); ul++)
+		{
+			if (CUtils::Equals(op->OpfamilyMdidAt(ul), arg_opfamily))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	// recursive case: expression has a boolean operator
+	GPOS_ASSERT(CUtils::FScalarBoolOp(pexpr));
+
+	const ULONG arity = pexpr->Arity();
+
+	for (ULONG ul = 0; ul < arity; ul++)
+	{
+		CExpression *pexprChild = (*pexpr)[ul];
+		if (!FOpInOpfamily(arg_mdid, pexprChild, access_method))
+		{
+			return false;
+		}
+	}
+	return true;
 }
 
 // extract the constraint on the given column and return the corresponding scalar expression

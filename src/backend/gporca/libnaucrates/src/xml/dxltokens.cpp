@@ -611,6 +611,7 @@ CDXLTokens::Init(CMemoryPool *mp)
 		{EdxltokenMDTypeDistrOpfamily, GPOS_WSZ_LIT("DistrOpfamily")},
 		{EdxltokenMDTypeLegacyDistrOpfamily,
 		 GPOS_WSZ_LIT("LegacyDistrOpfamily")},
+		{EdxltokenMDTypePartOpfamily, GPOS_WSZ_LIT("PartOpfamily")},
 		{EdxltokenMDTypeEqOp, GPOS_WSZ_LIT("EqualityOp")},
 		{EdxltokenMDTypeNEqOp, GPOS_WSZ_LIT("InequalityOp")},
 		{EdxltokenMDTypeLTOp, GPOS_WSZ_LIT("LessThanOp")},
@@ -641,6 +642,7 @@ CDXLTokens::Init(CMemoryPool *mp)
 		{EdxltokenGPDBScalarOpHashOpfamily, GPOS_WSZ_LIT("HashOpfamily")},
 		{EdxltokenGPDBScalarOpLegacyHashOpfamily,
 		 GPOS_WSZ_LIT("LegacyHashOpfamily")},
+		{EdxltokenGPDBScalarOpBtreeOpfamily, GPOS_WSZ_LIT("BtreeOpfamily")},
 
 		{EdxltokenCmpEq, GPOS_WSZ_LIT("Eq")},
 		{EdxltokenCmpNeq, GPOS_WSZ_LIT("NEq")},

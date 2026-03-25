@@ -65,6 +65,7 @@ private:
 
 	IMDId *m_mdid_hash_opfamily;
 	IMDId *m_mdid_legacy_hash_opfamily;
+	IMDId *m_mdid_btree_opfamily;
 
 	// preserves NDVs of inputs
 	BOOL m_is_ndv_preserving;

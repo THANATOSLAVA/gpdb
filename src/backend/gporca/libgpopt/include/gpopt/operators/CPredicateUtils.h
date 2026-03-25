@@ -372,6 +372,27 @@ public:
 	// same check, additionally verifying the innermost ident matches the given colref
 	static BOOL FPreserveOrder(CExpression *pexpr, CColRef *colref);
 
+	// retrieve the opfamily for a given type and access method
+	static const IMDId *GetOpfamily(CMDAccessor *md_accessor, IMDId *type_mdid,
+									IMDIndex::EmdindexType access_method);
+
+	// checks if the operator belongs to the column's opfamily
+	static BOOL FOpInOpfamily(const CColRef *colref, CExpression *pexpr,
+							  IMDIndex::EmdindexType access_method);
+
+	// checks if the operator belongs to the scalar expression's opfamily
+	static BOOL FOpInOpfamily(CExpression *pexprScalar, CExpression *pexpr,
+							  IMDIndex::EmdindexType access_method);
+
+	// checks if the operator belongs to the scalar operand's opfamily
+	static BOOL FOpInOpfamily(CScalar *pop, CExpression *pexpr,
+							  IMDIndex::EmdindexType access_method);
+
+	// checks if the operator belongs to the operand's (can be
+	// column or const) opfamily
+	static BOOL FOpInOpfamily(IMDId *arg_mdid, CExpression *pexpr,
+							  IMDIndex::EmdindexType access_method);
+
 	// extract the constraint on the given column and return the corresponding
 	// scalar expression
 	static CExpression *PexprPredicateCol(CMemoryPool *mp, CConstraint *pcnstr,

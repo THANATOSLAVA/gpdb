@@ -79,6 +79,9 @@ private:
 	// compatible legacy hash op family using legacy (cdbhash) opclass
 	IMDId *m_mdid_legacy_hash_opfamily;
 
+	// compatible btree op family
+	IMDId *m_mdid_btree_opfamily;
+
 	// does operator preserve the NDV of its input(s)
 	// (used for cardinality estimation)
 	BOOL m_is_ndv_preserving;
@@ -94,7 +97,8 @@ public:
 					IMDType::ECmpType cmp_type, BOOL returns_null_on_null_input,
 					IMdIdArray *mdid_opfamilies_array,
 					IMDId *m_mdid_hash_opfamily,
-					IMDId *mdid_legacy_hash_opfamily, BOOL is_ndv_preserving);
+					IMDId *mdid_legacy_hash_opfamily,
+					IMDId *mdid_btree_opfamily, BOOL is_ndv_preserving);
 
 	~CMDScalarOpGPDB();
 
@@ -154,6 +158,9 @@ public:
 
 	// compatible hash opfamily
 	virtual IMDId *HashOpfamilyMdid() const;
+
+	// compatible btree opfamily
+	virtual IMDId *BtreeOpfamilyMdid() const;
 
 #ifdef GPOS_DEBUG
 	// debug print of the type in the provided stream

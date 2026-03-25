@@ -82,6 +82,9 @@ public:
 
 	// compatible hash opfamily
 	virtual IMDId *HashOpfamilyMdid() const = 0;
+
+	// compatible btree opfamily
+	virtual IMDId *BtreeOpfamilyMdid() const = 0;
 };
 }  // namespace gpmd
 
