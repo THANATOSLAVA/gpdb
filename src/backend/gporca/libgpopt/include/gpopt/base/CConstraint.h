@@ -305,6 +305,11 @@ public:
 												CColRef *colref,
 												BOOL fExclusive);
 
+	// check whether a NOT NULL predicate on colref is redundant given
+	// the constraint property at this point in the plan.
+	static BOOL FNullCheckRedundant(CMemoryPool *mp, CConstraint *pcnstr,
+									CColRef *colref);
+
 };	// class CConstraint
 
 // shorthand for printing, pointer.

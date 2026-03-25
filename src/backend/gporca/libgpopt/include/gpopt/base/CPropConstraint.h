@@ -51,6 +51,16 @@ private:
 	// initialize mapping from columns to equivalence classes
 	void InitHashMap(CMemoryPool *mp);
 
+	// Extract a direct constraint on colref from a given source.
+	static CConstraint *PcnstrFromSource(CMemoryPool *mp, const CColRef *colref,
+										 CPropConstraint *ppc);
+
+	// Extract constraints on pcrsTarget from this, ppcOuterRefs,
+	// and ppcSubquery, returning a conjoined constraint (or NULL).
+	CConstraint *PcnstrFromAllSources(CMemoryPool *mp, CColRefSet *pcrsTarget,
+									  CPropConstraint *ppcOuterRefs,
+									  CPropConstraint *ppcSubquery) const;
+
 public:
 	// ctor
 	CPropConstraint(CMemoryPool *mp, CColRefSetArray *pdrgpcrs,
@@ -88,10 +98,18 @@ public:
 	BOOL FContradiction() const;
 
 	// scalar expression on given column mapped from all constraints
-	// on its equivalent columns
+	// on its equivalent columns, considering equivalence classes from
+	// three sources: this (current level), ppcOuterRefs (immediate
+	// outer query), and ppcSubquery (nested correlated subquery)
 	CExpression *PexprScalarMappedFromEquivCols(
-		CMemoryPool *mp, CColRef *colref,
-		CPropConstraint *constraintsForOuterRefs) const;
+		CMemoryPool *mp, CColRef *colref, CPropConstraint *ppcOuterRefs,
+		CPropConstraint *ppcSubquery) const;
+
+	// Infer predicates for a given column from both its own and
+	// its associated phantom expressions' equivalence classes
+	CExpression *PexprScalarMappedFromPhantomEquivCols(
+		CMemoryPool *mp, CColRef *colref, CPropConstraint *ppcOuterRefs,
+		CPropConstraint *ppcSubquery) const;
 
 	// print
 	virtual IOstream &OsPrint(IOstream &os) const;

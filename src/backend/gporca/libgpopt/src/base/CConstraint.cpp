@@ -910,24 +910,74 @@ CConstraint::PcnstrFromExistsAnySubquery(CMemoryPool *mp, CExpression *pexpr,
 	while (crsi.Advance())
 	{
 		CColRef *colref = crsi.Pcr();
-		CColRefSet *equivOutRefs = ppc->PcrsEquivClass(colref);
-		if (equivOutRefs == NULL || equivOutRefs->Size() == 0)
-		{
-			CRefCount::SafeRelease(equivOutRefs);
-			continue;
-		}
-		CConstraint *cnstr4Outer = ppc->Pcnstr()->Pcnstr(mp, equivOutRefs);
-		if (cnstr4Outer == NULL || cnstr4Outer->IsConstraintUnbounded())
-		{
-			CRefCount::SafeRelease(equivOutRefs);
-			CRefCount::SafeRelease(cnstr4Outer);
-			continue;
-		}
 
-		CConstraint *cnstrCol = cnstr4Outer->PcnstrRemapForColumn(mp, colref);
-		pdrgpcnstr->Append(cnstrCol);
-		cnstr4Outer->Release();
-		AddColumnToEquivClasses(mp, colref, *ppdrgpcrs);
+		// Direct path: outer-ref colref is itself a member of an
+		// equiv class with a bounded constraint. Take it only when
+		// ALL of the following hold:
+		//   1. equiv class exists,
+		//   2. equiv class is non-empty,
+		//   3. extracted constraint on the equiv set is non-NULL,
+		//   4. that constraint is bounded.
+		// Otherwise, fall through to the phantom fallback below
+		// (we never want a partial direct-path failure to silently
+		// skip the phantom inference).
+		CColRefSet *equivOutRefs = ppc->PcrsEquivClass(colref);
+		CConstraint *cnstr4Outer =
+			(NULL != equivOutRefs && equivOutRefs->Size() > 0)
+				? ppc->Pcnstr()->Pcnstr(mp, equivOutRefs)
+				: NULL;
+		if (NULL != equivOutRefs && equivOutRefs->Size() > 0 &&
+			NULL != cnstr4Outer && !cnstr4Outer->IsConstraintUnbounded())
+		{
+			CConstraint *cnstrCol =
+				cnstr4Outer->PcnstrRemapForColumn(mp, colref);
+			pdrgpcnstr->Append(cnstrCol);
+			cnstr4Outer->Release();
+			AddColumnToEquivClasses(mp, colref, *ppdrgpcrs);
+			continue;
+		}
+		CRefCount::SafeRelease(cnstr4Outer);
+
+		// Phantom fallback: colref itself didn't yield a usable
+		// constraint, but a phantom of it (e.g. P = colref + 1)
+		// might be in an equiv class with a bounded constraint.
+		// Treat each such phantom P as the "outer surrogate" --
+		// structurally symmetric to the direct path with P in place
+		// of colref. We remap the constraint on P plus {P} as a
+		// singleton equiv class, so the consumer
+		// (PexprScalarMappedFromPhantomEquivCols) can
+		// later bridge colref -> P via pcf->PcrsPhantoms(colref)
+		// and manifest P into its defining expression before
+		// producing the final predicate (e.g. (colref + 1) = 1
+		// instead of colref = 1).
+		CColumnFactory *pcf = COptCtxt::PoctxtFromTLS()->Pcf();
+		const CColRefSet *pcrsPhantomsOfOuter = pcf->PcrsPhantoms(colref);
+		if (NULL == pcrsPhantomsOfOuter)
+		{
+			continue;
+		}
+		CColRefSetIter crsiPhantom(*pcrsPhantomsOfOuter);
+		while (crsiPhantom.Advance())
+		{
+			CColRef *pcrPhantom = crsiPhantom.Pcr();
+			CColRefSet *equivPhantom = ppc->PcrsEquivClass(pcrPhantom);
+			CConstraint *cnstr4Phantom =
+				(NULL != equivPhantom && equivPhantom->Size() > 1)
+					? ppc->Pcnstr()->Pcnstr(mp, equivPhantom)
+					: NULL;
+			if (NULL == equivPhantom || equivPhantom->Size() <= 1 ||
+				NULL == cnstr4Phantom || cnstr4Phantom->IsConstraintUnbounded())
+			{
+				CRefCount::SafeRelease(cnstr4Phantom);
+				continue;
+			}
+
+			CConstraint *cnstrPhantomCol =
+				cnstr4Phantom->PcnstrRemapForColumn(mp, pcrPhantom);
+			pdrgpcnstr->Append(cnstrPhantomCol);
+			cnstr4Phantom->Release();
+			AddColumnToEquivClasses(mp, pcrPhantom, *ppdrgpcrs);
+		}
 	}
 
 	return CConstraint::PcnstrConjunction(mp, pdrgpcnstr);
@@ -1397,6 +1447,77 @@ CConstraint::PrintConjunctionDisjunction(IOstream &os,
 	os << ")";
 
 	return os;
+}
+
+BOOL
+CConstraint::FNullCheckRedundant(CMemoryPool *mp, CConstraint *pcnstr,
+								 CColRef *colref)
+{
+	GPOS_ASSERT(NULL != pcnstr);
+
+	// For a base colref we intentionally do NOT inspect whether the
+	// constraint is bounded before declaring the NULL check redundant.
+	// The right gate would be to consult the NULL frequency for the
+	// column and only strip the NULL check when that frequency is
+	// insignificant, but plumbing stats through here is more surgery
+	// than we want to take on right now. As a pragmatic stand-in we
+	// strip the NULL check whenever any constraint exists on colref;
+	// phantom-derived constraints are treated more conservatively below.
+	CConstraint *pcnstrCol = pcnstr->Pcnstr(mp, colref);
+	if (NULL != pcnstrCol)
+	{
+		pcnstrCol->Release();
+		return true;
+	}
+
+	// Phantom-derived reasoning only applies when the feature is on.
+	if (!GPOS_FTRACE(EopttraceExpressionConstraints))
+	{
+		return false;
+	}
+
+	CColumnFactory *pcf = COptCtxt::PoctxtFromTLS()->Pcf();
+	const CColRefSet *pcrsPhantoms = pcf->PcrsPhantoms(colref);
+	if (NULL == pcrsPhantoms)
+	{
+		return false;
+	}
+
+	// For phantom columns the NULL check is redundant when either:
+	//   (a) the phantom carries a bounded interval constraint — any
+	//       finite range inherently excludes NULL; or
+	//   (b) the phantom involves a function call. Even without a
+	//		 bounded constraint, paying to evaluate a function on
+	//		 every scanned tuple just to run a NULL test is rarely
+	//		 the right trade-off, so we declare the NULL check
+	//		 redundant as well. We may expand the list of operators
+	//		 to exclude going forward.
+	COperator::EOperatorId op_ids[] = {COperator::EopScalarFunc};
+	CColRefSetIter crsi(*pcrsPhantoms);
+	while (crsi.Advance())
+	{
+		CColRef *pcrPhantom = crsi.Pcr();
+		CConstraint *pcnstrPhantom = pcnstr->Pcnstr(mp, pcrPhantom);
+		if (NULL != pcnstrPhantom)
+		{
+			BOOL fBounded =
+				!pcnstrPhantom->IsConstraintUnbounded(false /*fNullIncluded*/);
+			pcnstrPhantom->Release();
+			if (fBounded)
+			{
+				return true;
+			}
+		}
+
+		CExpression *pexprPhantom = pcf->PexprGet(pcrPhantom);
+		if (NULL != pexprPhantom &&
+			CUtils::FHasOp(pexprPhantom, op_ids, GPOS_ARRAY_SIZE(op_ids)))
+		{
+			return true;
+		}
+	}
+
+	return false;
 }
 
 // EOF

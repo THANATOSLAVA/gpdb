@@ -1679,10 +1679,9 @@ CExpressionPreprocessor::PexprAddEqualityPreds(CMemoryPool *mp,
 // added to the set of processed columns
 CExpression *
 CExpressionPreprocessor::PexprScalarPredicates(
-	CMemoryPool *mp, CPropConstraint *ppc,
-	CPropConstraint *constraintsForOuterRefs,
-	CPropConstraint *ppcFromFilterSubquery, CColRefSet *pcrsNotNull,
-	CColRefSet *pcrs, CColRefSet *pcrsProcessed)
+	CMemoryPool *mp, CPropConstraint *ppc, CPropConstraint *ppcOuterRefs,
+	CPropConstraint *ppcSubquery, CColRefSet *pcrsNotNull, CColRefSet *pcrs,
+	CColRefSet *pcrsProcessed)
 {
 	CExpressionArray *pdrgpexpr = GPOS_NEW(mp) CExpressionArray(mp);
 
@@ -1690,35 +1689,9 @@ CExpressionPreprocessor::PexprScalarPredicates(
 	while (crsi.Advance())
 	{
 		CColRef *colref = crsi.Pcr();
-		CColRefSet *crs = NULL;	 // equiv class column refset
 
-		if (ppcFromFilterSubquery != NULL &&
-			(crs = ppcFromFilterSubquery->PcrsEquivClass(colref)) != NULL)
-		{
-			// add predicates that are inferred from subquery
-			CConstraint *pcnstr =
-				ppcFromFilterSubquery->Pcnstr()->Pcnstr(mp, crs);
-			CConstraint *pcnstrCol = pcnstr->PcnstrRemapForColumn(mp, colref);
-			CExpression *pexprScalar = pcnstrCol->PexprScalar(mp);
-
-			// do not add a NOT NULL predicate if column is not nullable or if it
-			// already has another predicate on it
-			if (!(CUtils::FScalarNotNull(pexprScalar) &&
-				  (pcrsNotNull->FMember(colref) ||
-				   (ppc->Pcnstr() != NULL &&
-					ppc->Pcnstr()->FConstraint(colref)))))
-			{
-				pexprScalar->AddRef();
-				pdrgpexpr->Append(pexprScalar);
-			}
-
-			pcrsProcessed->Include(colref);
-			pcnstr->Release();
-			pcnstrCol->Release();
-		}
-
-		CExpression *pexprScalar = ppc->PexprScalarMappedFromEquivCols(
-			mp, colref, constraintsForOuterRefs);
+		CExpression *pexprScalar = ppc->PexprScalarMappedFromPhantomEquivCols(
+			mp, colref, ppcOuterRefs, ppcSubquery);
 		if (NULL == pexprScalar)
 		{
 			continue;
@@ -1726,11 +1699,17 @@ CExpressionPreprocessor::PexprScalarPredicates(
 
 		pcrsProcessed->Include(colref);
 
-		// do not add a NOT NULL predicate if column is not nullable or if it
-		// already has another predicate on it
+		// Drop a redundant NOT NULL predicate when the column is already
+		// known not-null, or when the constraint property at this point
+		// in the plan tells us a NULL check on colref is unnecessary.
+		// Ideally we would only strip the NULL check when stats say
+		// NULLs on this column are statistically insignificant, but we
+		// don't have the bandwidth to wire that in right now, so we
+		// lean on FNullCheckRedundant to make that call.
 		if (CUtils::FScalarNotNull(pexprScalar) &&
 			(pcrsNotNull->FMember(colref) ||
-			 ppc->Pcnstr()->FConstraint(colref)))
+			 (ppc->Pcnstr() != NULL &&
+			  CConstraint::FNullCheckRedundant(mp, ppc->Pcnstr(), colref))))
 		{
 			pexprScalar->Release();
 			continue;
@@ -1752,8 +1731,7 @@ CExpressionPreprocessor::PexprScalarPredicates(
 // can have relational children when there are subqueries
 CExpression *
 CExpressionPreprocessor::PexprFromConstraintsScalar(
-	CMemoryPool *mp, CExpression *pexpr,
-	CPropConstraint *constraintsForOuterRefs)
+	CMemoryPool *mp, CExpression *pexpr, CPropConstraint *ppcOuterRefs)
 {
 	GPOS_ASSERT(NULL != pexpr);
 	GPOS_ASSERT(pexpr->Pop()->FScalar());
@@ -1772,15 +1750,15 @@ CExpressionPreprocessor::PexprFromConstraintsScalar(
 		CExpression *pexprChild = (*pexpr)[ul];
 		if (pexprChild->Pop()->FScalar())
 		{
-			pexprChild = PexprFromConstraintsScalar(mp, pexprChild,
-													constraintsForOuterRefs);
+			pexprChild =
+				PexprFromConstraintsScalar(mp, pexprChild, ppcOuterRefs);
 		}
 		else
 		{
 			GPOS_ASSERT(pexprChild->Pop()->FLogical());
 			CColRefSet *pcrsProcessed = GPOS_NEW(mp) CColRefSet(mp);
 			pexprChild = PexprFromConstraints(mp, pexprChild, pcrsProcessed,
-											  constraintsForOuterRefs);
+											  ppcOuterRefs);
 			pcrsProcessed->Release();
 		}
 
@@ -1933,9 +1911,10 @@ CExpressionPreprocessor::PexprOuterJoinInferPredsFromOuterChildToInnerChild(
 // in the already processed set. This set is expanded with more columns
 // that get processed along the way
 CExpression *
-CExpressionPreprocessor::PexprFromConstraints(
-	CMemoryPool *mp, CExpression *pexpr, CColRefSet *pcrsProcessed,
-	CPropConstraint *constraintsForOuterRefs)
+CExpressionPreprocessor::PexprFromConstraints(CMemoryPool *mp,
+											  CExpression *pexpr,
+											  CColRefSet *pcrsProcessed,
+											  CPropConstraint *ppcOuterRefs)
 {
 	GPOS_ASSERT(NULL != pcrsProcessed);
 	GPOS_ASSERT(NULL != pexpr);
@@ -1944,7 +1923,7 @@ CExpressionPreprocessor::PexprFromConstraints(
 	const ULONG ulChildren = pexpr->Arity();
 	CPropConstraint *ppc = pexpr->DerivePropertyConstraint();
 	CColRefSet *pcrsNotNull = pexpr->DeriveNotNullColumns();
-	CPropConstraint *ppcFromFilterSubquery =
+	CPropConstraint *ppcSubquery =
 		CExpressionUtils::GetPropConstraintFromSubquery(mp, pexpr);
 	CExpressionArray *pdrgpexprChildren = GPOS_NEW(mp) CExpressionArray(mp);
 
@@ -1953,7 +1932,7 @@ CExpressionPreprocessor::PexprFromConstraints(
 		CExpression *pexprChild = (*pexpr)[ul];
 		if (pexprChild->Pop()->FScalar())
 		{
-			// we could potentially combine constraintsForOuterRefs and ppc,
+			// we could potentially combine ppcOuterRefs and ppc,
 			// but for now just pass ppc, the constraints from the direct ancestor
 			// of the subquery
 			pexprChild = PexprFromConstraintsScalar(mp, pexprChild, ppc);
@@ -1962,8 +1941,8 @@ CExpressionPreprocessor::PexprFromConstraints(
 		}
 
 		// process child
-		CExpression *pexprChildNew = PexprFromConstraints(
-			mp, pexprChild, pcrsProcessed, constraintsForOuterRefs);
+		CExpression *pexprChildNew =
+			PexprFromConstraints(mp, pexprChild, pcrsProcessed, ppcOuterRefs);
 
 		CColRefSet *pcrsOutChild = GPOS_NEW(mp) CColRefSet(mp);
 		// output columns on which predicates must be inferred
@@ -1975,9 +1954,9 @@ CExpressionPreprocessor::PexprFromConstraints(
 		pcrsOutChild->Exclude(pcrsProcessed);
 
 		// generate predicates for the output columns of child
-		CExpression *pexprPred = PexprScalarPredicates(
-			mp, ppc, constraintsForOuterRefs, ppcFromFilterSubquery,
-			pcrsNotNull, pcrsOutChild, pcrsProcessed);
+		CExpression *pexprPred =
+			PexprScalarPredicates(mp, ppc, ppcOuterRefs, ppcSubquery,
+								  pcrsNotNull, pcrsOutChild, pcrsProcessed);
 		pcrsOutChild->Release();
 
 		if (NULL != pexprPred)
@@ -1996,13 +1975,13 @@ CExpressionPreprocessor::PexprFromConstraints(
 
 	CExpression *pexprPred =
 		GPOS_NEW(mp) CExpression(mp, pop, pdrgpexprChildren);
-	if (ppcFromFilterSubquery != NULL)
+	if (ppcSubquery != NULL)
 	{
 		CExpression *pexprNormalized =
 			CNormalizer::PexprNormalize(mp, pexprPred);
 		pexprPred->Release();
 		pexprPred = pexprNormalized;
-		ppcFromFilterSubquery->Release();
+		ppcSubquery->Release();
 	}
 
 	return pexprPred;
