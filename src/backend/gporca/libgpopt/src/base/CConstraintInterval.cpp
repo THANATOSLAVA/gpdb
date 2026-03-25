@@ -16,9 +16,12 @@
 
 #include "gpopt/base/CCastUtils.h"
 #include "gpopt/base/CColRefSetIter.h"
+#include "gpopt/base/CConstraintConjunction.h"
 #include "gpopt/base/CConstraintDisjunction.h"
+#include "gpopt/base/CConstraintNegation.h"
 #include "gpopt/base/CDatumSortedSet.h"
 #include "gpopt/base/CDefaultComparator.h"
+#include "gpopt/base/COptCtxt.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/operators/CPredicateUtils.h"
 #include "gpopt/operators/CScalarArray.h"
@@ -91,7 +94,20 @@ CConstraintInterval::FContradiction() const
 BOOL
 CConstraintInterval::IsConstraintUnbounded() const
 {
-	return (m_fIncludesNull && 1 == m_pdrgprng->Size() &&
+	return IsConstraintUnbounded(true /*fNullIncluded*/);
+}
+
+// When fNullIncluded is true, only unbounded if null is also
+// included.  When false, only checks the range bounds regardless
+// of null status.
+BOOL
+CConstraintInterval::IsConstraintUnbounded(BOOL fNullIncluded) const
+{
+	if (fNullIncluded && !m_fIncludesNull)
+	{
+		return false;
+	}
+	return (1 == m_pdrgprng->Size() &&
 			(*m_pdrgprng)[0]->IsConstraintUnbounded());
 }
 
@@ -193,10 +209,10 @@ CConstraintInterval::PciIntervalFromScalarExpr(CMemoryPool *mp,
 											  appendOr);
 			break;
 		case COperator::EopScalarCmp:
-			pci = PciIntervalFromScalarCmp(mp, pexpr, colref, infer_nulls_as);
+			pci = PciIntervalFromScalarCmp(mp, pexpr, infer_nulls_as);
 			break;
 		case COperator::EopScalarIsDistinctFrom:
-			pci = PciIntervalFromScalarIDF(mp, pexpr, colref);
+			pci = PciIntervalFromScalarIDF(mp, pexpr);
 			break;
 		case COperator::EopScalarConst:
 		{
@@ -463,116 +479,161 @@ CConstraintInterval::PciIntervalFromColConstCmp(CMemoryPool *mp,
 //		CConstraintInterval::PciIntervalFromScalarCmp
 //
 //	@doc:
-//		Create interval from scalar comparison expression
+//		Create interval from scalar comparison expression.
+//		Supports casted constants on the right side.
 //
 //---------------------------------------------------------------------------
 CConstraintInterval *
 CConstraintInterval::PciIntervalFromScalarCmp(CMemoryPool *mp,
 											  CExpression *pexpr,
-											  CColRef *colref,
 											  BOOL infer_nulls_as)
 {
 	GPOS_ASSERT(NULL != pexpr);
-	GPOS_ASSERT(CUtils::FScalarCmp(pexpr) || CUtils::FScalarArrayCmp(pexpr));
+	GPOS_ASSERT(CUtils::FScalarCmp(pexpr));
+	CExpression *pexprConst = (*pexpr)[1];
 
-	// TODO:  - May 28, 2012; add support for other expression forms
-	// besides (column relop const)
-	if (CPredicateUtils::FCompareIdentToConst(pexpr))
+	// Without an accessible datum (const or binary-coercible cast of const)
+	// we cannot build a range, so bail out early.
+	if (!CUtils::FScalarConst(pexprConst) &&
+		!CCastUtils::FBinaryCoercibleCastedConst(pexprConst))
 	{
-		// column
-#ifdef GPOS_DEBUG
-		CScalarIdent *popScId;
-		CExpression *pexprLeft = (*pexpr)[0];
-		if (CUtils::FScalarIdent((*pexpr)[0]))
-		{
-			popScId = CScalarIdent::PopConvert(pexprLeft->Pop());
-		}
-		else
-		{
-			GPOS_ASSERT(CCastUtils::FBinaryCoercibleCastedScId(pexprLeft));
-			popScId = CScalarIdent::PopConvert((*pexprLeft)[0]->Pop());
-		}
-		GPOS_ASSERT(colref == (CColRef *) popScId->Pcr());
-#endif	// GPOS_DEBUG
-
-		// constant
-		CExpression *pexprRight = (*pexpr)[1];
-		CScalarConst *popScConst;
-		if (CUtils::FScalarConst(pexprRight))
-		{
-			popScConst = CScalarConst::PopConvert(pexprRight->Pop());
-		}
-		else
-		{
-			GPOS_ASSERT(CCastUtils::FBinaryCoercibleCastedConst(pexprRight));
-			popScConst = CScalarConst::PopConvert((*pexprRight)[0]->Pop());
-		}
-		CScalarCmp *popScCmp = CScalarCmp::PopConvert(pexpr->Pop());
-
-		return PciIntervalFromColConstCmp(mp, colref, popScCmp->ParseCmpType(),
-										  popScConst, infer_nulls_as);
+		return NULL;
 	}
 
-	return NULL;
+	// --- Process the column side ---
+	const CColRef *pcr =
+		GetColrefForConstraint((*pexpr)[0], pexpr, IMDIndex::EmdindBtree);
+	if (NULL == pcr)
+	{
+		return NULL;
+	}
+
+	// --- Process the const side ---
+	CScalarConst *popScConst;
+	if (CUtils::FScalarConst(pexprConst))
+	{
+		popScConst = CScalarConst::PopConvert(pexprConst->Pop());
+	}
+	else
+	{
+		GPOS_ASSERT(CCastUtils::FBinaryCoercibleCastedConst(pexprConst));
+		popScConst = CScalarConst::PopConvert((*pexprConst)[0]->Pop());
+	}
+
+	// OpFamily check on the const side.
+	// Even though we can access the physical datum under a cast, the
+	// comparison semantics between the constant's original type and the
+	// operator's opfamily may be incompatible: the operator compares
+	// values in its opfamily's ordering, and the unwrapped constant's
+	// type may define a different ordering.  Unlike the column side,
+	// where an opfamily mismatch lets us fall back to a phantom column,
+	// there is no such fallback for constants — so we bail out.
+	if (GPOS_FTRACE(EopttraceConsiderOpfamiliesForDistribution) &&
+		!CPredicateUtils::FOpInOpfamily(popScConst, pexpr,
+										IMDIndex::EmdindBtree))
+	{
+		return NULL;
+	}
+
+	CScalarCmp *popScCmp = CScalarCmp::PopConvert(pexpr->Pop());
+	return PciIntervalFromColConstCmp(mp, const_cast<CColRef *>(pcr),
+									  popScCmp->ParseCmpType(), popScConst,
+									  infer_nulls_as);
 }
 
 
+//---------------------------------------------------------------------------
+//	@function:
+//		CConstraintInterval::PciIntervalFromScalarIDF
+//
+//	@doc:
+//		Create interval from "col IS DISTINCT FROM const" expression.
+//		Mirrors PciIntervalFromScalarCmp and supports casted constants
+//		on the right side.  The underlying operator is the equality op,
+//		which IDF inherits from CScalarCmp.
+//
+//		Special case: when the constant is NULL, "col IS DISTINCT FROM
+//		NULL" is equivalent to "col IS NOT NULL", handled via complement.
+//
+//---------------------------------------------------------------------------
 CConstraintInterval *
 CConstraintInterval::PciIntervalFromScalarIDF(CMemoryPool *mp,
-											  CExpression *pexpr,
-											  CColRef *colref)
+											  CExpression *pexpr)
 {
 	GPOS_ASSERT(NULL != pexpr);
 	GPOS_ASSERT(CPredicateUtils::FIDF(pexpr));
 
-	if (CPredicateUtils::FIdentIDFConst(pexpr))
+	CExpression *pexprConst = (*pexpr)[1];
+
+	// Without an accessible datum (const or binary-coercible cast of const)
+	// we cannot build a range, so bail out early.
+	if (!CUtils::FScalarConst(pexprConst) &&
+		!CCastUtils::FBinaryCoercibleCastedConst(pexprConst))
 	{
-		// column
-#ifdef GPOS_DEBUG
-		CScalarIdent *popScId = CScalarIdent::PopConvert((*pexpr)[0]->Pop());
-		GPOS_ASSERT(colref == (CColRef *) popScId->Pcr());
-#endif	// GPOS_DEBUG
+		return NULL;
+	}
 
-		// constant
-		CScalarConst *popScConst = CScalarConst::PopConvert((*pexpr)[1]->Pop());
-		// operator
-		CScalarIsDistinctFrom *popScCmp =
-			CScalarIsDistinctFrom::PopConvert(pexpr->Pop());
+	// --- Process the column side ---
+	const CColRef *pcr =
+		GetColrefForConstraint((*pexpr)[0], pexpr, IMDIndex::EmdindBtree);
+	if (NULL == pcr)
+	{
+		return NULL;
+	}
 
-		GPOS_ASSERT(CScalar::EopScalarConst == popScConst->Eopid());
-		GPOS_ASSERT(IMDType::EcmptIDF == popScCmp->ParseCmpType());
+	// --- Process the const side ---
+	CScalarConst *popScConst;
+	if (CUtils::FScalarConst(pexprConst))
+	{
+		popScConst = CScalarConst::PopConvert(pexprConst->Pop());
+	}
+	else
+	{
+		GPOS_ASSERT(CCastUtils::FBinaryCoercibleCastedConst(pexprConst));
+		popScConst = CScalarConst::PopConvert((*pexprConst)[0]->Pop());
+	}
 
-		IDatum *datum = popScConst->GetDatum();
-		CConstraintInterval *pcri = NULL;
+	// OpFamily check on the const side.
+	// Even though we can physically reach the datum under a cast, the
+	// comparison semantics between the constant's original type and the
+	// operator's opfamily may be incompatible: the operator compares
+	// values in its opfamily's ordering, and the unwrapped constant's
+	// type may define a different ordering.  Unlike the column side,
+	// where an opfamily mismatch lets us fall back to a phantom column,
+	// there is no such fallback for constants — so we bail out.
+	if (GPOS_FTRACE(EopttraceConsiderOpfamiliesForDistribution) &&
+		!CPredicateUtils::FOpInOpfamily(popScConst, pexpr,
+										IMDIndex::EmdindBtree))
+	{
+		return NULL;
+	}
 
-		if (datum->IsNull())
-		{
-			// col IS DISTINCT FROM NULL
-			CConstraintInterval *pcriChild = GPOS_NEW(mp)
-				CConstraintInterval(mp, colref, GPOS_NEW(mp) CRangeArray(mp),
-									true /*fIncludesNull*/);
-			pcri = pcriChild->PciComplement(mp);
-			pcriChild->Release();
-		}
-		else
-		{
-			// col IS DISTINCT FROM const
-			CRangeArray *pdrgprng = PciRangeFromColConstCmp(
-				mp, popScCmp->ParseCmpType(), popScConst);
-			if (NULL != pdrgprng)
-			{
-				pcri = GPOS_NEW(mp) CConstraintInterval(mp, colref, pdrgprng,
-														true /*fIncludesNull*/);
-			}
-		}
+	IDatum *datum = popScConst->GetDatum();
 
+	// col IS DISTINCT FROM NULL  =>  col IS NOT NULL
+	if (datum->IsNull())
+	{
+		CConstraintInterval *pcriChild = GPOS_NEW(mp) CConstraintInterval(
+			mp, pcr, GPOS_NEW(mp) CRangeArray(mp), true /*fIncludesNull*/);
+		CConstraintInterval *pcri = pcriChild->PciComplement(mp);
+		pcriChild->Release();
 		return pcri;
 	}
-	return NULL;
+
+	// col IS DISTINCT FROM non-null const
+	CScalarIsDistinctFrom *popScCmp =
+		CScalarIsDistinctFrom::PopConvert(pexpr->Pop());
+	CRangeArray *pdrgprng =
+		PciRangeFromColConstCmp(mp, popScCmp->ParseCmpType(), popScConst);
+	if (NULL == pdrgprng)
+	{
+		return NULL;
+	}
+
+	return GPOS_NEW(mp)
+		CConstraintInterval(mp, pcr, pdrgprng, true /*fIncludesNull*/);
 }
 
-//---------------------------------------------------------------------------
-//	@function:
 //		CConstraintInterval::PciIntervalFromScalarBoolOp
 //
 //	@doc:

@@ -85,12 +85,11 @@ private:
 
 	// create interval from scalar comparison expression
 	static CConstraintInterval *PciIntervalFromScalarCmp(
-		CMemoryPool *mp, CExpression *pexpr, CColRef *colref,
+		CMemoryPool *mp, CExpression *pexpr,
 		BOOL infer_nulls_as = false);
 
 	static CConstraintInterval *PciIntervalFromScalarIDF(CMemoryPool *mp,
-														 CExpression *pexpr,
-														 CColRef *colref);
+														 CExpression *pexpr);
 
 	// create interval from scalar bool operator
 	static CConstraintInterval *PciIntervalFromScalarBoolOp(
@@ -163,6 +162,8 @@ public:
 
 	// is this interval unbounded
 	virtual BOOL IsConstraintUnbounded() const;
+
+	virtual BOOL IsConstraintUnbounded(BOOL fNullIncluded) const;
 
 	// check if there is a constraint on the given column
 	virtual BOOL

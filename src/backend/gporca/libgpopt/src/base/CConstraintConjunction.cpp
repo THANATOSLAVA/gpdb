@@ -201,7 +201,8 @@ CConstraintConjunction::Pcnstr(CMemoryPool *mp, CColRefSet *pcrs)
 //		CConstraintConjunction::PcnstrRemapForColumn
 //
 //	@doc:
-//		Return a copy of the constraint for a different column
+//		Create a copy of this conjunction mapped to the given target
+//		column.  Each child constraint is individually remapped.
 //
 //---------------------------------------------------------------------------
 CConstraint *

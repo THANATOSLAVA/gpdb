@@ -72,6 +72,11 @@ public:
 		return m_pcnstr->FContradiction();
 	}
 
+	virtual BOOL IsConstraintUnbounded(BOOL /*fNullIncluded*/) const
+	{
+		return IsConstraintUnbounded();
+	}
+
 	// scalar expression
 	virtual CExpression *PexprScalar(CMemoryPool *mp);
 
@@ -92,7 +97,7 @@ public:
 	// return constraint on a given column set
 	virtual CConstraint *Pcnstr(CMemoryPool *mp, CColRefSet *pcrs);
 
-	// return a clone of the constraint for a different column
+	// create a copy of this constraint mapped to the given target column
 	virtual CConstraint *PcnstrRemapForColumn(CMemoryPool *mp,
 											  CColRef *colref) const;
 

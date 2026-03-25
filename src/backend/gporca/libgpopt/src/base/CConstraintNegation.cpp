@@ -117,7 +117,8 @@ CConstraintNegation::Pcnstr(CMemoryPool *mp, CColRefSet *pcrs)
 //		CConstraintNegation::PcnstrRemapForColumn
 //
 //	@doc:
-//		Return a copy of the constraint for a different column
+//		Create a copy of this negation constraint mapped to the given
+//		target column.  The inner constraint is recursively remapped.
 //
 //---------------------------------------------------------------------------
 CConstraint *

@@ -204,6 +204,14 @@ public:
 		return false;
 	}
 
+	// is this constraint unbounded; when fNullIncluded is true,
+	// only unbounded if null is also included; when false, only
+	// checks the range bounds regardless of null status
+	virtual BOOL IsConstraintUnbounded(BOOL /*fNullIncluded*/) const
+	{
+		return IsConstraintUnbounded();
+	}
+
 	// does the current constraint contain the given one
 	virtual BOOL Contains(CConstraint *pcnstr);
 
