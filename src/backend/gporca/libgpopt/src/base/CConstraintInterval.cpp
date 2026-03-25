@@ -149,98 +149,108 @@ CConstraintInterval::GetConstraintOnSegmentId() const
 
 //---------------------------------------------------------------------------
 //	@function:
-//		CConstraintInterval::PciIntervalFromScalarExpr
+//		CConstraintInterval::PciIntervalFromScalarConst
 //
 //	@doc:
-//		Create interval from scalar expression
-//
-//		For a given expression pexpr on colref colref, return the CConstraintInterval
-//		for which pexpr
-//		- evaluates to true (if infer_null_as is false).
-//		  This is used for WHERE predicates, which return a row only if the predicate is true.
-//		- evaluates to true or null (if infer_null_as is set to true).
-//		  This is used for constraints, which are satisfied if the predicate is true or null.
-//
-//		Let's call the function result r(pexpr) when infer_null_as is set to false,
-//		and r'(pexpr) when infer_null_as is set to true. The table below shows how we
-//		calculate the intervals for boolean operations AND, OR and NOT:
-//
-//		Range of a			Equivalent				Comment
-//		Boolean expression	expression
-//		------------------	---------------------	--------------------------------------------------------
-//		r(x and y)			r(x) intersect r(y)		Both x and y must be true for a value of c to qualify
-//		r(x or y)			r(x) union r(y)			One of x or y must be true for a value of c to qualify
-//		r(not x)			complement(r’(x))		x must be false
-//		r’(x and y)			r’(x) intersect r’(y)	Both x and y must not be false
-//		r’(x or y)			r'(x) union r'(y)		At least one of x and y must not be false
-//		r’(not x)			complement (r(x))		x must not be true
-//
-// 		Behaviour change with appendOr:
-// 		For example input of "pexpr" containing "Or" sub expressions like below
-//		+-- Or
-//			+-- Or
-//		 		+-- [35,45)
-//				+-- [1,30)
-//			+-- [45,60)
-//		- If appendOr is true: {[35,45), [1,30), [45,60)} (no merging. ranges are appended as-is).
-//		- If appendOr is false: {[1,30), [35,60)} (ranges are sorted and adjacent/overlapping ranges are merged).
+//		Create an interval constraint from a scalar constant (TRUE or FALSE)
+//		on a known column.  TRUE maps to unbounded (all values match),
+//		FALSE maps to empty (no values match).
 //
 //---------------------------------------------------------------------------
 CConstraintInterval *
-CConstraintInterval::PciIntervalFromScalarExpr(CMemoryPool *mp,
-											   CExpression *pexpr,
-											   CColRef *colref,
-											   BOOL infer_nulls_as,
-											   BOOL appendOr)
+CConstraintInterval::PciIntervalFromScalarConst(CMemoryPool *mp,
+												CColRef *colref,
+												CExpression *pexpr)
+{
+	GPOS_ASSERT(NULL != colref);
+	GPOS_ASSERT(NULL != pexpr);
+	GPOS_ASSERT(CUtils::FScalarConst(pexpr));
+
+	// Only an explicit TRUE produces an unbounded (all-inclusive)
+	// interval. Anything else — FALSE or NULL — is treated as an
+	// empty interval (contradiction), since non-TRUE predicates
+	// exclude all rows in WHERE-clause semantics.
+	if (CUtils::FScalarConstTrue(pexpr))
+	{
+		return PciUnbounded(mp, colref, true /*fIncludesNull*/);
+	}
+
+	return GPOS_NEW(mp) CConstraintInterval(
+		mp, colref, GPOS_NEW(mp) CRangeArray(mp), false /*fIncludesNull*/);
+}
+
+//---------------------------------------------------------------------------
+//	@function:
+//		CConstraintInterval::PcnstrFromSingleBaseColExpr
+//
+//	@doc:
+//		Create a constraint from a scalar expression that references exactly
+//		one base column.  The colref is derived directly from the
+//		expression.  The result is a CConstraint (typically an interval,
+//		but may be a conjunction or disjunction when children produce
+//		constraints on different colrefs, e.g. base vs phantom).
+//
+//		The infer_nulls_as flag controls how a NULL predicate result is
+//		treated:
+//		- false (WHERE semantics): only TRUE qualifies; NULL is excluded.
+//		- true  (CHECK semantics): TRUE or NULL qualifies; only FALSE
+//		  is excluded.
+//
+//		Let r(expr) denote the set of column values for which expr
+//		evaluates to TRUE, and r'(expr) the set for which expr evaluates
+//		to TRUE or NULL.  In other words, r uses infer_nulls_as = false
+//		(NULL is treated as FALSE), while r' uses infer_nulls_as = true
+//		(NULL is treated as TRUE).  The flag passed to children of
+//		boolean operators follows these rules:
+//
+//		Expression			Equivalent				Intuition
+//		------------------	---------------------	---------------------------------------------
+//		r(x AND y)			r(x) intersect r(y)		same: both x and y must be true to qualify
+//		r(x OR  y)			r(x) union r(y)			same: at least one of x or y must be true
+//		r(NOT x)			complement(r'(x))		flipped: x must be false (not true, not null)
+//		r'(x AND y)			r'(x) intersect r'(y)	same: both x and y must not be false
+//		r'(x OR  y)			r'(x) union r'(y)		same: at least one of x or y must not be false
+//		r'(NOT x)			complement(r(x))		flipped: x must not be true (false or null)
+//
+//		appendOr controls whether OR ranges are merged:
+//		- true:  ranges are appended as-is (no sorting/merging).
+//		- false: ranges are sorted and adjacent/overlapping ranges merged.
+//
+//---------------------------------------------------------------------------
+CConstraint *
+CConstraintInterval::PcnstrFromSingleBaseColExpr(CMemoryPool *mp,
+												 CExpression *pexpr,
+												 BOOL infer_nulls_as,
+												 BOOL appendOr)
 {
 	GPOS_ASSERT(NULL != pexpr);
 	GPOS_ASSERT(pexpr->Pop()->FScalar());
+	GPOS_ASSERT(1 == pexpr->DeriveUsedColumns()->Size());
 
-	// expression must use at most one column
-	GPOS_ASSERT(1 >= pexpr->DeriveUsedColumns()->Size());
-	CConstraintInterval *pci = NULL;
 	switch (pexpr->Pop()->Eopid())
 	{
 		case COperator::EopScalarNullTest:
-			pci = PciIntervalFromScalarNullTest(mp, pexpr, colref);
-			break;
-		case COperator::EopScalarBoolOp:
-			pci = PciIntervalFromScalarBoolOp(mp, pexpr, colref, infer_nulls_as,
-											  appendOr);
-			break;
-		case COperator::EopScalarCmp:
-			pci = PciIntervalFromScalarCmp(mp, pexpr, infer_nulls_as);
-			break;
-		case COperator::EopScalarIsDistinctFrom:
-			pci = PciIntervalFromScalarIDF(mp, pexpr);
-			break;
-		case COperator::EopScalarConst:
 		{
-			if (CUtils::FScalarConstTrue(pexpr))
-			{
-				pci = CConstraintInterval::PciUnbounded(mp, colref,
-														true /*fIncludesNull*/);
-			}
-			else
-			{
-				pci = GPOS_NEW(mp) CConstraintInterval(
-					mp, colref, GPOS_NEW(mp) CRangeArray(mp),
-					false /*fIncludesNull*/);
-			}
+			return PciIntervalFromScalarNullTest(mp, pexpr);
 		}
-		break;
+		case COperator::EopScalarBoolOp:
+			return PciIntervalFromScalarBoolOp(mp, pexpr, pexpr->DeriveUsedColumns()->PcrFirst(), infer_nulls_as,
+												 appendOr);
+		case COperator::EopScalarCmp:
+			return PciIntervalFromScalarCmp(mp, pexpr, infer_nulls_as);
+		case COperator::EopScalarIsDistinctFrom:
+			return PciIntervalFromScalarIDF(mp, pexpr);
 		case COperator::EopScalarArrayCmp:
 			if (GPOS_FTRACE(EopttraceArrayConstraints))
 			{
-				pci = CConstraintInterval::PcnstrIntervalFromScalarArrayCmp(
-					mp, pexpr, infer_nulls_as);
+				return PcnstrIntervalFromScalarArrayCmp(mp, pexpr,
+														infer_nulls_as);
 			}
-			break;
-		default:
-			pci = NULL;
-	}
+			return NULL;
 
-	return pci;
+		default:
+			return NULL;
+	}
 }
 
 //---------------------------------------------------------------------------
@@ -390,7 +400,7 @@ CConstraintInterval::PciIntervalFromConstraint(CMemoryPool *mp,
 		return PciUnbounded(mp, colref, true /*fIncludesNull*/);
 	}
 
-	if (CConstraint::EctInterval == pcnstr->Ect())
+	if (EctInterval == pcnstr->Ect())
 	{
 		pcnstr->AddRef();
 		return dynamic_cast<CConstraintInterval *>(pcnstr);
@@ -404,7 +414,25 @@ CConstraintInterval::PciIntervalFromConstraint(CMemoryPool *mp,
 
 	CExpression *pexprScalar = pcnstr->PexprScalar(mp);
 
-	return PciIntervalFromScalarExpr(mp, pexprScalar, pcrFirst);
+	// Const carries no colref; map directly to unbounded/empty
+	if (CUtils::FScalarConst(pexprScalar))
+	{
+		return PciIntervalFromScalarConst(mp, pcrFirst, pexprScalar);
+	}
+
+	// The input references a single colref, so the round-trip
+	// through PexprScalar lets the Bool handler,
+	// PciIntervalFromScalarBoolOp, merge conjunctive or
+	// disjunctive intervals into one interval.
+	CConstraint *pcnstrResult = PcnstrFromSingleBaseColExpr(mp, pexprScalar);
+	if (NULL == pcnstrResult)
+	{
+		// Fall back to unbounded since the caller doesn't expect NULL.
+		return PciUnbounded(mp, pcrFirst, true /*fIncludesNull*/);
+	}
+
+	GPOS_ASSERT(EctInterval == pcnstrResult->Ect());
+	return dynamic_cast<CConstraintInterval *>(pcnstrResult);
 }
 
 //---------------------------------------------------------------------------
@@ -412,34 +440,26 @@ CConstraintInterval::PciIntervalFromConstraint(CMemoryPool *mp,
 //		CConstraintInterval::PciIntervalFromScalarNullTest
 //
 //	@doc:
-//		Create interval from scalar null test
+//		Create interval from scalar null test.
 //
 //---------------------------------------------------------------------------
 CConstraintInterval *
 CConstraintInterval::PciIntervalFromScalarNullTest(CMemoryPool *mp,
-												   CExpression *pexpr,
-												   CColRef *colref)
+												   CExpression *pexpr)
 {
 	GPOS_ASSERT(NULL != pexpr);
 	GPOS_ASSERT(CUtils::FScalarNullTest(pexpr));
 
-	// child of comparison operator
 	CExpression *pexprChild = (*pexpr)[0];
-
-	// TODO:  - May 28, 2012; add support for other expression forms
-	// besides (ident is null)
-
-	if (CUtils::FScalarIdent(pexprChild))
+	const CColRef *colref =
+		GetColrefForConstraint(pexprChild, pexpr, IMDIndex::EmdindBtree);
+	if (NULL == colref)
 	{
-#ifdef GPOS_DEBUG
-		CScalarIdent *popScId = CScalarIdent::PopConvert(pexprChild->Pop());
-		GPOS_ASSERT(colref == (CColRef *) popScId->Pcr());
-#endif	// GPOS_DEBUG
-		return GPOS_NEW(mp) CConstraintInterval(
-			mp, colref, GPOS_NEW(mp) CRangeArray(mp), true /*fIncludesNull*/);
+		return NULL;
 	}
 
-	return NULL;
+	return GPOS_NEW(mp) CConstraintInterval(
+		mp, colref, GPOS_NEW(mp) CRangeArray(mp), true /*fIncludesNull*/);
 }
 
 
@@ -1142,7 +1162,9 @@ CConstraintInterval::Pcnstr(CMemoryPool *,	//mp,
 //		CConstraintInterval::PcnstrRemapForColumn
 //
 //	@doc:
-//		Return a copy of the constraint for a different column
+//		Create a copy of this interval constraint mapped to the given
+//		target column.  The ranges and null-inclusion flag are shared
+//		(via AddRef); only the column reference changes.
 //
 //---------------------------------------------------------------------------
 CConstraint *

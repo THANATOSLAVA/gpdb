@@ -272,211 +272,19 @@ CConstraint::PcnstrFromScalarArrayCmp(CMemoryPool *mp, CExpression *pexpr,
 	return GPOS_NEW(mp) CConstraintConjunction(mp, pdrgpcnstr);
 }
 
-//---------------------------------------------------------------------------
-//	@function:
-//		CConstraint::PcnstrFromScalarExpr
+// Recursively check whether an expression tree is eligible for
+// phantom column creation.  A phantom represents a scalar
+// expression on a single base column (e.g. a+1, cast(a), func(a))
+// and enables constraint derivation and predicate inference on
+// computed values.
 //
-//	@doc:
-//		Create constraint from scalar expression and pass back any discovered
-//		equivalence classes
+// Only a conservative set of deterministic, row-level scalar
+// operators is allowed.  Anything else — subqueries, aggregates,
+// window functions, boolean logic, case/switch, etc. — is
+// rejected, because these either operate over sets, have
+// non-trivial control flow, or contain relational children that
+// make them unsuitable for interval constraint construction.
 //
-// 		Behaviour change with appendOr:
-// 		For example input of "pexpr" containing "Or" sub expressions like below
-//		+-- Or
-//			+-- Or
-//		 		+-- [35,45)
-//				+-- [1,30)
-//			+-- [45,60)
-//		- If appendOr is true: {[35,45), [1,30), [45,60)} (no merging. ranges are appended as-is).
-//		- If appendOr is false: {[1,30), [35,60)} (ranges are sorted and adjacent/overlapping ranges are merged).
-//
-//---------------------------------------------------------------------------
-CConstraint *
-CConstraint::PcnstrFromScalarExpr(
-	CMemoryPool *mp, CExpression *pexpr,
-	CColRefSetArray **ppdrgpcrs,  // output equivalence classes
-	BOOL infer_nulls_as, BOOL appendOr)
-{
-	GPOS_ASSERT(NULL != pexpr);
-	GPOS_ASSERT(pexpr->Pop()->FScalar());
-	GPOS_ASSERT(NULL != ppdrgpcrs);
-	GPOS_ASSERT(NULL == *ppdrgpcrs);
-
-	CColRefSet *pcrs = pexpr->DeriveUsedColumns();
-	ULONG num_cols = pcrs->Size();
-
-	if (0 == num_cols)
-	{
-		// TODO:  - May 29, 2012: in case of an expr with no columns (e.g. 1 < 2),
-		// possibly evaluate the expression, and return a "TRUE" or "FALSE" constraint
-		return NULL;
-	}
-
-	if (1 == num_cols)
-	{
-		CColRef *colref = pcrs->PcrFirst();
-		if (!CUtils::FConstrainableType(colref->RetrieveType()->MDId()))
-		{
-			return NULL;
-		}
-
-		CConstraint *pcnstr = NULL;
-
-		// first, try creating a single interval constraint from the expression
-		pcnstr = CConstraintInterval::PciIntervalFromScalarExpr(
-			mp, pexpr, colref, infer_nulls_as, appendOr);
-		if (NULL == pcnstr)
-		{
-			// if the interval creation failed, try creating a disjunction or conjunction
-			// of several interval constraints in the array case
-			if (CUtils::FScalarArrayCmp(pexpr))
-			{
-				pcnstr =
-					PcnstrFromScalarArrayCmp(mp, pexpr, colref, infer_nulls_as);
-			}
-			else
-			{
-				return PcnstrFromExistsAnySubquery(mp, pexpr, ppdrgpcrs);
-			}
-		}
-
-		if (NULL != pcnstr)
-		{
-			*ppdrgpcrs = GPOS_NEW(mp) CColRefSetArray(mp);
-			AddColumnToEquivClasses(mp, colref, *ppdrgpcrs);
-		}
-		return pcnstr;
-	}
-
-	switch (pexpr->Pop()->Eopid())
-	{
-		case COperator::EopScalarBoolOp:
-			return PcnstrFromScalarBoolOp(mp, pexpr, ppdrgpcrs, infer_nulls_as);
-
-		case COperator::EopScalarCmp:
-			return PcnstrFromScalarCmp(mp, pexpr, ppdrgpcrs, infer_nulls_as);
-
-		case COperator::EopScalarNAryJoinPredList:
-			// return the constraints of the inner join predicates
-			return PcnstrFromScalarExpr(mp, (*pexpr)[0], ppdrgpcrs,
-										infer_nulls_as, appendOr);
-
-		case COperator::EopScalarSubqueryAny:
-		case COperator::EopScalarSubqueryExists:
-			return PcnstrFromExistsAnySubquery(mp, pexpr, ppdrgpcrs);
-
-		default:
-			return NULL;
-	}
-}
-
-//---------------------------------------------------------------------------
-//	@function:
-//		CConstraint::PcnstrConjunction
-//
-//	@doc:
-//		Create conjunction from array of constraints
-//
-//---------------------------------------------------------------------------
-CConstraint *
-CConstraint::PcnstrConjunction(CMemoryPool *mp, CConstraintArray *pdrgpcnstr)
-{
-	return PcnstrConjDisj(mp, pdrgpcnstr, true /*fConj*/);
-}
-
-//---------------------------------------------------------------------------
-//	@function:
-//		CConstraint::PcnstrDisjunction
-//
-//	@doc:
-//		Create disjunction from array of constraints
-//
-//---------------------------------------------------------------------------
-CConstraint *
-CConstraint::PcnstrDisjunction(CMemoryPool *mp, CConstraintArray *pdrgpcnstr)
-{
-	return PcnstrConjDisj(mp, pdrgpcnstr, false /*fConj*/);
-}
-
-//---------------------------------------------------------------------------
-//	@function:
-//		CConstraint::PcnstrConjDisj
-//
-//	@doc:
-//		Create conjunction/disjunction from array of constraints
-//
-//---------------------------------------------------------------------------
-CConstraint *
-CConstraint::PcnstrConjDisj(CMemoryPool *mp, CConstraintArray *pdrgpcnstr,
-							BOOL fConj)
-{
-	GPOS_ASSERT(NULL != pdrgpcnstr);
-
-	CConstraint *pcnstr = NULL;
-
-	const ULONG length = pdrgpcnstr->Size();
-
-	switch (length)
-	{
-		case 0:
-		{
-			pdrgpcnstr->Release();
-			break;
-		}
-
-		case 1:
-		{
-			pcnstr = (*pdrgpcnstr)[0];
-			pcnstr->AddRef();
-			pdrgpcnstr->Release();
-			break;
-		}
-
-		default:
-		{
-			if (fConj)
-			{
-				pcnstr = GPOS_NEW(mp) CConstraintConjunction(mp, pdrgpcnstr);
-			}
-			else
-			{
-				pcnstr = GPOS_NEW(mp) CConstraintDisjunction(mp, pdrgpcnstr);
-			}
-		}
-	}
-
-	return pcnstr;
-}
-
-//---------------------------------------------------------------------------
-//	@function:
-//		CConstraint::AddColumnToEquivClasses
-//
-//	@doc:
-//		Add column as a new equivalence class, if it is not already in one of the
-//		existing equivalence classes
-//
-//---------------------------------------------------------------------------
-void
-CConstraint::AddColumnToEquivClasses(CMemoryPool *mp, const CColRef *colref,
-									 CColRefSetArray *ppdrgpcrs)
-{
-	const ULONG length = ppdrgpcrs->Size();
-	for (ULONG ul = 0; ul < length; ul++)
-	{
-		CColRefSet *pcrs = (*ppdrgpcrs)[ul];
-		if (pcrs->FMember(colref))
-		{
-			return;
-		}
-	}
-
-	CColRefSet *pcrsNew = GPOS_NEW(mp) CColRefSet(mp);
-	pcrsNew->Include(colref);
-
-	ppdrgpcrs->Append(pcrsNew);
-}
-
 // This allowlist may be widened in the future as we validate
 // additional operator types for correctness in the constraint
 // framework.
@@ -666,6 +474,217 @@ CConstraint::GetColrefForConstraint(CExpression *pexprCol, CExpression *pexpr,
 	}
 
 	return NULL;
+}
+
+//---------------------------------------------------------------------------
+//	@function:
+//		CConstraint::PcnstrFromScalarExpr
+//
+//	@doc:
+//		Create constraint from scalar expression and pass back any discovered
+//		equivalence classes
+//
+// 		Behaviour change with appendOr:
+// 		For example input of "pexpr" containing "Or" sub expressions like below
+//		+-- Or
+//			+-- Or
+//		 		+-- [35,45)
+//				+-- [1,30)
+//			+-- [45,60)
+//		- If appendOr is true: {[35,45), [1,30), [45,60)} (no merging. ranges are appended as-is).
+//		- If appendOr is false: {[1,30), [35,60)} (ranges are sorted and adjacent/overlapping ranges are merged).
+//
+//---------------------------------------------------------------------------
+CConstraint *
+CConstraint::PcnstrFromScalarExpr(
+	CMemoryPool *mp, CExpression *pexpr,
+	CColRefSetArray **ppdrgpcrs,  // output equivalence classes
+	BOOL infer_nulls_as, BOOL appendOr)
+{
+	GPOS_ASSERT(NULL != pexpr);
+	GPOS_ASSERT(pexpr->Pop()->FScalar());
+	GPOS_ASSERT(NULL != ppdrgpcrs);
+	GPOS_ASSERT(NULL == *ppdrgpcrs);
+
+	CColRefSet *pcrs = pexpr->DeriveUsedColumns();
+	ULONG num_cols = pcrs->Size();
+
+	if (0 == num_cols)
+	{
+		// TODO:  - May 29, 2012: in case of an expr with no columns (e.g. 1 < 2),
+		// possibly evaluate the expression, and return a "TRUE" or "FALSE" constraint
+		return NULL;
+	}
+
+	// ANY/EXISTS subquery constraints are handled regardless of how
+	// many outer references they carry, so handle this before the
+	// single-vs-multi column split.
+	if (COperator::EopScalarSubqueryAny == pexpr->Pop()->Eopid() ||
+		COperator::EopScalarSubqueryExists == pexpr->Pop()->Eopid())
+	{
+		return PcnstrFromExistsAnySubquery(mp, pexpr, ppdrgpcrs);
+	}
+
+	// Single-column expressions are handled on a dedicated path:
+	// it is lighter weight (no equivalence class bookkeeping), and
+	// the vast majority of such expressions yield a compact interval
+	// constraint directly.
+	if (1 == num_cols)
+	{
+		CColRef *colref = pcrs->PcrFirst();
+		if (!CUtils::FConstrainableType(colref->RetrieveType()->MDId()))
+		{
+			return NULL;
+		}
+
+		CConstraint *pcnstr = CConstraintInterval::PcnstrFromSingleBaseColExpr(
+			mp, pexpr, infer_nulls_as, appendOr);
+
+		// Second pass for ScalarArrayCmp: if the first pass
+		// (PcnstrFromSingleBaseColExpr) did not produce a constraint —
+		// typically because EopttraceArrayConstraints is disabled —
+		// fall back to PcnstrFromScalarArrayCmp, which builds a
+		// CConstraintConjunction / CConstraintDisjunction of
+		// per-element intervals.  When the GUC is enabled, the first
+		// pass already covers the same ground with a more compact
+		// sorted interval, so this fallback is unlikely to add value.
+		if (NULL == pcnstr && CUtils::FScalarArrayCmp(pexpr))
+		{
+			pcnstr = PcnstrFromScalarArrayCmp(mp, pexpr, infer_nulls_as);
+		}
+
+		if (NULL != pcnstr)
+		{
+			*ppdrgpcrs = GPOS_NEW(mp) CColRefSetArray(mp);
+			AddColumnToEquivClasses(mp, colref, *ppdrgpcrs);
+		}
+		return pcnstr;
+	}
+
+	// Multi-column expressions: process by operator type.
+	switch (pexpr->Pop()->Eopid())
+	{
+		case COperator::EopScalarBoolOp:
+			return PcnstrFromScalarBoolOp(mp, pexpr, ppdrgpcrs, infer_nulls_as);
+
+		case COperator::EopScalarCmp:
+			return PcnstrFromScalarCmp(mp, pexpr, ppdrgpcrs, infer_nulls_as);
+
+		case COperator::EopScalarNAryJoinPredList:
+			// return the constraints of the inner join predicates
+			return PcnstrFromScalarExpr(mp, (*pexpr)[0], ppdrgpcrs,
+										infer_nulls_as, appendOr);
+
+		default:
+			return NULL;
+	}
+}
+
+//---------------------------------------------------------------------------
+//	@function:
+//		CConstraint::PcnstrConjunction
+//
+//	@doc:
+//		Create conjunction from array of constraints
+//
+//---------------------------------------------------------------------------
+CConstraint *
+CConstraint::PcnstrConjunction(CMemoryPool *mp, CConstraintArray *pdrgpcnstr)
+{
+	return PcnstrConjDisj(mp, pdrgpcnstr, true /*fConj*/);
+}
+
+//---------------------------------------------------------------------------
+//	@function:
+//		CConstraint::PcnstrDisjunction
+//
+//	@doc:
+//		Create disjunction from array of constraints
+//
+//---------------------------------------------------------------------------
+CConstraint *
+CConstraint::PcnstrDisjunction(CMemoryPool *mp, CConstraintArray *pdrgpcnstr)
+{
+	return PcnstrConjDisj(mp, pdrgpcnstr, false /*fConj*/);
+}
+
+//---------------------------------------------------------------------------
+//	@function:
+//		CConstraint::PcnstrConjDisj
+//
+//	@doc:
+//		Create conjunction/disjunction from array of constraints
+//
+//---------------------------------------------------------------------------
+CConstraint *
+CConstraint::PcnstrConjDisj(CMemoryPool *mp, CConstraintArray *pdrgpcnstr,
+							BOOL fConj)
+{
+	GPOS_ASSERT(NULL != pdrgpcnstr);
+
+	CConstraint *pcnstr = NULL;
+
+	const ULONG length = pdrgpcnstr->Size();
+
+	switch (length)
+	{
+		case 0:
+		{
+			pdrgpcnstr->Release();
+			break;
+		}
+
+		case 1:
+		{
+			pcnstr = (*pdrgpcnstr)[0];
+			pcnstr->AddRef();
+			pdrgpcnstr->Release();
+			break;
+		}
+
+		default:
+		{
+			if (fConj)
+			{
+				pcnstr = GPOS_NEW(mp) CConstraintConjunction(mp, pdrgpcnstr);
+			}
+			else
+			{
+				pcnstr = GPOS_NEW(mp) CConstraintDisjunction(mp, pdrgpcnstr);
+			}
+		}
+	}
+
+	return pcnstr;
+}
+
+//---------------------------------------------------------------------------
+//	@function:
+//		CConstraint::AddColumnToEquivClasses
+//
+//	@doc:
+//		Add column as a new equivalence class, if it is not already in one of the
+//		existing equivalence classes
+//
+//---------------------------------------------------------------------------
+void
+CConstraint::AddColumnToEquivClasses(CMemoryPool *mp, const CColRef *colref,
+									 CColRefSetArray *ppdrgpcrs)
+{
+	const ULONG length = ppdrgpcrs->Size();
+	for (ULONG ul = 0; ul < length; ul++)
+	{
+		CColRefSet *pcrs = (*ppdrgpcrs)[ul];
+		if (pcrs->FMember(colref))
+		{
+			return;
+		}
+	}
+
+	CColRefSet *pcrsNew = GPOS_NEW(mp) CColRefSet(mp);
+	pcrsNew->Include(colref);
+
+	ppdrgpcrs->Append(pcrsNew);
 }
 
 //---------------------------------------------------------------------------
@@ -1143,8 +1162,18 @@ CConstraint::PdrgpcnstrDeduplicate(CMemoryPool *mp,
 		pdrgpcnstrCol->Release();
 		GPOS_ASSERT(NULL != pexpr);
 
-		CConstraint *pcnstrNew =
-			CConstraintInterval::PciIntervalFromScalarExpr(mp, pexpr, colref);
+		CConstraint *pcnstrNew = NULL;
+		if (CUtils::FScalarConst(pexpr))
+		{
+			pcnstrNew = CConstraintInterval::PciIntervalFromScalarConst(
+				mp, colref, pexpr);
+		}
+		else
+		{
+			pcnstrNew =
+				CConstraintInterval::PcnstrFromSingleBaseColExpr(mp, pexpr);
+		}
+
 		if (NULL == pcnstrNew)
 		{
 			// We ran into a type conflict that prevents us from using this method to simplify the constraint.
@@ -1207,7 +1236,9 @@ CConstraint::Phmcolconstr(CMemoryPool *mp, CColRefSet *pcrs,
 //		CConstraint::PcnstrConjDisjRemapForColumn
 //
 //	@doc:
-//		Return a copy of the conjunction/disjunction constraint for a different column
+//		Create a copy of a conjunction/disjunction constraint mapped to
+//		the given target column.  Each child constraint in the input
+//		array is individually remapped to the target column.
 //
 //---------------------------------------------------------------------------
 CConstraint *
@@ -1222,7 +1253,6 @@ CConstraint::PcnstrConjDisjRemapForColumn(CMemoryPool *mp, CColRef *colref,
 	const ULONG length = pdrgpcnstr->Size();
 	for (ULONG ul = 0; ul < length; ul++)
 	{
-		// clone child
 		CConstraint *pcnstrChild =
 			(*pdrgpcnstr)[ul]->PcnstrRemapForColumn(mp, colref);
 		GPOS_ASSERT(NULL != pcnstrChild);

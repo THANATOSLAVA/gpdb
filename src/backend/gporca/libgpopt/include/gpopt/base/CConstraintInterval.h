@@ -14,6 +14,7 @@
 #define GPOPT_CConstraintInterval_H
 
 #include "gpos/base.h"
+#include "gpos/common/CHashMapIter.h"
 #include "gpos/error/CAutoTrace.h"
 #include "gpos/task/CAutoTraceFlag.h"
 
@@ -22,6 +23,7 @@
 #include "gpopt/operators/CScalarArrayCmp.h"
 #include "gpopt/operators/CScalarConst.h"
 #include "naucrates/dxl/xml/dxltokens.h"
+#include "naucrates/md/IMDIndex.h"
 #include "naucrates/traceflags/traceflags.h"
 
 namespace gpopt
@@ -85,8 +87,7 @@ private:
 
 	// create interval from scalar comparison expression
 	static CConstraintInterval *PciIntervalFromScalarCmp(
-		CMemoryPool *mp, CExpression *pexpr,
-		BOOL infer_nulls_as = false);
+		CMemoryPool *mp, CExpression *pexpr, BOOL infer_nulls_as = false);
 
 	static CConstraintInterval *PciIntervalFromScalarIDF(CMemoryPool *mp,
 														 CExpression *pexpr);
@@ -108,7 +109,7 @@ private:
 
 	// create interval from scalar null test
 	static CConstraintInterval *PciIntervalFromScalarNullTest(
-		CMemoryPool *mp, CExpression *pexpr, CColRef *colref);
+		CMemoryPool *mp, CExpression *pexpr);
 
 	// creates a range like [x,x] where x is a constant
 	static CRangeArray *PciRangeFromColConstCmp(CMemoryPool *mp,
@@ -219,7 +220,7 @@ public:
 	// return constraint on a given column set
 	virtual CConstraint *Pcnstr(CMemoryPool *mp, CColRefSet *pcrs);
 
-	// return a clone of the constraint for a different column
+	// create a copy of this constraint mapped to the given target column
 	virtual CConstraint *PcnstrRemapForColumn(CMemoryPool *mp,
 											  CColRef *colref) const;
 
@@ -247,10 +248,16 @@ public:
 		CMemoryPool *mp, CColRef *colref, IMDType::ECmpType cmp_type,
 		CScalarConst *popScConst, BOOL infer_nulls_as = false);
 
-	// create interval from scalar expression
-	static CConstraintInterval *PciIntervalFromScalarExpr(
-		CMemoryPool *mp, CExpression *pexpr, CColRef *colref,
-		BOOL infer_nulls_as = false, BOOL appendOr = false);
+	// create an interval from a scalar const (TRUE or FALSE) on a known column
+	static CConstraintInterval *PciIntervalFromScalarConst(CMemoryPool *mp,
+														   CColRef *colref,
+														   CExpression *pexpr);
+
+	// create constraint from scalar expression referencing a single base column
+	static CConstraint *PcnstrFromSingleBaseColExpr(CMemoryPool *mp,
+													CExpression *pexpr,
+													BOOL infer_nulls_as = false,
+													BOOL appendOr = false);
 
 	// create interval from any general constraint that references
 	// only one column
@@ -259,8 +266,7 @@ public:
 
 	// generate a ConstraintInterval from the given expression
 	static CConstraintInterval *PcnstrIntervalFromScalarArrayCmp(
-		CMemoryPool *mp, CExpression *pexpr,
-		BOOL infer_nulls_as = false);
+		CMemoryPool *mp, CExpression *pexpr, BOOL infer_nulls_as = false);
 
 };	// class CConstraintInterval
 
@@ -280,6 +286,16 @@ operator<<(IOstream &os, const CConstraintInterval *interval)
 
 typedef CDynamicPtrArray<CConstraintInterval, CleanupRelease>
 	CConstraintIntervalArray;
+
+typedef CHashMap<CColRef, CConstraintIntervalArray, CColRef::HashValue,
+				 CColRef::Equals, CleanupNULL<CColRef>,
+				 CleanupRelease<CConstraintIntervalArray> >
+	ColRefToConstraintIntervalArrayMap;
+
+typedef CHashMapIter<CColRef, CConstraintIntervalArray, CColRef::HashValue,
+					 CColRef::Equals, CleanupNULL<CColRef>,
+					 CleanupRelease<CConstraintIntervalArray> >
+	ColRefToConstraintIntervalArrayMapIter;
 }  // namespace gpopt
 
 #endif	// !GPOPT_CConstraintInterval_H

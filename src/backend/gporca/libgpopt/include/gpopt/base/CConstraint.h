@@ -157,7 +157,8 @@ protected:
 	ColRefToConstraintArrayMap *Phmcolconstr(
 		CMemoryPool *mp, CColRefSet *pcrs, CConstraintArray *pdrgpcnstr) const;
 
-	// return a copy of the conjunction/disjunction constraint for a different column
+	// create a copy of a conjunction/disjunction constraint mapped to the
+	// given target column — each child constraint is individually remapped
 	CConstraint *PcnstrConjDisjRemapForColumn(CMemoryPool *mp, CColRef *colref,
 											  CConstraintArray *pdrgpcnstr,
 											  BOOL fConj) const;
@@ -269,7 +270,7 @@ public:
 		return NULL;
 	}
 
-	// return a clone of the constraint for a different column
+	// create a copy of this constraint mapped to the given target column
 	virtual CConstraint *PcnstrRemapForColumn(CMemoryPool *mp,
 											  CColRef *colref) const = 0;
 
