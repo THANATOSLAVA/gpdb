@@ -92,20 +92,24 @@ private:
 	static CConstraintInterval *PciIntervalFromScalarIDF(CMemoryPool *mp,
 														 CExpression *pexpr);
 
-	// create interval from scalar bool operator
-	static CConstraintInterval *PciIntervalFromScalarBoolOp(
-		CMemoryPool *mp, CExpression *pexpr, CColRef *colref,
-		BOOL infer_nulls_as = false, BOOL appendOr = false);
+	// create constraint from scalar bool operator that only reference
+	// a single base column
+	static CConstraint *PcnstrFromSingleBaseColBoolOp(
+		CMemoryPool *mp, CExpression *pexpr, BOOL infer_nulls_as = false,
+		BOOL appendOr = false);
 
-	// create interval from scalar bool AND
-	static CConstraintInterval *PciIntervalFromScalarBoolAnd(
-		CMemoryPool *mp, CExpression *pexpr, CColRef *colref,
-		BOOL infer_nulls_as = false);
+	// create constraint from scalar bool AND
+	static CConstraint *PcnstrFromSingleBaseColBoolAnd(
+		CMemoryPool *mp, CExpression *pexpr, BOOL infer_nulls_as = false);
 
-	// create interval from scalar bool OR
-	static CConstraintInterval *PciIntervalFromScalarBoolOr(
-		CMemoryPool *mp, CExpression *pexpr, CColRef *colref,
-		BOOL infer_nulls_as = false, BOOL append = false);
+	// create constraint from scalar bool NOT
+	static CConstraint *PcnstrFromSingleBaseColBoolNot(
+		CMemoryPool *mp, CExpression *pexpr, BOOL infer_nulls_as = false);
+
+	// create constraint from scalar bool OR
+	static CConstraint *PcnstrFromSingleBaseColBoolOr(
+		CMemoryPool *mp, CExpression *pexpr, BOOL infer_nulls_as = false,
+		BOOL append = false);
 
 	// create interval from scalar null test
 	static CConstraintInterval *PciIntervalFromScalarNullTest(

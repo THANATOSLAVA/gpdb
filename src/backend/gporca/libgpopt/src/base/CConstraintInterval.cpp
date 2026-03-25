@@ -234,7 +234,7 @@ CConstraintInterval::PcnstrFromSingleBaseColExpr(CMemoryPool *mp,
 			return PciIntervalFromScalarNullTest(mp, pexpr);
 		}
 		case COperator::EopScalarBoolOp:
-			return PciIntervalFromScalarBoolOp(mp, pexpr, pexpr->DeriveUsedColumns()->PcrFirst(), infer_nulls_as,
+			return PcnstrFromSingleBaseColBoolOp(mp, pexpr, infer_nulls_as,
 												 appendOr);
 		case COperator::EopScalarCmp:
 			return PciIntervalFromScalarCmp(mp, pexpr, infer_nulls_as);
@@ -422,7 +422,7 @@ CConstraintInterval::PciIntervalFromConstraint(CMemoryPool *mp,
 
 	// The input references a single colref, so the round-trip
 	// through PexprScalar lets the Bool handler,
-	// PciIntervalFromScalarBoolOp, merge conjunctive or
+	// PcnstrFromSingleBaseColBoolOp, merge conjunctive or
 	// disjunctive intervals into one interval.
 	CConstraint *pcnstrResult = PcnstrFromSingleBaseColExpr(mp, pexprScalar);
 	if (NULL == pcnstrResult)
@@ -654,7 +654,9 @@ CConstraintInterval::PciIntervalFromScalarIDF(CMemoryPool *mp,
 		CConstraintInterval(mp, pcr, pdrgprng, true /*fIncludesNull*/);
 }
 
-//		CConstraintInterval::PciIntervalFromScalarBoolOp
+//---------------------------------------------------------------------------
+//	@function:
+//		CConstraintInterval::PcnstrFromSingleBaseColBoolOp
 //
 //	@doc:
 //		Create interval from scalar boolean: AND, OR, NOT
@@ -670,15 +672,15 @@ CConstraintInterval::PciIntervalFromScalarIDF(CMemoryPool *mp,
 //		- If appendOr is false: {[1,30), [35,60)} (ranges are sorted and adjacent/overlapping ranges are merged).
 //
 //---------------------------------------------------------------------------
-CConstraintInterval *
-CConstraintInterval::PciIntervalFromScalarBoolOp(CMemoryPool *mp,
-												 CExpression *pexpr,
-												 CColRef *colref,
-												 BOOL infer_nulls_as,
-												 BOOL appendOr)
+CConstraint *
+CConstraintInterval::PcnstrFromSingleBaseColBoolOp(CMemoryPool *mp,
+												   CExpression *pexpr,
+												   BOOL infer_nulls_as,
+												   BOOL appendOr)
 {
 	GPOS_ASSERT(NULL != pexpr);
 	GPOS_ASSERT(CUtils::FScalarBoolOp(pexpr));
+	GPOS_ASSERT(1 == pexpr->DeriveUsedColumns()->Size());
 
 	CScalarBoolOp *popScBool = CScalarBoolOp::PopConvert(pexpr->Pop());
 	CScalarBoolOp::EBoolOperator eboolop = popScBool->Eboolop();
@@ -686,26 +688,14 @@ CConstraintInterval::PciIntervalFromScalarBoolOp(CMemoryPool *mp,
 	switch (eboolop)
 	{
 		case CScalarBoolOp::EboolopAnd:
-			return PciIntervalFromScalarBoolAnd(mp, pexpr, colref,
-												infer_nulls_as);
+			return PcnstrFromSingleBaseColBoolAnd(mp, pexpr, infer_nulls_as);
 
 		case CScalarBoolOp::EboolopOr:
-			return PciIntervalFromScalarBoolOr(mp, pexpr, colref,
-											   infer_nulls_as, appendOr);
+			return PcnstrFromSingleBaseColBoolOr(mp, pexpr, infer_nulls_as,
+												 appendOr);
 
 		case CScalarBoolOp::EboolopNot:
-		{
-			CConstraintInterval *pciChild = PciIntervalFromScalarExpr(
-				mp, (*pexpr)[0], colref, !infer_nulls_as);
-			if (NULL == pciChild)
-			{
-				return NULL;
-			}
-
-			CConstraintInterval *pciNot = pciChild->PciComplement(mp);
-			pciChild->Release();
-			return pciNot;
-		}
+			return PcnstrFromSingleBaseColBoolNot(mp, pexpr, infer_nulls_as);
 		default:
 			return NULL;
 	}
@@ -713,138 +703,325 @@ CConstraintInterval::PciIntervalFromScalarBoolOp(CMemoryPool *mp,
 
 //---------------------------------------------------------------------------
 //	@function:
-//		CConstraintInterval::PciIntervalFromScalarBoolOr
+//		CConstraintInterval::PcnstrFromSingleBaseColBoolNot
 //
 //	@doc:
-//		Create interval from scalar boolean OR
+//		Create constraint from scalar boolean NOT.
+//		If the child produces an interval, use PciComplement for a tight
+//		interval result.  Otherwise, wrap in CConstraintNegation.
 //
-// 		Behaviour change with param "append":
-// 		For example input of "pexpr" containing "Or" sub expressions like below
-//		+-- Or
-//			+-- Or
-//				+-- [35,45)
-//				+-- [1,30)
-//			+-- [45,60)
-//		- If append is false: {[1,30), [35,60)} (ranges are sorted and adjacent/overlapping ranges are merged).
-//		- If append is true : {[35,45), [1,30), [45,60)} (no merging. ranges are appended as-is).
 //---------------------------------------------------------------------------
-CConstraintInterval *
-CConstraintInterval::PciIntervalFromScalarBoolOr(CMemoryPool *mp,
-												 CExpression *pexpr,
-												 CColRef *colref,
-												 BOOL infer_nulls_as,
-												 BOOL append)
+CConstraint *
+CConstraintInterval::PcnstrFromSingleBaseColBoolNot(CMemoryPool *mp,
+													CExpression *pexpr,
+													BOOL infer_nulls_as)
+{
+	GPOS_ASSERT(NULL != pexpr);
+	GPOS_ASSERT(CUtils::FScalarBoolOp(pexpr));
+	GPOS_ASSERT(CScalarBoolOp::EboolopNot ==
+				CScalarBoolOp::PopConvert(pexpr->Pop())->Eboolop());
+	GPOS_ASSERT(1 == pexpr->DeriveUsedColumns()->Size());
+
+	CConstraint *pcnstrChild =
+		PcnstrFromSingleBaseColExpr(mp, (*pexpr)[0], !infer_nulls_as);
+	if (NULL == pcnstrChild)
+	{
+		return NULL;
+	}
+
+	if (EctInterval == pcnstrChild->Ect())
+	{
+		CConstraintInterval *pciChild =
+			dynamic_cast<CConstraintInterval *>(pcnstrChild);
+		CConstraintInterval *pciNot = pciChild->PciComplement(mp);
+		pciChild->Release();
+		return pciNot;
+	}
+
+	return GPOS_NEW(mp) CConstraintNegation(mp, pcnstrChild);
+}
+
+//---------------------------------------------------------------------------
+//	@function:
+//		CConstraintInterval::PcnstrFromSingleBaseColBoolOr
+//
+//	@doc:
+//		Create constraint from scalar boolean OR.
+//		Children are grouped by colref. Within each group, intervals are
+//		combined via union (or append). If multiple groups exist, the
+//		per-group results are wrapped in a CConstraintDisjunction.
+//
+//---------------------------------------------------------------------------
+CConstraint *
+CConstraintInterval::PcnstrFromSingleBaseColBoolOr(CMemoryPool *mp,
+												   CExpression *pexpr,
+												   BOOL infer_nulls_as,
+												   BOOL append)
 {
 	GPOS_ASSERT(NULL != pexpr);
 	GPOS_ASSERT(CUtils::FScalarBoolOp(pexpr));
 	GPOS_ASSERT(CScalarBoolOp::EboolopOr ==
 				CScalarBoolOp::PopConvert(pexpr->Pop())->Eboolop());
+	GPOS_ASSERT(1 == pexpr->DeriveUsedColumns()->Size());
 
 	const ULONG arity = pexpr->Arity();
 	GPOS_ASSERT(0 < arity);
 
-	CConstraintIntervalArray *child_constraints =
-		GPOS_NEW(mp) CConstraintIntervalArray(mp);
+	ColRefToConstraintIntervalArrayMap *interval_groups =
+		GPOS_NEW(mp) ColRefToConstraintIntervalArrayMap(mp);
+	CConstraintArray *result_constraints = GPOS_NEW(mp) CConstraintArray(mp);
+
 	for (ULONG ul = 0; ul < arity; ul++)
 	{
-		CConstraintInterval *pciChild = PciIntervalFromScalarExpr(
-			mp, (*pexpr)[ul], colref, infer_nulls_as, append);
+		CExpression *pexprChild = (*pexpr)[ul];
 
-		if (NULL == pciChild)
+		// FALSE branch: contributes nothing — skip.
+		if (CUtils::FScalarConstFalse(pexprChild))
 		{
-			child_constraints->Release();
+			continue;
+		}
+
+		// Child references no columns (const TRUE or any other
+		// zero-column expression such as random() < 0.5):
+		// the OR is unconstrained — abandon.
+		if (0 == pexprChild->DeriveUsedColumns()->Size())
+		{
+			interval_groups->Release();
+			result_constraints->Release();
 			return NULL;
 		}
 
-		child_constraints->Append(pciChild);
+		CConstraint *pcnstrChild =
+			PcnstrFromSingleBaseColExpr(mp, pexprChild, infer_nulls_as, append);
+
+		// If any OR branch yields no constraint, or an unbounded
+		// constraint, the entire OR is unconstrained: a row may
+		// match via that branch regardless of column values in
+		// other branches.
+		if (NULL == pcnstrChild || pcnstrChild->IsConstraintUnbounded())
+		{
+			CRefCount::SafeRelease(pcnstrChild);
+			interval_groups->Release();
+			result_constraints->Release();
+			return NULL;
+		}
+
+		// Collect child constraints, grouping intervals by colref.
+		if (EctInterval == pcnstrChild->Ect())
+		{
+			CConstraintInterval *pciChild =
+				dynamic_cast<CConstraintInterval *>(pcnstrChild);
+			const CColRef *pcr = pciChild->Pcr();
+
+			CConstraintIntervalArray *interval_group =
+				interval_groups->Find(pcr);
+			if (NULL == interval_group)
+			{
+				interval_group = GPOS_NEW(mp) CConstraintIntervalArray(mp);
+				interval_groups->Insert(const_cast<CColRef *>(pcr),
+										interval_group);
+			}
+			interval_group->Append(pciChild);
+		}
+		// Non-interval children go directly into the result array.
+		else
+		{
+			result_constraints->Append(pcnstrChild);
+		}
 	}
 
-	CConstraintIntervalArray *constraints;
-
-	// Apply PciUnion or PciAppend, based on appendOr, on pairs of intervals.
-	// Given intervals I1,I2.., I5, perform the unions as follows:
-	// iteration 1: I1 U I2, I3 U I4, I5
-	// iteration 2: I12 U I34, I5
-	// iteration 3: I1234 U I5
-	while (child_constraints->Size() > 1)
+	// Union/append intervals within each colref group
+	ColRefToConstraintIntervalArrayMapIter iter(interval_groups);
+	while (iter.Advance())
 	{
-		constraints = GPOS_NEW(mp) CConstraintIntervalArray(mp);
+		CConstraintIntervalArray *interval_group =
+			const_cast<CConstraintIntervalArray *>(iter.Value());
+		GPOS_ASSERT(0 < interval_group->Size());
 
-		ULONG length = child_constraints->Size();
-		ULONG ul;
+		// AddRef so the first round of pairwise reduction loop can
+		// safely release the array without conflicting with the
+		// interval groups map's ownership.
+		interval_group->AddRef();
 
-		for (ul = 0; ul < length - 1; ul += 2)
+		// Pairwise union/append within the group
+		while (interval_group->Size() > 1)
 		{
-			CConstraintInterval *pci1 = (*child_constraints)[ul];
-			CConstraintInterval *pci2 = (*child_constraints)[ul + 1];
+			CConstraintIntervalArray *constraints =
+				GPOS_NEW(mp) CConstraintIntervalArray(mp);
 
-			CConstraintInterval *pciOr =
-				append ? pci1->PciAppend(mp, pci2) : pci1->PciUnion(mp, pci2);
-			constraints->Append(pciOr);
+			ULONG length = interval_group->Size();
+			ULONG ul;
+			for (ul = 0; ul < length - 1; ul += 2)
+			{
+				CConstraintInterval *pci1 = (*interval_group)[ul];
+				CConstraintInterval *pci2 = (*interval_group)[ul + 1];
+				CConstraintInterval *pciCombined =
+					append ? pci1->PciAppend(mp, pci2)
+						   : pci1->PciUnion(mp, pci2);
+				constraints->Append(pciCombined);
+			}
+
+			if (ul < length)
+			{
+				CConstraintInterval *pciOdd = (*interval_group)[ul];
+				pciOdd->AddRef();
+				constraints->Append(pciOdd);
+			}
+			interval_group->Release();
+			interval_group = constraints;
 		}
 
-		if (ul < length)
-		{
-			// append the odd one at the end
-			CConstraintInterval *pciChild = (*child_constraints)[ul];
-			pciChild->AddRef();
-			constraints->Append(pciChild);
-		}
-		child_constraints->Release();
-		child_constraints = constraints;
+		CConstraintInterval *dest = (*interval_group)[0];
+		dest->AddRef();
+		result_constraints->Append(dest);
+		interval_group->Release();
 	}
-	GPOS_ASSERT(child_constraints->Size() == 1);
-	CConstraintInterval *dest = (*child_constraints)[0];
-	dest->AddRef();
-	child_constraints->Release();
 
-	return dest;
+	interval_groups->Release();
+
+	if (0 == result_constraints->Size())
+	{
+		// All children were FALSE — the disjunction is unsatisfiable.
+		result_constraints->Release();
+		return NULL;
+	}
+
+	if (1 == result_constraints->Size())
+	{
+		CConstraint *pcnstr = (*result_constraints)[0];
+		pcnstr->AddRef();
+		result_constraints->Release();
+		return pcnstr;
+	}
+
+	return GPOS_NEW(mp) CConstraintDisjunction(mp, result_constraints);
 }
 
 //---------------------------------------------------------------------------
 //	@function:
-//		CConstraintInterval::PciIntervalFromScalarBoolAnd
+//		CConstraintInterval::PcnstrFromSingleBaseColBoolAnd
 //
 //	@doc:
-//		Create interval from scalar boolean AND
+//		Create constraint from scalar boolean AND.
+//		Children are grouped by colref. Within each group, intervals are
+//		intersected. If a child returns NULL, it is skipped.
+//		If multiple groups exist, the per-group results are wrapped in a
+//		CConstraintConjunction.
 //
 //---------------------------------------------------------------------------
-CConstraintInterval *
-CConstraintInterval::PciIntervalFromScalarBoolAnd(CMemoryPool *mp,
-												  CExpression *pexpr,
-												  CColRef *colref,
-												  BOOL infer_nulls_as)
+CConstraint *
+CConstraintInterval::PcnstrFromSingleBaseColBoolAnd(CMemoryPool *mp,
+													CExpression *pexpr,
+													BOOL infer_nulls_as)
 {
 	GPOS_ASSERT(NULL != pexpr);
 	GPOS_ASSERT(CUtils::FScalarBoolOp(pexpr));
 	GPOS_ASSERT(CScalarBoolOp::EboolopAnd ==
 				CScalarBoolOp::PopConvert(pexpr->Pop())->Eboolop());
+	GPOS_ASSERT(1 == pexpr->DeriveUsedColumns()->Size());
 
 	const ULONG arity = pexpr->Arity();
 	GPOS_ASSERT(0 < arity);
 
-	CConstraintInterval *pci =
-		PciIntervalFromScalarExpr(mp, (*pexpr)[0], colref, infer_nulls_as);
-	for (ULONG ul = 1; ul < arity; ul++)
+	ColRefToConstraintIntervalArrayMap *interval_groups =
+		GPOS_NEW(mp) ColRefToConstraintIntervalArrayMap(mp);
+	CConstraintArray *result_constraints = GPOS_NEW(mp) CConstraintArray(mp);
+
+	for (ULONG ul = 0; ul < arity; ul++)
 	{
-		CConstraintInterval *pciChild =
-			PciIntervalFromScalarExpr(mp, (*pexpr)[ul], colref, infer_nulls_as);
-		// here is where we will return a NULL child from not being able to create a
-		// CConstraint interval from the ScalarExpr
-		if (NULL != pciChild && NULL != pci)
+		CExpression *pexprChild = (*pexpr)[ul];
+
+		// FALSE branch: entire AND is a contradiction — abandon.
+		if (CUtils::FScalarConstFalse(pexprChild))
 		{
-			CConstraintInterval *pciAnd = pci->PciIntersect(mp, pciChild);
-			pci->Release();
-			pciChild->Release();
-			pci = pciAnd;
+			interval_groups->Release();
+			result_constraints->Release();
+			return NULL;
 		}
-		else if (NULL != pciChild)
+
+		// Child references no columns (const TRUE or any other
+		// zero-column expression such as random() < 0.5):
+		// safe to skip in AND.
+		if (0 == pexprChild->DeriveUsedColumns()->Size())
 		{
-			pci = pciChild;
+			continue;
+		}
+
+		CConstraint *pcnstrChild =
+			PcnstrFromSingleBaseColExpr(mp, pexprChild, infer_nulls_as);
+
+		// Unlike OR, a NULL / unbounded branch in AND is safe to
+		// skip: the conjunction of known constraints remains valid.
+		if (NULL == pcnstrChild || pcnstrChild->IsConstraintUnbounded())
+		{
+			CRefCount::SafeRelease(pcnstrChild);
+			continue;
+		}
+
+		// Collect child constraints, grouping intervals by colref.
+		if (EctInterval == pcnstrChild->Ect())
+		{
+			CConstraintInterval *pciChild =
+				dynamic_cast<CConstraintInterval *>(pcnstrChild);
+			const CColRef *pcr = pciChild->Pcr();
+
+			CConstraintIntervalArray *interval_group =
+				interval_groups->Find(pcr);
+			if (NULL == interval_group)
+			{
+				interval_group = GPOS_NEW(mp) CConstraintIntervalArray(mp);
+				interval_groups->Insert(const_cast<CColRef *>(pcr),
+										interval_group);
+			}
+			interval_group->Append(pciChild);
+		}
+		// Non-interval children go directly into the result array.
+		else
+		{
+			result_constraints->Append(pcnstrChild);
 		}
 	}
 
-	return pci;
+	// Intersect intervals within each colref group sequentially.
+	// Pairwise reduction (as in OR's union) is theoretically faster,
+	// but the gain is small since intersection shrinks the accumulator.
+	ColRefToConstraintIntervalArrayMapIter iter(interval_groups);
+	while (iter.Advance())
+	{
+		CConstraintIntervalArray *interval_group =
+			const_cast<CConstraintIntervalArray *>(iter.Value());
+
+		GPOS_ASSERT(0 < interval_group->Size());
+
+		CConstraintInterval *pci = (*interval_group)[0];
+		pci->AddRef();
+		for (ULONG ul = 1; ul < interval_group->Size(); ul++)
+		{
+			CConstraintInterval *pciChild = (*interval_group)[ul];
+			CConstraintInterval *pciAnd = pci->PciIntersect(mp, pciChild);
+			pci->Release();
+			pci = pciAnd;
+		}
+		result_constraints->Append(pci);
+	}
+
+	interval_groups->Release();
+
+	if (0 == result_constraints->Size())
+	{
+		result_constraints->Release();
+		return NULL;
+	}
+
+	if (1 == result_constraints->Size())
+	{
+		CConstraint *pcnstr = (*result_constraints)[0];
+		pcnstr->AddRef();
+		result_constraints->Release();
+		return pcnstr;
+	}
+
+	return GPOS_NEW(mp) CConstraintConjunction(mp, result_constraints);
 }
 
 //---------------------------------------------------------------------------
