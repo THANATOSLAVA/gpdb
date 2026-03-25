@@ -170,6 +170,16 @@ protected:
 												 BOOL infer_nulls_as = false);
 
 public:
+	// Resolve a column-side expression to a CColRef suitable for
+	// constraint building, with opfamily validation against the
+	// enclosing comparison operator.  Handles bare idents,
+	// binary-coercible casts, and phantom-column fallback.
+	// access_method specifies which opfamily to check (btree for
+	// constraint intervals, hash for equivalence classes).
+	static const CColRef *GetColrefForConstraint(
+		CExpression *pexprCol, CExpression *pexpr,
+		IMDIndex::EmdindexType access_method);
+
 	// Replace phantom colref idents in an expression tree with
 	// their defining expressions
 	static CExpression *PexprManifestPhantoms(CMemoryPool *mp,

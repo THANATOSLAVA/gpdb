@@ -544,6 +544,122 @@ FPhantomEligible(CExpression *pexpr)
 
 //---------------------------------------------------------------------------
 //	@function:
+//		CConstraint::GetColrefForConstraint
+//
+//	@doc:
+//		Resolve a column-side expression to a CColRef suitable for
+//		constraint building.
+//
+//		pexprCol is the column-side expression (first child of the
+//		comparison).  pexpr is the comparison expression
+//		(CScalarCmp, CScalarArrayCmp, CScalarIsDistinctFrom, or
+//		CScalarNullTest).
+//
+//		The opfamily check ensures that the comparison operator is
+//		compatible with the resolved column's type.  Without this,
+//		a custom operator, say |=| for absolute-value equality, would
+//		be misinterpreted: a |=| 1 matches a=1 AND a=-1, but
+//		we incorrectly derive [1,1].
+//		For null tests (CScalarNullTest), the opfamily check is
+//		skipped since null tests have no comparison operator.
+//
+//		Resolution order:
+//		1. Bare ident: use the table column directly.
+//		2. Binary-coercible cast of ident: strip the cast and check
+//		   the underlying ident's opfamily.  If it matches, use the
+//		   table column.
+//		3. Phantom fallback: create a phantom column for the
+//		   expression.
+//
+//		Returns NULL if no suitable column can be resolved or the
+//		opfamily check fails.
+//
+//---------------------------------------------------------------------------
+const CColRef *
+CConstraint::GetColrefForConstraint(CExpression *pexprCol, CExpression *pexpr,
+									IMDIndex::EmdindexType access_method)
+{
+	GPOS_ASSERT(NULL != pexprCol);
+	GPOS_ASSERT(NULL != pexpr);
+	GPOS_ASSERT(CUtils::FScalarCmp(pexpr) || CUtils::FScalarArrayCmp(pexpr) ||
+				CPredicateUtils::FIDF(pexpr) || CUtils::FScalarNullTest(pexpr));
+
+	// Early bail-out: the column-side expression's output type must
+	// be constrainable (i.e., support interval construction).  For a
+	// cast of ident, the output type is the cast's target type; if
+	// that is constrainable and the underlying ident also passes the
+	// opfamily check below, the ident's own type is implicitly
+	// constrainable too (same opfamily ⇒ compatible type).
+	if (!CUtils::FConstrainableType(
+			CScalar::PopConvert(pexprCol->Pop())->MdidType()))
+	{
+		return NULL;
+	}
+
+	// Early bail-out: if the column-side expression's output type
+	// doesn't belong to the comparison operator's opfamily, we
+	// cannot build a correct constraint.  Null tests are exempt.
+	//
+	// Example: a custom operator |=| (absolute-value equality)
+	// where a |=| 1 matches both a=1 and a=-1.  Without this
+	// check we would incorrectly derive a [1,1] constraint.
+	BOOL fCheckOpfamily =
+		!CUtils::FScalarNullTest(pexpr) &&
+		GPOS_FTRACE(EopttraceConsiderOpfamiliesForDistribution);
+	if (fCheckOpfamily &&
+		!CPredicateUtils::FOpInOpfamily(pexprCol, pexpr, access_method))
+	{
+		return NULL;
+	}
+
+	// Case 1: bare ident
+	if (CUtils::FScalarIdent(pexprCol))
+	{
+		return CScalarIdent::PopConvert(pexprCol->Pop())->Pcr();
+	}
+
+	// Case 2: binary-coercible cast of ident — strip the cast and
+	// check the underlying ident's opfamily against the operator.
+	// Using the underlying ident's colref for constraint derivation
+	// is conditioned on passing the opfamily check.
+	if (CCastUtils::FBinaryCoercibleCastedScId(pexprCol))
+	{
+		CExpression *pexprIdent = (*pexprCol)[0];
+		const CColRef *pcrTable =
+			CScalarIdent::PopConvert(pexprIdent->Pop())->Pcr();
+
+		if (!fCheckOpfamily ||
+			CPredicateUtils::FOpInOpfamily(pexprIdent, pexpr, access_method))
+		{
+			return pcrTable;
+		}
+	}
+
+	// Case 3: expression dependent on a single non-system column —
+	// create a phantom.  The phantom inherits the compatibility with
+	// the operator's opfamily.
+	if (!FPhantomEligible(pexprCol))
+	{
+		return NULL;
+	}
+
+	CColRefSet *pcrs = pexprCol->DeriveUsedColumns();
+	if (1 == pcrs->Size())
+	{
+		CColRef *pcrBase = pcrs->PcrFirst();
+		if (!pcrBase->IsSystemCol())
+		{
+			CMDAccessor *mda = COptCtxt::PoctxtFromTLS()->Pmda();
+			CColumnFactory *pcf = COptCtxt::PoctxtFromTLS()->Pcf();
+			return pcf->PcrGet(pexprCol, pcrBase, mda);
+		}
+	}
+
+	return NULL;
+}
+
+//---------------------------------------------------------------------------
+//	@function:
 //		CConstraint::PcnstrFromScalarCmp
 //
 //	@doc:
