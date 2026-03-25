@@ -1287,6 +1287,20 @@ CPredicateUtils::FCompareIdentToConstArray(CExpression *pexpr)
 	return CUtils::FScalarConstArray(pexprArray);
 }
 
+BOOL
+CPredicateUtils::FCompareToConstArray(CExpression *pexpr)
+{
+	GPOS_ASSERT(NULL != pexpr);
+
+	if (!CUtils::FScalarArrayCmp(pexpr) || !CUtils::FScalarArray((*pexpr)[1]))
+	{
+		return false;
+	}
+
+	CExpression *pexprArray = CUtils::PexprScalarArrayChild(pexpr);
+	return CUtils::FScalarConstArray(pexprArray);
+}
+
 // is the given ScalarArrayCmp a valid index qual
 BOOL
 CPredicateUtils::IsScalarArrayCmpValidIndexQual(CExpression *pexpr,

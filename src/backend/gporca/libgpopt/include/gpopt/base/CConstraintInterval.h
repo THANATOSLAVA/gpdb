@@ -258,7 +258,7 @@ public:
 
 	// generate a ConstraintInterval from the given expression
 	static CConstraintInterval *PcnstrIntervalFromScalarArrayCmp(
-		CMemoryPool *mp, CExpression *pexpr, CColRef *colref,
+		CMemoryPool *mp, CExpression *pexpr,
 		BOOL infer_nulls_as = false);
 
 };	// class CConstraintInterval

@@ -203,6 +203,9 @@ public:
 	// is the given expression a comparison between a scalar ident and a constant array
 	static BOOL FCompareIdentToConstArray(CExpression *pexpr);
 
+	// is the given expression a ScalarArrayCmp with a constant array on the right side
+	static BOOL FCompareToConstArray(CExpression *pexpr);
+
 	// is the given ScalarArrayCmp a valid index qual
 	static BOOL IsScalarArrayCmpValidIndexQual(CExpression *pexpr,
 											   CColRefArray *pdrgpcrIndex);

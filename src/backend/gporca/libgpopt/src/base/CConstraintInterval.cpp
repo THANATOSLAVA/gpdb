@@ -217,7 +217,7 @@ CConstraintInterval::PciIntervalFromScalarExpr(CMemoryPool *mp,
 			if (GPOS_FTRACE(EopttraceArrayConstraints))
 			{
 				pci = CConstraintInterval::PcnstrIntervalFromScalarArrayCmp(
-					mp, pexpr, colref, infer_nulls_as);
+					mp, pexpr, infer_nulls_as);
 			}
 			break;
 		default:
@@ -229,53 +229,61 @@ CConstraintInterval::PciIntervalFromScalarExpr(CMemoryPool *mp,
 
 //---------------------------------------------------------------------------
 //	@function:
-//		CConstraint::PcnstrFromScalarArrayCmp
+//		CConstraintInterval::PcnstrIntervalFromScalarArrayCmp
 //
 //	@doc:
-//		Create constraint from scalar array comparison expression. Returns
-//		NULL if a constraint interval cannot be created. Has side effect of
-//		removing duplicates
+//		Create a single sorted, deduplicated CConstraintInterval from a
+//		scalar array comparison (IN / NOT IN).  Returns NULL if no
+//		interval can be built.  Only handles EcmptEq and EcmptNEq;
+//		other comparison types fall through to the default case and
+//		return NULL.
 //
 //---------------------------------------------------------------------------
 CConstraintInterval *
 CConstraintInterval::PcnstrIntervalFromScalarArrayCmp(CMemoryPool *mp,
 													  CExpression *pexpr,
-													  CColRef *colref,
 													  BOOL infer_nulls_as)
 {
-	if (!(CPredicateUtils::FCompareIdentToConstArray(pexpr) ||
-		  CPredicateUtils::FCompareCastIdentToConstArray(pexpr)))
+	GPOS_ASSERT(NULL != pexpr);
+	GPOS_ASSERT(CUtils::FScalarArrayCmp(pexpr));
+
+	// Obtain the underlying array, stripping ScalarArrayCoerceExpr if
+	// present, then verify all elements are const.
+	CExpression *pexprArray = CUtils::PexprScalarArrayChild(pexpr);
+
+	if (!CUtils::FScalarConstArray(pexprArray) ||
+		0 == CUtils::UlScalarArrayArity(pexprArray))
 	{
 		return NULL;
 	}
-#ifdef GPOS_DEBUG
-	else
+
+	// --- Process the column side ---
+	const CColRef *pcr =
+		GetColrefForConstraint((*pexpr)[0], pexpr, IMDIndex::EmdindBtree);
+	if (NULL == pcr)
 	{
-		// verify column in expr is the same as column which was passed in
-		CScalarIdent *popScId = NULL;
-		if (CUtils::FScalarIdent((*pexpr)[0]))
-		{
-			popScId = CScalarIdent::PopConvert((*pexpr)[0]->Pop());
-		}
-		else
-		{
-			GPOS_ASSERT(CScalarIdent::FCastedScId((*pexpr)[0]));
-			popScId = CScalarIdent::PopConvert((*(*pexpr)[0])[0]->Pop());
-		}
-		GPOS_ASSERT(colref == (CColRef *) popScId->Pcr());
+		return NULL;
 	}
-#endif	// GPOS_DEBUG
+
+	// OpFamily check on the const side.
+	// Even though we can physically reach the datum under a cast, the
+	// comparison semantics between the constant's original type and the
+	// operator's opfamily may be incompatible: the operator compares
+	// values in its opfamily's ordering, and the unwrapped constant's
+	// type may define a different ordering.  Unlike the column side,
+	// where an opfamily mismatch lets us fall back to a phantom column,
+	// there is no such fallback for constants — so we bail out.
+	CScalarConst *popScConst = CUtils::PScalarArrayConstChildAt(pexprArray, 0);
+
+	if (GPOS_FTRACE(EopttraceConsiderOpfamiliesForDistribution) &&
+		!CPredicateUtils::FOpInOpfamily(popScConst, pexpr,
+										IMDIndex::EmdindBtree))
+	{
+		return NULL;
+	}
 
 	CScalarArrayCmp *popScArrayCmp = CScalarArrayCmp::PopConvert(pexpr->Pop());
 	IMDType::ECmpType cmp_type = CUtils::ParseCmpType(popScArrayCmp->MdIdOp());
-
-
-	CExpression *pexprArray = CUtils::PexprScalarArrayChild(pexpr);
-	const ULONG ulArrayExprArity = CUtils::UlScalarArrayArity(pexprArray);
-	if (0 == ulArrayExprArity)
-	{
-		return NULL;
-	}
 
 	const IComparator *pcomp = COptCtxt::PoctxtFromTLS()->Pcomp();
 	gpos::CAutoRef<CDatumSortedSet> apdatumsortedset(
@@ -342,7 +350,7 @@ CConstraintInterval::PcnstrIntervalFromScalarArrayCmp(CMemoryPool *mp,
 		}
 	}
 
-	return GPOS_NEW(mp) CConstraintInterval(mp, colref, prgrng, infer_nulls_as);
+	return GPOS_NEW(mp) CConstraintInterval(mp, pcr, prgrng, infer_nulls_as);
 }
 
 //---------------------------------------------------------------------------

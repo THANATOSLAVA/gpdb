@@ -166,7 +166,6 @@ protected:
 	// "scalar op ANY/ALL (array)" construct
 	static CConstraint *PcnstrFromScalarArrayCmp(CMemoryPool *mp,
 												 CExpression *pexpr,
-												 CColRef *colref,
 												 BOOL infer_nulls_as = false);
 
 public:

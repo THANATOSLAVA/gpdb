@@ -157,109 +157,119 @@ CConstraint::PexprScalarManifested(CMemoryPool *mp)
 //		CConstraint::PcnstrFromScalarArrayCmp
 //
 //	@doc:
-//		Create constraint from scalar array comparison expression
-//		originally generated for "scalar op ANY/ALL (array)" construct
+//		Create a CConstraintConjunction (NOT IN) or CConstraintDisjunction
+//		(IN) of per-element CConstraintInterval objects from a scalar
+//		array comparison expression ("scalar op ANY/ALL (array)").
+//		This is the fallback path when PcnstrIntervalFromScalarArrayCmp
+//		(which produces a single sorted interval) is not available.
 //
 //---------------------------------------------------------------------------
 CConstraint *
 CConstraint::PcnstrFromScalarArrayCmp(CMemoryPool *mp, CExpression *pexpr,
-									  CColRef *colref, BOOL infer_nulls_as)
+									  BOOL infer_nulls_as)
 {
 	GPOS_ASSERT(NULL != pexpr);
 	GPOS_ASSERT(CUtils::FScalarArrayCmp(pexpr));
 
-	CScalarArrayCmp *popScArrayCmp = CScalarArrayCmp::PopConvert(pexpr->Pop());
-	CScalarArrayCmp::EArrCmpType earrccmpt = popScArrayCmp->Earrcmpt();
-
-	if ((CScalarArrayCmp::EarrcmpAny == earrccmpt ||
-		 CScalarArrayCmp::EarrcmpAll == earrccmpt) &&
-		(CPredicateUtils::FCompareIdentToConstArray(pexpr) ||
-		 CPredicateUtils::FCompareCastIdentToConstArray(pexpr)))
+	// Obtain the underlying array, stripping ScalarArrayCoerceExpr if
+	// present, then verify all elements are const.
+	CExpression *pexprArray = CUtils::PexprScalarArrayChild(pexpr);
+	if (!CUtils::FScalarConstArray(pexprArray))
 	{
-#ifdef GPOS_DEBUG
-		// verify column in expr is the same as column which was passed in
-		CScalarIdent *popScId = NULL;
-		if (CUtils::FScalarIdent((*pexpr)[0]))
-		{
-			popScId = CScalarIdent::PopConvert((*pexpr)[0]->Pop());
-		}
-		else
-		{
-			GPOS_ASSERT(CScalarIdent::FCastedScId((*pexpr)[0]));
-			popScId = CScalarIdent::PopConvert((*(*pexpr)[0])[0]->Pop());
-		}
-		GPOS_ASSERT(colref == (CColRef *) popScId->Pcr());
-#endif	// GPOS_DEBUG
-
-		// get comparison type
-		IMDType::ECmpType cmp_type =
-			CUtils::ParseCmpType(popScArrayCmp->MdIdOp());
-
-		if (IMDType::EcmptOther == cmp_type)
-		{
-			// unsupported comparison operator for constraint derivation
-
-			return NULL;
-		}
-		CExpression *pexprArray = CUtils::PexprScalarArrayChild(pexpr);
-
-		const ULONG arity = CUtils::UlScalarArrayArity(pexprArray);
-
-		// When array size exceeds the constraint derivation threshold,
-		// don't expand it into a DNF and don't derive constraints
-		COptimizerConfig *optimizer_config =
-			COptCtxt::PoctxtFromTLS()->GetOptimizerConfig();
-		ULONG array_expansion_threshold =
-			optimizer_config->GetHint()->UlArrayExpansionThreshold();
-
-		if (arity > array_expansion_threshold)
-		{
-			return NULL;
-		}
-
-		if (arity == 0)
-		{
-			if (earrccmpt == CScalarArrayCmp::EarrcmpAny)
-			{
-				CRangeArray *emptyRangeArray = GPOS_NEW(mp) CRangeArray(mp);
-				// comparing with an empty array for any ANY comparison produces a "false" constraint
-				// which is represented by an empty CConstraintInterval
-				return GPOS_NEW(mp) CConstraintInterval(
-					mp, colref, emptyRangeArray, false /*includes NULL*/);
-			}
-			else
-			{
-				// for an all comparison with an empty array, don't do further processing as we won't
-				// do simplification anyway
-				return NULL;
-			}
-		}
-
-		CConstraintArray *pdrgpcnstr = GPOS_NEW(mp) CConstraintArray(mp);
-
-		for (ULONG ul = 0; ul < arity; ul++)
-		{
-			CScalarConst *popScConst =
-				CUtils::PScalarArrayConstChildAt(pexprArray, ul);
-			CConstraintInterval *pci =
-				CConstraintInterval::PciIntervalFromColConstCmp(
-					mp, colref, cmp_type, popScConst, infer_nulls_as);
-			pdrgpcnstr->Append(pci);
-		}
-
-		if (earrccmpt == CScalarArrayCmp::EarrcmpAny)
-		{
-			// predicate is of the form 'A IN (1,2,3)'
-			// return a disjunction of ranges {[1,1], [2,2], [3,3]}
-			return GPOS_NEW(mp) CConstraintDisjunction(mp, pdrgpcnstr);
-		}
-
-		// predicate is of the form 'A NOT IN (1,2,3)'
-		// return a conjunctive negation on {[1,1], [2,2], [3,3]}
-		return GPOS_NEW(mp) CConstraintConjunction(mp, pdrgpcnstr);
+		return NULL;
 	}
 
-	return NULL;
+	CScalarArrayCmp *popScArrayCmp = CScalarArrayCmp::PopConvert(pexpr->Pop());
+	CScalarArrayCmp::EArrCmpType earrccmpt = popScArrayCmp->Earrcmpt();
+	GPOS_ASSERT(CScalarArrayCmp::EarrcmpAny == earrccmpt ||
+				CScalarArrayCmp::EarrcmpAll == earrccmpt);
+
+	// unsupported comparison operator for constraint derivation
+	IMDType::ECmpType cmp_type = CUtils::ParseCmpType(popScArrayCmp->MdIdOp());
+	if (IMDType::EcmptOther == cmp_type)
+	{
+		return NULL;
+	}
+
+	// --- Process the column side ---
+	const CColRef *pcr =
+		GetColrefForConstraint((*pexpr)[0], pexpr, IMDIndex::EmdindBtree);
+	if (NULL == pcr)
+	{
+		return NULL;
+	}
+
+	// --- Process the array side ---
+	const ULONG arity = CUtils::UlScalarArrayArity(pexprArray);
+
+	// When array size exceeds the constraint derivation threshold,
+	// don't expand it into a DNF and don't derive constraints
+	COptimizerConfig *optimizer_config =
+		COptCtxt::PoctxtFromTLS()->GetOptimizerConfig();
+	ULONG array_expansion_threshold =
+		optimizer_config->GetHint()->UlArrayExpansionThreshold();
+
+	if (arity > array_expansion_threshold)
+	{
+		return NULL;
+	}
+
+	if (0 == arity)
+	{
+		if (earrccmpt == CScalarArrayCmp::EarrcmpAny)
+		{
+			CRangeArray *emptyRangeArray = GPOS_NEW(mp) CRangeArray(mp);
+			// comparing with an empty array for any ANY comparison produces
+			// a "false" constraint represented by an empty CConstraintInterval
+			return GPOS_NEW(mp) CConstraintInterval(mp, pcr, emptyRangeArray,
+													false /*includes NULL*/);
+		}
+
+		// for an ALL comparison with an empty array, don't do further
+		// processing as we won't do simplification anyway
+		return NULL;
+	}
+
+	CConstraintArray *pdrgpcnstr = GPOS_NEW(mp) CConstraintArray(mp);
+
+	for (ULONG ul = 0; ul < arity; ul++)
+	{
+		CScalarConst *popScConst =
+			CUtils::PScalarArrayConstChildAt(pexprArray, ul);
+
+		// OpFamily check on the const side.
+		// Even though we can physically reach the datum under a cast, the
+		// comparison semantics between the constant's original type and the
+		// operator's opfamily may be incompatible: the operator compares
+		// values in its opfamily's ordering, and the unwrapped constant's
+		// type may define a different ordering.  Unlike the column side,
+		// where an opfamily mismatch lets us fall back to a phantom column,
+		// there is no such fallback for constants — so we bail out.
+		if (0 == ul &&
+			GPOS_FTRACE(EopttraceConsiderOpfamiliesForDistribution) &&
+			!CPredicateUtils::FOpInOpfamily(popScConst, pexpr,
+											IMDIndex::EmdindBtree))
+		{
+			return NULL;
+		}
+
+		CConstraintInterval *pci =
+			CConstraintInterval::PciIntervalFromColConstCmp(
+				mp, const_cast<CColRef *>(pcr), cmp_type, popScConst,
+				infer_nulls_as);
+		pdrgpcnstr->Append(pci);
+	}
+
+	if (earrccmpt == CScalarArrayCmp::EarrcmpAny)
+	{
+		// predicate is of the form 'A IN (1,2,3)'
+		// return a disjunction of ranges {[1,1], [2,2], [3,3]}
+		return GPOS_NEW(mp) CConstraintDisjunction(mp, pdrgpcnstr);
+	}
+
+	// predicate is of the form 'A NOT IN (1,2,3)'
+	// return a conjunctive negation on {[1,1], [2,2], [3,3]}
+	return GPOS_NEW(mp) CConstraintConjunction(mp, pdrgpcnstr);
 }
 
 //---------------------------------------------------------------------------
