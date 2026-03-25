@@ -423,7 +423,7 @@ CREATE OR REPLACE FUNCTION bt_timestamp9_ntz_cmp(timestamp9_ntz, timestamp9_ntz)
 LANGUAGE c IMMUTABLE STRICT LEAKPROOF;
 
 CREATE OPERATOR CLASS btree_timestamp9_ntz_ops
-DEFAULT FOR TYPE timestamp9_ntz USING btree FAMILY integer_ops AS
+DEFAULT FOR TYPE timestamp9_ntz USING btree FAMILY datetime_ops AS
 	OPERATOR 1 <,
 	OPERATOR 2 <=,
 	OPERATOR 3 =,

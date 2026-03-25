@@ -1,7 +1,7 @@
 MODULE_big = timestamp9
 OBJS = timestamp9.o timestamp9_gp.o
 EXTENSION = timestamp9
-DATA = timestamp9--1.1.0--1.2.0.sql timestamp9--1.2.0--1.3.0.sql timestamp9--1.3.0--1.4.0.sql timestamp9--1.4.0.sql
+DATA = timestamp9--1.1.0--1.2.0.sql timestamp9--1.2.0--1.3.0.sql timestamp9--1.3.0--1.4.0.sql timestamp9--1.4.0--1.5.0.sql timestamp9--1.4.0.sql timestamp9--1.5.0.sql
 
 REGRESS = dummy
 REGRESS_OPTS += --init-file=init_file --schedule=schedule --load-extension=timestamp9

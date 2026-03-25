@@ -528,8 +528,31 @@ gpdb::IsFuncAllowedForPartitionSelection(Oid funcid)
 		case CONVERT_NUMERIC_INT4_OID:
 			return true;
 		default:
-			return false;
+			break;
 	}
+
+	// Check extension functions by name
+	HeapTuple proctup = SearchSysCache1(PROCOID, ObjectIdGetDatum(funcid));
+	if (HeapTupleIsValid(proctup))
+	{
+		Form_pg_proc procform = (Form_pg_proc) GETSTRUCT(proctup);
+		const char *proname = NameStr(procform->proname);
+
+		// Only the single-argument to-date casts are whitelisted here.
+		// The to-timestamp and to-timestamptz casts take additional
+		// arguments (precision, timezone flag) whose default values are
+		// not preserved through the expression-to-DXL translation for
+		// partition elimination filters, so they cannot be safely used.
+		if (strcmp(proname, "timestamp9_to_date") == 0 ||
+			strcmp(proname, "timestamp9_ntz_to_date") == 0)
+		{
+			ReleaseSysCache(proctup);
+			return true;
+		}
+		ReleaseSysCache(proctup);
+	}
+
+	return false;
 	GP_WRAP_END;
 }
 
