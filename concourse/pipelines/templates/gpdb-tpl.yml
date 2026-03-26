@@ -503,6 +503,7 @@ resources:
 {% if (os_type == default_os_type and is_prod) or "cli_dind" in test_sections or "icw" in test_sections %}
 - name: ccp_src
   type: git
+  check_every: 12h
   icon: git
   source:
     branch: concourse
@@ -563,6 +564,7 @@ resources:
 {% endif %}
 - name: gpdb_src
   type: git
+  check_every: 10m
   icon: git
   source:
     branch: ((gpdb-git-branch))
@@ -771,6 +773,7 @@ resources:
 
 - name: greenplum-database-release
   type: git
+  check_every: 12h
   icon: git
   source:
     branch: main
@@ -880,6 +883,7 @@ resources:
 {% if "aa" in test_sections %}
 - name: madlib_src
   type: git
+  check_every: 12h
   icon: git
   source:
     branch: ((madlib-git-branch))
@@ -889,6 +893,7 @@ resources:
 
 - name: madlib_ci
   type: git
+  check_every: 12h
   icon: git
   source:
     tag_filter: ((madlib-ci-tag-filter))

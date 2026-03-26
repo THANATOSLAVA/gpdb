@@ -403,6 +403,7 @@ resources:
 # also used in icw and cli section jobs
 - name: ccp_src
   type: git
+  check_every: 12h
   icon: git
   source:
     branch: concourse
@@ -456,6 +457,7 @@ resources:
 
 - name: gpdb_src
   type: git
+  check_every: 10m
   icon: git
   source:
     branch: ((gpdb-git-branch))
@@ -595,6 +597,7 @@ resources:
 
 - name: greenplum-database-release
   type: git
+  check_every: 12h
   icon: git
   source:
     branch: main
@@ -691,6 +694,7 @@ resources:
     path_pattern: 'clients-rc-(?P<version>\d+\.\d+\.\d+(-dev\.\d+\.g[0-9a-f]+)?)-windows_x86_64((rc-build-type-regex))\.msi$'
 - name: madlib_src
   type: git
+  check_every: 12h
   icon: git
   source:
     branch: ((madlib-git-branch))
@@ -700,6 +704,7 @@ resources:
 
 - name: madlib_ci
   type: git
+  check_every: 12h
   icon: git
   source:
     tag_filter: ((madlib-ci-tag-filter))
