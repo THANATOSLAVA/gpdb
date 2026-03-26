@@ -1473,7 +1473,7 @@
                 <dxl:CoerceViaIO TypeMdid="0.25.1.0" CoercionForm="1" Location="0">
                   <dxl:Ident ColId="0" ColName="a" TypeMdid="0.23.1.0"/>
                 </dxl:CoerceViaIO>
-                <dxl:FuncExpr FuncId="0.937.1.0" FuncRetSet="false" TypeMdid="0.25.1.0">
+                <dxl:FuncExpr FuncId="0.937.1.0" FuncRetSet="false" TypeMdid="0.25.1.0" FuncVariadic="false">
                   <dxl:Ident ColId="32" ColName="c" TypeMdid="0.25.1.0"/>
                   <dxl:ConstValue TypeMdid="0.23.1.0" Value="3"/>
                 </dxl:FuncExpr>

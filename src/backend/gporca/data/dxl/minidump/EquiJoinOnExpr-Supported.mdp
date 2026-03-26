@@ -1371,7 +1371,7 @@
                 </dxl:CoerceViaIO>
                 <dxl:Ident ColId="2" ColName="c" TypeMdid="0.25.1.0"/>
               </dxl:OpExpr>
-              <dxl:FuncExpr FuncId="0.885.1.0" FuncRetSet="false" TypeMdid="0.25.1.0">
+              <dxl:FuncExpr FuncId="0.885.1.0" FuncRetSet="false" TypeMdid="0.25.1.0" FuncVariadic="false">
                 <dxl:Ident ColId="52" ColName="c" TypeMdid="0.25.1.0"/>
               </dxl:FuncExpr>
             </dxl:Comparison>
@@ -1430,7 +1430,7 @@
             <dxl:Filter/>
             <dxl:SortingColumnList/>
             <dxl:HashExprList>
-              <dxl:HashExpr TypeMdid="0.25.1.0">
+              <dxl:HashExpr>
                 <dxl:OpExpr OperatorName="||" OperatorMdid="0.654.1.0" OperatorType="0.25.1.0">
                   <dxl:CoerceViaIO TypeMdid="0.25.1.0" CoercionForm="1" Location="0">
                     <dxl:Ident ColId="0" ColName="a" TypeMdid="0.23.1.0"/>
@@ -1494,7 +1494,7 @@
               <dxl:JoinFilter/>
               <dxl:HashCondList>
                 <dxl:Comparison ComparisonOperator="=" OperatorMdid="0.98.1.0">
-                  <dxl:FuncExpr FuncId="0.871.1.0" FuncRetSet="false" TypeMdid="0.25.1.0">
+                  <dxl:FuncExpr FuncId="0.871.1.0" FuncRetSet="false" TypeMdid="0.25.1.0" FuncVariadic="false">
                     <dxl:Ident ColId="2" ColName="c" TypeMdid="0.25.1.0"/>
                   </dxl:FuncExpr>
                   <dxl:OpExpr OperatorName="||" OperatorMdid="0.654.1.0" OperatorType="0.25.1.0">
@@ -1548,8 +1548,8 @@
                 <dxl:Filter/>
                 <dxl:SortingColumnList/>
                 <dxl:HashExprList>
-                  <dxl:HashExpr TypeMdid="0.25.1.0">
-                    <dxl:FuncExpr FuncId="0.871.1.0" FuncRetSet="false" TypeMdid="0.25.1.0">
+                  <dxl:HashExpr>
+                    <dxl:FuncExpr FuncId="0.871.1.0" FuncRetSet="false" TypeMdid="0.25.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="2" ColName="c" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:HashExpr>
@@ -1683,7 +1683,7 @@
                       <dxl:Filter/>
                       <dxl:SortingColumnList/>
                       <dxl:HashExprList>
-                        <dxl:HashExpr TypeMdid="0.20.1.0">
+                        <dxl:HashExpr>
                           <dxl:Cast TypeMdid="0.20.1.0" FuncId="0.481.1.0">
                             <dxl:Ident ColId="1" ColName="b" TypeMdid="0.23.1.0"/>
                           </dxl:Cast>
@@ -1739,7 +1739,7 @@
                           <dxl:Filter/>
                           <dxl:SortingColumnList/>
                           <dxl:HashExprList>
-                            <dxl:HashExpr TypeMdid="0.23.1.0">
+                            <dxl:HashExpr>
                               <dxl:Ident ColId="1" ColName="b" TypeMdid="0.23.1.0"/>
                             </dxl:HashExpr>
                           </dxl:HashExprList>
@@ -1793,7 +1793,7 @@
                           <dxl:Filter/>
                           <dxl:SortingColumnList/>
                           <dxl:HashExprList>
-                            <dxl:HashExpr TypeMdid="0.23.1.0">
+                            <dxl:HashExpr>
                               <dxl:Ident ColId="11" ColName="b" TypeMdid="0.23.1.0"/>
                             </dxl:HashExpr>
                           </dxl:HashExprList>
@@ -1849,7 +1849,7 @@
                       <dxl:Filter/>
                       <dxl:SortingColumnList/>
                       <dxl:HashExprList>
-                        <dxl:HashExpr TypeMdid="0.20.1.0">
+                        <dxl:HashExpr>
                           <dxl:Cast TypeMdid="0.20.1.0" FuncId="0.481.1.0">
                             <dxl:Ident ColId="21" ColName="b" TypeMdid="0.23.1.0"/>
                           </dxl:Cast>
@@ -1906,7 +1906,7 @@
                     <dxl:Filter/>
                     <dxl:SortingColumnList/>
                     <dxl:HashExprList>
-                      <dxl:HashExpr TypeMdid="0.20.1.0">
+                      <dxl:HashExpr>
                         <dxl:Cast TypeMdid="0.20.1.0" FuncId="0.481.1.0">
                           <dxl:Coalesce TypeMdid="0.23.1.0">
                             <dxl:Ident ColId="31" ColName="b" TypeMdid="0.23.1.0"/>
@@ -1967,7 +1967,7 @@
                 <dxl:Filter/>
                 <dxl:SortingColumnList/>
                 <dxl:HashExprList>
-                  <dxl:HashExpr TypeMdid="0.25.1.0">
+                  <dxl:HashExpr>
                     <dxl:OpExpr OperatorName="||" OperatorMdid="0.654.1.0" OperatorType="0.25.1.0">
                       <dxl:Ident ColId="42" ColName="c" TypeMdid="0.25.1.0"/>
                       <dxl:ConstValue TypeMdid="0.25.1.0" Value="AAAABXg=" LintValue="4244762772"/>
@@ -2026,8 +2026,8 @@
             <dxl:Filter/>
             <dxl:SortingColumnList/>
             <dxl:HashExprList>
-              <dxl:HashExpr TypeMdid="0.25.1.0">
-                <dxl:FuncExpr FuncId="0.885.1.0" FuncRetSet="false" TypeMdid="0.25.1.0">
+              <dxl:HashExpr>
+                <dxl:FuncExpr FuncId="0.885.1.0" FuncRetSet="false" TypeMdid="0.25.1.0" FuncVariadic="false">
                   <dxl:Ident ColId="52" ColName="c" TypeMdid="0.25.1.0"/>
                 </dxl:FuncExpr>
               </dxl:HashExpr>

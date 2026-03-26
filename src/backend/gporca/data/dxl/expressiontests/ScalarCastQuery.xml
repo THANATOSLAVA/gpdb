@@ -8,7 +8,7 @@
     <dxl:CTEList/>
     <dxl:LogicalSelect>
       <dxl:Comparison ComparisonOperator="~~" OperatorMdid="0.1209.1.0">
-        <dxl:Cast TypeMdid="0.25.1.1" FuncId="0.0.0.0">
+        <dxl:Cast TypeMdid="0.25.1.0" FuncId="0.0.0.0">
           <dxl:Ident ColId="2" ColName="b" TypeMdid="0.1043.1.0"/>
         </dxl:Cast>
         <dxl:ConstValue TypeMdid="0.25.1.0" Value="AAAABXM=" LintValue="160588332"/>

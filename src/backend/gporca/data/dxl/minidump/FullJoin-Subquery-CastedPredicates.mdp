@@ -724,7 +724,7 @@
                 <dxl:HashCondList>
                   <dxl:Comparison ComparisonOperator="=" OperatorMdid="0.96.1.0">
                     <dxl:Cast TypeMdid="0.23.1.0" FuncId="0.313.1.0">
-                      <dxl:FuncExpr FuncId="0.314.1.0" FuncRetSet="false" TypeMdid="0.21.1.0">
+                      <dxl:FuncExpr FuncId="0.314.1.0" FuncRetSet="false" TypeMdid="0.21.1.0" FuncVariadic="false">
                         <dxl:Ident ColId="18" ColName="a" TypeMdid="0.23.1.0"/>
                       </dxl:FuncExpr>
                     </dxl:Cast>

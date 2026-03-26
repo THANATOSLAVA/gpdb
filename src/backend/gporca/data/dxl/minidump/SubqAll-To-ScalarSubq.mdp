@@ -473,7 +473,7 @@
                       <dxl:GroupingColumns/>
                       <dxl:ProjList>
                         <dxl:ProjElem ColId="24" Alias="ColRef_0024">
-                          <dxl:AggFunc AggMdid="0.2108.1.0" AggDistinct="false" AggStage="Normal" AggKind="n" >
+                          <dxl:AggFunc AggMdid="0.2108.1.0" AggDistinct="false" AggStage="Normal" AggKind="n">
                             <dxl:ValuesList ParamType="aggargs">
                               <dxl:Ident ColId="22" ColName="ColRef_0022" TypeMdid="0.23.1.0"/>
                             </dxl:ValuesList>
@@ -483,7 +483,7 @@
                           </dxl:AggFunc>
                         </dxl:ProjElem>
                         <dxl:ProjElem ColId="25" Alias="ColRef_0025">
-                          <dxl:AggFunc AggMdid="0.2108.1.0" AggDistinct="false" AggStage="Normal" AggKind="n" >
+                          <dxl:AggFunc AggMdid="0.2108.1.0" AggDistinct="false" AggStage="Normal" AggKind="n">
                             <dxl:ValuesList ParamType="aggargs">
                               <dxl:Ident ColId="23" ColName="ColRef_0023" TypeMdid="0.23.1.0"/>
                             </dxl:ValuesList>
@@ -570,7 +570,7 @@
                                 <dxl:Filter>
                                   <dxl:Comparison ComparisonOperator="=" OperatorMdid="0.96.1.0">
                                     <dxl:Ident ColId="11" ColName="f2" TypeMdid="0.23.1.0"/>
-                                    <dxl:FuncExpr FuncId="0.317.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                                    <dxl:FuncExpr FuncId="0.317.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                                       <dxl:Ident ColId="12" ColName="f3" TypeMdid="0.701.1.0"/>
                                     </dxl:FuncExpr>
                                   </dxl:Comparison>

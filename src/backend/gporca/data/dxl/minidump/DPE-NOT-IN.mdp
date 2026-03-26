@@ -854,13 +854,22 @@ select * from P,X where P.a=X.a  and X.a not in (1,2);
               </dxl:ProjElem>
             </dxl:ProjList>
             <dxl:Filter>
-              <dxl:ArrayComp OperatorName="&lt;&gt;" OperatorMdid="0.518.1.0" OperatorType="All">
-                <dxl:Ident ColId="9" ColName="a" TypeMdid="0.23.1.0"/>
-                <dxl:Array ArrayType="0.1007.1.0" ElementType="0.23.1.0" MultiDimensional="false">
-                  <dxl:ConstValue TypeMdid="0.23.1.0" Value="1"/>
-                  <dxl:ConstValue TypeMdid="0.23.1.0" Value="2"/>
-                </dxl:Array>
-              </dxl:ArrayComp>
+              <dxl:And>
+                <dxl:ArrayComp OperatorName="&lt;&gt;" OperatorMdid="0.518.1.0" OperatorType="All">
+                  <dxl:Ident ColId="9" ColName="a" TypeMdid="0.23.1.0"/>
+                  <dxl:Array ArrayType="0.1007.1.0" ElementType="0.23.1.0" MultiDimensional="false">
+                    <dxl:ConstValue TypeMdid="0.23.1.0" Value="1"/>
+                    <dxl:ConstValue TypeMdid="0.23.1.0" Value="2"/>
+                  </dxl:Array>
+                </dxl:ArrayComp>
+                <dxl:ArrayComp OperatorName="&lt;&gt;" OperatorMdid="0.518.1.0" OperatorType="All">
+                  <dxl:Ident ColId="9" ColName="a" TypeMdid="0.23.1.0"/>
+                  <dxl:Array ArrayType="0.1007.1.0" ElementType="0.23.1.0" MultiDimensional="false">
+                    <dxl:ConstValue TypeMdid="0.23.1.0" Value="1"/>
+                    <dxl:ConstValue TypeMdid="0.23.1.0" Value="2"/>
+                  </dxl:Array>
+                </dxl:ArrayComp>
+              </dxl:And>
             </dxl:Filter>
             <dxl:TableDescriptor Mdid="6.24719017.1.1" TableName="x">
               <dxl:Columns>
@@ -918,36 +927,39 @@ select * from P,X where P.a=X.a  and X.a not in (1,2);
                   <dxl:Or>
                     <dxl:Or>
                       <dxl:Or>
-                        <dxl:Comparison ComparisonOperator="&lt;" OperatorMdid="0.97.1.0">
-                          <dxl:PartBound Level="0" Type="0.23.1.0" LowerBound="true"/>
-                          <dxl:ConstValue TypeMdid="0.23.1.0" Value="1"/>
-                        </dxl:Comparison>
-                        <dxl:PartBoundOpen Level="0" LowerBound="true"/>
-                      </dxl:Or>
-                      <dxl:And>
-                        <dxl:Or>
-                          <dxl:Comparison ComparisonOperator="&gt;" OperatorMdid="0.521.1.0">
-                            <dxl:PartBound Level="0" Type="0.23.1.0" LowerBound="false"/>
-                            <dxl:ConstValue TypeMdid="0.23.1.0" Value="1"/>
-                          </dxl:Comparison>
-                          <dxl:PartBoundOpen Level="0" LowerBound="false"/>
-                        </dxl:Or>
                         <dxl:Or>
                           <dxl:Comparison ComparisonOperator="&lt;" OperatorMdid="0.97.1.0">
                             <dxl:PartBound Level="0" Type="0.23.1.0" LowerBound="true"/>
-                            <dxl:ConstValue TypeMdid="0.23.1.0" Value="2"/>
+                            <dxl:ConstValue TypeMdid="0.23.1.0" Value="1"/>
                           </dxl:Comparison>
                           <dxl:PartBoundOpen Level="0" LowerBound="true"/>
                         </dxl:Or>
-                      </dxl:And>
+                        <dxl:And>
+                          <dxl:Or>
+                            <dxl:Comparison ComparisonOperator="&gt;" OperatorMdid="0.521.1.0">
+                              <dxl:PartBound Level="0" Type="0.23.1.0" LowerBound="false"/>
+                              <dxl:ConstValue TypeMdid="0.23.1.0" Value="1"/>
+                            </dxl:Comparison>
+                            <dxl:PartBoundOpen Level="0" LowerBound="false"/>
+                          </dxl:Or>
+                          <dxl:Or>
+                            <dxl:Comparison ComparisonOperator="&lt;" OperatorMdid="0.97.1.0">
+                              <dxl:PartBound Level="0" Type="0.23.1.0" LowerBound="true"/>
+                              <dxl:ConstValue TypeMdid="0.23.1.0" Value="2"/>
+                            </dxl:Comparison>
+                            <dxl:PartBoundOpen Level="0" LowerBound="true"/>
+                          </dxl:Or>
+                        </dxl:And>
+                      </dxl:Or>
+                      <dxl:Or>
+                        <dxl:Comparison ComparisonOperator="&gt;" OperatorMdid="0.521.1.0">
+                          <dxl:PartBound Level="0" Type="0.23.1.0" LowerBound="false"/>
+                          <dxl:ConstValue TypeMdid="0.23.1.0" Value="2"/>
+                        </dxl:Comparison>
+                        <dxl:PartBoundOpen Level="0" LowerBound="false"/>
+                      </dxl:Or>
                     </dxl:Or>
-                    <dxl:Or>
-                      <dxl:Comparison ComparisonOperator="&gt;" OperatorMdid="0.521.1.0">
-                        <dxl:PartBound Level="0" Type="0.23.1.0" LowerBound="false"/>
-                        <dxl:ConstValue TypeMdid="0.23.1.0" Value="2"/>
-                      </dxl:Comparison>
-                      <dxl:PartBoundOpen Level="0" LowerBound="false"/>
-                    </dxl:Or>
+                    <dxl:DefaultPart Level="0"/>
                   </dxl:Or>
                 </dxl:PartFilters>
                 <dxl:ResidualFilter>

@@ -315,7 +315,7 @@ yolo(c) = 16
               </dxl:ProjElem>
             </dxl:ProjList>
             <dxl:Filter/>
-            <dxl:TableDescriptor Mdid="6.49153.1.0" TableName="foo" LockMode="1">
+            <dxl:TableDescriptor Mdid="6.49153.1.0" TableName="foo">
               <dxl:Columns>
                 <dxl:Column ColId="0" Attno="1" ColName="a" TypeMdid="0.23.1.0" ColWidth="4"/>
                 <dxl:Column ColId="1" Attno="-1" ColName="ctid" TypeMdid="0.27.1.0" ColWidth="6"/>
@@ -339,13 +339,13 @@ yolo(c) = 16
             </dxl:ProjList>
             <dxl:Filter>
               <dxl:Comparison ComparisonOperator="=" OperatorMdid="0.96.1.0">
-                <dxl:FuncExpr FuncId="0.49152.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                <dxl:FuncExpr FuncId="0.49152.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                   <dxl:Ident ColId="8" ColName="c" TypeMdid="0.23.1.0"/>
                 </dxl:FuncExpr>
                 <dxl:ConstValue TypeMdid="0.23.1.0" Value="16"/>
               </dxl:Comparison>
             </dxl:Filter>
-            <dxl:TableDescriptor Mdid="6.49156.1.0" TableName="bar" LockMode="1">
+            <dxl:TableDescriptor Mdid="6.49156.1.0" TableName="bar">
               <dxl:Columns>
                 <dxl:Column ColId="8" Attno="1" ColName="c" TypeMdid="0.23.1.0" ColWidth="4"/>
                 <dxl:Column ColId="9" Attno="-1" ColName="ctid" TypeMdid="0.27.1.0" ColWidth="6"/>

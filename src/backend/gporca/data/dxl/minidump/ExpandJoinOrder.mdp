@@ -1352,162 +1352,162 @@
                 </dxl:Properties>
                 <dxl:ProjList>
                   <dxl:ProjElem ColId="73" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="10" ColName="c913" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="74" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="30" ColName="c586" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="75" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="16" ColName="c919" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="76" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="56" ColName="c1199" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="77" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="7" ColName="c910" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="78" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="36" ColName="c592" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="79" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="34" ColName="c590" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="80" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="11" ColName="c914" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="81" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="67" ColName="c1053" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="82" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="69" ColName="c1055" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="83" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="50" ColName="c1193" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="84" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="17" ColName="c920" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="85" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="65" ColName="c1051" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="86" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="32" ColName="c588" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="87" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="61" ColName="c1047" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="88" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="40" ColName="c596" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="89" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="64" ColName="c1050" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="90" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="62" ColName="c1048" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="91" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="49" ColName="c1192" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="92" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="47" ColName="c1190" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="93" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="26" ColName="c929" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="94" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="8" ColName="c911" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="95" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="23" ColName="c926" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="96" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="15" ColName="c918" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="97" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="0" ColName="c0" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="98" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="25" ColName="c928" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="99" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="13" ColName="c916" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="100" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="1" ColName="c1" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="101" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="24" ColName="c927" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="102" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="68" ColName="c1054" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="103" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="51" ColName="c1194" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
                   <dxl:ProjElem ColId="104" Alias="char_length">
-                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                    <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                       <dxl:Ident ColId="21" ColName="c924" TypeMdid="0.25.1.0"/>
                     </dxl:FuncExpr>
                   </dxl:ProjElem>
@@ -1620,26 +1620,26 @@
                   <dxl:JoinFilter>
                     <dxl:Or>
                       <dxl:Comparison ComparisonOperator="&lt;" OperatorMdid="0.97.1.0">
-                        <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                        <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                           <dxl:Ident ColId="49" ColName="c1192" TypeMdid="0.25.1.0"/>
                         </dxl:FuncExpr>
-                        <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                        <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                           <dxl:Ident ColId="53" ColName="c1196" TypeMdid="0.25.1.0"/>
                         </dxl:FuncExpr>
                       </dxl:Comparison>
                       <dxl:Comparison ComparisonOperator="&gt;" OperatorMdid="0.521.1.0">
-                        <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                        <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                           <dxl:Ident ColId="56" ColName="c1199" TypeMdid="0.25.1.0"/>
                         </dxl:FuncExpr>
-                        <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                        <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                           <dxl:Ident ColId="40" ColName="c596" TypeMdid="0.25.1.0"/>
                         </dxl:FuncExpr>
                       </dxl:Comparison>
                       <dxl:Comparison ComparisonOperator="&gt;" OperatorMdid="0.521.1.0">
-                        <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                        <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                           <dxl:Ident ColId="21" ColName="c924" TypeMdid="0.25.1.0"/>
                         </dxl:FuncExpr>
-                        <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                        <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                           <dxl:Ident ColId="1" ColName="c1" TypeMdid="0.25.1.0"/>
                         </dxl:FuncExpr>
                       </dxl:Comparison>
@@ -1647,10 +1647,10 @@
                   </dxl:JoinFilter>
                   <dxl:HashCondList>
                     <dxl:Comparison ComparisonOperator="=" OperatorMdid="0.96.1.0">
-                      <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                      <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                         <dxl:Ident ColId="42" ColName="c598" TypeMdid="0.25.1.0"/>
                       </dxl:FuncExpr>
-                      <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                      <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                         <dxl:Ident ColId="17" ColName="c920" TypeMdid="0.25.1.0"/>
                       </dxl:FuncExpr>
                     </dxl:Comparison>
@@ -1722,7 +1722,7 @@
                     <dxl:SortingColumnList/>
                     <dxl:HashExprList>
                       <dxl:HashExpr>
-                        <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                        <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                           <dxl:Ident ColId="42" ColName="c598" TypeMdid="0.25.1.0"/>
                         </dxl:FuncExpr>
                       </dxl:HashExpr>
@@ -1793,10 +1793,10 @@
                       <dxl:Filter/>
                       <dxl:JoinFilter>
                         <dxl:Comparison ComparisonOperator="&gt;" OperatorMdid="0.521.1.0">
-                          <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                          <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                             <dxl:Ident ColId="66" ColName="c1052" TypeMdid="0.25.1.0"/>
                           </dxl:FuncExpr>
-                          <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                          <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                             <dxl:Ident ColId="55" ColName="c1198" TypeMdid="0.25.1.0"/>
                           </dxl:FuncExpr>
                         </dxl:Comparison>
@@ -1849,10 +1849,10 @@
                         <dxl:Filter/>
                         <dxl:JoinFilter>
                           <dxl:Comparison ComparisonOperator="&gt;" OperatorMdid="0.521.1.0">
-                            <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                            <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                               <dxl:Ident ColId="51" ColName="c1194" TypeMdid="0.25.1.0"/>
                             </dxl:FuncExpr>
-                            <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                            <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                               <dxl:Ident ColId="33" ColName="c589" TypeMdid="0.25.1.0"/>
                             </dxl:FuncExpr>
                           </dxl:Comparison>
@@ -2172,7 +2172,7 @@
                     <dxl:SortingColumnList/>
                     <dxl:HashExprList>
                       <dxl:HashExpr>
-                        <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0">
+                        <dxl:FuncExpr FuncId="0.1381.1.0" FuncRetSet="false" TypeMdid="0.23.1.0" FuncVariadic="false">
                           <dxl:Ident ColId="17" ColName="c920" TypeMdid="0.25.1.0"/>
                         </dxl:FuncExpr>
                       </dxl:HashExpr>
