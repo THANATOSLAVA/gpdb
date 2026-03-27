@@ -243,6 +243,33 @@ func (s *Server) DialAllAgents(opts ...grpc.DialOption) error {
 	return nil
 }
 
+/*
+Health check is not needed during gpservice stop,
+
+	This function dials all Agents without doing a health check.
+*/
+func (s *Server) DialAllAgentsWithoutHealthCheck(opts ...grpc.DialOption) error {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	s.Conns = []*Connection{}
+	err := s.PopulateConnections()
+	if err != nil {
+		return err
+	}
+
+	// update hostname in the connection with actual hostname
+	for i, conn := range s.Conns {
+		resp, err := conn.AgentClient.GetHostName(context.Background(), &idl.GetHostNameRequest{})
+		if err != nil {
+			return fmt.Errorf("failed to get hostname for address %s: %w", conn.Hostname, err)
+		}
+		s.Conns[i].Hostname = resp.Hostname
+	}
+
+	return nil
+}
+
 func (s *Server) IsAgentInitialised(ctx context.Context, in *idl.IsAgentInitialisedRequest) (*idl.IsAgentInitialisedResponse, error) {
 	gplog.Debug("Starting to check if the agent service is initialised for hosts %+v", in.Hosts)
 	err := s.DialAllAgents()
@@ -312,7 +339,7 @@ func (s *Server) StopAgents(ctx context.Context, in *idl.StopAgentsRequest) (*id
 		return nil
 	}
 
-	err := s.DialAllAgents()
+	err := s.DialAllAgentsWithoutHealthCheck()
 	if err != nil {
 		return &idl.StopAgentsReply{}, err
 	}

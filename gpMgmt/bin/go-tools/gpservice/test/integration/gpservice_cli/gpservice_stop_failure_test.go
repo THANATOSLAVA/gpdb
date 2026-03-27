@@ -12,7 +12,6 @@ import (
 func TestStopFailsWithoutSvcRunning(t *testing.T) {
 
 	t.Run("stop agents fails when hub is not running", func(t *testing.T) {
-		t.Skip()
 		testutils.TestSetupInitAndStartService(t, *hostfile)
 
 		result, err := testutils.RunGpserviceStop("--hub")
@@ -21,7 +20,7 @@ func TestStopFailsWithoutSvcRunning(t *testing.T) {
 		}
 
 		expectedOut := []string{
-			"hub service is unavailable. Failed to stop agent service.",
+			"hub service is unavailable. The services may already be stopped",
 		}
 
 		result, err = testutils.RunGpserviceStop("--agent")
@@ -39,10 +38,9 @@ func TestStopFailsWithoutSvcRunning(t *testing.T) {
 	})
 
 	t.Run("stop services fails when services are not running", func(t *testing.T) {
-		t.Skip()
 		testutils.TestSetupInitService(t, *hostfile, true, nil)
 
-		expectedOut := "hub service is unavailable. Failed to stop agent service"
+		expectedOut := "hub service is unavailable. The services may already be stopped"
 		result, err := testutils.RunGpserviceStop()
 		if err == nil {
 			t.Errorf("\nExpected error Got: %#v", err)
@@ -56,7 +54,7 @@ func TestStopFailsWithoutSvcRunning(t *testing.T) {
 	})
 
 	t.Run("stop hub fails when hub is not running", func(t *testing.T) {
-		testutils.TestSetupInitService(t, *hostfile, false, nil)
+		testutils.TestSetupInitService(t, *hostfile, true, nil)
 
 		expectedOut := "hub service is unavailable. The services may already be stopped"
 		result, err := testutils.RunGpserviceStop("--hub")
@@ -72,10 +70,9 @@ func TestStopFailsWithoutSvcRunning(t *testing.T) {
 	})
 
 	t.Run("stop agents fails when services are not running", func(t *testing.T) {
-		t.Skip()
 		testutils.TestSetupInitService(t, *hostfile, true, nil)
 
-		expectedOut := "hub service is unavailable. Failed to stop agent service."
+		expectedOut := "hub service is unavailable. The services may already be stopped"
 		result, err := testutils.RunGpserviceStop("--agent")
 		if err == nil {
 			t.Errorf("\nExpected error Got: %#v", err)
@@ -89,7 +86,6 @@ func TestStopFailsWithoutSvcRunning(t *testing.T) {
 	})
 
 	t.Run("stop agents fails when hub service is not running", func(t *testing.T) {
-		t.Skip()
 		testutils.TestSetupInitAndStartService(t, *hostfile)
 
 		result, err := testutils.RunGpserviceStop("--hub")
@@ -97,7 +93,7 @@ func TestStopFailsWithoutSvcRunning(t *testing.T) {
 			t.Fatalf("could not stop hub service. error: %v, out: %v", err, result.OutputMsg)
 		}
 
-		expectedOut := "hub service is unavailable. Failed to stop agent service."
+		expectedOut := "hub service is unavailable. The services may already be stopped"
 		result, err = testutils.RunGpserviceStop("--agent")
 		if err == nil {
 			t.Errorf("\nExpected error Got: %#v", err)
@@ -141,7 +137,6 @@ func TestStopFailureWithoutConfig(t *testing.T) {
 			expectedOut: []string{
 				"gpservice is not initialized",
 			},
-			skip: true,
 		},
 	}
 	for _, tc := range TestCases {
@@ -162,7 +157,6 @@ func TestStopFailureWithoutConfig(t *testing.T) {
 				t.Errorf("\nExpected error Got: %#v", err)
 			}
 			if result.ExitCode != testutils.ExitCode1 {
-
 				t.Errorf("\nExpected: %#v \nGot: %v", testutils.ExitCode1, result.ExitCode)
 			}
 			for _, item := range tc.expectedOut {
@@ -188,7 +182,6 @@ func TestStopFailsWithoutCertificates(t *testing.T) {
 			expectedOut: []string{
 				"error while loading server certificate",
 			},
-			skip: true,
 		},
 		{
 			name: "stop hub fails when certificates are not present",
@@ -198,7 +191,6 @@ func TestStopFailsWithoutCertificates(t *testing.T) {
 			expectedOut: []string{
 				"error while loading server certificate",
 			},
-			skip: true,
 		},
 		{
 			name: "stop agents fails when certificates are not present",
@@ -208,7 +200,6 @@ func TestStopFailsWithoutCertificates(t *testing.T) {
 			expectedOut: []string{
 				"error while loading server certificate",
 			},
-			skip: true,
 		},
 	}
 	for _, tc := range TestCases {

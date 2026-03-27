@@ -19,7 +19,7 @@ func TestStartSuccess(t *testing.T) {
 	hosts := testutils.GetHostListFromFile(*hostfile)
 
 	t.Run("start hub successfully", func(t *testing.T) {
-		testutils.TestSetupInitService(t, *hostfile, false, nil)
+		testutils.TestSetupInitService(t, *hostfile, true, nil)
 		cliParams := []string{"--hub"}
 		expectedOut := []string{"Hub service started successfully"}
 
@@ -30,7 +30,6 @@ func TestStartSuccess(t *testing.T) {
 	})
 
 	t.Run("start hub and agents successfully", func(t *testing.T) {
-		t.Skip()
 		testutils.TestSetupInitService(t, *hostfile, true, nil)
 
 		expectedOut := []string{
@@ -56,7 +55,6 @@ func TestStartSuccess(t *testing.T) {
 	//need to check if this is expected message, message coming as "Hub started successfully"
 
 	t.Run("start hub after gpservice configure with --service-name param", func(t *testing.T) {
-		t.Skip()
 		svcName := "dummySvc"
 		agentSvc := svcName + "_agent"
 		hubSvc := svcName + "_hub"
@@ -84,8 +82,7 @@ func TestStartSuccess(t *testing.T) {
 	})
 
 	t.Run("start services with --verbose param shows sevice status", func(t *testing.T) {
-		t.Skip()
-		testutils.TestSetupInitService(t, *hostfile, false, nil)
+		testutils.TestSetupInitService(t, *hostfile, true, nil)
 
 		cliParams := []string{"--verbose"}
 		expectedOut := []string{
@@ -111,7 +108,7 @@ func TestStartSuccess(t *testing.T) {
 	})
 
 	t.Run("start hub with --verbose param shows hub status", func(t *testing.T) {
-		testutils.TestSetupInitService(t, *hostfile, false, nil)
+		testutils.TestSetupInitService(t, *hostfile, true, nil)
 
 		cliParams := []string{"--hub", "--verbose"}
 		expectedOut := []string{"Hub service started successfully", "Hub", "running"}
@@ -136,7 +133,7 @@ func TestStartSuccessHelp(t *testing.T) {
 				"--help",
 			},
 			expectedOut: append([]string{
-				"Start the hub service",
+				"Start hub and agent services",
 			}, testutils.CommonHelpText...),
 		},
 		{
@@ -145,7 +142,7 @@ func TestStartSuccessHelp(t *testing.T) {
 				"-h",
 			},
 			expectedOut: append([]string{
-				"Start the hub service",
+				"Start hub and agent services",
 			}, testutils.CommonHelpText...),
 		},
 	}

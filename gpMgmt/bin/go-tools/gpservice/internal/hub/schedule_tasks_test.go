@@ -589,6 +589,7 @@ func TestInitializeAndStartTask(t *testing.T) {
 			taskArg := hubServer.GetTaskFromTaskRegistryList("sample_task1")
 			if taskArg == nil {
 				t.Fatalf("expected taskArg but got nil")
+				return false
 			}
 			return taskArg.ScheduleState == task_utils.PAUSED
 		}, 500*time.Millisecond, 10*time.Second)

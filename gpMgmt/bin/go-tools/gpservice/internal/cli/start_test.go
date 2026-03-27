@@ -3,7 +3,6 @@ package cli_test
 import (
 	"errors"
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/greenplum-db/gpdb/gpservice/idl"
@@ -47,7 +46,6 @@ func TestStartCmd(t *testing.T) {
 	})
 
 	t.Run("starts only the agent service", func(t *testing.T) {
-		t.Skip()
 		_, _, logfile := testhelper.SetupTestLogger()
 
 		resetConf := cli.SetConf(testutils.CreateDummyServiceConfig(t))
@@ -75,7 +73,6 @@ func TestStartCmd(t *testing.T) {
 	})
 
 	t.Run("starts both hub and agent", func(t *testing.T) {
-		t.Skip()
 		_, _, logfile := testhelper.SetupTestLogger()
 
 		resetConf := cli.SetConf(testutils.CreateDummyServiceConfig(t))
@@ -118,7 +115,6 @@ func TestStartCmd(t *testing.T) {
 		utils.System.OSExit = func(code int) {}
 		defer utils.ResetSystemFunctions()
 
-		//Calling the --hub flag explicity here as the starthub is True by default in 6X_STABLE, and is not getting set by default.
 		testutils.ExecuteCobraCommand(t, cli.StartCmd(), "--hub") // nolint
 
 		expected := `\[ERROR\]:-failed to start hub service:`
@@ -126,7 +122,6 @@ func TestStartCmd(t *testing.T) {
 	})
 
 	t.Run("returns error when fails to start the agent service", func(t *testing.T) {
-		t.Skip()
 		_, _, logfile := testhelper.SetupTestLogger()
 
 		resetConf := cli.SetConf(testutils.CreateDummyServiceConfig(t))
@@ -177,7 +172,19 @@ func TestStartCmd(t *testing.T) {
 		defer ctrl.Finish()
 
 		client := mock_idl.NewMockHubClient(ctrl)
-
+		client.EXPECT().StartAgents(
+			gomock.Any(),
+			gomock.Any(),
+			gomock.Any(),
+		).Return(&idl.StartAgentsReply{}, nil)
+		client.EXPECT().StatusAgents(
+			gomock.Any(),
+			gomock.Any(),
+		).Return(&idl.StatusAgentsReply{
+			Statuses: []*idl.ServiceStatus{
+				{Role: "Agent", Host: "sdw1", Status: "running", Uptime: "5H", Pid: 123},
+			},
+		}, nil)
 		gpservice_config.SetConnectToHub(client)
 		defer gpservice_config.ResetConnectToHub()
 
@@ -196,10 +203,11 @@ func TestStartCmd(t *testing.T) {
 
 		expectedStdout := `ROLE      HOST      STATUS       PID       UPTIME
 Hub       cdw       not running  0         
+ROLE      HOST      STATUS    PID       UPTIME
+Agent     sdw1      running   123       5H
 `
-		if strings.TrimSpace(stdout) != strings.TrimSpace(expectedStdout) {
-			t.Fatalf("got %q, want %q", stdout, expectedStdout)
+		if stdout != expectedStdout {
+			t.Fatalf("got %s, want %s", stdout, expectedStdout)
 		}
-
 	})
 }

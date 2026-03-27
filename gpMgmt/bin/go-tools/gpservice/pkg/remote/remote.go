@@ -23,14 +23,14 @@ import (
 
 var NewRemoteClient = newRemoteClientFunc
 
-// RemoteClient represents a client for remote connections.
-type RemoteClient struct {
+// Clients represents a client for remote connections.
+type Clients struct {
 	Conns map[string]*ssh.Client
 }
 
 // newRemoteClientFunc creates a new RemoteClient instance with the given list of hosts and port.
 // It establishes SSH connections to each host using the provided SSH client configuration.
-func newRemoteClientFunc(hosts []string, port int) (*RemoteClient, error) {
+func newRemoteClientFunc(hosts []string, port int) (*Clients, error) {
 	sshClientConfig, err := getSSHClientConfig()
 	if err != nil {
 		return nil, err
@@ -50,7 +50,7 @@ func newRemoteClientFunc(hosts []string, port int) (*RemoteClient, error) {
 		sshConns[host] = conn
 	}
 
-	return &RemoteClient{
+	return &Clients{
 		Conns: sshConns,
 	}, nil
 }
@@ -82,7 +82,7 @@ func ExecuteRemoteCopy(hosts []string, source, destination string) error {
 
 // ExecCommand executes a command on multiple remote hosts concurrently.
 // It takes a command string as input and returns a map of host names to command outputs.
-func (r *RemoteClient) ExecCommand(cmd string) (map[string]string, error) {
+func (r *Clients) ExecCommand(cmd string) (map[string]string, error) {
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	results := make(map[string]string)
@@ -116,7 +116,7 @@ func (r *RemoteClient) ExecCommand(cmd string) (map[string]string, error) {
 }
 
 // Copy copies a file from the source to the destination on multiple remote hosts concurrently.
-func (r *RemoteClient) Copy(source, destination string) error {
+func (r *Clients) Copy(source, destination string) error {
 	var wg sync.WaitGroup
 	errs := make(chan error, len(r.Conns))
 
@@ -144,7 +144,7 @@ func (r *RemoteClient) Copy(source, destination string) error {
 
 // runSSHCmd executes a remote command over SSH on the specified host.
 // It returns the output of the command as a string.
-func (r *RemoteClient) runSSHCmd(host string, cmd string) (string, error) {
+func (r *Clients) runSSHCmd(host string, cmd string) (string, error) {
 	session, err := r.Conns[host].NewSession()
 	if err != nil {
 		return "", err
@@ -171,7 +171,7 @@ func (r *RemoteClient) runSSHCmd(host string, cmd string) (string, error) {
 // It takes the host, source file path, and destination file path as parameters.
 // If the source and destination paths are the same and the host resolves to the
 // local host, then this is a no-op.
-func (r *RemoteClient) runCopy(host, source, destination string) error {
+func (r *Clients) runCopy(host, source, destination string) error {
 	gplog.Debug("Copying %s to %s:%s", source, host, destination)
 
 	localFile, err := utils.System.Open(source)
@@ -218,7 +218,7 @@ func (r *RemoteClient) runCopy(host, source, destination string) error {
 }
 
 // Close closes the remote SSH connections for the hosts associated with the RemoteClient.
-func (r *RemoteClient) Close() {
+func (r *Clients) Close() {
 	gplog.Debug("Closing remote connections for hosts %+v", maps.Keys(r.Conns))
 	for _, conn := range r.Conns {
 		_ = conn.Close()
@@ -297,8 +297,8 @@ func isLocalSftpClient(sftpClient *sftp.Client) (bool, error) {
 }
 
 func SetRemoteClient(sshConns map[string]*ssh.Client) {
-	NewRemoteClient = func(hosts []string, port int) (*RemoteClient, error) {
-		return &RemoteClient{
+	NewRemoteClient = func(hosts []string, port int) (*Clients, error) {
+		return &Clients{
 			Conns: sshConns,
 		}, nil
 	}

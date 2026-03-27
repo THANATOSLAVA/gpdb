@@ -63,10 +63,10 @@ func (s *Server) GetAllHostNames(ctx context.Context, request *idl.GetAllHostNam
 	for address, conn := range addressConnectionMap {
 		wg.Add(1)
 
-		go func(addr string, connection idl.AgentClient) {
+		go func(addr string, connection idl.AgentClient, ctx context.Context) {
 			defer wg.Done()
 			request := idl.GetHostNameRequest{}
-			reply, err := connection.GetHostName(context.Background(), &request)
+			reply, err := connection.GetHostName(ctx, &request)
 			if err != nil {
 				errs <- utils.LogAndReturnError(fmt.Errorf("getting hostname for %s failed with error: %w", addr, err))
 				return
@@ -76,7 +76,7 @@ func (s *Server) GetAllHostNames(ctx context.Context, request *idl.GetAllHostNam
 			result.address = addr
 			result.hostname = reply.Hostname
 			replies <- *result
-		}(address, conn)
+		}(address, conn, ctx)
 	}
 	wg.Wait()
 	close(replies)

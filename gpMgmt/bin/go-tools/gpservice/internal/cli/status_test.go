@@ -64,6 +64,8 @@ func TestStatusCmd(t *testing.T) {
 
 		expectedStdout := `ROLE      HOST      STATUS    PID       UPTIME
 Hub       cdw       running   83008     10H
+Agent     sdw2      running   456       2H
+Agent     sdw1      running   123       5H
 `
 		if stdout != expectedStdout {
 			t.Fatalf("got %s, want %s", stdout, expectedStdout)
@@ -100,7 +102,6 @@ Hub       cdw       running   83008     10H
 	})
 
 	t.Run("errors out when not able to display the agent status", func(t *testing.T) {
-		t.Skip()
 		_, _, logfile := testhelper.SetupTestLogger()
 
 		resetConf := cli.SetConf(testutils.CreateDummyServiceConfig(t))
@@ -136,8 +137,8 @@ Hub       cdw       running   83008     10H
 		testutils.AssertLogMessage(t, logfile, expected)
 
 		expectedStdout := `ROLE      HOST      STATUS    PID       UPTIME
-		Hub       cdw       running   83008     10H
-		`
+Hub       cdw       running   83008     10H
+`
 		if stdout != expectedStdout {
 			t.Fatalf("got %s, want %s", stdout, expectedStdout)
 		}

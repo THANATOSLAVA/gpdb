@@ -27,7 +27,6 @@ func TestConfigureFailure(t *testing.T) {
 			expectedOut: []string{
 				"please provide a valid input host name",
 			},
-			skip: true,
 		},
 		{
 			name:      "configure service with no value for --host option",
@@ -35,7 +34,6 @@ func TestConfigureFailure(t *testing.T) {
 			expectedOut: []string{
 				"flag needs an argument: --host",
 			},
-			skip: true,
 		},
 		{
 			name:      "configure service with empty file for --hostfile option",
@@ -43,7 +41,6 @@ func TestConfigureFailure(t *testing.T) {
 			expectedOut: []string{
 				"no host name found, please provide a valid input host name",
 			},
-			skip: true,
 		},
 		{
 			name:      "configure service with no value for --hostfile option",
@@ -51,7 +48,6 @@ func TestConfigureFailure(t *testing.T) {
 			expectedOut: []string{
 				"flag needs an argument: --hostfile",
 			},
-			skip: true,
 		},
 		{
 			name:      "configure service with non-existing host for --host option",
@@ -59,7 +55,6 @@ func TestConfigureFailure(t *testing.T) {
 			expectedOut: []string{
 				"could not copy",
 			},
-			skip: true,
 		},
 		{
 			name:      "configure service with one valid host and invalid host for --host option",
@@ -67,14 +62,12 @@ func TestConfigureFailure(t *testing.T) {
 			expectedOut: []string{
 				"could not copy",
 			},
-			skip: true,
 		},
 		{
 			name: "configure service without any option",
 			expectedOut: []string{
 				"Error: at least one of the flags in the group [host hostfile] is required",
 			},
-			skip: true,
 		},
 		{
 			name:      "configure service with invalid option",
@@ -90,7 +83,6 @@ func TestConfigureFailure(t *testing.T) {
 			expectedOut: []string{
 				"cannot use --host and --hostfile together",
 			},
-			skip: true,
 		},
 		{
 			name: "configure service with string value for --agent-port option",
@@ -99,7 +91,6 @@ func TestConfigureFailure(t *testing.T) {
 			expectedOut: []string{
 				"invalid argument",
 			},
-			skip: true,
 		},
 		{
 			name: "configure service with string value for --hub-port option",
@@ -116,7 +107,6 @@ func TestConfigureFailure(t *testing.T) {
 			expectedOut: []string{
 				"flag needs an argument: --agent-port",
 			},
-			skip: true,
 		},
 		{
 			name: "configure service with no value for --hub-port option",
@@ -187,7 +177,6 @@ func TestConfigureFailure(t *testing.T) {
 				"cannot specify --no-tls and certificates together. Use either --no-tls for insecure communication or provide " +
 					"the certificates using --ca-certificate, --server-certificate and --server-key for secure communication",
 			},
-			skip: true,
 		},
 	}
 
@@ -196,7 +185,7 @@ func TestConfigureFailure(t *testing.T) {
 			if tc.skip {
 				t.Skip()
 			}
-			result, err := testutils.RunGPServiceInit(false, tc.cliParams...)
+			result, err := testutils.RunGPServiceInit(true, tc.cliParams...)
 			if err == nil {
 				t.Errorf("\nExpected error Got: %#v", err)
 			}
@@ -242,7 +231,6 @@ func TestConfigureCertificateFailure(t *testing.T) {
 			expectedOut: []string{
 				"Error: if any flags in the group [ca-certificate server-certificate server-key] are set they must all be set; missing [server-certificate]",
 			},
-			skip: true,
 		},
 		{
 			name: "configure fails when --server-key parameter is missing",
@@ -254,7 +242,6 @@ func TestConfigureCertificateFailure(t *testing.T) {
 			expectedOut: []string{
 				"Error: if any flags in the group [ca-certificate server-certificate server-key] are set they must all be set; missing [server-key]",
 			},
-			skip: true,
 		},
 		{
 			name: "configure fails when --ca-certificate parameter is missing",
@@ -266,7 +253,6 @@ func TestConfigureCertificateFailure(t *testing.T) {
 			expectedOut: []string{
 				"Error: if any flags in the group [ca-certificate server-certificate server-key] are set they must all be set; missing [ca-certificate]",
 			},
-			skip: true,
 		},
 	}
 	for _, tc := range ConfigureFailTestCases {
@@ -297,7 +283,7 @@ func TestConfigurationInvalidState(t *testing.T) {
 
 	t.Run("configure service fail if service is already running", func(t *testing.T) {
 		testutils.TestSetupInitAndStartService(t, *hostfile)
-		result, err := testutils.RunGPServiceInit(false)
+		result, err := testutils.RunGPServiceInit(true, "--hostfile", *hostfile)
 		if err == nil {
 			t.Errorf("\nExpected error Got: %#v", err)
 		}
@@ -311,8 +297,8 @@ func TestConfigurationInvalidState(t *testing.T) {
 	})
 
 	t.Run("configure service give warning if service is already configured", func(t *testing.T) {
-		testutils.TestSetupInitService(t, *hostfile, false, nil)
-		result, err := testutils.RunGPServiceInit(false)
+		testutils.TestSetupInitService(t, *hostfile, true, nil)
+		result, err := testutils.RunGPServiceInit(true, "--hostfile", *hostfile)
 		if err != nil {
 			t.Errorf("\nUnexpected error: %v, out: %v", err, result.OutputMsg)
 		}
@@ -331,7 +317,6 @@ func TestConfigureInvalidCertificateFailure(t *testing.T) {
 	}
 
 	t.Run("configure service with invalid certificate tls certificate files returns error", func(t *testing.T) {
-		t.Skip()
 		cliParams := []string{
 			"--host", testutils.DefaultHost,
 			"--server-certificate", "/invalid/path/to/server-cert.pem",
@@ -341,7 +326,7 @@ func TestConfigureInvalidCertificateFailure(t *testing.T) {
 		expectedOut := []string{
 			"ERROR: missing ca-certificate file /invalid/path/to/ca-cert.pem. Make sure the file exists and is accessible",
 		}
-		result, err := testutils.RunGPServiceInit(false, cliParams...)
+		result, err := testutils.RunGPServiceInit(true, cliParams...)
 		if err == nil {
 			t.Errorf("expected error, got none")
 		}

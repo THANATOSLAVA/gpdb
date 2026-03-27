@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"errors"
+
 	_ "github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/gpservice_config"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
@@ -26,7 +28,10 @@ func DeleteServices(conf *gpservice_config.Config) error {
 	// stop services if running, else ignore the error
 	err := StopServices(conf)
 	if err != nil {
-		gplog.Debug("stop services returned error:%v. Probably already stopped", err)
+		if !utils.IsGrpcServerUnavailableErr(errors.Unwrap(err)) {
+			return err
+		}
+		gplog.Debug("No active services found to stop: %v", err)
 	}
 
 	err = platformVar.RemoveHubService(conf.ServiceName)
@@ -35,13 +40,11 @@ func DeleteServices(conf *gpservice_config.Config) error {
 	}
 	gplog.Info("Successfully deleted hub service")
 
-	//#ENABLE_AGENTS: This code will not be executed on 6x,
-	//but needs to be enabled when agents are enabled
-	//err = platform.RemoveAgentService(conf.ServiceName, conf.Hostnames)
-	//if err != nil {
-	//	return err
-	//}
-	//gplog.Info("Successfully deleted agent service")
+	err = platformVar.RemoveAgentService(conf.ServiceName, conf.Hostnames)
+	if err != nil {
+		return err
+	}
+	gplog.Info("Successfully deleted agent service")
 
 	// remove gpservice.conf from hub and agents using ssh
 	err = conf.Remove()

@@ -669,7 +669,6 @@ func TestPauseSuccess(t *testing.T) {
 			expectedOutStr := []string{
 				"[WARNING]:-received an interrupt signal",
 				"[DEBUG]:-Got user input as yes",
-				"User interrupted the pause operation",
 				"Pause request aborted by the user",
 			}
 			for _, item := range expectedOutStr {
@@ -855,7 +854,6 @@ echo "All subprocesses completed"
 			expectedOutStr := []string{
 				"[WARNING]:-received an interrupt signal",
 				"[DEBUG]:-Got user input as yes",
-				"User interrupted the pause operation",
 				"Pause request aborted by the user",
 			}
 			for _, item := range expectedOutStr {

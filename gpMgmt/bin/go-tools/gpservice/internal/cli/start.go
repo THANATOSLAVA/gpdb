@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"fmt"
-	"log"
 	"net"
 	"os"
 	"strconv"
@@ -22,12 +21,17 @@ func StartCmd() *cobra.Command {
 
 	startCmd := &cobra.Command{
 		Use:   "start",
-		Short: "Start the hub service",
+		Short: "Start hub and agent services",
 		Args:  cobra.NoArgs,
-		Example: `Start the hub service
+		Example: `Start the hub and agent services
 $ gpservice start
-`,
 
+To start only the hub service
+$ gpservice start --hub
+
+To start only the agent service
+$ gpservice start --agent
+`,
 		Run: func(cmd *cobra.Command, args []string) {
 			err := runStartCmd(startHub, startAgent)
 			if err != nil {
@@ -36,20 +40,8 @@ $ gpservice start
 		},
 	}
 
-	//In 6X_STABLE, startHUb will always be set to true, so the agent code will not be executed.
-	startCmd.Flags().BoolVar(&startHub, "hub", true, "Start only the hub service")
+	startCmd.Flags().BoolVar(&startHub, "hub", false, "Start only the hub service")
 	startCmd.Flags().BoolVar(&startAgent, "agent", false, "Start only the agent service. Hub service should already be running")
-
-	flagsToHide := []string{
-		"agent",
-		"hub",
-	}
-
-	for _, flag := range flagsToHide {
-		if err := startCmd.Flags().MarkHidden(flag); err != nil {
-			log.Fatalf("Failed to mark '%s' flag as hidden: %v", flag, err)
-		}
-	}
 
 	return startCmd
 }
@@ -90,10 +82,8 @@ func startHubService(conf *gpservice_config.Config) error {
 
 	gplog.Info("Hub service started successfully")
 	if verbose {
-		if verbose {
-			status, _ := getHubStatus(conf)
-			displayServiceStatus(os.Stdout, status)
-		}
+		status, _ := getHubStatus(conf)
+		displayServiceStatus(os.Stdout, status)
 	}
 
 	return nil

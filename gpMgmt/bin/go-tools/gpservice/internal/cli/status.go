@@ -17,9 +17,9 @@ import (
 func StatusCmd() *cobra.Command {
 	statusCmd := &cobra.Command{
 		Use:   "status",
-		Short: "Display status of hub service",
+		Short: "Display status of hub and agent services",
 		Args:  cobra.NoArgs,
-		Example: `To display the status of hub service
+		Example: `To display the status of hub and agent services
 $ gpservice status
 `,
 		Run: func(cmd *cobra.Command, args []string) {
@@ -47,14 +47,12 @@ func runStatusCmd() error {
 		return nil
 	}
 
-	//#ENABLE_AGENTS: This code will not be executed on 6x,
-	//but needs to be enabled when agents are enabled
-	//agentStatus, err := getAgentStatus(serviceConfig)
-	//if err != nil {
-	//	displayServiceStatus(os.Stdout, statuses)
-	//	return err
-	//}
-	//statuses = append(statuses, agentStatus...)
+	agentStatus, err := getAgentStatus(serviceConfig)
+	if err != nil {
+		displayServiceStatus(os.Stdout, statuses)
+		return err
+	}
+	statuses = append(statuses, agentStatus...)
 
 	displayServiceStatus(os.Stdout, statuses)
 

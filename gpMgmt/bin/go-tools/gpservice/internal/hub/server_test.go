@@ -124,7 +124,6 @@ func TestStartHub(t *testing.T) {
 
 func TestStartAgents(t *testing.T) {
 	t.Run("successfully starts the agents from hub", func(t *testing.T) {
-		t.Skip()
 		hubServer := hub.New(testutils.CreateDummyServiceConfig(t))
 		ctrl := gomock.NewController(t)
 		defer ctrl.Finish()

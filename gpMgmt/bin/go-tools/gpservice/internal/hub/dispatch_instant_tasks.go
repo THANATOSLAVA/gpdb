@@ -13,7 +13,7 @@ import (
 )
 
 type StreamArgs struct {
-	hubStream HubStream
+	hubStream *HubStream
 	status    *idl.TaskStatusResult
 	stream    idl.Hub_DispatchInstantTasksServer
 	response  *idl.TaskExecutionStatus
@@ -133,7 +133,7 @@ func (s *Server) RunTasks(in *idl.DispatchInstantTasksRequest, stream idl.Hub_Di
 	hubStream := NewHubStream(stream)
 	// Create a stream data
 	streamArgInfo := StreamArgs{
-		hubStream: hubStream,
+		hubStream: &hubStream,
 		stream:    stream,
 		status:    runTasksStatus,
 		response:  response,

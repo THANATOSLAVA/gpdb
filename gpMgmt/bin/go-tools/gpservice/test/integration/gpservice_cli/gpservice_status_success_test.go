@@ -21,33 +21,33 @@ func TestStatusSuccess(t *testing.T) {
 		expectedOut []string
 		serviceName []string
 	}{
-		//{
-		//	name: "status services shows status of hub and agents",
-		//	expectedOut: []string{
-		//		"ROLE", "HOST", "STATUS", "PID", "UPTIME",
-		//		"Hub", "running",
-		//		"Agent", "running",
-		//	},
-		//	serviceName: []string{
-		//		gpserviceHub,
-		//		gpserviceAgent,
-		//	},
-		//},
-		//{
-		//	name: "status services with --verbose cli param",
-		//	cliParams: []string{
-		//		"--verbose",
-		//	},
-		//	expectedOut: []string{
-		//		"ROLE", "HOST", "STATUS", "PID", "UPTIME",
-		//		"Hub", "running",
-		//		"Agent", "running",
-		//	},
-		//	serviceName: []string{
-		//		gpserviceHub,
-		//		gpserviceAgent,
-		//	},
-		//},
+		{
+			name: "status services shows status of hub and agents",
+			expectedOut: []string{
+				"ROLE", "HOST", "STATUS", "PID", "UPTIME",
+				"Hub", "running",
+				"Agent", "running",
+			},
+			serviceName: []string{
+				gpserviceHub,
+				gpserviceAgent,
+			},
+		},
+		{
+			name: "status services with --verbose cli param",
+			cliParams: []string{
+				"--verbose",
+			},
+			expectedOut: []string{
+				"ROLE", "HOST", "STATUS", "PID", "UPTIME",
+				"Hub", "running",
+				"Agent", "running",
+			},
+			serviceName: []string{
+				gpserviceHub,
+				gpserviceAgent,
+			},
+		},
 	}
 
 	for _, tc := range StatusSuccessTestCases {
@@ -89,9 +89,8 @@ func TestStatusSuccess(t *testing.T) {
 
 func TestStatusSuccessWithoutDefaultService(t *testing.T) {
 	t.Run("status services when gp installed with --service-name param", func(t *testing.T) {
-		t.Skip()
 		params := append(testutils.CertificateParams, []string{"--service-name", "dummySvc"}...)
-		testutils.TestSetupInitService(t, *hostfile, false, params)
+		testutils.TestSetupInitService(t, *hostfile, true, params)
 		result, err := testutils.RunGpserviceStart()
 		if err != nil {
 			t.Fatalf("failed to start the services: %v, %v", result.OutputMsg, err)

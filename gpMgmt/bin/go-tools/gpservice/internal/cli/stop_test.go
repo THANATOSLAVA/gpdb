@@ -49,7 +49,6 @@ func TestStopCmd(t *testing.T) {
 	})
 
 	t.Run("stops only the agent service", func(t *testing.T) {
-		t.Skip()
 		_, _, logfile := testhelper.SetupTestLogger()
 
 		resetConf := cli.SetConf(testutils.CreateDummyServiceConfig(t))
@@ -76,7 +75,6 @@ func TestStopCmd(t *testing.T) {
 	})
 
 	t.Run("stops both hub and agent", func(t *testing.T) {
-		t.Skip()
 		_, _, logfile := testhelper.SetupTestLogger()
 
 		cli.SetPlatform(&testutils.MockPlatform{})
@@ -174,7 +172,6 @@ func TestStopCmd(t *testing.T) {
 	})
 
 	t.Run("returns error when fails to stop the agent service", func(t *testing.T) {
-		t.Skip()
 		_, _, logfile := testhelper.SetupTestLogger()
 
 		resetConf := cli.SetConf(testutils.CreateDummyServiceConfig(t))

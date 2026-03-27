@@ -201,8 +201,8 @@ func TestReloadServices(t *testing.T) {
 			utils.System.ExecCommand = exectest.NewCommand(exectest.Success)
 			defer utils.ResetSystemFunctions()
 
-			remote.NewRemoteClient = func(hosts []string, port int) (*remote.RemoteClient, error) {
-				return &remote.RemoteClient{
+			remote.NewRemoteClient = func(hosts []string, port int) (*remote.Clients, error) {
+				return &remote.Clients{
 					Conns: map[string]*ssh.Client{
 						"sdw1": testutils.NewMockSSHClient(t, testutils.SSHSuccess("")),
 					},
@@ -241,17 +241,17 @@ func TestReloadServices(t *testing.T) {
 			defer utils.ResetSystemFunctions()
 
 			var called bool
-			remote.NewRemoteClient = func(hosts []string, port int) (*remote.RemoteClient, error) {
+			remote.NewRemoteClient = func(hosts []string, port int) (*remote.Clients, error) {
 				if !called {
 					called = true
-					return &remote.RemoteClient{
+					return &remote.Clients{
 						Conns: map[string]*ssh.Client{
 							"sdw1": testutils.NewMockSSHClient(t, testutils.SSHFailure("")),
 						},
 					}, nil
 				}
 
-				return &remote.RemoteClient{
+				return &remote.Clients{
 					Conns: map[string]*ssh.Client{
 						"sdw1": testutils.NewMockSSHClient(t, testutils.SSHSuccess("")),
 					},
@@ -293,17 +293,17 @@ func TestReloadServices(t *testing.T) {
 			defer utils.ResetSystemFunctions()
 
 			var called bool
-			remote.NewRemoteClient = func(hosts []string, port int) (*remote.RemoteClient, error) {
+			remote.NewRemoteClient = func(hosts []string, port int) (*remote.Clients, error) {
 				if !called {
 					called = true
-					return &remote.RemoteClient{
+					return &remote.Clients{
 						Conns: map[string]*ssh.Client{
 							"sdw1": testutils.NewMockSSHClient(t, testutils.SSHSuccess("")),
 						},
 					}, nil
 				}
 
-				return &remote.RemoteClient{
+				return &remote.Clients{
 					Conns: map[string]*ssh.Client{
 						"sdw1": testutils.NewMockSSHClient(t, testutils.SSHFailure("")),
 					},
@@ -453,7 +453,7 @@ func TestCreateAndInstallAgentServiceFile(t *testing.T) {
 		defer utils.ResetSystemFunctions()
 
 		var called bool
-		remote.NewRemoteClient = func(hosts []string, port int) (*remote.RemoteClient, error) {
+		remote.NewRemoteClient = func(hosts []string, port int) (*remote.Clients, error) {
 			if !called {
 				called = true
 				mockFSHostMap := map[string]*testutils.MockFS{
@@ -467,10 +467,10 @@ func TestCreateAndInstallAgentServiceFile(t *testing.T) {
 					mockConns[host] = testutils.NewMockSFTPClient(t, testutils.NewMockSFTPHandler(fs))
 				}
 
-				return &remote.RemoteClient{Conns: mockConns}, nil
+				return &remote.Clients{Conns: mockConns}, nil
 			}
 
-			return &remote.RemoteClient{
+			return &remote.Clients{
 				Conns: map[string]*ssh.Client{
 					"sdw1": testutils.NewMockSSHClient(t, testutils.SSHSuccess("")),
 				},
@@ -558,7 +558,7 @@ func TestCreateAndInstallAgentServiceFile(t *testing.T) {
 		defer utils.ResetSystemFunctions()
 
 		var called bool
-		remote.NewRemoteClient = func(hosts []string, port int) (*remote.RemoteClient, error) {
+		remote.NewRemoteClient = func(hosts []string, port int) (*remote.Clients, error) {
 			if !called {
 				called = true
 				mockFSHostMap := map[string]*testutils.MockFS{
@@ -572,10 +572,10 @@ func TestCreateAndInstallAgentServiceFile(t *testing.T) {
 					mockConns[host] = testutils.NewMockSFTPClient(t, testutils.NewMockSFTPHandler(fs))
 				}
 
-				return &remote.RemoteClient{Conns: mockConns}, nil
+				return &remote.Clients{Conns: mockConns}, nil
 			}
 
-			return &remote.RemoteClient{
+			return &remote.Clients{
 				Conns: map[string]*ssh.Client{
 					"sdw1": testutils.NewMockSSHClient(t, testutils.SSHFailure("")),
 				},

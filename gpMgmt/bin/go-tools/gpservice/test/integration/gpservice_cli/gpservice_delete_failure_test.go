@@ -28,7 +28,7 @@ func TestDeleteFailure(t *testing.T) {
 	})
 
 	t.Run("delete services fails when config file does not exist", func(t *testing.T) {
-		testutils.TestSetupInitService(t, *hostfile, false, nil)
+		testutils.TestSetupInitService(t, *hostfile, true, nil)
 
 		expectedOut := []string{"gpservice is not initialized"}
 

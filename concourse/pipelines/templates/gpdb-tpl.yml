@@ -2393,6 +2393,20 @@ jobs:
                 GPDB_INITIALIZE: false
                 utility: [[ test.utility ]]
                 package: [[ test.package ]]
+        - do:
+            - task: multi_host_tests
+              image: docker-in-docker
+              privileged: true # required by '/entrypoint.sh'
+              file: gpdb_src/concourse/tasks/build_docker_compose_cluster.yml
+              params:
+                <<: *brcm_jfrog_svc_account_docker_credentials
+                <<: *get_DinD_default_params
+                GPDB_VERSION: 6
+                NUMBER_OF_NODES: 4
+                SUDO_ACCESS_ON_HOSTS: 1
+                GPDB_INITIALIZE: false
+                utility: [[ test.utility ]]
+                package: [[ test.package ]]
 {% endfor %}
 {% endif %}
 

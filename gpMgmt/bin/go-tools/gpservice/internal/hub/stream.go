@@ -22,6 +22,7 @@ type streamSender interface {
 //}
 
 type HubStream struct {
+	mu      sync.Mutex
 	handler streamSender
 }
 
@@ -33,6 +34,13 @@ func NewHubStream(s streamSender) HubStream {
 
 func (h *HubStream) GetHandler() streamSender {
 	return h.handler
+}
+
+// send serializes all hub-to-client stream writes under a mutex.
+func (h *HubStream) send(message *idl.HubReply) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.handler.Send(message)
 }
 
 // StreamLogMsg streams a log message from hub to the CLI.
@@ -54,7 +62,7 @@ func (h *HubStream) StreamLogMsg(msg string, level ...idl.LogLevel) {
 		},
 	}
 
-	err := h.handler.Send(message)
+	err := h.send(message)
 	if err != nil {
 		gplog.Error("unable to stream message %q: %s", message, err)
 	}
@@ -69,7 +77,7 @@ func (h *HubStream) StreamStdoutMsg(msg string) {
 		},
 	}
 
-	err := h.handler.Send(message)
+	err := h.send(message)
 	if err != nil {
 		gplog.Error("unable to stream message %q: %s", message, err)
 	}
@@ -147,7 +155,7 @@ func (h *HubStream) StreamProgressMsg(label string, current, total int) {
 		},
 	}
 
-	err := h.handler.Send(message)
+	err := h.send(message)
 	if err != nil {
 		gplog.Error("unable to stream message %q: %s", message, err)
 	}
@@ -169,7 +177,7 @@ func (h *HubStream) StreamRunTaskResponse(status *idl.TaskStatusResult, response
 		},
 	}
 
-	err := h.handler.Send(message)
+	err := h.send(message)
 	if err != nil {
 		gplog.Error("unable to stream message %q: %s", message, err)
 	}

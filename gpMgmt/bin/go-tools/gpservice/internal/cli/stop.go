@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/greenplum-db/gpdb/gpservice/idl"
@@ -19,12 +18,17 @@ func StopCmd() *cobra.Command {
 
 	stopCmd := &cobra.Command{
 		Use:   "stop",
-		Short: "Stop the hub service",
+		Short: "Stop hub and agent services",
 		Args:  cobra.NoArgs,
-		Example: `Stop the hub service
+		Example: `Stop the hub and agent services
 $ gpservice stop
-`,
 
+To stop only the hub service
+$ gpservice stop --hub
+
+To stop only the agent service
+$ gpservice stop --agent
+`,
 		Run: func(cmd *cobra.Command, args []string) {
 			err := runStopCmd(stopHub, stopAgent)
 			if err != nil {
@@ -33,19 +37,9 @@ $ gpservice stop
 		},
 	}
 
-	stopCmd.Flags().BoolVar(&stopHub, "hub", true, "Stop only the hub service")
+	stopCmd.Flags().BoolVar(&stopHub, "hub", false, "Stop only the hub service")
 	stopCmd.Flags().BoolVar(&stopAgent, "agent", false, "Stop only the agent service. Hub service should already be running")
 
-	flagsToHide := []string{
-		"agent",
-		"hub",
-	}
-
-	for _, flag := range flagsToHide {
-		if err := stopCmd.Flags().MarkHidden(flag); err != nil {
-			log.Fatalf("Failed to mark '%s' flag as hidden: %v", flag, err)
-		}
-	}
 	return stopCmd
 }
 
@@ -69,7 +63,7 @@ func stopHubService(conf *gpservice_config.Config) error {
 	// Ignore a "hub already stopped" error
 	if err != nil {
 		if utils.IsGrpcServerUnavailableErr(err) {
-			return utils.NewHelpErr(fmt.Errorf("hub service is unavailable. The services may already be stopped"), "Confirm if the hub service is running. Check logs for more details")
+			return utils.NewHelpErr(fmt.Errorf("hub service is unavailable. The services may already be stopped err: %w", err), "Confirm if the hub service is running. Check logs for more details")
 		}
 		return fmt.Errorf("failed to stop hub service: %w", err)
 	}
@@ -91,9 +85,6 @@ func stopHubService(conf *gpservice_config.Config) error {
 func stopAgentService(conf *gpservice_config.Config) error {
 	client, err := gpservice_config.ConnectToHub(conf)
 	if err != nil {
-		if utils.IsGrpcServerUnavailableErr(err) {
-			return utils.NewHelpErr(fmt.Errorf("could not stop agent service. Failed connecting hub: %w", err), "Confirm if the hub service is running to stop agents")
-		}
 		return err
 	}
 
@@ -101,7 +92,7 @@ func stopAgentService(conf *gpservice_config.Config) error {
 	if err != nil {
 		if utils.IsGrpcServerUnavailableErr(err) {
 			gplog.Debug("Connection error when stopping agents from hub service: %v", err)
-			return utils.NewHelpErr(fmt.Errorf(`hub service is unavailable; failed to stop agent service`), "Confirm if the hub service is running to stop agents. Check logs for more details.")
+			return utils.NewHelpErr(fmt.Errorf("hub service is unavailable. The services may already be stopped err: %w", err), "Confirm if the hub service is running. Check logs for more details")
 		}
 		return fmt.Errorf("failed to stop agent service: %w", err)
 	}
@@ -111,28 +102,17 @@ func stopAgentService(conf *gpservice_config.Config) error {
 }
 
 func StopServices(conf *gpservice_config.Config) error {
-
-	//#ENABLE_AGENTS: This code will not be executed on 6x,
-	//but needs to be enabled when agents are enabled
-	//err := stopAgentService(conf)
-	//if err != nil {
-	//	if utils.IsGrpcServerUnavailableErr(errors.Unwrap(err)) {
-	//		gplog.Debug("error stopping agent service:%v", err)
-	//		gplog.Info("Agent service unavailable, stopping the hub service now. \nIf agent service still running, stop the agent service manually using `systemctl stop gpservice_agent`")
-	//
-	//	} else {
-	//		return err
-	//	}
-	//}
-
-	err := stopHubService(conf)
+	err := stopAgentService(conf)
 	if err != nil {
-		if utils.IsGrpcServerUnavailableErr(errors.Unwrap(err)) {
-			gplog.Debug("error stopping hub service:%v", err)
-			gplog.Info("Hub service already stopped, exiting")
-		} else {
+		if !utils.IsGrpcServerUnavailableErr(errors.Unwrap(err)) {
 			return err
 		}
+		gplog.Debug("No active agent services found to stop: %v", err)
+	}
+
+	err = stopHubService(conf)
+	if err != nil {
+		return err
 	}
 
 	return nil

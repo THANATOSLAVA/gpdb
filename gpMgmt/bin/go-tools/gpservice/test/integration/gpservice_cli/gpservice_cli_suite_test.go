@@ -26,6 +26,7 @@ var (
 	expectedOutput    = []string{
 		"Created service file directory",
 		"Wrote hub service file",
+		"Wrote agent service file",
 		"Run 'gpservice start' to start the services",
 	}
 	helpTxt = []string{
@@ -38,14 +39,15 @@ var (
 )
 
 func init() {
+	certPath := "/tmp/certificates"
 	p := platform.GetPlatform()
 	defaultServiceDir, serviceExt, _ = testutils.GetServiceDetails(p)
 
-	cred_notls := &utils.GpCredentials{
-		CACertPath:     "",
-		ServerCertPath: "",
-		ServerKeyPath:  "",
-		TlsEnabled:     false,
+	cred := &utils.GpCredentials{
+		CACertPath:     fmt.Sprintf("%s/%s", certPath, "ca-cert.pem"),
+		ServerCertPath: fmt.Sprintf("%s/%s", certPath, "server-cert.pem"),
+		ServerKeyPath:  fmt.Sprintf("%s/%s", certPath, "server-key.pem"),
+		TlsEnabled:     true,
 	}
 
 	logdir, err := greenplum.GetDefaultLogDir()
@@ -61,7 +63,7 @@ func init() {
 		LogDir:      logdir,
 		ServiceName: constants.DefaultServiceName,
 		GpHome:      testutils.GpHome,
-		Credentials: cred_notls,
+		Credentials: cred,
 	}
 }
 

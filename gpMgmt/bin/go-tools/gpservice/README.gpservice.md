@@ -2,28 +2,36 @@
 
 gpservice is a communication platform for a distributed system. It uses a hub-agent model where the hub and agents exchange information through gRPC requests and responses. Both the hub and agents run as gRPC server processes, managed by systemd.
 
-Note: On 6X_STABLE, only the hub is backported, as the gpservice framework is enabled solely to support the task framework. In other words, the agents cannot be created on 6X_STABLE.
 ### Hub
 
 The hub process is a gRPC server running on the coordinator host, listening to requests from external clients (like the CLI). This process coordinates all tasks to be performed by the agents.
 
 
-### Supported Platforms on 6X_STABLE
+### Supported Platforms
 Currently, gpservice is only supported on RHEL8+/ROCKY8+/Ubuntu 18.04+ versions.
 Support for other lower versions is limited due to the following reasons.
-CentOS7/RHEL7:  is limited as these platforms do not support running systemd services at user level.0
+CentOS7/RHEL7: Limited as these platforms do not support running systemd services at user level.
 RHEL6/CentOS6: These platforms do not have systemd support.
 
-### How to run gpservice tasks on 6X_STABLE
+### How to run gpservice
 
 ```
-start the gpservice in no-tls mode. By default the gpservice uses no-tls mode
-#gpservice init
+# Initialize gpservice with TLS certificates
+gpservice init --hostfile /path/to/hostfile \
+  --ca-certificate /path/to/ca-cert.pem \
+  --server-certificate /path/to/server-cert.pem \
+  --server-key /path/to/server-key.pem
 
-Start the hub service. Agent service will not be created and started.
-#gpservice start
+# Or initialize without TLS
+gpservice init --hostfile /path/to/hostfile --no-tls
 
-Schedule/pause/execute/
+# Start both hub and agent services
+gpservice start
+
+# Check status of all services
+gpservice status
+
+# Schedule/pause/execute tasks
 gpservice task schedule --config-file /path/to/config.yaml --pause-all
 
 ```

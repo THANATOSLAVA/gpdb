@@ -62,7 +62,7 @@ func RootCommand() *cobra.Command {
 
 			utils.InitializeLogger(cmd, serviceConfig.LogDir, verbose)
 
-			if cmd.Name() == "start" && config.IsGPServiceRunning(serviceConfig) {
+			if cmd.Name() == "start" && !cmd.Flags().Changed("hub") && !cmd.Flags().Changed("agent") && config.IsGPServiceRunning(serviceConfig) {
 				gplog.Info("Service is already running. run `gpservice status` to see status of services")
 				os.Exit(0)
 			}

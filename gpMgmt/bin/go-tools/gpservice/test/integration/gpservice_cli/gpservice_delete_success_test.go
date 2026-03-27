@@ -12,7 +12,7 @@ func TestDeleteSuccess(t *testing.T) {
 	hosts := testutils.GetHostListFromFile(*hostfile)
 
 	t.Run("delete services successfully when services are not running", func(t *testing.T) {
-		testutils.InitService(t, *hostfile, false, nil)
+		testutils.InitService(t, *hostfile, true, nil)
 		cliParams := []string{"services", "--verbose"}
 		expectedOut := []string{"Successfully deleted service configuration file", "Successfully removed hub service file"}
 
@@ -49,9 +49,7 @@ func TestDeleteSuccess(t *testing.T) {
 
 	})
 	t.Run("delete services after gp configure with --service-name param", func(t *testing.T) {
-		t.Skip()
 		testutils.InitService(t, *hostfile, true, []string{
-			"--hostfile", *hostfile,
 			"--service-name", "dummySvc",
 		})
 		result, err := testutils.RunGpserviceStart()

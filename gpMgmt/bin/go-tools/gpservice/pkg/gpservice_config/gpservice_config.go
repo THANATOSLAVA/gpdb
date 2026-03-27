@@ -1,12 +1,14 @@
 package gpservice_config
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.com/greenplum-db/gpdb/gpservice/idl"
@@ -165,37 +167,13 @@ func getConfigFilePath() (string, error) {
 }
 
 func IsGPServiceRunningFunc(Conf *Config) bool {
-	_, err := ConnectToHub(Conf)
+	client, err := ConnectToHub(Conf)
 	if err != nil {
 		return false
-	} else {
-		//#ENABLE_AGENTS: This code will not be executed on 6x,
-		//but needs to be enabled when agents/tls mode are enabled
-		//else {
-		//	_, err = client.ReportAgentHealth(context.Background(), &idl.ReportAgentHealthRequest{})
-		//	if err != nil {
-		//		return false
-		//	}
-		//}
-		var opts []grpc.DialOption
-		credentials, err := Conf.Credentials.LoadClientCredentials()
-		if err != nil {
-			return false
-		}
-
-		opts = append(opts, grpc.WithTransportCredentials(credentials))
-
-		address := net.JoinHostPort("localhost", strconv.Itoa(Conf.HubPort))
-		conn, err := grpc.NewClient(address, opts...)
-		if err != nil {
-			return false
-		}
-		healthErr := utils.CheckGRPCServerHealth(conn)
-		if healthErr != nil {
-			return false
-		}
 	}
-	return true
+
+	_, err = client.ReportAgentHealth(context.Background(), &idl.ReportAgentHealthRequest{})
+	return err == nil
 }
 
 /*
@@ -228,4 +206,28 @@ func SetConnectToHub(hubClient *mock_idl.MockHubClient) {
 
 func ResetConnectToHub() {
 	ConnectToHub = connectToHubFunc
+}
+
+// CheckOpenFilesLimitOnHosts checks the open files limit on the specified hosts.
+// It executes the command "ulimit -n" on each host and compares the result with the recommended open files limit.
+// If the limit is lower than the recommended value, a warning message is logged.
+func CheckOpenFilesLimitOnHosts(hostnames []string) {
+	res, err := remote.ExecuteRemoteCmd(hostnames, "ulimit -n")
+	if err != nil {
+		gplog.Warn("%s", err)
+	} else {
+		for host, out := range res {
+			ulimit, err := strconv.Atoi(strings.TrimSpace(string(out)))
+			if err != nil {
+				gplog.Warn("failed to parse open files limit value %q for host %s: %v", out, host, err)
+				break
+			}
+
+			if ulimit < constants.OsOpenFiles {
+				gplog.Warn("Open file limit for host %s is set to %d, should be >= %d. For proper functioning make sure "+
+					"the limit is set to the recommended value for system and services before starting gpservices.",
+					host, ulimit, constants.OsOpenFiles)
+			}
+		}
+	}
 }

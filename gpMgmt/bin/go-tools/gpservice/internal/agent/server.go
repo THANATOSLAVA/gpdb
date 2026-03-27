@@ -53,7 +53,8 @@ func (s *Server) Stop(ctx context.Context, in *idl.StopAgentRequest) (*idl.StopA
 }
 
 func (s *Server) Start() error {
-	listener, err := net.Listen("tcp", fmt.Sprintf("0.0.0.0:%d", s.Port))
+	// Listen on all IPv4 and IPv6 interfaces. [::] is dual-stack and accepts both.
+	listener, err := net.Listen("tcp", fmt.Sprintf("[::]:%d", s.Port))
 	if err != nil {
 		return fmt.Errorf("could not listen on port %d: %w", s.Port, err)
 	}

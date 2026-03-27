@@ -52,7 +52,6 @@ func TestInitCmd(t *testing.T) {
 	})
 
 	t.Run("successfully configures the services", func(t *testing.T) {
-		t.Skip()
 		testhelper.SetupTestLogger()
 
 		resetConf := cli.SetConf(testutils.CreateDummyServiceConfig(t))
@@ -92,10 +91,10 @@ func TestInitCmd(t *testing.T) {
 		}
 
 		var called bool
-		remote.NewRemoteClient = func(hosts []string, port int) (*remote.RemoteClient, error) {
+		remote.NewRemoteClient = func(hosts []string, port int) (*remote.Clients, error) {
 			if !called {
 				called = true
-				return &remote.RemoteClient{
+				return &remote.Clients{
 					Conns: map[string]*ssh.Client{
 						"sdw1": testutils.NewMockSSHClient(t, testutils.SSHSuccess("")),
 						"sdw2": testutils.NewMockSSHClient(t, testutils.SSHSuccess("")),
@@ -103,7 +102,7 @@ func TestInitCmd(t *testing.T) {
 				}, nil
 			}
 
-			return &remote.RemoteClient{
+			return &remote.Clients{
 				Conns: mockSFTPConns,
 			}, nil
 
@@ -118,35 +117,15 @@ func TestInitCmd(t *testing.T) {
 		}
 	})
 
-	t.Run("successfully configures --no-tls when no flag is specified", func(t *testing.T) {
+	t.Run("errors when no security options specified", func(t *testing.T) {
 		testhelper.SetupTestLogger()
 
 		resetConf := cli.SetConf(testutils.CreateDummyServiceConfig(t))
 		defer resetConf()
 
-		platform := &testutils.MockPlatform{}
-		cli.SetPlatform(platform)
-		defer cli.ResetPlatform()
-
-		utils.System.OpenFile = func(name string, flag int, perm os.FileMode) (*os.File, error) {
-			_, writer, _ := os.Pipe()
-
-			return writer, nil
-		}
-		utils.System.Open = func(name string) (*os.File, error) {
-			reader, writer, _ := os.Pipe()
-			_ = writer.Close()
-
-			return reader, nil
-		}
-		defer utils.ResetSystemFunctions()
-
-		_, cleanup := testutils.SetupMockGPDBBaseDir(t)
-		defer cleanup()
-
-		_, err := testutils.ExecuteCobraCommand(t, cli.RootCommand(), "init", "--gphome", t.TempDir())
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
+		_, err := testutils.ExecuteCobraCommand(t, cli.RootCommand(), "init", "--host", "localhost", "--gphome", t.TempDir())
+		if err == nil {
+			t.Fatal("expected error but got nil")
 		}
 	})
 }

@@ -1,7 +1,6 @@
 package gpservice_cli
 
 import (
-	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -29,9 +28,8 @@ func TestStartGlobalFlagsFailures(t *testing.T) {
 
 	for _, tc := range failTestCases {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Skip()
 
-			testutils.TestSetupInitService(t, *hostfile, false, nil)
+			testutils.TestSetupInitService(t, *hostfile, true, nil)
 
 			result, err := testutils.RunGpserviceStart(tc.cliParams...)
 			if err == nil {
@@ -50,7 +48,7 @@ func TestStartGlobalFlagsFailures(t *testing.T) {
 
 func TestStartFailWithoutConfig(t *testing.T) {
 	t.Run("starting services without configuration file will fail", func(t *testing.T) {
-		testutils.InitService(t, *hostfile, false, nil)
+		testutils.InitService(t, *hostfile, true, nil)
 
 		testutils.CopyFile(t, testutils.DefaultConfigurationFile, "/tmp/config.conf")
 
@@ -85,7 +83,7 @@ func TestStartFailWithoutConfig(t *testing.T) {
 		if p.(platform.GpPlatform).OS != "linux" {
 			return
 		}
-		testutils.InitService(t, *hostfile, false, nil)
+		testutils.InitService(t, *hostfile, true, nil)
 		err := testutils.DeleteServiceFiles(p)
 		if err != nil {
 			t.Errorf("could not delete service files. error: %v", err)
@@ -108,7 +106,6 @@ func TestStartFailWithoutConfig(t *testing.T) {
 	})
 
 	t.Run("starting hub without certificates", func(t *testing.T) {
-		t.Skip()
 		testutils.TestSetupInitService(t, *hostfile, true, nil)
 		testutils.CpCfgWithoutCertificates(t, configCopy)
 
@@ -130,7 +127,6 @@ func TestStartFailWithoutConfig(t *testing.T) {
 	})
 
 	t.Run("starting agents without certificates", func(t *testing.T) {
-		t.Skip()
 		testutils.TestSetupInitService(t, *hostfile, true, nil)
 		testutils.CpCfgWithoutCertificates(t, configCopy)
 
@@ -154,7 +150,6 @@ func TestStartFailWithoutConfig(t *testing.T) {
 	})
 
 	t.Run("starting services without certificates", func(t *testing.T) {
-		t.Skip()
 		testutils.TestSetupInitService(t, *hostfile, true, nil)
 		testutils.CpCfgWithoutCertificates(t, configCopy)
 
@@ -179,7 +174,7 @@ func TestStartFailWithoutConfig(t *testing.T) {
 
 func TestStartInvalidFlagsFailures(t *testing.T) {
 	t.Run("checking status of services command with invalid param shows help", func(t *testing.T) {
-		testutils.TestSetupInitService(t, *hostfile, false, nil)
+		testutils.TestSetupInitService(t, *hostfile, true, nil)
 		cliParams := []string{
 			"invalid",
 		}
@@ -205,32 +200,21 @@ func TestStartInvalidFlagsFailures(t *testing.T) {
 
 func TestStartInvalidCertificatePathFailures(t *testing.T) {
 
-	t.Run("checking status of services command with invalid certificate files returns error", func(t *testing.T) {
-		t.Skip()
-		testCert, err := os.CreateTemp("", "")
-		if err != nil {
-			t.Fatalf("\nExpected error: %#v", err)
-		}
-		cliParams := []string{
-			"--server-certificate", testCert.Name(),
-			"--server-key", testCert.Name(),
-			"--ca-certificate", testCert.Name(),
-		}
-
-		testutils.TestSetupInitService(t, *hostfile, false, cliParams)
+	t.Run("Starting services without certificate fails", func(t *testing.T) {
+		cliParams := []string{}
+		testutils.TestSetupInitService(t, *hostfile, true, cliParams)
 
 		// Remove certificate files after services initialized
-		err = os.Remove(testCert.Name())
-		if err != nil {
-			t.Fatalf("\nExpected error: %#v", err)
-		}
+		cleanup := testutils.RemoveCerts(t)
+		defer cleanup()
 
-		expectedOut := fmt.Sprintf("failed to start hub service: error while loading server certificate: open %s", testCert.Name())
+		expectedOut := "failed to start hub service: error while loading server certificate:"
 
 		result, err := testutils.RunGpserviceStart()
 		if err == nil {
 			t.Errorf("\nExpected error Got: %#v", err)
 		}
+
 		if result.ExitCode != testutils.ExitCode1 {
 			t.Errorf("\nExpected: %#v \nGot: %v", testutils.ExitCode1, result.ExitCode)
 		}

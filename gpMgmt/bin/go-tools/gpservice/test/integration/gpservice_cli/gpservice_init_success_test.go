@@ -55,20 +55,19 @@ func TestConfigureSuccess(t *testing.T) {
 	hubFile := fmt.Sprintf("%s/%s_%s.%s", defaultServiceDir, constants.DefaultServiceName, "hub", serviceExt)
 
 	testServiceCreation := func(t *testing.T, cliParams []string) {
-		runConfigureAndCheckOutput(t, false, cliParams)
+		runConfigureAndCheckOutput(t, true, cliParams)
 
 		expectedTestConfig := defaultGPConf
 		expectedTestConfig.Hostnames = hosts
 		actualTestConfig := testutils.ParseConfig(t, testutils.DefaultConfigurationFile)
 		if !reflect.DeepEqual(expectedTestConfig, actualTestConfig) {
-			t.Fatalf("Got:%+v Expected %+v", expectedTestConfig, actualTestConfig)
+			t.Fatalf("Got:%+v Expected %+v", actualTestConfig, expectedTestConfig)
 		}
 
 		testutils.FilesExistOnHub(t, hubFile)
 	}
 
 	t.Run("configure service with --host option", func(t *testing.T) {
-		t.Skip()
 		cliParams := []string{"--verbose"}
 		for _, h := range hosts {
 			cliParams = append(cliParams, "--host", h)
@@ -78,14 +77,12 @@ func TestConfigureSuccess(t *testing.T) {
 	})
 
 	t.Run("configure service with --hostfile option", func(t *testing.T) {
-		t.Skip()
 		cliParams := []string{"--hostfile", *hostfile, "--verbose"}
 		testServiceCreation(t, cliParams)
 
 	})
 
 	t.Run("configure service with host and agent_port option", func(t *testing.T) {
-		t.Skip()
 		cliParams := []string{
 			"--hostfile", *hostfile,
 			"--agent-port", "8001",
@@ -98,12 +95,11 @@ func TestConfigureSuccess(t *testing.T) {
 		actualTestConfig := testutils.ParseConfig(t, testutils.DefaultConfigurationFile)
 		expectedTestConfig.AgentPort = 8001
 		if !reflect.DeepEqual(expectedTestConfig, actualTestConfig) {
-			t.Fatalf("Got:%+v Expected %+v", expectedTestConfig, actualTestConfig)
+			t.Fatalf("Got:%+v Expected %+v", actualTestConfig, expectedTestConfig)
 		}
 	})
 
 	t.Run("configure service with host and hub_port option", func(t *testing.T) {
-		t.Skip()
 		cliParams := []string{
 			"--hostfile", *hostfile,
 			"--hub-port", "8001",
@@ -116,12 +112,11 @@ func TestConfigureSuccess(t *testing.T) {
 		actualTestConfig := testutils.ParseConfig(t, testutils.DefaultConfigurationFile)
 		expectedTestConfig.HubPort = 8001
 		if !reflect.DeepEqual(expectedTestConfig, actualTestConfig) {
-			t.Fatalf("Got:%+v Expected %+v", expectedTestConfig, actualTestConfig)
+			t.Fatalf("Got:%+v Expected %+v", actualTestConfig, expectedTestConfig)
 		}
 	})
 
 	t.Run("configure service with server and client certificates", func(t *testing.T) {
-		t.Skip()
 		cliParams := []string{
 			"--ca-certificate", "/tmp/certificates/ca-cert.pem",
 			"--server-certificate", "/tmp/certificates/server-cert.pem",
@@ -136,7 +131,7 @@ func TestConfigureSuccess(t *testing.T) {
 		cliParams := []string{
 			"--hostfile", *hostfile,
 		}
-		result, err := testutils.RunGPServiceInit(false, cliParams...)
+		result, err := testutils.RunGPServiceInit(true, cliParams...)
 
 		t.Cleanup(func() {
 			testutils.RunGpServiceDelete() //nolint
@@ -172,6 +167,7 @@ func TestConfigureSuccess(t *testing.T) {
 	t.Run("configure service with changing gpHome value", func(t *testing.T) {
 		cliParams := []string{
 			"--gphome", os.Getenv("GPHOME"),
+			"--hostfile", *hostfile,
 			"--verbose",
 		}
 		testServiceCreation(t, cliParams)
@@ -183,22 +179,22 @@ func TestConfigureSuccess(t *testing.T) {
 
 		cliParams := []string{
 			"--log-dir", logDir,
+			"--hostfile", *hostfile,
 			"--verbose",
 		}
-		runConfigureAndCheckOutput(t, false, cliParams)
+		runConfigureAndCheckOutput(t, true, cliParams)
 
 		expectedTestConfig := defaultGPConf
 		expectedTestConfig.Hostnames = hosts
 		actualTestConfig := testutils.ParseConfig(t, testutils.DefaultConfigurationFile)
 		expectedTestConfig.LogDir = logDir
 		if !reflect.DeepEqual(expectedTestConfig, actualTestConfig) {
-			t.Fatalf("Got:%+v Expected %+v", expectedTestConfig, actualTestConfig)
+			t.Fatalf("Got:%+v Expected %+v", actualTestConfig, expectedTestConfig)
 		}
 
 	})
 
 	t.Run("configure service with service-name option", func(t *testing.T) {
-		t.Skip()
 		svcName := "dummySvc"
 		cliParams := []string{
 			"--hostfile", *hostfile,
@@ -212,12 +208,14 @@ func TestConfigureSuccess(t *testing.T) {
 		actualTestConfig := testutils.ParseConfig(t, testutils.DefaultConfigurationFile)
 		expectedTestConfig.ServiceName = svcName
 		if !reflect.DeepEqual(expectedTestConfig, actualTestConfig) {
-			t.Fatalf("Got:%+v Expected %+v", expectedTestConfig, actualTestConfig)
+			t.Fatalf("Got:%+v Expected %+v", actualTestConfig, expectedTestConfig)
 		}
 	})
 
-	t.Run("configure service with no option", func(t *testing.T) {
+	t.Run("configure service with --no-tls option", func(t *testing.T) {
 		cliParams := []string{
+			"--hostfile", *hostfile,
+			"--no-tls",
 			"--verbose",
 		}
 

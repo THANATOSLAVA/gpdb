@@ -18,7 +18,6 @@ func TestStopSuccess(t *testing.T) {
 	)
 
 	t.Run("stop services successfully", func(t *testing.T) {
-		t.Skip()
 		testutils.TestSetupInitAndStartService(t, *hostfile)
 
 		expectedOut := []string{
@@ -81,7 +80,6 @@ func TestStopSuccess(t *testing.T) {
 	})
 
 	t.Run("stop agents successfully", func(t *testing.T) {
-		t.Skip()
 		testutils.TestSetupInitAndStartService(t, *hostfile)
 
 		expectedOut := "Agent service stopped successfully"
@@ -158,7 +156,7 @@ func TestStopSuccessHelp(t *testing.T) {
 				"--help",
 			},
 			expectedOut: append([]string{
-				"Stop the hub service",
+				"Stop hub and agent services",
 			}, testutils.CommonHelpText...),
 		},
 		{
@@ -167,7 +165,7 @@ func TestStopSuccessHelp(t *testing.T) {
 				"-h",
 			},
 			expectedOut: append([]string{
-				"Stop the hub service",
+				"Stop hub and agent services",
 			}, testutils.CommonHelpText...),
 		},
 	}

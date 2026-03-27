@@ -33,7 +33,7 @@ type CmdResult struct {
 const ExitCode1 = 1
 
 func ConfigureAndStartServices(hostfile string) error {
-	result, err := RunGPServiceInit(false)
+	result, err := RunGPServiceInit(true, "--hostfile", hostfile)
 	if err != nil {
 		return fmt.Errorf("failed to configure the services: %v, %v", result.OutputMsg, err)
 	}
@@ -420,7 +420,7 @@ func GetSvcFiles(svcDir string, svcExtention string) []string {
 func InitService(t *testing.T, hostfile string, usecert bool, params []string) {
 	result, err := RunGPServiceInit(usecert, append(
 		[]string{
-			//"--hostfile", hostfile,
+			"--hostfile", hostfile,
 		},
 		params...)...)
 
@@ -811,6 +811,23 @@ func WaitForExpectedStdout(t *testing.T, stdout *bytes.Buffer, expectedText stri
 	for !strings.Contains(stdout.String(), expectedText) {
 		if time.Since(startTime) >= timeout {
 			t.Fatalf("got %s, want %s", stdout, expectedText)
+		}
+	}
+}
+
+func RemoveCerts(t *testing.T) func() {
+	dir := filepath.Dir(CertificateParams[1])
+	newPath := filepath.Join(t.TempDir(), "test")
+
+	err := os.Rename(dir, newPath)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	return func() {
+		err = os.Rename(newPath, dir)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
 		}
 	}
 }

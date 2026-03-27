@@ -61,7 +61,6 @@ func TestStatusFailures(t *testing.T) {
 	})
 
 	t.Run("checking status of services without certificates", func(t *testing.T) {
-		t.Skip()
 		testutils.TestSetupInitAndStartService(t, *hostfile)
 
 		testutils.CpCfgWithoutCertificates(t, configCopy)
