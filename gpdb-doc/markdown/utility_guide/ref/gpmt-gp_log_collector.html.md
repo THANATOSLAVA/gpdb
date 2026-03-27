@@ -33,7 +33,7 @@ gpmt gp_log_collector [-failed-segs | -c <ID1,ID2,...>| -hostfile <file> | -h <h
 -end
 :   End date timestamp for collecting logs. It should be in the 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM' format \(defaults to current date\). HH:MM is only applicable for the csv log file.
 
-> When using `-start` and `-end` to specify a time range, the tool checks if any log entry in a CSV file falls within the specified time range. If any entry matches, the entire CSV file is collected. Individual log entries within CSV files are not filtered. To filter specific log entries from collected files, use the [gplogfilter](gplogfilter.html) utility.
+> Based on the start and the end time range, the tool checks whether any log entry in a CSV file falls within the specified time range. If any entries match, those log entries are filtered and collected.
 
 -dir
 :   Working directory \(defaults to current directory\).
