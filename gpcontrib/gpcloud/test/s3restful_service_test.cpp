@@ -281,6 +281,13 @@ TEST(S3RESTfulService, DISABLED_PostToDummyServer) {
     Response resp = service.post(url, headers, vector<uint8_t>());
     EXPECT_EQ(RESPONSE_OK, resp.getStatus());
     EXPECT_EQ("abcdefghij", string(resp.getRawData().begin(), resp.getRawData().end()));
+
+    bool hasTransferEncoding = capturedPostHeaders.find("Transfer-Encoding") != string::npos;
+    bool hasContentLength = capturedPostHeaders.find("Content-Length") != string::npos;
+
+    EXPECT_FALSE(hasTransferEncoding && hasContentLength)
+        << "POST must not send both Transfer-Encoding and Content-Length.\n"
+        << "Captured headers:\n" << capturedPostHeaders;
 }
 
 /* Run './bin/dummyHTTPServer.py' before enabling this test */
@@ -303,6 +310,38 @@ TEST(S3RESTfulService, DISABLED_PostToDummyServerWithData) {
     Response resp = service.post(url, headers, data);
     EXPECT_EQ(RESPONSE_OK, resp.getStatus());
     EXPECT_TRUE(compareVector(data, resp.getRawData()));
+
+    bool hasTransferEncoding = capturedPostHeaders.find("Transfer-Encoding") != string::npos;
+    bool hasContentLength = capturedPostHeaders.find("Content-Length") != string::npos;
+
+    EXPECT_FALSE(hasTransferEncoding && hasContentLength)
+        << "POST must not send both Transfer-Encoding and Content-Length.\n"
+        << "Captured headers:\n" << capturedPostHeaders;
+}
+
+/* Run './bin/dummyHTTPServer.py -t Dump_Server' before enabling this test.
+ * POST with explicit Content-Length: verify the dumped request headers
+ * contain "Content-Length" and do NOT contain "Transfer-Encoding".
+ */
+TEST(S3RESTfulService, DISABLED_PostToDumpServerWithContentLength) {
+    HTTPHeaders headers;
+    string url;
+    S3RESTfulService service;
+
+    vector<uint8_t> data;
+    for (int i = 0; i < 10; i++) data.push_back('a' + i);
+
+    headers.Add(CONTENTTYPE, "text/plain");
+    headers.Add(CONTENTLENGTH, std::to_string(data.size()));
+
+    url = "http://localhost:8553/test_post_cl";
+
+    Response resp = service.post(url, headers, data);
+    EXPECT_EQ(RESPONSE_OK, resp.getStatus());
+
+    string body(resp.getRawData().begin(), resp.getRawData().end());
+    EXPECT_NE(string::npos, body.find("Content-Length:"));
+    EXPECT_EQ(string::npos, body.find("Transfer-Encoding:"));
 }
 
 /* Run './bin/dummyHTTPServer.py' before enabling this test */

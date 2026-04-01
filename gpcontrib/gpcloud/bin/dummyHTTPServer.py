@@ -20,12 +20,12 @@ import os
 import ssl
 
 help_msg = '''./dummyHTTPServer.py 
-[-h] | [-p (--port=) <port>][-f (--filename=) <filename>][-s][-t(--type=)<S|PARAM_S>]
+[-h] | [-p (--port=) <port>][-f (--filename=) <filename>][-s][-t(--type=)<S|PARAM_S|Dump_Server>]
 Options:
     -h : print this help info
     -p --port=: http listen port
     -f --filename=: content filename path
-    -t --type=: Parameter_Server server or Common_Server
+    -t --type=: Common_Server(S) | Parameter_Server(PARAM_S) | Dump_Server
     -s: use ssl connection
     '''
 filename = "data/s3httptest.conf"
@@ -70,6 +70,48 @@ class S(BaseHTTPRequestHandler):
         # content = self.rfile.read(length)
         self._set_headers(length)
         self.wfile.write("")
+
+class Dump_Server(BaseHTTPRequestHandler):
+    """Dump request method, path, headers, and body back in response body."""
+
+    def _handle_any(self):
+        lines = []
+        lines.append("%s %s %s" % (self.command, self.path, self.request_version))
+        lines.append(str(self.headers))
+
+        body = b""
+        if "Content-Length" in self.headers:
+            length = int(self.headers["Content-Length"])
+            body = self.rfile.read(length)
+        elif self.headers.get("Transfer-Encoding", "").lower() == "chunked":
+            body = self._read_chunked()
+
+        head_part = "\r\n".join(lines).encode("utf-8")
+        resp_body = head_part + body
+
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", len(resp_body))
+        self.end_headers()
+        self.wfile.write(resp_body)
+
+    def _read_chunked(self):
+        data = b""
+        while True:
+            size_str = self.rfile.readline().strip()
+            chunk_size = int(size_str, 16)
+            if chunk_size == 0:
+                self.rfile.readline()  # trailing CRLF
+                break
+            data += self.rfile.read(chunk_size)
+            self.rfile.readline()  # trailing CRLF after chunk
+        return data
+
+    do_GET = _handle_any
+    do_POST = _handle_any
+    do_PUT = _handle_any
+    do_DELETE = _handle_any
+    do_HEAD = _handle_any
 
 class PARAM_S(BaseHTTPRequestHandler):
     def _set_headers(self,length = 0):
@@ -144,6 +186,8 @@ if __name__ == "__main__":
             servertype = arg
     if servertype == "Common_Server":
         run(handler_class=S, port=port)
+    elif servertype == "Dump_Server":
+        run(handler_class=Dump_Server, port=port, https=use_ssl)
     else:
         run(handler_class=PARAM_S, port=port, https=use_ssl)
 

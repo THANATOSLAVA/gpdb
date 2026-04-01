@@ -456,7 +456,6 @@ string S3InterfaceService::uploadPartOfData(S3VectorUInt8 &data, const S3Url &s3
     headers.Add(X_AMZ_CONTENT_SHA256, contentSha256);
 
     headers.Add(CONTENTTYPE, "text/plain");
-    // headers.Add(CONTENTLENGTH, std::to_string((unsigned long long)data.size()));
 
     queryString << "partNumber=" << partNumber << "&uploadId=" << uploadId;
 
@@ -506,14 +505,15 @@ bool S3InterfaceService::completeMultiPart(const S3Url &s3Url, const string &upl
     }
     body << "</CompleteMultipartUpload>";
 
+    // With POST, curl will set ContentType to application/x-www-form-urlencoded
+    // This overwrite is required by AmazonS3
+    // https://docs.aws.amazon.com/AmazonS3/latest/API/API_CompleteMultipartUpload.html
     headers.Add(HOST, s3Url.getHostForCurl());
     headers.Add(CONTENTTYPE, "application/xml");
 
     char contentSha256[SHA256_DIGEST_STRING_LENGTH];  // 65
     sha256_hex(body.str().c_str(), contentSha256);
     headers.Add(X_AMZ_CONTENT_SHA256, contentSha256);
-
-    headers.Add(CONTENTLENGTH, std::to_string((unsigned long long)body.str().length()));
 
     queryString << "uploadId=" << uploadId;
 
