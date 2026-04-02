@@ -1,0 +1,5355 @@
+-- This test suite exercises ORCA's extended constraint framework, which
+-- recognizes scalar expressions (e.g. a+1, a::bigint) as constrainable
+-- entities via phantom column references.
+--
+-- Each test group pairs EXPLAIN with SELECT to verify both plan shape
+-- and result correctness.  The planner (optimizer=off) output serves as
+-- the golden standard for correctness.
+--
+-- The GUC optimizer_expression_constraints gates phantom colref creation.
+-- start_ignore
+drop schema if exists expr_constraint cascade;
+-- end_ignore
+create schema expr_constraint;
+set search_path = expr_constraint;
+set optimizer_trace_fallback = on;
+set datestyle = 'ISO, MDY';
+----------------------------------------------------------------------
+-- SETUP
+----------------------------------------------------------------------
+-- Note: column c is text but is populated with stringified integers to allow
+-- safe runtime evaluation of `c::int`.
+create table t_int_text (a int, b int, c text) distributed by (a);
+insert into t_int_text select i, i % 10, i::text from generate_series(1, 100) i;
+insert into t_int_text values (null, 0, '0');
+insert into t_int_text values (null, null, null);
+insert into t_int_text values (-5, 5, '-5');
+insert into t_int_text values (-1, 1, '-1');
+insert into t_int_text values (0, 0, '0');
+insert into t_int_text values (4, 4, '4');
+insert into t_int_text values (4, 6, '4');
+insert into t_int_text values (5, 5, '5');
+create table t_int2 (a int, b int) distributed by (a);
+insert into t_int2 select i, i % 5 from generate_series(1, 50) i;
+insert into t_int2 values (null, null);
+insert into t_int2 values (5, 0);  -- duplicate at key value 5
+create table t_int3 (a int, b int) distributed by (a);
+insert into t_int3 select i, i % 7 from generate_series(1, 70) i;
+insert into t_int3 values (null, null);
+insert into t_int3 values (0, 0);
+insert into t_int3 values (-1, 1);
+create table t_numeric (a numeric, b int) distributed by (a);
+insert into t_numeric select i * 1.5, i from generate_series(1, 50) i;
+insert into t_numeric values (null, null);
+insert into t_numeric values (7.5, 999);  -- duplicate at a=7.5
+create table t_varchar (a varchar(20), b int) distributed by (a);
+insert into t_varchar select 'val' || i, i from generate_series(1, 30) i;
+insert into t_varchar values ('  val5', 99);  -- leading spaces
+insert into t_varchar values ('VAL5', 98);    -- uppercase
+-- range-partitioned by int
+create table pt_range_int (a int, b int)
+partition by range (a)
+(partition p1 start (1) end (10),
+ partition p2 start (10) end (20),
+ partition p3 start (20) end (30),
+ default partition pdefault);
+insert into pt_range_int select i, i % 5 from generate_series(1, 35) i;
+-- range-partitioned by int across negative and positive ranges
+-- (used to expose non-order-preserving casts like int -> oid where
+-- (-x)::oid wraps to a huge positive value)
+create table pt_range_int_neg_pos (a int, b int)
+partition by range (a)
+(partition p_neg start (-10) end (0),
+ partition p_pos start (0) end (10),
+ default partition pdefault);
+insert into pt_range_int_neg_pos values (-5, 1), (5, 2);
+-- range-partitioned by date
+create table pt_range_date (a date, b int)
+partition by range (a)
+(partition p2023 start ('2023-01-01'::date) end ('2024-01-01'::date),
+ partition p2024 start ('2024-01-01'::date) end ('2025-01-01'::date),
+ partition p2025 start ('2025-01-01'::date) end ('2026-01-01'::date),
+ default partition pdefault);
+insert into pt_range_date select '2023-06-15'::date + (i * interval '1 month'), i
+from generate_series(0, 30) i;
+-- text-partitioned table (for bpchar semantics tests)
+create table pt_list_text (a text, b int)
+partition by list (a)
+(partition p_a values ('a'),
+ partition p_a_space values ('a '),
+ partition p_b values ('b'),
+ partition p_c values ('c'),
+ default partition pdefault);
+insert into pt_list_text values ('a', 1), ('a ', 2), ('b', 3), ('c', 4);
+-- tables for cast/type mismatch tests
+create table t_bigint (a bigint) distributed by (a);
+insert into t_bigint select i from generate_series(1, 20) i;
+insert into t_bigint values (null);
+create table t_text (a text) distributed by (a);
+insert into t_text select i::text from generate_series(1, 10) i;
+analyze t_int_text;
+analyze t_int2;
+analyze t_int3;
+analyze t_numeric;
+analyze t_varchar;
+analyze pt_range_int;
+analyze pt_range_int_neg_pos;
+analyze pt_range_date;
+analyze pt_list_text;
+analyze t_bigint;
+analyze t_text;
+----------------------------------------------------------------------
+-- GROUP 1: Scalar expression types — comparison operators (CScalarCmp)
+----------------------------------------------------------------------
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: t1.a + 1 = 5
+-- Will infer t2.b = 5
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 = 5;
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Seq Scan on t_int_text
+               Filter: ((a + 1) = 5)
+         ->  Hash
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                     ->  Seq Scan on t_int2
+                           Filter: (b = 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 = 5;
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: t1.a + 1 < 3
+-- Will infer t2.b < 3
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 < 3;
+                            QUERY PLAN                            
+------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a + 1)
+               ->  Seq Scan on t_int_text
+                     Filter: ((a + 1) < 3)
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+                           Filter: (b < 3)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 < 3;
+ a  | b | c  | a  | b 
+----+---+----+----+---
+  0 | 0 | 0  | 41 | 1
+  0 | 0 | 0  | 16 | 1
+  0 | 0 | 0  | 46 | 1
+  0 | 0 | 0  | 36 | 1
+  0 | 0 | 0  | 31 | 1
+  0 | 0 | 0  | 26 | 1
+  0 | 0 | 0  |  1 | 1
+  0 | 0 | 0  | 21 | 1
+  0 | 0 | 0  | 11 | 1
+  0 | 0 | 0  |  6 | 1
+ -1 | 1 | -1 | 45 | 0
+ -1 | 1 | -1 | 50 | 0
+ -1 | 1 | -1 | 40 | 0
+ -1 | 1 | -1 | 35 | 0
+ -1 | 1 | -1 | 30 | 0
+ -1 | 1 | -1 | 20 | 0
+ -1 | 1 | -1 | 15 | 0
+ -1 | 1 | -1 |  5 | 0
+ -1 | 1 | -1 | 25 | 0
+ -1 | 1 | -1 | 10 | 0
+ -1 | 1 | -1 |  5 | 0
+  1 | 1 | 1  | 32 | 2
+  1 | 1 | 1  | 17 | 2
+  1 | 1 | 1  | 47 | 2
+  1 | 1 | 1  | 12 | 2
+  1 | 1 | 1  | 42 | 2
+  1 | 1 | 1  | 37 | 2
+  1 | 1 | 1  | 27 | 2
+  1 | 1 | 1  | 22 | 2
+  1 | 1 | 1  |  7 | 2
+  1 | 1 | 1  |  2 | 2
+(31 rows)
+
+-- Equivalence: None (multi-column expression)
+-- Constraint: None (multi-column expression)
+-- Will infer: Nothing
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + t1.b = t2.b where t1.a + t1.b >= 15;
+                            QUERY PLAN                            
+------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + t_int_text.b) = t_int2.b)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a + t_int_text.b)
+               ->  Seq Scan on t_int_text
+                     Filter: ((a + b) >= 15)
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+ Optimizer: Pivotal Optimizer (GPORCA)
+(12 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + t1.b = t2.b where t1.a + t1.b >= 15;
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: t1.a + 1 <> 5
+-- Will infer t2.b <> 5
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 <> 5;
+                                    QUERY PLAN                                     
+-----------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a + 1)
+               ->  Seq Scan on t_int_text
+                     Filter: (((a + 1) <> 5) AND (((a + 1) < 5) OR ((a + 1) > 5)))
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+                           Filter: ((b < 5) OR (b > 5))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 <> 5;
+ a  | b | c  | a  | b 
+----+---+----+----+---
+  0 | 0 | 0  | 21 | 1
+  0 | 0 | 0  | 11 | 1
+  0 | 0 | 0  |  6 | 1
+  0 | 0 | 0  | 46 | 1
+  0 | 0 | 0  | 36 | 1
+  0 | 0 | 0  | 31 | 1
+  0 | 0 | 0  | 26 | 1
+  0 | 0 | 0  |  1 | 1
+  0 | 0 | 0  | 41 | 1
+  0 | 0 | 0  | 16 | 1
+ -1 | 1 | -1 |  5 | 0
+ -1 | 1 | -1 | 25 | 0
+ -1 | 1 | -1 | 10 | 0
+ -1 | 1 | -1 |  5 | 0
+ -1 | 1 | -1 | 50 | 0
+ -1 | 1 | -1 | 40 | 0
+ -1 | 1 | -1 | 35 | 0
+ -1 | 1 | -1 | 30 | 0
+ -1 | 1 | -1 | 20 | 0
+ -1 | 1 | -1 | 15 | 0
+ -1 | 1 | -1 | 45 | 0
+  2 | 2 | 2  | 43 | 3
+  2 | 2 | 2  | 33 | 3
+  2 | 2 | 2  | 28 | 3
+  2 | 2 | 2  | 13 | 3
+  2 | 2 | 2  | 48 | 3
+  2 | 2 | 2  | 38 | 3
+  2 | 2 | 2  | 23 | 3
+  2 | 2 | 2  | 18 | 3
+  2 | 2 | 2  |  8 | 3
+  2 | 2 | 2  |  3 | 3
+  3 | 3 | 3  | 14 | 4
+  3 | 3 | 3  |  9 | 4
+  3 | 3 | 3  | 49 | 4
+  3 | 3 | 3  | 44 | 4
+  3 | 3 | 3  | 39 | 4
+  3 | 3 | 3  | 34 | 4
+  3 | 3 | 3  | 29 | 4
+  3 | 3 | 3  | 24 | 4
+  3 | 3 | 3  | 19 | 4
+  3 | 3 | 3  |  4 | 4
+  1 | 1 | 1  | 32 | 2
+  1 | 1 | 1  | 17 | 2
+  1 | 1 | 1  | 47 | 2
+  1 | 1 | 1  | 12 | 2
+  1 | 1 | 1  | 42 | 2
+  1 | 1 | 1  | 37 | 2
+  1 | 1 | 1  | 27 | 2
+  1 | 1 | 1  | 22 | 2
+  1 | 1 | 1  |  7 | 2
+  1 | 1 | 1  |  2 | 2
+(51 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: t1.a + 1 > 5 AND t1.a + 1 < 10
+-- Will infer t2.b > 5 AND t2.b < 10
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 > 5 and t1.a + 1 < 10;
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Seq Scan on t_int_text
+               Filter: (((a + 1) > 5) AND ((a + 1) < 10))
+         ->  Hash
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                     ->  Seq Scan on t_int2
+                           Filter: ((b > 5) AND (b < 10))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 > 5 and t1.a + 1 < 10;
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: t1.a + 1 > 3 AND t1.a + 1 < 7 AND t1.a + 1 <> 5
+-- Will infer t2.b > 3 AND t2.b < 7 AND t2.b <> 5
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 > 3 and t1.a + 1 < 7 and t1.a + 1 <> 5;
+                                                                       QUERY PLAN                                                                        
+---------------------------------------------------------------------------------------------------------------------------------------------------------
+ Hash Join
+   Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+   ->  Gather Motion 3:1  (slice1; segments: 3)
+         ->  Seq Scan on t_int_text
+               Filter: (((a + 1) > 3) AND ((a + 1) < 7) AND ((a + 1) <> 5) AND ((((a + 1) > 3) AND ((a + 1) < 5)) OR (((a + 1) > 5) AND ((a + 1) < 7))))
+   ->  Hash
+         ->  Gather Motion 3:1  (slice2; segments: 3)
+               ->  Seq Scan on t_int2
+                     Filter: (((b > 3) AND (b < 5)) OR ((b > 5) AND (b < 7)))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 > 3 and t1.a + 1 < 7 and t1.a + 1 <> 5;
+ a | b | c | a  | b 
+---+---+---+----+---
+ 3 | 3 | 3 | 14 | 4
+ 3 | 3 | 3 |  9 | 4
+ 3 | 3 | 3 | 49 | 4
+ 3 | 3 | 3 | 44 | 4
+ 3 | 3 | 3 | 39 | 4
+ 3 | 3 | 3 | 34 | 4
+ 3 | 3 | 3 | 29 | 4
+ 3 | 3 | 3 | 24 | 4
+ 3 | 3 | 3 | 19 | 4
+ 3 | 3 | 3 |  4 | 4
+(10 rows)
+
+-- Constraint: t1.a + 1 = 5 AND t1.a + 1 = 10 => Contradiction
+explain (costs off) select * from t_int_text where a + 1 = 5 and a + 1 = 10;
+              QUERY PLAN               
+---------------------------------------
+ Result
+   ->  Result
+         One-Time Filter: false
+ Optimizer: Pivotal Optimizer (GPORCA)
+(4 rows)
+
+select * from t_int_text where a + 1 = 5 and a + 1 = 10;
+ a | b | c 
+---+---+---
+(0 rows)
+
+-- Equivalence: {t1.a+1, t2.a}
+-- Constraint: t2.a <= 5
+-- Will infer: t1.a + 1 <= 5 pushed down to t1 scan
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.a where t2.a <= 5;
+                         QUERY PLAN                         
+------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.a)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a + 1)
+               ->  Seq Scan on t_int_text
+                     Filter: ((a + 1) <= 5)
+         ->  Hash
+               ->  Seq Scan on t_int2
+                     Filter: (a <= 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(11 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.a where t2.a <= 5;
+ a | b | c | a | b 
+---+---+---+---+---
+ 4 | 4 | 4 | 5 | 0
+ 4 | 4 | 4 | 5 | 0
+ 4 | 4 | 4 | 5 | 0
+ 4 | 4 | 4 | 5 | 0
+ 4 | 6 | 4 | 5 | 0
+ 4 | 6 | 4 | 5 | 0
+ 2 | 2 | 2 | 3 | 3
+ 3 | 3 | 3 | 4 | 4
+ 1 | 1 | 1 | 2 | 2
+ 0 | 0 | 0 | 1 | 1
+(10 rows)
+
+-- Equivalence: {(t1.a+1)*2, t2.a} (deeper phantom hierarchy)
+-- Constraint: t2.a = 20
+-- Will infer: (t1.a + 1) * 2 = 20 pushed down to t1 scan
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on (t1.a + 1) * 2 = t2.a where t2.a = 20;
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: (((t_int_text.a + 1) * 2) = t_int2.a)
+         ->  Seq Scan on t_int_text
+               Filter: (((a + 1) * 2) = 20)
+         ->  Hash
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                     ->  Seq Scan on t_int2
+                           Filter: (a = 20)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int2 t2 on (t1.a + 1) * 2 = t2.a where t2.a = 20;
+ a | b | c | a  | b 
+---+---+---+----+---
+ 9 | 9 | 9 | 20 | 0
+(1 row)
+
+-- Equivalence: {t1.a+1, t2.a+1} (phantom = phantom)
+-- Constraint: t2.a + 1 = 5
+-- Will infer: t1.a + 1 = 5 pushed down to t1's scan
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.a + 1 where t2.a + 1 = 5;
+                            QUERY PLAN                            
+------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = (t_int2.a + 1))
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a + 1)
+               ->  Seq Scan on t_int_text
+                     Filter: ((a + 1) = 5)
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: (t_int2.a + 1)
+                     ->  Seq Scan on t_int2
+                           Filter: ((a + 1) = 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.a + 1 where t2.a + 1 = 5;
+ a | b | c | a | b 
+---+---+---+---+---
+ 4 | 4 | 4 | 4 | 4
+ 4 | 4 | 4 | 4 | 4
+ 4 | 6 | 4 | 4 | 4
+(3 rows)
+
+-- Multi-column expression in join: (a + b) -- no phantom
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + t1.b = t2.a where t2.a = 5;
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + t_int_text.b) = t_int2.a)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a + t_int_text.b)
+               ->  Seq Scan on t_int_text
+                     Filter: ((a + b) = 5)
+         ->  Hash
+               ->  Seq Scan on t_int2
+                     Filter: (a = 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(11 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + t1.b = t2.a where t2.a = 5;
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- Equivalence: {t1.a + 1, t2.a + 1}  (self-join)
+-- Constraint: t2.a + 1 = 5
+-- Will infer: t1.a + 1 = 5 pushed down to t1's scan
+explain (costs off) select * from t_int_text t1 join t_int_text t2 on t1.a + 1 = t2.a + 1 where t2.a + 1 = 5;
+                        QUERY PLAN                        
+----------------------------------------------------------
+ Hash Join
+   Hash Cond: ((t_int_text.a + 1) = (t_int_text_1.a + 1))
+   ->  Gather Motion 3:1  (slice1; segments: 3)
+         ->  Seq Scan on t_int_text
+               Filter: ((a + 1) = 5)
+   ->  Hash
+         ->  Gather Motion 3:1  (slice2; segments: 3)
+               ->  Seq Scan on t_int_text t_int_text_1
+                     Filter: ((a + 1) = 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int_text t2 on t1.a + 1 = t2.a + 1 where t2.a + 1 = 5;
+ a | b | c | a | b | c 
+---+---+---+---+---+---
+ 4 | 4 | 4 | 4 | 6 | 4
+ 4 | 4 | 4 | 4 | 4 | 4
+ 4 | 4 | 4 | 4 | 4 | 4
+ 4 | 4 | 4 | 4 | 6 | 4
+ 4 | 4 | 4 | 4 | 4 | 4
+ 4 | 4 | 4 | 4 | 4 | 4
+ 4 | 6 | 4 | 4 | 6 | 4
+ 4 | 6 | 4 | 4 | 4 | 4
+ 4 | 6 | 4 | 4 | 4 | 4
+(9 rows)
+
+-- Equivalence: {t1.a + 1, t2.a, t3.a::bigint}
+-- Constraint: t2.a < 5
+-- Will infer: t1.a + 1 < 5 pushed down to t1's scan, t3.a::bigint < 5
+--            pushed down to t3's scan
+explain (costs off) select * from t_int_text t1
+  join t_int2 t2 on t1.a + 1 = t2.a
+  join t_int3 t3 on t2.a = t3.a::bigint
+  where t2.a < 5;
+                                                  QUERY PLAN                                                  
+--------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice4; segments: 3)
+   ->  Hash Join
+         Hash Cond: (((t_int_text.a + 1) = t_int2.a) AND (((t_int_text.a + 1))::bigint = (t_int3.a)::bigint))
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: ((t_int_text.a + 1))::bigint
+               ->  Seq Scan on t_int_text
+                     Filter: ((a + 1) < 5)
+         ->  Hash
+               ->  Hash Join
+                     Hash Cond: ((t_int3.a)::bigint = (t_int2.a)::bigint)
+                     ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                           Hash Key: (t_int3.a)::bigint
+                           ->  Seq Scan on t_int3
+                                 Filter: ((a)::bigint < 5)
+                     ->  Hash
+                           ->  Redistribute Motion 3:3  (slice3; segments: 3)
+                                 Hash Key: (t_int2.a)::bigint
+                                 ->  Seq Scan on t_int2
+                                       Filter: (a < 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(20 rows)
+
+select * from t_int_text t1
+  join t_int2 t2 on t1.a + 1 = t2.a
+  join t_int3 t3 on t2.a = t3.a::bigint
+  where t2.a < 5;
+ a | b | c | a | b | a | b 
+---+---+---+---+---+---+---
+ 2 | 2 | 2 | 3 | 3 | 3 | 3
+ 3 | 3 | 3 | 4 | 4 | 4 | 4
+ 1 | 1 | 1 | 2 | 2 | 2 | 2
+ 0 | 0 | 0 | 1 | 1 | 1 | 1
+(4 rows)
+
+-- Equivalence: {t1.a + 1, t2.a}  (LEFT JOIN)
+-- Constraint: t1.a + 1 < 5  (filter on the outer side)
+-- Will infer: t2.a < 5 pushed down to t2's scan. However, since the filter is
+-- on the outer side, the outer join can NOT be converted to inner join.
+explain (costs off) select * from t_int_text t1 left join t_int2 t2 on t1.a + 1 = t2.a where t1.a + 1 < 5;
+                         QUERY PLAN                         
+------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Left Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.a)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a + 1)
+               ->  Seq Scan on t_int_text
+                     Filter: ((a + 1) < 5)
+         ->  Hash
+               ->  Seq Scan on t_int2
+                     Filter: (a < 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(11 rows)
+
+select * from t_int_text t1 left join t_int2 t2 on t1.a + 1 = t2.a where t1.a + 1 < 5;
+ a  | b | c  | a | b 
+----+---+----+---+---
+  2 | 2 | 2  | 3 | 3
+  3 | 3 | 3  | 4 | 4
+  1 | 1 | 1  | 2 | 2
+ -5 | 5 | -5 |   |  
+  0 | 0 | 0  | 1 | 1
+ -1 | 1 | -1 |   |  
+(6 rows)
+
+-- Equivalence: {t1.a, t2.b}
+-- Constraint: t2.b + 1 > 4  (on a phantom of the equiv member t2.b)
+-- Will infer: t1.a + 1 > 4 pushed down to t1's scan.
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a = t2.b where t2.b + 1 > 4;
+                            QUERY PLAN                            
+------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: (t_int_text.a = t_int2.b)
+         ->  Seq Scan on t_int_text
+               Filter: ((a + 1) > 4)
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice1; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+                           Filter: ((b + 1) > 4)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(11 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a = t2.b where t2.b + 1 > 4;
+ a | b | c | a  | b 
+---+---+---+----+---
+ 4 | 4 | 4 | 39 | 4
+ 4 | 4 | 4 | 34 | 4
+ 4 | 4 | 4 | 29 | 4
+ 4 | 4 | 4 | 24 | 4
+ 4 | 4 | 4 | 19 | 4
+ 4 | 4 | 4 |  4 | 4
+ 4 | 4 | 4 | 14 | 4
+ 4 | 4 | 4 |  9 | 4
+ 4 | 4 | 4 | 49 | 4
+ 4 | 4 | 4 | 44 | 4
+ 4 | 4 | 4 | 39 | 4
+ 4 | 4 | 4 | 34 | 4
+ 4 | 4 | 4 | 29 | 4
+ 4 | 4 | 4 | 24 | 4
+ 4 | 4 | 4 | 19 | 4
+ 4 | 4 | 4 |  4 | 4
+ 4 | 4 | 4 | 14 | 4
+ 4 | 4 | 4 |  9 | 4
+ 4 | 4 | 4 | 49 | 4
+ 4 | 4 | 4 | 44 | 4
+ 4 | 6 | 4 | 39 | 4
+ 4 | 6 | 4 | 34 | 4
+ 4 | 6 | 4 | 29 | 4
+ 4 | 6 | 4 | 24 | 4
+ 4 | 6 | 4 | 19 | 4
+ 4 | 6 | 4 |  4 | 4
+ 4 | 6 | 4 | 14 | 4
+ 4 | 6 | 4 |  9 | 4
+ 4 | 6 | 4 | 49 | 4
+ 4 | 6 | 4 | 44 | 4
+(30 rows)
+
+-- Equivalence: {t1.a + 1, t2.b}
+-- Constraint: t2.b + 3 < 5 AND t2.b - 2 > -3  (two phantoms of t2.b)
+-- Will infer: (t1.a + 1) + 3 < 5 AND (t1.a + 1) - 2 > -3 pushed down to t1's
+-- scan.
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t2.b + 3 < 5 and t2.b - 2 > -3;
+                                      QUERY PLAN                                       
+---------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a + 1)
+               ->  Seq Scan on t_int_text
+                     Filter: ((((a + 1) + 3) < 5) AND (((a + 1) - 2) > '-3'::integer))
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+                           Filter: (((b + 3) < 5) AND ((b - 2) > '-3'::integer))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t2.b + 3 < 5 and t2.b - 2 > -3;
+ a  | b | c  | a  | b 
+----+---+----+----+---
+  0 | 0 | 0  | 21 | 1
+  0 | 0 | 0  | 11 | 1
+  0 | 0 | 0  |  6 | 1
+  0 | 0 | 0  | 46 | 1
+  0 | 0 | 0  | 36 | 1
+  0 | 0 | 0  | 31 | 1
+  0 | 0 | 0  | 26 | 1
+  0 | 0 | 0  |  1 | 1
+  0 | 0 | 0  | 41 | 1
+  0 | 0 | 0  | 16 | 1
+ -1 | 1 | -1 |  5 | 0
+ -1 | 1 | -1 | 25 | 0
+ -1 | 1 | -1 | 10 | 0
+ -1 | 1 | -1 |  5 | 0
+ -1 | 1 | -1 | 50 | 0
+ -1 | 1 | -1 | 40 | 0
+ -1 | 1 | -1 | 35 | 0
+ -1 | 1 | -1 | 30 | 0
+ -1 | 1 | -1 | 20 | 0
+ -1 | 1 | -1 | 15 | 0
+ -1 | 1 | -1 | 45 | 0
+(21 rows)
+
+----------------------------------------------------------------------
+-- GROUP 2: Scalar expression types — IS DISTINCT FROM (CScalarIDF)
+----------------------------------------------------------------------
+-- IS DISTINCT FROM is like <> but treats NULLs as equal values. The
+-- key difference: IDF considers NULL IDF 5 => true, while NULL <> 5
+-- => NULL (which filters out the row).
+-- Constraint: t1.a + 1 IDF 5 AND t1.a + 1 = 5 => Contradiction
+-- (For NULL tuples: NULL IDF 5 (TRUE) AND NULL = 5 (NULL) => FALSE)
+explain (costs off) select * from t_int_text t1 where t1.a + 1 is distinct from 5 and t1.a + 1 = 5;
+              QUERY PLAN               
+---------------------------------------
+ Result
+   ->  Result
+         One-Time Filter: false
+ Optimizer: Pivotal Optimizer (GPORCA)
+(4 rows)
+
+select * from t_int_text t1 where t1.a + 1 is distinct from 5 and t1.a + 1 = 5;
+ a | b | c 
+---+---+---
+(0 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: t1.a + 1 IS DISTINCT FROM 5 AND t1.a + 1 > 3
+-- Will infer: t2.b IS DISTINCT FROM 5 AND t2.b > 3
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 is distinct from 5 and t1.a + 1 > 3;
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Hash Join
+   Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+   ->  Gather Motion 3:1  (slice1; segments: 3)
+         ->  Seq Scan on t_int_text
+               Filter: (((a + 1) IS DISTINCT FROM 5) AND ((a + 1) > 3) AND ((((a + 1) > 3) AND ((a + 1) < 5)) OR ((a + 1) > 5)))
+   ->  Hash
+         ->  Gather Motion 3:1  (slice2; segments: 3)
+               ->  Seq Scan on t_int2
+                     Filter: (((b > 3) AND (b < 5)) OR (b > 5))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 is distinct from 5 and t1.a + 1 > 3;
+ a | b | c | a  | b 
+---+---+---+----+---
+ 3 | 3 | 3 | 14 | 4
+ 3 | 3 | 3 |  9 | 4
+ 3 | 3 | 3 | 49 | 4
+ 3 | 3 | 3 | 44 | 4
+ 3 | 3 | 3 | 39 | 4
+ 3 | 3 | 3 | 34 | 4
+ 3 | 3 | 3 | 29 | 4
+ 3 | 3 | 3 | 24 | 4
+ 3 | 3 | 3 | 19 | 4
+ 3 | 3 | 3 |  4 | 4
+(10 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: t1.a + 1 IS DISTINCT FROM NULL AND t1.a + 1 > 3 => t1.a + 1 > 3
+-- Will infer: t2.b > 3
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 is distinct from null and t1.a + 1 > 3;
+                                     QUERY PLAN                                     
+------------------------------------------------------------------------------------
+ Hash Join
+   Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+   ->  Gather Motion 3:1  (slice1; segments: 3)
+         ->  Seq Scan on t_int_text
+               Filter: (((a + 1) IS DISTINCT FROM NULL::integer) AND ((a + 1) > 3))
+   ->  Hash
+         ->  Gather Motion 3:1  (slice2; segments: 3)
+               ->  Seq Scan on t_int2
+                     Filter: (b > 3)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 is distinct from null and t1.a + 1 > 3;
+ a | b | c | a  | b 
+---+---+---+----+---
+ 3 | 3 | 3 | 14 | 4
+ 3 | 3 | 3 |  9 | 4
+ 3 | 3 | 3 | 49 | 4
+ 3 | 3 | 3 | 44 | 4
+ 3 | 3 | 3 | 39 | 4
+ 3 | 3 | 3 | 34 | 4
+ 3 | 3 | 3 | 29 | 4
+ 3 | 3 | 3 | 24 | 4
+ 3 | 3 | 3 | 19 | 4
+ 3 | 3 | 3 |  4 | 4
+(10 rows)
+
+-- Equivalence: {t2.b, t1.a+1} => t1.a + 1 IS NOT NULL
+-- Constraint: t1.a + 1 IS DISTINCT FROM 5 AND t1.a + 1 is NULL (AND t1.a + 1 IS NOT NULL) => Contradiction
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 is distinct from 5 and t1.a + 1 is null;
+              QUERY PLAN               
+---------------------------------------
+ Result
+   ->  Result
+         One-Time Filter: false
+ Optimizer: Pivotal Optimizer (GPORCA)
+(4 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 is distinct from 5 and t1.a + 1 is null;
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+----------------------------------------------------------------------
+-- GROUP 3: Scalar expression types — array comparison (CScalarArrayCmp)
+----------------------------------------------------------------------
+-- IN and NOT IN on expressions. The constraint framework derives a
+-- disjunction of point intervals for IN, and a conjunction of
+-- negated intervals for NOT IN.
+--
+-- The optimizer_array_constraints GUC controls whether array constraints
+-- are expanded into disjunctions/conjunctions of intervals.
+-- Baseline (OFF)
+set optimizer_array_constraints = off;
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: t1.a + 1 = 5 OR t1.a + 1 = 10 OR t1.a + 1 = 15
+-- Will infer: t2.b = 5 OR t2.b = 10 OR t2.b = 15
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 in (5, 10, 15);
+                                                           QUERY PLAN                                                           
+--------------------------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a + 1)
+               ->  Seq Scan on t_int_text
+                     Filter: (((a + 1) = ANY ('{5,10,15}'::integer[])) AND (((a + 1) = 5) OR ((a + 1) = 10) OR ((a + 1) = 15)))
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+                           Filter: ((b = 5) OR (b = 10) OR (b = 15))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 in (5, 10, 15);
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: t1.a + 1 < 5 OR (t1.a + 1 > 5 AND t1.a + 1 < 10) OR (t1.a + 1 > 10 AND t1.a + 1 < 15) OR t1.a + 1 > 15
+-- Will infer: t2.b < 5 OR (t2.b > 5 AND t2.b < 10) OR (t2.b > 10 AND t2.b < 15) OR t2.b > 15
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 not in (5, 10, 15);
+                                                                                         QUERY PLAN                                                                                         
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a + 1)
+               ->  Seq Scan on t_int_text
+                     Filter: (((a + 1) <> ALL ('{5,10,15}'::integer[])) AND (((a + 1) < 5) OR (((a + 1) > 5) AND ((a + 1) < 10)) OR (((a + 1) > 10) AND ((a + 1) < 15)) OR ((a + 1) > 15)))
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+                           Filter: ((b < 5) OR ((b > 5) AND (b < 10)) OR ((b > 10) AND (b < 15)) OR (b > 15))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 not in (5, 10, 15);
+ a  | b | c  | a  | b 
+----+---+----+----+---
+  2 | 2 | 2  | 43 | 3
+  2 | 2 | 2  | 33 | 3
+  2 | 2 | 2  | 28 | 3
+  2 | 2 | 2  | 13 | 3
+  2 | 2 | 2  | 48 | 3
+  2 | 2 | 2  | 38 | 3
+  2 | 2 | 2  | 23 | 3
+  2 | 2 | 2  | 18 | 3
+  2 | 2 | 2  |  8 | 3
+  2 | 2 | 2  |  3 | 3
+  3 | 3 | 3  | 14 | 4
+  3 | 3 | 3  |  9 | 4
+  3 | 3 | 3  | 49 | 4
+  3 | 3 | 3  | 44 | 4
+  3 | 3 | 3  | 39 | 4
+  3 | 3 | 3  | 34 | 4
+  3 | 3 | 3  | 29 | 4
+  3 | 3 | 3  | 24 | 4
+  3 | 3 | 3  | 19 | 4
+  3 | 3 | 3  |  4 | 4
+  1 | 1 | 1  | 32 | 2
+  1 | 1 | 1  | 17 | 2
+  1 | 1 | 1  | 47 | 2
+  1 | 1 | 1  | 12 | 2
+  1 | 1 | 1  | 42 | 2
+  1 | 1 | 1  | 37 | 2
+  1 | 1 | 1  | 27 | 2
+  1 | 1 | 1  | 22 | 2
+  1 | 1 | 1  |  7 | 2
+  1 | 1 | 1  |  2 | 2
+  0 | 0 | 0  | 21 | 1
+  0 | 0 | 0  | 11 | 1
+  0 | 0 | 0  |  6 | 1
+  0 | 0 | 0  | 46 | 1
+  0 | 0 | 0  | 36 | 1
+  0 | 0 | 0  | 31 | 1
+  0 | 0 | 0  | 26 | 1
+  0 | 0 | 0  |  1 | 1
+  0 | 0 | 0  | 41 | 1
+  0 | 0 | 0  | 16 | 1
+ -1 | 1 | -1 |  5 | 0
+ -1 | 1 | -1 | 25 | 0
+ -1 | 1 | -1 | 10 | 0
+ -1 | 1 | -1 |  5 | 0
+ -1 | 1 | -1 | 50 | 0
+ -1 | 1 | -1 | 40 | 0
+ -1 | 1 | -1 | 35 | 0
+ -1 | 1 | -1 | 30 | 0
+ -1 | 1 | -1 | 20 | 0
+ -1 | 1 | -1 | 15 | 0
+ -1 | 1 | -1 | 45 | 0
+(51 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: t1.a + 1 = 5::bigint OR t1.a + 1 = 10::bigint OR t1.a + 1 = 15::bigint
+-- Will infer: t2.b = 5::bigint OR t2.b = 10::bigint OR t2.b = 15::bigint
+-- The constant values are cast to bigint. Since int4 and int8 share the
+-- integer btree opfamily, the constraint derived from t1.a + 1 is used
+-- to infer a predicate on t2.b.
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 in (5::bigint, 10::bigint, 15::bigint);
+                                                                         QUERY PLAN                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a + 1)
+               ->  Seq Scan on t_int_text
+                     Filter: (((a + 1) = ANY ('{5,10,15}'::bigint[])) AND (((a + 1) = '5'::bigint) OR ((a + 1) = '10'::bigint) OR ((a + 1) = '15'::bigint)))
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+                           Filter: ((b = '5'::bigint) OR (b = '10'::bigint) OR (b = '15'::bigint))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 in (5::bigint, 10::bigint, 15::bigint);
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: (t1.a + 1)::numeric = 5.0 OR (t1.a + 1)::numeric = 10.0 OR (t1.a + 1)::numeric = 15.0
+-- Will infer: NO INFERENCE
+-- The constant values are cast to numeric. The equivalence is built between t1.a + 1
+-- and t2.b, but the constraint is built on (t1.a + 1)::numeric. There are two
+-- phantoms here. Since we only trace phantoms to their base column, instead of
+-- another phantom column, we aren't able to derive a constraint on t2.b.
+-- Thus, NO inference will occur.
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 in (5.0::numeric, 10.0::numeric, 15.0::numeric);
+                                      QUERY PLAN                                       
+---------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a + 1)
+               ->  Seq Scan on t_int_text
+                     Filter: (((a + 1))::numeric = ANY ('{5.0,10.0,15.0}'::numeric[]))
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+ Optimizer: Pivotal Optimizer (GPORCA)
+(12 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 in (5.0::numeric, 10.0::numeric, 15.0::numeric);
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- GUC ON
+set optimizer_array_constraints = on;
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: t1.a + 1 in (5, 10, 15)
+-- Will infer: t2.b in (5, 10, 15)
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 in (5, 10, 15);
+                                                  QUERY PLAN                                                   
+---------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Seq Scan on t_int_text
+               Filter: (((a + 1) = ANY ('{5,10,15}'::integer[])) AND ((a + 1) = ANY ('{5,10,15}'::integer[])))
+         ->  Hash
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                     ->  Seq Scan on t_int2
+                           Filter: (b = ANY ('{5,10,15}'::integer[]))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 in (5, 10, 15);
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: t1.a + 1 not in (5, 10, 15)
+-- Will infer: t2.b not in (5, 10, 15)
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 not in (5, 10, 15);
+                                                         QUERY PLAN                                                          
+-----------------------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: (t_int2.b = (t_int_text.a + 1))
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: t_int2.b
+               ->  Seq Scan on t_int2
+                     Filter: (b <> ALL ('{5,10,15}'::integer[]))
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: (t_int_text.a + 1)
+                     ->  Seq Scan on t_int_text
+                           Filter: (((a + 1) <> ALL ('{5,10,15}'::integer[])) AND ((a + 1) <> ALL ('{5,10,15}'::integer[])))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 not in (5, 10, 15);
+ a  | b | c  | a  | b 
+----+---+----+----+---
+  1 | 1 | 1  |  2 | 2
+  2 | 2 | 2  |  3 | 3
+  3 | 3 | 3  |  4 | 4
+  1 | 1 | 1  |  7 | 2
+  2 | 2 | 2  |  8 | 3
+  2 | 2 | 2  | 18 | 3
+  3 | 3 | 3  | 19 | 4
+  1 | 1 | 1  | 22 | 2
+  3 | 3 | 3  | 24 | 4
+  1 | 1 | 1  | 27 | 2
+  3 | 3 | 3  | 29 | 4
+  3 | 3 | 3  | 34 | 4
+  1 | 1 | 1  | 37 | 2
+  3 | 3 | 3  | 39 | 4
+  1 | 1 | 1  | 42 | 2
+  1 | 1 | 1  | 12 | 2
+  2 | 2 | 2  | 23 | 3
+  2 | 2 | 2  | 38 | 3
+  3 | 3 | 3  | 44 | 4
+  1 | 1 | 1  | 47 | 2
+  2 | 2 | 2  | 48 | 3
+  3 | 3 | 3  | 49 | 4
+  3 | 3 | 3  |  9 | 4
+  2 | 2 | 2  | 13 | 3
+  3 | 3 | 3  | 14 | 4
+  1 | 1 | 1  | 17 | 2
+  2 | 2 | 2  | 28 | 3
+  1 | 1 | 1  | 32 | 2
+  2 | 2 | 2  | 33 | 3
+  2 | 2 | 2  | 43 | 3
+  0 | 0 | 0  | 16 | 1
+  0 | 0 | 0  | 41 | 1
+ -1 | 1 | -1 | 45 | 0
+  0 | 0 | 0  |  1 | 1
+ -1 | 1 | -1 | 15 | 0
+ -1 | 1 | -1 | 20 | 0
+  0 | 0 | 0  | 26 | 1
+ -1 | 1 | -1 | 30 | 0
+  0 | 0 | 0  | 31 | 1
+ -1 | 1 | -1 | 35 | 0
+  0 | 0 | 0  | 36 | 1
+ -1 | 1 | -1 | 40 | 0
+  0 | 0 | 0  | 46 | 1
+ -1 | 1 | -1 | 50 | 0
+ -1 | 1 | -1 |  5 | 0
+  0 | 0 | 0  |  6 | 1
+ -1 | 1 | -1 | 10 | 0
+  0 | 0 | 0  | 11 | 1
+  0 | 0 | 0  | 21 | 1
+ -1 | 1 | -1 | 25 | 0
+ -1 | 1 | -1 |  5 | 0
+(51 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: t1.a + 1 in (5::bigint, 10::bigint, 15::bigint)
+-- Will infer: t2.b in (5::bigint, 10::bigint, 15::bigint)
+-- The constant values are cast to bigint. Since int4 and int8 share the
+-- integer btree opfamily, the constraint derived from t1.a + 1 is used
+-- to infer a predicate on t2.b.
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 in (5::bigint, 10::bigint, 15::bigint);
+                                                  QUERY PLAN                                                  
+--------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Seq Scan on t_int_text
+               Filter: (((a + 1) = ANY ('{5,10,15}'::bigint[])) AND ((a + 1) = ANY ('{5,10,15}'::integer[])))
+         ->  Hash
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                     ->  Seq Scan on t_int2
+                           Filter: (b = ANY ('{5,10,15}'::integer[]))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 in (5::bigint, 10::bigint, 15::bigint);
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: (t1.a + 1)::numeric in (5.0, 10.0, 15.0)
+-- Will infer: NO INFERENCE
+-- The constant values are cast to numeric. The equivalence is built between t1.a + 1
+-- and t2.b, but the constraint is built on (t1.a + 1)::numeric. There are two
+-- phantoms here. Since we only trace phantoms to their base column, instead of
+-- another phantom column, we aren't able to derive a constraint on t2.b.
+-- Thus, NO inference will occur.
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 in (5.0::numeric, 10.0::numeric, 15.0::numeric);
+                                      QUERY PLAN                                       
+---------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a + 1)
+               ->  Seq Scan on t_int_text
+                     Filter: (((a + 1))::numeric = ANY ('{5.0,10.0,15.0}'::numeric[]))
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+ Optimizer: Pivotal Optimizer (GPORCA)
+(12 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 in (5.0::numeric, 10.0::numeric, 15.0::numeric);
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- Restore GUC
+reset optimizer_array_constraints;
+----------------------------------------------------------------------
+-- GROUP 4: Scalar expression types — boolean operators (CScalarBoolOp)
+----------------------------------------------------------------------
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: NOT (t1.a + 1 > 5) => t1.a + 1 <= 5
+-- Will infer: t2.b <= 5
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where not (t1.a + 1 > 5);
+                            QUERY PLAN                            
+------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a + 1)
+               ->  Seq Scan on t_int_text
+                     Filter: ((a + 1) <= 5)
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+                           Filter: (b <= 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where not (t1.a + 1 > 5);
+ a  | b | c  | a  | b 
+----+---+----+----+---
+  0 | 0 | 0  | 21 | 1
+  0 | 0 | 0  | 11 | 1
+  0 | 0 | 0  |  6 | 1
+  0 | 0 | 0  | 46 | 1
+  0 | 0 | 0  | 36 | 1
+  0 | 0 | 0  | 31 | 1
+  0 | 0 | 0  | 26 | 1
+  0 | 0 | 0  |  1 | 1
+  0 | 0 | 0  | 41 | 1
+  0 | 0 | 0  | 16 | 1
+ -1 | 1 | -1 |  5 | 0
+ -1 | 1 | -1 | 25 | 0
+ -1 | 1 | -1 | 10 | 0
+ -1 | 1 | -1 |  5 | 0
+ -1 | 1 | -1 | 50 | 0
+ -1 | 1 | -1 | 40 | 0
+ -1 | 1 | -1 | 35 | 0
+ -1 | 1 | -1 | 30 | 0
+ -1 | 1 | -1 | 20 | 0
+ -1 | 1 | -1 | 15 | 0
+ -1 | 1 | -1 | 45 | 0
+  2 | 2 | 2  | 43 | 3
+  2 | 2 | 2  | 33 | 3
+  2 | 2 | 2  | 28 | 3
+  2 | 2 | 2  | 13 | 3
+  2 | 2 | 2  | 48 | 3
+  2 | 2 | 2  | 38 | 3
+  2 | 2 | 2  | 23 | 3
+  2 | 2 | 2  | 18 | 3
+  2 | 2 | 2  |  8 | 3
+  2 | 2 | 2  |  3 | 3
+  3 | 3 | 3  | 14 | 4
+  3 | 3 | 3  |  9 | 4
+  3 | 3 | 3  | 49 | 4
+  3 | 3 | 3  | 44 | 4
+  3 | 3 | 3  | 39 | 4
+  3 | 3 | 3  | 34 | 4
+  3 | 3 | 3  | 29 | 4
+  3 | 3 | 3  | 24 | 4
+  3 | 3 | 3  | 19 | 4
+  3 | 3 | 3  |  4 | 4
+  1 | 1 | 1  | 32 | 2
+  1 | 1 | 1  | 17 | 2
+  1 | 1 | 1  | 47 | 2
+  1 | 1 | 1  | 12 | 2
+  1 | 1 | 1  | 42 | 2
+  1 | 1 | 1  | 37 | 2
+  1 | 1 | 1  | 27 | 2
+  1 | 1 | 1  | 22 | 2
+  1 | 1 | 1  |  7 | 2
+  1 | 1 | 1  |  2 | 2
+(51 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: t1.a + 1 = 5 OR t1.a + 1 = 10
+-- Will infer: t2.b = 5 OR t2.b = 10
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 = 5 or t1.a + 1 = 10;
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Seq Scan on t_int_text
+               Filter: (((a + 1) = 5) OR ((a + 1) = 10))
+         ->  Hash
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                     ->  Seq Scan on t_int2
+                           Filter: ((b = 5) OR (b = 10))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 = 5 or t1.a + 1 = 10;
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: t1.a + 1 >= 5 AND t1.a + 1 <= 10
+-- Will infer: t2.b >= 5 AND t2.b <= 10
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 >= 5 and t1.a + 1 <= 10;
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Seq Scan on t_int_text
+               Filter: (((a + 1) >= 5) AND ((a + 1) <= 10))
+         ->  Hash
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                     ->  Seq Scan on t_int2
+                           Filter: ((b >= 5) AND (b <= 10))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where t1.a + 1 >= 5 and t1.a + 1 <= 10;
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- AND with multiple phantoms on the same base column: groups children by phantom colref
+-- Equivalence: {t2.b, t1.a+1}, {t3.b, t1.a*2}
+-- Constraint: 5 < t1.a+1 < 11, 2 < t1.a*2 < 20
+-- Will infer: t2.b > 5 AND t2.b < 11 AND t3.b < 20 AND t3.b > 2
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b join t_int3 t3 on t1.a * 2 = t3.b where (t1.a + 1 > 5) and (t1.a * 2 < 20) and (t1.a + 1 < 11) and (t1.a * 2 > 2);
+                                                QUERY PLAN                                                 
+-----------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice4; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a * 2) = t_int3.b)
+         ->  Redistribute Motion 3:3  (slice2; segments: 3)
+               Hash Key: (t_int_text.a * 2)
+               ->  Hash Join
+                     Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+                     ->  Seq Scan on t_int_text
+                           Filter: (((a + 1) > 5) AND ((a * 2) < 20) AND ((a + 1) < 11) AND ((a * 2) > 2))
+                     ->  Hash
+                           ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                                 ->  Seq Scan on t_int2
+                                       Filter: ((b > 5) AND (b < 11))
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice3; segments: 3)
+                     Hash Key: t_int3.b
+                     ->  Seq Scan on t_int3
+                           Filter: ((b > 2) AND (b < 20))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(19 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b join t_int3 t3 on t1.a * 2 = t3.b where (t1.a + 1 > 5) and (t1.a * 2 < 20) and (t1.a + 1 < 11) and (t1.a * 2 > 2);
+ a | b | c | a | b | a | b 
+---+---+---+---+---+---+---
+(0 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: FALSE (AND with false child is contradiction)
+-- Will infer: false
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where (t1.a + 1 = 5) and false;
+              QUERY PLAN               
+---------------------------------------
+ Result
+   ->  Result
+         One-Time Filter: false
+ Optimizer: Pivotal Optimizer (GPORCA)
+(4 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where (t1.a + 1 = 5) and false;
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: t1.a + 1 = 5 (TRUE child is skipped in AND)
+-- Will infer: t2.b = 5
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where (t1.a + 1 = 5) and true;
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Seq Scan on t_int_text
+               Filter: ((a + 1) = 5)
+         ->  Hash
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                     ->  Seq Scan on t_int2
+                           Filter: (b = 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where (t1.a + 1 = 5) and true;
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- OR with multiple phantoms on the same base column: groups children by phantom colref
+-- Disjunction across different phantom colrefs disqualifies per-column interval.
+-- Equivalence: {t2.b, t1.a+1}, {t3.b, t1.a*2}
+-- Constraint: NO CONSTRAINT
+-- Will infer: NO INFERENCE
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b join t_int3 t3 on t1.a * 2 = t3.b where (t1.a + 1 > 5) or (t1.a * 2 < 20);
+                                                             QUERY PLAN                                                              
+-------------------------------------------------------------------------------------------------------------------------------------
+ Hash Join
+   Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+   ->  Gather Motion 3:1  (slice3; segments: 3)
+         ->  Hash Join
+               Hash Cond: (t_int3.b = (t_int_text.a * 2))
+               ->  Redistribute Motion 3:3  (slice1; segments: 3)
+                     Hash Key: t_int3.b
+                     ->  Seq Scan on t_int3
+               ->  Hash
+                     ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                           Hash Key: (t_int_text.a * 2)
+                           ->  Seq Scan on t_int_text
+                                 Filter: ((((a + 1) > 5) OR ((a * 2) < 20)) AND (NOT ((a + 1) IS NULL)) AND (NOT ((a * 2) IS NULL)))
+   ->  Hash
+         ->  Gather Motion 3:1  (slice4; segments: 3)
+               ->  Seq Scan on t_int2
+ Optimizer: Pivotal Optimizer (GPORCA)
+(17 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b join t_int3 t3 on t1.a * 2 = t3.b where (t1.a + 1 > 5) or (t1.a * 2 < 20);
+ a | b | c | a  | b | a  | b 
+---+---+---+----+---+----+---
+ 3 | 3 | 3 | 14 | 4 | 27 | 6
+ 3 | 3 | 3 |  9 | 4 | 27 | 6
+ 3 | 3 | 3 | 39 | 4 | 27 | 6
+ 3 | 3 | 3 | 34 | 4 | 27 | 6
+ 3 | 3 | 3 | 29 | 4 | 27 | 6
+ 3 | 3 | 3 | 24 | 4 | 27 | 6
+ 3 | 3 | 3 | 19 | 4 | 27 | 6
+ 3 | 3 | 3 |  4 | 4 | 27 | 6
+ 3 | 3 | 3 | 49 | 4 | 27 | 6
+ 3 | 3 | 3 | 44 | 4 | 27 | 6
+ 3 | 3 | 3 | 14 | 4 | 34 | 6
+ 3 | 3 | 3 |  9 | 4 | 34 | 6
+ 3 | 3 | 3 | 39 | 4 | 34 | 6
+ 3 | 3 | 3 | 34 | 4 | 34 | 6
+ 3 | 3 | 3 | 29 | 4 | 34 | 6
+ 3 | 3 | 3 | 24 | 4 | 34 | 6
+ 3 | 3 | 3 | 19 | 4 | 34 | 6
+ 3 | 3 | 3 |  4 | 4 | 34 | 6
+ 3 | 3 | 3 | 49 | 4 | 34 | 6
+ 3 | 3 | 3 | 44 | 4 | 34 | 6
+ 3 | 3 | 3 | 14 | 4 | 41 | 6
+ 3 | 3 | 3 |  9 | 4 | 41 | 6
+ 3 | 3 | 3 | 39 | 4 | 41 | 6
+ 3 | 3 | 3 | 34 | 4 | 41 | 6
+ 3 | 3 | 3 | 29 | 4 | 41 | 6
+ 3 | 3 | 3 | 24 | 4 | 41 | 6
+ 3 | 3 | 3 | 19 | 4 | 41 | 6
+ 3 | 3 | 3 |  4 | 4 | 41 | 6
+ 3 | 3 | 3 | 49 | 4 | 41 | 6
+ 3 | 3 | 3 | 44 | 4 | 41 | 6
+ 3 | 3 | 3 | 14 | 4 | 55 | 6
+ 3 | 3 | 3 |  9 | 4 | 55 | 6
+ 3 | 3 | 3 | 39 | 4 | 55 | 6
+ 3 | 3 | 3 | 34 | 4 | 55 | 6
+ 3 | 3 | 3 | 29 | 4 | 55 | 6
+ 3 | 3 | 3 | 24 | 4 | 55 | 6
+ 3 | 3 | 3 | 19 | 4 | 55 | 6
+ 3 | 3 | 3 |  4 | 4 | 55 | 6
+ 3 | 3 | 3 | 49 | 4 | 55 | 6
+ 3 | 3 | 3 | 44 | 4 | 55 | 6
+ 3 | 3 | 3 | 14 | 4 | 20 | 6
+ 3 | 3 | 3 |  9 | 4 | 20 | 6
+ 3 | 3 | 3 | 39 | 4 | 20 | 6
+ 3 | 3 | 3 | 34 | 4 | 20 | 6
+ 3 | 3 | 3 | 29 | 4 | 20 | 6
+ 3 | 3 | 3 | 24 | 4 | 20 | 6
+ 3 | 3 | 3 | 19 | 4 | 20 | 6
+ 3 | 3 | 3 |  4 | 4 | 20 | 6
+ 3 | 3 | 3 | 49 | 4 | 20 | 6
+ 3 | 3 | 3 | 44 | 4 | 20 | 6
+ 3 | 3 | 3 | 14 | 4 | 48 | 6
+ 3 | 3 | 3 |  9 | 4 | 48 | 6
+ 3 | 3 | 3 | 39 | 4 | 48 | 6
+ 3 | 3 | 3 | 34 | 4 | 48 | 6
+ 3 | 3 | 3 | 29 | 4 | 48 | 6
+ 3 | 3 | 3 | 24 | 4 | 48 | 6
+ 3 | 3 | 3 | 19 | 4 | 48 | 6
+ 3 | 3 | 3 |  4 | 4 | 48 | 6
+ 3 | 3 | 3 | 49 | 4 | 48 | 6
+ 3 | 3 | 3 | 44 | 4 | 48 | 6
+ 3 | 3 | 3 | 14 | 4 | 69 | 6
+ 3 | 3 | 3 |  9 | 4 | 69 | 6
+ 3 | 3 | 3 | 39 | 4 | 69 | 6
+ 3 | 3 | 3 | 34 | 4 | 69 | 6
+ 3 | 3 | 3 | 29 | 4 | 69 | 6
+ 3 | 3 | 3 | 24 | 4 | 69 | 6
+ 3 | 3 | 3 | 19 | 4 | 69 | 6
+ 3 | 3 | 3 |  4 | 4 | 69 | 6
+ 3 | 3 | 3 | 49 | 4 | 69 | 6
+ 3 | 3 | 3 | 44 | 4 | 69 | 6
+ 3 | 3 | 3 | 14 | 4 |  6 | 6
+ 3 | 3 | 3 |  9 | 4 |  6 | 6
+ 3 | 3 | 3 | 39 | 4 |  6 | 6
+ 3 | 3 | 3 | 34 | 4 |  6 | 6
+ 3 | 3 | 3 | 29 | 4 |  6 | 6
+ 3 | 3 | 3 | 24 | 4 |  6 | 6
+ 3 | 3 | 3 | 19 | 4 |  6 | 6
+ 3 | 3 | 3 |  4 | 4 |  6 | 6
+ 3 | 3 | 3 | 49 | 4 |  6 | 6
+ 3 | 3 | 3 | 44 | 4 |  6 | 6
+ 3 | 3 | 3 | 14 | 4 | 13 | 6
+ 3 | 3 | 3 |  9 | 4 | 13 | 6
+ 3 | 3 | 3 | 39 | 4 | 13 | 6
+ 3 | 3 | 3 | 34 | 4 | 13 | 6
+ 3 | 3 | 3 | 29 | 4 | 13 | 6
+ 3 | 3 | 3 | 24 | 4 | 13 | 6
+ 3 | 3 | 3 | 19 | 4 | 13 | 6
+ 3 | 3 | 3 |  4 | 4 | 13 | 6
+ 3 | 3 | 3 | 49 | 4 | 13 | 6
+ 3 | 3 | 3 | 44 | 4 | 13 | 6
+ 3 | 3 | 3 | 14 | 4 | 62 | 6
+ 3 | 3 | 3 |  9 | 4 | 62 | 6
+ 3 | 3 | 3 | 39 | 4 | 62 | 6
+ 3 | 3 | 3 | 34 | 4 | 62 | 6
+ 3 | 3 | 3 | 29 | 4 | 62 | 6
+ 3 | 3 | 3 | 24 | 4 | 62 | 6
+ 3 | 3 | 3 | 19 | 4 | 62 | 6
+ 3 | 3 | 3 |  4 | 4 | 62 | 6
+ 3 | 3 | 3 | 49 | 4 | 62 | 6
+ 3 | 3 | 3 | 44 | 4 | 62 | 6
+ 1 | 1 | 1 | 32 | 2 |  2 | 2
+ 1 | 1 | 1 | 17 | 2 |  2 | 2
+ 1 | 1 | 1 | 42 | 2 |  2 | 2
+ 1 | 1 | 1 | 37 | 2 |  2 | 2
+ 1 | 1 | 1 | 27 | 2 |  2 | 2
+ 1 | 1 | 1 | 22 | 2 |  2 | 2
+ 1 | 1 | 1 |  7 | 2 |  2 | 2
+ 1 | 1 | 1 |  2 | 2 |  2 | 2
+ 1 | 1 | 1 | 47 | 2 |  2 | 2
+ 1 | 1 | 1 | 12 | 2 |  2 | 2
+ 2 | 2 | 2 | 43 | 3 |  4 | 4
+ 2 | 2 | 2 | 33 | 3 |  4 | 4
+ 2 | 2 | 2 | 28 | 3 |  4 | 4
+ 2 | 2 | 2 | 13 | 3 |  4 | 4
+ 2 | 2 | 2 | 18 | 3 |  4 | 4
+ 2 | 2 | 2 |  8 | 3 |  4 | 4
+ 2 | 2 | 2 |  3 | 3 |  4 | 4
+ 2 | 2 | 2 | 48 | 3 |  4 | 4
+ 2 | 2 | 2 | 38 | 3 |  4 | 4
+ 2 | 2 | 2 | 23 | 3 |  4 | 4
+ 1 | 1 | 1 | 32 | 2 | 16 | 2
+ 1 | 1 | 1 | 17 | 2 | 16 | 2
+ 1 | 1 | 1 | 42 | 2 | 16 | 2
+ 1 | 1 | 1 | 37 | 2 | 16 | 2
+ 1 | 1 | 1 | 27 | 2 | 16 | 2
+ 1 | 1 | 1 | 22 | 2 | 16 | 2
+ 1 | 1 | 1 |  7 | 2 | 16 | 2
+ 1 | 1 | 1 |  2 | 2 | 16 | 2
+ 1 | 1 | 1 | 47 | 2 | 16 | 2
+ 1 | 1 | 1 | 12 | 2 | 16 | 2
+ 2 | 2 | 2 | 43 | 3 | 18 | 4
+ 2 | 2 | 2 | 33 | 3 | 18 | 4
+ 2 | 2 | 2 | 28 | 3 | 18 | 4
+ 2 | 2 | 2 | 13 | 3 | 18 | 4
+ 2 | 2 | 2 | 18 | 3 | 18 | 4
+ 2 | 2 | 2 |  8 | 3 | 18 | 4
+ 2 | 2 | 2 |  3 | 3 | 18 | 4
+ 2 | 2 | 2 | 48 | 3 | 18 | 4
+ 2 | 2 | 2 | 38 | 3 | 18 | 4
+ 2 | 2 | 2 | 23 | 3 | 18 | 4
+ 1 | 1 | 1 | 32 | 2 | 37 | 2
+ 1 | 1 | 1 | 17 | 2 | 37 | 2
+ 1 | 1 | 1 | 42 | 2 | 37 | 2
+ 1 | 1 | 1 | 37 | 2 | 37 | 2
+ 1 | 1 | 1 | 27 | 2 | 37 | 2
+ 1 | 1 | 1 | 22 | 2 | 37 | 2
+ 1 | 1 | 1 |  7 | 2 | 37 | 2
+ 1 | 1 | 1 |  2 | 2 | 37 | 2
+ 1 | 1 | 1 | 47 | 2 | 37 | 2
+ 1 | 1 | 1 | 12 | 2 | 37 | 2
+ 2 | 2 | 2 | 43 | 3 | 39 | 4
+ 2 | 2 | 2 | 33 | 3 | 39 | 4
+ 2 | 2 | 2 | 28 | 3 | 39 | 4
+ 2 | 2 | 2 | 13 | 3 | 39 | 4
+ 2 | 2 | 2 | 18 | 3 | 39 | 4
+ 2 | 2 | 2 |  8 | 3 | 39 | 4
+ 2 | 2 | 2 |  3 | 3 | 39 | 4
+ 2 | 2 | 2 | 48 | 3 | 39 | 4
+ 2 | 2 | 2 | 38 | 3 | 39 | 4
+ 2 | 2 | 2 | 23 | 3 | 39 | 4
+ 1 | 1 | 1 | 32 | 2 | 51 | 2
+ 1 | 1 | 1 | 17 | 2 | 51 | 2
+ 1 | 1 | 1 | 42 | 2 | 51 | 2
+ 1 | 1 | 1 | 37 | 2 | 51 | 2
+ 1 | 1 | 1 | 27 | 2 | 51 | 2
+ 1 | 1 | 1 | 22 | 2 | 51 | 2
+ 1 | 1 | 1 |  7 | 2 | 51 | 2
+ 1 | 1 | 1 |  2 | 2 | 51 | 2
+ 1 | 1 | 1 | 47 | 2 | 51 | 2
+ 1 | 1 | 1 | 12 | 2 | 51 | 2
+ 2 | 2 | 2 | 43 | 3 | 53 | 4
+ 2 | 2 | 2 | 33 | 3 | 53 | 4
+ 2 | 2 | 2 | 28 | 3 | 53 | 4
+ 2 | 2 | 2 | 13 | 3 | 53 | 4
+ 2 | 2 | 2 | 18 | 3 | 53 | 4
+ 2 | 2 | 2 |  8 | 3 | 53 | 4
+ 2 | 2 | 2 |  3 | 3 | 53 | 4
+ 2 | 2 | 2 | 48 | 3 | 53 | 4
+ 2 | 2 | 2 | 38 | 3 | 53 | 4
+ 2 | 2 | 2 | 23 | 3 | 53 | 4
+ 2 | 2 | 2 | 43 | 3 | 60 | 4
+ 2 | 2 | 2 | 33 | 3 | 60 | 4
+ 2 | 2 | 2 | 28 | 3 | 60 | 4
+ 2 | 2 | 2 | 13 | 3 | 60 | 4
+ 2 | 2 | 2 | 18 | 3 | 60 | 4
+ 2 | 2 | 2 |  8 | 3 | 60 | 4
+ 2 | 2 | 2 |  3 | 3 | 60 | 4
+ 2 | 2 | 2 | 48 | 3 | 60 | 4
+ 2 | 2 | 2 | 38 | 3 | 60 | 4
+ 2 | 2 | 2 | 23 | 3 | 60 | 4
+ 1 | 1 | 1 | 32 | 2 | 65 | 2
+ 1 | 1 | 1 | 17 | 2 | 65 | 2
+ 1 | 1 | 1 | 42 | 2 | 65 | 2
+ 1 | 1 | 1 | 37 | 2 | 65 | 2
+ 1 | 1 | 1 | 27 | 2 | 65 | 2
+ 1 | 1 | 1 | 22 | 2 | 65 | 2
+ 1 | 1 | 1 |  7 | 2 | 65 | 2
+ 1 | 1 | 1 |  2 | 2 | 65 | 2
+ 1 | 1 | 1 | 47 | 2 | 65 | 2
+ 1 | 1 | 1 | 12 | 2 | 65 | 2
+ 1 | 1 | 1 | 32 | 2 | 23 | 2
+ 1 | 1 | 1 | 17 | 2 | 23 | 2
+ 1 | 1 | 1 | 42 | 2 | 23 | 2
+ 1 | 1 | 1 | 37 | 2 | 23 | 2
+ 1 | 1 | 1 | 27 | 2 | 23 | 2
+ 1 | 1 | 1 | 22 | 2 | 23 | 2
+ 1 | 1 | 1 |  7 | 2 | 23 | 2
+ 1 | 1 | 1 |  2 | 2 | 23 | 2
+ 1 | 1 | 1 | 47 | 2 | 23 | 2
+ 1 | 1 | 1 | 12 | 2 | 23 | 2
+ 1 | 1 | 1 | 32 | 2 | 30 | 2
+ 1 | 1 | 1 | 17 | 2 | 30 | 2
+ 1 | 1 | 1 | 42 | 2 | 30 | 2
+ 1 | 1 | 1 | 37 | 2 | 30 | 2
+ 1 | 1 | 1 | 27 | 2 | 30 | 2
+ 1 | 1 | 1 | 22 | 2 | 30 | 2
+ 1 | 1 | 1 |  7 | 2 | 30 | 2
+ 1 | 1 | 1 |  2 | 2 | 30 | 2
+ 1 | 1 | 1 | 47 | 2 | 30 | 2
+ 1 | 1 | 1 | 12 | 2 | 30 | 2
+ 1 | 1 | 1 | 32 | 2 | 44 | 2
+ 1 | 1 | 1 | 17 | 2 | 44 | 2
+ 1 | 1 | 1 | 42 | 2 | 44 | 2
+ 1 | 1 | 1 | 37 | 2 | 44 | 2
+ 1 | 1 | 1 | 27 | 2 | 44 | 2
+ 1 | 1 | 1 | 22 | 2 | 44 | 2
+ 1 | 1 | 1 |  7 | 2 | 44 | 2
+ 1 | 1 | 1 |  2 | 2 | 44 | 2
+ 1 | 1 | 1 | 47 | 2 | 44 | 2
+ 1 | 1 | 1 | 12 | 2 | 44 | 2
+ 2 | 2 | 2 | 43 | 3 | 46 | 4
+ 2 | 2 | 2 | 33 | 3 | 46 | 4
+ 2 | 2 | 2 | 28 | 3 | 46 | 4
+ 2 | 2 | 2 | 13 | 3 | 46 | 4
+ 2 | 2 | 2 | 18 | 3 | 46 | 4
+ 2 | 2 | 2 |  8 | 3 | 46 | 4
+ 2 | 2 | 2 |  3 | 3 | 46 | 4
+ 2 | 2 | 2 | 48 | 3 | 46 | 4
+ 2 | 2 | 2 | 38 | 3 | 46 | 4
+ 2 | 2 | 2 | 23 | 3 | 46 | 4
+ 1 | 1 | 1 | 32 | 2 |  9 | 2
+ 1 | 1 | 1 | 17 | 2 |  9 | 2
+ 1 | 1 | 1 | 42 | 2 |  9 | 2
+ 1 | 1 | 1 | 37 | 2 |  9 | 2
+ 1 | 1 | 1 | 27 | 2 |  9 | 2
+ 1 | 1 | 1 | 22 | 2 |  9 | 2
+ 1 | 1 | 1 |  7 | 2 |  9 | 2
+ 1 | 1 | 1 |  2 | 2 |  9 | 2
+ 1 | 1 | 1 | 47 | 2 |  9 | 2
+ 1 | 1 | 1 | 12 | 2 |  9 | 2
+ 2 | 2 | 2 | 43 | 3 | 11 | 4
+ 2 | 2 | 2 | 33 | 3 | 11 | 4
+ 2 | 2 | 2 | 28 | 3 | 11 | 4
+ 2 | 2 | 2 | 13 | 3 | 11 | 4
+ 2 | 2 | 2 | 18 | 3 | 11 | 4
+ 2 | 2 | 2 |  8 | 3 | 11 | 4
+ 2 | 2 | 2 |  3 | 3 | 11 | 4
+ 2 | 2 | 2 | 48 | 3 | 11 | 4
+ 2 | 2 | 2 | 38 | 3 | 11 | 4
+ 2 | 2 | 2 | 23 | 3 | 11 | 4
+ 2 | 2 | 2 | 43 | 3 | 25 | 4
+ 2 | 2 | 2 | 33 | 3 | 25 | 4
+ 2 | 2 | 2 | 28 | 3 | 25 | 4
+ 2 | 2 | 2 | 13 | 3 | 25 | 4
+ 2 | 2 | 2 | 18 | 3 | 25 | 4
+ 2 | 2 | 2 |  8 | 3 | 25 | 4
+ 2 | 2 | 2 |  3 | 3 | 25 | 4
+ 2 | 2 | 2 | 48 | 3 | 25 | 4
+ 2 | 2 | 2 | 38 | 3 | 25 | 4
+ 2 | 2 | 2 | 23 | 3 | 25 | 4
+ 2 | 2 | 2 | 43 | 3 | 32 | 4
+ 2 | 2 | 2 | 33 | 3 | 32 | 4
+ 2 | 2 | 2 | 28 | 3 | 32 | 4
+ 2 | 2 | 2 | 13 | 3 | 32 | 4
+ 2 | 2 | 2 | 18 | 3 | 32 | 4
+ 2 | 2 | 2 |  8 | 3 | 32 | 4
+ 2 | 2 | 2 |  3 | 3 | 32 | 4
+ 2 | 2 | 2 | 48 | 3 | 32 | 4
+ 2 | 2 | 2 | 38 | 3 | 32 | 4
+ 2 | 2 | 2 | 23 | 3 | 32 | 4
+ 1 | 1 | 1 | 32 | 2 | 58 | 2
+ 1 | 1 | 1 | 17 | 2 | 58 | 2
+ 1 | 1 | 1 | 42 | 2 | 58 | 2
+ 1 | 1 | 1 | 37 | 2 | 58 | 2
+ 1 | 1 | 1 | 27 | 2 | 58 | 2
+ 1 | 1 | 1 | 22 | 2 | 58 | 2
+ 1 | 1 | 1 |  7 | 2 | 58 | 2
+ 1 | 1 | 1 |  2 | 2 | 58 | 2
+ 1 | 1 | 1 | 47 | 2 | 58 | 2
+ 1 | 1 | 1 | 12 | 2 | 58 | 2
+ 2 | 2 | 2 | 43 | 3 | 67 | 4
+ 2 | 2 | 2 | 33 | 3 | 67 | 4
+ 2 | 2 | 2 | 28 | 3 | 67 | 4
+ 2 | 2 | 2 | 13 | 3 | 67 | 4
+ 2 | 2 | 2 | 18 | 3 | 67 | 4
+ 2 | 2 | 2 |  8 | 3 | 67 | 4
+ 2 | 2 | 2 |  3 | 3 | 67 | 4
+ 2 | 2 | 2 | 48 | 3 | 67 | 4
+ 2 | 2 | 2 | 38 | 3 | 67 | 4
+ 2 | 2 | 2 | 23 | 3 | 67 | 4
+ 0 | 0 | 0 | 21 | 1 |  7 | 0
+ 0 | 0 | 0 | 11 | 1 |  7 | 0
+ 0 | 0 | 0 |  6 | 1 |  7 | 0
+ 0 | 0 | 0 | 41 | 1 |  7 | 0
+ 0 | 0 | 0 | 16 | 1 |  7 | 0
+ 0 | 0 | 0 | 46 | 1 |  7 | 0
+ 0 | 0 | 0 | 36 | 1 |  7 | 0
+ 0 | 0 | 0 | 31 | 1 |  7 | 0
+ 0 | 0 | 0 | 26 | 1 |  7 | 0
+ 0 | 0 | 0 |  1 | 1 |  7 | 0
+ 0 | 0 | 0 | 21 | 1 | 42 | 0
+ 0 | 0 | 0 | 11 | 1 | 42 | 0
+ 0 | 0 | 0 |  6 | 1 | 42 | 0
+ 0 | 0 | 0 | 41 | 1 | 42 | 0
+ 0 | 0 | 0 | 16 | 1 | 42 | 0
+ 0 | 0 | 0 | 46 | 1 | 42 | 0
+ 0 | 0 | 0 | 36 | 1 | 42 | 0
+ 0 | 0 | 0 | 31 | 1 | 42 | 0
+ 0 | 0 | 0 | 26 | 1 | 42 | 0
+ 0 | 0 | 0 |  1 | 1 | 42 | 0
+ 0 | 0 | 0 | 21 | 1 | 70 | 0
+ 0 | 0 | 0 | 11 | 1 | 70 | 0
+ 0 | 0 | 0 |  6 | 1 | 70 | 0
+ 0 | 0 | 0 | 41 | 1 | 70 | 0
+ 0 | 0 | 0 | 16 | 1 | 70 | 0
+ 0 | 0 | 0 | 46 | 1 | 70 | 0
+ 0 | 0 | 0 | 36 | 1 | 70 | 0
+ 0 | 0 | 0 | 31 | 1 | 70 | 0
+ 0 | 0 | 0 | 26 | 1 | 70 | 0
+ 0 | 0 | 0 |  1 | 1 | 70 | 0
+ 0 | 0 | 0 | 21 | 1 | 35 | 0
+ 0 | 0 | 0 | 11 | 1 | 35 | 0
+ 0 | 0 | 0 |  6 | 1 | 35 | 0
+ 0 | 0 | 0 | 41 | 1 | 35 | 0
+ 0 | 0 | 0 | 16 | 1 | 35 | 0
+ 0 | 0 | 0 | 46 | 1 | 35 | 0
+ 0 | 0 | 0 | 36 | 1 | 35 | 0
+ 0 | 0 | 0 | 31 | 1 | 35 | 0
+ 0 | 0 | 0 | 26 | 1 | 35 | 0
+ 0 | 0 | 0 |  1 | 1 | 35 | 0
+ 0 | 0 | 0 | 21 | 1 | 49 | 0
+ 0 | 0 | 0 | 11 | 1 | 49 | 0
+ 0 | 0 | 0 |  6 | 1 | 49 | 0
+ 0 | 0 | 0 | 41 | 1 | 49 | 0
+ 0 | 0 | 0 | 16 | 1 | 49 | 0
+ 0 | 0 | 0 | 46 | 1 | 49 | 0
+ 0 | 0 | 0 | 36 | 1 | 49 | 0
+ 0 | 0 | 0 | 31 | 1 | 49 | 0
+ 0 | 0 | 0 | 26 | 1 | 49 | 0
+ 0 | 0 | 0 |  1 | 1 | 49 | 0
+ 0 | 0 | 0 | 21 | 1 |  0 | 0
+ 0 | 0 | 0 | 11 | 1 |  0 | 0
+ 0 | 0 | 0 |  6 | 1 |  0 | 0
+ 0 | 0 | 0 | 41 | 1 |  0 | 0
+ 0 | 0 | 0 | 16 | 1 |  0 | 0
+ 0 | 0 | 0 | 46 | 1 |  0 | 0
+ 0 | 0 | 0 | 36 | 1 |  0 | 0
+ 0 | 0 | 0 | 31 | 1 |  0 | 0
+ 0 | 0 | 0 | 26 | 1 |  0 | 0
+ 0 | 0 | 0 |  1 | 1 |  0 | 0
+ 0 | 0 | 0 | 21 | 1 | 14 | 0
+ 0 | 0 | 0 | 11 | 1 | 14 | 0
+ 0 | 0 | 0 |  6 | 1 | 14 | 0
+ 0 | 0 | 0 | 41 | 1 | 14 | 0
+ 0 | 0 | 0 | 16 | 1 | 14 | 0
+ 0 | 0 | 0 | 46 | 1 | 14 | 0
+ 0 | 0 | 0 | 36 | 1 | 14 | 0
+ 0 | 0 | 0 | 31 | 1 | 14 | 0
+ 0 | 0 | 0 | 26 | 1 | 14 | 0
+ 0 | 0 | 0 |  1 | 1 | 14 | 0
+ 0 | 0 | 0 | 21 | 1 | 21 | 0
+ 0 | 0 | 0 | 11 | 1 | 21 | 0
+ 0 | 0 | 0 |  6 | 1 | 21 | 0
+ 0 | 0 | 0 | 41 | 1 | 21 | 0
+ 0 | 0 | 0 | 16 | 1 | 21 | 0
+ 0 | 0 | 0 | 46 | 1 | 21 | 0
+ 0 | 0 | 0 | 36 | 1 | 21 | 0
+ 0 | 0 | 0 | 31 | 1 | 21 | 0
+ 0 | 0 | 0 | 26 | 1 | 21 | 0
+ 0 | 0 | 0 |  1 | 1 | 21 | 0
+ 0 | 0 | 0 | 21 | 1 | 28 | 0
+ 0 | 0 | 0 | 11 | 1 | 28 | 0
+ 0 | 0 | 0 |  6 | 1 | 28 | 0
+ 0 | 0 | 0 | 41 | 1 | 28 | 0
+ 0 | 0 | 0 | 16 | 1 | 28 | 0
+ 0 | 0 | 0 | 46 | 1 | 28 | 0
+ 0 | 0 | 0 | 36 | 1 | 28 | 0
+ 0 | 0 | 0 | 31 | 1 | 28 | 0
+ 0 | 0 | 0 | 26 | 1 | 28 | 0
+ 0 | 0 | 0 |  1 | 1 | 28 | 0
+ 0 | 0 | 0 | 21 | 1 | 56 | 0
+ 0 | 0 | 0 | 11 | 1 | 56 | 0
+ 0 | 0 | 0 |  6 | 1 | 56 | 0
+ 0 | 0 | 0 | 41 | 1 | 56 | 0
+ 0 | 0 | 0 | 16 | 1 | 56 | 0
+ 0 | 0 | 0 | 46 | 1 | 56 | 0
+ 0 | 0 | 0 | 36 | 1 | 56 | 0
+ 0 | 0 | 0 | 31 | 1 | 56 | 0
+ 0 | 0 | 0 | 26 | 1 | 56 | 0
+ 0 | 0 | 0 |  1 | 1 | 56 | 0
+ 0 | 0 | 0 | 21 | 1 | 63 | 0
+ 0 | 0 | 0 | 11 | 1 | 63 | 0
+ 0 | 0 | 0 |  6 | 1 | 63 | 0
+ 0 | 0 | 0 | 41 | 1 | 63 | 0
+ 0 | 0 | 0 | 16 | 1 | 63 | 0
+ 0 | 0 | 0 | 46 | 1 | 63 | 0
+ 0 | 0 | 0 | 36 | 1 | 63 | 0
+ 0 | 0 | 0 | 31 | 1 | 63 | 0
+ 0 | 0 | 0 | 26 | 1 | 63 | 0
+ 0 | 0 | 0 |  1 | 1 | 63 | 0
+(410 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: t1.a + 1 = 5 (FALSE child is skipped in OR)
+-- Will infer: t2.b = 5
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where (t1.a + 1 = 5) or false;
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Seq Scan on t_int_text
+               Filter: ((a + 1) = 5)
+         ->  Hash
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                     ->  Seq Scan on t_int2
+                           Filter: (b = 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where (t1.a + 1 = 5) or false;
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: NO CONSTRAINT (TRUE child makes OR unbounded)
+-- Will infer: NO INFERENCE
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where (t1.a + 1 = 5) or true;
+                            QUERY PLAN                            
+------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.b)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a + 1)
+               ->  Seq Scan on t_int_text
+                     Filter: (NOT ((a + 1) IS NULL))
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+ Optimizer: Pivotal Optimizer (GPORCA)
+(12 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where (t1.a + 1 = 5) or true;
+ a  | b | c  | a  | b 
+----+---+----+----+---
+  2 | 2 | 2  | 43 | 3
+  2 | 2 | 2  | 33 | 3
+  2 | 2 | 2  | 28 | 3
+  2 | 2 | 2  | 13 | 3
+  2 | 2 | 2  | 48 | 3
+  2 | 2 | 2  | 38 | 3
+  2 | 2 | 2  | 23 | 3
+  2 | 2 | 2  | 18 | 3
+  2 | 2 | 2  |  8 | 3
+  2 | 2 | 2  |  3 | 3
+  3 | 3 | 3  | 14 | 4
+  3 | 3 | 3  |  9 | 4
+  3 | 3 | 3  | 49 | 4
+  3 | 3 | 3  | 44 | 4
+  3 | 3 | 3  | 39 | 4
+  3 | 3 | 3  | 34 | 4
+  3 | 3 | 3  | 29 | 4
+  3 | 3 | 3  | 24 | 4
+  3 | 3 | 3  | 19 | 4
+  3 | 3 | 3  |  4 | 4
+  1 | 1 | 1  | 32 | 2
+  1 | 1 | 1  | 17 | 2
+  1 | 1 | 1  | 47 | 2
+  1 | 1 | 1  | 12 | 2
+  1 | 1 | 1  | 42 | 2
+  1 | 1 | 1  | 37 | 2
+  1 | 1 | 1  | 27 | 2
+  1 | 1 | 1  | 22 | 2
+  1 | 1 | 1  |  7 | 2
+  1 | 1 | 1  |  2 | 2
+  0 | 0 | 0  | 21 | 1
+  0 | 0 | 0  | 11 | 1
+  0 | 0 | 0  |  6 | 1
+  0 | 0 | 0  | 46 | 1
+  0 | 0 | 0  | 36 | 1
+  0 | 0 | 0  | 31 | 1
+  0 | 0 | 0  | 26 | 1
+  0 | 0 | 0  |  1 | 1
+  0 | 0 | 0  | 41 | 1
+  0 | 0 | 0  | 16 | 1
+ -1 | 1 | -1 |  5 | 0
+ -1 | 1 | -1 | 25 | 0
+ -1 | 1 | -1 | 10 | 0
+ -1 | 1 | -1 |  5 | 0
+ -1 | 1 | -1 | 50 | 0
+ -1 | 1 | -1 | 40 | 0
+ -1 | 1 | -1 | 35 | 0
+ -1 | 1 | -1 | 30 | 0
+ -1 | 1 | -1 | 20 | 0
+ -1 | 1 | -1 | 15 | 0
+ -1 | 1 | -1 | 45 | 0
+(51 rows)
+
+-- Equivalence: {t2.b, t1.a+1}
+-- Constraint: FALSE (all OR children are false)
+-- Will infer: false
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where false or false;
+              QUERY PLAN               
+---------------------------------------
+ Result
+   ->  Result
+         One-Time Filter: false
+ Optimizer: Pivotal Optimizer (GPORCA)
+(4 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.b where false or false;
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- Equivalence: {t1.a, t2.a}
+-- constraint: t1.a + 1 = 5, t1.a * 2 = 8 (potentially => t1.a = 4)
+-- Will infer: t1.a + 1 = 5 AND t1.a * 2 = 8 (potentially => t2.a = 4)
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a = t2.a where t1.a + 1 = 5 and t1.a * 2 = 8;
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Hash Join
+         Hash Cond: (t_int_text.a = t_int2.a)
+         ->  Seq Scan on t_int_text
+               Filter: (((a + 1) = 5) AND ((a * 2) = 8))
+         ->  Hash
+               ->  Seq Scan on t_int2
+                     Filter: (((a + 1) = 5) AND ((a * 2) = 8))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(9 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a = t2.a where t1.a + 1 = 5 and t1.a * 2 = 8;
+ a | b | c | a | b 
+---+---+---+---+---
+ 4 | 4 | 4 | 4 | 4
+ 4 | 4 | 4 | 4 | 4
+ 4 | 6 | 4 | 4 | 4
+(3 rows)
+
+-- constraint: t1.a + 1 = 5, t1.a * 2 = 20 (potentially => Contradiction: false filter) 
+explain (costs off) select * from t_int_text where a + 1 = 5 and a * 2 = 20;
+                     QUERY PLAN                     
+----------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Seq Scan on t_int_text
+         Filter: (((a + 1) = 5) AND ((a * 2) = 20))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(4 rows)
+
+select * from t_int_text where a + 1 = 5 and a * 2 = 20;
+ a | b | c 
+---+---+---
+(0 rows)
+
+-- Equivalence: {t1.a+1, t2.a}
+-- Constraint: t1.a + 1 > 5, t2.a < 10
+-- Will infer: t2.a > 5 AND t1.a + 1 < 10 (interval narrowing to intersection)
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.a where t1.a + 1 > 5 and t2.a < 10;
+                           QUERY PLAN                           
+----------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.a)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a + 1)
+               ->  Seq Scan on t_int_text
+                     Filter: (((a + 1) > 5) AND ((a + 1) < 10))
+         ->  Hash
+               ->  Seq Scan on t_int2
+                     Filter: ((a < 10) AND (a > 5))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(11 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.a where t1.a + 1 > 5 and t2.a < 10;
+ a | b | c | a | b 
+---+---+---+---+---
+ 8 | 8 | 8 | 9 | 4
+ 5 | 5 | 5 | 6 | 1
+ 5 | 5 | 5 | 6 | 1
+ 7 | 7 | 7 | 8 | 3
+ 6 | 6 | 6 | 7 | 2
+(5 rows)
+
+-- Equivalence: {t1.a+1, t2.a}
+-- Constraint: t1.a + 1 = 5, t2.a = 10 (5 ≠ 10 via equivalence class)
+-- Will infer: false (contradiction)
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.a where t1.a + 1 = 5 and t2.a = 10;
+              QUERY PLAN               
+---------------------------------------
+ Result
+   ->  Result
+         One-Time Filter: false
+ Optimizer: Pivotal Optimizer (GPORCA)
+(4 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a + 1 = t2.a where t1.a + 1 = 5 and t2.a = 10;
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+----------------------------------------------------------------------
+-- GROUP 5: Scalar expression types — cast (CScalarCast)
+----------------------------------------------------------------------
+-- Implicit cast int4 -> int8, same btree opfamily 1976, no phantom
+-- Equivalence: {t2.a, t1.a}
+-- Constraint: t1.a > 95
+-- Will infer: t2.a > 95
+explain (costs off) select * from t_int_text t1 join t_bigint t2 on t1.a = t2.a where t1.a > 95;
+                         QUERY PLAN                         
+------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a)::bigint = t_bigint.a)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a)::bigint
+               ->  Seq Scan on t_int_text
+                     Filter: (a > 95)
+         ->  Hash
+               ->  Seq Scan on t_bigint
+                     Filter: (a > 95)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(11 rows)
+
+-- Implicit cast int4 -> numeric, different opfamily, creates phantom
+-- Equivalence: {t2.a, t1.a::numeric}
+-- Constraint: t1.a::numeric = 5.0
+-- Will infer: t2.a = 5.0
+explain (costs off) select * from t_int_text t1 join t_numeric t2 on t1.a = t2.a where t1.a = 5.0;
+                      QUERY PLAN                      
+------------------------------------------------------
+ Hash Join
+   Hash Cond: ((t_int_text.a)::numeric = t_numeric.a)
+   ->  Gather Motion 3:1  (slice1; segments: 3)
+         ->  Seq Scan on t_int_text
+               Filter: ((a)::numeric = 5.0)
+   ->  Hash
+         ->  Gather Motion 3:1  (slice2; segments: 3)
+               ->  Seq Scan on t_numeric
+                     Filter: (a = 5.0)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_numeric t2 on t1.a = t2.a where t1.a = 5.0;
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- Explicit cast int4 -> text, different opfamily, creates phantom
+-- Equivalence: {t2.a, t1.a::text}
+-- Constraint: t1.a::text = '5'
+-- Will infer: t2.a = '5'
+explain (costs off) select * from t_int_text t1 join t_text t2 on t1.a::text = t2.a where t1.a::text = '5';
+                         QUERY PLAN                         
+------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a)::text = t_text.a)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a)::text
+               ->  Seq Scan on t_int_text
+                     Filter: ((a)::text = '5'::text)
+         ->  Hash
+               ->  Seq Scan on t_text
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_text t2 on t1.a::text = t2.a where t1.a::text = '5';
+ a | b | c | a 
+---+---+---+---
+ 5 | 5 | 5 | 5
+ 5 | 5 | 5 | 5
+(2 rows)
+
+-- Implicit cast varchar -> text, same opfamily, no phantom
+-- Equivalence: {t2.a, t1.a}
+-- Constraint: t1.a = 'val5'
+-- Will infer: t2.a = 'val5'
+explain (costs off) select * from t_varchar t1 join t_text t2 on t1.a = t2.a where t1.a = 'val5';
+                     QUERY PLAN                      
+-----------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_varchar.a)::text = t_text.a)
+         ->  Seq Scan on t_varchar
+               Filter: ((a)::text = 'val5'::text)
+         ->  Hash
+               ->  Seq Scan on t_text
+                     Filter: (a = 'val5'::text)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(9 rows)
+
+select * from t_varchar t1 join t_text t2 on t1.a = t2.a where t1.a = 'val5';
+ a | b | a 
+---+---+---
+(0 rows)
+
+-- Explicit cast text -> varchar (internally still handled as varchar -> text), same opfamily, no phantom
+-- Equivalence: {t2.a, t1.a}
+-- Constraint: t2.a = 'val5'
+-- Will infer: t1.a = 'val5'
+-- Note: t1's filter shows the predicate twice. One copy comes from constraint-
+-- framework inference across the equivalence class; the other comes from the
+-- column/const replacement rewrite (PexprReplaceColWithConst) substituting
+-- t2.a = 'val5' directly into the join condition. We don't dedup the two right now.
+explain (costs off) select * from t_varchar t1 join t_text t2 on t1.a = t2.a::varchar where t2.a = 'val5';
+                                    QUERY PLAN                                     
+-----------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_varchar.a)::text = t_text.a)
+         ->  Seq Scan on t_varchar
+               Filter: (((a)::text = 'val5'::text) AND ((a)::text = 'val5'::text))
+         ->  Hash
+               ->  Seq Scan on t_text
+                     Filter: (a = 'val5'::text)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(9 rows)
+
+select * from t_varchar t1 join t_text t2 on t1.a = t2.a::varchar where t2.a = 'val5';
+ a | b | a 
+---+---+---
+(0 rows)
+
+----------------------------------------------------------------------
+-- GROUP 6: Scalar expression types — function (CScalarFunc)
+----------------------------------------------------------------------
+-- Non-volatile functions are safe for phantom derivation.
+-- Equivalence: {abs(t1.a), t2.b}
+-- Constraint: abs(t1.a) = 5
+-- Will infer: t2.b = 5
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on abs(t1.a) = t2.b where abs(t1.a) = 5;
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: (abs(t_int_text.a) = t_int2.b)
+         ->  Seq Scan on t_int_text
+               Filter: (abs(a) = 5)
+         ->  Hash
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                     ->  Seq Scan on t_int2
+                           Filter: (b = 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int2 t2 on abs(t1.a) = t2.b where abs(t1.a) = 5;
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- Equivalence: {abs(t1.a+1), t2.b}
+-- Constraint: t2.b < 5
+-- Will infer: abs(t1.a + 1) < 5 pushed down to t1 scan
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on abs(t1.a + 1) = t2.b where t2.b < 5;
+                            QUERY PLAN                            
+------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: (abs((t_int_text.a + 1)) = t_int2.b)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: abs((t_int_text.a + 1))
+               ->  Seq Scan on t_int_text
+                     Filter: (abs((a + 1)) < 5)
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+                           Filter: (b < 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+select * from t_int_text t1 join t_int2 t2 on abs(t1.a + 1) = t2.b where t2.b < 5;
+ a  | b | c  | a  | b 
+----+---+----+----+---
+  2 | 2 | 2  | 43 | 3
+  2 | 2 | 2  | 33 | 3
+  2 | 2 | 2  | 28 | 3
+  2 | 2 | 2  | 13 | 3
+  2 | 2 | 2  | 48 | 3
+  2 | 2 | 2  | 38 | 3
+  2 | 2 | 2  | 23 | 3
+  2 | 2 | 2  | 18 | 3
+  2 | 2 | 2  |  8 | 3
+  2 | 2 | 2  |  3 | 3
+  3 | 3 | 3  | 14 | 4
+  3 | 3 | 3  |  9 | 4
+  3 | 3 | 3  | 49 | 4
+  3 | 3 | 3  | 44 | 4
+  3 | 3 | 3  | 39 | 4
+  3 | 3 | 3  | 34 | 4
+  3 | 3 | 3  | 29 | 4
+  3 | 3 | 3  | 24 | 4
+  3 | 3 | 3  | 19 | 4
+  3 | 3 | 3  |  4 | 4
+  1 | 1 | 1  | 32 | 2
+  1 | 1 | 1  | 17 | 2
+  1 | 1 | 1  | 47 | 2
+  1 | 1 | 1  | 12 | 2
+  1 | 1 | 1  | 42 | 2
+  1 | 1 | 1  | 37 | 2
+  1 | 1 | 1  | 27 | 2
+  1 | 1 | 1  | 22 | 2
+  1 | 1 | 1  |  7 | 2
+  1 | 1 | 1  |  2 | 2
+ -5 | 5 | -5 | 14 | 4
+ -5 | 5 | -5 |  9 | 4
+ -5 | 5 | -5 | 49 | 4
+ -5 | 5 | -5 | 44 | 4
+ -5 | 5 | -5 | 39 | 4
+ -5 | 5 | -5 | 34 | 4
+ -5 | 5 | -5 | 29 | 4
+ -5 | 5 | -5 | 24 | 4
+ -5 | 5 | -5 | 19 | 4
+ -5 | 5 | -5 |  4 | 4
+  0 | 0 | 0  | 21 | 1
+  0 | 0 | 0  | 11 | 1
+  0 | 0 | 0  |  6 | 1
+  0 | 0 | 0  | 46 | 1
+  0 | 0 | 0  | 36 | 1
+  0 | 0 | 0  | 31 | 1
+  0 | 0 | 0  | 26 | 1
+  0 | 0 | 0  |  1 | 1
+  0 | 0 | 0  | 41 | 1
+  0 | 0 | 0  | 16 | 1
+ -1 | 1 | -1 |  5 | 0
+ -1 | 1 | -1 | 25 | 0
+ -1 | 1 | -1 | 10 | 0
+ -1 | 1 | -1 |  5 | 0
+ -1 | 1 | -1 | 50 | 0
+ -1 | 1 | -1 | 40 | 0
+ -1 | 1 | -1 | 35 | 0
+ -1 | 1 | -1 | 30 | 0
+ -1 | 1 | -1 | 20 | 0
+ -1 | 1 | -1 | 15 | 0
+ -1 | 1 | -1 | 45 | 0
+(61 rows)
+
+-- User-defined stable function (could be immutable, but declared stable to
+-- verify that stable volatility is also eligible for phantom derivation).
+create function expr_constraint.stable_double(x int) returns int as $$
+  select x * 2;
+$$ language sql stable;
+-- Equivalence: {stable_double(t1.a), t2.b}
+-- Constraint: stable_double(t1.a) = 5
+-- Will infer: t2.b = 5
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on stable_double(t1.a) = t2.b where stable_double(t1.a) = 5;
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a * 2) = t_int2.b)
+         ->  Seq Scan on t_int_text
+               Filter: ((a * 2) = 5)
+         ->  Hash
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                     ->  Seq Scan on t_int2
+                           Filter: (b = 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int2 t2 on stable_double(t1.a) = t2.b where stable_double(t1.a) = 5;
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- User-defined stable function that reads from a reference table, exercising
+-- a genuinely stable (not secretly volatile) function with table access.
+create table t_lookup (key int, val int) distributed by (key);
+insert into t_lookup values (1, 10), (2, 20), (3, 30), (4, 40), (5, 50);
+create function expr_constraint.stable_lookup(x int) returns int as $$
+  select val from expr_constraint.t_lookup where key = x;
+$$ language sql stable;
+-- Equivalence: {stable_lookup(t1.a), t2.b}
+-- Constraint: stable_lookup(t1.a) < 5
+-- Will infer: t2.b < 5
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on stable_lookup(t1.a) = t2.b where stable_lookup(t1.a) < 5;
+                            QUERY PLAN                            
+------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: (stable_lookup(t_int_text.a) = t_int2.b)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: stable_lookup(t_int_text.a)
+               ->  Seq Scan on t_int_text
+                     Filter: (stable_lookup(a) < 5)
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+                           Filter: (b < 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+-- Expected to error out at execution time with "function cannot execute on a
+-- QE slice because it accesses relation ...". This is a GPDB dispatch
+-- limitation: a SQL function whose body reads a distributed user table cannot
+-- be evaluated on a QE slice. It is unrelated to the constraint framework and
+-- does not affect the optimizer behavior we are exercising here.
+select * from t_int_text t1 join t_int2 t2 on stable_lookup(t1.a) = t2.b where stable_lookup(t1.a) < 5;
+ERROR:  function cannot execute on a QE slice because it accesses relation "expr_constraint.t_lookup"  (seg1 slice1 127.0.0.1:6003 pid=98868)
+CONTEXT:  SQL function "stable_lookup" during startup
+-- Comparison: same function declared volatile. The constraint should NOT be
+-- inferred onto t2.b because volatile functions are not eligible for phantom
+-- constraint propagation.
+-- The SELECT below errors out for the same QE-dispatch reason as the stable
+-- variant above. Use the EXPLAIN to verify that t2.b carries no inferred
+-- filter (the volatility guard kicks in correctly).
+create function expr_constraint.volatile_lookup(x int) returns int as $$
+  select val from expr_constraint.t_lookup where key = x;
+$$ language sql volatile;
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on volatile_lookup(t1.a) = t2.b where volatile_lookup(t1.a) < 5;
+                            QUERY PLAN                            
+------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: (volatile_lookup(t_int_text.a) = t_int2.b)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: volatile_lookup(t_int_text.a)
+               ->  Seq Scan on t_int_text
+                     Filter: (volatile_lookup(a) < 5)
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+ Optimizer: Pivotal Optimizer (GPORCA)
+(12 rows)
+
+select * from t_int_text t1 join t_int2 t2 on volatile_lookup(t1.a) = t2.b where volatile_lookup(t1.a) < 5;
+ERROR:  function cannot execute on a QE slice because it accesses relation "expr_constraint.t_lookup"  (seg0 slice1 127.0.0.1:6002 pid=98867)
+CONTEXT:  SQL function "volatile_lookup" during startup
+-- Comparison pair that mirrors the stable_lookup / volatile_lookup tests but
+-- uses self-contained function bodies (no table access), so the SELECTs
+-- execute and we can observe end-to-end behavior.
+--
+-- Note on language choice: we deliberately declare volatile_inline as
+-- plpgsql, not sql. A trivial single-statement `language sql` body like
+-- `select x * 10` is eligible for Postgres' SQL function inliner
+-- (inline_function), which substitutes the body into the calling query at
+-- parse/rewrite time *regardless* of the volatility marker. If we used
+-- `language sql volatile` here, ORCA would never see a volatile_inline()
+-- call -- it would already have been replaced with `t1.a * 10`, a
+-- deterministic expression that cheerfully participates in phantom
+-- propagation. plpgsql functions are not inlined, so the function call
+-- survives into the optimizer and the volatility guard actually has
+-- something to reject. stable_inline stays as `language sql` because for
+-- the stable case the inliner's behavior and the optimizer's behavior
+-- agree -- both let the inferred predicate through.
+create function expr_constraint.stable_inline(x int) returns int as $$
+  select x * 10;
+$$ language sql stable;
+create function expr_constraint.volatile_inline(x int) returns int as $$
+begin
+  return x * 10;
+end;
+$$ language plpgsql volatile;
+-- Equivalence: {stable_inline(t1.a), t2.b}
+-- Constraint: stable_inline(t1.a) < 5
+-- Will infer: t2.b < 5
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on stable_inline(t1.a) = t2.b where stable_inline(t1.a) < 5;
+                            QUERY PLAN                            
+------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((t_int_text.a * 10) = t_int2.b)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (t_int_text.a * 10)
+               ->  Seq Scan on t_int_text
+                     Filter: ((a * 10) < 5)
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+                           Filter: (b < 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+select * from t_int_text t1 join t_int2 t2 on stable_inline(t1.a) = t2.b where stable_inline(t1.a) < 5;
+ a | b | c | a  | b 
+---+---+---+----+---
+ 0 | 0 | 0 |  5 | 0
+ 0 | 0 | 0 | 25 | 0
+ 0 | 0 | 0 | 10 | 0
+ 0 | 0 | 0 |  5 | 0
+ 0 | 0 | 0 | 50 | 0
+ 0 | 0 | 0 | 40 | 0
+ 0 | 0 | 0 | 35 | 0
+ 0 | 0 | 0 | 30 | 0
+ 0 | 0 | 0 | 20 | 0
+ 0 | 0 | 0 | 15 | 0
+ 0 | 0 | 0 | 45 | 0
+(11 rows)
+
+-- Volatile variant: same query shape, but no constraint should be inferred
+-- onto t2.b. Because volatile_inline is plpgsql, the call survives into
+-- ORCA, and the volatility guard rejects it as ineligible for phantom
+-- propagation, so t2.b carries no inferred filter.
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on volatile_inline(t1.a) = t2.b where volatile_inline(t1.a) < 5;
+                            QUERY PLAN                            
+------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: (volatile_inline(t_int_text.a) = t_int2.b)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: volatile_inline(t_int_text.a)
+               ->  Seq Scan on t_int_text
+                     Filter: (volatile_inline(a) < 5)
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+ Optimizer: Pivotal Optimizer (GPORCA)
+(12 rows)
+
+select * from t_int_text t1 join t_int2 t2 on volatile_inline(t1.a) = t2.b where volatile_inline(t1.a) < 5;
+ a | b | c | a  | b 
+---+---+---+----+---
+ 0 | 0 | 0 |  5 | 0
+ 0 | 0 | 0 | 25 | 0
+ 0 | 0 | 0 | 10 | 0
+ 0 | 0 | 0 |  5 | 0
+ 0 | 0 | 0 | 50 | 0
+ 0 | 0 | 0 | 40 | 0
+ 0 | 0 | 0 | 35 | 0
+ 0 | 0 | 0 | 30 | 0
+ 0 | 0 | 0 | 20 | 0
+ 0 | 0 | 0 | 15 | 0
+ 0 | 0 | 0 | 45 | 0
+(11 rows)
+
+----------------------------------------------------------------------
+-- GROUP 7: Excluded operators — no phantom creation
+----------------------------------------------------------------------
+-- These expressions don't create phantoms. We verify they don't cause crashes or incorrect inferences.
+-- CASE
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on (case when t1.b > 5 then t1.a else t1.b end) = t2.b where (case when t1.b > 5 then t1.a else t1.b end) = 10;
+                                              QUERY PLAN                                              
+------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: (CASE WHEN (t_int_text.b > 5) THEN t_int_text.a ELSE t_int_text.b END = t_int2.b)
+         ->  Seq Scan on t_int_text
+               Filter: (CASE WHEN (b > 5) THEN a ELSE b END = 10)
+         ->  Hash
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                     ->  Seq Scan on t_int2
+                           Filter: (b = 10)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+-- COALESCE
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on coalesce(t1.a, t1.b) = t2.b where coalesce(t1.a, t1.b) = 5;
+                              QUERY PLAN                              
+----------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: (COALESCE(t_int_text.a, t_int_text.b) = t_int2.b)
+         ->  Seq Scan on t_int_text
+               Filter: (COALESCE(a, b) = 5)
+         ->  Hash
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                     ->  Seq Scan on t_int2
+                           Filter: (b = 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int2 t2 on coalesce(t1.a, t1.b) = t2.b where coalesce(t1.a, t1.b) = 5;
+ a | b | c | a | b 
+---+---+---+---+---
+(0 rows)
+
+-- Subquery
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a = t2.b where t1.a = (select max(a) from t_int3);
+                                  QUERY PLAN                                  
+------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice4; segments: 3)
+   ->  Hash Join
+         Hash Cond: (t_int_text.a = t_int2.b)
+         ->  Hash Join
+               Hash Cond: (t_int_text.a = (max((max(t_int3.a)))))
+               ->  Seq Scan on t_int_text
+               ->  Hash
+                     ->  Broadcast Motion 1:3  (slice2)
+                           ->  Aggregate
+                                 ->  Gather Motion 3:1  (slice1; segments: 3)
+                                       ->  Aggregate
+                                             ->  Seq Scan on t_int3
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice3; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+ Optimizer: Pivotal Optimizer (GPORCA)
+(17 rows)
+
+----------------------------------------------------------------------
+-- GROUP 8: Computed column and phantom column overlap
+----------------------------------------------------------------------
+-- Currently we don't merge the computed colref with the phantom colref even though
+-- the underlying expressions are identical, so the following contradiction is not detected
+-- and both filters are applied independently.
+-- Equivalence: {sub.expr (computed colref), t2.b}
+-- Constraints: a + 1 = 3, sub.expr = 5 (potentially => Contradiction: false filter)
+-- Will infer: t2.b = 5
+explain (costs off) select * from (select a + 1 as expr, b from t_int_text where a + 1 = 3) sub join t_int2 t2 on sub.expr = t2.b where sub.expr = 5;
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: (((t_int_text.a + 1)) = t_int2.b)
+         ->  Result
+               Filter: (((t_int_text.a + 1)) = 5)
+               ->  Result
+                     ->  Seq Scan on t_int_text
+                           Filter: ((a + 1) = 3)
+         ->  Hash
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                     ->  Seq Scan on t_int2
+                           Filter: (b = 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+select * from (select a + 1 as expr, b from t_int_text where a + 1 = 3) sub join t_int2 t2 on sub.expr = t2.b where sub.expr = 5;
+ expr | b | a | b 
+------+---+---+---
+(0 rows)
+
+----------------------------------------------------------------------
+-- GROUP 9: Partition pruning
+----------------------------------------------------------------------
+-- Predicate: a::bigint between 5 and 15
+-- Will prune: int4 -> int8 cast lives in the integer btree opfamily
+explain (costs off) select * from pt_range_int where a::bigint between 5 and 15;
+                              QUERY PLAN                              
+----------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Sequence
+         ->  Partition Selector for pt_range_int (dynamic scan id: 1)
+               Partitions selected: 3 (out of 4)
+         ->  Dynamic Seq Scan on pt_range_int (dynamic scan id: 1)
+               Filter: (((a)::bigint >= 5) AND ((a)::bigint <= 15))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(7 rows)
+
+select * from pt_range_int where a::bigint between 5 and 15;
+ a  | b 
+----+---
+ 12 | 2
+ 15 | 0
+  5 | 0
+  6 | 1
+  9 | 4
+ 10 | 0
+ 11 | 1
+ 13 | 3
+ 14 | 4
+  7 | 2
+  8 | 3
+(11 rows)
+
+-- Predicate: abs(a) = 5
+-- Will NOT prune: abs() is not order-preserving
+explain (costs off) select * from pt_range_int where abs(a) = 5;
+                              QUERY PLAN                              
+----------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Sequence
+         ->  Partition Selector for pt_range_int (dynamic scan id: 1)
+               Partitions selected: 4 (out of 4)
+         ->  Dynamic Seq Scan on pt_range_int (dynamic scan id: 1)
+               Filter: (abs(a) = 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(7 rows)
+
+select * from pt_range_int where abs(a) = 5;
+ a | b 
+---+---
+ 5 | 0
+(1 row)
+
+-- Predicate: a::bpchar in ('a'::bpchar, 'b'::bpchar)
+-- Will prune: cast in list-partitioned table is safe
+explain (costs off) select * from pt_list_text where a::bpchar in ('a'::bpchar, 'b'::bpchar);
+                              QUERY PLAN                              
+----------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Sequence
+         ->  Partition Selector for pt_list_text (dynamic scan id: 1)
+               Partitions selected: 4 (out of 5)
+         ->  Dynamic Seq Scan on pt_list_text (dynamic scan id: 1)
+               Filter: ((a)::bpchar = ANY ('{a,b}'::bpchar[]))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(7 rows)
+
+select * from pt_list_text where a::bpchar in ('a'::bpchar, 'b'::bpchar);
+ a  | b 
+----+---
+ b  | 3
+ a  | 1
+ a  | 2
+(3 rows)
+
+-- Predicate: a::bpchar::varchar::text in ('a', 'b')
+-- Will NOT prune: currently we don't support pruning based on chained casts
+-- that are not order-preserving, even though we should
+explain (costs off) select * from pt_list_text where a::bpchar::varchar::text in ('a', 'b');
+                              QUERY PLAN                              
+----------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Sequence
+         ->  Partition Selector for pt_list_text (dynamic scan id: 1)
+               Partitions selected: 5 (out of 5)
+         ->  Dynamic Seq Scan on pt_list_text (dynamic scan id: 1)
+               Filter: ((a)::text = ANY ('{a,b}'::text[]))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(7 rows)
+
+select * from pt_list_text where a::bpchar::varchar::text in ('a', 'b');
+ a  | b 
+----+---
+ b  | 3
+ a  | 1
+ a  | 2
+(3 rows)
+
+-- Predicate: a::timestamp::date::timestamp without time zone > '2025-06-01'
+-- Will prune: each cast in the chain is order-preserving
+explain (costs off) select * from pt_range_date where a::timestamp::date::timestamp without time zone > '2025-06-01';
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Sequence
+         ->  Partition Selector for pt_range_date (dynamic scan id: 1)
+               Partitions selected: 2 (out of 4)
+         ->  Dynamic Seq Scan on pt_range_date (dynamic scan id: 1)
+               Filter: ((date((a)::timestamp without time zone))::timestamp without time zone > '2025-06-01 00:00:00'::timestamp without time zone)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(7 rows)
+
+select * from pt_range_date where a::timestamp::date::timestamp without time zone > '2025-06-01';
+     a      | b  
+------------+----
+ 2025-07-15 | 25
+ 2025-08-15 | 26
+ 2025-10-15 | 28
+ 2025-06-15 | 24
+ 2025-11-15 | 29
+ 2025-12-15 | 30
+ 2025-09-15 | 27
+(7 rows)
+
+-- Predicate: a::oid = (-5)::oid
+-- WRONG RESULTS: int -> oid is not order-preserving; (-5)::oid wraps to
+-- 4294967291, so ORCA prunes p_neg as if the constant fell outside its
+-- range
+explain (costs off) select * from pt_range_int_neg_pos where a::oid = (-5)::oid;
+                                  QUERY PLAN                                  
+------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Sequence
+         ->  Partition Selector for pt_range_int_neg_pos (dynamic scan id: 1)
+               Partitions selected: 1 (out of 3)
+         ->  Dynamic Seq Scan on pt_range_int_neg_pos (dynamic scan id: 1)
+               Filter: ((a)::oid = '4294967291'::oid)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(7 rows)
+
+select * from pt_range_int_neg_pos where a::oid = (-5)::oid;
+ a | b 
+---+---
+(0 rows)
+
+-- Equivalence: {pt_range_int.a, t1.a}
+-- Predicate: t1.a = 5
+-- Will infer: pt_range_int.a = 5
+-- Will prune using the inferred predicate
+explain (costs off) select * from pt_range_int join t_int_text t1 on pt_range_int.a = t1.a where t1.a = 5;
+                                    QUERY PLAN                                    
+----------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Hash Join
+         Hash Cond: (t_int_text.a = pt_range_int.a)
+         ->  Seq Scan on t_int_text
+               Filter: (a = 5)
+         ->  Hash
+               ->  Sequence
+                     ->  Partition Selector for pt_range_int (dynamic scan id: 1)
+                           Partitions selected: 1 (out of 4)
+                     ->  Dynamic Seq Scan on pt_range_int (dynamic scan id: 1)
+                           Filter: (a = 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(12 rows)
+
+select * from pt_range_int join t_int_text t1 on pt_range_int.a = t1.a where t1.a = 5;
+ a | b | a | b | c 
+---+---+---+---+---
+ 5 | 0 | 5 | 5 | 5
+ 5 | 0 | 5 | 5 | 5
+(2 rows)
+
+-- Equivalence: {pt_range_int.a, t1.a + 1}
+-- Predicate: t1.a = 4
+-- Will infer pt_range_int.a = (4 + 1) through const replacement (PexprReplaceColWithConst)
+-- Will NOT statically prune: inferred datum is an expression
+explain (costs off) select * from pt_range_int join t_int_text t1 on pt_range_int.a = t1.a + 1 where t1.a = 4;
+                                 QUERY PLAN                                 
+----------------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: (pt_range_int.a = (t_int_text.a + 1))
+         ->  Dynamic Seq Scan on pt_range_int (dynamic scan id: 1)
+               Filter: (a = (4 + 1))
+         ->  Hash
+               ->  Partition Selector for pt_range_int (dynamic scan id: 1)
+                     ->  Redistribute Motion 3:3  (slice1; segments: 3)
+                           Hash Key: (t_int_text.a + 1)
+                           ->  Seq Scan on t_int_text
+                                 Filter: (a = 4)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(12 rows)
+
+select * from pt_range_int join t_int_text t1 on pt_range_int.a = t1.a + 1 where t1.a = 4;
+ a | b | a | b | c 
+---+---+---+---+---
+ 5 | 0 | 4 | 6 | 4
+ 5 | 0 | 4 | 4 | 4
+ 5 | 0 | 4 | 4 | 4
+(3 rows)
+
+-- Equivalence: {pt_range_int.a, t2.a::int}
+-- Predicate: t2.a::int = 5
+-- Will infer: pt_range_int.a = 5
+-- Will prune using the inferred predicate
+explain (costs off) select * from pt_range_int join t_bigint t2 on pt_range_int.a = t2.a::int where t2.a::int = 5;
+                                    QUERY PLAN                                    
+----------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: (int4(t_bigint.a) = pt_range_int.a)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: int4(t_bigint.a)
+               ->  Seq Scan on t_bigint
+                     Filter: (int4(a) = 5)
+         ->  Hash
+               ->  Sequence
+                     ->  Partition Selector for pt_range_int (dynamic scan id: 1)
+                           Partitions selected: 1 (out of 4)
+                     ->  Dynamic Seq Scan on pt_range_int (dynamic scan id: 1)
+                           Filter: (a = 5)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(14 rows)
+
+select * from pt_range_int join t_bigint t2 on pt_range_int.a = t2.a::int where t2.a::int = 5;
+ a | b | a 
+---+---+---
+ 5 | 0 | 5
+(1 row)
+
+-- Equivalence: {t1.a - interval '1 day', t2.a + interval '1 day'}
+-- Predicate: t1.a - interval '1 day' = '2024-06-14'::timestamp
+-- Will infer: t2.a + interval '1 day' = '2024-06-14'
+-- Will NOT prune: the inferred predicate is a scalar op expression on the
+-- partition key, so static elimination cannot apply
+explain (costs off) select * from pt_range_date t1 join pt_range_date t2 on t1.a - interval '1 day' = t2.a + interval '1 day' where t1.a - interval '1 day' = '2024-06-14'::timestamp;
+                                                        QUERY PLAN                                                        
+--------------------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((pt_range_date.a - '@ 1 day'::interval) = (pt_range_date_1.a + '@ 1 day'::interval))
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: (pt_range_date.a - '@ 1 day'::interval)
+               ->  Sequence
+                     ->  Partition Selector for pt_range_date (dynamic scan id: 1)
+                           Partitions selected: 4 (out of 4)
+                     ->  Dynamic Seq Scan on pt_range_date (dynamic scan id: 1)
+                           Filter: ((a - '@ 1 day'::interval) = '2024-06-14 00:00:00'::timestamp without time zone)
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: (pt_range_date_1.a + '@ 1 day'::interval)
+                     ->  Sequence
+                           ->  Partition Selector for pt_range_date (dynamic scan id: 2)
+                                 Partitions selected: 4 (out of 4)
+                           ->  Dynamic Seq Scan on pt_range_date pt_range_date_1 (dynamic scan id: 2)
+                                 Filter: ('2024-06-14 00:00:00'::timestamp without time zone = (a + '@ 1 day'::interval))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(19 rows)
+
+select * from pt_range_date t1 join pt_range_date t2 on t1.a - interval '1 day' = t2.a + interval '1 day' where t1.a - interval '1 day' = '2024-06-14'::timestamp;
+ a | b | a | b 
+---+---+---+---
+(0 rows)
+
+----------------------------------------------------------------------
+-- GROUP 10: OR-to-IN conversion on expressions
+----------------------------------------------------------------------
+set optimizer_array_constraints = on;
+-- Phantom: t1.a + 1
+-- Constraint: t1.a + 1 = 5 OR t1.a + 1 = 10 OR t1.a + 1 = 15
+-- Will convert to: t1.a + 1 IN (5, 10, 15)
+explain (costs off) select * from t_int_text t1 where t1.a + 1 = 5 or t1.a + 1 = 10 or t1.a + 1 = 15;
+                        QUERY PLAN                        
+----------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Seq Scan on t_int_text
+         Filter: ((a + 1) = ANY ('{5,10,15}'::integer[]))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(4 rows)
+
+select * from t_int_text t1 where t1.a + 1 = 5 or t1.a + 1 = 10 or t1.a + 1 = 15;
+ a  | b | c  
+----+---+----
+  9 | 9 | 9
+ 14 | 4 | 14
+  4 | 4 | 4
+  4 | 4 | 4
+  4 | 6 | 4
+(5 rows)
+
+-- Phantoms: t1.a + 1, t1.a * 2
+-- Constraint: t1.a + 1 = 5 OR t1.a + 1 = 10, t1.a * 2 = 15 OR t1.a * 2 = 25
+-- Will convert to: t1.a + 1 IN (5, 10) OR t1.a * 2 IN (15, 25)
+explain (costs off) select * from t_int_text t1 where t1.a + 1 = 5 or t1.a + 1 = 10 or t1.a * 2 = 15 or t1.a * 2 = 25;
+                                            QUERY PLAN                                             
+---------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Seq Scan on t_int_text
+         Filter: (((a + 1) = ANY ('{5,10}'::integer[])) OR ((a * 2) = ANY ('{15,25}'::integer[])))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(4 rows)
+
+select * from t_int_text t1 where t1.a + 1 = 5 or t1.a + 1 = 10 or t1.a * 2 = 15 or t1.a * 2 = 25;
+ a | b | c 
+---+---+---
+ 4 | 4 | 4
+ 4 | 4 | 4
+ 4 | 6 | 4
+ 9 | 9 | 9
+(4 rows)
+
+-- Phantoms: t1.a + 1, t1.a * 2
+-- Equivalence: {t1.a, t2.a}
+-- Constraint: t1.a + 1 = 5 OR t1.a + 1 = 10, t1.a * 2 = 15
+-- Will convert to: t1.a + 1 IN (5, 10)
+-- t1.a * 2 = 15 stays as scalar cmp
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a = t2.a where t1.a + 1 = 5 or t1.a + 1 = 10 or t1.a * 2 = 15;
+                                      QUERY PLAN                                       
+---------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Hash Join
+         Hash Cond: (t_int_text.a = t_int2.a)
+         ->  Seq Scan on t_int_text
+               Filter: (((a + 1) = ANY ('{5,10}'::integer[])) OR ((a * 2) = 15))
+         ->  Hash
+               ->  Seq Scan on t_int2
+                     Filter: (((a + 1) = ANY ('{5,10}'::integer[])) OR ((a * 2) = 15))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(9 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a = t2.a where t1.a + 1 = 5 or t1.a + 1 = 10 or t1.a * 2 = 15;
+ a | b | c | a | b 
+---+---+---+---+---
+ 4 | 4 | 4 | 4 | 4
+ 4 | 4 | 4 | 4 | 4
+ 4 | 6 | 4 | 4 | 4
+ 9 | 9 | 9 | 9 | 4
+(4 rows)
+
+-- Phantom: t1.a + 1
+-- Constraint: t1.a + 1 IN (5, 10) OR t1.a + 1 = 15
+-- Will convert to: t1.a + 1 IN (5, 10, 15)
+explain (costs off) select * from t_int_text t1 where t1.a + 1 in (5, 10) or t1.a + 1 = 15;
+                        QUERY PLAN                        
+----------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Seq Scan on t_int_text
+         Filter: ((a + 1) = ANY ('{5,10,15}'::integer[]))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(4 rows)
+
+select * from t_int_text t1 where t1.a + 1 in (5, 10) or t1.a + 1 = 15;
+ a  | b | c  
+----+---+----
+  9 | 9 | 9
+ 14 | 4 | 14
+  4 | 4 | 4
+  4 | 4 | 4
+  4 | 6 | 4
+(5 rows)
+
+reset optimizer_array_constraints;
+----------------------------------------------------------------------
+-- GROUP 11: Timestamp9
+----------------------------------------------------------------------
+-- start_ignore
+create extension if not exists timestamp9;
+-- end_ignore
+-- range-partitioned by timestamp9_ntz (highest resolution: nanoseconds, no tz)
+create table pt_range_ts9 (a timestamp9_ntz, b int)
+distributed by (b)
+partition by range (a)
+(partition p_jan start ('2025-01-01 00:00:00.000000000'::timestamp9_ntz) end ('2025-02-01 00:00:00.000000000'::timestamp9_ntz),
+ partition p_feb start ('2025-02-01 00:00:00.000000000'::timestamp9_ntz) end ('2025-03-01 00:00:00.000000000'::timestamp9_ntz),
+ partition p_mar start ('2025-03-01 00:00:00.000000000'::timestamp9_ntz) end ('2025-04-01 00:00:00.000000000'::timestamp9_ntz),
+ partition p_apr start ('2025-04-01 00:00:00.000000000'::timestamp9_ntz) end ('2025-05-01 00:00:00.000000000'::timestamp9_ntz),
+ partition p_may start ('2025-05-01 00:00:00.000000000'::timestamp9_ntz) end ('2025-06-01 00:00:00.000000000'::timestamp9_ntz),
+ partition p_jun start ('2025-06-01 00:00:00.000000000'::timestamp9_ntz) end ('2025-07-01 00:00:00.000000000'::timestamp9_ntz),
+ default partition pdefault);
+-- range-partitioned by timestamp (mid resolution)
+create table pt_range_tstz (a timestamptz, b int)
+distributed by (b)
+partition by range (a)
+(partition p_jan start ('2025-01-01 00:00:00+00'::timestamptz) end ('2025-02-01 00:00:00+00'::timestamptz),
+ partition p_feb start ('2025-02-01 00:00:00+00'::timestamptz) end ('2025-03-01 00:00:00+00'::timestamptz),
+ partition p_mar start ('2025-03-01 00:00:00+00'::timestamptz) end ('2025-04-01 00:00:00+00'::timestamptz),
+ partition p_apr start ('2025-04-01 00:00:00+00'::timestamptz) end ('2025-05-01 00:00:00+00'::timestamptz),
+ partition p_may start ('2025-05-01 00:00:00+00'::timestamptz) end ('2025-06-01 00:00:00+00'::timestamptz),
+ partition p_jun start ('2025-06-01 00:00:00+00'::timestamptz) end ('2025-07-01 00:00:00+00'::timestamptz),
+ default partition pdefault);
+insert into pt_range_tstz select '2025-01-05 00:00:00+00'::timestamptz + (i * interval '10 days'), i
+from generate_series(0, 18) i;
+-- range-partitioned by date (lowest resolution)
+create table pt_range_date_g11 (a date, b int)
+distributed by (b)
+partition by range (a)
+(partition p_jan start ('2025-01-01'::date) end ('2025-02-01'::date),
+ partition p_feb start ('2025-02-01'::date) end ('2025-03-01'::date),
+ partition p_mar start ('2025-03-01'::date) end ('2025-04-01'::date),
+ partition p_apr start ('2025-04-01'::date) end ('2025-05-01'::date),
+ partition p_may start ('2025-05-01'::date) end ('2025-06-01'::date),
+ partition p_jun start ('2025-06-01'::date) end ('2025-07-01'::date),
+ default partition pdefault);
+insert into pt_range_date_g11 select '2025-01-05'::date + (i * interval '10 days'), i
+from generate_series(0, 18) i;
+analyze pt_range_ts9;
+analyze pt_range_tstz;
+analyze pt_range_date_g11;
+-- SPE based on ts9 -> date lossy cast.
+explain (costs off) select * from pt_range_ts9 where a::date between '2025-02-01' and '2025-04-01';
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Sequence
+         ->  Partition Selector for pt_range_ts9 (dynamic scan id: 1)
+               Partitions selected: 5 (out of 7)
+         ->  Dynamic Seq Scan on pt_range_ts9 (dynamic scan id: 1)
+               Filter: ((timestamp9_ntz_to_date(a) >= '2025-02-01'::date) AND (timestamp9_ntz_to_date(a) <= '2025-04-01'::date))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(7 rows)
+
+select * from pt_range_ts9 where a::date between '2025-02-01' and '2025-04-01';
+ a | b 
+---+---
+(0 rows)
+
+-- Resolution hierarchy used by the tests below (low -> high):
+--   date  <  timestamp  <  timestamp9_ntz
+--
+-- A join "h.a = l.a" between two of these types lands in one of two
+-- scenarios
+--
+--   (1) No native cross-type operator exists.  Postgres injects an
+--       implicit (lossless) cast on the lower-res side, giving
+--       equiv {high.a, low.a::high_res}.  A constraint on high.a can
+--       be replayed against the equivalent low.a::high_res.
+--       High -> low casts are not implicit; the user must specify those
+--       and they are lossy.
+--
+--   (2) A native cross-type operator exists (e.g. date = timestamp).
+--       No cast is injected; the equiv is {high.a, low.a} but the two
+--       columns have different physical binary encodings.  ORCA only
+--       manipulates the column side of a constraint and does not synthesise
+--       the type conversion of the constraint itself.  Therefore, a
+--       constraint on either column cannot be inferred for the other.
+--
+-- tstz -> ts9 implicit cast
+-- Equiv {h.a, l.a::timestamp9_ntz}
+-- Constraint on ts9 column
+-- Inference fires on l.a::timestamp9_ntz. pt_range_tstz table pruned via the
+-- order-preserving cast on the part key
+explain (costs off) select * from
+( select h.* from pt_range_ts9 h join pt_range_tstz l on h.a = l.a) t
+where t.a between '2025-06-01'::timestamp9_ntz and '2025-07-01'::timestamp9_ntz;
+                                                                                           QUERY PLAN                                                                                            
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: (pt_range_ts9.a = (pt_range_tstz.a)::timestamp9_ntz)
+         ->  Sequence
+               ->  Partition Selector for pt_range_ts9 (dynamic scan id: 1)
+                     Partitions selected: 2 (out of 7)
+               ->  Dynamic Seq Scan on pt_range_ts9 (dynamic scan id: 1)
+                     Filter: ((a >= '2025-06-01 00:00:00.000000000'::timestamp9_ntz) AND (a <= '2025-07-01 00:00:00.000000000'::timestamp9_ntz))
+         ->  Hash
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                     ->  Sequence
+                           ->  Partition Selector for pt_range_tstz (dynamic scan id: 2)
+                                 Partitions selected: 2 (out of 7)
+                           ->  Dynamic Seq Scan on pt_range_tstz (dynamic scan id: 2)
+                                 Filter: (((a)::timestamp9_ntz >= '2025-06-01 00:00:00.000000000'::timestamp9_ntz) AND ((a)::timestamp9_ntz <= '2025-07-01 00:00:00.000000000'::timestamp9_ntz))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(16 rows)
+
+select * from
+( select h.* from pt_range_ts9 h join pt_range_tstz l on h.a = l.a) t
+where t.a between '2025-06-01'::timestamp9_ntz and '2025-07-01'::timestamp9_ntz;
+ a | b 
+---+---
+(0 rows)
+
+-- date vs tstz: native cross-type operator exists
+-- Constraint on tstz column
+-- Inference does NOT fire on date
+explain (costs off) select * from
+( select h.* from pt_range_tstz h join pt_range_date_g11 l on h.a = l.a) t
+where t.a between '2025-06-01 00:00:00+00'::timestamptz and '2025-07-01 00:00:00+00'::timestamptz;
+                                                                         QUERY PLAN                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: (pt_range_tstz.a = (pt_range_date_g11.a)::timestamp with time zone)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: pt_range_tstz.a
+               ->  Sequence
+                     ->  Partition Selector for pt_range_tstz (dynamic scan id: 1)
+                           Partitions selected: 2 (out of 7)
+                     ->  Dynamic Seq Scan on pt_range_tstz (dynamic scan id: 1)
+                           Filter: ((a >= '2025-05-31 17:00:00-07'::timestamp with time zone) AND (a <= '2025-06-30 17:00:00-07'::timestamp with time zone))
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: (pt_range_date_g11.a)::timestamp with time zone
+                     ->  Sequence
+                           ->  Partition Selector for pt_range_date_g11 (dynamic scan id: 2)
+                                 Partitions selected: 7 (out of 7)
+                           ->  Dynamic Seq Scan on pt_range_date_g11 (dynamic scan id: 2)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(18 rows)
+
+select * from
+( select h.* from pt_range_tstz h join pt_range_date_g11 l on h.a = l.a) t
+where t.a between '2025-06-01 00:00:00+00'::timestamptz and '2025-07-01 00:00:00+00'::timestamptz;
+ a | b 
+---+---
+(0 rows)
+
+-- Three-level chain: date -> tstz -> ts9
+--   tstz -> ts9: implicit cast
+--   date vs tstz: native cross-type op
+-- Constraint on the ts9 column propagates to tstz but stops there
+explain (costs off) select * from
+( select h.* from pt_range_ts9 h
+    join pt_range_tstz m on h.a = m.a
+    join pt_range_date_g11 d on m.a = d.a) t
+where t.a between '2025-06-01' and '2025-07-01';
+                                                                                                       QUERY PLAN                                                                                                        
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((pt_range_date_g11.a)::timestamp with time zone = pt_range_tstz.a)
+         ->  Dynamic Seq Scan on pt_range_date_g11 (dynamic scan id: 3)
+         ->  Hash
+               ->  Partition Selector for pt_range_date_g11 (dynamic scan id: 3)
+                     ->  Broadcast Motion 3:3  (slice2; segments: 3)
+                           ->  Hash Join
+                                 Hash Cond: (pt_range_ts9.a = (pt_range_tstz.a)::timestamp9_ntz)
+                                 ->  Sequence
+                                       ->  Partition Selector for pt_range_ts9 (dynamic scan id: 1)
+                                             Partitions selected: 2 (out of 7)
+                                       ->  Dynamic Seq Scan on pt_range_ts9 (dynamic scan id: 1)
+                                             Filter: ((a >= '2025-06-01 00:00:00.000000000'::timestamp9_ntz) AND (a <= '2025-07-01 00:00:00.000000000'::timestamp9_ntz))
+                                 ->  Hash
+                                       ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                                             ->  Sequence
+                                                   ->  Partition Selector for pt_range_tstz (dynamic scan id: 2)
+                                                         Partitions selected: 2 (out of 7)
+                                                   ->  Dynamic Seq Scan on pt_range_tstz (dynamic scan id: 2)
+                                                         Filter: (((a)::timestamp9_ntz >= '2025-06-01 00:00:00.000000000'::timestamp9_ntz) AND ((a)::timestamp9_ntz <= '2025-07-01 00:00:00.000000000'::timestamp9_ntz))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(22 rows)
+
+select * from
+( select h.* from pt_range_ts9 h
+    join pt_range_tstz m on h.a = m.a
+    join pt_range_date_g11 d on m.a = d.a) t
+where t.a between '2025-06-01' and '2025-07-01';
+ a | b 
+---+---
+(0 rows)
+
+-- tstz -> ts9 implicit cast
+-- Equiv {h.a, l.a::timestamp9_ntz}
+-- Constraint on the tstz column l.a
+-- ORCA does NOT synthesise cast on the constraint itself. No inference fires -- for the ts9 column
+explain (costs off) select * from
+( select l.* from pt_range_ts9 h join pt_range_tstz l on h.a = l.a) t
+where t.a between '2025-06-01'::timestamp and '2025-07-01'::timestamp;
+                                                                   QUERY PLAN                                                                    
+-------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: ((pt_range_tstz.a)::timestamp9_ntz = pt_range_ts9.a)
+         ->  Dynamic Seq Scan on pt_range_tstz (dynamic scan id: 2)
+               Filter: ((a >= '2025-06-01 00:00:00'::timestamp without time zone) AND (a <= '2025-07-01 00:00:00'::timestamp without time zone))
+         ->  Hash
+               ->  Partition Selector for pt_range_tstz (dynamic scan id: 2)
+                     ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                           ->  Sequence
+                                 ->  Partition Selector for pt_range_ts9 (dynamic scan id: 1)
+                                       Partitions selected: 7 (out of 7)
+                                 ->  Dynamic Seq Scan on pt_range_ts9 (dynamic scan id: 1)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+select * from
+( select l.* from pt_range_ts9 h join pt_range_tstz l on h.a = l.a) t
+where t.a between '2025-06-01'::timestamp and '2025-07-01'::timestamp;
+ a | b 
+---+---
+(0 rows)
+
+-- date vs tstz: native cross-type op
+-- Constraint on the date column
+-- Inference does NOT fire on tstz
+explain (costs off) select * from
+( select l.* from pt_range_tstz h join pt_range_date_g11 l on h.a = l.a) t
+where t.a between '2025-06-01'::date and '2025-07-01'::date;
+                                               QUERY PLAN                                                
+---------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: (pt_range_tstz.a = (pt_range_date_g11.a)::timestamp with time zone)
+         ->  Dynamic Seq Scan on pt_range_tstz (dynamic scan id: 1)
+         ->  Hash
+               ->  Partition Selector for pt_range_tstz (dynamic scan id: 1)
+                     ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                           ->  Sequence
+                                 ->  Partition Selector for pt_range_date_g11 (dynamic scan id: 2)
+                                       Partitions selected: 2 (out of 7)
+                                 ->  Dynamic Seq Scan on pt_range_date_g11 (dynamic scan id: 2)
+                                       Filter: ((a >= '2025-06-01'::date) AND (a <= '2025-07-01'::date))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+select * from
+( select l.* from pt_range_tstz h join pt_range_date_g11 l on h.a = l.a) t
+where t.a between '2025-06-01'::date and '2025-07-01'::date;
+ a | b 
+---+---
+(0 rows)
+
+-- User-written lossy cast
+-- Equiv {h.a::date, l.a}
+-- Constraint on l.a
+-- Inference fires onto h.a::date
+-- pt_range_ts9 table pruned via the lossy cast on the partition key
+explain (costs off) select * from pt_range_ts9 h join pt_range_date_g11 l on h.a::date = l.a
+where l.a between '2025-06-01'::date and '2025-07-01'::date;
+                                                                 QUERY PLAN                                                                  
+---------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: (timestamp9_ntz_to_date(pt_range_ts9.a) = pt_range_date_g11.a)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: timestamp9_ntz_to_date(pt_range_ts9.a)
+               ->  Sequence
+                     ->  Partition Selector for pt_range_ts9 (dynamic scan id: 1)
+                           Partitions selected: 3 (out of 7)
+                     ->  Dynamic Seq Scan on pt_range_ts9 (dynamic scan id: 1)
+                           Filter: ((timestamp9_ntz_to_date(a) >= '2025-06-01'::date) AND (timestamp9_ntz_to_date(a) <= '2025-07-01'::date))
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: pt_range_date_g11.a
+                     ->  Sequence
+                           ->  Partition Selector for pt_range_date_g11 (dynamic scan id: 2)
+                                 Partitions selected: 2 (out of 7)
+                           ->  Dynamic Seq Scan on pt_range_date_g11 (dynamic scan id: 2)
+                                 Filter: ((a >= '2025-06-01'::date) AND (a <= '2025-07-01'::date))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(19 rows)
+
+select * from pt_range_ts9 h join pt_range_date_g11 l on h.a::date = l.a
+where l.a between '2025-06-01'::date and '2025-07-01'::date;
+ a | b | a | b 
+---+---+---+---
+(0 rows)
+
+-- User-written lossy cast
+-- Equiv {h.a::date, l.a}
+-- Constraint on h.a::date
+-- Inference fires onto l.a and pt_range_date_g11 pruned
+explain (costs off) select * from pt_range_ts9 h join pt_range_date_g11 l on h.a::date = l.a
+where h.a::date between '2025-06-01'::date and '2025-07-01'::date;
+                                                                 QUERY PLAN                                                                  
+---------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: (timestamp9_ntz_to_date(pt_range_ts9.a) = pt_range_date_g11.a)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: timestamp9_ntz_to_date(pt_range_ts9.a)
+               ->  Sequence
+                     ->  Partition Selector for pt_range_ts9 (dynamic scan id: 1)
+                           Partitions selected: 3 (out of 7)
+                     ->  Dynamic Seq Scan on pt_range_ts9 (dynamic scan id: 1)
+                           Filter: ((timestamp9_ntz_to_date(a) >= '2025-06-01'::date) AND (timestamp9_ntz_to_date(a) <= '2025-07-01'::date))
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: pt_range_date_g11.a
+                     ->  Sequence
+                           ->  Partition Selector for pt_range_date_g11 (dynamic scan id: 2)
+                                 Partitions selected: 2 (out of 7)
+                           ->  Dynamic Seq Scan on pt_range_date_g11 (dynamic scan id: 2)
+                                 Filter: ((a >= '2025-06-01'::date) AND (a <= '2025-07-01'::date))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(19 rows)
+
+select * from pt_range_ts9 h join pt_range_date_g11 l on h.a::date = l.a
+where h.a::date between '2025-06-01'::date and '2025-07-01'::date;
+ a | b | a | b 
+---+---+---+---
+(0 rows)
+
+-- User-written lossy cast
+-- Equiv {h.a::date, l.a}
+-- Constraint on h.a
+-- Inference does NOT fire on l.a
+explain (costs off) select * from pt_range_ts9 h join pt_range_date_g11 l on h.a::date = l.a
+where h.a between '2025-06-01'::timestamp9_ntz and '2025-07-01'::timestamp9_ntz;
+                                                                            QUERY PLAN                                                                             
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: (pt_range_date_g11.a = timestamp9_ntz_to_date(pt_range_ts9.a))
+         ->  Dynamic Seq Scan on pt_range_date_g11 (dynamic scan id: 2)
+         ->  Hash
+               ->  Partition Selector for pt_range_date_g11 (dynamic scan id: 2)
+                     ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                           ->  Sequence
+                                 ->  Partition Selector for pt_range_ts9 (dynamic scan id: 1)
+                                       Partitions selected: 2 (out of 7)
+                                 ->  Dynamic Seq Scan on pt_range_ts9 (dynamic scan id: 1)
+                                       Filter: ((a >= '2025-06-01 00:00:00.000000000'::timestamp9_ntz) AND (a <= '2025-07-01 00:00:00.000000000'::timestamp9_ntz))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+select * from pt_range_ts9 h join pt_range_date_g11 l on h.a::date = l.a
+where h.a between '2025-06-01'::timestamp9_ntz and '2025-07-01'::timestamp9_ntz;
+ a | b | a | b 
+---+---+---+---
+(0 rows)
+
+-- Subquery variant of the case above
+explain (costs off) select * from
+( select h.* from pt_range_ts9 h join pt_range_date_g11 l on h.a::date = l.a) t
+where t.a between '2025-06-01'::timestamp9_ntz and '2025-07-01'::timestamp9_ntz;
+                                                                            QUERY PLAN                                                                             
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: (pt_range_date_g11.a = timestamp9_ntz_to_date(pt_range_ts9.a))
+         ->  Dynamic Seq Scan on pt_range_date_g11 (dynamic scan id: 2)
+         ->  Hash
+               ->  Partition Selector for pt_range_date_g11 (dynamic scan id: 2)
+                     ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                           ->  Sequence
+                                 ->  Partition Selector for pt_range_ts9 (dynamic scan id: 1)
+                                       Partitions selected: 2 (out of 7)
+                                 ->  Dynamic Seq Scan on pt_range_ts9 (dynamic scan id: 1)
+                                       Filter: ((a >= '2025-06-01 00:00:00.000000000'::timestamp9_ntz) AND (a <= '2025-07-01 00:00:00.000000000'::timestamp9_ntz))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+select * from
+( select h.* from pt_range_ts9 h join pt_range_date_g11 l on h.a::date = l.a) t
+where t.a between '2025-06-01'::timestamp9_ntz and '2025-07-01'::timestamp9_ntz;
+ a | b 
+---+---
+(0 rows)
+
+----------------------------------------------------------------------
+-- GROUP 12: CTE
+----------------------------------------------------------------------
+-- In this case ORCA isn't able to tell that the `a` inside `a+1 < 1` is the
+-- same `a` as the `cte.a` that's projected out of the CTE, so no inference
+-- happens across the join. The filter stays inside the CTE and we don't
+-- propagate anything onto t_int_text.a.
+explain (costs off) with cte as (select a from t_int_text where a+1 < 1) select * from cte join t_int_text on cte.a = t_int_text.a;
+                      QUERY PLAN                       
+-------------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Hash Join
+         Hash Cond: (t_int_text.a = t_int_text_1.a)
+         ->  Seq Scan on t_int_text
+         ->  Hash
+               ->  Seq Scan on t_int_text t_int_text_1
+                     Filter: ((a + 1) < 1)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(8 rows)
+
+with cte as (select a from t_int_text where a+1 < 1) select * from cte join t_int_text on cte.a = t_int_text.a;
+ a  | a  | b | c  
+----+----+---+----
+ -5 | -5 | 5 | -5
+ -1 | -1 | 1 | -1
+(2 rows)
+
+-- Inference that doesn't actually rely on the expression constraint machiner
+-- the CTE projects `a + 1` as a computed column `expr`, so the join on
+-- c1.expr = c2.expr plus the filter c1.expr = 10 is similar to base column
+-- equivalence. To make that obvious we disable GUC
+-- optimizer_expression_constraints for this query.
+set optimizer_expression_constraints = off;
+explain (costs off) with cte as (select a, a + 1 as expr from t_int_text) select c1.a, c2.a as c2_a from cte c1 join cte c2 on c1.expr = c2.expr where c1.expr = 10;
+                               QUERY PLAN                               
+------------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Sequence
+         ->  Shared Scan (share slice:id 3:0)
+               ->  Materialize
+                     ->  Result
+                           ->  Seq Scan on t_int_text
+                                 Filter: ((a + 1) = 10)
+         ->  Hash Join
+               Hash Cond: (share0_ref3.expr = share0_ref2.expr)
+               ->  Redistribute Motion 3:3  (slice1; segments: 3)
+                     Hash Key: share0_ref3.expr
+                     ->  Result
+                           Filter: (share0_ref3.expr = 10)
+                           ->  Shared Scan (share slice:id 1:0)
+               ->  Hash
+                     ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                           Hash Key: share0_ref2.expr
+                           ->  Result
+                                 Filter: (share0_ref2.expr = 10)
+                                 ->  Shared Scan (share slice:id 2:0)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(21 rows)
+
+with cte as (select a, a + 1 as expr from t_int_text) select c1.a, c2.a as c2_a from cte c1 join cte c2 on c1.expr = c2.expr where c1.expr = 10;
+ a | c2_a 
+---+------
+ 9 |    9
+(1 row)
+
+set optimizer_expression_constraints = on;
+----------------------------------------------------------------------
+-- GROUP 13: Correlated subqueries
+----------------------------------------------------------------------
+-- The correlated equality in the subquery's WHERE clause builds an
+-- equivalence class that spans the two query levels, so a constraint
+-- on one side can be inferred onto the other.
+-- Equivalence: {t1.a+1, t2.a}
+-- Constraint: t1.a + 1 = 1  (in outer query)
+-- Will infer: t2.a = 1 pushed down into the subquery's scan of t2
+explain (costs off) select * from t_int_text t1 where t1.a + 1 = 1 and not exists (
+  select 1 from t_int2 t2 where t1.a + 1 = t2.a
+);
+                             QUERY PLAN                              
+---------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Anti Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.a)
+         ->  Seq Scan on t_int_text
+               Filter: ((a + 1) = 1)
+         ->  Hash
+               ->  Result
+                     ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                           ->  Seq Scan on t_int2
+                                 Filter: (a = 1)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(11 rows)
+
+select * from t_int_text t1 where t1.a + 1 = 1 and not exists (
+  select 1 from t_int2 t2 where t1.a + 1 = t2.a
+);
+ a | b | c 
+---+---+---
+(0 rows)
+
+-- Equivalence: {t1.a+1, t2.a}
+-- Constraint: t2.a = 1  (in subquery)
+-- Will infer: t1.a + 1 = 1 pushed up onto t1's scan in the outer query
+explain (costs off) select * from t_int_text t1 where exists (
+  select 1 from t_int2 t2 where t1.a + 1 = t2.a and t2.a = 1
+);
+                             QUERY PLAN                              
+---------------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Semi Join
+         Hash Cond: ((t_int_text.a + 1) = t_int2.a)
+         ->  Seq Scan on t_int_text
+               Filter: ((a + 1) = 1)
+         ->  Hash
+               ->  Result
+                     ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                           ->  Seq Scan on t_int2
+                                 Filter: (a = 1)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(11 rows)
+
+select * from t_int_text t1 where exists (
+  select 1 from t_int2 t2 where t1.a + 1 = t2.a and t2.a = 1
+);
+ a | b | c 
+---+---+---
+ 0 | 0 | 0
+(1 row)
+
+----------------------------------------------------------------------
+-- GROUP 14: Opfamily mismatch
+----------------------------------------------------------------------
+-- ORCA must check that an "equality" operator actually lives in the right
+-- opfamily before treating it as true equivalence:
+--
+-- We use a custom `|=|` operator that compares int4 by absolute value.
+-- It is registered as operator 3 so ORCA recognizes it as EcmptEq. But
+-- it is NOT in the integer btree opfamily, so any check that looks for
+-- hash/btree opfamily membership of the operands must fail.
+create function expr_constraint.abseq4(a int4, b int4) returns bool as $$
+  select abs(a) = abs(b);
+$$ language sql strict immutable;
+create function expr_constraint.abslt4(a int4, b int4) returns bool as $$
+  select abs(a) < abs(b);
+$$ language sql strict immutable;
+create function expr_constraint.absgt4(a int4, b int4) returns bool as $$
+  select abs(a) > abs(b);
+$$ language sql strict immutable;
+create function expr_constraint.abscmp4(a int4, b int4) returns int as $$
+  select case when abs(a) < abs(b) then -1
+              when abs(a) > abs(b) then 1
+              else 0 end;
+$$ language sql strict immutable;
+create operator expr_constraint.|=| (
+  procedure = expr_constraint.abseq4,
+  leftarg = int4,
+  rightarg = int4,
+  commutator = |=|);
+create operator expr_constraint.|<| (
+  procedure = expr_constraint.abslt4,
+  leftarg = int4,
+  rightarg = int4);
+create operator expr_constraint.|>| (
+  procedure = expr_constraint.absgt4,
+  leftarg = int4,
+  rightarg = int4);
+create operator family expr_constraint.abs_int_ops using btree;
+create operator class expr_constraint.abs_int4_ops for type int4
+  using btree family expr_constraint.abs_int_ops as
+  operator 1 expr_constraint.|<|,
+  operator 3 expr_constraint.|=|,
+  operator 5 expr_constraint.|>|,
+  function 1 expr_constraint.abscmp4(int4, int4);
+-- Replace column with const
+-- This rewrite is purely local: it sees `col = const`
+-- and tries to literally substitute `const` for `col` in other predicates
+-- on that relation.  It does not consult the constraint framework, so
+-- the only guard is the opfamily check on the equality operator.
+-- This rewrite only triggers when the Select
+-- sits over an NAryJoin/LeftOuterJoin, so we wrap each query in a join.
+-- We use an inequality join clause so the the predicate derivation does.
+--
+-- Baseline: regular `=` -- substitution IS valid. The `t2.b = 1` constraint
+-- on t2 lets the rewrite swap `t2.b` with `1` in `t1.a > t2.b`, so the t1
+-- filter in the plan should look like `a > 1`.
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a > t2.b where t2.b = 1;
+                       QUERY PLAN                        
+---------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Nested Loop
+         Join Filter: (t_int_text.a > t_int2.b)
+         ->  Broadcast Motion 3:3  (slice1; segments: 3)
+               ->  Seq Scan on t_int2
+                     Filter: (b = 1)
+         ->  Materialize
+               ->  Seq Scan on t_int_text
+                     Filter: (a > 1)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a > t2.b where t2.b = 1;
+  a  | b |  c  | a  | b 
+-----+---+-----+----+---
+  12 | 2 | 12  |  1 | 1
+  15 | 5 | 15  |  1 | 1
+  20 | 0 | 20  |  1 | 1
+  23 | 3 | 23  |  1 | 1
+  26 | 6 | 26  |  1 | 1
+  30 | 0 | 30  |  1 | 1
+  31 | 1 | 31  |  1 | 1
+  35 | 5 | 35  |  1 | 1
+  36 | 6 | 36  |  1 | 1
+  38 | 8 | 38  |  1 | 1
+  40 | 0 | 40  |  1 | 1
+  44 | 4 | 44  |  1 | 1
+  46 | 6 | 46  |  1 | 1
+  47 | 7 | 47  |  1 | 1
+  48 | 8 | 48  |  1 | 1
+  49 | 9 | 49  |  1 | 1
+  50 | 0 | 50  |  1 | 1
+  57 | 7 | 57  |  1 | 1
+  61 | 1 | 61  |  1 | 1
+  64 | 4 | 64  |  1 | 1
+  68 | 8 | 68  |  1 | 1
+  69 | 9 | 69  |  1 | 1
+  71 | 1 | 71  |  1 | 1
+  72 | 2 | 72  |  1 | 1
+  74 | 4 | 74  |  1 | 1
+  76 | 6 | 76  |  1 | 1
+  78 | 8 | 78  |  1 | 1
+  79 | 9 | 79  |  1 | 1
+  83 | 3 | 83  |  1 | 1
+  86 | 6 | 86  |  1 | 1
+  87 | 7 | 87  |  1 | 1
+  88 | 8 | 88  |  1 | 1
+  89 | 9 | 89  |  1 | 1
+  91 | 1 | 91  |  1 | 1
+  95 | 5 | 95  |  1 | 1
+  98 | 8 | 98  |  1 | 1
+  12 | 2 | 12  | 26 | 1
+  15 | 5 | 15  | 26 | 1
+  20 | 0 | 20  | 26 | 1
+  23 | 3 | 23  | 26 | 1
+  26 | 6 | 26  | 26 | 1
+  30 | 0 | 30  | 26 | 1
+  31 | 1 | 31  | 26 | 1
+  35 | 5 | 35  | 26 | 1
+  36 | 6 | 36  | 26 | 1
+  38 | 8 | 38  | 26 | 1
+  40 | 0 | 40  | 26 | 1
+  44 | 4 | 44  | 26 | 1
+  46 | 6 | 46  | 26 | 1
+  47 | 7 | 47  | 26 | 1
+  48 | 8 | 48  | 26 | 1
+  49 | 9 | 49  | 26 | 1
+  50 | 0 | 50  | 26 | 1
+  57 | 7 | 57  | 26 | 1
+  61 | 1 | 61  | 26 | 1
+  64 | 4 | 64  | 26 | 1
+  68 | 8 | 68  | 26 | 1
+  69 | 9 | 69  | 26 | 1
+  71 | 1 | 71  | 26 | 1
+  72 | 2 | 72  | 26 | 1
+  74 | 4 | 74  | 26 | 1
+  76 | 6 | 76  | 26 | 1
+  78 | 8 | 78  | 26 | 1
+  79 | 9 | 79  | 26 | 1
+  83 | 3 | 83  | 26 | 1
+  86 | 6 | 86  | 26 | 1
+  87 | 7 | 87  | 26 | 1
+  88 | 8 | 88  | 26 | 1
+  89 | 9 | 89  | 26 | 1
+  91 | 1 | 91  | 26 | 1
+  95 | 5 | 95  | 26 | 1
+  98 | 8 | 98  | 26 | 1
+  12 | 2 | 12  | 31 | 1
+  15 | 5 | 15  | 31 | 1
+  20 | 0 | 20  | 31 | 1
+  23 | 3 | 23  | 31 | 1
+  26 | 6 | 26  | 31 | 1
+  30 | 0 | 30  | 31 | 1
+  31 | 1 | 31  | 31 | 1
+  35 | 5 | 35  | 31 | 1
+  36 | 6 | 36  | 31 | 1
+  38 | 8 | 38  | 31 | 1
+  40 | 0 | 40  | 31 | 1
+  44 | 4 | 44  | 31 | 1
+  46 | 6 | 46  | 31 | 1
+  47 | 7 | 47  | 31 | 1
+  48 | 8 | 48  | 31 | 1
+  49 | 9 | 49  | 31 | 1
+  50 | 0 | 50  | 31 | 1
+  57 | 7 | 57  | 31 | 1
+  61 | 1 | 61  | 31 | 1
+  64 | 4 | 64  | 31 | 1
+  68 | 8 | 68  | 31 | 1
+  69 | 9 | 69  | 31 | 1
+  71 | 1 | 71  | 31 | 1
+  72 | 2 | 72  | 31 | 1
+  74 | 4 | 74  | 31 | 1
+  76 | 6 | 76  | 31 | 1
+  78 | 8 | 78  | 31 | 1
+  79 | 9 | 79  | 31 | 1
+  83 | 3 | 83  | 31 | 1
+  86 | 6 | 86  | 31 | 1
+  87 | 7 | 87  | 31 | 1
+  88 | 8 | 88  | 31 | 1
+  89 | 9 | 89  | 31 | 1
+  91 | 1 | 91  | 31 | 1
+  95 | 5 | 95  | 31 | 1
+  98 | 8 | 98  | 31 | 1
+  12 | 2 | 12  | 36 | 1
+  15 | 5 | 15  | 36 | 1
+  20 | 0 | 20  | 36 | 1
+  23 | 3 | 23  | 36 | 1
+  26 | 6 | 26  | 36 | 1
+  30 | 0 | 30  | 36 | 1
+  31 | 1 | 31  | 36 | 1
+  35 | 5 | 35  | 36 | 1
+  36 | 6 | 36  | 36 | 1
+  38 | 8 | 38  | 36 | 1
+  40 | 0 | 40  | 36 | 1
+  44 | 4 | 44  | 36 | 1
+  46 | 6 | 46  | 36 | 1
+  47 | 7 | 47  | 36 | 1
+  48 | 8 | 48  | 36 | 1
+  49 | 9 | 49  | 36 | 1
+  50 | 0 | 50  | 36 | 1
+  57 | 7 | 57  | 36 | 1
+  61 | 1 | 61  | 36 | 1
+  64 | 4 | 64  | 36 | 1
+  68 | 8 | 68  | 36 | 1
+  69 | 9 | 69  | 36 | 1
+  71 | 1 | 71  | 36 | 1
+  72 | 2 | 72  | 36 | 1
+  74 | 4 | 74  | 36 | 1
+  76 | 6 | 76  | 36 | 1
+  78 | 8 | 78  | 36 | 1
+  79 | 9 | 79  | 36 | 1
+  83 | 3 | 83  | 36 | 1
+  86 | 6 | 86  | 36 | 1
+  87 | 7 | 87  | 36 | 1
+  88 | 8 | 88  | 36 | 1
+  89 | 9 | 89  | 36 | 1
+  91 | 1 | 91  | 36 | 1
+  95 | 5 | 95  | 36 | 1
+  98 | 8 | 98  | 36 | 1
+  12 | 2 | 12  | 46 | 1
+  15 | 5 | 15  | 46 | 1
+  20 | 0 | 20  | 46 | 1
+  23 | 3 | 23  | 46 | 1
+  26 | 6 | 26  | 46 | 1
+  30 | 0 | 30  | 46 | 1
+  31 | 1 | 31  | 46 | 1
+  35 | 5 | 35  | 46 | 1
+  36 | 6 | 36  | 46 | 1
+  38 | 8 | 38  | 46 | 1
+  40 | 0 | 40  | 46 | 1
+  44 | 4 | 44  | 46 | 1
+  46 | 6 | 46  | 46 | 1
+  47 | 7 | 47  | 46 | 1
+  48 | 8 | 48  | 46 | 1
+  49 | 9 | 49  | 46 | 1
+  50 | 0 | 50  | 46 | 1
+  57 | 7 | 57  | 46 | 1
+  61 | 1 | 61  | 46 | 1
+  64 | 4 | 64  | 46 | 1
+  68 | 8 | 68  | 46 | 1
+  69 | 9 | 69  | 46 | 1
+  71 | 1 | 71  | 46 | 1
+  72 | 2 | 72  | 46 | 1
+  74 | 4 | 74  | 46 | 1
+  76 | 6 | 76  | 46 | 1
+  78 | 8 | 78  | 46 | 1
+  79 | 9 | 79  | 46 | 1
+  83 | 3 | 83  | 46 | 1
+  86 | 6 | 86  | 46 | 1
+  87 | 7 | 87  | 46 | 1
+  88 | 8 | 88  | 46 | 1
+  89 | 9 | 89  | 46 | 1
+  91 | 1 | 91  | 46 | 1
+  95 | 5 | 95  | 46 | 1
+  98 | 8 | 98  | 46 | 1
+  12 | 2 | 12  |  6 | 1
+  15 | 5 | 15  |  6 | 1
+  20 | 0 | 20  |  6 | 1
+  23 | 3 | 23  |  6 | 1
+  26 | 6 | 26  |  6 | 1
+  30 | 0 | 30  |  6 | 1
+  31 | 1 | 31  |  6 | 1
+  35 | 5 | 35  |  6 | 1
+  36 | 6 | 36  |  6 | 1
+  38 | 8 | 38  |  6 | 1
+  40 | 0 | 40  |  6 | 1
+  44 | 4 | 44  |  6 | 1
+  46 | 6 | 46  |  6 | 1
+  47 | 7 | 47  |  6 | 1
+  48 | 8 | 48  |  6 | 1
+  49 | 9 | 49  |  6 | 1
+  50 | 0 | 50  |  6 | 1
+  57 | 7 | 57  |  6 | 1
+  61 | 1 | 61  |  6 | 1
+  64 | 4 | 64  |  6 | 1
+  68 | 8 | 68  |  6 | 1
+  69 | 9 | 69  |  6 | 1
+  71 | 1 | 71  |  6 | 1
+  72 | 2 | 72  |  6 | 1
+  74 | 4 | 74  |  6 | 1
+  76 | 6 | 76  |  6 | 1
+  78 | 8 | 78  |  6 | 1
+  79 | 9 | 79  |  6 | 1
+  83 | 3 | 83  |  6 | 1
+  86 | 6 | 86  |  6 | 1
+  87 | 7 | 87  |  6 | 1
+  88 | 8 | 88  |  6 | 1
+  89 | 9 | 89  |  6 | 1
+  91 | 1 | 91  |  6 | 1
+  95 | 5 | 95  |  6 | 1
+  98 | 8 | 98  |  6 | 1
+  12 | 2 | 12  | 11 | 1
+  15 | 5 | 15  | 11 | 1
+  20 | 0 | 20  | 11 | 1
+  23 | 3 | 23  | 11 | 1
+  26 | 6 | 26  | 11 | 1
+  30 | 0 | 30  | 11 | 1
+  31 | 1 | 31  | 11 | 1
+  35 | 5 | 35  | 11 | 1
+  36 | 6 | 36  | 11 | 1
+  38 | 8 | 38  | 11 | 1
+  40 | 0 | 40  | 11 | 1
+   5 | 5 | 5   |  1 | 1
+   6 | 6 | 6   |  1 | 1
+   9 | 9 | 9   |  1 | 1
+  10 | 0 | 10  |  1 | 1
+  11 | 1 | 11  |  1 | 1
+  13 | 3 | 13  |  1 | 1
+  14 | 4 | 14  |  1 | 1
+  17 | 7 | 17  |  1 | 1
+  21 | 1 | 21  |  1 | 1
+  25 | 5 | 25  |  1 | 1
+  28 | 8 | 28  |  1 | 1
+  32 | 2 | 32  |  1 | 1
+  33 | 3 | 33  |  1 | 1
+  43 | 3 | 43  |  1 | 1
+  52 | 2 | 52  |  1 | 1
+  56 | 6 | 56  |  1 | 1
+  58 | 8 | 58  |  1 | 1
+  62 | 2 | 62  |  1 | 1
+  63 | 3 | 63  |  1 | 1
+  67 | 7 | 67  |  1 | 1
+  73 | 3 | 73  |  1 | 1
+  82 | 2 | 82  |  1 | 1
+  85 | 5 | 85  |  1 | 1
+  96 | 6 | 96  |  1 | 1
+ 100 | 0 | 100 |  1 | 1
+   5 | 5 | 5   |  1 | 1
+   5 | 5 | 5   | 26 | 1
+   6 | 6 | 6   | 26 | 1
+   9 | 9 | 9   | 26 | 1
+  10 | 0 | 10  | 26 | 1
+  11 | 1 | 11  | 26 | 1
+  13 | 3 | 13  | 26 | 1
+  14 | 4 | 14  | 26 | 1
+  17 | 7 | 17  | 26 | 1
+  21 | 1 | 21  | 26 | 1
+  25 | 5 | 25  | 26 | 1
+  28 | 8 | 28  | 26 | 1
+  32 | 2 | 32  | 26 | 1
+  33 | 3 | 33  | 26 | 1
+  43 | 3 | 43  | 26 | 1
+  52 | 2 | 52  | 26 | 1
+  56 | 6 | 56  | 26 | 1
+  58 | 8 | 58  | 26 | 1
+  62 | 2 | 62  | 26 | 1
+  63 | 3 | 63  | 26 | 1
+  67 | 7 | 67  | 26 | 1
+  73 | 3 | 73  | 26 | 1
+  82 | 2 | 82  | 26 | 1
+  85 | 5 | 85  | 26 | 1
+  96 | 6 | 96  | 26 | 1
+ 100 | 0 | 100 | 26 | 1
+   5 | 5 | 5   | 26 | 1
+   5 | 5 | 5   | 31 | 1
+   6 | 6 | 6   | 31 | 1
+   9 | 9 | 9   | 31 | 1
+  10 | 0 | 10  | 31 | 1
+  11 | 1 | 11  | 31 | 1
+  13 | 3 | 13  | 31 | 1
+  14 | 4 | 14  | 31 | 1
+  17 | 7 | 17  | 31 | 1
+  21 | 1 | 21  | 31 | 1
+  25 | 5 | 25  | 31 | 1
+  28 | 8 | 28  | 31 | 1
+  32 | 2 | 32  | 31 | 1
+  33 | 3 | 33  | 31 | 1
+  43 | 3 | 43  | 31 | 1
+  52 | 2 | 52  | 31 | 1
+  56 | 6 | 56  | 31 | 1
+  58 | 8 | 58  | 31 | 1
+  62 | 2 | 62  | 31 | 1
+  63 | 3 | 63  | 31 | 1
+  67 | 7 | 67  | 31 | 1
+  73 | 3 | 73  | 31 | 1
+  82 | 2 | 82  | 31 | 1
+  85 | 5 | 85  | 31 | 1
+  96 | 6 | 96  | 31 | 1
+ 100 | 0 | 100 | 31 | 1
+   5 | 5 | 5   | 31 | 1
+   5 | 5 | 5   | 36 | 1
+   6 | 6 | 6   | 36 | 1
+   9 | 9 | 9   | 36 | 1
+  10 | 0 | 10  | 36 | 1
+  11 | 1 | 11  | 36 | 1
+  13 | 3 | 13  | 36 | 1
+  14 | 4 | 14  | 36 | 1
+  17 | 7 | 17  | 36 | 1
+  21 | 1 | 21  | 36 | 1
+  25 | 5 | 25  | 36 | 1
+  28 | 8 | 28  | 36 | 1
+  32 | 2 | 32  | 36 | 1
+  33 | 3 | 33  | 36 | 1
+  43 | 3 | 43  | 36 | 1
+  52 | 2 | 52  | 36 | 1
+  56 | 6 | 56  | 36 | 1
+  58 | 8 | 58  | 36 | 1
+  62 | 2 | 62  | 36 | 1
+  63 | 3 | 63  | 36 | 1
+  67 | 7 | 67  | 36 | 1
+  73 | 3 | 73  | 36 | 1
+  82 | 2 | 82  | 36 | 1
+  85 | 5 | 85  | 36 | 1
+  96 | 6 | 96  | 36 | 1
+ 100 | 0 | 100 | 36 | 1
+   5 | 5 | 5   | 36 | 1
+   5 | 5 | 5   | 46 | 1
+   6 | 6 | 6   | 46 | 1
+   9 | 9 | 9   | 46 | 1
+  10 | 0 | 10  | 46 | 1
+  11 | 1 | 11  | 46 | 1
+  13 | 3 | 13  | 46 | 1
+  14 | 4 | 14  | 46 | 1
+  17 | 7 | 17  | 46 | 1
+  21 | 1 | 21  | 46 | 1
+  25 | 5 | 25  | 46 | 1
+  28 | 8 | 28  | 46 | 1
+  32 | 2 | 32  | 46 | 1
+  33 | 3 | 33  | 46 | 1
+  43 | 3 | 43  | 46 | 1
+  52 | 2 | 52  | 46 | 1
+  56 | 6 | 56  | 46 | 1
+  58 | 8 | 58  | 46 | 1
+  62 | 2 | 62  | 46 | 1
+  63 | 3 | 63  | 46 | 1
+  67 | 7 | 67  | 46 | 1
+  73 | 3 | 73  | 46 | 1
+  82 | 2 | 82  | 46 | 1
+  85 | 5 | 85  | 46 | 1
+  96 | 6 | 96  | 46 | 1
+ 100 | 0 | 100 | 46 | 1
+   5 | 5 | 5   | 46 | 1
+   5 | 5 | 5   |  6 | 1
+   6 | 6 | 6   |  6 | 1
+   9 | 9 | 9   |  6 | 1
+  10 | 0 | 10  |  6 | 1
+  11 | 1 | 11  |  6 | 1
+  13 | 3 | 13  |  6 | 1
+  14 | 4 | 14  |  6 | 1
+  17 | 7 | 17  |  6 | 1
+  21 | 1 | 21  |  6 | 1
+  25 | 5 | 25  |  6 | 1
+  28 | 8 | 28  |  6 | 1
+  32 | 2 | 32  |  6 | 1
+  33 | 3 | 33  |  6 | 1
+  43 | 3 | 43  |  6 | 1
+  52 | 2 | 52  |  6 | 1
+  56 | 6 | 56  |  6 | 1
+  58 | 8 | 58  |  6 | 1
+  62 | 2 | 62  |  6 | 1
+  63 | 3 | 63  |  6 | 1
+  67 | 7 | 67  |  6 | 1
+  73 | 3 | 73  |  6 | 1
+  82 | 2 | 82  |  6 | 1
+  85 | 5 | 85  |  6 | 1
+  96 | 6 | 96  |  6 | 1
+ 100 | 0 | 100 |  6 | 1
+   5 | 5 | 5   |  6 | 1
+   5 | 5 | 5   | 11 | 1
+   6 | 6 | 6   | 11 | 1
+   9 | 9 | 9   | 11 | 1
+  10 | 0 | 10  | 11 | 1
+  11 | 1 | 11  | 11 | 1
+  13 | 3 | 13  | 11 | 1
+  14 | 4 | 14  | 11 | 1
+  17 | 7 | 17  | 11 | 1
+  21 | 1 | 21  | 11 | 1
+  25 | 5 | 25  | 11 | 1
+  28 | 8 | 28  | 11 | 1
+  32 | 2 | 32  | 11 | 1
+  33 | 3 | 33  | 11 | 1
+  43 | 3 | 43  | 11 | 1
+  52 | 2 | 52  | 11 | 1
+  56 | 6 | 56  | 11 | 1
+  58 | 8 | 58  | 11 | 1
+  62 | 2 | 62  | 11 | 1
+  63 | 3 | 63  | 11 | 1
+  67 | 7 | 67  | 11 | 1
+  73 | 3 | 73  | 11 | 1
+  82 | 2 | 82  | 11 | 1
+  85 | 5 | 85  | 11 | 1
+  96 | 6 | 96  | 11 | 1
+ 100 | 0 | 100 | 11 | 1
+   5 | 5 | 5   | 11 | 1
+   5 | 5 | 5   | 21 | 1
+   6 | 6 | 6   | 21 | 1
+   9 | 9 | 9   | 21 | 1
+  10 | 0 | 10  | 21 | 1
+  11 | 1 | 11  | 21 | 1
+  13 | 3 | 13  | 21 | 1
+  14 | 4 | 14  | 21 | 1
+  17 | 7 | 17  | 21 | 1
+  21 | 1 | 21  | 21 | 1
+  25 | 5 | 25  | 21 | 1
+  28 | 8 | 28  | 21 | 1
+  32 | 2 | 32  | 21 | 1
+  33 | 3 | 33  | 21 | 1
+  43 | 3 | 43  | 21 | 1
+  52 | 2 | 52  | 21 | 1
+  56 | 6 | 56  | 21 | 1
+  58 | 8 | 58  | 21 | 1
+  62 | 2 | 62  | 21 | 1
+  63 | 3 | 63  | 21 | 1
+  67 | 7 | 67  | 21 | 1
+  73 | 3 | 73  | 21 | 1
+  82 | 2 | 82  | 21 | 1
+  85 | 5 | 85  | 21 | 1
+  96 | 6 | 96  | 21 | 1
+ 100 | 0 | 100 | 21 | 1
+   5 | 5 | 5   | 21 | 1
+   5 | 5 | 5   | 16 | 1
+   6 | 6 | 6   | 16 | 1
+   9 | 9 | 9   | 16 | 1
+  10 | 0 | 10  | 16 | 1
+  11 | 1 | 11  | 16 | 1
+  13 | 3 | 13  | 16 | 1
+  14 | 4 | 14  | 16 | 1
+  17 | 7 | 17  | 16 | 1
+  21 | 1 | 21  | 16 | 1
+  25 | 5 | 25  | 16 | 1
+  28 | 8 | 28  | 16 | 1
+  32 | 2 | 32  | 16 | 1
+  33 | 3 | 33  | 16 | 1
+  43 | 3 | 43  | 16 | 1
+  52 | 2 | 52  | 16 | 1
+  56 | 6 | 56  | 16 | 1
+  58 | 8 | 58  | 16 | 1
+  62 | 2 | 62  | 16 | 1
+  63 | 3 | 63  | 16 | 1
+  67 | 7 | 67  | 16 | 1
+  73 | 3 | 73  | 16 | 1
+  82 | 2 | 82  | 16 | 1
+  85 | 5 | 85  | 16 | 1
+  96 | 6 | 96  | 16 | 1
+ 100 | 0 | 100 | 16 | 1
+   5 | 5 | 5   | 16 | 1
+   5 | 5 | 5   | 41 | 1
+   6 | 6 | 6   | 41 | 1
+   9 | 9 | 9   | 41 | 1
+  10 | 0 | 10  | 41 | 1
+  11 | 1 | 11  | 41 | 1
+  13 | 3 | 13  | 41 | 1
+  14 | 4 | 14  | 41 | 1
+  17 | 7 | 17  | 41 | 1
+  21 | 1 | 21  | 41 | 1
+  25 | 5 | 25  | 41 | 1
+  28 | 8 | 28  | 41 | 1
+  32 | 2 | 32  | 41 | 1
+  33 | 3 | 33  | 41 | 1
+  43 | 3 | 43  | 41 | 1
+  52 | 2 | 52  | 41 | 1
+  56 | 6 | 56  | 41 | 1
+  58 | 8 | 58  | 41 | 1
+  62 | 2 | 62  | 41 | 1
+  63 | 3 | 63  | 41 | 1
+  67 | 7 | 67  | 41 | 1
+  73 | 3 | 73  | 41 | 1
+  82 | 2 | 82  | 41 | 1
+  85 | 5 | 85  | 41 | 1
+  96 | 6 | 96  | 41 | 1
+ 100 | 0 | 100 | 41 | 1
+   5 | 5 | 5   | 41 | 1
+   2 | 2 | 2   |  1 | 1
+   3 | 3 | 3   |  1 | 1
+   4 | 4 | 4   |  1 | 1
+   7 | 7 | 7   |  1 | 1
+   8 | 8 | 8   |  1 | 1
+  16 | 6 | 16  |  1 | 1
+  18 | 8 | 18  |  1 | 1
+  19 | 9 | 19  |  1 | 1
+  22 | 2 | 22  |  1 | 1
+  24 | 4 | 24  |  1 | 1
+  27 | 7 | 27  |  1 | 1
+  29 | 9 | 29  |  1 | 1
+  34 | 4 | 34  |  1 | 1
+  37 | 7 | 37  |  1 | 1
+  39 | 9 | 39  |  1 | 1
+  41 | 1 | 41  |  1 | 1
+  42 | 2 | 42  |  1 | 1
+  45 | 5 | 45  |  1 | 1
+  51 | 1 | 51  |  1 | 1
+  53 | 3 | 53  |  1 | 1
+  54 | 4 | 54  |  1 | 1
+  55 | 5 | 55  |  1 | 1
+  59 | 9 | 59  |  1 | 1
+  60 | 0 | 60  |  1 | 1
+  65 | 5 | 65  |  1 | 1
+  66 | 6 | 66  |  1 | 1
+  70 | 0 | 70  |  1 | 1
+  75 | 5 | 75  |  1 | 1
+  77 | 7 | 77  |  1 | 1
+  80 | 0 | 80  |  1 | 1
+  81 | 1 | 81  |  1 | 1
+  84 | 4 | 84  |  1 | 1
+  90 | 0 | 90  |  1 | 1
+  92 | 2 | 92  |  1 | 1
+  93 | 3 | 93  |  1 | 1
+  94 | 4 | 94  |  1 | 1
+  97 | 7 | 97  |  1 | 1
+  99 | 9 | 99  |  1 | 1
+   4 | 4 | 4   |  1 | 1
+   4 | 6 | 4   |  1 | 1
+   2 | 2 | 2   | 26 | 1
+   3 | 3 | 3   | 26 | 1
+   4 | 4 | 4   | 26 | 1
+   7 | 7 | 7   | 26 | 1
+   8 | 8 | 8   | 26 | 1
+  16 | 6 | 16  | 26 | 1
+  18 | 8 | 18  | 26 | 1
+  19 | 9 | 19  | 26 | 1
+  22 | 2 | 22  | 26 | 1
+  24 | 4 | 24  | 26 | 1
+  27 | 7 | 27  | 26 | 1
+  29 | 9 | 29  | 26 | 1
+  34 | 4 | 34  | 26 | 1
+  37 | 7 | 37  | 26 | 1
+  39 | 9 | 39  | 26 | 1
+  41 | 1 | 41  | 26 | 1
+  42 | 2 | 42  | 26 | 1
+  45 | 5 | 45  | 26 | 1
+  51 | 1 | 51  | 26 | 1
+  53 | 3 | 53  | 26 | 1
+  54 | 4 | 54  | 26 | 1
+  55 | 5 | 55  | 26 | 1
+  59 | 9 | 59  | 26 | 1
+  60 | 0 | 60  | 26 | 1
+  65 | 5 | 65  | 26 | 1
+  66 | 6 | 66  | 26 | 1
+  70 | 0 | 70  | 26 | 1
+  75 | 5 | 75  | 26 | 1
+  77 | 7 | 77  | 26 | 1
+  80 | 0 | 80  | 26 | 1
+  81 | 1 | 81  | 26 | 1
+  84 | 4 | 84  | 26 | 1
+  90 | 0 | 90  | 26 | 1
+  92 | 2 | 92  | 26 | 1
+  93 | 3 | 93  | 26 | 1
+  94 | 4 | 94  | 26 | 1
+  97 | 7 | 97  | 26 | 1
+  99 | 9 | 99  | 26 | 1
+   4 | 4 | 4   | 26 | 1
+   4 | 6 | 4   | 26 | 1
+   2 | 2 | 2   | 31 | 1
+   3 | 3 | 3   | 31 | 1
+   4 | 4 | 4   | 31 | 1
+   7 | 7 | 7   | 31 | 1
+   8 | 8 | 8   | 31 | 1
+  16 | 6 | 16  | 31 | 1
+  18 | 8 | 18  | 31 | 1
+  19 | 9 | 19  | 31 | 1
+  22 | 2 | 22  | 31 | 1
+  24 | 4 | 24  | 31 | 1
+  27 | 7 | 27  | 31 | 1
+  29 | 9 | 29  | 31 | 1
+  34 | 4 | 34  | 31 | 1
+  37 | 7 | 37  | 31 | 1
+  39 | 9 | 39  | 31 | 1
+  41 | 1 | 41  | 31 | 1
+  42 | 2 | 42  | 31 | 1
+  45 | 5 | 45  | 31 | 1
+  51 | 1 | 51  | 31 | 1
+  53 | 3 | 53  | 31 | 1
+  54 | 4 | 54  | 31 | 1
+  55 | 5 | 55  | 31 | 1
+  59 | 9 | 59  | 31 | 1
+  60 | 0 | 60  | 31 | 1
+  65 | 5 | 65  | 31 | 1
+  66 | 6 | 66  | 31 | 1
+  70 | 0 | 70  | 31 | 1
+  75 | 5 | 75  | 31 | 1
+  77 | 7 | 77  | 31 | 1
+  80 | 0 | 80  | 31 | 1
+  81 | 1 | 81  | 31 | 1
+  84 | 4 | 84  | 31 | 1
+  90 | 0 | 90  | 31 | 1
+  92 | 2 | 92  | 31 | 1
+  93 | 3 | 93  | 31 | 1
+  94 | 4 | 94  | 31 | 1
+  97 | 7 | 97  | 31 | 1
+  99 | 9 | 99  | 31 | 1
+   4 | 4 | 4   | 31 | 1
+   4 | 6 | 4   | 31 | 1
+   2 | 2 | 2   | 36 | 1
+   3 | 3 | 3   | 36 | 1
+   4 | 4 | 4   | 36 | 1
+   7 | 7 | 7   | 36 | 1
+   8 | 8 | 8   | 36 | 1
+  16 | 6 | 16  | 36 | 1
+  18 | 8 | 18  | 36 | 1
+  19 | 9 | 19  | 36 | 1
+  22 | 2 | 22  | 36 | 1
+  24 | 4 | 24  | 36 | 1
+  27 | 7 | 27  | 36 | 1
+  29 | 9 | 29  | 36 | 1
+  34 | 4 | 34  | 36 | 1
+  37 | 7 | 37  | 36 | 1
+  39 | 9 | 39  | 36 | 1
+  41 | 1 | 41  | 36 | 1
+  42 | 2 | 42  | 36 | 1
+  45 | 5 | 45  | 36 | 1
+  51 | 1 | 51  | 36 | 1
+  53 | 3 | 53  | 36 | 1
+  54 | 4 | 54  | 36 | 1
+  55 | 5 | 55  | 36 | 1
+  59 | 9 | 59  | 36 | 1
+  60 | 0 | 60  | 36 | 1
+  65 | 5 | 65  | 36 | 1
+  66 | 6 | 66  | 36 | 1
+  70 | 0 | 70  | 36 | 1
+  75 | 5 | 75  | 36 | 1
+  77 | 7 | 77  | 36 | 1
+  80 | 0 | 80  | 36 | 1
+  81 | 1 | 81  | 36 | 1
+  84 | 4 | 84  | 36 | 1
+  90 | 0 | 90  | 36 | 1
+  92 | 2 | 92  | 36 | 1
+  93 | 3 | 93  | 36 | 1
+  94 | 4 | 94  | 36 | 1
+  97 | 7 | 97  | 36 | 1
+  99 | 9 | 99  | 36 | 1
+   4 | 4 | 4   | 36 | 1
+   4 | 6 | 4   | 36 | 1
+   2 | 2 | 2   | 46 | 1
+   3 | 3 | 3   | 46 | 1
+   4 | 4 | 4   | 46 | 1
+   7 | 7 | 7   | 46 | 1
+   8 | 8 | 8   | 46 | 1
+  16 | 6 | 16  | 46 | 1
+  18 | 8 | 18  | 46 | 1
+  19 | 9 | 19  | 46 | 1
+  22 | 2 | 22  | 46 | 1
+  24 | 4 | 24  | 46 | 1
+  27 | 7 | 27  | 46 | 1
+  29 | 9 | 29  | 46 | 1
+  34 | 4 | 34  | 46 | 1
+  37 | 7 | 37  | 46 | 1
+  39 | 9 | 39  | 46 | 1
+  41 | 1 | 41  | 46 | 1
+  42 | 2 | 42  | 46 | 1
+  45 | 5 | 45  | 46 | 1
+  51 | 1 | 51  | 46 | 1
+  53 | 3 | 53  | 46 | 1
+  54 | 4 | 54  | 46 | 1
+  55 | 5 | 55  | 46 | 1
+  59 | 9 | 59  | 46 | 1
+  60 | 0 | 60  | 46 | 1
+  65 | 5 | 65  | 46 | 1
+  66 | 6 | 66  | 46 | 1
+  70 | 0 | 70  | 46 | 1
+  75 | 5 | 75  | 46 | 1
+  77 | 7 | 77  | 46 | 1
+  80 | 0 | 80  | 46 | 1
+  81 | 1 | 81  | 46 | 1
+  84 | 4 | 84  | 46 | 1
+  90 | 0 | 90  | 46 | 1
+  92 | 2 | 92  | 46 | 1
+  93 | 3 | 93  | 46 | 1
+  94 | 4 | 94  | 46 | 1
+  97 | 7 | 97  | 46 | 1
+  99 | 9 | 99  | 46 | 1
+   4 | 4 | 4   | 46 | 1
+   4 | 6 | 4   | 46 | 1
+   2 | 2 | 2   |  6 | 1
+   3 | 3 | 3   |  6 | 1
+   4 | 4 | 4   |  6 | 1
+   7 | 7 | 7   |  6 | 1
+   8 | 8 | 8   |  6 | 1
+  16 | 6 | 16  |  6 | 1
+  18 | 8 | 18  |  6 | 1
+  19 | 9 | 19  |  6 | 1
+  22 | 2 | 22  |  6 | 1
+  24 | 4 | 24  |  6 | 1
+  27 | 7 | 27  |  6 | 1
+  29 | 9 | 29  |  6 | 1
+  34 | 4 | 34  |  6 | 1
+  37 | 7 | 37  |  6 | 1
+  39 | 9 | 39  |  6 | 1
+  41 | 1 | 41  |  6 | 1
+  42 | 2 | 42  |  6 | 1
+  45 | 5 | 45  |  6 | 1
+  51 | 1 | 51  |  6 | 1
+  53 | 3 | 53  |  6 | 1
+  54 | 4 | 54  |  6 | 1
+  55 | 5 | 55  |  6 | 1
+  59 | 9 | 59  |  6 | 1
+  60 | 0 | 60  |  6 | 1
+  65 | 5 | 65  |  6 | 1
+  66 | 6 | 66  |  6 | 1
+  70 | 0 | 70  |  6 | 1
+  75 | 5 | 75  |  6 | 1
+  77 | 7 | 77  |  6 | 1
+  80 | 0 | 80  |  6 | 1
+  81 | 1 | 81  |  6 | 1
+  84 | 4 | 84  |  6 | 1
+  90 | 0 | 90  |  6 | 1
+  92 | 2 | 92  |  6 | 1
+  93 | 3 | 93  |  6 | 1
+  94 | 4 | 94  |  6 | 1
+  97 | 7 | 97  |  6 | 1
+  99 | 9 | 99  |  6 | 1
+   4 | 4 | 4   |  6 | 1
+   4 | 6 | 4   |  6 | 1
+   2 | 2 | 2   | 11 | 1
+   3 | 3 | 3   | 11 | 1
+   4 | 4 | 4   | 11 | 1
+   7 | 7 | 7   | 11 | 1
+   8 | 8 | 8   | 11 | 1
+  16 | 6 | 16  | 11 | 1
+  18 | 8 | 18  | 11 | 1
+  19 | 9 | 19  | 11 | 1
+  22 | 2 | 22  | 11 | 1
+  24 | 4 | 24  | 11 | 1
+  27 | 7 | 27  | 11 | 1
+  29 | 9 | 29  | 11 | 1
+  34 | 4 | 34  | 11 | 1
+  37 | 7 | 37  | 11 | 1
+  39 | 9 | 39  | 11 | 1
+  41 | 1 | 41  | 11 | 1
+  42 | 2 | 42  | 11 | 1
+  45 | 5 | 45  | 11 | 1
+  51 | 1 | 51  | 11 | 1
+  53 | 3 | 53  | 11 | 1
+  54 | 4 | 54  | 11 | 1
+  55 | 5 | 55  | 11 | 1
+  59 | 9 | 59  | 11 | 1
+  60 | 0 | 60  | 11 | 1
+  65 | 5 | 65  | 11 | 1
+  66 | 6 | 66  | 11 | 1
+  70 | 0 | 70  | 11 | 1
+  75 | 5 | 75  | 11 | 1
+  77 | 7 | 77  | 11 | 1
+  80 | 0 | 80  | 11 | 1
+  81 | 1 | 81  | 11 | 1
+  84 | 4 | 84  | 11 | 1
+  90 | 0 | 90  | 11 | 1
+  92 | 2 | 92  | 11 | 1
+  93 | 3 | 93  | 11 | 1
+  94 | 4 | 94  | 11 | 1
+  97 | 7 | 97  | 11 | 1
+  99 | 9 | 99  | 11 | 1
+   4 | 4 | 4   | 11 | 1
+   4 | 6 | 4   | 11 | 1
+   2 | 2 | 2   | 21 | 1
+   3 | 3 | 3   | 21 | 1
+   4 | 4 | 4   | 21 | 1
+   7 | 7 | 7   | 21 | 1
+   8 | 8 | 8   | 21 | 1
+  16 | 6 | 16  | 21 | 1
+  18 | 8 | 18  | 21 | 1
+  19 | 9 | 19  | 21 | 1
+  22 | 2 | 22  | 21 | 1
+  24 | 4 | 24  | 21 | 1
+  27 | 7 | 27  | 21 | 1
+  29 | 9 | 29  | 21 | 1
+  34 | 4 | 34  | 21 | 1
+  37 | 7 | 37  | 21 | 1
+  39 | 9 | 39  | 21 | 1
+  41 | 1 | 41  | 21 | 1
+  42 | 2 | 42  | 21 | 1
+  45 | 5 | 45  | 21 | 1
+  51 | 1 | 51  | 21 | 1
+  53 | 3 | 53  | 21 | 1
+  54 | 4 | 54  | 21 | 1
+  55 | 5 | 55  | 21 | 1
+  59 | 9 | 59  | 21 | 1
+  60 | 0 | 60  | 21 | 1
+  65 | 5 | 65  | 21 | 1
+  66 | 6 | 66  | 21 | 1
+  70 | 0 | 70  | 21 | 1
+  75 | 5 | 75  | 21 | 1
+  77 | 7 | 77  | 21 | 1
+  80 | 0 | 80  | 21 | 1
+  81 | 1 | 81  | 21 | 1
+  84 | 4 | 84  | 21 | 1
+  90 | 0 | 90  | 21 | 1
+  92 | 2 | 92  | 21 | 1
+  93 | 3 | 93  | 21 | 1
+  94 | 4 | 94  | 21 | 1
+  97 | 7 | 97  | 21 | 1
+  99 | 9 | 99  | 21 | 1
+   4 | 4 | 4   | 21 | 1
+   4 | 6 | 4   | 21 | 1
+   2 | 2 | 2   | 16 | 1
+   3 | 3 | 3   | 16 | 1
+   4 | 4 | 4   | 16 | 1
+   7 | 7 | 7   | 16 | 1
+   8 | 8 | 8   | 16 | 1
+  16 | 6 | 16  | 16 | 1
+  18 | 8 | 18  | 16 | 1
+  19 | 9 | 19  | 16 | 1
+  22 | 2 | 22  | 16 | 1
+  24 | 4 | 24  | 16 | 1
+  27 | 7 | 27  | 16 | 1
+  29 | 9 | 29  | 16 | 1
+  34 | 4 | 34  | 16 | 1
+  37 | 7 | 37  | 16 | 1
+  39 | 9 | 39  | 16 | 1
+  41 | 1 | 41  | 16 | 1
+  42 | 2 | 42  | 16 | 1
+  45 | 5 | 45  | 16 | 1
+  51 | 1 | 51  | 16 | 1
+  53 | 3 | 53  | 16 | 1
+  54 | 4 | 54  | 16 | 1
+  55 | 5 | 55  | 16 | 1
+  59 | 9 | 59  | 16 | 1
+  60 | 0 | 60  | 16 | 1
+  65 | 5 | 65  | 16 | 1
+  66 | 6 | 66  | 16 | 1
+  70 | 0 | 70  | 16 | 1
+  75 | 5 | 75  | 16 | 1
+  77 | 7 | 77  | 16 | 1
+  80 | 0 | 80  | 16 | 1
+  81 | 1 | 81  | 16 | 1
+  84 | 4 | 84  | 16 | 1
+  90 | 0 | 90  | 16 | 1
+  92 | 2 | 92  | 16 | 1
+  93 | 3 | 93  | 16 | 1
+  94 | 4 | 94  | 16 | 1
+  97 | 7 | 97  | 16 | 1
+  99 | 9 | 99  | 16 | 1
+   4 | 4 | 4   | 16 | 1
+   4 | 6 | 4   | 16 | 1
+   2 | 2 | 2   | 41 | 1
+   3 | 3 | 3   | 41 | 1
+   4 | 4 | 4   | 41 | 1
+   7 | 7 | 7   | 41 | 1
+   8 | 8 | 8   | 41 | 1
+  16 | 6 | 16  | 41 | 1
+  18 | 8 | 18  | 41 | 1
+  19 | 9 | 19  | 41 | 1
+  22 | 2 | 22  | 41 | 1
+  24 | 4 | 24  | 41 | 1
+  27 | 7 | 27  | 41 | 1
+  29 | 9 | 29  | 41 | 1
+  34 | 4 | 34  | 41 | 1
+  37 | 7 | 37  | 41 | 1
+  39 | 9 | 39  | 41 | 1
+  41 | 1 | 41  | 41 | 1
+  42 | 2 | 42  | 41 | 1
+  45 | 5 | 45  | 41 | 1
+  51 | 1 | 51  | 41 | 1
+  53 | 3 | 53  | 41 | 1
+  54 | 4 | 54  | 41 | 1
+  55 | 5 | 55  | 41 | 1
+  59 | 9 | 59  | 41 | 1
+  60 | 0 | 60  | 41 | 1
+  65 | 5 | 65  | 41 | 1
+  66 | 6 | 66  | 41 | 1
+  70 | 0 | 70  | 41 | 1
+  75 | 5 | 75  | 41 | 1
+  77 | 7 | 77  | 41 | 1
+  80 | 0 | 80  | 41 | 1
+  81 | 1 | 81  | 41 | 1
+  84 | 4 | 84  | 41 | 1
+  90 | 0 | 90  | 41 | 1
+  92 | 2 | 92  | 41 | 1
+  93 | 3 | 93  | 41 | 1
+  94 | 4 | 94  | 41 | 1
+  97 | 7 | 97  | 41 | 1
+  99 | 9 | 99  | 41 | 1
+   4 | 4 | 4   | 41 | 1
+   4 | 6 | 4   | 41 | 1
+  44 | 4 | 44  | 11 | 1
+  46 | 6 | 46  | 11 | 1
+  47 | 7 | 47  | 11 | 1
+  48 | 8 | 48  | 11 | 1
+  49 | 9 | 49  | 11 | 1
+  50 | 0 | 50  | 11 | 1
+  57 | 7 | 57  | 11 | 1
+  61 | 1 | 61  | 11 | 1
+  64 | 4 | 64  | 11 | 1
+  68 | 8 | 68  | 11 | 1
+  69 | 9 | 69  | 11 | 1
+  71 | 1 | 71  | 11 | 1
+  72 | 2 | 72  | 11 | 1
+  74 | 4 | 74  | 11 | 1
+  76 | 6 | 76  | 11 | 1
+  78 | 8 | 78  | 11 | 1
+  79 | 9 | 79  | 11 | 1
+  83 | 3 | 83  | 11 | 1
+  86 | 6 | 86  | 11 | 1
+  87 | 7 | 87  | 11 | 1
+  88 | 8 | 88  | 11 | 1
+  89 | 9 | 89  | 11 | 1
+  91 | 1 | 91  | 11 | 1
+  95 | 5 | 95  | 11 | 1
+  98 | 8 | 98  | 11 | 1
+  12 | 2 | 12  | 21 | 1
+  15 | 5 | 15  | 21 | 1
+  20 | 0 | 20  | 21 | 1
+  23 | 3 | 23  | 21 | 1
+  26 | 6 | 26  | 21 | 1
+  30 | 0 | 30  | 21 | 1
+  31 | 1 | 31  | 21 | 1
+  35 | 5 | 35  | 21 | 1
+  36 | 6 | 36  | 21 | 1
+  38 | 8 | 38  | 21 | 1
+  40 | 0 | 40  | 21 | 1
+  44 | 4 | 44  | 21 | 1
+  46 | 6 | 46  | 21 | 1
+  47 | 7 | 47  | 21 | 1
+  48 | 8 | 48  | 21 | 1
+  49 | 9 | 49  | 21 | 1
+  50 | 0 | 50  | 21 | 1
+  57 | 7 | 57  | 21 | 1
+  61 | 1 | 61  | 21 | 1
+  64 | 4 | 64  | 21 | 1
+  68 | 8 | 68  | 21 | 1
+  69 | 9 | 69  | 21 | 1
+  71 | 1 | 71  | 21 | 1
+  72 | 2 | 72  | 21 | 1
+  74 | 4 | 74  | 21 | 1
+  76 | 6 | 76  | 21 | 1
+  78 | 8 | 78  | 21 | 1
+  79 | 9 | 79  | 21 | 1
+  83 | 3 | 83  | 21 | 1
+  86 | 6 | 86  | 21 | 1
+  87 | 7 | 87  | 21 | 1
+  88 | 8 | 88  | 21 | 1
+  89 | 9 | 89  | 21 | 1
+  91 | 1 | 91  | 21 | 1
+  95 | 5 | 95  | 21 | 1
+  98 | 8 | 98  | 21 | 1
+  12 | 2 | 12  | 16 | 1
+  15 | 5 | 15  | 16 | 1
+  20 | 0 | 20  | 16 | 1
+  23 | 3 | 23  | 16 | 1
+  26 | 6 | 26  | 16 | 1
+  30 | 0 | 30  | 16 | 1
+  31 | 1 | 31  | 16 | 1
+  35 | 5 | 35  | 16 | 1
+  36 | 6 | 36  | 16 | 1
+  38 | 8 | 38  | 16 | 1
+  40 | 0 | 40  | 16 | 1
+  44 | 4 | 44  | 16 | 1
+  46 | 6 | 46  | 16 | 1
+  47 | 7 | 47  | 16 | 1
+  48 | 8 | 48  | 16 | 1
+  49 | 9 | 49  | 16 | 1
+  50 | 0 | 50  | 16 | 1
+  57 | 7 | 57  | 16 | 1
+  61 | 1 | 61  | 16 | 1
+  64 | 4 | 64  | 16 | 1
+  68 | 8 | 68  | 16 | 1
+  69 | 9 | 69  | 16 | 1
+  71 | 1 | 71  | 16 | 1
+  72 | 2 | 72  | 16 | 1
+  74 | 4 | 74  | 16 | 1
+  76 | 6 | 76  | 16 | 1
+  78 | 8 | 78  | 16 | 1
+  79 | 9 | 79  | 16 | 1
+  83 | 3 | 83  | 16 | 1
+  86 | 6 | 86  | 16 | 1
+  87 | 7 | 87  | 16 | 1
+  88 | 8 | 88  | 16 | 1
+  89 | 9 | 89  | 16 | 1
+  91 | 1 | 91  | 16 | 1
+  95 | 5 | 95  | 16 | 1
+  98 | 8 | 98  | 16 | 1
+  12 | 2 | 12  | 41 | 1
+  15 | 5 | 15  | 41 | 1
+  20 | 0 | 20  | 41 | 1
+  23 | 3 | 23  | 41 | 1
+  26 | 6 | 26  | 41 | 1
+  30 | 0 | 30  | 41 | 1
+  31 | 1 | 31  | 41 | 1
+  35 | 5 | 35  | 41 | 1
+  36 | 6 | 36  | 41 | 1
+  38 | 8 | 38  | 41 | 1
+  40 | 0 | 40  | 41 | 1
+  44 | 4 | 44  | 41 | 1
+  46 | 6 | 46  | 41 | 1
+  47 | 7 | 47  | 41 | 1
+  48 | 8 | 48  | 41 | 1
+  49 | 9 | 49  | 41 | 1
+  50 | 0 | 50  | 41 | 1
+  57 | 7 | 57  | 41 | 1
+  61 | 1 | 61  | 41 | 1
+  64 | 4 | 64  | 41 | 1
+  68 | 8 | 68  | 41 | 1
+  69 | 9 | 69  | 41 | 1
+  71 | 1 | 71  | 41 | 1
+  72 | 2 | 72  | 41 | 1
+  74 | 4 | 74  | 41 | 1
+  76 | 6 | 76  | 41 | 1
+  78 | 8 | 78  | 41 | 1
+  79 | 9 | 79  | 41 | 1
+  83 | 3 | 83  | 41 | 1
+  86 | 6 | 86  | 41 | 1
+  87 | 7 | 87  | 41 | 1
+  88 | 8 | 88  | 41 | 1
+  89 | 9 | 89  | 41 | 1
+  91 | 1 | 91  | 41 | 1
+  95 | 5 | 95  | 41 | 1
+  98 | 8 | 98  | 41 | 1
+(1020 rows)
+
+-- Custom `|=|`: substitution is blocked. Once `|=|` is inlined, it becomes
+-- `abs(t1.b) = 1`. PexprReplaceColWithConst only substitutes base
+-- columns, so it has nothing to plug into the join clause `t1.a > t2.b`.
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.a > t2.b where t1.b |=| 1;
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Nested Loop
+         Join Filter: (t_int_text.a > t_int2.b)
+         ->  Seq Scan on t_int_text
+               Filter: (abs(b) = 1)
+         ->  Materialize
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                     ->  Seq Scan on t_int2
+ Optimizer: Pivotal Optimizer (GPORCA)
+(9 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.a > t2.b where t1.b |=| 1;
+ a  | b | c  | a  | b 
+----+---+----+----+---
+ 11 | 1 | 11 |  1 | 1
+ 11 | 1 | 11 | 12 | 2
+ 11 | 1 | 11 | 15 | 0
+ 11 | 1 | 11 | 20 | 0
+ 11 | 1 | 11 | 23 | 3
+ 11 | 1 | 11 | 26 | 1
+ 11 | 1 | 11 | 30 | 0
+ 11 | 1 | 11 | 31 | 1
+ 11 | 1 | 11 | 35 | 0
+ 11 | 1 | 11 | 36 | 1
+ 11 | 1 | 11 | 38 | 3
+ 11 | 1 | 11 | 40 | 0
+ 11 | 1 | 11 | 44 | 4
+ 11 | 1 | 11 | 46 | 1
+ 11 | 1 | 11 | 47 | 2
+ 11 | 1 | 11 | 48 | 3
+ 11 | 1 | 11 | 49 | 4
+ 11 | 1 | 11 | 50 | 0
+ 11 | 1 | 11 |  5 | 0
+ 11 | 1 | 11 |  6 | 1
+ 11 | 1 | 11 |  9 | 4
+ 11 | 1 | 11 | 10 | 0
+ 11 | 1 | 11 | 11 | 1
+ 11 | 1 | 11 | 13 | 3
+ 11 | 1 | 11 | 14 | 4
+ 11 | 1 | 11 | 17 | 2
+ 11 | 1 | 11 | 21 | 1
+ 11 | 1 | 11 | 25 | 0
+ 11 | 1 | 11 | 28 | 3
+ 11 | 1 | 11 | 32 | 2
+ 11 | 1 | 11 | 33 | 3
+ 11 | 1 | 11 | 43 | 3
+ 11 | 1 | 11 |  5 | 0
+ 11 | 1 | 11 |  2 | 2
+ 11 | 1 | 11 |  3 | 3
+ 11 | 1 | 11 |  4 | 4
+ 11 | 1 | 11 |  7 | 2
+ 11 | 1 | 11 |  8 | 3
+ 11 | 1 | 11 | 16 | 1
+ 11 | 1 | 11 | 18 | 3
+ 11 | 1 | 11 | 19 | 4
+ 11 | 1 | 11 | 22 | 2
+ 11 | 1 | 11 | 24 | 4
+ 11 | 1 | 11 | 27 | 2
+ 11 | 1 | 11 | 29 | 4
+ 11 | 1 | 11 | 34 | 4
+ 11 | 1 | 11 | 37 | 2
+ 11 | 1 | 11 | 39 | 4
+ 11 | 1 | 11 | 41 | 1
+ 11 | 1 | 11 | 42 | 2
+ 11 | 1 | 11 | 45 | 0
+ 21 | 1 | 21 |  1 | 1
+ 21 | 1 | 21 | 12 | 2
+ 21 | 1 | 21 | 15 | 0
+ 21 | 1 | 21 | 20 | 0
+ 21 | 1 | 21 | 23 | 3
+ 21 | 1 | 21 | 26 | 1
+ 21 | 1 | 21 | 30 | 0
+ 21 | 1 | 21 | 31 | 1
+ 21 | 1 | 21 | 35 | 0
+ 21 | 1 | 21 | 36 | 1
+ 21 | 1 | 21 | 38 | 3
+ 21 | 1 | 21 | 40 | 0
+ 21 | 1 | 21 | 44 | 4
+ 21 | 1 | 21 | 46 | 1
+ 21 | 1 | 21 | 47 | 2
+ 21 | 1 | 21 | 48 | 3
+ 21 | 1 | 21 | 49 | 4
+ 21 | 1 | 21 | 50 | 0
+ 21 | 1 | 21 |  5 | 0
+ 21 | 1 | 21 |  6 | 1
+ 21 | 1 | 21 |  9 | 4
+ 21 | 1 | 21 | 10 | 0
+ 21 | 1 | 21 | 11 | 1
+ 21 | 1 | 21 | 13 | 3
+ 21 | 1 | 21 | 14 | 4
+ 21 | 1 | 21 | 17 | 2
+ 21 | 1 | 21 | 21 | 1
+ 21 | 1 | 21 | 25 | 0
+ 21 | 1 | 21 | 28 | 3
+ 21 | 1 | 21 | 32 | 2
+ 21 | 1 | 21 | 33 | 3
+ 21 | 1 | 21 | 43 | 3
+ 21 | 1 | 21 |  5 | 0
+ 21 | 1 | 21 |  2 | 2
+ 21 | 1 | 21 |  3 | 3
+ 21 | 1 | 21 |  4 | 4
+ 21 | 1 | 21 |  7 | 2
+ 21 | 1 | 21 |  8 | 3
+ 21 | 1 | 21 | 16 | 1
+ 21 | 1 | 21 | 18 | 3
+ 21 | 1 | 21 | 19 | 4
+ 21 | 1 | 21 | 22 | 2
+ 21 | 1 | 21 | 24 | 4
+ 21 | 1 | 21 | 27 | 2
+ 21 | 1 | 21 | 29 | 4
+ 21 | 1 | 21 | 34 | 4
+ 21 | 1 | 21 | 37 | 2
+ 21 | 1 | 21 | 39 | 4
+ 21 | 1 | 21 | 41 | 1
+ 21 | 1 | 21 | 42 | 2
+ 21 | 1 | 21 | 45 | 0
+ 41 | 1 | 41 |  1 | 1
+ 41 | 1 | 41 | 12 | 2
+ 41 | 1 | 41 | 15 | 0
+ 41 | 1 | 41 | 20 | 0
+ 41 | 1 | 41 | 23 | 3
+ 41 | 1 | 41 | 26 | 1
+ 41 | 1 | 41 | 30 | 0
+ 41 | 1 | 41 | 31 | 1
+ 41 | 1 | 41 | 35 | 0
+ 41 | 1 | 41 | 36 | 1
+ 41 | 1 | 41 | 38 | 3
+ 41 | 1 | 41 | 40 | 0
+ 41 | 1 | 41 | 44 | 4
+ 41 | 1 | 41 | 46 | 1
+ 41 | 1 | 41 | 47 | 2
+ 41 | 1 | 41 | 48 | 3
+ 41 | 1 | 41 | 49 | 4
+ 41 | 1 | 41 | 50 | 0
+ 41 | 1 | 41 |  5 | 0
+ 41 | 1 | 41 |  6 | 1
+ 41 | 1 | 41 |  9 | 4
+ 41 | 1 | 41 | 10 | 0
+ 41 | 1 | 41 | 11 | 1
+ 41 | 1 | 41 | 13 | 3
+ 41 | 1 | 41 | 14 | 4
+ 41 | 1 | 41 | 17 | 2
+ 41 | 1 | 41 | 21 | 1
+ 41 | 1 | 41 | 25 | 0
+ 41 | 1 | 41 | 28 | 3
+ 41 | 1 | 41 | 32 | 2
+ 41 | 1 | 41 | 33 | 3
+ 41 | 1 | 41 | 43 | 3
+ 41 | 1 | 41 |  5 | 0
+ 41 | 1 | 41 |  2 | 2
+ 41 | 1 | 41 |  3 | 3
+ 41 | 1 | 41 |  4 | 4
+ 41 | 1 | 41 |  7 | 2
+ 41 | 1 | 41 |  8 | 3
+ 41 | 1 | 41 | 16 | 1
+ 41 | 1 | 41 | 18 | 3
+ 41 | 1 | 41 | 19 | 4
+ 41 | 1 | 41 | 22 | 2
+ 41 | 1 | 41 | 24 | 4
+ 41 | 1 | 41 | 27 | 2
+ 41 | 1 | 41 | 29 | 4
+ 41 | 1 | 41 | 34 | 4
+ 41 | 1 | 41 | 37 | 2
+ 41 | 1 | 41 | 39 | 4
+ 41 | 1 | 41 | 41 | 1
+ 41 | 1 | 41 | 42 | 2
+ 41 | 1 | 41 | 45 | 0
+ 51 | 1 | 51 |  1 | 1
+ 51 | 1 | 51 | 12 | 2
+ 51 | 1 | 51 | 15 | 0
+ 51 | 1 | 51 | 20 | 0
+ 51 | 1 | 51 | 23 | 3
+ 51 | 1 | 51 | 26 | 1
+ 51 | 1 | 51 | 30 | 0
+ 51 | 1 | 51 | 31 | 1
+ 51 | 1 | 51 | 35 | 0
+ 51 | 1 | 51 | 36 | 1
+ 51 | 1 | 51 | 38 | 3
+ 51 | 1 | 51 | 40 | 0
+ 51 | 1 | 51 | 44 | 4
+ 51 | 1 | 51 | 46 | 1
+ 51 | 1 | 51 | 47 | 2
+ 51 | 1 | 51 | 48 | 3
+ 51 | 1 | 51 | 49 | 4
+ 51 | 1 | 51 | 50 | 0
+ 51 | 1 | 51 |  5 | 0
+ 51 | 1 | 51 |  6 | 1
+ 51 | 1 | 51 |  9 | 4
+ 51 | 1 | 51 | 10 | 0
+ 51 | 1 | 51 | 11 | 1
+ 51 | 1 | 51 | 13 | 3
+ 51 | 1 | 51 | 14 | 4
+ 51 | 1 | 51 | 17 | 2
+ 51 | 1 | 51 | 21 | 1
+ 51 | 1 | 51 | 25 | 0
+ 51 | 1 | 51 | 28 | 3
+ 51 | 1 | 51 | 32 | 2
+ 51 | 1 | 51 | 33 | 3
+ 51 | 1 | 51 | 43 | 3
+ 51 | 1 | 51 |  5 | 0
+ 51 | 1 | 51 |  2 | 2
+ 51 | 1 | 51 |  3 | 3
+ 51 | 1 | 51 |  4 | 4
+ 51 | 1 | 51 |  7 | 2
+ 51 | 1 | 51 |  8 | 3
+ 51 | 1 | 51 | 16 | 1
+ 51 | 1 | 51 | 18 | 3
+ 51 | 1 | 51 | 19 | 4
+ 51 | 1 | 51 | 22 | 2
+ 51 | 1 | 51 | 24 | 4
+ 51 | 1 | 51 | 27 | 2
+ 51 | 1 | 51 | 29 | 4
+ 51 | 1 | 51 | 34 | 4
+ 51 | 1 | 51 | 37 | 2
+ 51 | 1 | 51 | 39 | 4
+ 51 | 1 | 51 | 41 | 1
+ 51 | 1 | 51 | 42 | 2
+ 51 | 1 | 51 | 45 | 0
+ 81 | 1 | 81 |  1 | 1
+ 81 | 1 | 81 | 12 | 2
+ 81 | 1 | 81 | 15 | 0
+ 81 | 1 | 81 | 20 | 0
+ 81 | 1 | 81 | 23 | 3
+ 81 | 1 | 81 | 26 | 1
+ 81 | 1 | 81 | 30 | 0
+ 81 | 1 | 81 | 31 | 1
+ 81 | 1 | 81 | 35 | 0
+ 81 | 1 | 81 | 36 | 1
+ 81 | 1 | 81 | 38 | 3
+ 81 | 1 | 81 | 40 | 0
+ 81 | 1 | 81 | 44 | 4
+ 81 | 1 | 81 | 46 | 1
+ 81 | 1 | 81 | 47 | 2
+ 81 | 1 | 81 | 48 | 3
+ 81 | 1 | 81 | 49 | 4
+ 81 | 1 | 81 | 50 | 0
+ 81 | 1 | 81 |  5 | 0
+ 81 | 1 | 81 |  6 | 1
+ 81 | 1 | 81 |  9 | 4
+ 81 | 1 | 81 | 10 | 0
+ 81 | 1 | 81 | 11 | 1
+ 81 | 1 | 81 | 13 | 3
+ 81 | 1 | 81 | 14 | 4
+ 81 | 1 | 81 | 17 | 2
+ 81 | 1 | 81 | 21 | 1
+ 81 | 1 | 81 | 25 | 0
+ 81 | 1 | 81 | 28 | 3
+ 81 | 1 | 81 | 32 | 2
+ 81 | 1 | 81 | 33 | 3
+ 81 | 1 | 81 | 43 | 3
+ 81 | 1 | 81 |  5 | 0
+ 81 | 1 | 81 |  2 | 2
+ 81 | 1 | 81 |  3 | 3
+ 81 | 1 | 81 |  4 | 4
+ 81 | 1 | 81 |  7 | 2
+ 81 | 1 | 81 |  8 | 3
+ 81 | 1 | 81 | 16 | 1
+ 81 | 1 | 81 | 18 | 3
+ 81 | 1 | 81 | 19 | 4
+ 81 | 1 | 81 | 22 | 2
+ 81 | 1 | 81 | 24 | 4
+ 81 | 1 | 81 | 27 | 2
+ 81 | 1 | 81 | 29 | 4
+ 81 | 1 | 81 | 34 | 4
+ 81 | 1 | 81 | 37 | 2
+ 81 | 1 | 81 | 39 | 4
+ 81 | 1 | 81 | 41 | 1
+ 81 | 1 | 81 | 42 | 2
+ 81 | 1 | 81 | 45 | 0
+  1 | 1 | 1  | 15 | 0
+  1 | 1 | 1  | 20 | 0
+  1 | 1 | 1  | 30 | 0
+  1 | 1 | 1  | 35 | 0
+  1 | 1 | 1  | 40 | 0
+  1 | 1 | 1  | 50 | 0
+  1 | 1 | 1  |  5 | 0
+  1 | 1 | 1  | 10 | 0
+  1 | 1 | 1  | 25 | 0
+  1 | 1 | 1  |  5 | 0
+  1 | 1 | 1  | 45 | 0
+ 31 | 1 | 31 |  1 | 1
+ 31 | 1 | 31 | 12 | 2
+ 31 | 1 | 31 | 15 | 0
+ 31 | 1 | 31 | 20 | 0
+ 31 | 1 | 31 | 23 | 3
+ 31 | 1 | 31 | 26 | 1
+ 31 | 1 | 31 | 30 | 0
+ 31 | 1 | 31 | 31 | 1
+ 31 | 1 | 31 | 35 | 0
+ 31 | 1 | 31 | 36 | 1
+ 31 | 1 | 31 | 38 | 3
+ 31 | 1 | 31 | 40 | 0
+ 31 | 1 | 31 | 44 | 4
+ 31 | 1 | 31 | 46 | 1
+ 31 | 1 | 31 | 47 | 2
+ 31 | 1 | 31 | 48 | 3
+ 31 | 1 | 31 | 49 | 4
+ 31 | 1 | 31 | 50 | 0
+ 31 | 1 | 31 |  5 | 0
+ 31 | 1 | 31 |  6 | 1
+ 31 | 1 | 31 |  9 | 4
+ 31 | 1 | 31 | 10 | 0
+ 31 | 1 | 31 | 11 | 1
+ 31 | 1 | 31 | 13 | 3
+ 31 | 1 | 31 | 14 | 4
+ 31 | 1 | 31 | 17 | 2
+ 31 | 1 | 31 | 21 | 1
+ 31 | 1 | 31 | 25 | 0
+ 31 | 1 | 31 | 28 | 3
+ 31 | 1 | 31 | 32 | 2
+ 31 | 1 | 31 | 33 | 3
+ 31 | 1 | 31 | 43 | 3
+ 31 | 1 | 31 |  5 | 0
+ 31 | 1 | 31 |  2 | 2
+ 31 | 1 | 31 |  3 | 3
+ 31 | 1 | 31 |  4 | 4
+ 31 | 1 | 31 |  7 | 2
+ 31 | 1 | 31 |  8 | 3
+ 31 | 1 | 31 | 16 | 1
+ 31 | 1 | 31 | 18 | 3
+ 31 | 1 | 31 | 19 | 4
+ 31 | 1 | 31 | 22 | 2
+ 31 | 1 | 31 | 24 | 4
+ 31 | 1 | 31 | 27 | 2
+ 31 | 1 | 31 | 29 | 4
+ 31 | 1 | 31 | 34 | 4
+ 31 | 1 | 31 | 37 | 2
+ 31 | 1 | 31 | 39 | 4
+ 31 | 1 | 31 | 41 | 1
+ 31 | 1 | 31 | 42 | 2
+ 31 | 1 | 31 | 45 | 0
+ 61 | 1 | 61 |  1 | 1
+ 61 | 1 | 61 | 12 | 2
+ 61 | 1 | 61 | 15 | 0
+ 61 | 1 | 61 | 20 | 0
+ 61 | 1 | 61 | 23 | 3
+ 61 | 1 | 61 | 26 | 1
+ 61 | 1 | 61 | 30 | 0
+ 61 | 1 | 61 | 31 | 1
+ 61 | 1 | 61 | 35 | 0
+ 61 | 1 | 61 | 36 | 1
+ 61 | 1 | 61 | 38 | 3
+ 61 | 1 | 61 | 40 | 0
+ 61 | 1 | 61 | 44 | 4
+ 61 | 1 | 61 | 46 | 1
+ 61 | 1 | 61 | 47 | 2
+ 61 | 1 | 61 | 48 | 3
+ 61 | 1 | 61 | 49 | 4
+ 61 | 1 | 61 | 50 | 0
+ 61 | 1 | 61 |  5 | 0
+ 61 | 1 | 61 |  6 | 1
+ 61 | 1 | 61 |  9 | 4
+ 61 | 1 | 61 | 10 | 0
+ 61 | 1 | 61 | 11 | 1
+ 61 | 1 | 61 | 13 | 3
+ 61 | 1 | 61 | 14 | 4
+ 61 | 1 | 61 | 17 | 2
+ 61 | 1 | 61 | 21 | 1
+ 61 | 1 | 61 | 25 | 0
+ 61 | 1 | 61 | 28 | 3
+ 61 | 1 | 61 | 32 | 2
+ 61 | 1 | 61 | 33 | 3
+ 61 | 1 | 61 | 43 | 3
+ 61 | 1 | 61 |  5 | 0
+ 61 | 1 | 61 |  2 | 2
+ 61 | 1 | 61 |  3 | 3
+ 61 | 1 | 61 |  4 | 4
+ 61 | 1 | 61 |  7 | 2
+ 61 | 1 | 61 |  8 | 3
+ 61 | 1 | 61 | 16 | 1
+ 61 | 1 | 61 | 18 | 3
+ 61 | 1 | 61 | 19 | 4
+ 61 | 1 | 61 | 22 | 2
+ 61 | 1 | 61 | 24 | 4
+ 61 | 1 | 61 | 27 | 2
+ 61 | 1 | 61 | 29 | 4
+ 61 | 1 | 61 | 34 | 4
+ 61 | 1 | 61 | 37 | 2
+ 61 | 1 | 61 | 39 | 4
+ 61 | 1 | 61 | 41 | 1
+ 61 | 1 | 61 | 42 | 2
+ 61 | 1 | 61 | 45 | 0
+ 71 | 1 | 71 |  1 | 1
+ 71 | 1 | 71 | 12 | 2
+ 71 | 1 | 71 | 15 | 0
+ 71 | 1 | 71 | 20 | 0
+ 71 | 1 | 71 | 23 | 3
+ 71 | 1 | 71 | 26 | 1
+ 71 | 1 | 71 | 30 | 0
+ 71 | 1 | 71 | 31 | 1
+ 71 | 1 | 71 | 35 | 0
+ 71 | 1 | 71 | 36 | 1
+ 71 | 1 | 71 | 38 | 3
+ 71 | 1 | 71 | 40 | 0
+ 71 | 1 | 71 | 44 | 4
+ 71 | 1 | 71 | 46 | 1
+ 71 | 1 | 71 | 47 | 2
+ 71 | 1 | 71 | 48 | 3
+ 71 | 1 | 71 | 49 | 4
+ 71 | 1 | 71 | 50 | 0
+ 71 | 1 | 71 |  5 | 0
+ 71 | 1 | 71 |  6 | 1
+ 71 | 1 | 71 |  9 | 4
+ 71 | 1 | 71 | 10 | 0
+ 71 | 1 | 71 | 11 | 1
+ 71 | 1 | 71 | 13 | 3
+ 71 | 1 | 71 | 14 | 4
+ 71 | 1 | 71 | 17 | 2
+ 71 | 1 | 71 | 21 | 1
+ 71 | 1 | 71 | 25 | 0
+ 71 | 1 | 71 | 28 | 3
+ 71 | 1 | 71 | 32 | 2
+ 71 | 1 | 71 | 33 | 3
+ 71 | 1 | 71 | 43 | 3
+ 71 | 1 | 71 |  5 | 0
+ 71 | 1 | 71 |  2 | 2
+ 71 | 1 | 71 |  3 | 3
+ 71 | 1 | 71 |  4 | 4
+ 71 | 1 | 71 |  7 | 2
+ 71 | 1 | 71 |  8 | 3
+ 71 | 1 | 71 | 16 | 1
+ 71 | 1 | 71 | 18 | 3
+ 71 | 1 | 71 | 19 | 4
+ 71 | 1 | 71 | 22 | 2
+ 71 | 1 | 71 | 24 | 4
+ 71 | 1 | 71 | 27 | 2
+ 71 | 1 | 71 | 29 | 4
+ 71 | 1 | 71 | 34 | 4
+ 71 | 1 | 71 | 37 | 2
+ 71 | 1 | 71 | 39 | 4
+ 71 | 1 | 71 | 41 | 1
+ 71 | 1 | 71 | 42 | 2
+ 71 | 1 | 71 | 45 | 0
+ 91 | 1 | 91 |  1 | 1
+ 91 | 1 | 91 | 12 | 2
+ 91 | 1 | 91 | 15 | 0
+ 91 | 1 | 91 | 20 | 0
+ 91 | 1 | 91 | 23 | 3
+ 91 | 1 | 91 | 26 | 1
+ 91 | 1 | 91 | 30 | 0
+ 91 | 1 | 91 | 31 | 1
+ 91 | 1 | 91 | 35 | 0
+ 91 | 1 | 91 | 36 | 1
+ 91 | 1 | 91 | 38 | 3
+ 91 | 1 | 91 | 40 | 0
+ 91 | 1 | 91 | 44 | 4
+ 91 | 1 | 91 | 46 | 1
+ 91 | 1 | 91 | 47 | 2
+ 91 | 1 | 91 | 48 | 3
+ 91 | 1 | 91 | 49 | 4
+ 91 | 1 | 91 | 50 | 0
+ 91 | 1 | 91 |  5 | 0
+ 91 | 1 | 91 |  6 | 1
+ 91 | 1 | 91 |  9 | 4
+ 91 | 1 | 91 | 10 | 0
+ 91 | 1 | 91 | 11 | 1
+ 91 | 1 | 91 | 13 | 3
+ 91 | 1 | 91 | 14 | 4
+ 91 | 1 | 91 | 17 | 2
+ 91 | 1 | 91 | 21 | 1
+ 91 | 1 | 91 | 25 | 0
+ 91 | 1 | 91 | 28 | 3
+ 91 | 1 | 91 | 32 | 2
+ 91 | 1 | 91 | 33 | 3
+ 91 | 1 | 91 | 43 | 3
+ 91 | 1 | 91 |  5 | 0
+ 91 | 1 | 91 |  2 | 2
+ 91 | 1 | 91 |  3 | 3
+ 91 | 1 | 91 |  4 | 4
+ 91 | 1 | 91 |  7 | 2
+ 91 | 1 | 91 |  8 | 3
+ 91 | 1 | 91 | 16 | 1
+ 91 | 1 | 91 | 18 | 3
+ 91 | 1 | 91 | 19 | 4
+ 91 | 1 | 91 | 22 | 2
+ 91 | 1 | 91 | 24 | 4
+ 91 | 1 | 91 | 27 | 2
+ 91 | 1 | 91 | 29 | 4
+ 91 | 1 | 91 | 34 | 4
+ 91 | 1 | 91 | 37 | 2
+ 91 | 1 | 91 | 39 | 4
+ 91 | 1 | 91 | 41 | 1
+ 91 | 1 | 91 | 42 | 2
+ 91 | 1 | 91 | 45 | 0
+(470 rows)
+
+-- Inference through equivalence
+-- The constraint framework needs both halves to do anything useful:
+--   * an equality join condition to build the equivalence class, and
+--   * a filter that produces a constraint on one member of the class.
+-- The filter `t2.b |=| 1` is internally `abs(t2.b) = 1` (after SQL function
+-- inlining of `|=|`), which IS a constraint on the phantom expression
+-- abs(t2.b). The constraint framework propagates that constraint along the
+-- equivalence class to abs(t1.b), so the t1.b scan picks up
+-- `abs(b) = 1` as an inferred filter.
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.b = t2.b where t2.b |=| 1;
+                            QUERY PLAN                            
+------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Hash Join
+         Hash Cond: (t_int_text.b = t_int2.b)
+         ->  Redistribute Motion 3:3  (slice1; segments: 3)
+               Hash Key: t_int_text.b
+               ->  Seq Scan on t_int_text
+                     Filter: (abs(b) = 1)
+         ->  Hash
+               ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                     Hash Key: t_int2.b
+                     ->  Seq Scan on t_int2
+                           Filter: (abs(b) = 1)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(13 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.b = t2.b where t2.b |=| 1;
+ a  | b | c  | a  | b 
+----+---+----+----+---
+ 41 | 1 | 41 | 21 | 1
+ 41 | 1 | 41 | 11 | 1
+ 41 | 1 | 41 |  6 | 1
+ 41 | 1 | 41 | 46 | 1
+ 41 | 1 | 41 | 36 | 1
+ 41 | 1 | 41 | 31 | 1
+ 41 | 1 | 41 | 26 | 1
+ 41 | 1 | 41 |  1 | 1
+ 41 | 1 | 41 | 41 | 1
+ 41 | 1 | 41 | 16 | 1
+ 51 | 1 | 51 | 21 | 1
+ 51 | 1 | 51 | 11 | 1
+ 51 | 1 | 51 |  6 | 1
+ 51 | 1 | 51 | 46 | 1
+ 51 | 1 | 51 | 36 | 1
+ 51 | 1 | 51 | 31 | 1
+ 51 | 1 | 51 | 26 | 1
+ 51 | 1 | 51 |  1 | 1
+ 51 | 1 | 51 | 41 | 1
+ 51 | 1 | 51 | 16 | 1
+ 81 | 1 | 81 | 21 | 1
+ 81 | 1 | 81 | 11 | 1
+ 81 | 1 | 81 |  6 | 1
+ 81 | 1 | 81 | 46 | 1
+ 81 | 1 | 81 | 36 | 1
+ 81 | 1 | 81 | 31 | 1
+ 81 | 1 | 81 | 26 | 1
+ 81 | 1 | 81 |  1 | 1
+ 81 | 1 | 81 | 41 | 1
+ 81 | 1 | 81 | 16 | 1
+  1 | 1 | 1  | 21 | 1
+  1 | 1 | 1  | 11 | 1
+  1 | 1 | 1  |  6 | 1
+  1 | 1 | 1  | 46 | 1
+  1 | 1 | 1  | 36 | 1
+  1 | 1 | 1  | 31 | 1
+  1 | 1 | 1  | 26 | 1
+  1 | 1 | 1  |  1 | 1
+  1 | 1 | 1  | 41 | 1
+  1 | 1 | 1  | 16 | 1
+ 31 | 1 | 31 | 21 | 1
+ 31 | 1 | 31 | 11 | 1
+ 31 | 1 | 31 |  6 | 1
+ 31 | 1 | 31 | 46 | 1
+ 31 | 1 | 31 | 36 | 1
+ 31 | 1 | 31 | 31 | 1
+ 31 | 1 | 31 | 26 | 1
+ 31 | 1 | 31 |  1 | 1
+ 31 | 1 | 31 | 41 | 1
+ 31 | 1 | 31 | 16 | 1
+ 61 | 1 | 61 | 21 | 1
+ 61 | 1 | 61 | 11 | 1
+ 61 | 1 | 61 |  6 | 1
+ 61 | 1 | 61 | 46 | 1
+ 61 | 1 | 61 | 36 | 1
+ 61 | 1 | 61 | 31 | 1
+ 61 | 1 | 61 | 26 | 1
+ 61 | 1 | 61 |  1 | 1
+ 61 | 1 | 61 | 41 | 1
+ 61 | 1 | 61 | 16 | 1
+ 71 | 1 | 71 | 21 | 1
+ 71 | 1 | 71 | 11 | 1
+ 71 | 1 | 71 |  6 | 1
+ 71 | 1 | 71 | 46 | 1
+ 71 | 1 | 71 | 36 | 1
+ 71 | 1 | 71 | 31 | 1
+ 71 | 1 | 71 | 26 | 1
+ 71 | 1 | 71 |  1 | 1
+ 71 | 1 | 71 | 41 | 1
+ 71 | 1 | 71 | 16 | 1
+ 91 | 1 | 91 | 21 | 1
+ 91 | 1 | 91 | 11 | 1
+ 91 | 1 | 91 |  6 | 1
+ 91 | 1 | 91 | 46 | 1
+ 91 | 1 | 91 | 36 | 1
+ 91 | 1 | 91 | 31 | 1
+ 91 | 1 | 91 | 26 | 1
+ 91 | 1 | 91 |  1 | 1
+ 91 | 1 | 91 | 41 | 1
+ 91 | 1 | 91 | 16 | 1
+ 11 | 1 | 11 | 21 | 1
+ 11 | 1 | 11 | 11 | 1
+ 11 | 1 | 11 |  6 | 1
+ 11 | 1 | 11 | 46 | 1
+ 11 | 1 | 11 | 36 | 1
+ 11 | 1 | 11 | 31 | 1
+ 11 | 1 | 11 | 26 | 1
+ 11 | 1 | 11 |  1 | 1
+ 11 | 1 | 11 | 41 | 1
+ 11 | 1 | 11 | 16 | 1
+ 21 | 1 | 21 | 21 | 1
+ 21 | 1 | 21 | 11 | 1
+ 21 | 1 | 21 |  6 | 1
+ 21 | 1 | 21 | 46 | 1
+ 21 | 1 | 21 | 36 | 1
+ 21 | 1 | 21 | 31 | 1
+ 21 | 1 | 21 | 26 | 1
+ 21 | 1 | 21 |  1 | 1
+ 21 | 1 | 21 | 41 | 1
+ 21 | 1 | 21 | 16 | 1
+ -1 | 1 | -1 | 21 | 1
+ -1 | 1 | -1 | 11 | 1
+ -1 | 1 | -1 |  6 | 1
+ -1 | 1 | -1 | 46 | 1
+ -1 | 1 | -1 | 36 | 1
+ -1 | 1 | -1 | 31 | 1
+ -1 | 1 | -1 | 26 | 1
+ -1 | 1 | -1 |  1 | 1
+ -1 | 1 | -1 | 41 | 1
+ -1 | 1 | -1 | 16 | 1
+(110 rows)
+
+-- The join uses `|=|`, which is not hash equivalence on the base columns.
+-- After `|=|` is inlined the join clause becomes `abs(t1.b) = abs(t2.b)`,
+-- so the equivalence class is over the phantoms {abs(t1.b), abs(t2.b)},
+-- not over {t1.b, t2.b}. Since no constraint exists on abs(t2.b), the
+-- constraint framework has nothing to propagate to t1.
+-- The `abs(b) = abs(1)` predicate that does land on t1 comes from
+-- column/const rewrite: PexprReplaceColWithConst.
+explain (costs off) select * from t_int_text t1 join t_int2 t2 on t1.b |=| t2.b where t2.b = 1;
+                          QUERY PLAN                           
+---------------------------------------------------------------
+ Gather Motion 3:1  (slice2; segments: 3)
+   ->  Hash Join
+         Hash Cond: (abs(t_int_text.b) = abs(t_int2.b))
+         ->  Seq Scan on t_int_text
+               Filter: (abs(b) = abs(1))
+         ->  Hash
+               ->  Broadcast Motion 3:3  (slice1; segments: 3)
+                     ->  Seq Scan on t_int2
+                           Filter: (b = 1)
+ Optimizer: Pivotal Optimizer (GPORCA)
+(10 rows)
+
+select * from t_int_text t1 join t_int2 t2 on t1.b |=| t2.b where t2.b = 1;
+ a  | b | c  | a  | b 
+----+---+----+----+---
+ 41 | 1 | 41 | 21 | 1
+ 41 | 1 | 41 | 11 | 1
+ 41 | 1 | 41 |  6 | 1
+ 41 | 1 | 41 | 46 | 1
+ 41 | 1 | 41 | 36 | 1
+ 41 | 1 | 41 | 31 | 1
+ 41 | 1 | 41 | 26 | 1
+ 41 | 1 | 41 |  1 | 1
+ 41 | 1 | 41 | 41 | 1
+ 41 | 1 | 41 | 16 | 1
+ 51 | 1 | 51 | 21 | 1
+ 51 | 1 | 51 | 11 | 1
+ 51 | 1 | 51 |  6 | 1
+ 51 | 1 | 51 | 46 | 1
+ 51 | 1 | 51 | 36 | 1
+ 51 | 1 | 51 | 31 | 1
+ 51 | 1 | 51 | 26 | 1
+ 51 | 1 | 51 |  1 | 1
+ 51 | 1 | 51 | 41 | 1
+ 51 | 1 | 51 | 16 | 1
+ 81 | 1 | 81 | 21 | 1
+ 81 | 1 | 81 | 11 | 1
+ 81 | 1 | 81 |  6 | 1
+ 81 | 1 | 81 | 46 | 1
+ 81 | 1 | 81 | 36 | 1
+ 81 | 1 | 81 | 31 | 1
+ 81 | 1 | 81 | 26 | 1
+ 81 | 1 | 81 |  1 | 1
+ 81 | 1 | 81 | 41 | 1
+ 81 | 1 | 81 | 16 | 1
+ 11 | 1 | 11 | 41 | 1
+ 11 | 1 | 11 | 16 | 1
+ 11 | 1 | 11 | 21 | 1
+ 11 | 1 | 11 | 11 | 1
+ 11 | 1 | 11 |  6 | 1
+ 11 | 1 | 11 | 46 | 1
+ 11 | 1 | 11 | 36 | 1
+ 11 | 1 | 11 | 31 | 1
+ 11 | 1 | 11 | 26 | 1
+ 11 | 1 | 11 |  1 | 1
+ 21 | 1 | 21 | 41 | 1
+ 21 | 1 | 21 | 16 | 1
+ 21 | 1 | 21 | 21 | 1
+ 21 | 1 | 21 | 11 | 1
+ 21 | 1 | 21 |  6 | 1
+ 21 | 1 | 21 | 46 | 1
+ 21 | 1 | 21 | 36 | 1
+ 21 | 1 | 21 | 31 | 1
+ 21 | 1 | 21 | 26 | 1
+ 21 | 1 | 21 |  1 | 1
+ -1 | 1 | -1 | 41 | 1
+ -1 | 1 | -1 | 16 | 1
+ -1 | 1 | -1 | 21 | 1
+ -1 | 1 | -1 | 11 | 1
+ -1 | 1 | -1 |  6 | 1
+ -1 | 1 | -1 | 46 | 1
+ -1 | 1 | -1 | 36 | 1
+ -1 | 1 | -1 | 31 | 1
+ -1 | 1 | -1 | 26 | 1
+ -1 | 1 | -1 |  1 | 1
+  1 | 1 | 1  | 21 | 1
+  1 | 1 | 1  | 11 | 1
+  1 | 1 | 1  |  6 | 1
+  1 | 1 | 1  | 46 | 1
+  1 | 1 | 1  | 36 | 1
+  1 | 1 | 1  | 31 | 1
+  1 | 1 | 1  | 26 | 1
+  1 | 1 | 1  |  1 | 1
+  1 | 1 | 1  | 41 | 1
+  1 | 1 | 1  | 16 | 1
+ 31 | 1 | 31 | 21 | 1
+ 31 | 1 | 31 | 11 | 1
+ 31 | 1 | 31 |  6 | 1
+ 31 | 1 | 31 | 46 | 1
+ 31 | 1 | 31 | 36 | 1
+ 31 | 1 | 31 | 31 | 1
+ 31 | 1 | 31 | 26 | 1
+ 31 | 1 | 31 |  1 | 1
+ 31 | 1 | 31 | 41 | 1
+ 31 | 1 | 31 | 16 | 1
+ 61 | 1 | 61 | 21 | 1
+ 61 | 1 | 61 | 11 | 1
+ 61 | 1 | 61 |  6 | 1
+ 61 | 1 | 61 | 46 | 1
+ 61 | 1 | 61 | 36 | 1
+ 61 | 1 | 61 | 31 | 1
+ 61 | 1 | 61 | 26 | 1
+ 61 | 1 | 61 |  1 | 1
+ 61 | 1 | 61 | 41 | 1
+ 61 | 1 | 61 | 16 | 1
+ 71 | 1 | 71 | 21 | 1
+ 71 | 1 | 71 | 11 | 1
+ 71 | 1 | 71 |  6 | 1
+ 71 | 1 | 71 | 46 | 1
+ 71 | 1 | 71 | 36 | 1
+ 71 | 1 | 71 | 31 | 1
+ 71 | 1 | 71 | 26 | 1
+ 71 | 1 | 71 |  1 | 1
+ 71 | 1 | 71 | 41 | 1
+ 71 | 1 | 71 | 16 | 1
+ 91 | 1 | 91 | 21 | 1
+ 91 | 1 | 91 | 11 | 1
+ 91 | 1 | 91 |  6 | 1
+ 91 | 1 | 91 | 46 | 1
+ 91 | 1 | 91 | 36 | 1
+ 91 | 1 | 91 | 31 | 1
+ 91 | 1 | 91 | 26 | 1
+ 91 | 1 | 91 |  1 | 1
+ 91 | 1 | 91 | 41 | 1
+ 91 | 1 | 91 | 16 | 1
+(110 rows)
+
+-- OR-to-IN conversion
+-- After `|=|` is inlined, the predicate becomes `abs(b) = 1 OR abs(b) = 2`.
+-- The constraint framework builds a constraint on the phantom abs(b), and
+-- since OR-to-IN rewriting now supports phantoms, the disjunction is
+-- collapsed to `abs(b) = ANY ({1,2}::integer[])`.
+set optimizer_array_constraints = on;
+explain (costs off) select * from t_int_text where b |=| 1 or b |=| 2;
+                     QUERY PLAN                      
+-----------------------------------------------------
+ Gather Motion 3:1  (slice1; segments: 3)
+   ->  Seq Scan on t_int_text
+         Filter: (abs(b) = ANY ('{1,2}'::integer[]))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(4 rows)
+
+select * from t_int_text where b |=| 1 or b |=| 2;
+ a  | b | c  
+----+---+----
+  1 | 1 | 1
+ 12 | 2 | 12
+ 31 | 1 | 31
+ 61 | 1 | 61
+ 71 | 1 | 71
+ 72 | 2 | 72
+ 91 | 1 | 91
+ 11 | 1 | 11
+ 21 | 1 | 21
+ 32 | 2 | 32
+ 52 | 2 | 52
+ 62 | 2 | 62
+ 82 | 2 | 82
+ -1 | 1 | -1
+  2 | 2 | 2
+ 22 | 2 | 22
+ 41 | 1 | 41
+ 42 | 2 | 42
+ 51 | 1 | 51
+ 81 | 1 | 81
+ 92 | 2 | 92
+(21 rows)
+
+reset optimizer_array_constraints;
+----------------------------------------------------------------------
+-- GROUP 15: UNION ALL
+----------------------------------------------------------------------
+-- A couple of things worth noting here.
+--
+-- First, the two union children project different types: the first child
+-- projects (numeric, float), while the second projects (int, int). UNION ALL
+-- forces schema alignment, so the second child's columns will eventually be
+-- cast up to (numeric, float). That cast happens above the projection, which
+-- itself sits above the join, so it has no effect on predicate inference
+-- within either union child.
+--
+-- Second, we will see a predicate inferred on t2.b in the first union child
+-- but no analogous inference on t4.a in the second child. The
+-- reason is t3.c::int (text->int) goes through CScalarCoerceViaIO, which the
+-- constraint framework's phantom-colref map isn't able to dedup. This is
+-- because CScalarCoerceViaIO::Matches()
+-- currently compares the operator's Location() field, which is the
+-- byte offset of the cast token in the original SQL text and is meant for
+-- error-message highlighting only. As a result, the t3.c::int in the join
+-- condition and the t3.c::int in the WHERE clause are seen as distinct
+-- expressions, get assigned two different phantom colrefs, and the
+-- equivalence class built from the join predicate never bridges to the
+-- range constraint built from the BETWEEN. (Within the BETWEEN itself the
+-- two coerces share a Location, courtesy of the parser aliasing the left
+-- operand of BETWEEN, so the >= / <= dedup correctly to one phantom.)
+-- Location should not participate in operator equality, but since we don't
+-- intend to expand the scope of the first iteration of expression-
+-- constraint support, we are leaving the fix for a follow-up.
+explain (costs off)
+select t1.a as key, t2.b::float as val
+from t_numeric t1 join t_int2 t2 on t1.a = t2.b
+where t1.a between 5.5 and 10.5
+union all
+select t3.c::int, t4.b
+from t_int_text t3 join t_int3 t4 on t3.c::int = t4.a
+where t3.c::int between 5 and 10;
+                                             QUERY PLAN                                             
+----------------------------------------------------------------------------------------------------
+ Gather Motion 3:1  (slice3; segments: 3)
+   ->  Append
+         ->  Result
+               ->  Hash Join
+                     Hash Cond: ((t_int2.b)::numeric = t_numeric.a)
+                     ->  Redistribute Motion 3:3  (slice1; segments: 3)
+                           Hash Key: (t_int2.b)::numeric
+                           ->  Seq Scan on t_int2
+                                 Filter: (((b)::numeric >= 5.5) AND ((b)::numeric <= 10.5))
+                     ->  Hash
+                           ->  Seq Scan on t_numeric
+                                 Filter: ((a >= 5.5) AND (a <= 10.5))
+         ->  Result
+               ->  Result
+                     ->  Hash Join
+                           Hash Cond: (t_int3.a = (t_int_text.c)::integer)
+                           ->  Seq Scan on t_int3
+                           ->  Hash
+                                 ->  Redistribute Motion 3:3  (slice2; segments: 3)
+                                       Hash Key: (t_int_text.c)::integer
+                                       ->  Seq Scan on t_int_text
+                                             Filter: (((c)::integer >= 5) AND ((c)::integer <= 10))
+ Optimizer: Pivotal Optimizer (GPORCA)
+(23 rows)
+
+select t1.a as key, t2.b::float as val
+from t_numeric t1 join t_int2 t2 on t1.a = t2.b
+where t1.a between 5.5 and 10.5
+union all
+select t3.c::int, t4.b
+from t_int_text t3 join t_int3 t4 on t3.c::int = t4.a
+where t3.c::int between 5 and 10;
+ key | val 
+-----+-----
+   7 |   0
+   8 |   1
+   5 |   5
+   5 |   5
+   6 |   6
+   9 |   2
+  10 |   3
+(7 rows)
+
+----------------------------------------------------------------------
+-- CLEANUP
+----------------------------------------------------------------------
+-- start_ignore
+drop schema if exists expr_constraint cascade;
+-- end_ignore
