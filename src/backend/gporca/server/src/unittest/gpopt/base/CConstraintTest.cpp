@@ -852,17 +852,15 @@ CConstraintTest::EresUnittest_CConstraintIntervalFromArrayExpr()
 
 	// Create an IN array expression
 	CExpression *pexpr = CTestUtils::PexprLogicalSelectArrayCmp(mp);
-	// get a ref to the comparison column
-	CColRef *colref = pexpr->DeriveOutputColumns()->PcrAny();
-
 	// remove the array child
 	CExpression *pexprArrayComp = (*pexpr->PdrgPexpr())[1];
 	GPOS_ASSERT(CUtils::FScalarArrayCmp(pexprArrayComp));
 
+	CConstraint *pcnstInBase =
+		CConstraintInterval::PcnstrFromSingleBaseColExpr(mp, pexprArrayComp);
+	GPOS_ASSERT(CConstraint::EctInterval == pcnstInBase->Ect());
 	CConstraintInterval *pcnstIn =
-		CConstraintInterval::PciIntervalFromScalarExpr(mp, pexprArrayComp,
-													   colref);
-	GPOS_ASSERT(CConstraint::EctInterval == pcnstIn->Ect());
+		dynamic_cast<CConstraintInterval *>(pcnstInBase);
 	GPOS_ASSERT(
 		pcnstIn->Pdrgprng()->Size() ==
 		CUtils::UlCountOperator(pexprArrayComp, COperator::EopScalarConst));
@@ -875,11 +873,12 @@ CConstraintTest::EresUnittest_CConstraintIntervalFromArrayExpr()
 	CExpression *pexprNotIn = CTestUtils::PexprLogicalSelectArrayCmp(
 		mp, CScalarArrayCmp::EarrcmpAll, IMDType::EcmptNEq);
 	CExpression *pexprArrayNotInComp = (*pexprNotIn->PdrgPexpr())[1];
-	CColRef *pcrNot = pexprNotIn->DeriveOutputColumns()->PcrAny();
+	CConstraint *pcnstNotInBase =
+		CConstraintInterval::PcnstrFromSingleBaseColExpr(mp,
+														 pexprArrayNotInComp);
+	GPOS_ASSERT(CConstraint::EctInterval == pcnstNotInBase->Ect());
 	CConstraintInterval *pcnstNotIn =
-		CConstraintInterval::PciIntervalFromScalarExpr(mp, pexprArrayNotInComp,
-													   pcrNot);
-	GPOS_ASSERT(CConstraint::EctInterval == pcnstNotIn->Ect());
+		dynamic_cast<CConstraintInterval *>(pcnstNotInBase);
 	// a NOT IN range array should have one more element than the expression array consts
 	GPOS_ASSERT(pcnstNotIn->Pdrgprng()->Size() ==
 				1 + CUtils::UlCountOperator(pexprArrayNotInComp,
@@ -898,13 +897,14 @@ CConstraintTest::EresUnittest_CConstraintIntervalFromArrayExpr()
 	}
 	CExpression *pexprInRepeatsSelect = CTestUtils::PexprLogicalSelectArrayCmp(
 		mp, CScalarArrayCmp::EarrcmpAny, IMDType::EcmptEq, pdrgpi);
-	CColRef *pcrInRepeats =
-		pexprInRepeatsSelect->DeriveOutputColumns()->PcrAny();
 	CExpression *pexprArrayCmpRepeats = (*pexprInRepeatsSelect->PdrgPexpr())[1];
 	// add 2 repeated values and one unique
+	CConstraint *pcnstInRepeatsBase =
+		CConstraintInterval::PcnstrFromSingleBaseColExpr(mp,
+														 pexprArrayCmpRepeats);
+	GPOS_ASSERT(CConstraint::EctInterval == pcnstInRepeatsBase->Ect());
 	CConstraintInterval *pcnstInRepeats =
-		CConstraintInterval::PciIntervalFromScalarExpr(mp, pexprArrayCmpRepeats,
-													   pcrInRepeats);
+		dynamic_cast<CConstraintInterval *>(pcnstInRepeatsBase);
 	GPOS_ASSERT(5 == pcnstInRepeats->Pdrgprng()->Size());
 	pexprInRepeatsSelect->Release();
 	pcnstInRepeats->Release();
@@ -913,13 +913,14 @@ CConstraintTest::EresUnittest_CConstraintIntervalFromArrayExpr()
 	CExpression *pexprNotInRepeatsSelect =
 		CTestUtils::PexprLogicalSelectArrayCmp(mp, CScalarArrayCmp::EarrcmpAll,
 											   IMDType::EcmptNEq, pdrgpi);
-	CColRef *pcrNotInRepeats =
-		pexprNotInRepeatsSelect->DeriveOutputColumns()->PcrAny();
 	CExpression *pexprNotInArrayCmpRepeats =
 		(*pexprNotInRepeatsSelect->PdrgPexpr())[1];
+	CConstraint *pcnstNotInRepeatsBase =
+		CConstraintInterval::PcnstrFromSingleBaseColExpr(
+			mp, pexprNotInArrayCmpRepeats);
+	GPOS_ASSERT(CConstraint::EctInterval == pcnstNotInRepeatsBase->Ect());
 	CConstraintInterval *pcnstNotInRepeats =
-		CConstraintInterval::PciIntervalFromScalarExpr(
-			mp, pexprNotInArrayCmpRepeats, pcrNotInRepeats);
+		dynamic_cast<CConstraintInterval *>(pcnstNotInRepeatsBase);
 	// a total of 5 unique ScalarConsts in the expression will result in 6 ranges
 	GPOS_ASSERT(6 == pcnstNotInRepeats->Pdrgprng()->Size());
 	pexprNotInRepeatsSelect->Release();
@@ -981,9 +982,10 @@ EresUnittest_CConstraintIntervalFromArrayExprIncludesNull()
 		CExpression(mp, GPOS_NEW(mp) CScalarConst(mp, (IDatum *) pdatumNull));
 	pexprArrayChild->PdrgPexpr()->Append(pexprConstNull);
 
-	CColRef *colref = pexprIn->DeriveOutputColumns()->PcrAny();
-	CConstraintInterval *pci = CConstraintInterval::PciIntervalFromScalarExpr(
-		mp, (*pexprIn)[1], colref);
+	CConstraint *pciBase =
+		CConstraintInterval::PcnstrFromSingleBaseColExpr(mp, (*pexprIn)[1]);
+	GPOS_RTL_ASSERT(CConstraint::EctInterval == pciBase->Ect());
+	CConstraintInterval *pci = dynamic_cast<CConstraintInterval *>(pciBase);
 	GPOS_RTL_ASSERT(!pci->FIncludesNull());
 	GPOS_RTL_ASSERT(2 == pci->Pdrgprng()->Size());
 	pexprIn->Release();
@@ -1015,12 +1017,12 @@ CConstraintTest::EresUnittest_CIntervalFromScalarCmp(CMemoryPool *mp,
 	{
 		CExpression *pexprScCmp =
 			PexprScalarCmp(mp, md_accessor, colref, rgecmpt[ul], 4);
-		CConstraintInterval *pci =
-			CConstraintInterval::PciIntervalFromScalarExpr(mp, pexprScCmp,
-														   colref);
-		PrintConstraint(mp, pci);
+		CConstraint *pciBase =
+			CConstraintInterval::PcnstrFromSingleBaseColExpr(mp, pexprScCmp);
+		GPOS_ASSERT(NULL != pciBase);
+		PrintConstraint(mp, pciBase);
 
-		pci->Release();
+		pciBase->Release();
 		pexprScCmp->Release();
 	}
 
@@ -1050,8 +1052,8 @@ CConstraintTest::EresUnittest_CIntervalFromScalarBoolOp(
 		CUtils::PexprScalarBoolOp(mp, CScalarBoolOp::EboolopAnd, pdrgpexpr);
 	(void) pexpr->PdpDerive();
 
-	CConstraintInterval *pciAnd =
-		CConstraintInterval::PciIntervalFromScalarExpr(mp, pexpr, colref);
+	CConstraint *pciAnd =
+		CConstraintInterval::PcnstrFromSingleBaseColExpr(mp, pexpr);
 	PrintConstraint(mp, pciAnd);
 
 	pciAnd->Release();
@@ -1067,8 +1069,8 @@ CConstraintTest::EresUnittest_CIntervalFromScalarBoolOp(
 	pexpr = CUtils::PexprScalarBoolOp(mp, CScalarBoolOp::EboolopOr, pdrgpexpr);
 	(void) pexpr->PdpDerive();
 
-	CConstraintInterval *pciOr =
-		CConstraintInterval::PciIntervalFromScalarExpr(mp, pexpr, colref);
+	CConstraint *pciOr =
+		CConstraintInterval::PcnstrFromSingleBaseColExpr(mp, pexpr);
 	PrintConstraint(mp, pciOr);
 
 	pciOr->Release();
@@ -1082,8 +1084,8 @@ CConstraintTest::EresUnittest_CIntervalFromScalarBoolOp(
 	pexpr = CUtils::PexprScalarBoolOp(mp, CScalarBoolOp::EboolopNot, pdrgpexpr);
 	(void) pexpr->PdpDerive();
 
-	CConstraintInterval *pciNot =
-		CConstraintInterval::PciIntervalFromScalarExpr(mp, pexpr, colref);
+	CConstraint *pciNot =
+		CConstraintInterval::PcnstrFromSingleBaseColExpr(mp, pexpr);
 	PrintConstraint(mp, pciNot);
 
 	pciNot->Release();
@@ -1100,7 +1102,7 @@ CConstraintTest::EresUnittest_CIntervalFromScalarBoolOp(
 //		ConstraintInterval from scalar expression using appendOr option.
 //		Test the equivalence of operations on the ConstraintIntervals
 //		when created with and without appendOr option in
-//		CConstraintInterval::PciIntervalFromScalarExpr
+//		CConstraintInterval::PcnstrFromSingleBaseColExpr
 //
 //---------------------------------------------------------------------------
 GPOS_RESULT
@@ -1132,14 +1134,19 @@ CConstraintTest::EresUnittest_CConstraintIntervalFromScalarExprWithAppendOr()
 		CConstraintTest::PexprScalarPartitionConstraint(mp, &mda, pcr);
 
 	// Convert pexpr to Constraint with appendOr=false
+	CConstraint *pcnstrUnion = CConstraintInterval::PcnstrFromSingleBaseColExpr(
+		mp, pexpr, false /*infer_nulls_as*/, false /*appendOr*/);
+	GPOS_ASSERT(CConstraint::EctInterval == pcnstrUnion->Ect());
 	CConstraintInterval *pciUnion =
-		CConstraintInterval::PciIntervalFromScalarExpr(
-			mp, pexpr, pcr, false /*infer_nulls_as*/, false /*appendOr*/);
+		dynamic_cast<CConstraintInterval *>(pcnstrUnion);
 	PrintConstraint(mp, pciUnion);
 	// Convert pexpr to Constraint with appendOr=true
+	CConstraint *pcnstrAppend =
+		CConstraintInterval::PcnstrFromSingleBaseColExpr(
+			mp, pexpr, false /*infer_nulls_as*/, true /*appendOr*/);
+	GPOS_ASSERT(CConstraint::EctInterval == pcnstrAppend->Ect());
 	CConstraintInterval *pciAppend =
-		CConstraintInterval::PciIntervalFromScalarExpr(
-			mp, pexpr, pcr, false /*infer_nulls_as*/, true /*appendOr*/);
+		dynamic_cast<CConstraintInterval *>(pcnstrAppend);
 	PrintConstraint(mp, pciAppend);
 
 	IMDTypeInt8 *pmdtypeint8 =

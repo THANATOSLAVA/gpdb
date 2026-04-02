@@ -203,7 +203,7 @@ CPartConstraintTest::PcnstrInterval(CMemoryPool *mp, CColRef *colref,
 	CExpression *pexpr =
 		CUtils::PexprScalarBoolOp(mp, CScalarBoolOp::EboolopAnd, pdrgpexpr);
 	CConstraint *pcnstr =
-		CConstraintInterval::PciIntervalFromScalarExpr(mp, pexpr, colref);
+		CConstraintInterval::PcnstrFromSingleBaseColExpr(mp, pexpr);
 
 	pexpr->Release();
 
