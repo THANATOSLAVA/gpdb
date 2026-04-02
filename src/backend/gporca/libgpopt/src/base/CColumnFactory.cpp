@@ -25,6 +25,7 @@
 #include "gpopt/operators/CScalarIdent.h"
 #include "gpopt/operators/CScalarProjectElement.h"
 #include "naucrates/md/CMDIdGPDB.h"
+#include "naucrates/traceflags/traceflags.h"
 
 using namespace gpopt;
 using namespace gpmd;
@@ -95,9 +96,17 @@ void
 CColumnFactory::Initialize()
 {
 	m_computed2dependencies = GPOS_NEW(m_mp) ColRefToColRefSetMap(m_mp);
-	m_expr2phantom = GPOS_NEW(m_mp) ExprToColRefMap(m_mp);
-	m_phantom2expr = GPOS_NEW(m_mp) ColRefToExprMap(m_mp);
-	m_colref2phantoms = GPOS_NEW(m_mp) ColRefToColRefSetMap(m_mp);
+
+	// Phantom-column maps are only needed when the feature is enabled.
+	// Leaving them NULL when the GUC is off means PcrGet can use their
+	// absence as a fast indicator that phantom creation is disabled,
+	// without needing to consult the trace flag at every call site.
+	if (GPOS_FTRACE(EopttraceExpressionConstraints))
+	{
+		m_expr2phantom = GPOS_NEW(m_mp) ExprToColRefMap(m_mp);
+		m_phantom2expr = GPOS_NEW(m_mp) ColRefToExprMap(m_mp);
+		m_colref2phantoms = GPOS_NEW(m_mp) ColRefToColRefSetMap(m_mp);
+	}
 }
 
 //---------------------------------------------------------------------------
@@ -387,8 +396,14 @@ CColumnFactory::PcrGet(CExpression *pexprScalar, CColRef *pcr,
 {
 	GPOS_ASSERT(NULL != pexprScalar);
 	GPOS_ASSERT(NULL != md_accessor);
-	GPOS_ASSERT(NULL != m_expr2phantom);
-	GPOS_ASSERT(NULL != m_phantom2expr);
+
+	// Both maps must be initialized for phantom creation to work.
+	// If either is NULL the feature is disabled (GUC off); return NULL
+	// so the caller treats this expression as non-constrainable.
+	if (NULL == m_expr2phantom || NULL == m_phantom2expr)
+	{
+		return NULL;
+	}
 
 	// if the expression already has a phantom, return it directly
 	CColRef *colref = m_expr2phantom->Find(pexprScalar);

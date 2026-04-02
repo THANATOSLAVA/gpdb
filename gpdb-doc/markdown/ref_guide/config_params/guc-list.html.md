@@ -2521,6 +2521,20 @@ You can set this parameter for a database system, an individual database, or a s
 |-----------|-------|-------------------|
 |Boolean|off|coordinator, session, reload|
 
+## <a id="optimizer_expression_constraints"></a>optimizer\_expression\_constraints
+
+When GPORCA is enabled \(the default\), this parameter controls whether the optimizer's constraint framework builds phantom column references for scalar expressions. These phantom references allow the constraint framework to perform predicate inference and partition pruning on computed values such as expressions used in join conditions or filter predicates.
+
+The default value is `off`. When set to `on`, the column factory allocates expression-to-phantom maps, and the constraint framework evaluates scalar expressions for phantom-column eligibility.
+
+You can set this parameter for a database system, an individual database, or a session or query.
+
+For information about GPORCA, see [About GPORCA](../../admin_guide/query/topics/query-piv-optimizer.html) in the *Greenplum Database Administrator Guide*.
+
+|Value Range|Default|Set Classifications|
+|-----------|-------|-------------------|
+|Boolean|off|coordinator, session, reload|
+
 ## <a id="optimizer_favor_joins"></a>optimizer\_favor\_joins
 
 When GPORCA is enabled \(the default\), this parameter controls whether the optimizer consistently favors a nested loop join over a subplan when planning queries with scalar subqueries that are uncorrelated or can be decorrelated.

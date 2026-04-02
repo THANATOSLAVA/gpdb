@@ -456,7 +456,8 @@ CConstraint::GetColrefForConstraint(CExpression *pexprCol, CExpression *pexpr,
 	// Case 3: expression dependent on a single non-system column —
 	// create a phantom.  The phantom inherits the compatibility with
 	// the operator's opfamily.
-	if (!FPhantomEligible(pexprCol))
+	if (!GPOS_FTRACE(EopttraceExpressionConstraints) ||
+		!FPhantomEligible(pexprCol))
 	{
 		return NULL;
 	}

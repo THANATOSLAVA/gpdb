@@ -243,6 +243,12 @@ enum EOptTraceFlag
 	// Consider single-segment execution plans for NLjoins involving replicated tables
 	EopttraceForceSingleSegReplicatedJoin = 103048,
 
+	// Allow the constraint framework to build phantom column references for
+	// scalar expressions (e.g. a+1, upper(a)), enabling predicate inference
+	// and partition pruning on computed values.  Disable to revert to the
+	// pre-feature behaviour where only bare column references are constrainable.
+	EopttraceExpressionConstraints = 103049,
+
 	///////////////////////////////////////////////////////
 	///////////////////// statistics flags ////////////////
 	//////////////////////////////////////////////////////

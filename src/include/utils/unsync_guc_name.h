@@ -364,6 +364,7 @@
 		"optimizer_analyze_root_partition",
 		"optimizer_apply_left_outer_to_union_all_disregarding_stats",
 		"optimizer_array_constraints",
+		"optimizer_expression_constraints",
 		"optimizer_array_expansion_threshold",
 		"optimizer_control",
 		"optimizer_cost_model",

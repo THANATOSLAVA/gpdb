@@ -266,6 +266,11 @@ CConfigParamMapping::SConfigMappingElem CConfigParamMapping::m_elements[] = {
 	 GPOS_WSZ_LIT(
 		 "Allows the constraint framework to derive array constraints in the optimizer.")},
 
+	{EopttraceExpressionConstraints, &optimizer_expression_constraints,
+	 false,	 // m_negate_param
+	 GPOS_WSZ_LIT(
+		 "Allows the constraint framework to build phantom column references for scalar expressions.")},
+
 	{EopttraceForceAggSkewAvoidance, &optimizer_force_agg_skew_avoidance,
 	 false,	 // m_negate_param
 	 GPOS_WSZ_LIT(
