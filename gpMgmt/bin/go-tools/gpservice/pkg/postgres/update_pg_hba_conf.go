@@ -3,6 +3,7 @@ package postgres
 import (
 	"bufio"
 	"fmt"
+	"net"
 	"path/filepath"
 	"strings"
 
@@ -123,6 +124,82 @@ func createPgHbaEntries(addrs []string, username string, replication bool) []str
 
 func reFormatEntry(line string) string {
 	return strings.Join(strings.Fields(line), "\t")
+}
+
+// RemoveSegmentPgHbaConf removes all non-localhost 'host replication' entries from
+// pg_hba.conf. This covers both IP-based entries (written when --hba-hostnames is
+// not set) and hostname-based entries (written when --hba-hostnames is set), without
+// needing to know which mode was used during init-mirrors.
+// Entries for samehost, local, localhost, and any loopback address in any notation
+// (127.0.0.1, 127.0.0.1/32, 127.0.0.1/8, ::1, ::1/128, etc.) are always retained.
+func RemoveSegmentPgHbaConf(pgdata string) error {
+	pgHbaConfFilePath := filepath.Join(pgdata, pgHbaConfFile)
+	gplog.Info("Removing mirror replication entries from %s for data directory %s", pgHbaConfFile, pgdata)
+
+	content, err := utils.System.ReadFile(pgHbaConfFilePath)
+	if err != nil {
+		return err
+	}
+
+	var kept []string
+	for _, line := range strings.Split(string(content), "\n") {
+		if isNonLocalhostReplicationEntry(line) {
+			gplog.Debug("Removing pg_hba.conf entry: %s", line)
+			continue
+		}
+		kept = append(kept, line)
+	}
+
+	if err := utils.WriteLinesToFile(pgHbaConfFilePath, kept); err != nil {
+		return err
+	}
+
+	gplog.Info("Successfully updated %s for data directory %s (removed mirror replication entries)", pgHbaConfFile, pgdata)
+	return nil
+}
+
+// isNonLocalhostReplicationEntry returns true when the line is a 'host replication'
+// entry whose address is not localhost-scoped. Comments and non-replication lines are
+// never matched.
+func isNonLocalhostReplicationEntry(line string) bool {
+	trimmed := strings.TrimSpace(line)
+	if strings.HasPrefix(trimmed, "#") {
+		return false
+	}
+	fields := strings.Fields(trimmed)
+	// Expected format: host replication <user> <addr> <method>
+	if len(fields) < 5 {
+		return false
+	}
+	if fields[0] != "host" || fields[1] != "replication" {
+		return false
+	}
+	return !isLocalhostReplicationAddr(fields[3])
+}
+
+// isLocalhostReplicationAddr returns true when addr is a localhost-scoped value that
+// must be preserved during mirror replication entry removal. Handles all common forms:
+// - literals: samehost, local, localhost
+// - bare loopback IPs: 127.0.0.1, ::1
+// - CIDR with any prefix length: 127.0.0.1/32, 127.0.0.1/8, ::1/128
+//
+// This is intentionally more permissive than an exact-string map so that entries
+// written by different tools (gpinitsystem, gpinitstandby, gprecoverseg) in varying
+// notations are all correctly preserved.
+func isLocalhostReplicationAddr(addr string) bool {
+	switch addr {
+	case "samehost", "local", "localhost":
+		return true
+	}
+	// Try CIDR first (e.g. 127.0.0.1/32, 127.0.0.1/8, ::1/128).
+	if ip, _, err := net.ParseCIDR(addr); err == nil {
+		return ip.IsLoopback()
+	}
+	// Fall back to bare IP (e.g. 127.0.0.1, ::1).
+	if ip := net.ParseIP(addr); ip != nil {
+		return ip.IsLoopback()
+	}
+	return false
 }
 
 func removeDuplicates(entries []string) []string {

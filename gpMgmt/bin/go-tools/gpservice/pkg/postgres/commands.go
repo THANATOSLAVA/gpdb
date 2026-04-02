@@ -1,8 +1,11 @@
 package postgres
 
 import (
+	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
@@ -13,6 +16,7 @@ const (
 	pgCtlUtility         = "pg_ctl"
 	postgresUtility      = "postgres"
 	pgbasebackupUtility  = "pg_basebackup"
+	pgrewindUtility      = "pg_rewind"
 	pgControlDataUtility = "pg_controldata"
 )
 
@@ -27,6 +31,10 @@ type Initdb struct {
 	LcNumeric     string `flag:"--lc-numeric"`
 	LcTime        string `flag:"--lc-time"`
 	DataChecksums bool   `flag:"--data-checksums"`
+
+	TdeAlgorithm        string `flag:"--tde-algorithm"`
+	TdeKeyWrapCommand   string `flag:"--tde-key-wrap-command"`
+	TdeKeyUnwrapCommand string `flag:"--tde-key-unwrap-command"`
 }
 
 func (cmd *Initdb) BuildExecCommand(gpHome string) *exec.Cmd {
@@ -37,12 +45,14 @@ func (cmd *Initdb) BuildExecCommand(gpHome string) *exec.Cmd {
 }
 
 type PgCtlStart struct {
-	PgData  string `flag:"--pgdata"`
-	Timeout int    `flag:"--timeout"`
-	Wait    bool   `flag:"--wait"`
-	NoWait  bool   `flag:"--no-wait"`
-	Logfile string `flag:"--log"`
-	Options string `flag:"--options"`
+	PgData           string `flag:"--pgdata"`
+	Timeout          int    `flag:"--timeout"`
+	Wait             bool   `flag:"-w"`
+	NoWait           bool   `flag:"-W"`
+	Logfile          string `flag:"--log"`
+	Options          string `flag:"-o"` // GPDB6 pg_ctl uses short -o; long --options is not supported
+	GpMirrorFastWait bool   `flag:"-"`  // not supported by GPDB6 pg_ctl; skipped by GenerateArgs
+	EnvVars          map[string]string
 	// TODO: Check if we need to set GPSESSID and GP_ERA env variables
 }
 
@@ -50,7 +60,7 @@ func (cmd *PgCtlStart) BuildExecCommand(gpHome string) *exec.Cmd {
 	utility := utils.GetGpUtilityPath(gpHome, pgCtlUtility)
 
 	if cmd.Timeout == 0 {
-		cmd.Timeout = constants.DefaultStartTimeout
+		cmd.Timeout = constants.DefaultClusterStartTimeout
 	}
 
 	// TODO: Consider changing this to the log_directory GUC or gpAdminLogs
@@ -60,15 +70,26 @@ func (cmd *PgCtlStart) BuildExecCommand(gpHome string) *exec.Cmd {
 
 	args := append([]string{"start"}, utils.GenerateArgs(cmd)...)
 
-	return utils.System.ExecCommand(utility, args...)
+	execCmd := utils.System.ExecCommand(utility, args...)
+	// Set environment variables
+	if cmd.EnvVars != nil {
+		env := os.Environ()
+		for key, value := range cmd.EnvVars {
+			env = append(env, fmt.Sprintf("%s=%s", key, value))
+		}
+		execCmd.Env = env
+	}
+	return execCmd
+
 }
 
 type PgCtlStop struct {
 	PgData  string `flag:"--pgdata"`
 	Timeout int    `flag:"--timeout"`
-	Wait    bool   `flag:"--wait"`
-	NoWait  bool   `flag:"--no-wait"`
+	Wait    bool   `flag:"-w"`
+	NoWait  bool   `flag:"-W"`
 	Mode    string `flag:"--mode"`
+	Options string `flag:"-o"` // GPDB6 pg_ctl uses short -o; long --options is not supported
 }
 
 func (cmd *PgCtlStop) BuildExecCommand(gpHome string) *exec.Cmd {
@@ -101,7 +122,8 @@ func (cmd *PgCtlStatus) BuildExecCommand(gpHome string) *exec.Cmd {
 }
 
 type Postgres struct {
-	GpVersion bool `flag:"--gp-version"`
+	GpVersion      bool `flag:"--gp-version"`
+	CatalogVersion bool `flag:"--catalog-version"`
 }
 
 func (cmd *Postgres) BuildExecCommand(gpHome string) *exec.Cmd {
@@ -146,6 +168,25 @@ func (cmd *PgBasebackup) BuildExecCommand(gphome string) *exec.Cmd {
 	}
 
 	return utils.System.ExecCommand(utility, args...)
+}
+
+type PgRewind struct {
+	TargetDir  string `flag:"--target-pgdata"`
+	SourceHost string `flag:"--host"`
+	SourcePort int    `flag:"--port"`
+}
+
+func (cmd *PgRewind) BuildExecCommand(gphome string) *exec.Cmd {
+	utility := utils.GetGpUtilityPath(gphome, pgrewindUtility)
+	source_server := fmt.Sprintf("--source-server=\"host=%s port=%d dbname=template1 application_name=%s\"",
+		cmd.SourceHost, cmd.SourcePort, constants.RecoveryRewindAppname)
+	args := []string{"--write-recovery-conf", "--slot=internal_wal_replication_slot", "--progress"}
+	args = append(args, source_server)
+	args = append(args, "--target-pgdata", cmd.TargetDir)
+
+	// args = append(args, utils.GenerateArgs(cmd)...)
+
+	return exec.Command("bash", "-c", fmt.Sprintf("[ -f %s/standby.signal ] || PGOPTIONS=\"-c gp_session_role=utility\" %s %s", cmd.TargetDir, utility, strings.Join(args, " ")))
 }
 
 type PgControlData struct {

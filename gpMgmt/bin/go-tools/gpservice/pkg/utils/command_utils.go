@@ -25,7 +25,12 @@ func NewGpCommand(cmdBuilder CommandBuilder, gpHome string) *exec.Cmd {
 func NewGpCommandContext(ctx context.Context, cmdBuilder CommandBuilder, gpHome string) *exec.Cmd {
 	cmd := cmdBuilder.BuildExecCommand(gpHome)
 
-	return System.ExecCommandContext(ctx, cmd.Path, cmd.Args[1:]...)
+	newCmd := System.ExecCommandContext(ctx, cmd.Path, cmd.Args[1:]...)
+	// Preserve environment variables set by BuildExecCommand (e.g. for GP6X pg_ctl start).
+	if cmd.Env != nil {
+		newCmd.Env = cmd.Env
+	}
+	return newCmd
 }
 
 func NewGpSourcedCommand(cmdBuilder CommandBuilder, gpHome string) *exec.Cmd {
@@ -157,7 +162,7 @@ func GenerateArgs(cmd CommandBuilder) []string {
 		field := value.Field(i)
 		tag := value.Type().Field(i).Tag.Get("flag")
 
-		if tag != "" && field.IsValid() {
+		if tag != "" && tag != "-" && field.IsValid() {
 			switch field.Kind() {
 			case reflect.String:
 				value := field.Interface().(string)

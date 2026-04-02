@@ -250,6 +250,695 @@ func (m *StatusAgentReply) GetHostname() string {
 	return ""
 }
 
+type StartSegmentRequest struct {
+	DataDir              string            `protobuf:"bytes,1,opt,name=dataDir,proto3" json:"dataDir,omitempty"`
+	Wait                 bool              `protobuf:"varint,2,opt,name=wait,proto3" json:"wait,omitempty"`
+	Timeout              int32             `protobuf:"varint,4,opt,name=timeout,proto3" json:"timeout,omitempty"`
+	Options              string            `protobuf:"bytes,5,opt,name=options,proto3" json:"options,omitempty"`
+	EnvVars              map[string]string `protobuf:"bytes,6,rep,name=envVars,proto3" json:"envVars,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
+	GpMirrorFastWait     bool              `protobuf:"varint,7,opt,name=gpMirrorFastWait,proto3" json:"gpMirrorFastWait,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}          `json:"-"`
+	XXX_unrecognized     []byte            `json:"-"`
+	XXX_sizecache        int32             `json:"-"`
+}
+
+func (m *StartSegmentRequest) Reset()         { *m = StartSegmentRequest{} }
+func (m *StartSegmentRequest) String() string { return proto.CompactTextString(m) }
+func (*StartSegmentRequest) ProtoMessage()    {}
+func (*StartSegmentRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_56ede974c0020f77, []int{6}
+}
+
+func (m *StartSegmentRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_StartSegmentRequest.Unmarshal(m, b)
+}
+func (m *StartSegmentRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_StartSegmentRequest.Marshal(b, m, deterministic)
+}
+func (m *StartSegmentRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_StartSegmentRequest.Merge(m, src)
+}
+func (m *StartSegmentRequest) XXX_Size() int {
+	return xxx_messageInfo_StartSegmentRequest.Size(m)
+}
+func (m *StartSegmentRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_StartSegmentRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_StartSegmentRequest proto.InternalMessageInfo
+
+func (m *StartSegmentRequest) GetDataDir() string {
+	if m != nil {
+		return m.DataDir
+	}
+	return ""
+}
+
+func (m *StartSegmentRequest) GetWait() bool {
+	if m != nil {
+		return m.Wait
+	}
+	return false
+}
+
+func (m *StartSegmentRequest) GetTimeout() int32 {
+	if m != nil {
+		return m.Timeout
+	}
+	return 0
+}
+
+func (m *StartSegmentRequest) GetOptions() string {
+	if m != nil {
+		return m.Options
+	}
+	return ""
+}
+
+func (m *StartSegmentRequest) GetEnvVars() map[string]string {
+	if m != nil {
+		return m.EnvVars
+	}
+	return nil
+}
+
+func (m *StartSegmentRequest) GetGpMirrorFastWait() bool {
+	if m != nil {
+		return m.GpMirrorFastWait
+	}
+	return false
+}
+
+type StartSegmentReply struct {
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
+}
+
+func (m *StartSegmentReply) Reset()         { *m = StartSegmentReply{} }
+func (m *StartSegmentReply) String() string { return proto.CompactTextString(m) }
+func (*StartSegmentReply) ProtoMessage()    {}
+func (*StartSegmentReply) Descriptor() ([]byte, []int) {
+	return fileDescriptor_56ede974c0020f77, []int{7}
+}
+
+func (m *StartSegmentReply) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_StartSegmentReply.Unmarshal(m, b)
+}
+func (m *StartSegmentReply) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_StartSegmentReply.Marshal(b, m, deterministic)
+}
+func (m *StartSegmentReply) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_StartSegmentReply.Merge(m, src)
+}
+func (m *StartSegmentReply) XXX_Size() int {
+	return xxx_messageInfo_StartSegmentReply.Size(m)
+}
+func (m *StartSegmentReply) XXX_DiscardUnknown() {
+	xxx_messageInfo_StartSegmentReply.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_StartSegmentReply proto.InternalMessageInfo
+
+type StopSegmentRequest struct {
+	DataDir              string   `protobuf:"bytes,1,opt,name=dataDir,proto3" json:"dataDir,omitempty"`
+	Wait                 bool     `protobuf:"varint,2,opt,name=wait,proto3" json:"wait,omitempty"`
+	Timeout              int32    `protobuf:"varint,4,opt,name=timeout,proto3" json:"timeout,omitempty"`
+	Options              string   `protobuf:"bytes,5,opt,name=options,proto3" json:"options,omitempty"`
+	Mode                 string   `protobuf:"bytes,6,opt,name=mode,proto3" json:"mode,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
+}
+
+func (m *StopSegmentRequest) Reset()         { *m = StopSegmentRequest{} }
+func (m *StopSegmentRequest) String() string { return proto.CompactTextString(m) }
+func (*StopSegmentRequest) ProtoMessage()    {}
+func (*StopSegmentRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_56ede974c0020f77, []int{8}
+}
+
+func (m *StopSegmentRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_StopSegmentRequest.Unmarshal(m, b)
+}
+func (m *StopSegmentRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_StopSegmentRequest.Marshal(b, m, deterministic)
+}
+func (m *StopSegmentRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_StopSegmentRequest.Merge(m, src)
+}
+func (m *StopSegmentRequest) XXX_Size() int {
+	return xxx_messageInfo_StopSegmentRequest.Size(m)
+}
+func (m *StopSegmentRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_StopSegmentRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_StopSegmentRequest proto.InternalMessageInfo
+
+func (m *StopSegmentRequest) GetDataDir() string {
+	if m != nil {
+		return m.DataDir
+	}
+	return ""
+}
+
+func (m *StopSegmentRequest) GetWait() bool {
+	if m != nil {
+		return m.Wait
+	}
+	return false
+}
+
+func (m *StopSegmentRequest) GetTimeout() int32 {
+	if m != nil {
+		return m.Timeout
+	}
+	return 0
+}
+
+func (m *StopSegmentRequest) GetOptions() string {
+	if m != nil {
+		return m.Options
+	}
+	return ""
+}
+
+func (m *StopSegmentRequest) GetMode() string {
+	if m != nil {
+		return m.Mode
+	}
+	return ""
+}
+
+type StopSegmentReply struct {
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
+}
+
+func (m *StopSegmentReply) Reset()         { *m = StopSegmentReply{} }
+func (m *StopSegmentReply) String() string { return proto.CompactTextString(m) }
+func (*StopSegmentReply) ProtoMessage()    {}
+func (*StopSegmentReply) Descriptor() ([]byte, []int) {
+	return fileDescriptor_56ede974c0020f77, []int{9}
+}
+
+func (m *StopSegmentReply) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_StopSegmentReply.Unmarshal(m, b)
+}
+func (m *StopSegmentReply) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_StopSegmentReply.Marshal(b, m, deterministic)
+}
+func (m *StopSegmentReply) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_StopSegmentReply.Merge(m, src)
+}
+func (m *StopSegmentReply) XXX_Size() int {
+	return xxx_messageInfo_StopSegmentReply.Size(m)
+}
+func (m *StopSegmentReply) XXX_DiscardUnknown() {
+	xxx_messageInfo_StopSegmentReply.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_StopSegmentReply proto.InternalMessageInfo
+
+type UpdatePgHbaConfRequest struct {
+	Pgdata               string   `protobuf:"bytes,1,opt,name=pgdata,proto3" json:"pgdata,omitempty"`
+	Addrs                []string `protobuf:"bytes,2,rep,name=addrs,proto3" json:"addrs,omitempty"`
+	Replication          bool     `protobuf:"varint,3,opt,name=replication,proto3" json:"replication,omitempty"`
+	Remove               bool     `protobuf:"varint,4,opt,name=remove,proto3" json:"remove,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
+}
+
+func (m *UpdatePgHbaConfRequest) Reset()         { *m = UpdatePgHbaConfRequest{} }
+func (m *UpdatePgHbaConfRequest) String() string { return proto.CompactTextString(m) }
+func (*UpdatePgHbaConfRequest) ProtoMessage()    {}
+func (*UpdatePgHbaConfRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_56ede974c0020f77, []int{10}
+}
+
+func (m *UpdatePgHbaConfRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_UpdatePgHbaConfRequest.Unmarshal(m, b)
+}
+func (m *UpdatePgHbaConfRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_UpdatePgHbaConfRequest.Marshal(b, m, deterministic)
+}
+func (m *UpdatePgHbaConfRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_UpdatePgHbaConfRequest.Merge(m, src)
+}
+func (m *UpdatePgHbaConfRequest) XXX_Size() int {
+	return xxx_messageInfo_UpdatePgHbaConfRequest.Size(m)
+}
+func (m *UpdatePgHbaConfRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_UpdatePgHbaConfRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_UpdatePgHbaConfRequest proto.InternalMessageInfo
+
+func (m *UpdatePgHbaConfRequest) GetPgdata() string {
+	if m != nil {
+		return m.Pgdata
+	}
+	return ""
+}
+
+func (m *UpdatePgHbaConfRequest) GetAddrs() []string {
+	if m != nil {
+		return m.Addrs
+	}
+	return nil
+}
+
+func (m *UpdatePgHbaConfRequest) GetReplication() bool {
+	if m != nil {
+		return m.Replication
+	}
+	return false
+}
+
+func (m *UpdatePgHbaConfRequest) GetRemove() bool {
+	if m != nil {
+		return m.Remove
+	}
+	return false
+}
+
+type UpdatePgHbaConfResponse struct {
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
+}
+
+func (m *UpdatePgHbaConfResponse) Reset()         { *m = UpdatePgHbaConfResponse{} }
+func (m *UpdatePgHbaConfResponse) String() string { return proto.CompactTextString(m) }
+func (*UpdatePgHbaConfResponse) ProtoMessage()    {}
+func (*UpdatePgHbaConfResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_56ede974c0020f77, []int{11}
+}
+
+func (m *UpdatePgHbaConfResponse) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_UpdatePgHbaConfResponse.Unmarshal(m, b)
+}
+func (m *UpdatePgHbaConfResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_UpdatePgHbaConfResponse.Marshal(b, m, deterministic)
+}
+func (m *UpdatePgHbaConfResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_UpdatePgHbaConfResponse.Merge(m, src)
+}
+func (m *UpdatePgHbaConfResponse) XXX_Size() int {
+	return xxx_messageInfo_UpdatePgHbaConfResponse.Size(m)
+}
+func (m *UpdatePgHbaConfResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_UpdatePgHbaConfResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_UpdatePgHbaConfResponse proto.InternalMessageInfo
+
+type RemoveDirectoryRequest struct {
+	DataDirectory        string   `protobuf:"bytes,1,opt,name=dataDirectory,proto3" json:"dataDirectory,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
+}
+
+func (m *RemoveDirectoryRequest) Reset()         { *m = RemoveDirectoryRequest{} }
+func (m *RemoveDirectoryRequest) String() string { return proto.CompactTextString(m) }
+func (*RemoveDirectoryRequest) ProtoMessage()    {}
+func (*RemoveDirectoryRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_56ede974c0020f77, []int{12}
+}
+
+func (m *RemoveDirectoryRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_RemoveDirectoryRequest.Unmarshal(m, b)
+}
+func (m *RemoveDirectoryRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_RemoveDirectoryRequest.Marshal(b, m, deterministic)
+}
+func (m *RemoveDirectoryRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_RemoveDirectoryRequest.Merge(m, src)
+}
+func (m *RemoveDirectoryRequest) XXX_Size() int {
+	return xxx_messageInfo_RemoveDirectoryRequest.Size(m)
+}
+func (m *RemoveDirectoryRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_RemoveDirectoryRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_RemoveDirectoryRequest proto.InternalMessageInfo
+
+func (m *RemoveDirectoryRequest) GetDataDirectory() string {
+	if m != nil {
+		return m.DataDirectory
+	}
+	return ""
+}
+
+type RemoveDirectoryReply struct {
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
+}
+
+func (m *RemoveDirectoryReply) Reset()         { *m = RemoveDirectoryReply{} }
+func (m *RemoveDirectoryReply) String() string { return proto.CompactTextString(m) }
+func (*RemoveDirectoryReply) ProtoMessage()    {}
+func (*RemoveDirectoryReply) Descriptor() ([]byte, []int) {
+	return fileDescriptor_56ede974c0020f77, []int{13}
+}
+
+func (m *RemoveDirectoryReply) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_RemoveDirectoryReply.Unmarshal(m, b)
+}
+func (m *RemoveDirectoryReply) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_RemoveDirectoryReply.Marshal(b, m, deterministic)
+}
+func (m *RemoveDirectoryReply) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_RemoveDirectoryReply.Merge(m, src)
+}
+func (m *RemoveDirectoryReply) XXX_Size() int {
+	return xxx_messageInfo_RemoveDirectoryReply.Size(m)
+}
+func (m *RemoveDirectoryReply) XXX_DiscardUnknown() {
+	xxx_messageInfo_RemoveDirectoryReply.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_RemoveDirectoryReply proto.InternalMessageInfo
+
+// AgentReply is the streaming reply type for agent RPCs.
+type AgentReply struct {
+	// Types that are valid to be assigned to Message:
+	//
+	//	*AgentReply_LogMsg
+	//	*AgentReply_StdoutMsg
+	//	*AgentReply_ProgressMsg
+	Message              isAgentReply_Message `protobuf_oneof:"message"`
+	XXX_NoUnkeyedLiteral struct{}             `json:"-"`
+	XXX_unrecognized     []byte               `json:"-"`
+	XXX_sizecache        int32                `json:"-"`
+}
+
+func (m *AgentReply) Reset()         { *m = AgentReply{} }
+func (m *AgentReply) String() string { return proto.CompactTextString(m) }
+func (*AgentReply) ProtoMessage()    {}
+func (*AgentReply) Descriptor() ([]byte, []int) {
+	return fileDescriptor_56ede974c0020f77, []int{14}
+}
+
+func (m *AgentReply) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_AgentReply.Unmarshal(m, b)
+}
+func (m *AgentReply) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_AgentReply.Marshal(b, m, deterministic)
+}
+func (m *AgentReply) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_AgentReply.Merge(m, src)
+}
+func (m *AgentReply) XXX_Size() int {
+	return xxx_messageInfo_AgentReply.Size(m)
+}
+func (m *AgentReply) XXX_DiscardUnknown() {
+	xxx_messageInfo_AgentReply.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_AgentReply proto.InternalMessageInfo
+
+type isAgentReply_Message interface {
+	isAgentReply_Message()
+}
+
+type AgentReply_LogMsg struct {
+	LogMsg *LogMessage `protobuf:"bytes,1,opt,name=logMsg,proto3,oneof"`
+}
+
+type AgentReply_StdoutMsg struct {
+	StdoutMsg string `protobuf:"bytes,2,opt,name=stdoutMsg,proto3,oneof"`
+}
+
+type AgentReply_ProgressMsg struct {
+	ProgressMsg *ProgressMessage `protobuf:"bytes,3,opt,name=progressMsg,proto3,oneof"`
+}
+
+func (*AgentReply_LogMsg) isAgentReply_Message() {}
+
+func (*AgentReply_StdoutMsg) isAgentReply_Message() {}
+
+func (*AgentReply_ProgressMsg) isAgentReply_Message() {}
+
+func (m *AgentReply) GetMessage() isAgentReply_Message {
+	if m != nil {
+		return m.Message
+	}
+	return nil
+}
+
+func (m *AgentReply) GetLogMsg() *LogMessage {
+	if x, ok := m.GetMessage().(*AgentReply_LogMsg); ok {
+		return x.LogMsg
+	}
+	return nil
+}
+
+func (m *AgentReply) GetStdoutMsg() string {
+	if x, ok := m.GetMessage().(*AgentReply_StdoutMsg); ok {
+		return x.StdoutMsg
+	}
+	return ""
+}
+
+func (m *AgentReply) GetProgressMsg() *ProgressMessage {
+	if x, ok := m.GetMessage().(*AgentReply_ProgressMsg); ok {
+		return x.ProgressMsg
+	}
+	return nil
+}
+
+// XXX_OneofWrappers is for the internal use of the proto package.
+func (*AgentReply) XXX_OneofWrappers() []interface{} {
+	return []interface{}{
+		(*AgentReply_LogMsg)(nil),
+		(*AgentReply_StdoutMsg)(nil),
+		(*AgentReply_ProgressMsg)(nil),
+	}
+}
+
+// MirrorSegmentInfo identifies a mirror segment and the directories to operate on.
+type MirrorSegmentInfo struct {
+	Dbid                  int32    `protobuf:"varint,1,opt,name=dbid,proto3" json:"dbid,omitempty"`
+	ContentId             int32    `protobuf:"varint,2,opt,name=contentId,proto3" json:"contentId,omitempty"`
+	DataDirectory         string   `protobuf:"bytes,3,opt,name=dataDirectory,proto3" json:"dataDirectory,omitempty"`
+	TablespaceDirectories []string `protobuf:"bytes,4,rep,name=tablespaceDirectories,proto3" json:"tablespaceDirectories,omitempty"`
+	XXX_NoUnkeyedLiteral  struct{} `json:"-"`
+	XXX_unrecognized      []byte   `json:"-"`
+	XXX_sizecache         int32    `json:"-"`
+}
+
+func (m *MirrorSegmentInfo) Reset()         { *m = MirrorSegmentInfo{} }
+func (m *MirrorSegmentInfo) String() string { return proto.CompactTextString(m) }
+func (*MirrorSegmentInfo) ProtoMessage()    {}
+func (*MirrorSegmentInfo) Descriptor() ([]byte, []int) {
+	return fileDescriptor_56ede974c0020f77, []int{15}
+}
+
+func (m *MirrorSegmentInfo) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_MirrorSegmentInfo.Unmarshal(m, b)
+}
+func (m *MirrorSegmentInfo) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_MirrorSegmentInfo.Marshal(b, m, deterministic)
+}
+func (m *MirrorSegmentInfo) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MirrorSegmentInfo.Merge(m, src)
+}
+func (m *MirrorSegmentInfo) XXX_Size() int {
+	return xxx_messageInfo_MirrorSegmentInfo.Size(m)
+}
+func (m *MirrorSegmentInfo) XXX_DiscardUnknown() {
+	xxx_messageInfo_MirrorSegmentInfo.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MirrorSegmentInfo proto.InternalMessageInfo
+
+func (m *MirrorSegmentInfo) GetDbid() int32 {
+	if m != nil {
+		return m.Dbid
+	}
+	return 0
+}
+
+func (m *MirrorSegmentInfo) GetContentId() int32 {
+	if m != nil {
+		return m.ContentId
+	}
+	return 0
+}
+
+func (m *MirrorSegmentInfo) GetDataDirectory() string {
+	if m != nil {
+		return m.DataDirectory
+	}
+	return ""
+}
+
+func (m *MirrorSegmentInfo) GetTablespaceDirectories() []string {
+	if m != nil {
+		return m.TablespaceDirectories
+	}
+	return nil
+}
+
+// DeleteMirrorSegmentsRequest drives the Agent-side mirror segment deletion.
+type DeleteMirrorSegmentsRequest struct {
+	Segments             []*MirrorSegmentInfo `protobuf:"bytes,1,rep,name=segments,proto3" json:"segments,omitempty"`
+	ValidateBackupFiles  bool                 `protobuf:"varint,2,opt,name=validateBackupFiles,proto3" json:"validateBackupFiles,omitempty"`
+	BackupFilePatterns   []string             `protobuf:"bytes,3,rep,name=backupFilePatterns,proto3" json:"backupFilePatterns,omitempty"`
+	DeleteDirectories    bool                 `protobuf:"varint,4,opt,name=deleteDirectories,proto3" json:"deleteDirectories,omitempty"`
+	SegmentBatchSize     int32                `protobuf:"varint,6,opt,name=segmentBatchSize,proto3" json:"segmentBatchSize,omitempty"`
+	TimeoutSeconds       int64                `protobuf:"varint,7,opt,name=timeoutSeconds,proto3" json:"timeoutSeconds,omitempty"`
+	WorkerCount          int32                `protobuf:"varint,8,opt,name=workerCount,proto3" json:"workerCount,omitempty"`
+	XXX_NoUnkeyedLiteral struct{}             `json:"-"`
+	XXX_unrecognized     []byte               `json:"-"`
+	XXX_sizecache        int32                `json:"-"`
+}
+
+func (m *DeleteMirrorSegmentsRequest) Reset()         { *m = DeleteMirrorSegmentsRequest{} }
+func (m *DeleteMirrorSegmentsRequest) String() string { return proto.CompactTextString(m) }
+func (*DeleteMirrorSegmentsRequest) ProtoMessage()    {}
+func (*DeleteMirrorSegmentsRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_56ede974c0020f77, []int{16}
+}
+
+func (m *DeleteMirrorSegmentsRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_DeleteMirrorSegmentsRequest.Unmarshal(m, b)
+}
+func (m *DeleteMirrorSegmentsRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_DeleteMirrorSegmentsRequest.Marshal(b, m, deterministic)
+}
+func (m *DeleteMirrorSegmentsRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_DeleteMirrorSegmentsRequest.Merge(m, src)
+}
+func (m *DeleteMirrorSegmentsRequest) XXX_Size() int {
+	return xxx_messageInfo_DeleteMirrorSegmentsRequest.Size(m)
+}
+func (m *DeleteMirrorSegmentsRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_DeleteMirrorSegmentsRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_DeleteMirrorSegmentsRequest proto.InternalMessageInfo
+
+func (m *DeleteMirrorSegmentsRequest) GetSegments() []*MirrorSegmentInfo {
+	if m != nil {
+		return m.Segments
+	}
+	return nil
+}
+
+func (m *DeleteMirrorSegmentsRequest) GetValidateBackupFiles() bool {
+	if m != nil {
+		return m.ValidateBackupFiles
+	}
+	return false
+}
+
+func (m *DeleteMirrorSegmentsRequest) GetBackupFilePatterns() []string {
+	if m != nil {
+		return m.BackupFilePatterns
+	}
+	return nil
+}
+
+func (m *DeleteMirrorSegmentsRequest) GetDeleteDirectories() bool {
+	if m != nil {
+		return m.DeleteDirectories
+	}
+	return false
+}
+
+func (m *DeleteMirrorSegmentsRequest) GetSegmentBatchSize() int32 {
+	if m != nil {
+		return m.SegmentBatchSize
+	}
+	return 0
+}
+
+func (m *DeleteMirrorSegmentsRequest) GetTimeoutSeconds() int64 {
+	if m != nil {
+		return m.TimeoutSeconds
+	}
+	return 0
+}
+
+func (m *DeleteMirrorSegmentsRequest) GetWorkerCount() int32 {
+	if m != nil {
+		return m.WorkerCount
+	}
+	return 0
+}
+
+// RemoveDirectoryWithProgressRequest drives a single-directory parallel delete with progress streaming.
+type RemoveDirectoryWithProgressRequest struct {
+	Path                 string   `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	WorkerCount          int32    `protobuf:"varint,2,opt,name=workerCount,proto3" json:"workerCount,omitempty"`
+	TimeoutSeconds       int64    `protobuf:"varint,3,opt,name=timeoutSeconds,proto3" json:"timeoutSeconds,omitempty"`
+	Label                string   `protobuf:"bytes,4,opt,name=label,proto3" json:"label,omitempty"`
+	XXX_NoUnkeyedLiteral struct{} `json:"-"`
+	XXX_unrecognized     []byte   `json:"-"`
+	XXX_sizecache        int32    `json:"-"`
+}
+
+func (m *RemoveDirectoryWithProgressRequest) Reset()         { *m = RemoveDirectoryWithProgressRequest{} }
+func (m *RemoveDirectoryWithProgressRequest) String() string { return proto.CompactTextString(m) }
+func (*RemoveDirectoryWithProgressRequest) ProtoMessage()    {}
+func (*RemoveDirectoryWithProgressRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_56ede974c0020f77, []int{17}
+}
+
+func (m *RemoveDirectoryWithProgressRequest) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_RemoveDirectoryWithProgressRequest.Unmarshal(m, b)
+}
+func (m *RemoveDirectoryWithProgressRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_RemoveDirectoryWithProgressRequest.Marshal(b, m, deterministic)
+}
+func (m *RemoveDirectoryWithProgressRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_RemoveDirectoryWithProgressRequest.Merge(m, src)
+}
+func (m *RemoveDirectoryWithProgressRequest) XXX_Size() int {
+	return xxx_messageInfo_RemoveDirectoryWithProgressRequest.Size(m)
+}
+func (m *RemoveDirectoryWithProgressRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_RemoveDirectoryWithProgressRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_RemoveDirectoryWithProgressRequest proto.InternalMessageInfo
+
+func (m *RemoveDirectoryWithProgressRequest) GetPath() string {
+	if m != nil {
+		return m.Path
+	}
+	return ""
+}
+
+func (m *RemoveDirectoryWithProgressRequest) GetWorkerCount() int32 {
+	if m != nil {
+		return m.WorkerCount
+	}
+	return 0
+}
+
+func (m *RemoveDirectoryWithProgressRequest) GetTimeoutSeconds() int64 {
+	if m != nil {
+		return m.TimeoutSeconds
+	}
+	return 0
+}
+
+func (m *RemoveDirectoryWithProgressRequest) GetLabel() string {
+	if m != nil {
+		return m.Label
+	}
+	return ""
+}
+
 type GetInterfaceAddrsRequest struct {
 	XXX_NoUnkeyedLiteral struct{} `json:"-"`
 	XXX_unrecognized     []byte   `json:"-"`
@@ -260,7 +949,7 @@ func (m *GetInterfaceAddrsRequest) Reset()         { *m = GetInterfaceAddrsReque
 func (m *GetInterfaceAddrsRequest) String() string { return proto.CompactTextString(m) }
 func (*GetInterfaceAddrsRequest) ProtoMessage()    {}
 func (*GetInterfaceAddrsRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_56ede974c0020f77, []int{6}
+	return fileDescriptor_56ede974c0020f77, []int{18}
 }
 
 func (m *GetInterfaceAddrsRequest) XXX_Unmarshal(b []byte) error {
@@ -292,7 +981,7 @@ func (m *GetInterfaceAddrsResponse) Reset()         { *m = GetInterfaceAddrsResp
 func (m *GetInterfaceAddrsResponse) String() string { return proto.CompactTextString(m) }
 func (*GetInterfaceAddrsResponse) ProtoMessage()    {}
 func (*GetInterfaceAddrsResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_56ede974c0020f77, []int{7}
+	return fileDescriptor_56ede974c0020f77, []int{19}
 }
 
 func (m *GetInterfaceAddrsResponse) XXX_Unmarshal(b []byte) error {
@@ -327,6 +1016,19 @@ func init() {
 	proto.RegisterType((*StopAgentReply)(nil), "idl.StopAgentReply")
 	proto.RegisterType((*StatusAgentRequest)(nil), "idl.StatusAgentRequest")
 	proto.RegisterType((*StatusAgentReply)(nil), "idl.StatusAgentReply")
+	proto.RegisterType((*StartSegmentRequest)(nil), "idl.StartSegmentRequest")
+	proto.RegisterMapType((map[string]string)(nil), "idl.StartSegmentRequest.EnvVarsEntry")
+	proto.RegisterType((*StartSegmentReply)(nil), "idl.StartSegmentReply")
+	proto.RegisterType((*StopSegmentRequest)(nil), "idl.StopSegmentRequest")
+	proto.RegisterType((*StopSegmentReply)(nil), "idl.StopSegmentReply")
+	proto.RegisterType((*UpdatePgHbaConfRequest)(nil), "idl.UpdatePgHbaConfRequest")
+	proto.RegisterType((*UpdatePgHbaConfResponse)(nil), "idl.UpdatePgHbaConfResponse")
+	proto.RegisterType((*RemoveDirectoryRequest)(nil), "idl.RemoveDirectoryRequest")
+	proto.RegisterType((*RemoveDirectoryReply)(nil), "idl.RemoveDirectoryReply")
+	proto.RegisterType((*AgentReply)(nil), "idl.AgentReply")
+	proto.RegisterType((*MirrorSegmentInfo)(nil), "idl.MirrorSegmentInfo")
+	proto.RegisterType((*DeleteMirrorSegmentsRequest)(nil), "idl.DeleteMirrorSegmentsRequest")
+	proto.RegisterType((*RemoveDirectoryWithProgressRequest)(nil), "idl.RemoveDirectoryWithProgressRequest")
 	proto.RegisterType((*GetInterfaceAddrsRequest)(nil), "idl.GetInterfaceAddrsRequest")
 	proto.RegisterType((*GetInterfaceAddrsResponse)(nil), "idl.GetInterfaceAddrsResponse")
 }
@@ -334,27 +1036,72 @@ func init() {
 func init() { proto.RegisterFile("agent.proto", fileDescriptor_56ede974c0020f77) }
 
 var fileDescriptor_56ede974c0020f77 = []byte{
-	// 317 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x74, 0x92, 0x3f, 0x4f, 0xc3, 0x30,
-	0x10, 0xc5, 0x9b, 0xa6, 0x8d, 0xda, 0xab, 0x40, 0xe1, 0x68, 0x21, 0x44, 0x02, 0x55, 0x99, 0x3a,
-	0x19, 0xf1, 0x67, 0x62, 0x41, 0x65, 0x29, 0x2c, 0x0c, 0x29, 0x13, 0x9b, 0xc1, 0x06, 0x22, 0xa5,
-	0xb1, 0xa9, 0xaf, 0x43, 0xbf, 0x05, 0x1f, 0x19, 0x39, 0x4e, 0x51, 0x9b, 0xd0, 0x2d, 0xf7, 0xbb,
-	0xbb, 0xf8, 0xbd, 0x67, 0xc3, 0x80, 0x7f, 0xca, 0x82, 0x98, 0x5e, 0x2a, 0x52, 0xe8, 0x67, 0x22,
-	0x4f, 0x18, 0x84, 0x33, 0x49, 0x8f, 0xca, 0xd0, 0x33, 0x5f, 0xc8, 0x54, 0xea, 0x7c, 0x8d, 0x31,
-	0xf4, 0xbe, 0x94, 0xa1, 0x82, 0x2f, 0x64, 0xe4, 0x8d, 0xbd, 0x49, 0x3f, 0xfd, 0xab, 0x93, 0x21,
-	0xe0, 0xce, 0xfc, 0xf7, 0x4a, 0x1a, 0x4a, 0x10, 0xc2, 0x39, 0x29, 0x3d, 0xb5, 0x7f, 0xdf, 0xb0,
-	0x10, 0x0e, 0xb7, 0x98, 0xce, 0xd7, 0x76, 0x77, 0x4e, 0x9c, 0x56, 0x66, 0x67, 0x4e, 0xdb, 0xdd,
-	0x2d, 0x6a, 0x15, 0x9c, 0x40, 0x60, 0x4a, 0x56, 0x9d, 0x5f, 0x55, 0x96, 0xaf, 0x34, 0x65, 0x0b,
-	0x19, 0xb5, 0x1d, 0x77, 0x15, 0x86, 0xe0, 0xeb, 0x4c, 0x44, 0xfe, 0xd8, 0x9b, 0x1c, 0xa4, 0xf6,
-	0x73, 0xc7, 0x43, 0xa7, 0xe6, 0x21, 0x86, 0x68, 0x26, 0xe9, 0xa9, 0x20, 0xb9, 0xfc, 0xe0, 0xef,
-	0x72, 0x2a, 0xc4, 0xd2, 0x6c, 0xd4, 0x5c, 0xc1, 0xd9, 0x3f, 0x3d, 0xa3, 0x55, 0x61, 0x24, 0x0e,
-	0xa1, 0xcb, 0x2d, 0x88, 0xbc, 0xb1, 0x3f, 0xe9, 0xa7, 0xae, 0xb8, 0xfe, 0x69, 0x43, 0xb7, 0xd4,
-	0x8e, 0xb7, 0xd0, 0xb1, 0x96, 0x71, 0xc4, 0x32, 0x91, 0xb3, 0x7a, 0x22, 0xf1, 0x71, 0x1d, 0xdb,
-	0x50, 0x5a, 0x78, 0x07, 0x81, 0x0b, 0x00, 0x4f, 0xab, 0x81, 0x7a, 0x46, 0xf1, 0xa8, 0xd9, 0x70,
-	0xbb, 0x2f, 0x70, 0xd4, 0x90, 0x8b, 0xe7, 0xe5, 0xf4, 0x3e, 0x8b, 0xf1, 0xc5, 0xbe, 0xb6, 0x73,
-	0x99, 0xb4, 0xf0, 0x1e, 0x06, 0x5b, 0x97, 0x5c, 0xc9, 0x6a, 0x5e, 0x7b, 0x25, 0xab, 0xfe, 0x7e,
-	0x92, 0xd6, 0x43, 0xef, 0x35, 0x60, 0xec, 0x32, 0x13, 0xf9, 0x5b, 0x50, 0xbe, 0xb5, 0x9b, 0xdf,
-	0x00, 0x00, 0x00, 0xff, 0xff, 0x7f, 0xc2, 0xa6, 0xc7, 0x7a, 0x02, 0x00, 0x00,
+	// 1038 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xbc, 0x56, 0xcd, 0x72, 0xe3, 0x44,
+	0x10, 0x8e, 0x2c, 0xcb, 0x71, 0xda, 0xfb, 0xe3, 0x4c, 0x1c, 0xaf, 0xa2, 0x2c, 0x5b, 0x2e, 0x15,
+	0x3f, 0x81, 0xa2, 0xcc, 0x12, 0xf6, 0xb0, 0x95, 0x03, 0xa9, 0x78, 0xb3, 0xbb, 0x59, 0x20, 0x54,
+	0x4a, 0x06, 0x52, 0x05, 0xa7, 0xb1, 0x35, 0x91, 0x55, 0x91, 0x35, 0x62, 0x66, 0x9c, 0x2d, 0x73,
+	0xe2, 0xcc, 0x13, 0x70, 0xe0, 0x00, 0x4f, 0xc7, 0x95, 0x47, 0xa0, 0xe6, 0x47, 0x8e, 0x2c, 0x29,
+	0x7b, 0xdc, 0xdb, 0xf4, 0xd7, 0x3d, 0x3d, 0x5f, 0xf7, 0x74, 0xf7, 0x0c, 0x74, 0x70, 0x44, 0x52,
+	0x31, 0xcc, 0x18, 0x15, 0x14, 0xd9, 0x71, 0x98, 0x78, 0x5b, 0xb3, 0xc5, 0x44, 0xcb, 0xfe, 0x10,
+	0xba, 0xaf, 0x89, 0x38, 0xa3, 0x5c, 0x7c, 0x8f, 0xe7, 0x24, 0x20, 0x59, 0xb2, 0x44, 0x1e, 0xb4,
+	0x67, 0x94, 0x8b, 0x14, 0xcf, 0x89, 0x6b, 0x0d, 0xac, 0x83, 0xad, 0x60, 0x25, 0xfb, 0x3d, 0x40,
+	0x6b, 0xf6, 0xbf, 0x2e, 0x08, 0x17, 0x3e, 0x82, 0xee, 0x58, 0xd0, 0xec, 0x44, 0x1e, 0x94, 0x63,
+	0x5d, 0x78, 0x50, 0xc0, 0xb2, 0x64, 0x29, 0xf7, 0x8e, 0x05, 0x16, 0x0b, 0xbe, 0x66, 0x97, 0xc9,
+	0xbd, 0x05, 0x54, 0x32, 0xe8, 0x43, 0x8b, 0x2b, 0xcc, 0x9c, 0x6f, 0x24, 0x89, 0x2f, 0x32, 0x11,
+	0xcf, 0x89, 0xdb, 0xd0, 0xb8, 0x96, 0x50, 0x17, 0xec, 0x2c, 0x0e, 0x5d, 0x7b, 0x60, 0x1d, 0xdc,
+	0x0f, 0xe4, 0x72, 0x2d, 0x86, 0x66, 0x29, 0x86, 0xbf, 0x1b, 0xb0, 0x33, 0x16, 0x98, 0x89, 0x31,
+	0x89, 0xe6, 0xb7, 0x4c, 0x90, 0x0b, 0x9b, 0x21, 0x16, 0xf8, 0x34, 0x66, 0xe6, 0xd8, 0x5c, 0x44,
+	0x08, 0x9a, 0x6f, 0x71, 0x2c, 0xd4, 0xa9, 0xed, 0x40, 0xad, 0xa5, 0xb5, 0x3c, 0x9b, 0x2e, 0x84,
+	0x3a, 0xc0, 0x09, 0x72, 0x51, 0x6a, 0x68, 0x26, 0x62, 0x9a, 0x72, 0xd7, 0xd1, 0x7e, 0x8c, 0x88,
+	0x8e, 0x61, 0x93, 0xa4, 0x37, 0x3f, 0x61, 0xc6, 0xdd, 0xd6, 0xc0, 0x3e, 0xe8, 0x1c, 0x7e, 0x34,
+	0x8c, 0xc3, 0x64, 0x58, 0x43, 0x66, 0xf8, 0x52, 0xdb, 0xbd, 0x4c, 0x05, 0x5b, 0x06, 0xf9, 0x2e,
+	0xf4, 0x19, 0x74, 0xa3, 0xec, 0x3c, 0x66, 0x8c, 0xb2, 0x57, 0x98, 0x8b, 0x4b, 0x49, 0x6a, 0x53,
+	0x91, 0xaa, 0xe0, 0xde, 0x11, 0xdc, 0x2b, 0x3a, 0x91, 0x49, 0xba, 0x26, 0x4b, 0x13, 0x9a, 0x5c,
+	0xa2, 0x1e, 0x38, 0x37, 0x38, 0x59, 0xe4, 0xd9, 0xd4, 0xc2, 0x51, 0xe3, 0xb9, 0xe5, 0xef, 0xc0,
+	0xf6, 0x3a, 0x29, 0x79, 0x7f, 0x7f, 0x58, 0xf2, 0x02, 0x69, 0xf6, 0xde, 0xd3, 0x86, 0xa0, 0x39,
+	0xa7, 0x21, 0x71, 0x5b, 0x0a, 0x56, 0xeb, 0xbc, 0xe4, 0xd6, 0x08, 0xfe, 0x6e, 0x41, 0xff, 0xc7,
+	0x2c, 0xc4, 0x82, 0x5c, 0x44, 0x67, 0x13, 0xfc, 0x82, 0xa6, 0x57, 0x39, 0xc9, 0x3e, 0xb4, 0xb2,
+	0x48, 0xf2, 0xca, 0x2b, 0x4a, 0x4b, 0x32, 0x05, 0x38, 0x0c, 0x19, 0x77, 0x1b, 0x03, 0x5b, 0xa6,
+	0x40, 0x09, 0x68, 0x00, 0x1d, 0x46, 0xb2, 0x24, 0x9e, 0x62, 0x49, 0x40, 0xd5, 0x55, 0x3b, 0x28,
+	0x42, 0xd2, 0x1f, 0x23, 0x73, 0x7a, 0xa3, 0xab, 0xab, 0x1d, 0x18, 0xc9, 0xdf, 0x83, 0x47, 0x15,
+	0x06, 0x3c, 0xa3, 0x29, 0x27, 0xfe, 0xd7, 0xd0, 0x0f, 0x94, 0xd1, 0x69, 0xcc, 0xc8, 0x54, 0x50,
+	0xb6, 0xcc, 0xc9, 0x7d, 0x08, 0xf7, 0x4d, 0xca, 0x34, 0x6e, 0x38, 0xae, 0x83, 0x7e, 0x1f, 0x7a,
+	0x95, 0xfd, 0x32, 0xea, 0xbf, 0x2c, 0x80, 0x42, 0xef, 0x7c, 0x0a, 0xad, 0x84, 0x46, 0xe7, 0x3c,
+	0x52, 0x5e, 0x3a, 0x87, 0x0f, 0x55, 0x89, 0x7d, 0x47, 0xa3, 0x73, 0xc2, 0x39, 0x8e, 0xc8, 0xd9,
+	0x46, 0x60, 0x0c, 0xd0, 0x13, 0xd8, 0xe2, 0x22, 0xa4, 0x0b, 0x21, 0xad, 0x55, 0x0d, 0x9c, 0x6d,
+	0x04, 0xb7, 0x10, 0x7a, 0x0e, 0x9d, 0x8c, 0xd1, 0x88, 0x11, 0xce, 0xa5, 0x85, 0xad, 0xfc, 0xf5,
+	0x94, 0xbf, 0x8b, 0x1c, 0x5f, 0x39, 0x2d, 0x9a, 0x8e, 0xb6, 0x60, 0x73, 0xae, 0x35, 0xfe, 0x3f,
+	0x16, 0x6c, 0xeb, 0xca, 0x34, 0x77, 0xf5, 0x26, 0xbd, 0xa2, 0xf2, 0x4a, 0xc3, 0x49, 0x1c, 0x2a,
+	0x8e, 0x4e, 0xa0, 0xd6, 0xe8, 0x31, 0x6c, 0x4d, 0x69, 0x2a, 0xa4, 0x49, 0xa8, 0xe8, 0x38, 0xc1,
+	0x2d, 0x50, 0x4d, 0x92, 0x5d, 0x93, 0x24, 0xf4, 0x0c, 0x76, 0x05, 0x9e, 0x24, 0x84, 0x67, 0x78,
+	0xba, 0x4a, 0x54, 0x4c, 0xb8, 0xdb, 0x54, 0xf7, 0x5b, 0xaf, 0xf4, 0xff, 0x6b, 0xc0, 0xfe, 0x29,
+	0x49, 0x88, 0x20, 0x6b, 0x4c, 0x79, 0x7e, 0x41, 0x87, 0xd0, 0xe6, 0x06, 0x72, 0x2d, 0xd5, 0xb8,
+	0x7d, 0x95, 0x85, 0x4a, 0x5c, 0xc1, 0xca, 0x0e, 0x3d, 0x85, 0x9d, 0x1b, 0x9c, 0xc4, 0xb2, 0x16,
+	0x46, 0x78, 0x7a, 0xbd, 0xc8, 0x5e, 0xc5, 0x09, 0xe1, 0xa6, 0x17, 0xea, 0x54, 0x68, 0x08, 0x68,
+	0xb2, 0x12, 0x2f, 0xb0, 0x10, 0x84, 0xa5, 0xdc, 0xb5, 0x15, 0xf1, 0x1a, 0x0d, 0xfa, 0x1c, 0xb6,
+	0x43, 0x45, 0x7a, 0x3d, 0x4e, 0xe9, 0xbf, 0xaa, 0x90, 0xa3, 0xc3, 0x70, 0x1b, 0x61, 0x31, 0x9d,
+	0x8d, 0xe3, 0xdf, 0x74, 0x43, 0x39, 0x41, 0x05, 0x47, 0x1f, 0xc3, 0x03, 0xd3, 0x95, 0x63, 0x32,
+	0xa5, 0x69, 0xc8, 0xd5, 0x90, 0xb1, 0x83, 0x12, 0x2a, 0xfb, 0xe4, 0x2d, 0x65, 0xd7, 0x84, 0xbd,
+	0xa0, 0x8b, 0x54, 0xb8, 0x6d, 0xe5, 0xae, 0x08, 0x7d, 0xd3, 0x6c, 0x3b, 0xdd, 0x56, 0xb0, 0x1d,
+	0x47, 0x29, 0x65, 0xc5, 0x60, 0xfd, 0x3f, 0x2d, 0xf0, 0x4b, 0xe5, 0x7c, 0x19, 0x8b, 0x59, 0x5e,
+	0x57, 0x79, 0xe6, 0x11, 0x34, 0x33, 0x2c, 0x66, 0xa6, 0x23, 0xd4, 0xba, 0x7c, 0x6a, 0xa3, 0x72,
+	0x6a, 0x0d, 0x7f, 0xbb, 0x96, 0x7f, 0x0f, 0x9c, 0x04, 0x4f, 0x48, 0x62, 0x9e, 0x08, 0x2d, 0xf8,
+	0x1e, 0xb8, 0xaf, 0x89, 0x78, 0x93, 0x0a, 0xc2, 0xae, 0xf0, 0x94, 0x9c, 0xc8, 0x91, 0x90, 0xbf,
+	0x56, 0x5f, 0xc2, 0x5e, 0x8d, 0x4e, 0x77, 0xf8, 0xed, 0x30, 0xb1, 0x0a, 0xc3, 0xe4, 0xf0, 0x5f,
+	0x07, 0x1c, 0xd5, 0x9f, 0xe8, 0x19, 0x34, 0xe5, 0xcc, 0x42, 0xbb, 0x66, 0xea, 0xaf, 0xbf, 0x98,
+	0xde, 0x4e, 0x19, 0x96, 0xdd, 0xbd, 0x81, 0x8e, 0xa0, 0xa5, 0x1f, 0x48, 0xf4, 0x28, 0x7f, 0x2d,
+	0x4a, 0x6f, 0xa8, 0xb7, 0x5b, 0x55, 0xe8, 0xbd, 0x23, 0xb8, 0x57, 0x9c, 0xe3, 0xc8, 0xbd, 0xeb,
+	0xbd, 0xf1, 0xfa, 0x35, 0x1a, 0xed, 0xe3, 0x18, 0x3a, 0x85, 0x49, 0xbb, 0x22, 0x51, 0x7e, 0x07,
+	0xbc, 0xdd, 0xaa, 0x42, 0x3b, 0xb8, 0x04, 0xb7, 0x34, 0x13, 0x4f, 0xd2, 0x30, 0x20, 0x09, 0xc5,
+	0x21, 0xda, 0x57, 0x9b, 0xea, 0x87, 0xb6, 0xf7, 0xb8, 0x5e, 0x69, 0xe6, 0xe9, 0x06, 0xfa, 0x01,
+	0xb6, 0x2b, 0x97, 0x81, 0x3e, 0x50, 0x9b, 0xee, 0xba, 0x40, 0xef, 0xc9, 0x5d, 0xea, 0x95, 0xd7,
+	0x63, 0xe8, 0x14, 0xbe, 0x38, 0x26, 0xde, 0xea, 0xa7, 0xc7, 0xc4, 0x5b, 0xfe, 0x3d, 0xf9, 0x1b,
+	0xe8, 0x5b, 0x78, 0x58, 0xaa, 0x6c, 0x13, 0x66, 0xfd, 0xf8, 0xf7, 0xf6, 0xea, 0x95, 0xda, 0xd9,
+	0x39, 0xf4, 0xea, 0x26, 0x13, 0x1a, 0xa8, 0x4d, 0xef, 0x18, 0x5a, 0x9e, 0x1e, 0xfc, 0xc5, 0x72,
+	0x78, 0x6a, 0xa1, 0x5f, 0x60, 0xff, 0x1d, 0x5d, 0x87, 0x3e, 0xa9, 0xa3, 0x52, 0xd3, 0x97, 0xb5,
+	0xce, 0x47, 0xed, 0x9f, 0x5b, 0xc3, 0xe1, 0x17, 0x71, 0x98, 0x4c, 0x5a, 0xea, 0x77, 0xf9, 0xd5,
+	0xff, 0x01, 0x00, 0x00, 0xff, 0xff, 0x01, 0x26, 0x31, 0xb3, 0x7c, 0x0a, 0x00, 0x00,
 }
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -369,10 +1116,21 @@ const _ = grpc.SupportPackageIsVersion4
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://godoc.org/google.golang.org/grpc#ClientConn.NewStream.
 type AgentClient interface {
+	// gpservice operation RPC
 	Stop(ctx context.Context, in *StopAgentRequest, opts ...grpc.CallOption) (*StopAgentReply, error)
 	Status(ctx context.Context, in *StatusAgentRequest, opts ...grpc.CallOption) (*StatusAgentReply, error)
+	// Cluster Operation RPC
+	StartSegment(ctx context.Context, in *StartSegmentRequest, opts ...grpc.CallOption) (*StartSegmentReply, error)
+	StopSegment(ctx context.Context, in *StopSegmentRequest, opts ...grpc.CallOption) (*StopSegmentReply, error)
+	// Postgres operations
+	UpdatePgHbaConfAndReload(ctx context.Context, in *UpdatePgHbaConfRequest, opts ...grpc.CallOption) (*UpdatePgHbaConfResponse, error)
+	// Host related RPC
 	GetInterfaceAddrs(ctx context.Context, in *GetInterfaceAddrsRequest, opts ...grpc.CallOption) (*GetInterfaceAddrsResponse, error)
 	GetHostName(ctx context.Context, in *GetHostNameRequest, opts ...grpc.CallOption) (*GetHostNameReply, error)
+	RemoveDirectory(ctx context.Context, in *RemoveDirectoryRequest, opts ...grpc.CallOption) (*RemoveDirectoryReply, error)
+	// Delete mirrors RPCs
+	DeleteMirrorSegments(ctx context.Context, in *DeleteMirrorSegmentsRequest, opts ...grpc.CallOption) (Agent_DeleteMirrorSegmentsClient, error)
+	RemoveDirectoryWithProgress(ctx context.Context, in *RemoveDirectoryWithProgressRequest, opts ...grpc.CallOption) (Agent_RemoveDirectoryWithProgressClient, error)
 }
 
 type agentClient struct {
@@ -401,6 +1159,33 @@ func (c *agentClient) Status(ctx context.Context, in *StatusAgentRequest, opts .
 	return out, nil
 }
 
+func (c *agentClient) StartSegment(ctx context.Context, in *StartSegmentRequest, opts ...grpc.CallOption) (*StartSegmentReply, error) {
+	out := new(StartSegmentReply)
+	err := c.cc.Invoke(ctx, "/idl.Agent/StartSegment", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentClient) StopSegment(ctx context.Context, in *StopSegmentRequest, opts ...grpc.CallOption) (*StopSegmentReply, error) {
+	out := new(StopSegmentReply)
+	err := c.cc.Invoke(ctx, "/idl.Agent/StopSegment", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentClient) UpdatePgHbaConfAndReload(ctx context.Context, in *UpdatePgHbaConfRequest, opts ...grpc.CallOption) (*UpdatePgHbaConfResponse, error) {
+	out := new(UpdatePgHbaConfResponse)
+	err := c.cc.Invoke(ctx, "/idl.Agent/UpdatePgHbaConfAndReload", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentClient) GetInterfaceAddrs(ctx context.Context, in *GetInterfaceAddrsRequest, opts ...grpc.CallOption) (*GetInterfaceAddrsResponse, error) {
 	out := new(GetInterfaceAddrsResponse)
 	err := c.cc.Invoke(ctx, "/idl.Agent/GetInterfaceAddrs", in, out, opts...)
@@ -419,12 +1204,96 @@ func (c *agentClient) GetHostName(ctx context.Context, in *GetHostNameRequest, o
 	return out, nil
 }
 
+func (c *agentClient) RemoveDirectory(ctx context.Context, in *RemoveDirectoryRequest, opts ...grpc.CallOption) (*RemoveDirectoryReply, error) {
+	out := new(RemoveDirectoryReply)
+	err := c.cc.Invoke(ctx, "/idl.Agent/RemoveDirectory", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentClient) DeleteMirrorSegments(ctx context.Context, in *DeleteMirrorSegmentsRequest, opts ...grpc.CallOption) (Agent_DeleteMirrorSegmentsClient, error) {
+	stream, err := c.cc.NewStream(ctx, &_Agent_serviceDesc.Streams[0], "/idl.Agent/DeleteMirrorSegments", opts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &agentDeleteMirrorSegmentsClient{stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+type Agent_DeleteMirrorSegmentsClient interface {
+	Recv() (*AgentReply, error)
+	grpc.ClientStream
+}
+
+type agentDeleteMirrorSegmentsClient struct {
+	grpc.ClientStream
+}
+
+func (x *agentDeleteMirrorSegmentsClient) Recv() (*AgentReply, error) {
+	m := new(AgentReply)
+	if err := x.ClientStream.RecvMsg(m); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+func (c *agentClient) RemoveDirectoryWithProgress(ctx context.Context, in *RemoveDirectoryWithProgressRequest, opts ...grpc.CallOption) (Agent_RemoveDirectoryWithProgressClient, error) {
+	stream, err := c.cc.NewStream(ctx, &_Agent_serviceDesc.Streams[1], "/idl.Agent/RemoveDirectoryWithProgress", opts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &agentRemoveDirectoryWithProgressClient{stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+type Agent_RemoveDirectoryWithProgressClient interface {
+	Recv() (*AgentReply, error)
+	grpc.ClientStream
+}
+
+type agentRemoveDirectoryWithProgressClient struct {
+	grpc.ClientStream
+}
+
+func (x *agentRemoveDirectoryWithProgressClient) Recv() (*AgentReply, error) {
+	m := new(AgentReply)
+	if err := x.ClientStream.RecvMsg(m); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
 // AgentServer is the server API for Agent service.
 type AgentServer interface {
+	// gpservice operation RPC
 	Stop(context.Context, *StopAgentRequest) (*StopAgentReply, error)
 	Status(context.Context, *StatusAgentRequest) (*StatusAgentReply, error)
+	// Cluster Operation RPC
+	StartSegment(context.Context, *StartSegmentRequest) (*StartSegmentReply, error)
+	StopSegment(context.Context, *StopSegmentRequest) (*StopSegmentReply, error)
+	// Postgres operations
+	UpdatePgHbaConfAndReload(context.Context, *UpdatePgHbaConfRequest) (*UpdatePgHbaConfResponse, error)
+	// Host related RPC
 	GetInterfaceAddrs(context.Context, *GetInterfaceAddrsRequest) (*GetInterfaceAddrsResponse, error)
 	GetHostName(context.Context, *GetHostNameRequest) (*GetHostNameReply, error)
+	RemoveDirectory(context.Context, *RemoveDirectoryRequest) (*RemoveDirectoryReply, error)
+	// Delete mirrors RPCs
+	DeleteMirrorSegments(*DeleteMirrorSegmentsRequest, Agent_DeleteMirrorSegmentsServer) error
+	RemoveDirectoryWithProgress(*RemoveDirectoryWithProgressRequest, Agent_RemoveDirectoryWithProgressServer) error
 }
 
 // UnimplementedAgentServer can be embedded to have forward compatible implementations.
@@ -437,11 +1306,29 @@ func (*UnimplementedAgentServer) Stop(ctx context.Context, req *StopAgentRequest
 func (*UnimplementedAgentServer) Status(ctx context.Context, req *StatusAgentRequest) (*StatusAgentReply, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Status not implemented")
 }
+func (*UnimplementedAgentServer) StartSegment(ctx context.Context, req *StartSegmentRequest) (*StartSegmentReply, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method StartSegment not implemented")
+}
+func (*UnimplementedAgentServer) StopSegment(ctx context.Context, req *StopSegmentRequest) (*StopSegmentReply, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method StopSegment not implemented")
+}
+func (*UnimplementedAgentServer) UpdatePgHbaConfAndReload(ctx context.Context, req *UpdatePgHbaConfRequest) (*UpdatePgHbaConfResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdatePgHbaConfAndReload not implemented")
+}
 func (*UnimplementedAgentServer) GetInterfaceAddrs(ctx context.Context, req *GetInterfaceAddrsRequest) (*GetInterfaceAddrsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetInterfaceAddrs not implemented")
 }
 func (*UnimplementedAgentServer) GetHostName(ctx context.Context, req *GetHostNameRequest) (*GetHostNameReply, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetHostName not implemented")
+}
+func (*UnimplementedAgentServer) RemoveDirectory(ctx context.Context, req *RemoveDirectoryRequest) (*RemoveDirectoryReply, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RemoveDirectory not implemented")
+}
+func (*UnimplementedAgentServer) DeleteMirrorSegments(req *DeleteMirrorSegmentsRequest, srv Agent_DeleteMirrorSegmentsServer) error {
+	return status.Errorf(codes.Unimplemented, "method DeleteMirrorSegments not implemented")
+}
+func (*UnimplementedAgentServer) RemoveDirectoryWithProgress(req *RemoveDirectoryWithProgressRequest, srv Agent_RemoveDirectoryWithProgressServer) error {
+	return status.Errorf(codes.Unimplemented, "method RemoveDirectoryWithProgress not implemented")
 }
 
 func RegisterAgentServer(s *grpc.Server, srv AgentServer) {
@@ -484,6 +1371,60 @@ func _Agent_Status_Handler(srv interface{}, ctx context.Context, dec func(interf
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Agent_StartSegment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartSegmentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServer).StartSegment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/idl.Agent/StartSegment",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServer).StartSegment(ctx, req.(*StartSegmentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Agent_StopSegment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StopSegmentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServer).StopSegment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/idl.Agent/StopSegment",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServer).StopSegment(ctx, req.(*StopSegmentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Agent_UpdatePgHbaConfAndReload_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdatePgHbaConfRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServer).UpdatePgHbaConfAndReload(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/idl.Agent/UpdatePgHbaConfAndReload",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServer).UpdatePgHbaConfAndReload(ctx, req.(*UpdatePgHbaConfRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Agent_GetInterfaceAddrs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetInterfaceAddrsRequest)
 	if err := dec(in); err != nil {
@@ -520,6 +1461,66 @@ func _Agent_GetHostName_Handler(srv interface{}, ctx context.Context, dec func(i
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Agent_RemoveDirectory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemoveDirectoryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServer).RemoveDirectory(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/idl.Agent/RemoveDirectory",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServer).RemoveDirectory(ctx, req.(*RemoveDirectoryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Agent_DeleteMirrorSegments_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(DeleteMirrorSegmentsRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(AgentServer).DeleteMirrorSegments(m, &agentDeleteMirrorSegmentsServer{stream})
+}
+
+type Agent_DeleteMirrorSegmentsServer interface {
+	Send(*AgentReply) error
+	grpc.ServerStream
+}
+
+type agentDeleteMirrorSegmentsServer struct {
+	grpc.ServerStream
+}
+
+func (x *agentDeleteMirrorSegmentsServer) Send(m *AgentReply) error {
+	return x.ServerStream.SendMsg(m)
+}
+
+func _Agent_RemoveDirectoryWithProgress_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(RemoveDirectoryWithProgressRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(AgentServer).RemoveDirectoryWithProgress(m, &agentRemoveDirectoryWithProgressServer{stream})
+}
+
+type Agent_RemoveDirectoryWithProgressServer interface {
+	Send(*AgentReply) error
+	grpc.ServerStream
+}
+
+type agentRemoveDirectoryWithProgressServer struct {
+	grpc.ServerStream
+}
+
+func (x *agentRemoveDirectoryWithProgressServer) Send(m *AgentReply) error {
+	return x.ServerStream.SendMsg(m)
+}
+
 var _Agent_serviceDesc = grpc.ServiceDesc{
 	ServiceName: "idl.Agent",
 	HandlerType: (*AgentServer)(nil),
@@ -533,6 +1534,18 @@ var _Agent_serviceDesc = grpc.ServiceDesc{
 			Handler:    _Agent_Status_Handler,
 		},
 		{
+			MethodName: "StartSegment",
+			Handler:    _Agent_StartSegment_Handler,
+		},
+		{
+			MethodName: "StopSegment",
+			Handler:    _Agent_StopSegment_Handler,
+		},
+		{
+			MethodName: "UpdatePgHbaConfAndReload",
+			Handler:    _Agent_UpdatePgHbaConfAndReload_Handler,
+		},
+		{
 			MethodName: "GetInterfaceAddrs",
 			Handler:    _Agent_GetInterfaceAddrs_Handler,
 		},
@@ -540,7 +1553,22 @@ var _Agent_serviceDesc = grpc.ServiceDesc{
 			MethodName: "GetHostName",
 			Handler:    _Agent_GetHostName_Handler,
 		},
+		{
+			MethodName: "RemoveDirectory",
+			Handler:    _Agent_RemoveDirectory_Handler,
+		},
 	},
-	Streams:  []grpc.StreamDesc{},
+	Streams: []grpc.StreamDesc{
+		{
+			StreamName:    "DeleteMirrorSegments",
+			Handler:       _Agent_DeleteMirrorSegments_Handler,
+			ServerStreams: true,
+		},
+		{
+			StreamName:    "RemoveDirectoryWithProgress",
+			Handler:       _Agent_RemoveDirectoryWithProgress_Handler,
+			ServerStreams: true,
+		},
+	},
 	Metadata: "agent.proto",
 }

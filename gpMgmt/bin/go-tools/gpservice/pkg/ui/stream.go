@@ -32,10 +32,12 @@ var (
 //   - streamPaused: indicates that the stream is currently paused
 //   - streamDiscard: discard any responses we have got except any errors
 type StreamController struct {
-	mu     sync.Mutex
-	state  int
-	paused chan struct{}
-	resume chan struct{}
+	mu                    sync.Mutex
+	state                 int
+	paused                chan struct{}
+	resume                chan struct{}
+	hasPartialFailures    bool
+	partialFailureDetails []string
 }
 
 // NewStreamController creates a new instance of StreamController.
@@ -85,6 +87,24 @@ func (s *StreamController) WaitUntilPaused() {
 // WaitUntilResumed waits till the stream is resumed
 func (s *StreamController) WaitUntilResumed() {
 	<-s.resume
+}
+
+// HasPartialFailures reports whether the hub streamed a DeleteMirrorsStatus
+// message indicating that some data directories could not be deleted.
+func (s *StreamController) HasPartialFailures() bool {
+	return s.hasPartialFailures
+}
+
+// PartialFailureDetails returns the per-directory error strings received from
+// the hub for directories that could not be deleted.
+func (s *StreamController) PartialFailureDetails() []string {
+	return s.partialFailureDetails
+}
+
+// setPartialFailures records partial-failure details received from the hub.
+func (s *StreamController) setPartialFailures(errs []string) {
+	s.hasPartialFailures = true
+	s.partialFailureDetails = append(s.partialFailureDetails, errs...)
 }
 
 type StreamReceiver interface {
@@ -158,6 +178,13 @@ loop:
 					err := DisplayExecuteStatus(resp.GetRunTaskResponseMsg(), &isPreHookSuccess, &isGpCmdSuccess, &isPostHookSuccess)
 					if err != nil {
 						gplog.Error("%s", err)
+					}
+
+				case *idl.HubReply_DeleteMirrorsStatus:
+					if status := resp.GetDeleteMirrorsStatus(); status != nil {
+						if errs := status.GetErrors(); len(errs) > 0 {
+							ctrl.setPartialFailures(errs)
+						}
 					}
 				}
 			case err := <-errCh:

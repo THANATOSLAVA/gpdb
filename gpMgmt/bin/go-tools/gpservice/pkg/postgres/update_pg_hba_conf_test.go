@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"os/user"
+	"strings"
 	"testing"
 
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
@@ -12,6 +13,130 @@ import (
 	"github.com/greenplum-db/gpdb/gpservice/pkg/utils"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
+
+func TestRemoveSegmentPgHbaConf(t *testing.T) {
+	testhelper.SetupTestLogger()
+
+	cases := []struct {
+		name     string
+		content  string
+		expected string
+	}{
+		{
+			name: "removes IP-based mirror replication entry",
+			content: `local	replication	gpadmin	ident
+host	replication	gpadmin	samehost	trust
+host	replication	gpadmin	172.18.0.3	trust
+host	replication	gpadmin	172.18.0.4	trust`,
+			expected: `local	replication	gpadmin	ident
+host	replication	gpadmin	samehost	trust`,
+		},
+		{
+			name: "removes hostname-based mirror replication entry",
+			content: `local	replication	gpadmin	ident
+host	replication	gpadmin	samehost	trust
+host	replication	gpadmin	sdw2	trust`,
+			expected: `local	replication	gpadmin	ident
+host	replication	gpadmin	samehost	trust`,
+		},
+		{
+			name: "keeps localhost exclusion entries (samehost, 127.0.0.1/32, ::1/128, local)",
+			content: `local	replication	gpadmin	ident
+host	replication	gpadmin	samehost	trust
+host	replication	gpadmin	127.0.0.1/32	trust
+host	replication	gpadmin	::1/128	trust
+host	replication	gpadmin	sdw2	trust`,
+			expected: `local	replication	gpadmin	ident
+host	replication	gpadmin	samehost	trust
+host	replication	gpadmin	127.0.0.1/32	trust
+host	replication	gpadmin	::1/128	trust`,
+		},
+		{
+			name: "keeps bare 127.0.0.1 without CIDR suffix",
+			content: `local	replication	gpadmin	ident
+host	replication	gpadmin	samehost	trust
+host	replication	gpadmin	127.0.0.1	trust
+host	replication	gpadmin	sdw2	trust`,
+			expected: `local	replication	gpadmin	ident
+host	replication	gpadmin	samehost	trust
+host	replication	gpadmin	127.0.0.1	trust`,
+		},
+		{
+			name: "keeps 127.0.0.1 with non-/32 CIDR prefix",
+			content: `local	replication	gpadmin	ident
+host	replication	gpadmin	samehost	trust
+host	replication	gpadmin	127.0.0.1/8	trust
+host	replication	gpadmin	sdw2	trust`,
+			expected: `local	replication	gpadmin	ident
+host	replication	gpadmin	samehost	trust
+host	replication	gpadmin	127.0.0.1/8	trust`,
+		},
+		{
+			name: "keeps bare ::1 without CIDR suffix",
+			content: `local	replication	gpadmin	ident
+host	replication	gpadmin	samehost	trust
+host	replication	gpadmin	::1	trust
+host	replication	gpadmin	sdw2	trust`,
+			expected: `local	replication	gpadmin	ident
+host	replication	gpadmin	samehost	trust
+host	replication	gpadmin	::1	trust`,
+		},
+		{
+			name: "keeps localhost hostname",
+			content: `local	replication	gpadmin	ident
+host	replication	gpadmin	samehost	trust
+host	replication	gpadmin	localhost	trust
+host	replication	gpadmin	sdw2	trust`,
+			expected: `local	replication	gpadmin	ident
+host	replication	gpadmin	samehost	trust
+host	replication	gpadmin	localhost	trust`,
+		},
+		{
+			name:     "no-op when no mirror replication entries present",
+			content:  "local\treplication\tgpadmin\tident\nhost\treplication\tgpadmin\tsamehost\ttrust",
+			expected: "local\treplication\tgpadmin\tident\nhost\treplication\tgpadmin\tsamehost\ttrust",
+		},
+		{
+			name: "preserves comments and non-replication entries",
+			content: `# pg_hba.conf
+host	all	gpadmin	192.168.1.0/24	trust
+host	replication	gpadmin	sdw2	trust`,
+			expected: `# pg_hba.conf
+host	all	gpadmin	192.168.1.0/24	trust`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dname, confPath := createTempConfFile(t, "pg_hba.conf", tc.content, 0644)
+			defer func() { _ = os.RemoveAll(dname) }()
+
+			err := postgres.RemoveSegmentPgHbaConf(dname)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			got, err := os.ReadFile(confPath)
+			if err != nil {
+				t.Fatalf("reading conf file: %v", err)
+			}
+			// Compare trimmed content ignoring trailing newline added by WriteLinesToFile.
+			if strings.TrimRight(string(got), "\n") != tc.expected {
+				t.Errorf("pg_hba.conf mismatch\ngot:\n%s\nwant:\n%s", string(got), tc.expected)
+			}
+		})
+	}
+
+	t.Run("returns error when pg_hba.conf is missing", func(t *testing.T) {
+		dname, _ := createTempConfFile(t, "", "", 0644)
+		defer func() { _ = os.RemoveAll(dname) }()
+
+		err := postgres.RemoveSegmentPgHbaConf(dname)
+		if !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("expected ErrNotExist, got: %v", err)
+		}
+	})
+}
 
 func TestBuildPgHbaConf(t *testing.T) {
 	testhelper.SetupTestLogger()

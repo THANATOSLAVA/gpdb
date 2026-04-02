@@ -13,13 +13,12 @@ type streamSender interface {
 	Send(*idl.HubReply) error
 }
 
-//type hubStreamer interface {
-//	StreamLogMsg(msg string, level ...idl.LogLevel)
-//	StreamStdoutMsg(msg string)
-//	StreamExecCommand(cmd *exec.Cmd, gpHome string) error
-//	StreamProgressMsg(label string, current, total int)
-//	StreamRunTaskResponse(status *idl.TaskStatusResult, response *idl.TaskExecutionStatus)
-//}
+// hubStreamer is implemented by *HubStream and allows hub functions that are
+// not themselves streaming RPC handlers to send log messages to the CLI.
+// Only StreamLogMsg is required; the full *HubStream satisfies this interface.
+type hubStreamer interface {
+	StreamLogMsg(msg string, level ...idl.LogLevel)
+}
 
 type HubStream struct {
 	mu      sync.Mutex
@@ -158,6 +157,18 @@ func (h *HubStream) StreamProgressMsg(label string, current, total int) {
 	err := h.send(message)
 	if err != nil {
 		gplog.Error("unable to stream message %q: %s", message, err)
+	}
+}
+
+// StreamDeleteMirrorsStatus sends the final DeleteMirrorsStatus summary to the CLI.
+func (h *HubStream) StreamDeleteMirrorsStatus(status *idl.DeleteMirrorsStatus) {
+	message := &idl.HubReply{
+		Message: &idl.HubReply_DeleteMirrorsStatus{
+			DeleteMirrorsStatus: status,
+		},
+	}
+	if err := h.send(message); err != nil {
+		gplog.Error("unable to stream delete mirrors status: %s", err)
 	}
 }
 

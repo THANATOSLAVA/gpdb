@@ -122,6 +122,51 @@ func RunInitCluster(params ...string) (CmdResult, error) {
 	return runCmd(genCmd)
 }
 
+// RunDeleteMirrors runs "gpctl delete mirrors <params...>".
+// For non-destructive invocations pass --dry-run or --clean.
+func RunDeleteMirrors(params ...string) (CmdResult, error) {
+	params = append([]string{"delete", "mirrors"}, params...)
+	genCmd := Command{
+		cmdStr: constants.DefaultGpCtlName,
+		args:   params,
+	}
+	return runCmd(genCmd)
+}
+
+// RunDeleteMirrorsWithConfirm runs "gpctl delete mirrors <params...>" and
+// automatically confirms the destructive-action prompt by writing "y" to stdin.
+func RunDeleteMirrorsWithConfirm(params ...string) (CmdResult, error) {
+	params = append([]string{"delete", "mirrors"}, params...)
+	genCmd := Command{
+		cmdStr: constants.DefaultGpCtlName,
+		args:   params,
+	}
+	return runCmdWithUserInput(genCmd, "y")
+}
+
+// RunDeleteMirrorsCleanWithConfirm runs "gpctl delete mirrors --clean" and
+// automatically confirms the pre-catalog rollback prompt by writing "y" to stdin.
+// Use this helper for tests that inject a pre-catalog state file (catalog_updated=false).
+func RunDeleteMirrorsCleanWithConfirm(params ...string) (CmdResult, error) {
+	params = append([]string{"delete", "mirrors", "--clean"}, params...)
+	genCmd := Command{
+		cmdStr: constants.DefaultGpCtlName,
+		args:   params,
+	}
+	return runCmdWithUserInput(genCmd, "y")
+}
+
+func RunGpConfig(params ...string) (CmdResult, error) {
+	allParams := append([]string{"gpconfig"}, params...)
+
+	genCmd := Command{
+		cmdStr: allParams[0],
+		args:   allParams[1:],
+	}
+
+	return runCmd(genCmd)
+}
+
 func DisableAndDeleteHubServiceFile(t *testing.T, p platform.Platform, serviceName string) {
 	serviceDir, serviceExt, serviceCmd := GetServiceDetails(p)
 	hubServiceFile := filepath.Join(serviceDir, fmt.Sprintf("%s.%s", serviceName, serviceExt))
@@ -185,6 +230,20 @@ func RunGpStop(params ...string) (CmdResult, error) {
 
 func RunGpRecoverSeg(params ...string) (CmdResult, error) {
 	allParams := append([]string{"gprecoverseg", "-a"}, params...)
+
+	genCmd := Command{
+		cmdStr: allParams[0],
+		args:   allParams[1:],
+	}
+
+	return runCmd(genCmd)
+}
+
+// RunGpAddMirrors runs "gpaddmirrors -a <params...>" to add or restore mirrors
+// on an existing GPDB6 cluster. It is used by the gpctl delete mirrors
+// integration tests to restore mirrors after a destructive delete operation.
+func RunGpAddMirrors(params ...string) (CmdResult, error) {
+	allParams := append([]string{"gpaddmirrors", "-a"}, params...)
 
 	genCmd := Command{
 		cmdStr: allParams[0],

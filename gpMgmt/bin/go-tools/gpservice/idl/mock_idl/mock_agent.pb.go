@@ -11,7 +11,43 @@ import (
 	gomock "github.com/golang/mock/gomock"
 	idl "github.com/greenplum-db/gpdb/gpservice/idl"
 	grpc "google.golang.org/grpc"
+	metadata "google.golang.org/grpc/metadata"
 )
+
+// MockisAgentReply_Message is a mock of isAgentReply_Message interface.
+type MockisAgentReply_Message struct {
+	ctrl     *gomock.Controller
+	recorder *MockisAgentReply_MessageMockRecorder
+}
+
+// MockisAgentReply_MessageMockRecorder is the mock recorder for MockisAgentReply_Message.
+type MockisAgentReply_MessageMockRecorder struct {
+	mock *MockisAgentReply_Message
+}
+
+// NewMockisAgentReply_Message creates a new mock instance.
+func NewMockisAgentReply_Message(ctrl *gomock.Controller) *MockisAgentReply_Message {
+	mock := &MockisAgentReply_Message{ctrl: ctrl}
+	mock.recorder = &MockisAgentReply_MessageMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockisAgentReply_Message) EXPECT() *MockisAgentReply_MessageMockRecorder {
+	return m.recorder
+}
+
+// isAgentReply_Message mocks base method.
+func (m *MockisAgentReply_Message) isAgentReply_Message() {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "isAgentReply_Message")
+}
+
+// isAgentReply_Message indicates an expected call of isAgentReply_Message.
+func (mr *MockisAgentReply_MessageMockRecorder) isAgentReply_Message() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "isAgentReply_Message", reflect.TypeOf((*MockisAgentReply_Message)(nil).isAgentReply_Message))
+}
 
 // MockAgentClient is a mock of AgentClient interface.
 type MockAgentClient struct {
@@ -34,6 +70,26 @@ func NewMockAgentClient(ctrl *gomock.Controller) *MockAgentClient {
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockAgentClient) EXPECT() *MockAgentClientMockRecorder {
 	return m.recorder
+}
+
+// DeleteMirrorSegments mocks base method.
+func (m *MockAgentClient) DeleteMirrorSegments(ctx context.Context, in *idl.DeleteMirrorSegmentsRequest, opts ...grpc.CallOption) (idl.Agent_DeleteMirrorSegmentsClient, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{ctx, in}
+	for _, a := range opts {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "DeleteMirrorSegments", varargs...)
+	ret0, _ := ret[0].(idl.Agent_DeleteMirrorSegmentsClient)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteMirrorSegments indicates an expected call of DeleteMirrorSegments.
+func (mr *MockAgentClientMockRecorder) DeleteMirrorSegments(ctx, in interface{}, opts ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{ctx, in}, opts...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteMirrorSegments", reflect.TypeOf((*MockAgentClient)(nil).DeleteMirrorSegments), varargs...)
 }
 
 // GetHostName mocks base method.
@@ -76,6 +132,66 @@ func (mr *MockAgentClientMockRecorder) GetInterfaceAddrs(ctx, in interface{}, op
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetInterfaceAddrs", reflect.TypeOf((*MockAgentClient)(nil).GetInterfaceAddrs), varargs...)
 }
 
+// RemoveDirectory mocks base method.
+func (m *MockAgentClient) RemoveDirectory(ctx context.Context, in *idl.RemoveDirectoryRequest, opts ...grpc.CallOption) (*idl.RemoveDirectoryReply, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{ctx, in}
+	for _, a := range opts {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "RemoveDirectory", varargs...)
+	ret0, _ := ret[0].(*idl.RemoveDirectoryReply)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RemoveDirectory indicates an expected call of RemoveDirectory.
+func (mr *MockAgentClientMockRecorder) RemoveDirectory(ctx, in interface{}, opts ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{ctx, in}, opts...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveDirectory", reflect.TypeOf((*MockAgentClient)(nil).RemoveDirectory), varargs...)
+}
+
+// RemoveDirectoryWithProgress mocks base method.
+func (m *MockAgentClient) RemoveDirectoryWithProgress(ctx context.Context, in *idl.RemoveDirectoryWithProgressRequest, opts ...grpc.CallOption) (idl.Agent_RemoveDirectoryWithProgressClient, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{ctx, in}
+	for _, a := range opts {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "RemoveDirectoryWithProgress", varargs...)
+	ret0, _ := ret[0].(idl.Agent_RemoveDirectoryWithProgressClient)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RemoveDirectoryWithProgress indicates an expected call of RemoveDirectoryWithProgress.
+func (mr *MockAgentClientMockRecorder) RemoveDirectoryWithProgress(ctx, in interface{}, opts ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{ctx, in}, opts...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveDirectoryWithProgress", reflect.TypeOf((*MockAgentClient)(nil).RemoveDirectoryWithProgress), varargs...)
+}
+
+// StartSegment mocks base method.
+func (m *MockAgentClient) StartSegment(ctx context.Context, in *idl.StartSegmentRequest, opts ...grpc.CallOption) (*idl.StartSegmentReply, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{ctx, in}
+	for _, a := range opts {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "StartSegment", varargs...)
+	ret0, _ := ret[0].(*idl.StartSegmentReply)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// StartSegment indicates an expected call of StartSegment.
+func (mr *MockAgentClientMockRecorder) StartSegment(ctx, in interface{}, opts ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{ctx, in}, opts...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StartSegment", reflect.TypeOf((*MockAgentClient)(nil).StartSegment), varargs...)
+}
+
 // Status mocks base method.
 func (m *MockAgentClient) Status(ctx context.Context, in *idl.StatusAgentRequest, opts ...grpc.CallOption) (*idl.StatusAgentReply, error) {
 	m.ctrl.T.Helper()
@@ -116,6 +232,292 @@ func (mr *MockAgentClientMockRecorder) Stop(ctx, in interface{}, opts ...interfa
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Stop", reflect.TypeOf((*MockAgentClient)(nil).Stop), varargs...)
 }
 
+// StopSegment mocks base method.
+func (m *MockAgentClient) StopSegment(ctx context.Context, in *idl.StopSegmentRequest, opts ...grpc.CallOption) (*idl.StopSegmentReply, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{ctx, in}
+	for _, a := range opts {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "StopSegment", varargs...)
+	ret0, _ := ret[0].(*idl.StopSegmentReply)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// StopSegment indicates an expected call of StopSegment.
+func (mr *MockAgentClientMockRecorder) StopSegment(ctx, in interface{}, opts ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{ctx, in}, opts...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StopSegment", reflect.TypeOf((*MockAgentClient)(nil).StopSegment), varargs...)
+}
+
+// UpdatePgHbaConfAndReload mocks base method.
+func (m *MockAgentClient) UpdatePgHbaConfAndReload(ctx context.Context, in *idl.UpdatePgHbaConfRequest, opts ...grpc.CallOption) (*idl.UpdatePgHbaConfResponse, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{ctx, in}
+	for _, a := range opts {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "UpdatePgHbaConfAndReload", varargs...)
+	ret0, _ := ret[0].(*idl.UpdatePgHbaConfResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpdatePgHbaConfAndReload indicates an expected call of UpdatePgHbaConfAndReload.
+func (mr *MockAgentClientMockRecorder) UpdatePgHbaConfAndReload(ctx, in interface{}, opts ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{ctx, in}, opts...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdatePgHbaConfAndReload", reflect.TypeOf((*MockAgentClient)(nil).UpdatePgHbaConfAndReload), varargs...)
+}
+
+// MockAgent_DeleteMirrorSegmentsClient is a mock of Agent_DeleteMirrorSegmentsClient interface.
+type MockAgent_DeleteMirrorSegmentsClient struct {
+	ctrl     *gomock.Controller
+	recorder *MockAgent_DeleteMirrorSegmentsClientMockRecorder
+}
+
+// MockAgent_DeleteMirrorSegmentsClientMockRecorder is the mock recorder for MockAgent_DeleteMirrorSegmentsClient.
+type MockAgent_DeleteMirrorSegmentsClientMockRecorder struct {
+	mock *MockAgent_DeleteMirrorSegmentsClient
+}
+
+// NewMockAgent_DeleteMirrorSegmentsClient creates a new mock instance.
+func NewMockAgent_DeleteMirrorSegmentsClient(ctrl *gomock.Controller) *MockAgent_DeleteMirrorSegmentsClient {
+	mock := &MockAgent_DeleteMirrorSegmentsClient{ctrl: ctrl}
+	mock.recorder = &MockAgent_DeleteMirrorSegmentsClientMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockAgent_DeleteMirrorSegmentsClient) EXPECT() *MockAgent_DeleteMirrorSegmentsClientMockRecorder {
+	return m.recorder
+}
+
+// CloseSend mocks base method.
+func (m *MockAgent_DeleteMirrorSegmentsClient) CloseSend() error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CloseSend")
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CloseSend indicates an expected call of CloseSend.
+func (mr *MockAgent_DeleteMirrorSegmentsClientMockRecorder) CloseSend() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CloseSend", reflect.TypeOf((*MockAgent_DeleteMirrorSegmentsClient)(nil).CloseSend))
+}
+
+// Context mocks base method.
+func (m *MockAgent_DeleteMirrorSegmentsClient) Context() context.Context {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Context")
+	ret0, _ := ret[0].(context.Context)
+	return ret0
+}
+
+// Context indicates an expected call of Context.
+func (mr *MockAgent_DeleteMirrorSegmentsClientMockRecorder) Context() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Context", reflect.TypeOf((*MockAgent_DeleteMirrorSegmentsClient)(nil).Context))
+}
+
+// Header mocks base method.
+func (m *MockAgent_DeleteMirrorSegmentsClient) Header() (metadata.MD, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Header")
+	ret0, _ := ret[0].(metadata.MD)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Header indicates an expected call of Header.
+func (mr *MockAgent_DeleteMirrorSegmentsClientMockRecorder) Header() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Header", reflect.TypeOf((*MockAgent_DeleteMirrorSegmentsClient)(nil).Header))
+}
+
+// Recv mocks base method.
+func (m *MockAgent_DeleteMirrorSegmentsClient) Recv() (*idl.AgentReply, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Recv")
+	ret0, _ := ret[0].(*idl.AgentReply)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Recv indicates an expected call of Recv.
+func (mr *MockAgent_DeleteMirrorSegmentsClientMockRecorder) Recv() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Recv", reflect.TypeOf((*MockAgent_DeleteMirrorSegmentsClient)(nil).Recv))
+}
+
+// RecvMsg mocks base method.
+func (m_2 *MockAgent_DeleteMirrorSegmentsClient) RecvMsg(m any) error {
+	m_2.ctrl.T.Helper()
+	ret := m_2.ctrl.Call(m_2, "RecvMsg", m)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RecvMsg indicates an expected call of RecvMsg.
+func (mr *MockAgent_DeleteMirrorSegmentsClientMockRecorder) RecvMsg(m interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecvMsg", reflect.TypeOf((*MockAgent_DeleteMirrorSegmentsClient)(nil).RecvMsg), m)
+}
+
+// SendMsg mocks base method.
+func (m_2 *MockAgent_DeleteMirrorSegmentsClient) SendMsg(m any) error {
+	m_2.ctrl.T.Helper()
+	ret := m_2.ctrl.Call(m_2, "SendMsg", m)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SendMsg indicates an expected call of SendMsg.
+func (mr *MockAgent_DeleteMirrorSegmentsClientMockRecorder) SendMsg(m interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendMsg", reflect.TypeOf((*MockAgent_DeleteMirrorSegmentsClient)(nil).SendMsg), m)
+}
+
+// Trailer mocks base method.
+func (m *MockAgent_DeleteMirrorSegmentsClient) Trailer() metadata.MD {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Trailer")
+	ret0, _ := ret[0].(metadata.MD)
+	return ret0
+}
+
+// Trailer indicates an expected call of Trailer.
+func (mr *MockAgent_DeleteMirrorSegmentsClientMockRecorder) Trailer() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Trailer", reflect.TypeOf((*MockAgent_DeleteMirrorSegmentsClient)(nil).Trailer))
+}
+
+// MockAgent_RemoveDirectoryWithProgressClient is a mock of Agent_RemoveDirectoryWithProgressClient interface.
+type MockAgent_RemoveDirectoryWithProgressClient struct {
+	ctrl     *gomock.Controller
+	recorder *MockAgent_RemoveDirectoryWithProgressClientMockRecorder
+}
+
+// MockAgent_RemoveDirectoryWithProgressClientMockRecorder is the mock recorder for MockAgent_RemoveDirectoryWithProgressClient.
+type MockAgent_RemoveDirectoryWithProgressClientMockRecorder struct {
+	mock *MockAgent_RemoveDirectoryWithProgressClient
+}
+
+// NewMockAgent_RemoveDirectoryWithProgressClient creates a new mock instance.
+func NewMockAgent_RemoveDirectoryWithProgressClient(ctrl *gomock.Controller) *MockAgent_RemoveDirectoryWithProgressClient {
+	mock := &MockAgent_RemoveDirectoryWithProgressClient{ctrl: ctrl}
+	mock.recorder = &MockAgent_RemoveDirectoryWithProgressClientMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockAgent_RemoveDirectoryWithProgressClient) EXPECT() *MockAgent_RemoveDirectoryWithProgressClientMockRecorder {
+	return m.recorder
+}
+
+// CloseSend mocks base method.
+func (m *MockAgent_RemoveDirectoryWithProgressClient) CloseSend() error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CloseSend")
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CloseSend indicates an expected call of CloseSend.
+func (mr *MockAgent_RemoveDirectoryWithProgressClientMockRecorder) CloseSend() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CloseSend", reflect.TypeOf((*MockAgent_RemoveDirectoryWithProgressClient)(nil).CloseSend))
+}
+
+// Context mocks base method.
+func (m *MockAgent_RemoveDirectoryWithProgressClient) Context() context.Context {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Context")
+	ret0, _ := ret[0].(context.Context)
+	return ret0
+}
+
+// Context indicates an expected call of Context.
+func (mr *MockAgent_RemoveDirectoryWithProgressClientMockRecorder) Context() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Context", reflect.TypeOf((*MockAgent_RemoveDirectoryWithProgressClient)(nil).Context))
+}
+
+// Header mocks base method.
+func (m *MockAgent_RemoveDirectoryWithProgressClient) Header() (metadata.MD, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Header")
+	ret0, _ := ret[0].(metadata.MD)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Header indicates an expected call of Header.
+func (mr *MockAgent_RemoveDirectoryWithProgressClientMockRecorder) Header() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Header", reflect.TypeOf((*MockAgent_RemoveDirectoryWithProgressClient)(nil).Header))
+}
+
+// Recv mocks base method.
+func (m *MockAgent_RemoveDirectoryWithProgressClient) Recv() (*idl.AgentReply, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Recv")
+	ret0, _ := ret[0].(*idl.AgentReply)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Recv indicates an expected call of Recv.
+func (mr *MockAgent_RemoveDirectoryWithProgressClientMockRecorder) Recv() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Recv", reflect.TypeOf((*MockAgent_RemoveDirectoryWithProgressClient)(nil).Recv))
+}
+
+// RecvMsg mocks base method.
+func (m_2 *MockAgent_RemoveDirectoryWithProgressClient) RecvMsg(m any) error {
+	m_2.ctrl.T.Helper()
+	ret := m_2.ctrl.Call(m_2, "RecvMsg", m)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RecvMsg indicates an expected call of RecvMsg.
+func (mr *MockAgent_RemoveDirectoryWithProgressClientMockRecorder) RecvMsg(m interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecvMsg", reflect.TypeOf((*MockAgent_RemoveDirectoryWithProgressClient)(nil).RecvMsg), m)
+}
+
+// SendMsg mocks base method.
+func (m_2 *MockAgent_RemoveDirectoryWithProgressClient) SendMsg(m any) error {
+	m_2.ctrl.T.Helper()
+	ret := m_2.ctrl.Call(m_2, "SendMsg", m)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SendMsg indicates an expected call of SendMsg.
+func (mr *MockAgent_RemoveDirectoryWithProgressClientMockRecorder) SendMsg(m interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendMsg", reflect.TypeOf((*MockAgent_RemoveDirectoryWithProgressClient)(nil).SendMsg), m)
+}
+
+// Trailer mocks base method.
+func (m *MockAgent_RemoveDirectoryWithProgressClient) Trailer() metadata.MD {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Trailer")
+	ret0, _ := ret[0].(metadata.MD)
+	return ret0
+}
+
+// Trailer indicates an expected call of Trailer.
+func (mr *MockAgent_RemoveDirectoryWithProgressClientMockRecorder) Trailer() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Trailer", reflect.TypeOf((*MockAgent_RemoveDirectoryWithProgressClient)(nil).Trailer))
+}
+
 // MockAgentServer is a mock of AgentServer interface.
 type MockAgentServer struct {
 	ctrl     *gomock.Controller
@@ -137,6 +539,20 @@ func NewMockAgentServer(ctrl *gomock.Controller) *MockAgentServer {
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockAgentServer) EXPECT() *MockAgentServerMockRecorder {
 	return m.recorder
+}
+
+// DeleteMirrorSegments mocks base method.
+func (m *MockAgentServer) DeleteMirrorSegments(arg0 *idl.DeleteMirrorSegmentsRequest, arg1 idl.Agent_DeleteMirrorSegmentsServer) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteMirrorSegments", arg0, arg1)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteMirrorSegments indicates an expected call of DeleteMirrorSegments.
+func (mr *MockAgentServerMockRecorder) DeleteMirrorSegments(arg0, arg1 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteMirrorSegments", reflect.TypeOf((*MockAgentServer)(nil).DeleteMirrorSegments), arg0, arg1)
 }
 
 // GetHostName mocks base method.
@@ -169,6 +585,50 @@ func (mr *MockAgentServerMockRecorder) GetInterfaceAddrs(arg0, arg1 interface{})
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetInterfaceAddrs", reflect.TypeOf((*MockAgentServer)(nil).GetInterfaceAddrs), arg0, arg1)
 }
 
+// RemoveDirectory mocks base method.
+func (m *MockAgentServer) RemoveDirectory(arg0 context.Context, arg1 *idl.RemoveDirectoryRequest) (*idl.RemoveDirectoryReply, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RemoveDirectory", arg0, arg1)
+	ret0, _ := ret[0].(*idl.RemoveDirectoryReply)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RemoveDirectory indicates an expected call of RemoveDirectory.
+func (mr *MockAgentServerMockRecorder) RemoveDirectory(arg0, arg1 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveDirectory", reflect.TypeOf((*MockAgentServer)(nil).RemoveDirectory), arg0, arg1)
+}
+
+// RemoveDirectoryWithProgress mocks base method.
+func (m *MockAgentServer) RemoveDirectoryWithProgress(arg0 *idl.RemoveDirectoryWithProgressRequest, arg1 idl.Agent_RemoveDirectoryWithProgressServer) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RemoveDirectoryWithProgress", arg0, arg1)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RemoveDirectoryWithProgress indicates an expected call of RemoveDirectoryWithProgress.
+func (mr *MockAgentServerMockRecorder) RemoveDirectoryWithProgress(arg0, arg1 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveDirectoryWithProgress", reflect.TypeOf((*MockAgentServer)(nil).RemoveDirectoryWithProgress), arg0, arg1)
+}
+
+// StartSegment mocks base method.
+func (m *MockAgentServer) StartSegment(arg0 context.Context, arg1 *idl.StartSegmentRequest) (*idl.StartSegmentReply, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "StartSegment", arg0, arg1)
+	ret0, _ := ret[0].(*idl.StartSegmentReply)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// StartSegment indicates an expected call of StartSegment.
+func (mr *MockAgentServerMockRecorder) StartSegment(arg0, arg1 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StartSegment", reflect.TypeOf((*MockAgentServer)(nil).StartSegment), arg0, arg1)
+}
+
 // Status mocks base method.
 func (m *MockAgentServer) Status(arg0 context.Context, arg1 *idl.StatusAgentRequest) (*idl.StatusAgentReply, error) {
 	m.ctrl.T.Helper()
@@ -197,4 +657,272 @@ func (m *MockAgentServer) Stop(arg0 context.Context, arg1 *idl.StopAgentRequest)
 func (mr *MockAgentServerMockRecorder) Stop(arg0, arg1 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Stop", reflect.TypeOf((*MockAgentServer)(nil).Stop), arg0, arg1)
+}
+
+// StopSegment mocks base method.
+func (m *MockAgentServer) StopSegment(arg0 context.Context, arg1 *idl.StopSegmentRequest) (*idl.StopSegmentReply, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "StopSegment", arg0, arg1)
+	ret0, _ := ret[0].(*idl.StopSegmentReply)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// StopSegment indicates an expected call of StopSegment.
+func (mr *MockAgentServerMockRecorder) StopSegment(arg0, arg1 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StopSegment", reflect.TypeOf((*MockAgentServer)(nil).StopSegment), arg0, arg1)
+}
+
+// UpdatePgHbaConfAndReload mocks base method.
+func (m *MockAgentServer) UpdatePgHbaConfAndReload(arg0 context.Context, arg1 *idl.UpdatePgHbaConfRequest) (*idl.UpdatePgHbaConfResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdatePgHbaConfAndReload", arg0, arg1)
+	ret0, _ := ret[0].(*idl.UpdatePgHbaConfResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpdatePgHbaConfAndReload indicates an expected call of UpdatePgHbaConfAndReload.
+func (mr *MockAgentServerMockRecorder) UpdatePgHbaConfAndReload(arg0, arg1 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdatePgHbaConfAndReload", reflect.TypeOf((*MockAgentServer)(nil).UpdatePgHbaConfAndReload), arg0, arg1)
+}
+
+// MockAgent_DeleteMirrorSegmentsServer is a mock of Agent_DeleteMirrorSegmentsServer interface.
+type MockAgent_DeleteMirrorSegmentsServer struct {
+	ctrl     *gomock.Controller
+	recorder *MockAgent_DeleteMirrorSegmentsServerMockRecorder
+}
+
+// MockAgent_DeleteMirrorSegmentsServerMockRecorder is the mock recorder for MockAgent_DeleteMirrorSegmentsServer.
+type MockAgent_DeleteMirrorSegmentsServerMockRecorder struct {
+	mock *MockAgent_DeleteMirrorSegmentsServer
+}
+
+// NewMockAgent_DeleteMirrorSegmentsServer creates a new mock instance.
+func NewMockAgent_DeleteMirrorSegmentsServer(ctrl *gomock.Controller) *MockAgent_DeleteMirrorSegmentsServer {
+	mock := &MockAgent_DeleteMirrorSegmentsServer{ctrl: ctrl}
+	mock.recorder = &MockAgent_DeleteMirrorSegmentsServerMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockAgent_DeleteMirrorSegmentsServer) EXPECT() *MockAgent_DeleteMirrorSegmentsServerMockRecorder {
+	return m.recorder
+}
+
+// Context mocks base method.
+func (m *MockAgent_DeleteMirrorSegmentsServer) Context() context.Context {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Context")
+	ret0, _ := ret[0].(context.Context)
+	return ret0
+}
+
+// Context indicates an expected call of Context.
+func (mr *MockAgent_DeleteMirrorSegmentsServerMockRecorder) Context() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Context", reflect.TypeOf((*MockAgent_DeleteMirrorSegmentsServer)(nil).Context))
+}
+
+// RecvMsg mocks base method.
+func (m_2 *MockAgent_DeleteMirrorSegmentsServer) RecvMsg(m any) error {
+	m_2.ctrl.T.Helper()
+	ret := m_2.ctrl.Call(m_2, "RecvMsg", m)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RecvMsg indicates an expected call of RecvMsg.
+func (mr *MockAgent_DeleteMirrorSegmentsServerMockRecorder) RecvMsg(m interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecvMsg", reflect.TypeOf((*MockAgent_DeleteMirrorSegmentsServer)(nil).RecvMsg), m)
+}
+
+// Send mocks base method.
+func (m *MockAgent_DeleteMirrorSegmentsServer) Send(arg0 *idl.AgentReply) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Send", arg0)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Send indicates an expected call of Send.
+func (mr *MockAgent_DeleteMirrorSegmentsServerMockRecorder) Send(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Send", reflect.TypeOf((*MockAgent_DeleteMirrorSegmentsServer)(nil).Send), arg0)
+}
+
+// SendHeader mocks base method.
+func (m *MockAgent_DeleteMirrorSegmentsServer) SendHeader(arg0 metadata.MD) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SendHeader", arg0)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SendHeader indicates an expected call of SendHeader.
+func (mr *MockAgent_DeleteMirrorSegmentsServerMockRecorder) SendHeader(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendHeader", reflect.TypeOf((*MockAgent_DeleteMirrorSegmentsServer)(nil).SendHeader), arg0)
+}
+
+// SendMsg mocks base method.
+func (m_2 *MockAgent_DeleteMirrorSegmentsServer) SendMsg(m any) error {
+	m_2.ctrl.T.Helper()
+	ret := m_2.ctrl.Call(m_2, "SendMsg", m)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SendMsg indicates an expected call of SendMsg.
+func (mr *MockAgent_DeleteMirrorSegmentsServerMockRecorder) SendMsg(m interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendMsg", reflect.TypeOf((*MockAgent_DeleteMirrorSegmentsServer)(nil).SendMsg), m)
+}
+
+// SetHeader mocks base method.
+func (m *MockAgent_DeleteMirrorSegmentsServer) SetHeader(arg0 metadata.MD) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetHeader", arg0)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetHeader indicates an expected call of SetHeader.
+func (mr *MockAgent_DeleteMirrorSegmentsServerMockRecorder) SetHeader(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetHeader", reflect.TypeOf((*MockAgent_DeleteMirrorSegmentsServer)(nil).SetHeader), arg0)
+}
+
+// SetTrailer mocks base method.
+func (m *MockAgent_DeleteMirrorSegmentsServer) SetTrailer(arg0 metadata.MD) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "SetTrailer", arg0)
+}
+
+// SetTrailer indicates an expected call of SetTrailer.
+func (mr *MockAgent_DeleteMirrorSegmentsServerMockRecorder) SetTrailer(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetTrailer", reflect.TypeOf((*MockAgent_DeleteMirrorSegmentsServer)(nil).SetTrailer), arg0)
+}
+
+// MockAgent_RemoveDirectoryWithProgressServer is a mock of Agent_RemoveDirectoryWithProgressServer interface.
+type MockAgent_RemoveDirectoryWithProgressServer struct {
+	ctrl     *gomock.Controller
+	recorder *MockAgent_RemoveDirectoryWithProgressServerMockRecorder
+}
+
+// MockAgent_RemoveDirectoryWithProgressServerMockRecorder is the mock recorder for MockAgent_RemoveDirectoryWithProgressServer.
+type MockAgent_RemoveDirectoryWithProgressServerMockRecorder struct {
+	mock *MockAgent_RemoveDirectoryWithProgressServer
+}
+
+// NewMockAgent_RemoveDirectoryWithProgressServer creates a new mock instance.
+func NewMockAgent_RemoveDirectoryWithProgressServer(ctrl *gomock.Controller) *MockAgent_RemoveDirectoryWithProgressServer {
+	mock := &MockAgent_RemoveDirectoryWithProgressServer{ctrl: ctrl}
+	mock.recorder = &MockAgent_RemoveDirectoryWithProgressServerMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockAgent_RemoveDirectoryWithProgressServer) EXPECT() *MockAgent_RemoveDirectoryWithProgressServerMockRecorder {
+	return m.recorder
+}
+
+// Context mocks base method.
+func (m *MockAgent_RemoveDirectoryWithProgressServer) Context() context.Context {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Context")
+	ret0, _ := ret[0].(context.Context)
+	return ret0
+}
+
+// Context indicates an expected call of Context.
+func (mr *MockAgent_RemoveDirectoryWithProgressServerMockRecorder) Context() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Context", reflect.TypeOf((*MockAgent_RemoveDirectoryWithProgressServer)(nil).Context))
+}
+
+// RecvMsg mocks base method.
+func (m_2 *MockAgent_RemoveDirectoryWithProgressServer) RecvMsg(m any) error {
+	m_2.ctrl.T.Helper()
+	ret := m_2.ctrl.Call(m_2, "RecvMsg", m)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RecvMsg indicates an expected call of RecvMsg.
+func (mr *MockAgent_RemoveDirectoryWithProgressServerMockRecorder) RecvMsg(m interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecvMsg", reflect.TypeOf((*MockAgent_RemoveDirectoryWithProgressServer)(nil).RecvMsg), m)
+}
+
+// Send mocks base method.
+func (m *MockAgent_RemoveDirectoryWithProgressServer) Send(arg0 *idl.AgentReply) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Send", arg0)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Send indicates an expected call of Send.
+func (mr *MockAgent_RemoveDirectoryWithProgressServerMockRecorder) Send(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Send", reflect.TypeOf((*MockAgent_RemoveDirectoryWithProgressServer)(nil).Send), arg0)
+}
+
+// SendHeader mocks base method.
+func (m *MockAgent_RemoveDirectoryWithProgressServer) SendHeader(arg0 metadata.MD) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SendHeader", arg0)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SendHeader indicates an expected call of SendHeader.
+func (mr *MockAgent_RemoveDirectoryWithProgressServerMockRecorder) SendHeader(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendHeader", reflect.TypeOf((*MockAgent_RemoveDirectoryWithProgressServer)(nil).SendHeader), arg0)
+}
+
+// SendMsg mocks base method.
+func (m_2 *MockAgent_RemoveDirectoryWithProgressServer) SendMsg(m any) error {
+	m_2.ctrl.T.Helper()
+	ret := m_2.ctrl.Call(m_2, "SendMsg", m)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SendMsg indicates an expected call of SendMsg.
+func (mr *MockAgent_RemoveDirectoryWithProgressServerMockRecorder) SendMsg(m interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendMsg", reflect.TypeOf((*MockAgent_RemoveDirectoryWithProgressServer)(nil).SendMsg), m)
+}
+
+// SetHeader mocks base method.
+func (m *MockAgent_RemoveDirectoryWithProgressServer) SetHeader(arg0 metadata.MD) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetHeader", arg0)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetHeader indicates an expected call of SetHeader.
+func (mr *MockAgent_RemoveDirectoryWithProgressServerMockRecorder) SetHeader(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetHeader", reflect.TypeOf((*MockAgent_RemoveDirectoryWithProgressServer)(nil).SetHeader), arg0)
+}
+
+// SetTrailer mocks base method.
+func (m *MockAgent_RemoveDirectoryWithProgressServer) SetTrailer(arg0 metadata.MD) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "SetTrailer", arg0)
+}
+
+// SetTrailer indicates an expected call of SetTrailer.
+func (mr *MockAgent_RemoveDirectoryWithProgressServerMockRecorder) SetTrailer(arg0 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetTrailer", reflect.TypeOf((*MockAgent_RemoveDirectoryWithProgressServer)(nil).SetTrailer), arg0)
 }

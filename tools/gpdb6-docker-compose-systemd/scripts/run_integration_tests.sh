@@ -4,6 +4,7 @@ set -eux -o pipefail
 
 su - gpadmin <<EOF
 source /usr/local/greenplum-db/greenplum_path.sh
+[ -f ~/env.sh ] && source ~/env.sh
 export PATH=/usr/local/go/bin:\$PATH
 export GPHOME=/usr/local/greenplum-db
 

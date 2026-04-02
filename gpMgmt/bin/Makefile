@@ -34,6 +34,7 @@ installprograms: installdirs
 	# Install go-tools if required
 	if [ "$(SKIP_GOLANG_TOOLS)" != "true" ]; then \
 		$(MAKE) -C go-tools/gpservice install; \
+		$(MAKE) -C go-tools/gpctl install; \
 	fi
 
 	$(INSTALL_DATA) gpload.bat '$(DESTDIR)$(bindir)/gpload.bat'
@@ -45,6 +46,7 @@ uninstall:
 	done
 	# uninstall go-tools
 	$(MAKE) -C go-tools/gpservice uninstall
+	$(MAKE) -C go-tools/gpctl uninstall
 	rm -f '$(DESTDIR)$(bindir)/gpload.bat'
 
 #

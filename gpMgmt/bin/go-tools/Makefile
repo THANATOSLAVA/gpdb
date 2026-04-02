@@ -6,7 +6,7 @@ LINUX_ENV := env GOOS=linux GOARCH=amd64
 MAC_ENV := env GOOS=darwin GOARCH=amd64
 
 # Directories
-DIRS := gpservice 
+DIRS := gpservice gpctl
 
 INSTALL_LIST := $(foreach dir, $(DIRS), $(dir).install)
 FORMAT_LIST := $(foreach dir, $(DIRS), $(dir).format)
@@ -27,19 +27,16 @@ unit:
 	@$(foreach dir, $(DIRS), $(MAKE) -C $(dir) unit || exit 1;)
 
 # Integration tests
-integration: PACKAGE = ''
+# Usage: make integration PACKAGE=gpservice UTILITY=delete FILE=/path/to/hostfile
+#        make integration PACKAGE=gpctl UTILITY=delete_mirrors FILE=/path/to/hostfile
+integration: PACKAGE = gpservice
 integration: UTILITY = '""'
 integration:
-ifeq ($(PACKAGE), gpservice)
-	@$(MAKE) -C gpservice integration UTILITY=$(UTILITY) FILE=$(FILE)
-else
-	@$(MAKE) -C gpservice integration UTILITY=$(UTILITY) FILE=$(FILE)
-endif
+	@$(MAKE) -C $(PACKAGE) integration UTILITY=$(UTILITY) FILE=$(FILE)
 
 # Test coverage
 test-coverage:
-	@echo "Coverage for gpservice"
-	@$(MAKE) -C gpservice test-coverage
+	@$(foreach dir, $(DIRS), echo "Coverage for $(dir)" && $(MAKE) -C $(dir) test-coverage || exit 1;)
 
 # Linting
 lint:

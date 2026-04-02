@@ -70,7 +70,8 @@
                     ] %}
 {% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and  os_type != "oel7-uek" %}
   {% set GO_TOOLS_TESTS = [
-      {'name': 'gpservice_cli', 'package': 'gpservice', 'utility':'gpservice'},
+      {'name': 'gpservice_cli', 'package': 'gpservice', 'utility':'gpservice', 'gpdb_initialize': false},
+      {'name': 'gpctl_delete_mirrors', 'package': 'gpctl', 'utility':'gpctl_delete_mirrors', 'gpdb_initialize': true},
     ] %}
 {% endif %}
 ## ======================================================================
@@ -2390,7 +2391,7 @@ jobs:
                 GPDB_VERSION: 6
                 NUMBER_OF_NODES: 1
                 SUDO_ACCESS_ON_HOSTS: 1
-                GPDB_INITIALIZE: false
+                GPDB_INITIALIZE: [[ test.gpdb_initialize | default(false) ]]
                 utility: [[ test.utility ]]
                 package: [[ test.package ]]
         - do:
@@ -2404,7 +2405,7 @@ jobs:
                 GPDB_VERSION: 6
                 NUMBER_OF_NODES: 4
                 SUDO_ACCESS_ON_HOSTS: 1
-                GPDB_INITIALIZE: false
+                GPDB_INITIALIZE: [[ test.gpdb_initialize | default(false) ]]
                 utility: [[ test.utility ]]
                 package: [[ test.package ]]
 {% endfor %}
@@ -2835,6 +2836,8 @@ jobs:
               set -eux -o pipefail
               cd gpdb_src/gpMgmt/bin/go-tools/gpservice
               make lint
+              cd ../gpctl
+              make lint
 {% endif %}
 
 {% if os_type != "centos6" and os_type != "centos7" and os_type != "oel7" and os_type != "oel7-uek" %}
@@ -2874,6 +2877,8 @@ jobs:
               chown -R gpadmin:gpadmin gpdb_src
               su gpadmin -c '
               cd gpdb_src/gpMgmt/bin/go-tools/gpservice
+              make unit
+              cd ../gpctl
               make unit'
 {% endif %}
 

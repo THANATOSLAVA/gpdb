@@ -15,3 +15,7 @@ export PATH=$PATH:${GOPATH}/bin
 pushd gpdb_src/gpMgmt/bin/go-tools/gpservice
   make vendor
 popd
+
+pushd gpdb_src/gpMgmt/bin/go-tools/gpctl
+  make vendor
+popd

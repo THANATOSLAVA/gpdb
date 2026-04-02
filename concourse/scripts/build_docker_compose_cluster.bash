@@ -82,9 +82,15 @@ create_host_files() {
     fi
 
     echo "creating ${hosts_file}"
-    for ((i = 1; i < SEGMENT_HOSTS; i++)); do
-        echo "sdw$i" >>"$hosts_file"
-    done
+    : > "$hosts_file"
+    if [ "$SEGMENT_HOSTS" -le 1 ]; then
+        # Single-host: cdw is coordinator and only segment host
+        echo "cdw" >>"$hosts_file"
+    else
+        for ((i = 1; i < SEGMENT_HOSTS; i++)); do
+            echo "sdw$i" >>"$hosts_file"
+        done
+    fi
 
     cp $allhosts_file /tmp/allhosts
 }

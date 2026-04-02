@@ -244,6 +244,7 @@ groups:
   - gpinitstandby_rocky8
   - gpactivatestandby_rocky8
   - gpservice_cli_rocky8
+  - gpctl_delete_mirrors_rocky8
   - gpexpand_rocky8
   - gpcheckperf_rocky8
   - resource_group_rocky8
@@ -336,6 +337,7 @@ groups:
   - gpinitstandby_rocky8
   - gpactivatestandby_rocky8
   - gpservice_cli_rocky8
+  - gpctl_delete_mirrors_rocky8
   - gpexpand_rocky8
   - gpcheckperf_rocky8
   - resource_group_rocky8
@@ -2488,7 +2490,7 @@ jobs:
                 GPDB_VERSION: 6
                 NUMBER_OF_NODES: 1
                 SUDO_ACCESS_ON_HOSTS: 1
-                GPDB_INITIALIZE: false
+                GPDB_INITIALIZE: False
                 utility: gpservice
                 package: gpservice
         - do:
@@ -2502,9 +2504,62 @@ jobs:
                 GPDB_VERSION: 6
                 NUMBER_OF_NODES: 4
                 SUDO_ACCESS_ON_HOSTS: 1
-                GPDB_INITIALIZE: false
+                GPDB_INITIALIZE: False
                 utility: gpservice
                 package: gpservice
+- name: gpctl_delete_mirrors_rocky8
+  build_logs_to_retain: 50
+  plan:
+    - in_parallel:
+        steps:
+          - get: gpdb_src
+            <<: *get_default_params
+            params:
+              depth: 10
+              submodules:
+                - gpMgmt/bin/pythonSrc/ext
+            passed: [ gate_cli_dind_start ]
+          - get: bin_gpdb
+            <<: *get_default_params
+            passed: [ gate_cli_dind_start ]
+            trigger: true
+          - get: docker-in-docker
+          - get: golang-image
+    - task: download_go_dependencies
+      file: gpdb_src/concourse/tasks/download_go_dependencies.yml
+      image: golang-image
+      params:
+        GIT_TOKEN: ((brcm-service-account-github-auth-token))
+    - in_parallel:
+        steps:
+        - do:
+            - task: single_host_tests
+              image: docker-in-docker
+              privileged: true # required by '/entrypoint.sh'
+              file: gpdb_src/concourse/tasks/build_docker_compose_cluster.yml
+              params:
+                <<: *brcm_jfrog_svc_account_docker_credentials
+                <<: *get_DinD_default_params
+                GPDB_VERSION: 6
+                NUMBER_OF_NODES: 1
+                SUDO_ACCESS_ON_HOSTS: 1
+                GPDB_INITIALIZE: True
+                utility: gpctl_delete_mirrors
+                package: gpctl
+        - do:
+            - task: multi_host_tests
+              image: docker-in-docker
+              privileged: true # required by '/entrypoint.sh'
+              file: gpdb_src/concourse/tasks/build_docker_compose_cluster.yml
+              params:
+                <<: *brcm_jfrog_svc_account_docker_credentials
+                <<: *get_DinD_default_params
+                GPDB_VERSION: 6
+                NUMBER_OF_NODES: 4
+                SUDO_ACCESS_ON_HOSTS: 1
+                GPDB_INITIALIZE: True
+                utility: gpctl_delete_mirrors
+                package: gpctl
 
 - name: cli_cross_subnet_rocky8
   build_logs_to_retain: 50
@@ -2935,6 +2990,8 @@ jobs:
               set -eux -o pipefail
               cd gpdb_src/gpMgmt/bin/go-tools/gpservice
               make lint
+              cd ../gpctl
+              make lint
 
 - name: unit_tests_gotools_rocky8
   build_logs_to_retain: 50
@@ -2970,6 +3027,8 @@ jobs:
               chown -R gpadmin:gpadmin gpdb_src
               su gpadmin -c '
               cd gpdb_src/gpMgmt/bin/go-tools/gpservice
+              make unit
+              cd ../gpctl
               make unit'
 
 - name: check_rocky8

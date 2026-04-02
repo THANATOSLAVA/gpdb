@@ -3,6 +3,7 @@ package ui_test
 import (
 	"errors"
 	"io"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -15,6 +16,14 @@ import (
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
+
+// TestMain initializes gplog before any test runs. ParseStreamResponseFn calls
+// gplog.Verbose internally; without a logger the first call panics with a nil
+// pointer dereference.
+func TestMain(m *testing.M) {
+	testhelper.SetupTestLogger()
+	os.Exit(m.Run())
+}
 
 const (
 	streamNotStarted = iota
@@ -298,6 +307,94 @@ func TestParseStreamResponse(t *testing.T) {
 
 		// check that we do not have any additional responses
 		testutils.AssertLogMessageCount(t, logfile, "log message", 2)
+	})
+}
+
+// TestDeleteMirrorsStatusPartialFailures verifies that ParseStreamResponseFn
+// populates StreamController partial-failure state from HubReply_DeleteMirrorsStatus
+// messages and leaves the state unset when no failures are reported.
+func TestDeleteMirrorsStatusPartialFailures(t *testing.T) {
+	t.Run("no DeleteMirrorsStatus message leaves HasPartialFailures false", func(t *testing.T) {
+		stream := &msgStream{
+			msg: []*idl.HubReply{
+				{Message: &idl.HubReply_LogMsg{LogMsg: &idl.LogMessage{Message: "ok", Level: idl.LogLevel_INFO}}},
+			},
+		}
+		ctrl := ui.NewStreamController()
+		if err := ui.ParseStreamResponseFn(stream, ctrl); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if ctrl.HasPartialFailures() {
+			t.Error("expected HasPartialFailures to be false when no DeleteMirrorsStatus is sent")
+		}
+	})
+
+	t.Run("DeleteMirrorsStatus with empty Errors leaves HasPartialFailures false", func(t *testing.T) {
+		stream := &msgStream{
+			msg: []*idl.HubReply{
+				{Message: &idl.HubReply_DeleteMirrorsStatus{
+					DeleteMirrorsStatus: &idl.DeleteMirrorsStatus{Errors: nil},
+				}},
+			},
+		}
+		ctrl := ui.NewStreamController()
+		if err := ui.ParseStreamResponseFn(stream, ctrl); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if ctrl.HasPartialFailures() {
+			t.Error("expected HasPartialFailures to be false when Errors is empty")
+		}
+	})
+
+	t.Run("DeleteMirrorsStatus with one error sets HasPartialFailures and records detail", func(t *testing.T) {
+		wantDetail := "sdw1:/data/mirror/gpseg0: permission denied"
+		stream := &msgStream{
+			msg: []*idl.HubReply{
+				{Message: &idl.HubReply_DeleteMirrorsStatus{
+					DeleteMirrorsStatus: &idl.DeleteMirrorsStatus{Errors: []string{wantDetail}},
+				}},
+			},
+		}
+		ctrl := ui.NewStreamController()
+		if err := ui.ParseStreamResponseFn(stream, ctrl); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if !ctrl.HasPartialFailures() {
+			t.Fatal("expected HasPartialFailures to be true")
+		}
+		details := ctrl.PartialFailureDetails()
+		if len(details) != 1 || details[0] != wantDetail {
+			t.Errorf("got details %v, want [%q]", details, wantDetail)
+		}
+	})
+
+	t.Run("multiple DeleteMirrorsStatus messages accumulate all details", func(t *testing.T) {
+		errA := "sdw1:/data/mirror/gpseg0: permission denied"
+		errB := "sdw2:/data/mirror/gpseg1: no such file or directory"
+		stream := &msgStream{
+			msg: []*idl.HubReply{
+				{Message: &idl.HubReply_DeleteMirrorsStatus{
+					DeleteMirrorsStatus: &idl.DeleteMirrorsStatus{Errors: []string{errA}},
+				}},
+				{Message: &idl.HubReply_DeleteMirrorsStatus{
+					DeleteMirrorsStatus: &idl.DeleteMirrorsStatus{Errors: []string{errB}},
+				}},
+			},
+		}
+		ctrl := ui.NewStreamController()
+		if err := ui.ParseStreamResponseFn(stream, ctrl); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if !ctrl.HasPartialFailures() {
+			t.Fatal("expected HasPartialFailures to be true")
+		}
+		details := ctrl.PartialFailureDetails()
+		if len(details) != 2 {
+			t.Fatalf("expected 2 details, got %d: %v", len(details), details)
+		}
+		if details[0] != errA || details[1] != errB {
+			t.Errorf("got details %v, want [%q, %q]", details, errA, errB)
+		}
 	})
 }
 

@@ -12,6 +12,12 @@ service Hub {
     rpc ReportAgentHealth(ReportAgentHealthRequest) returns (ReportAgentHealthResponse) {}
     rpc GetAllHostNames(GetAllHostNamesRequest) returns (GetAllHostNamesReply) {}
     rpc IsAgentInitialised(IsAgentInitialisedRequest) returns (IsAgentInitialisedResponse) {}
+
+    // Cluster Operation RPC
+    rpc DeleteMirrors(DeleteMirrorsRequest) returns (stream HubReply) {}
+    rpc CleanDeleteMirrors(CleanDeleteMirrorsRequest) returns (CleanDeleteMirrorsReply) {}
+
+    // Tasks related RPC
     rpc ScheduleTasks(ScheduleTasksRequest) returns (ScheduleTasksReply) {}
     rpc PauseTasks(PauseTasksRequest) returns (PauseTasksReply) {}
     rpc ResumeTasks(ResumeTasksRequest) returns (ResumeTasksReply) {}
@@ -64,12 +70,43 @@ message StopAgentsRequest {}
 message StopAgentsReply {}
 
 
+// HubRequestOptions holds common flags shared across Hub RPCs.
+message HubRequestOptions {
+    bool dryRun  = 1;
+    bool verbose = 2;
+}
+
+message DeleteMirrorsRequest {
+    HubRequestOptions options           = 1;  // dryRun, verbose
+    string CoordinatorDataDir           = 2;
+    bool   CatalogOnly                  = 3;  // skip Phase 5 (directory deletion); all other phases execute
+    int32  SegmentBatchSize             = 4;  // semaphore: max segments deleted concurrently per agent host (default: 16)
+    bool   IgnoreBackupFiles            = 5;  // proceed even if backup files detected (CLI: --ignore-backup-files)
+    int64  DirectoryTimeoutSeconds      = 6;  // per-directory timeout in seconds; default 7200 (2h); 0 = no timeout
+}
+
+message CleanDeleteMirrorsRequest {}
+
+message CleanDeleteMirrorsReply {
+    string message = 1;
+}
+
+message DeleteMirrorsStatus {
+    int32           mirrorsStopped               = 1;
+    int32           slotsDropped                 = 2;
+    int32           catalogEntriesRemoved        = 3;
+    int32           directoriesDeleted           = 4;
+    int32           tablespaceDirectoriesDeleted = 5;
+    repeated string errors                       = 6;
+}
+
 message HubReply {
     oneof message {
         LogMessage logMsg = 1;
         string stdoutMsg = 2;
         ProgressMessage progressMsg = 3;
         DispatchInstantTasksReply runTaskResponseMsg = 4;
+        DeleteMirrorsStatus deleteMirrorsStatus = 6;
     };
 }
 

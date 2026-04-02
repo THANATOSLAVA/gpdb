@@ -3,18 +3,24 @@ package agent_test
 import (
 	"errors"
 	"fmt"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/greenplum-db/gpdb/gpservice/testutils"
+	"github.com/greenplum-db/gpdb/gpservice/testutils/exectest"
 
 	"github.com/greenplum-db/gpdb/gpservice/constants"
 	"github.com/greenplum-db/gpdb/gpservice/idl"
 	"github.com/greenplum-db/gpdb/gpservice/internal/agent"
 	"github.gwd.broadcom.net/TNZ/gp-common-go-libs/testhelper"
 )
+
+func TestMain(m *testing.M) {
+	os.Exit(exectest.Run(m))
+}
 
 func TestStartServer(t *testing.T) {
 	testhelper.SetupTestLogger()

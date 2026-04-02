@@ -75,8 +75,7 @@ func AssertLogMessage(t *testing.T, msg string, program string, host ...string) 
 		cmd = exec.Command("ssh", host[0], cmdStr)
 	}
 
-	err = cmd.Run()
-	if err != nil {
+	if err := cmd.Run(); err != nil {
 		t.Errorf("expected %q not found in %s log", msg, program)
 	}
 }

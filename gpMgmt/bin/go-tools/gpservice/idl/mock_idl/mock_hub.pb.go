@@ -36,6 +36,46 @@ func (m *MockHubClient) EXPECT() *MockHubClientMockRecorder {
 	return m.recorder
 }
 
+// CleanDeleteMirrors mocks base method.
+func (m *MockHubClient) CleanDeleteMirrors(arg0 context.Context, arg1 *idl.CleanDeleteMirrorsRequest, arg2 ...grpc.CallOption) (*idl.CleanDeleteMirrorsReply, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "CleanDeleteMirrors", varargs...)
+	ret0, _ := ret[0].(*idl.CleanDeleteMirrorsReply)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CleanDeleteMirrors indicates an expected call of CleanDeleteMirrors.
+func (mr *MockHubClientMockRecorder) CleanDeleteMirrors(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CleanDeleteMirrors", reflect.TypeOf((*MockHubClient)(nil).CleanDeleteMirrors), varargs...)
+}
+
+// DeleteMirrors mocks base method.
+func (m *MockHubClient) DeleteMirrors(arg0 context.Context, arg1 *idl.DeleteMirrorsRequest, arg2 ...grpc.CallOption) (idl.Hub_DeleteMirrorsClient, error) {
+	m.ctrl.T.Helper()
+	varargs := []interface{}{arg0, arg1}
+	for _, a := range arg2 {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "DeleteMirrors", varargs...)
+	ret0, _ := ret[0].(idl.Hub_DeleteMirrorsClient)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteMirrors indicates an expected call of DeleteMirrors.
+func (mr *MockHubClientMockRecorder) DeleteMirrors(arg0, arg1 interface{}, arg2 ...interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]interface{}{arg0, arg1}, arg2...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteMirrors", reflect.TypeOf((*MockHubClient)(nil).DeleteMirrors), varargs...)
+}
+
 // DispatchInstantTasks mocks base method.
 func (m *MockHubClient) DispatchInstantTasks(arg0 context.Context, arg1 *idl.DispatchInstantTasksRequest, arg2 ...grpc.CallOption) (idl.Hub_DispatchInstantTasksClient, error) {
 	m.ctrl.T.Helper()
@@ -317,6 +357,35 @@ func NewMockHubServer(ctrl *gomock.Controller) *MockHubServer {
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockHubServer) EXPECT() *MockHubServerMockRecorder {
 	return m.recorder
+}
+
+// CleanDeleteMirrors mocks base method.
+func (m *MockHubServer) CleanDeleteMirrors(arg0 context.Context, arg1 *idl.CleanDeleteMirrorsRequest) (*idl.CleanDeleteMirrorsReply, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CleanDeleteMirrors", arg0, arg1)
+	ret0, _ := ret[0].(*idl.CleanDeleteMirrorsReply)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CleanDeleteMirrors indicates an expected call of CleanDeleteMirrors.
+func (mr *MockHubServerMockRecorder) CleanDeleteMirrors(arg0, arg1 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CleanDeleteMirrors", reflect.TypeOf((*MockHubServer)(nil).CleanDeleteMirrors), arg0, arg1)
+}
+
+// DeleteMirrors mocks base method.
+func (m *MockHubServer) DeleteMirrors(arg0 *idl.DeleteMirrorsRequest, arg1 idl.Hub_DeleteMirrorsServer) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteMirrors", arg0, arg1)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteMirrors indicates an expected call of DeleteMirrors.
+func (mr *MockHubServerMockRecorder) DeleteMirrors(arg0, arg1 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteMirrors", reflect.TypeOf((*MockHubServer)(nil).DeleteMirrors), arg0, arg1)
 }
 
 // DispatchInstantTasks mocks base method.

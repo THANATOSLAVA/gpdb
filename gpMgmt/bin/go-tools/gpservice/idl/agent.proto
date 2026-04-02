@@ -1,14 +1,30 @@
 syntax = "proto3";
 
 package idl;
+import "hub.proto";
 
 option go_package= "../idl";
 
 service Agent {
+    // gpservice operation RPC
     rpc Stop(StopAgentRequest) returns (StopAgentReply) {}
     rpc Status(StatusAgentRequest) returns (StatusAgentReply) {}
+
+    // Cluster Operation RPC
+    rpc StartSegment(StartSegmentRequest) returns (StartSegmentReply){}
+    rpc StopSegment(StopSegmentRequest) returns (StopSegmentReply){}
+
+    // Postgres operations
+    rpc UpdatePgHbaConfAndReload(UpdatePgHbaConfRequest) returns (UpdatePgHbaConfResponse) {}
+
+    // Host related RPC
     rpc GetInterfaceAddrs(GetInterfaceAddrsRequest) returns(GetInterfaceAddrsResponse) {}
     rpc GetHostName(GetHostNameRequest) returns(GetHostNameReply){}
+    rpc RemoveDirectory(RemoveDirectoryRequest) returns(RemoveDirectoryReply) {}
+
+    // Delete mirrors RPCs
+    rpc DeleteMirrorSegments(DeleteMirrorSegmentsRequest) returns (stream AgentReply) {}
+    rpc RemoveDirectoryWithProgress(RemoveDirectoryWithProgressRequest) returns (stream AgentReply) {}
 }
 
 message GetHostNameReply{
@@ -28,6 +44,80 @@ message StatusAgentReply {
     string uptime = 2;
     uint32 pid = 3;
     string hostname = 4;
+}
+
+message StartSegmentRequest{
+    string dataDir=1;
+    bool wait=2;
+    int32 timeout = 4;
+    string options=5;
+    map<string, string> envVars=6;
+    bool gpMirrorFastWait=7;
+}
+
+message StartSegmentReply {}
+
+message StopSegmentRequest{
+    string dataDir=1;
+    bool wait=2;
+    int32 timeout = 4;
+    string options=5;
+    string mode=6;
+}
+
+message StopSegmentReply {}
+
+message UpdatePgHbaConfRequest{
+    string pgdata = 1;
+    repeated string addrs = 2;
+    bool replication = 3;
+    bool remove = 4;  // when true, removes 'host replication' entries matching addrs; when false (default), adds them
+}
+
+message UpdatePgHbaConfResponse {}
+
+message RemoveDirectoryRequest {
+    string dataDirectory = 1;
+}
+
+message RemoveDirectoryReply {}
+
+// AgentReply is the streaming reply type for agent RPCs.
+message AgentReply {
+    oneof message {
+        LogMessage logMsg = 1;
+        string stdoutMsg = 2;
+        ProgressMessage progressMsg = 3;
+    };
+}
+
+// MirrorSegmentInfo identifies a mirror segment and the directories to operate on.
+message MirrorSegmentInfo {
+    int32           dbid                  = 1;
+    int32           contentId             = 2;
+    string          dataDirectory         = 3;
+    repeated string tablespaceDirectories = 4;
+}
+
+// DeleteMirrorSegmentsRequest drives the Agent-side mirror segment deletion.
+message DeleteMirrorSegmentsRequest {
+    repeated MirrorSegmentInfo segments = 1;
+    bool           validateBackupFiles  = 2;
+    repeated string backupFilePatterns  = 3;
+    bool           deleteDirectories    = 4;
+    reserved 5;
+    reserved "ignoreBackupFiles";
+    int32          segmentBatchSize     = 6;
+    int64          timeoutSeconds       = 7;
+    int32          workerCount          = 8;
+}
+
+// RemoveDirectoryWithProgressRequest drives a single-directory parallel delete with progress streaming.
+message RemoveDirectoryWithProgressRequest {
+    string path           = 1;
+    int32  workerCount    = 2;
+    int64  timeoutSeconds = 3;
+    string label          = 4;
 }
 
 message GetInterfaceAddrsRequest{}

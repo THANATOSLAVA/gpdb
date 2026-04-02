@@ -50,7 +50,7 @@ func TestPgCommand(t *testing.T) {
 				NoWait:  false,
 				Logfile: "logfile",
 			},
-			expected: `gpHome/bin/pg_ctl start --pgdata pgdata --timeout 10 --wait --log logfile`,
+			expected: `gpHome/bin/pg_ctl start --pgdata pgdata --timeout 10 -w --log logfile`,
 		},
 		{
 			// uses the default value for timeout and logfile if not provided
@@ -59,7 +59,7 @@ func TestPgCommand(t *testing.T) {
 				Wait:   true,
 				NoWait: false,
 			},
-			expected: fmt.Sprintf(`gpHome/bin/pg_ctl start --pgdata pgdata --timeout %d --wait --log pgdata/log/startup.log`, constants.DefaultStartTimeout),
+			expected: fmt.Sprintf(`gpHome/bin/pg_ctl start --pgdata pgdata --timeout %d -w --log pgdata/pg_log/startup.log`, constants.DefaultClusterStartTimeout),
 		},
 		{
 			pgCmdOptions: &postgres.PgCtlStop{
@@ -69,7 +69,7 @@ func TestPgCommand(t *testing.T) {
 				NoWait:  false,
 				Mode:    "smart",
 			},
-			expected: `gpHome/bin/pg_ctl stop --pgdata pgdata --timeout 10 --wait --mode smart`,
+			expected: `gpHome/bin/pg_ctl stop --pgdata pgdata --timeout 10 -w --mode smart`,
 		},
 		{
 			pgCmdOptions: &postgres.PgCtlReload{
