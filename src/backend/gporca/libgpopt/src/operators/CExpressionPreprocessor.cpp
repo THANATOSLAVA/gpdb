@@ -2067,12 +2067,27 @@ CExpressionPreprocessor::PexprRemoveUnusedCTEs(CMemoryPool *mp,
 //
 // NB: This function either inserts or deletes mapped values. Parameter
 //     'doInsert' is used to indicate which of the two to perform.
+//
+// Opfamily safety: constant substitution is only valid when the equality
+// predicate represents absolute (hash) equivalence — i.e., both sides of
+// the filter belong to the same hash opfamily.  Without this guarantee a
+// cross-type operator (e.g., text = bpchar) could map a constant from one
+// opfamily into a comparison that uses a different one, producing wrong
+// results.  When the opfamily distribution trace flag is active we enforce
+// this by requiring both children to pass the hash-opfamily check.
 static void
 UpdateExprToConstantPredicateMapping(CMemoryPool *mp, CExpression *pexprFilter,
 									 ExprToConstantMap *phmExprToConst,
 									 BOOL doInsert)
 {
-	if (CPredicateUtils::IsEqualityOp(pexprFilter))
+	if (CPredicateUtils::IsEqualityOp(pexprFilter) &&
+		// Only absolute equivalence counts: both children's types must participate
+		// in the same hash opfamily as the operator.
+		(!GPOS_FTRACE(EopttraceConsiderOpfamiliesForDistribution) ||
+		 (CPredicateUtils::FOpInOpfamily((*pexprFilter)[0], pexprFilter,
+										 IMDIndex::EmdindHash) &&
+		  CPredicateUtils::FOpInOpfamily((*pexprFilter)[1], pexprFilter,
+										 IMDIndex::EmdindHash))))
 	{
 		// the following section handles predicates of the kind (a = 10)
 		if (!CUtils::FScalarConstOrBinaryCoercible((*pexprFilter)[0]) &&
