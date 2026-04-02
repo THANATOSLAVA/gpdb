@@ -1,3 +1,7 @@
+-- start_ignore
+set optimizer_expression_constraints=on;
+-- end_ignore
+
 CREATE TABLE my_tt_agg_small (
     symbol character(16),
     event_ts bigint,

@@ -1,6 +1,10 @@
 create schema gpexplain;
 set search_path = gpexplain;
 
+-- start_ignore
+set optimizer_expression_constraints=on;
+-- end_ignore
+
 -- Helper function, to return the EXPLAIN output of a query as a normal
 -- result set, so that you can manipulate it further.
 create or replace function get_explain_output(explain_query text) returns setof text as

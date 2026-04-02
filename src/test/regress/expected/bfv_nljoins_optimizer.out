@@ -23,10 +23,11 @@ explain (costs off) select t1.id, t2.name from inv t1 join monitor t2 on t1.id =
          ->  Redistribute Motion 3:3  (slice1; segments: 3)
                Hash Key: inv.id
                ->  Seq Scan on inv
+                     Filter: (NOT ((id)::bpchar IS NULL))
          ->  Index Scan using monitor_pkey on monitor
                Index Cond: (id = (inv.id)::bpchar)
  Optimizer: Pivotal Optimizer (GPORCA)
-(9 rows)
+(10 rows)
 
 select t1.id, t2.name from inv t1 join monitor t2 on t1.id = t2.id;
           id          |   name   
@@ -75,7 +76,7 @@ explain (costs off) select A.eid from table1 A inner join partV B on A.eid = B.e
                ->  Seq Scan on table1
          ->  Bitmap Heap Scan on part
                Recheck Cond: (id = 1)
-               Filter: (table1.eid = (eid)::bpchar)
+               Filter: ((NOT ((eid)::bpchar IS NULL)) AND (table1.eid = (eid)::bpchar))
                ->  Bitmap Index Scan on bmidx
                      Index Cond: (id = 1)
  Optimizer: Pivotal Optimizer (GPORCA)
@@ -99,10 +100,11 @@ explain (costs off) select A.eid from table1 A left outer join partV B on A.eid 
                ->  Broadcast Motion 3:3  (slice1; segments: 3)
                      ->  Bitmap Heap Scan on part
                            Recheck Cond: (id = 1)
+                           Filter: (NOT ((eid)::bpchar IS NULL))
                            ->  Bitmap Index Scan on bmidx
                                  Index Cond: (id = 1)
  Optimizer: Pivotal Optimizer (GPORCA)
-(11 rows)
+(12 rows)
 
 select A.eid from table1 A left outer join partV B on A.eid = B.eid;
  eid 

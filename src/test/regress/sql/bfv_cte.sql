@@ -2,6 +2,9 @@
 -- Test queries mixes window functions with aggregate functions or grouping.
 --
 set optimizer_trace_fallback=on;
+-- start_ignore
+set optimizer_expression_constraints=on;
+-- end_ignore
 DROP TABLE IF EXISTS test_group_window;
 
 CREATE TABLE test_group_window(c1 int, c2 int);

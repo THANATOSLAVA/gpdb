@@ -2,6 +2,9 @@ drop schema if exists nlj;
 create schema nlj;
 set search_path=nlj;
 set optimizer_trace_fallback=on;
+-- start_ignore
+set optimizer_expression_constraints=on;
+-- end_ignore
 set optimizer_enable_hashjoin to off;
 set enable_hashjoin to off;
 

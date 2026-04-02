@@ -2,6 +2,10 @@
 -- Tests for the planner's "equivalence class" mechanism
 --
 
+-- start_ignore
+set optimizer_expression_constraints=on;
+-- end_ignore
+
 -- One thing that's not tested well during normal querying is the logic
 -- for handling "broken" ECs.  This is because an EC can only become broken
 -- if its underlying btree operator family doesn't include a complete set
