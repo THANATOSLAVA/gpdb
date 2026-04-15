@@ -155,6 +155,7 @@ kernel.shmmax = 810810728448
 kernel.shmmni = 32768
 vm.overcommit_memory = 2 # See Segment Host Memory
 vm.overcommit_ratio = 95 # See Segment Host Memory
+vm.swappiness = 1 # See Segment Host Memory
 
 net.ipv4.ip_local_port_range = 10000 65535 # See Port Settings
 kernel.sem = 32000 1048576000 1000 32768
@@ -173,7 +174,6 @@ net.ipv4.ipfrag_time = 60
 net.core.netdev_max_backlog = 10000
 net.core.rmem_max = 16777216
 net.core.wmem_max = 16777216
-vm.swappiness = 1
 vm.zone_reclaim_mode = 0
 vm.dirty_expire_centisecs = 500
 vm.dirty_writeback_centisecs = 100
@@ -220,6 +220,14 @@ The `vm.overcommit_memory` Linux kernel parameter is used by the OS to determine
 `vm.overcommit_ratio` is the percent of RAM that is used for application processes and the remainder is reserved for the operating system. The default is 50 on Red Hat Enterprise Linux.
 
 For `vm.overcommit_ratio` tuning and calculation recommendations with resource group-based resource management or resource queue-based resource management, refer to [Options for Configuring Segment Host Memory](../admin_guide/wlmgmt_intro.html) in the *Greenplum Database Administrator Guide*.
+
+The `vm.swappiness` kernel parameter controls how aggressively the kernel moves memory pages from RAM to swap. For Greenplum Database, it is recommended to set `vm.swappiness = 1` as performance is optimal when workloads remain in memory and swapping of memory pages is minimized.
+Setting `vm.swappiness = 0` is not recommended, as on some Linux versions, this can contribute to memory pressure that invokes the Out-Of-Memory (OOM) killer, which is undesirable for database workloads.
+Accordingly, swap space allocation should be minimized on each host. For instance, the [RHEL recommended minimal size of 4GB](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/managing_storage_devices/getting-started-with-swap_managing-storage-devices#recommended-system-swap-space_getting-started-with-swap) is appropriate, to provide a safety buffer for rare situations where some swapping is unavoidable.
+
+Note that the amount of swap space configured here will be used while calculating memory of a segment host, see [Example Memory Configuration Calculations](../admin_guide/wlmgmt_intro.html#section_example) for an example.
+
+> **Note** If the system is configured with cgroupv1 based resource management (`gp_resource_manager=group`), it is critical to review the guidance presented here for `vm.force_cgroup_v2_swappiness` in [Required System Parameter Modifications](../admin_guide/workload_mgmt_resgroups.html#cgroup-sysctl).
 
 **Port Settings**
 

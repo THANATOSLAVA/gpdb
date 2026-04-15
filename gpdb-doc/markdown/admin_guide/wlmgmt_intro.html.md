@@ -106,7 +106,7 @@ Resource queues expose additional configuration parameters that enable you to fu
 This section provides example memory calculations for resource queues and resource groups for a Greenplum Database system with the following specifications:
 
 -   Total RAM = 256GB
--   Swap = 64GB
+-   Swap = 4GB
 -   8 primary segments and 8 mirror segments per host, in blocks of 4 hosts
 -   Maximum number of primaries per host during failure is 11
 
@@ -117,8 +117,8 @@ When resource group-based resource management is active in Greenplum Database, t
 ```
 
 total_node_usable_memory = RAM * (vm.overcommit_ratio / 100) + Swap
-                         = 256GB * (50/100) + 64GB
-                         = 192GB
+                         = 256GB * (50/100) + 4GB
+                         = 132GB
 ```
 
 Assuming the default `gp_resource_group_memory_limit` value \(.7\), the memory allocated to a Greenplum Database host with the example configuration is:
@@ -126,8 +126,8 @@ Assuming the default `gp_resource_group_memory_limit` value \(.7\), the memory a
 ```
 
 total_gp_memory = total_node_usable_memory * gp_resource_group_memory_limit
-                = 192GB * .7
-                = 134.4GB
+                = 132GB * .7
+                = 92.4GB
 ```
 
 The memory available to a Greenplum Database segment on a segment host is a function of the memory reserved for Greenplum on the host and the number of active primary segments on the host. On cluster startup:
@@ -135,14 +135,14 @@ The memory available to a Greenplum Database segment on a segment host is a func
 ```
 
 gp_seg_memory = total_gp_memory / number_of_active_primary_segments
-              = 134.4GB / 8
-              = 16.8GB
+              = 92.4GB / 8
+              = 11.5GB
 ```
 
-Note that when 3 mirror segments switch to primary segments, the per-segment memory is still 16.8GB. Total memory usage on the segment host may approach:
+Note that when 3 mirror segments switch to primary segments, the per-segment memory is still 11.5GB. Total memory usage on the segment host may approach:
 
 ```
-total_gp_memory_with_primaries = 16.8GB * 11 = 184.8GB
+total_gp_memory_with_primaries = 11.5GB * 11 = 126.5GB
 ```
 
 **Resource Queue Example**
@@ -152,12 +152,12 @@ The `vm.overcommit_ratio` calculation for the example system when resource queue
 ```
 
 gp_vmem_rq = ((SWAP + RAM) – (7.5GB + 0.05 * RAM)) / 1.7
-        = ((64 + 256) - (7.5 + 0.05 * 256)) / 1.7
-        = 176
+        = ((4 + 256) - (7.5 + 0.05 * 256)) / 1.7
+        = 141
 
 vm.overcommit_ratio = (RAM - (0.026 * gp_vmem_rq)) / RAM
-                    = (256 - (0.026 * 176)) / 256
-                    = .982
+                    = (256 - (0.026 * 141)) / 256
+                    = .985
 ```
 
 You would set `vm.overcommit_ratio` of the example system to 98.
@@ -167,13 +167,13 @@ The `gp_vmem_protect_limit` calculation when resource queue-based resource manag
 ```
 
 gp_vmem_protect_limit = gp_vmem_rq / maximum_acting_primary_segments
-                      = 176 / 11
-                      = 16GB
-                      = 16384MB
+                      = 141 / 11
+                      = 13GB
+                      = 13312MB
 
 ```
 
-You would set the `gp_vmem_protect_limit` server configuration parameter on the example system to 16384.
+You would set the `gp_vmem_protect_limit` server configuration parameter on the example system to 13312.
 
 **Parent topic:** [Managing Performance](partV.html)
 
