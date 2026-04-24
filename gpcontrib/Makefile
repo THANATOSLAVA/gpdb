@@ -44,6 +44,8 @@ else
                advanced_password_check
 endif
 
+recurse_targets += ip4r
+
 ifeq "$(with_zstd)" "yes"
 	recurse_targets += zstd
 endif
@@ -118,3 +120,4 @@ installcheck:
 	$(MAKE) -C timestamp9 installcheck
 	$(MAKE) -C greenplum_fdw installcheck
 	$(MAKE) -C advanced_password_check installcheck installcheck-isolation2 installcheck-upgrade
+	$(MAKE) -C ip4r installcheck
