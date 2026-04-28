@@ -1,3 +1,6 @@
+-- start_ignore
+create extension if not exists gp_pitr;
+-- end_ignore
 ---------------------------------------------------------------------
 -- Test for snapshot conflict that involve AO/CO tables on hot standby.
 ---------------------------------------------------------------------
@@ -118,6 +121,10 @@ create index on hs_qc_@orientation@(a);
 1: insert into hs_qc_@orientation@ select * from generate_series(1,10);
 1: create table hs_qc_other(a int);
 
+-- reset conflict to 0
+-1S: select pg_stat_reset() union all select pg_stat_reset() from gp_dist_random('gp_id');
+-1S: select max(confl_snapshot) from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
+
 -- begin a transaction and dispatch a query to the segments so that we take a
 -- snapshot for the duration of the transaction
 -1S: begin transaction isolation level repeatable read;
@@ -128,9 +135,16 @@ create index on hs_qc_@orientation@(a);
 
 2: select gp_wait_until_triggered_fault('before_ao_aux_truncate', 1, dbid) from gp_segment_configuration where content > -1 and role = 'p';
 
--- querying the vacuumed table should error out with a snapshot conflict
+-- Querying the vacuumed table should error out with a snapshot conflict.
+-- Either QD or QE could conflict here, which would lead to either ERROR or FATAL.
+-- So we ignore the output here, but confirm via gp_stat_database_conflicts.
+-- start_ignore
 -1S: select count(*) from hs_qc_@orientation@;
--1S: end;
+-1Sq:
+-- end_ignore
+
+-- should show 1 conflict
+-1S: select max(confl_snapshot) from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
 
 -- there should be 1 hit
 2: select gp_wait_until_triggered_fault('resolve_snapshot_conflict', 1, dbid) from gp_segment_configuration where content = 0 and role = 'm';
@@ -173,7 +187,7 @@ create index on hs_qc_@orientation@(a);
 -- VACUUM of AO/CO involves vacuuming auxiliary tables and indexes which would
 -- cause premature conflict.
 ---------------------------------------------------------------------
-!\retcode gpconfig -c vacuum_defer_cleanup_age -v 100 --skipvalidation;
+!\retcode gpconfig -c vacuum_defer_cleanup_age -v 1 --skipvalidation;
 !\retcode gpstop -u;
 
 1: create table hs_qc_heap(a int);

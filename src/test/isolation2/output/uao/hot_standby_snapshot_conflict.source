@@ -179,6 +179,21 @@ INSERT 10
 1: create table hs_qc_other(a int);
 CREATE
 
+-- reset conflict to 0
+-1S: select pg_stat_reset() union all select pg_stat_reset() from gp_dist_random('gp_id');
+ pg_stat_reset 
+---------------
+               
+               
+               
+               
+(4 rows)
+-1S: select max(confl_snapshot) from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
+ max 
+-----
+ 0   
+(1 row)
+
 -- begin a transaction and dispatch a query to the segments so that we take a
 -- snapshot for the duration of the transaction
 -1S: begin transaction isolation level repeatable read;
@@ -201,12 +216,23 @@ DELETE 10
  Success:                      
 (3 rows)
 
--- querying the vacuumed table should error out with a snapshot conflict
--1S: select count(*) from hs_qc_@orientation@;
-ERROR:  terminating connection due to conflict with recovery
-DETAIL:  User query might have needed to see row versions that must be removed.
--1S: end;
-END
+-- Querying the vacuumed table should error out with a snapshot conflict.
+-- Either QD or QE could conflict here, which would lead to either ERROR or FATAL.
+-- So we ignore the output here, but confirm via gp_stat_database_conflicts.
+-- start_ignore
+-1S: select count(*) from hs_qc_row;
+server closed the connection unexpectedly
+	This probably means the server terminated abnormally
+	before or while processing the request.
+-1Sq: ... <quitting>
+-- end_ignore
+
+-- should show 1 conflict
+-1S: select max(confl_snapshot) from gp_stat_database_conflicts where datname = 'isolation2-hot-standby';
+ max 
+-----
+ 1   
+(1 row)
 
 -- there should be 1 hit
 2: select gp_wait_until_triggered_fault('resolve_snapshot_conflict', 1, dbid) from gp_segment_configuration where content = 0 and role = 'm';
@@ -281,7 +307,7 @@ DROP
 -- VACUUM of AO/CO involves vacuuming auxiliary tables and indexes which would
 -- cause premature conflict.
 ---------------------------------------------------------------------
-!\retcode gpconfig -c vacuum_defer_cleanup_age -v 100 --skipvalidation;
+!\retcode gpconfig -c vacuum_defer_cleanup_age -v 1 --skipvalidation;
 (exited with code 0)
 !\retcode gpstop -u;
 (exited with code 0)
@@ -309,7 +335,7 @@ VACUUM
 -1S: select count(*) from hs_qc_heap;
  count 
 -------
- 0     
+ 10    
 (1 row)
 
 -- only if the age is reached, hot standby will get the conflict

@@ -796,6 +796,7 @@ VACUUM
 1: checkpoint;
 CHECKPOINT
 -- should error out
+-1S: select count(*) from hs_rp_conflict;
 ERROR:  terminating connection due to conflict with recovery
 DETAIL:  User query might have needed to see row versions that must be removed.
 HINT:  In a moment you should be able to reconnect to the database and repeat your command.
@@ -832,6 +833,7 @@ VACUUM
 1: checkpoint;
 CHECKPOINT
 -- should error out
+-1S: select count(*) from hs_rp_conflict;
 ERROR:  terminating connection due to conflict with recovery
 DETAIL:  User query might have needed to see row versions that must be removed.
 HINT:  In a moment you should be able to reconnect to the database and repeat your command.
