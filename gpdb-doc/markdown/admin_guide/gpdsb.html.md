@@ -19,6 +19,13 @@ Before you begin, ensure that the following prerequisites are met:
 - `${PGDATABASE}` database created (default: `gpadmin`)
 - Root access on the coordinator host (`mdw`) for installing the GPDSB rpm
 - SSH connectivity between `mdw` and segment hosts (`sdw1..n`)
+- On each segment host (`sdw1..n`), configure the `~/.bashrc` file for the `${ADMIN_USER}` account so that it sources `greenplum_path.sh`. For example:
+
+  ```shell
+  source /usr/local/greenplum-db/greenplum_path.sh
+  ```
+
+  Use the path that matches your Greenplum installation on that host. GPDSB starts `gpfdist` on segment nodes over SSH. If `greenplum_path.sh` is not sourced, `gpfdist` might not be on `PATH`, and you might see an error such as `Unable to start gpfdist`.
 - If using a user other than `gpadmin`, ensure `${ADMIN_USER}` has equivalent privileges:
   - Access to the `gpdata` directory and subdirectories on each host
   - `${ADMIN_USER}` database is created
