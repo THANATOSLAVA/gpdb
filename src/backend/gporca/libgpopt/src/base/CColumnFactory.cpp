@@ -437,7 +437,10 @@ CColumnFactory::PcrGet(CExpression *pexprScalar, CColRef *pcr,
 //		CColumnFactory::MapPhantomColDependency
 //
 //	@doc:
-//		Add mapping between column table/computed column and phantom column
+//		Add mapping between table/computed and phantom column
+//		Dependency: phantom -> base/computed
+//		Map direction: keyed by base/computed column for fast
+//		lookup of phantoms associated with this base column.
 //
 //---------------------------------------------------------------------------
 void
@@ -502,7 +505,10 @@ CColumnFactory::PexprGet(const CColRef *colref)
 //		CColumnFactory::MapComputedColDependency
 //
 //	@doc:
-//		Map computed column dependency
+//		Add mapping between computed column and table column
+//		Dependency direction: computed -> table
+//		Map direction: keyed by computed column for fast
+//		lookup of table columns this computed column depends on.
 //
 //---------------------------------------------------------------------------
 void
